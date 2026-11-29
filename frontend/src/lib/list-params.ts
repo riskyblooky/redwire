@@ -85,6 +85,9 @@ export function hasNonDefault<S extends ParamSpec>(spec: S, state: ParamState<S>
 }
 
 /** ``page`` (1-based) and ``pageSize`` as the backend's skip / limit. */
+/** The page sizes the list pager offers; the first is the default. */
+export const PAGE_SIZES = [25, 50, 100] as const;
+
 export function toSkipLimit(page: number, pageSize: number): { skip: number; limit: number } {
     return { skip: Math.max(0, (page - 1) * pageSize), limit: pageSize };
 }

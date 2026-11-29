@@ -14,6 +14,8 @@ import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { useAdminApiTokens, useCreateAdminApiToken, useRevokeAdminApiToken } from '@/lib/hooks/use-api-tokens';
 import { useUsers } from '@/lib/hooks/use-users';
+import { ListPagination } from '@/components/ui/list-pagination';
+import { useClientPage } from '@/lib/client-page';
 import { copyText } from '@/lib/clipboard';
 
 export function ApiTokenManagement() {
@@ -80,6 +82,7 @@ export function ApiTokenManagement() {
     const activeCount = tokens.filter(t => t.is_active).length;
     const revokedCount = tokens.filter(t => !t.is_active).length;
     const visibleTokens = showRevoked ? tokens : tokens.filter(t => t.is_active);
+    const tokenPage = useClientPage(visibleTokens, showRevoked);
 
     return (
         <Card className="border-slate-700 bg-slate-800/50">
@@ -227,7 +230,7 @@ export function ApiTokenManagement() {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {visibleTokens.map((t) => (
+                                    {tokenPage.rows.map((t) => (
                                         <tr key={t.id} className={`border-b border-slate-800 ${!t.is_active ? 'opacity-40' : ''}`}>
                                             <td className="py-2 px-3 text-white">{t.username || t.user_id.slice(0, 8)}</td>
                                             <td className="py-2 px-3 text-slate-300">{t.name}</td>
@@ -258,6 +261,7 @@ export function ApiTokenManagement() {
                                 </tbody>
                             </table>
                         </div>
+                        <ListPagination {...tokenPage.pager} />
                     </div>
                 )}
             </CardContent>

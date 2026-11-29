@@ -23,6 +23,8 @@
 'use client';
 
 import { useState } from 'react';
+import { ListPagination } from '@/components/ui/list-pagination';
+import { useClientPage } from '@/lib/client-page';
 import { formatDistanceToNow } from 'date-fns';
 import { parseUTCDate } from '@/lib/utils';
 import { displayName } from '@/lib/display-name';
@@ -880,6 +882,7 @@ export default function AutomationsPage() {
     );
 
     const enabledCount = (rules || []).filter(r => r.is_enabled).length;
+    const rulePage = useClientPage(filteredRules, [scope, search]);
 
     const handleCreate = () => {
         setEditingRule(null);
@@ -990,8 +993,9 @@ export default function AutomationsPage() {
                 ) : filteredRules.length === 0 ? (
                     <div className="text-center py-20 text-slate-500">No rules match your search</div>
                 ) : (
+                    <>
                     <div className="grid gap-3">
-                        {filteredRules.map(rule => (
+                        {rulePage.rows.map(rule => (
                             <RuleCard key={rule.id} rule={rule} triggers={triggers || []}
                                 onEdit={() => handleEdit(rule)}
                                 onToggle={() => handleToggle(rule)}
@@ -1000,6 +1004,8 @@ export default function AutomationsPage() {
                                 isRunning={triggerRule.isPending} />
                         ))}
                     </div>
+                    <ListPagination {...rulePage.pager} />
+                    </>
                 )}
 
                 {editorOpen && (

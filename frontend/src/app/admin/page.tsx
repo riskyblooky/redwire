@@ -23,6 +23,8 @@
 
 import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { ListPagination } from '@/components/ui/list-pagination';
+import { useClientPage } from '@/lib/client-page';
 import { useAdminUsers, useUpdateUser, useDeleteUser, useResetPassword, useAdminConfig, useCreateUser } from '@/lib/hooks/use-admin';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import {
@@ -163,6 +165,7 @@ export default function AdminPage() {
         (roleFilter.length ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0) + (onlineOnly ? 1 : 0) + (groupFilter !== 'all' ? 1 : 0);
     const clearFilters = () => { setRoleFilter([]); setStatusFilter('all'); setOnlineOnly(false); setGroupFilter('all'); };
     const toggleRole = (r: string) => setRoleFilter((prev) => prev.includes(r) ? prev.filter((x) => x !== r) : [...prev, r]);
+    const userPage = useClientPage(filteredUsers, [userSearch, roleFilter, statusFilter, onlineOnly, groupFilter]);
 
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [createForm, setCreateForm] = useState({
@@ -527,7 +530,7 @@ export default function AdminPage() {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {filteredUsers.map((user) => (
+                                        {userPage.rows.map((user) => (
                                             <TableRow key={user.id} className="border-slate-800 hover:bg-slate-800/50">
                                                 <TableCell>
                                                     <div className="flex items-center gap-3">
@@ -681,6 +684,7 @@ export default function AdminPage() {
                                         )}
                                     </TableBody>
                                 </Table>
+                                <ListPagination {...userPage.pager} />
                             </CardContent>
                         </Card>
                     </TabsContent>

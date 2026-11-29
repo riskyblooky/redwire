@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { ListPagination } from '@/components/ui/list-pagination';
+import { useClientPage } from '@/lib/client-page';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { parseUTCDate } from '@/lib/utils';
@@ -73,6 +75,7 @@ export function RegistrationCodeManagement() {
         },
         enabled: !!usersDialogCodeId,
     });
+    const codePage = useClientPage(codes);
 
     const createMutation = useMutation({
         mutationFn: async (data: { label?: string; max_uses: number }) => {
@@ -217,7 +220,7 @@ export function RegistrationCodeManagement() {
                                     </TableCell>
                                 </TableRow>
                             ) : (
-                                codes.map((code) => {
+                                codePage.rows.map((code) => {
                                     const statusInfo = getStatusInfo(code);
                                     return (
                                         <TableRow key={code.id} className="border-slate-800 hover:bg-slate-800/30">
@@ -291,6 +294,7 @@ export function RegistrationCodeManagement() {
                         </TableBody>
                     </Table>
                 </div>
+                <ListPagination {...codePage.pager} />
             </CardContent>
 
             {/* Users Dialog */}

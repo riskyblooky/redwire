@@ -4,7 +4,9 @@ import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-export const PAGE_SIZES = [25, 50, 100] as const;
+import { PAGE_SIZES } from '@/lib/list-params';
+
+export { PAGE_SIZES };
 
 interface ListPaginationProps {
     /** 1-based. */
