@@ -1103,7 +1103,6 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                     resourceType="finding"
                     resourceId={id}
                     currentUserId={user?.id}
-                    isAdmin={user?.role === 'admin'}
                     users={engagement?.assigned_users}
                     title="Peer-review comments"
                 />
@@ -1114,7 +1113,6 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                     resourceType="finding_remediation"
                     resourceId={id}
                     currentUserId={user?.id}
-                    isAdmin={user?.role === 'admin'}
                     users={engagement?.assigned_users}
                     title="Remediation Threads"
                     description="Track remediation progress and coordinate fixes with your team"

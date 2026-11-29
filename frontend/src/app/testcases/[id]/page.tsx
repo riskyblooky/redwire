@@ -973,7 +973,6 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                     resourceType="testcase"
                     resourceId={id}
                     currentUserId={user?.id}
-                    isAdmin={user?.role === 'admin'}
                     users={engagement?.assigned_users}
                     title="Peer-review comments"
                 />

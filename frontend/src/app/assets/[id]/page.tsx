@@ -794,7 +794,6 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
                     resourceType="asset"
                     resourceId={id}
                     currentUserId={user?.id}
-                    isAdmin={user?.role === 'admin'}
                     users={engagement?.assigned_users}
                 />
             </div>

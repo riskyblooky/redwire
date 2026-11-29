@@ -984,7 +984,6 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                                     resourceType="finding"
                                     resourceId={finding.id}
                                     currentUserId={user?.id}
-                                    isAdmin={user?.role === 'admin'}
                                     users={engagement?.assigned_users}
                                     title="Peer-review comments"
                                 />
@@ -995,7 +994,6 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                                     resourceType="finding_remediation"
                                     resourceId={finding.id}
                                     currentUserId={user?.id}
-                                    isAdmin={user?.role === 'admin'}
                                     users={engagement?.assigned_users}
                                     title="Remediation Threads"
                                     description="Track remediation progress and coordinate fixes with your team"

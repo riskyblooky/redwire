@@ -17,7 +17,6 @@ interface DiscussionSectionProps {
     resourceType: ResourceType;
     resourceId: string;
     currentUserId?: string;
-    isAdmin?: boolean;
     users?: any[];
     title?: string;
     description?: string;
@@ -28,7 +27,6 @@ export default function DiscussionSection({
     resourceType,
     resourceId,
     currentUserId,
-    isAdmin,
     users = [],
     title = 'Discussions',
     description,
@@ -165,7 +163,6 @@ export default function DiscussionSection({
                                     key={thread.id}
                                     thread={thread}
                                     currentUserId={currentUserId}
-                                    isAdmin={isAdmin}
                                     users={users}
                                     targetCommentId={targetCommentId}
                                     targetThreadId={targetThreadId}

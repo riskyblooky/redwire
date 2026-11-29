@@ -13,7 +13,6 @@ interface ReportSectionThreadsProps {
     /** This section's threads (the tab fetches all report-section threads once). */
     threads: Thread[];
     currentUserId?: string;
-    isAdmin?: boolean;
     users?: any[];
     /** Open on mount and scroll into view (deep link to this section). */
     focus?: boolean;
@@ -26,7 +25,7 @@ interface ReportSectionThreadsProps {
  * default; highlight (anchored) comments also show in the editor's rail.
  */
 export function ReportSectionThreads({
-    engagementId, sectionId, threads, currentUserId, isAdmin, users, focus, targetCommentId, targetThreadId,
+    engagementId, sectionId, threads, currentUserId, users, focus, targetCommentId, targetThreadId,
 }: ReportSectionThreadsProps) {
     const [open, setOpen] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
@@ -70,7 +69,6 @@ export function ReportSectionThreads({
                                 key={thread.id}
                                 thread={thread}
                                 currentUserId={currentUserId}
-                                isAdmin={isAdmin}
                                 users={users}
                                 targetCommentId={targetCommentId}
                                 targetThreadId={targetThreadId}

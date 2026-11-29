@@ -572,7 +572,6 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
             sectionId={section.id}
             threads={threadsBySection.get(section.id) ?? []}
             currentUserId={user?.id}
-            isAdmin={user?.role === 'admin'}
             users={engagement?.assigned_users}
             focus={focusSectionId === section.id}
             targetCommentId={focusSectionId === section.id ? targetCommentId : null}

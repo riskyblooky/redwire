@@ -749,7 +749,6 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
                                     resourceType="asset"
                                     resourceId={asset.id}
                                     currentUserId={user?.id}
-                                    isAdmin={user?.role === 'admin'}
                                     users={engagement?.assigned_users}
                                 />
                             </div>

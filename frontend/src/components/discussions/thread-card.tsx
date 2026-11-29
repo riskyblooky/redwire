@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Thread } from '@/lib/hooks/use-discussions';
 import { useComments, useUpdateThread, useDeleteThread } from '@/lib/hooks/use-discussions';
-import { useCanDelete } from '@/lib/hooks/use-permissions';
+import { useCanDelete, usePermission } from '@/lib/hooks/use-permissions';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ChevronDown, ChevronUp, CheckCircle2, MessageSquare, Loader2, Trash2, Quote as QuoteIcon } from 'lucide-react';
@@ -15,7 +15,6 @@ import { fieldLabel } from './field-labels';
 interface ThreadCardProps {
     thread: Thread;
     currentUserId?: string;
-    isAdmin?: boolean;
     users?: any[];
     /** Deep-link target comment id (?commentId=). If it lives in this thread,
      *  auto-expand and let CommentItem scroll/flash it. */
@@ -25,7 +24,7 @@ interface ThreadCardProps {
     targetThreadId?: string | null;
 }
 
-export default function ThreadCard({ thread, currentUserId, isAdmin, users, targetCommentId, targetThreadId }: ThreadCardProps) {
+export default function ThreadCard({ thread, currentUserId, users, targetCommentId, targetThreadId }: ThreadCardProps) {
     const [isExpanded, setIsExpanded] = useState(false);
     const { data: comments = [], isLoading } = useComments(thread.id);
 
@@ -52,6 +51,10 @@ export default function ThreadCard({ thread, currentUserId, isAdmin, users, targ
     const updateThread = useUpdateThread();
     const deleteThread = useDeleteThread();
     const canDelete = useCanDelete(thread.engagement_id, 'discussion', thread.created_by);
+    // Same rule as PATCH /threads: the creator, admins and team leads, or
+    // discussion_edit (usePermission passes admins and team leads).
+    const hasDiscussionEdit = usePermission(thread.engagement_id, 'discussion_edit');
+    const canResolve = thread.created_by === currentUserId || hasDiscussionEdit;
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
     const handleToggleResolved = async () => {
@@ -117,21 +120,23 @@ export default function ThreadCard({ thread, currentUserId, isAdmin, users, targ
                         </div>
 
                         <div className="flex items-center gap-2">
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleToggleResolved();
-                                }}
-                                disabled={updateThread.isPending}
-                                className={`text-xs h-7 ${thread.is_resolved
-                                    ? 'text-slate-400 hover:text-white'
-                                    : 'text-green-400 hover:text-green-300'
-                                    }`}
-                            >
-                                {thread.is_resolved ? 'Reopen' : 'Resolve'}
-                            </Button>
+                            {canResolve && (
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleToggleResolved();
+                                    }}
+                                    disabled={updateThread.isPending}
+                                    className={`text-xs h-7 ${thread.is_resolved
+                                        ? 'text-slate-400 hover:text-white'
+                                        : 'text-green-400 hover:text-green-300'
+                                        }`}
+                                >
+                                    {thread.is_resolved ? 'Reopen' : 'Resolve'}
+                                </Button>
+                            )}
                             {canDelete && (
                                 <Button
                                     variant="ghost"
@@ -177,7 +182,6 @@ export default function ThreadCard({ thread, currentUserId, isAdmin, users, targ
                                             comment={comment}
                                             engagementId={thread.engagement_id}
                                             currentUserId={currentUserId}
-                                            isAdmin={isAdmin}
                                             users={users}
                                             highlight={comment.id === targetCommentId}
                                         />

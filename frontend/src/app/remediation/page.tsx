@@ -746,7 +746,6 @@ export default function RemediationPage() {
                                                                     resourceType="finding_remediation"
                                                                     resourceId={finding.id}
                                                                     currentUserId={user?.id}
-                                                                    isAdmin={user?.role === 'admin'}
                                                                 />
                                                             </div>
                                                         </div>
@@ -863,7 +862,6 @@ export default function RemediationPage() {
                                             resourceType="cleanup_artifact"
                                             resourceId={selectedEngagementId}
                                             currentUserId={user?.id}
-                                            isAdmin={user?.role === 'admin'}
                                         />
                                     </div>
                                 )}

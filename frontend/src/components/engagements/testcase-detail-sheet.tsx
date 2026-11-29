@@ -795,7 +795,6 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
                                     resourceType="testcase"
                                     resourceId={testcase.id}
                                     currentUserId={user?.id}
-                                    isAdmin={user?.role === 'admin'}
                                     users={engagement?.assigned_users}
                                     title="Peer-review comments"
                                 />

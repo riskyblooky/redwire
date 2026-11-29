@@ -31,6 +31,7 @@ section becomes one release entry.
 - Users who can view all engagements now find engagements and clients by name in search, not just their findings, assets and test cases.
 - Importing an Nmap scan from the Assets page now reads it the same way as the scan import: closed|filtered ports are no longer recorded as open, service versions include Nmap's extra info, and the OS match and MAC address appear in the asset description.
 - The asset filters (type, scope, scanned, pwned, created by, created after) apply to every asset, not just the page on screen, and the type filter and type badges match the configured asset types.
+- A comment's Edit button now shows for exactly who can edit it: team leads see it on other people's comments, and authors without the discussion_edit permission no longer get a button that fails. A thread's Resolve button shows only for its creator, admins, team leads and discussion_edit holders.
 
 ## [1.9.4] — 2026-11-27
 

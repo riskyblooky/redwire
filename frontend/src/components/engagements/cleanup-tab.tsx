@@ -510,7 +510,6 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
                     resourceType="cleanup_artifact"
                     resourceId={engagementId}
                     currentUserId={user?.id}
-                    isAdmin={user?.role === 'admin'}
                 />
             </div>
 

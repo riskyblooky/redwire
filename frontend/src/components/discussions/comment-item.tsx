@@ -5,7 +5,7 @@ import { Comment } from '@/lib/hooks/use-discussions';
 import { Button } from '@/components/ui/button';
 import { CheckCircle, Trash2, Pencil, Loader2 } from 'lucide-react';
 import { useResolveComment, useDeleteComment, useUpdateComment } from '@/lib/hooks/use-discussions';
-import { useCanDelete } from '@/lib/hooks/use-permissions';
+import { useCanDelete, useCanEdit } from '@/lib/hooks/use-permissions';
 import { formatDistanceToNow } from 'date-fns';
 import { parseUTCDate } from '@/lib/utils';
 import { UserAvatar } from '@/components/ui/user-avatar';
@@ -17,13 +17,12 @@ interface CommentItemProps {
     comment: Comment;
     engagementId: string;
     currentUserId?: string;
-    isAdmin?: boolean;
     users?: any[];
     /** When true (deep-linked via ?commentId=), scroll to and flash this comment. */
     highlight?: boolean;
 }
 
-export default function CommentItem({ comment, engagementId, currentUserId, isAdmin, users, highlight }: CommentItemProps) {
+export default function CommentItem({ comment, engagementId, currentUserId, users, highlight }: CommentItemProps) {
     const resolveComment = useResolveComment();
     const deleteComment = useDeleteComment();
     const updateComment = useUpdateComment();
@@ -31,7 +30,9 @@ export default function CommentItem({ comment, engagementId, currentUserId, isAd
 
     const [isEditing, setIsEditing] = useState(false);
     const [draft, setDraft] = useState(comment.content || '');
-    const canEditComment = comment.created_by === currentUserId || !!isAdmin;
+    // Same rule as PATCH /comments: admins and team leads edit any comment;
+    // others only their own, with discussion_edit (there is no edit-any).
+    const canEditComment = useCanEdit(engagementId, 'discussion', comment.created_by);
 
     const handleSaveEdit = async () => {
         const trimmed = draft.trim();
