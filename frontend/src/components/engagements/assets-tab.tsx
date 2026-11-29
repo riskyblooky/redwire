@@ -33,13 +33,11 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { useAssetsPage, useAssetFacets, useUpdateAsset, useDeleteAsset, useAssetPortFilters } from '@/lib/hooks/use-assets';
+import { useAssetsPage, useAssetFacets, useEngagementAssetLinks, useUpdateAsset, useDeleteAsset, useAssetPortFilters } from '@/lib/hooks/use-assets';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
-import { useFindings } from '@/lib/hooks/use-findings';
-import { useTestCases } from '@/lib/hooks/use-testcases';
 import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { usePermission, useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
@@ -520,21 +518,11 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
     const { data: facets } = useAssetFacets(engagementId);
 
     // Reverse-lookup maps
-    const findingsParams = useMemo(() => ({ engagement_id: engagementId }), [engagementId]);
-    const { data: findings = [] } = useFindings(findingsParams);
-    const { data: testcases = [] } = useTestCases(engagementId);
+    // Linked findings / test cases per asset ({id, title}), not every
+    // finding and test case of the engagement.
+    const { data: assetLinks } = useEngagementAssetLinks(engagementId);
     const { data: noteLinks } = useEngagementNoteLinks(engagementId);
     const notesByAsset = noteLinks?.asset || {};
-    const findingsByAsset = useMemo(() => {
-        const map: Record<string, { count: number; items: { id: string; name: string }[] }> = {};
-        findings.forEach((f: any) => { const ids = f.asset_ids || (f.assets || []).map((a: any) => a.id); ids.forEach((aid: string) => { if (!map[aid]) map[aid] = { count: 0, items: [] }; map[aid].count++; map[aid].items.push({ id: f.id, name: f.title }); }); });
-        return map;
-    }, [findings]);
-    const testcasesByAsset = useMemo(() => {
-        const map: Record<string, { count: number; items: { id: string; name: string }[] }> = {};
-        (testcases || []).forEach((tc: any) => { (tc.assets || []).forEach((a: any) => { if (!map[a.id]) map[a.id] = { count: 0, items: [] }; map[a.id].count++; map[a.id].items.push({ id: tc.id, name: tc.title }); }); });
-        return map;
-    }, [testcases]);
 
     // Column visibility — merge custom-field (show_in_list) columns so they
     // appear in the ColumnToggle and can be shown/hidden like any other.
@@ -895,8 +883,8 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
                                         onAddVaultItem={onAddVaultItem}
                                         onFilterByPort={setSearch}
                                         noteItems={notesByAsset[asset.id] || []}
-                                        findingItems={findingsByAsset[asset.id]?.items || []}
-                                        testcaseItems={testcasesByAsset[asset.id]?.items || []}
+                                        findingItems={(assetLinks?.finding[asset.id] || []).map((l) => ({ id: l.id, name: l.title }))}
+                                        testcaseItems={(assetLinks?.testcase[asset.id] || []).map((l) => ({ id: l.id, name: l.title }))}
                                         onViewDetail={handleAssetClick}
                                         col={col}
                                     />

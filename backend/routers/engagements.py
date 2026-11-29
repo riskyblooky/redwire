@@ -545,6 +545,47 @@ async def get_engagement_note_links(
     }
 
 
+@router.get("/{engagement_id}/asset-links")
+async def get_engagement_asset_links(
+    engagement_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """The findings and test cases linked to each asset, for the assets
+    table's link tooltips: ``{id, title}`` per link, keyed by asset id, so
+    the table needn't download every finding and test case.
+
+    Each half follows its list's rule (finding_view / testcase_view);
+    without it that half is empty rather than a 403, so the table loads."""
+    from models.associations import FindingAsset, TestCaseAsset
+    from models.finding import Finding
+    from models.testcase import TestCase
+
+    exists = await db.execute(select(Engagement.id).where(Engagement.id == engagement_id))
+    if exists.scalar_one_or_none() is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Engagement not found")
+    await require_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_VIEW, db, action="view this engagement")
+
+    async def _links(model, assoc, assoc_fk, permission) -> dict:
+        if not await has_engagement_perm(current_user, engagement_id, permission, db):
+            return {}
+        rows = await db.execute(
+            select(assoc.asset_id, model.id, model.title)
+            .join(model, model.id == assoc_fk)
+            .where(model.engagement_id == engagement_id)
+            .order_by(func.lower(model.title))
+        )
+        out: dict[str, list[dict]] = {}
+        for asset_id, item_id, title in rows.all():
+            out.setdefault(asset_id, []).append({"id": item_id, "title": title})
+        return out
+
+    return {
+        "finding": await _links(Finding, FindingAsset, FindingAsset.finding_id, Permission.FINDING_VIEW),
+        "testcase": await _links(TestCase, TestCaseAsset, TestCaseAsset.testcase_id, Permission.TESTCASE_VIEW),
+    }
+
+
 @router.get("/{engagement_id}/intel-infra-links")
 async def get_engagement_intel_infra_links(
     engagement_id: str,

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
 import { fetchAllPages } from '../fetch-all';
@@ -88,6 +89,42 @@ export function useAssetFacets(engagementId?: string) {
             });
             return data;
         },
+        staleTime: 30_000,
+    });
+}
+
+export interface AssetLinkRef { id: string; title: string }
+export interface EngagementAssetLinks {
+    finding: Record<string, AssetLinkRef[]>;
+    testcase: Record<string, AssetLinkRef[]>;
+}
+
+/**
+ * The findings and test cases linked to each asset ({id, title}, keyed by
+ * asset id), for the assets table's link tooltips, instead of downloading
+ * every finding and test case. A finding / test-case mutation invalidates
+ * only its own key, so this refetches when any of findings / testcases /
+ * assets is invalidated (the maps used to be derived from those lists).
+ */
+export function useEngagementAssetLinks(engagementId: string) {
+    const queryClient = useQueryClient();
+    const queryKey = ['assets', 'links', engagementId];
+    useEffect(() => {
+        return queryClient.getQueryCache().subscribe((event) => {
+            if (event.type !== 'updated' || event.action.type !== 'invalidate') return;
+            const root = event.query.queryKey[0];
+            if (root === 'findings' || root === 'testcases') {
+                queryClient.invalidateQueries({ queryKey: ['assets', 'links', engagementId], exact: true });
+            }
+        });
+    }, [queryClient, engagementId]);
+    return useQuery<EngagementAssetLinks>({
+        queryKey,
+        queryFn: async () => {
+            const { data } = await api.get<EngagementAssetLinks>(`/engagements/${engagementId}/asset-links`);
+            return data;
+        },
+        enabled: !!engagementId,
         staleTime: 30_000,
     });
 }
