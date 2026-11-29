@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query
+from auth.rbac import sees_every_engagement
 from schemas._field_limits import MAX_LIST_LIMIT
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_, func, distinct
@@ -501,8 +502,7 @@ async def auto_assign_users(
     )
     # Same scope as /team-availability (GHSA-fpj5-2p59-xq8r): the response
     # names each engagement, so only ones the caller may see.
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
-    can_view_all = is_admin or await has_global_permission(
+    can_view_all = sees_every_engagement(current_user) or await has_global_permission(
         current_user, Permission.VIEW_ALL_ENGAGEMENTS, db
     )
     if not can_view_all:

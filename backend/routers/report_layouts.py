@@ -16,18 +16,15 @@ from schemas.report_layout import (
     ReportSectionCreate,
 )
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission
+from auth.rbac import check_engagement_permission, has_engagement_perm
 from models.permission import Permission
 
 router = APIRouter(prefix="/engagements", tags=["report-layouts"])
 
 
 async def _check_report_read(user: User, engagement_id: str, db: AsyncSession):
-    is_admin = user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
-    if not is_admin:
-        has_perm = await check_engagement_permission(user.id, engagement_id, Permission.REPORT_VIEW.value, db)
-        if not has_perm:
-            raise HTTPException(status_code=403, detail="Insufficient permissions")
+    if not await has_engagement_perm(user, engagement_id, Permission.REPORT_VIEW, db):
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
 
 
 async def _check_report_write(user: User, engagement_id: str, db: AsyncSession):

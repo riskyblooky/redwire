@@ -132,15 +132,7 @@ async def get_vault_items(
     (the encrypted fields are not searchable). Sort by ``created_at``,
     ``updated_at``, ``name``, ``item_type`` or ``created_by_username``."""
     # Authorization Check using RBAC
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
-    
-    if not is_admin:
-        has_permission = await check_engagement_permission(current_user.id, engagement_id, Permission.VAULT_VIEW.value, db)
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'vault_view' permission to view vault items."
-            )
+    await require_engagement_perm(current_user, engagement_id, Permission.VAULT_VIEW, db, action="view vault items")
 
     filters = [VaultItem.engagement_id == engagement_id]
     if item_type:

@@ -12,8 +12,7 @@ from models.asset import Asset
 from models.asset_port import AssetPort, PortProtocol, PortState
 from schemas.asset import AssetCreate, AssetUpdate, AssetResponse, AssetPortCreate, AssetPortUpdate, AssetPortResponse, AssetImportResult
 from auth.dependencies import get_current_user
-from auth.rbac import require_engagement_perm, require_owned_perm
-from models.user import UserRole
+from auth.rbac import require_engagement_perm, require_owned_perm, scope_filter
 from models.permission import Permission
 import logging
 import os
@@ -634,11 +633,8 @@ def _asset_list_filters(current_user: User, engagement_id, term, port, service, 
         filters.append(Asset.created_at >= datetime.combine(created_after, datetime.min.time()))
     # Restrict to engagements where the caller's role can view these
     # (same rule as the single-item GET) for non-admins
-    if current_user.role not in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]:
-        from auth.rbac import engagements_with_permission
-        filters.append(Asset.engagement_id.in_(
-            engagements_with_permission(current_user.id, Permission.ASSET_VIEW.value)
-        ))
+    if (clause := scope_filter(current_user, Asset.engagement_id, Permission.ASSET_VIEW)) is not None:
+        filters.append(clause)
     return filters
 
 

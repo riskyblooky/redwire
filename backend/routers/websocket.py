@@ -9,11 +9,11 @@ import logging
 from utils.collaboration import manager
 from auth import decode_token
 from auth.jwt import is_token_blacklisted
-from auth.rbac import check_engagement_permission
+from auth.rbac import has_engagement_perm
 from models.permission import Permission
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from models.user import User, UserRole
+from models.user import User
 # Looked up as database.AsyncSessionLocal at call time (tests patch it).
 import database as _database
 
@@ -171,10 +171,7 @@ async def _engagement_view_allowed(user_row: User, engagement_id: str, db: Async
     Admin / read-only-admin / team-lead bypass the per-engagement gate, the
     same pattern as every REST view endpoint; without it an admin who isn't
     a direct member couldn't open the collaboration WS at all."""
-    role = getattr(user_row.role, "value", user_row.role)
-    if role in (UserRole.ADMIN.value, UserRole.READ_ONLY_ADMIN.value, UserRole.TEAM_LEAD.value):
-        return True
-    return await check_engagement_permission(user_row.id, engagement_id, Permission.ENGAGEMENT_VIEW.value, db)
+    return await has_engagement_perm(user_row, engagement_id, Permission.ENGAGEMENT_VIEW, db)
 
 
 @contextlib.asynccontextmanager
@@ -533,29 +530,15 @@ async def yjs_websocket_endpoint(
 
 async def _note_access(user_row: User, note, db: AsyncSession) -> Optional[bool]:
     """None = may not view the note; otherwise whether they may edit it."""
-    role = user_row.role.value
-    # Mirrors routers/notes.py:
-    #   - VIEW bypass: admin / read-only-admin / team-lead (three roles).
-    #     Previously an admin who wasn't a direct engagement member
-    #     couldn't open the Y.js sync socket at all — the WS was a
-    #     *stricter* door than the REST fetch, so the note metadata
-    #     loaded fine and the collab handshake silently hung.
-    #   - WRITE bypass: admin / team-lead only (two roles — no
-    #     read-only-admin). read-only-admin passes VIEW but must not
-    #     write, matching notes.py and every other REST edit gate.
-    is_admin_view = role in (
-        UserRole.ADMIN.value,
-        UserRole.READ_ONLY_ADMIN.value,
-        UserRole.TEAM_LEAD.value,
-    )
-    if not is_admin_view and not await check_engagement_permission(
-        user_row.id, note.engagement_id, Permission.NOTE_VIEW.value, db
-    ):
+    # Mirrors routers/notes.py: viewing bypasses for admin / read-only
+    # admin / team lead, editing only for admin / team lead (read-only admin
+    # views but never writes). An admin who isn't a member must still be
+    # able to open the Y.js socket, or the collab handshake hangs while the
+    # REST fetch of the same note works.
+    if not await has_engagement_perm(user_row, note.engagement_id, Permission.NOTE_VIEW, db):
         return None
-    if role in (UserRole.ADMIN.value, UserRole.TEAM_LEAD.value):
-        return True
-    edit_perm = Permission.NOTE_EDIT.value if note.created_by == user_row.id else Permission.NOTE_EDIT_ANY.value
-    return await check_engagement_permission(user_row.id, note.engagement_id, edit_perm, db)
+    edit_perm = Permission.NOTE_EDIT if note.created_by == user_row.id else Permission.NOTE_EDIT_ANY
+    return await has_engagement_perm(user_row, note.engagement_id, edit_perm, db)
 
 
 @router.websocket("/ws/yjs/field/{resource_type}/{resource_id}/{field}")

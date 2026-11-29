@@ -38,14 +38,13 @@ from models.spray import SprayCampaign, SprayResult
 from models.associations import EngagementAssignment
 from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission
-from auth.rbac import apply_stats_scope, scope_to_assignments
+from auth.rbac import apply_stats_scope, scope_to_assignments, sees_every_engagement
 from utils.custom_fields import get_active_definitions
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
-_ADMIN_ROLES = (UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD)
 
 # Group-by / series columns that name a specific entity (an engagement,
 # client, user, host, campaign, …). When a global stats page is viewed by
@@ -1202,7 +1201,7 @@ async def _run_single_query(
         )
         if not is_admin_eff:
             query = _apply_assignment_scope(query, req, current_user)
-    elif scope_to_user and current_user.role not in _ADMIN_ROLES:
+    elif scope_to_user and not sees_every_engagement(current_user):
         query = _apply_assignment_scope(query, req, current_user)
 
     rows = (await db.execute(query)).all()

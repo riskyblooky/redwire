@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from auth.rbac import sees_every_engagement
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, update
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from models.client import Client
 from models.engagement import Engagement
 from models.configurable_type import ConfigurableType
@@ -209,7 +210,7 @@ async def get_clients(
     """Get all clients as a flat list."""
     # GHSA-fj3c-4c5j-cq87: confine non-admins to their granted clients.
     accessible_ids = None
-    if current_user.role not in (UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD):
+    if not sees_every_engagement(current_user):
         accessible_ids = await get_accessible_client_ids(current_user.id, db)
         if not accessible_ids:
             return []
@@ -248,7 +249,7 @@ async def get_client_tree(
     """Get the full hierarchical client tree."""
     # GHSA-fj3c-4c5j-cq87: confine non-admins to their granted clients.
     accessible_ids = None
-    if current_user.role not in (UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD):
+    if not sees_every_engagement(current_user):
         accessible_ids = await get_accessible_client_ids(current_user.id, db)
         if not accessible_ids:
             return []
@@ -695,7 +696,7 @@ async def _ensure_client_visible(client_id: str, current_user: User, db: AsyncSe
     exists = await db.execute(select(Client.id).where(Client.id == client_id))
     if exists.scalar_one_or_none() is None:
         raise HTTPException(status_code=404, detail="Client not found")
-    if current_user.role in (UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD):
+    if sees_every_engagement(current_user):
         return
     accessible = await get_accessible_client_ids(current_user.id, db)
     if client_id not in accessible:

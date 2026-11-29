@@ -28,12 +28,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from models.markdown_image import MarkdownImage
 from models.engagement import Engagement
 from models.permission import Permission
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission
+from auth.rbac import has_engagement_perm
 from utils import storage_tx
 from utils.storage import storage_service
 from utils.uploads import sanitize_original_filename
@@ -58,12 +58,7 @@ _EXT_FALLBACK = {
 
 async def _check_engagement_view(user: User, engagement_id: str, db: AsyncSession) -> None:
     """Raise 403 unless user has view access to the engagement."""
-    if user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]:
-        return
-    has = await check_engagement_permission(
-        user.id, engagement_id, Permission.ENGAGEMENT_VIEW.value, db
-    )
-    if not has:
+    if not await has_engagement_perm(user, engagement_id, Permission.ENGAGEMENT_VIEW, db):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You don't have permission to access this engagement",

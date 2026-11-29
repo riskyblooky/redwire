@@ -125,17 +125,7 @@ async def get_notes(
     ``limit`` is given. The total matching is in ``X-Total-Count``. ``q``
     searches title and content, title matches first. Sort by
     ``updated_at`` (default), ``created_at`` or ``title``."""
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
-
-    if not is_admin:
-        has_permission = await check_engagement_permission(
-            current_user.id, engagement_id, Permission.NOTE_VIEW.value, db
-        )
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'note_view' permission."
-            )
+    await require_engagement_perm(current_user, engagement_id, Permission.NOTE_VIEW, db, action="view notes")
 
     from models.user import User as UserModel
     CreatorUser = UserModel.__table__.alias("creator_user")

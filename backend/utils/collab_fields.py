@@ -28,9 +28,9 @@ from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth.rbac import check_engagement_permission
+from auth.rbac import has_engagement_perm
 from models.permission import Permission
-from models.user import User, UserRole
+from models.user import User
 
 COLLAB_FIELDS = {
     "finding": {"description", "impact", "steps_to_reproduce", "technical_details", "mitigations", "references"},
@@ -52,8 +52,6 @@ _FIELD_LABELS = {
     "actual_result": "Actual Result", "content": "Content",
 }
 
-_VIEW_BYPASS = (UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD)
-_EDIT_BYPASS = (UserRole.ADMIN, UserRole.TEAM_LEAD)
 
 # resource_type → (VIEW, EDIT (own), EDIT_ANY)
 _RECORD_PERMS = {
@@ -119,13 +117,10 @@ async def resolve_collab_target(
         view_perm, own_perm, any_perm = _RECORD_PERMS[resource_type]
         edit_perm = own_perm if owner_id == user.id else any_perm
 
-    if user.role not in _VIEW_BYPASS and not await check_engagement_permission(
-        user.id, engagement_id, view_perm.value, db
-    ):
+    # Role bypasses: read roles for the view, admin / team lead for the edit.
+    if not await has_engagement_perm(user, engagement_id, view_perm, db):
         return None
-    can_edit = user.role in _EDIT_BYPASS or await check_engagement_permission(
-        user.id, engagement_id, edit_perm.value, db
-    )
+    can_edit = await has_engagement_perm(user, engagement_id, edit_perm, db)
     return CollabTarget(engagement_id=engagement_id, content=content, can_edit=can_edit)
 
 

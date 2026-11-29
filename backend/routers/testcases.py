@@ -12,7 +12,7 @@ from models.user import User
 from models.testcase import TestCase
 from schemas.testcase import TestCaseCreate, TestCaseUpdate, TestCaseResponse
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, has_engagement_perm, is_engagement_member, require_engagement_perm, require_owned_perm
+from auth.rbac import check_engagement_permission, has_engagement_perm, is_engagement_member, require_engagement_perm, require_owned_perm, scope_filter
 from models.user import UserRole
 from models.permission import Permission
 import uuid
@@ -53,11 +53,8 @@ def _testcase_list_filters(current_user: User, engagement_id, category, tag, exe
         filters.append(listing.search_clause(term, [TestCase.title, TestCase.category, TestCase.description]))
     # Restrict to engagements where the caller's role can view these
     # (same rule as the single-item GET) for non-admins
-    if current_user.role not in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]:
-        from auth.rbac import engagements_with_permission
-        filters.append(TestCase.engagement_id.in_(
-            engagements_with_permission(current_user.id, Permission.TESTCASE_VIEW.value)
-        ))
+    if (clause := scope_filter(current_user, TestCase.engagement_id, Permission.TESTCASE_VIEW)) is not None:
+        filters.append(clause)
     return filters
 
 
@@ -220,15 +217,7 @@ async def get_testcase(
     testcase, creator_username, creator_full_name, creator_profile_photo = row
     
     # Authorization Check using RBAC
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
-    
-    if not is_admin:
-        has_permission = await check_engagement_permission(current_user.id, testcase.engagement_id, Permission.TESTCASE_VIEW.value, db)
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'testcase_view' permission to view test cases."
-            )
+    await require_engagement_perm(current_user, testcase.engagement_id, Permission.TESTCASE_VIEW, db, action="view test cases")
     
     testcase_dict = TestCaseResponse.model_validate(testcase).model_dump()
     testcase_dict["created_by_username"] = creator_username

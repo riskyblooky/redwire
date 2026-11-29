@@ -21,7 +21,10 @@ def perms(monkeypatch):
 
     async def _check(user_id, engagement_id, perm, db):
         return (user_id, perm) in granted
-    monkeypatch.setattr(collab_fields, "check_engagement_permission", _check)
+    # The gate is has_engagement_perm (role bypass first), which resolves
+    # check_engagement_permission in auth.rbac.
+    import auth.rbac
+    monkeypatch.setattr(auth.rbac, "check_engagement_permission", _check)
     return granted
 
 

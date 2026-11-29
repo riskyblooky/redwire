@@ -39,7 +39,7 @@ from sqlalchemy import and_, cast, false, func, not_, or_, select, String
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, engagements_with_permission
+from auth.rbac import check_engagement_permission, engagements_with_permission, sees_every_engagement
 from models.permission import Permission
 from database import get_db
 from models.asset import Asset
@@ -48,7 +48,7 @@ from models.client import Client
 from models.engagement import Engagement
 from models.finding import Finding
 from models.testcase import TestCase
-from models.user import User, UserRole
+from models.user import User
 from models.vault import VaultItem
 from models.note import Note
 from models.discussion import Comment, Thread
@@ -648,7 +648,7 @@ def _extract_text_terms(node: Any) -> List[str]:
 # ── permission helper ────────────────────────────────────────────────────
 
 async def _get_accessible_engagement_ids(user: User, db: AsyncSession) -> Optional[List[str]]:
-    if user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]:
+    if sees_every_engagement(user):
         return None
     result = await db.execute(
         select(EngagementAssignment.engagement_id)

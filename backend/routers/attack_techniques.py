@@ -23,7 +23,7 @@ from models.finding import Finding
 from models.testcase import TestCase
 from models.associations import FindingAttackTechnique, TestCaseAttackTechnique
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission
+from auth.rbac import check_engagement_permission, has_engagement_perm
 from models.permission import Permission
 
 logger = logging.getLogger(__name__)
@@ -71,10 +71,8 @@ async def get_attack_coverage(
 
     # Gate the read on FINDING_VIEW (admins bypass) — this exposes finding/testcase
     # data, like suggest_techniques and attack_graph.get_attack_graph.
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
-    if not is_admin:
-        if not await check_engagement_permission(current_user.id, engagement_id, Permission.FINDING_VIEW.value, db):
-            raise HTTPException(403, "Insufficient permissions for this engagement.")
+    if not await has_engagement_perm(current_user, engagement_id, Permission.FINDING_VIEW, db):
+        raise HTTPException(403, "Insufficient permissions for this engagement.")
 
     # Fetch all findings for this engagement with their techniques
     findings_result = await db.execute(
@@ -581,10 +579,8 @@ async def export_navigator_json(
         raise HTTPException(404, "Engagement not found")
 
     # Gate the read on FINDING_VIEW (admins bypass) — exports finding/technique data.
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
-    if not is_admin:
-        if not await check_engagement_permission(current_user.id, engagement_id, Permission.FINDING_VIEW.value, db):
-            raise HTTPException(403, "Insufficient permissions for this engagement.")
+    if not await has_engagement_perm(current_user, engagement_id, Permission.FINDING_VIEW, db):
+        raise HTTPException(403, "Insufficient permissions for this engagement.")
 
     # Fetch coverage data
     findings_result = await db.execute(

@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File as FastAPIFile
+from auth.rbac import has_engagement_perm
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, or_
 from sqlalchemy.orm import selectinload
@@ -8,7 +9,7 @@ from datetime import datetime
 from database import get_db
 from auth.dependencies import get_current_user
 from auth.permissions import require_global_permission
-from models.user import User, UserRole
+from models.user import User
 from models.permission import Permission
 from models.intel_item import IntelItem, IntelItemType, IntelSeverity
 from models.intel_attachment import IntelAttachment
@@ -125,10 +126,7 @@ async def _can_view_linked(current_user: User, eng_id: str, perm: Permission, db
     """Intel items are global but what they link to isn't: a linked finding /
     test case / note is only shown (or unlinkable) for callers who can view
     it in its engagement."""
-    from auth.rbac import check_engagement_permission
-    if current_user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]:
-        return True
-    return await check_engagement_permission(current_user.id, eng_id, perm.value, db)
+    return await has_engagement_perm(current_user, eng_id, perm, db)
 
 
 @router.get("/items/{item_id}", response_model=IntelItemDetail)

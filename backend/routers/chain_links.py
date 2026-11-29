@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from typing import Optional
 
 from database import get_db
+from models.permission import Permission
 from models.user import User, UserRole
 from models.engagement import Engagement
 from models.finding import Finding
@@ -17,7 +18,7 @@ from schemas.chain_link import (
     ChainLinkOut, ChainNeighbor, ChainLinksForEntity,
 )
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission
+from auth.rbac import check_engagement_permission, has_engagement_perm
 from utils.collaboration import create_activity_log, manager
 
 router = APIRouter(prefix="/engagements", tags=["chain-links"])
@@ -27,9 +28,7 @@ _TYPE_MODEL = {"testcase": TestCase, "finding": Finding, "vault_item": VaultItem
 
 # ── permission helpers (mirror attack_graph.py) ──
 async def _require_view(current_user: User, engagement_id: str, db: AsyncSession):
-    if current_user.role in (UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD):
-        return
-    if not await check_engagement_permission(current_user.id, engagement_id, "engagement_view", db):
+    if not await has_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_VIEW, db):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
 

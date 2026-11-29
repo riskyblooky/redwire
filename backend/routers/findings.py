@@ -23,7 +23,7 @@ from models.evidence import Evidence
 from schemas.finding import FindingCreate, FindingUpdate, FindingResponse, TagResponse
 from schemas.evidence import EvidenceResponse
 from auth.dependencies import get_current_user
-from auth.rbac import can_modify_resource, check_engagement_permission, is_engagement_member, require_engagement_perm, require_owned_perm
+from auth.rbac import can_modify_resource, check_engagement_permission, is_engagement_member, require_engagement_perm, require_owned_perm, role_bypasses, scope_filter, sees_every_engagement, writes_every_engagement
 from models.user import UserRole
 from models.permission import Permission
 from utils.storage import storage_service
@@ -64,11 +64,8 @@ def _finding_list_filters(current_user: User, engagement_id, severity, status, c
             Finding.title, Finding.description, cast(Finding.status, String), cast(Finding.severity, String)]))
     # Restrict to engagements where the caller's role can view these (same
     # rule as the single-item GET) for non-admins.
-    if current_user.role not in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]:
-        from auth.rbac import engagements_with_permission
-        filters.append(Finding.engagement_id.in_(
-            engagements_with_permission(current_user.id, Permission.FINDING_VIEW.value)
-        ))
+    if (clause := scope_filter(current_user, Finding.engagement_id, Permission.FINDING_VIEW)) is not None:
+        filters.append(clause)
     return filters
 
 
@@ -388,14 +385,7 @@ async def _finding_detail(db: AsyncSession, finding_id: str, viewer: Optional[Us
     finding, creator_username, creator_full_name, creator_profile_photo = row
 
     if viewer is not None:
-        is_admin = viewer.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
-        if not is_admin:
-            has_permission = await check_engagement_permission(viewer.id, finding.engagement_id, Permission.FINDING_VIEW.value, db)
-            if not has_permission:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Insufficient permissions. You need the 'finding_view' permission to view findings."
-                )
+        await require_engagement_perm(viewer, finding.engagement_id, Permission.FINDING_VIEW, db, action="view findings")
 
     # Count unresolved discussion threads for this finding
     from models.discussion import Thread
@@ -1211,8 +1201,7 @@ async def get_evidence_url(
 ):
     """Generate a presigned URL for an evidence file."""
     # Authorization Check
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
-    if not is_admin:
+    if not role_bypasses(current_user, Permission.EVIDENCE_VIEW):
         # Resolve engagement_id via finding
         eng_res = await db.execute(select(Finding.engagement_id).where(Finding.id == finding_id))
         eng_id = eng_res.scalar_one_or_none()
@@ -1399,8 +1388,9 @@ async def _load_finding_for_review(finding_id: str, db: AsyncSession, current_us
     finding = (await db.execute(select(Finding).where(Finding.id == finding_id))).scalar_one_or_none()
     if not finding:
         raise HTTPException(status_code=404, detail="Finding not found")
-    admin_roles = [UserRole.ADMIN, UserRole.TEAM_LEAD] if write else [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
-    if current_user.role not in admin_roles:
+    # Writes bypass only for admin / team lead; the gate itself is finding_view.
+    bypass = writes_every_engagement(current_user) if write else sees_every_engagement(current_user)
+    if not bypass:
         if not await check_engagement_permission(current_user.id, finding.engagement_id, Permission.FINDING_VIEW.value, db):
             raise HTTPException(status_code=403, detail="Insufficient permissions for this finding.")
     return finding

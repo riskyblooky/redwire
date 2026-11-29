@@ -13,7 +13,7 @@ from models.testcase import TestCase
 from models.asset import Asset
 from schemas.cleanup_artifact import CleanupArtifactCreate, CleanupArtifactUpdate, CleanupArtifactResponse
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, require_engagement_perm
+from auth.rbac import check_engagement_permission, require_engagement_perm, sees_every_engagement, writes_every_engagement
 from models.permission import Permission
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
 from sqlalchemy.orm import selectinload
@@ -24,13 +24,9 @@ router = APIRouter(prefix="/cleanup-artifacts", tags=["cleanup-artifacts"])
 
 # ── Engagement-scoping guards (GHSA-6r9w-whxr-3gvr) ─────────────────────
 
-def _is_admin(user: User) -> bool:
-    return user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
-
-
-def _is_write_admin(user: User) -> bool:
-    # READ_ONLY_ADMIN views everything but only writes with an explicit grant.
-    return user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+# READ_ONLY_ADMIN views everything but only writes with an explicit grant.
+_is_admin = sees_every_engagement
+_is_write_admin = writes_every_engagement
 
 
 async def _require_artifact_view(

@@ -352,6 +352,32 @@ def role_bypasses(user, permission) -> bool:
     return user.role in roles
 
 
+def sees_every_engagement(user) -> bool:
+    """The roles that read every engagement without an assignment (admin,
+    read-only admin, team lead): the bypass behind every ``*_view`` gate,
+    for callers that scope by engagement rather than check one permission."""
+    return user.role in READ_BYPASS_ROLES
+
+
+def writes_every_engagement(user) -> bool:
+    """The roles that write on every engagement without an assignment
+    (admin, team lead; never read-only admin)."""
+    return user.role in WRITE_BYPASS_ROLES
+
+
+def scope_filter(user, column, permission):
+    """WHERE clause limiting ``column`` (an engagement id) to the
+    engagements where ``user`` holds ``permission``, or None when their role
+    bypasses it: the list form of has_engagement_perm.
+
+        if (clause := scope_filter(current_user, Finding.engagement_id, Permission.FINDING_VIEW)) is not None:
+            filters.append(clause)
+    """
+    if role_bypasses(user, permission):
+        return None
+    return column.in_(engagements_with_permission(user.id, _perm_value(permission)))
+
+
 async def has_engagement_perm(user, engagement_id: Optional[str], permission, db: AsyncSession) -> bool:
     """Role bypass, else the permission via the user's role on this
     engagement. No engagement → only the bypass roles pass."""

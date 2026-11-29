@@ -14,7 +14,7 @@ from schemas.discussion import (
     ActivityLogResponse
 )
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, is_engagement_member, require_engagement_perm
+from auth.rbac import check_engagement_permission, is_engagement_member, require_engagement_perm, scope_filter, sees_every_engagement
 from models.permission import Permission
 from models.associations import EngagementAssignment
 from datetime import datetime, timedelta
@@ -103,15 +103,8 @@ async def get_threads(
     searches the title. Sort by ``created_at``, ``title``, ``is_resolved``
     or ``comment_count``."""
     # Authorization Check - need discussion_view permission
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
-    
-    if not is_admin and engagement_id:
-        has_permission = await check_engagement_permission(current_user.id, engagement_id, Permission.DISCUSSION_VIEW.value, db)
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'discussion_view' permission to view threads."
-            )
+    if engagement_id:
+        await require_engagement_perm(current_user, engagement_id, Permission.DISCUSSION_VIEW, db, action="view threads")
     
     comment_count = func.count(Comment.id)
     query = select(Thread, comment_count.label("comment_count")).outerjoin(
@@ -132,11 +125,8 @@ async def get_threads(
 
     # Restrict to engagements where the caller holds discussion_view (the
     # per-engagement check above only runs when engagement_id is given)
-    if current_user.role not in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]:
-        from auth.rbac import engagements_with_permission
-        filters.append(Thread.engagement_id.in_(
-            engagements_with_permission(current_user.id, Permission.DISCUSSION_VIEW.value)
-        ))
+    if (clause := scope_filter(current_user, Thread.engagement_id, Permission.DISCUSSION_VIEW)) is not None:
+        filters.append(clause)
 
     sortable = {"created_at": Thread.created_at, "title": func.lower(Thread.title),
                 "is_resolved": Thread.is_resolved, "comment_count": comment_count}
@@ -166,15 +156,7 @@ async def get_thread(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Thread not found")
     
     # Authorization Check - need discussion_view permission
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
-    
-    if not is_admin:
-        has_permission = await check_engagement_permission(current_user.id, thread.engagement_id, Permission.DISCUSSION_VIEW.value, db)
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'discussion_view' permission to view this thread."
-            )
+    await require_engagement_perm(current_user, thread.engagement_id, Permission.DISCUSSION_VIEW, db, action="view this thread")
     
     # Get comment count
     count_result = await db.execute(
@@ -845,7 +827,7 @@ async def get_activity_log(
     # Same visibility as the feed: only the resource types the caller may
     # view on this engagement (it was membership-only, so a member without
     # e.g. vault_view still saw vault item names and change details here).
-    if current_user.role not in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]:
+    if not sees_every_engagement(current_user):
         visible = await _feed_visibility_clause(db, current_user, engagement_id)
         if visible is None:
             return {"items": [], "total": 0}
@@ -1290,7 +1272,7 @@ async def get_activity_feed(
     if date_to:
         base_query = base_query.where(ActivityLog.created_at <= date_to)
 
-    if current_user.role not in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]:
+    if not sees_every_engagement(current_user):
         visible = await _feed_visibility_clause(db, current_user, engagement_id)
         if visible is None:
             return {"items": [], "total": 0}

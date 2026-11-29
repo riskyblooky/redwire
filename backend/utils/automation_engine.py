@@ -341,23 +341,17 @@ async def _recipient_can_see_engagement(db: AsyncSession, uid: str, engagement_i
     """Mirror the read-side gate before notifying someone about an
     engagement event: admin/lead bypass, VIEW_ALL_ENGAGEMENTS bypass,
     otherwise engagement_view on this engagement. No engagement → no gate."""
-    from auth.rbac import check_engagement_permission
-    from auth.permissions import has_global_permission
+    from auth.rbac import has_engagement_perm
     from models.permission import Permission
-    from models.user import User, UserRole
+    from models.user import User
     if not engagement_id:
         return True
     try:
         user = (await db.execute(select(User).where(User.id == uid))).scalar_one_or_none()
         if user is None:
             return False
-        if user.role in (UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD):
-            return True
-        if await has_global_permission(user, Permission.VIEW_ALL_ENGAGEMENTS, db):
-            return True
-        return await check_engagement_permission(
-            uid, engagement_id, Permission.ENGAGEMENT_VIEW.value, db
-        )
+        # Role bypass, the view-all tier, or engagement_view on the engagement.
+        return await has_engagement_perm(user, engagement_id, Permission.ENGAGEMENT_VIEW, db)
     except Exception:
         return False  # fail closed
 

@@ -13,9 +13,9 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy import select
 from typing import Optional
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from models.permission import Permission
-from auth.rbac import check_engagement_permission, require_engagement_perm
+from auth.rbac import has_engagement_perm, require_engagement_perm
 from models.asset import Asset
 from utils.asset_types import canonical_name, configured_asset_types
 from models.asset_port import AssetPort, PortProtocol, PortState
@@ -527,8 +527,7 @@ async def list_scan_imports(
     name, tool, scanner and command. Sort by ``created_at`` or
     ``source_tool``."""
     # A read: ASSET_VIEW (read-only admins included), not the import write gate.
-    if current_user.role not in (UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD) \
-            and not await check_engagement_permission(current_user.id, engagement_id, Permission.ASSET_VIEW.value, db):
+    if not await has_engagement_perm(current_user, engagement_id, Permission.ASSET_VIEW, db):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions for this engagement.")
 
     filters = [ScanImport.engagement_id == engagement_id]

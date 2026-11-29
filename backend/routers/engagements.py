@@ -15,7 +15,7 @@ from schemas.engagement import (
     EngagementPhaseResponse, EngagementPhaseUpdate,
 )
 from auth.dependencies import get_current_user
-from auth.rbac import can_modify_resource, has_engagement_perm, require_engagement_perm
+from auth.rbac import can_modify_resource, check_engagement_permission, has_engagement_perm, require_engagement_perm, sees_every_engagement
 
 from sqlalchemy.orm import selectinload
 from models.associations import EngagementAssignment
@@ -264,7 +264,7 @@ async def get_engagements(
     # `mine=true` lets an all-access user (admin / VIEW_ALL) narrow the list to
     # just their own assignments — so it forces the assignment filter on.
     can_view_all = (not mine) and (
-        current_user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
+        sees_every_engagement(current_user)
         or await has_global_permission(current_user, Permission.VIEW_ALL_ENGAGEMENTS, db)
     )
     if not can_view_all:
@@ -433,15 +433,7 @@ async def get_engagement(
         )
 
     # Authorization Check using RBAC
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
-    
-    if not is_admin:
-        has_permission = await check_engagement_permission(current_user.id, engagement_id, Permission.ENGAGEMENT_VIEW.value, db)
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'engagement_view' permission to view this engagement."
-            )
+    await require_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_VIEW, db, action="view this engagement")
     
     return engagement
 
@@ -1259,8 +1251,7 @@ async def get_engagement_phases(
     """Get phases for an engagement."""
     # Was ungated (any authenticated user could read any engagement's phases by
     # id). Gate on ENGAGEMENT_VIEW like the other engagement reads.
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
-    if not is_admin and not await check_engagement_permission(current_user.id, engagement_id, Permission.ENGAGEMENT_VIEW.value, db):
+    if not await has_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_VIEW, db):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions for this engagement.")
     result = await db.execute(
         select(EngagementPhase)
