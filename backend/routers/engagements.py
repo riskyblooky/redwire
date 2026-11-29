@@ -6,7 +6,7 @@ from sqlalchemy import case, select, func, and_, or_, delete as sa_delete
 from typing import List, Optional
 import logging
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from models.engagement import Engagement, EngagementStatus
 from models.engagement_phase import EngagementPhase
 from models.client import Client
@@ -15,7 +15,7 @@ from schemas.engagement import (
     EngagementPhaseResponse, EngagementPhaseUpdate,
 )
 from auth.dependencies import get_current_user
-from auth.rbac import can_modify_resource, check_engagement_permission, has_engagement_perm, require_engagement_perm, sees_every_engagement
+from auth.rbac import can_modify_resource, check_engagement_permission, has_engagement_perm, require_engagement_perm, sees_every_engagement, writes_every_engagement
 
 from sqlalchemy.orm import selectinload
 from models.associations import EngagementAssignment
@@ -766,7 +766,7 @@ async def update_engagement(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Engagement not found")
     
     # Check if user has permission to modify using RBAC
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(current_user)
     
     if not is_admin:
         has_permission = await check_engagement_permission(current_user.id, engagement_id, Permission.ENGAGEMENT_EDIT.value, db)
@@ -1268,7 +1268,7 @@ async def generate_engagement_phases(
     current_user: User = Depends(get_current_user),
 ):
     """Generate default phases for an existing engagement that has none."""
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(current_user)
     if not is_admin and not await check_engagement_permission(current_user.id, engagement_id, Permission.ENGAGEMENT_EDIT.value, db):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -1311,7 +1311,7 @@ async def update_engagement_phases(
     current_user: User = Depends(get_current_user),
 ):
     """Bulk-update phase dates for an engagement."""
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(current_user)
     if not is_admin and not await check_engagement_permission(current_user.id, engagement_id, Permission.ENGAGEMENT_EDIT.value, db):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

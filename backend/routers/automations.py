@@ -14,7 +14,7 @@ from models.automation import AutomationRule, TRIGGER_TYPES
 from models.permission import Permission
 from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission
-from auth.rbac import check_engagement_permission
+from auth.rbac import check_engagement_permission, writes_every_engagement
 from rate_limit import limiter
 from utils.ssrf import validate_outbound_url_sync, OutboundURLError
 
@@ -336,7 +336,7 @@ async def create_rule(
         raise HTTPException(403, "You don't have permission to create automations")
 
     # GHSA-jvcx-44v2-gc9m: gate the rule's scope.
-    is_admin = current_user.role in (UserRole.ADMIN, UserRole.TEAM_LEAD)
+    is_admin = writes_every_engagement(current_user)
     if data.engagement_id is None:
         # Global rule (fires on every engagement) — must be able to see all
         # engagements. Admin role passes via has_global_permission's bypass.

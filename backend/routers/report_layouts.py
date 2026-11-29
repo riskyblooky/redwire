@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import List, Optional
 from database import get_db
 
-from models.user import User, UserRole
+from models.user import User
 from models.report_layout import ReportLayout, ReportSection, SectionType
 from models.report_layout_template import ReportLayoutTemplate, ReportLayoutTemplateSection
 from schemas.report_layout import (
@@ -16,7 +16,7 @@ from schemas.report_layout import (
     ReportSectionCreate,
 )
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, has_engagement_perm
+from auth.rbac import check_engagement_permission, has_engagement_perm, writes_every_engagement
 from models.permission import Permission
 
 router = APIRouter(prefix="/engagements", tags=["report-layouts"])
@@ -29,7 +29,7 @@ async def _check_report_read(user: User, engagement_id: str, db: AsyncSession):
 
 async def _check_report_write(user: User, engagement_id: str, db: AsyncSession):
     # Write gate: READ_ONLY_ADMIN views everything but only writes with an explicit grant.
-    is_admin = user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(user)
     if not is_admin:
         has_perm = await check_engagement_permission(user.id, engagement_id, Permission.REPORT_GENERATE.value, db)
         if not has_perm:

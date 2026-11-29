@@ -6,7 +6,7 @@ from utils import listing
 from datetime import datetime
 
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from models.cleanup_artifact import CleanupArtifact, CleanupArtifactStatus
 from models.finding import Finding
 from models.testcase import TestCase
@@ -230,7 +230,7 @@ async def update_cleanup_artifact(
     if not artifact:
         raise HTTPException(status_code=404, detail="Cleanup artifact not found")
 
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(current_user)
     is_owner = artifact.created_by == current_user.id
 
     if not is_admin:
@@ -296,7 +296,7 @@ async def delete_cleanup_artifact(
     if not artifact:
         raise HTTPException(status_code=404, detail="Cleanup artifact not found")
 
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(current_user)
     is_owner = artifact.created_by == current_user.id
 
     if not is_admin:

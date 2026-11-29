@@ -6,7 +6,7 @@ from typing import Optional
 
 from database import get_db
 from models.permission import Permission
-from models.user import User, UserRole
+from models.user import User
 from models.engagement import Engagement
 from models.finding import Finding
 from models.testcase import TestCase
@@ -18,7 +18,7 @@ from schemas.chain_link import (
     ChainLinkOut, ChainNeighbor, ChainLinksForEntity,
 )
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, has_engagement_perm
+from auth.rbac import check_engagement_permission, has_engagement_perm, writes_every_engagement
 from utils.collaboration import create_activity_log, manager
 
 router = APIRouter(prefix="/engagements", tags=["chain-links"])
@@ -33,7 +33,7 @@ async def _require_view(current_user: User, engagement_id: str, db: AsyncSession
 
 
 async def _require_edit(current_user: User, engagement_id: str, db: AsyncSession):
-    if current_user.role in (UserRole.ADMIN, UserRole.TEAM_LEAD):
+    if writes_every_engagement(current_user):
         return
     if not await check_engagement_permission(current_user.id, engagement_id, "engagement_edit", db):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")

@@ -18,12 +18,12 @@ from sqlalchemy.orm import selectinload
 from pydantic import BaseModel, Field
 
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from models.finding import Finding
 from models.testcase import TestCase
 from models.associations import FindingAttackTechnique, TestCaseAttackTechnique
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, has_engagement_perm
+from auth.rbac import check_engagement_permission, has_engagement_perm, writes_every_engagement
 from models.permission import Permission
 
 logger = logging.getLogger(__name__)
@@ -454,7 +454,7 @@ async def suggest_techniques(
     # constrain caller-supplied finding_ids to this engagement, so they can't
     # name UUIDs from other tenants' engagements to leak finding bodies via
     # the response or ship them to the external AI provider.
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(current_user)
     if not is_admin:
         if not await check_engagement_permission(
             current_user.id, engagement_id, Permission.FINDING_VIEW.value, db

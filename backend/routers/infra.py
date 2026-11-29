@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status, Query, Form, File, UploadFile
+from auth.rbac import writes_every_engagement
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, or_
@@ -317,7 +318,9 @@ async def link_infra_item(
     # InfraItem is global (no engagement_id), so per-link the caller must
     # have at least view permission on the target entity's engagement.
     # Admins bypass.
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    # Write bypass (admin / team lead) even for the view checks below:
+    # linking is a write, so read-only admins don't get it.
+    is_admin = writes_every_engagement(current_user)
 
     async def _require_view(eng_id: str, perm: Permission, label: str):
         if is_admin:

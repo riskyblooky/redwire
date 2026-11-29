@@ -24,7 +24,6 @@ from schemas.finding import FindingCreate, FindingUpdate, FindingResponse, TagRe
 from schemas.evidence import EvidenceResponse
 from auth.dependencies import get_current_user
 from auth.rbac import can_modify_resource, check_engagement_permission, is_engagement_member, require_engagement_perm, require_owned_perm, role_bypasses, scope_filter, sees_every_engagement, writes_every_engagement
-from models.user import UserRole
 from models.permission import Permission
 from utils.storage import storage_service
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
@@ -482,7 +481,7 @@ async def create_finding(
     current_user: User = Depends(get_current_user)
 ):
     """Create a new finding for an engagement. Optionally link assets, tags, and a test case during creation."""
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(current_user)
     
     if not is_admin:
         has_permission = await check_engagement_permission(current_user.id, finding_data.engagement_id, Permission.FINDING_CREATE.value, db)
@@ -606,7 +605,7 @@ async def create_finding(
 async def _require_finding_edit(finding: Finding, current_user: User, db: AsyncSession) -> tuple[bool, bool]:
     """Owner -> FINDING_EDIT, otherwise FINDING_EDIT_ANY. Returns
     (is_admin, is_owner) for the status-transition rules."""
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(current_user)
     is_owner = finding.created_by == current_user.id
     if not is_admin:
         required_perm = Permission.FINDING_EDIT.value if is_owner else Permission.FINDING_EDIT_ANY.value
@@ -874,7 +873,7 @@ async def toggle_asset_remediation(
     parent_finding = parent.scalar_one_or_none()
     if not parent_finding:
         raise HTTPException(status_code=404, detail="Finding not found")
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(current_user)
     is_owner = parent_finding.created_by == current_user.id
     if not is_admin:
         if is_owner:
@@ -1144,7 +1143,7 @@ async def upload_evidence(
         )
     
     # Check permissions
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(current_user)
     is_creator = finding.created_by == current_user.id
     
     if not is_admin:

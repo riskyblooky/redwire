@@ -10,7 +10,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from models.vault import VaultItem
 from models.finding import Finding
 from models.testcase import TestCase
@@ -21,7 +21,7 @@ from schemas.vault import (
     VaultItemRevealResponse,
 )
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, require_engagement_perm, require_owned_perm
+from auth.rbac import check_engagement_permission, require_engagement_perm, require_owned_perm, writes_every_engagement
 from models.permission import Permission
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
 from utils.hash_utils import identify_hash_type
@@ -175,7 +175,7 @@ async def create_vault_item(
 ):
     """Create a new vault item."""
     # Authorization Check using RBAC
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(current_user)
     
     if not is_admin:
         has_permission = await check_engagement_permission(current_user.id, item_data.engagement_id, Permission.VAULT_CREATE.value, db)

@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from datetime import datetime
 
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from models.note import Note
 from models.finding import Finding
 from models.testcase import TestCase
@@ -17,7 +17,7 @@ from models.vault import VaultItem
 from models.cleanup_artifact import CleanupArtifact
 from models.associations import NoteAsset, NoteTestCase, NoteFinding, NoteVaultItem, NoteCleanupArtifact
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, require_engagement_perm
+from auth.rbac import check_engagement_permission, require_engagement_perm, writes_every_engagement
 from models.permission import Permission
 from utils.collaboration import create_activity_log, manager
 
@@ -196,7 +196,7 @@ async def create_note(
     current_user: User = Depends(get_current_user)
 ):
     """Create a new note."""
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(current_user)
 
     if not is_admin:
         has_permission = await check_engagement_permission(
@@ -287,7 +287,7 @@ async def update_note(
     if not note:
         raise HTTPException(status_code=404, detail="Note not found")
 
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(current_user)
     if not is_admin:
         is_owner = note.created_by == current_user.id
         if is_owner:
@@ -419,7 +419,7 @@ async def delete_note(
     if not note:
         raise HTTPException(status_code=404, detail="Note not found")
 
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(current_user)
     if not is_admin:
         is_owner = note.created_by == current_user.id
         if is_owner:

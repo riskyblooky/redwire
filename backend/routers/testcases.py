@@ -12,8 +12,7 @@ from models.user import User
 from models.testcase import TestCase
 from schemas.testcase import TestCaseCreate, TestCaseUpdate, TestCaseResponse
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, has_engagement_perm, is_engagement_member, require_engagement_perm, require_owned_perm, scope_filter
-from models.user import UserRole
+from auth.rbac import check_engagement_permission, has_engagement_perm, is_engagement_member, require_engagement_perm, require_owned_perm, scope_filter, writes_every_engagement
 from models.permission import Permission
 import uuid
 from schemas.evidence import EvidenceResponse
@@ -271,7 +270,7 @@ async def create_testcase(
 ):
     """Create a new test case"""
     # Check permissions using RBAC
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(current_user)
     
     if not is_admin:
         has_permission = await check_engagement_permission(current_user.id, testcase_data.engagement_id, Permission.TESTCASE_CREATE.value, db)
@@ -540,7 +539,7 @@ async def restore_testcase_version(
     if not tc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test case not found")
 
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(current_user)
     if not is_admin:
         is_owner = tc.created_by == current_user.id
         perm = Permission.TESTCASE_EDIT.value if is_owner else Permission.TESTCASE_EDIT_ANY.value
@@ -921,7 +920,7 @@ async def upload_testcase_evidence(
         )
 
     # Check permissions
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(current_user)
     is_creator = testcase.created_by == current_user.id
 
     if not is_admin:

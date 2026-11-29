@@ -90,9 +90,8 @@ from models.report_theme import ReportTheme
 from models.marking_profile import MarkingProfile
 from schemas.report import ReportConfiguration, ReportFormat
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, require_engagement_perm
+from auth.rbac import check_engagement_permission, require_engagement_perm, writes_every_engagement
 from models.permission import Permission
-from models.user import UserRole
 from utils import storage_tx
 from utils.reports import PDFReportGenerator, MarkdownReportGenerator, HTMLReportGenerator
 from utils.storage import storage_service
@@ -748,7 +747,7 @@ async def save_report_to_engagement(
 
     # 2. Permission check: generating the report AND adding an attachment
     # (it lands as Evidence, so EVIDENCE_CREATE applies as for any upload).
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
+    is_admin = writes_every_engagement(current_user)
     if not is_admin:
         has_permission = all([
             await check_engagement_permission(current_user.id, engagement_id, perm.value, db)
