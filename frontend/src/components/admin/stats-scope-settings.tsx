@@ -14,10 +14,13 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Globe, Save, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 
 export function StatsScopeSettings() {
     const { data, isLoading } = useStatsScopeMode();
     const update = useUpdateStatsScopeMode();
+    const canManage = useGlobalPermission('manage_stats_pages');
 
     const [mode, setMode] = useState<StatsScopeMode>('global');
     const [hasChanges, setHasChanges] = useState(false);
@@ -52,6 +55,7 @@ export function StatsScopeSettings() {
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+                {!canManage && <ReadOnlyNotice permission="manage_stats_pages" />}
                 <div className="flex items-end gap-3">
                     <div className="flex-1 max-w-sm">
                         <Select
@@ -60,7 +64,7 @@ export function StatsScopeSettings() {
                                 setMode(v);
                                 setHasChanges(v !== data?.mode);
                             }}
-                            disabled={isLoading}
+                            disabled={isLoading || !canManage}
                         >
                             <SelectTrigger>
                                 <SelectValue />
@@ -81,7 +85,7 @@ export function StatsScopeSettings() {
                             </SelectContent>
                         </Select>
                     </div>
-                    <Button
+                    {canManage && <Button
                         onClick={handleSave}
                         disabled={!hasChanges || update.isPending}
                         size="sm"
@@ -89,7 +93,7 @@ export function StatsScopeSettings() {
                     >
                         <Save className="h-3.5 w-3.5" />
                         Save
-                    </Button>
+                    </Button>}
                 </div>
 
                 <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3 text-xs text-slate-400 space-y-2">

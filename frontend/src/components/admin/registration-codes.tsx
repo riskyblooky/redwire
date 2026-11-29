@@ -39,6 +39,8 @@ import { Switch } from '@/components/ui/switch';
 import { Loader2, Plus, Trash2, Copy, Check, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { copyText } from '@/lib/clipboard';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 
 interface CodeUser {
     id: string;
@@ -50,6 +52,7 @@ interface CodeUser {
 
 export function RegistrationCodeManagement() {
     const queryClient = useQueryClient();
+    const canManage = useGlobalPermission('manage_registration_codes');
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     // The code value is now generated server-side with a CSPRNG
     // (GHSA-gc2q-wm5m-59xm). The client only chooses label and max_uses.
@@ -145,6 +148,7 @@ export function RegistrationCodeManagement() {
                     <CardTitle>Registration Codes</CardTitle>
                     <CardDescription>Manage invite codes for new user registration</CardDescription>
                 </div>
+                {canManage && (
                 <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
                     <DialogTrigger asChild>
                         <Button>
@@ -191,8 +195,10 @@ export function RegistrationCodeManagement() {
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
+                )}
             </CardHeader>
             <CardContent>
+                {!canManage && <div className="mb-4"><ReadOnlyNotice permission="manage_registration_codes" /></div>}
                 <div className="rounded-md border border-slate-800">
                     <Table>
                         <TableHeader className="bg-slate-900/50">
@@ -201,7 +207,7 @@ export function RegistrationCodeManagement() {
                                 <TableHead className="text-slate-400">Label</TableHead>
                                 <TableHead className="text-slate-400">Usage</TableHead>
                                 <TableHead className="text-slate-400">Status</TableHead>
-                                <TableHead className="text-slate-400">Enabled</TableHead>
+                                {canManage && <TableHead className="text-slate-400">Enabled</TableHead>}
                                 <TableHead className="text-slate-400">Created At</TableHead>
                                 <TableHead className="text-right text-slate-400">Actions</TableHead>
                             </TableRow>
@@ -209,13 +215,13 @@ export function RegistrationCodeManagement() {
                         <TableBody>
                             {isLoading ? (
                                 <TableRow>
-                                    <TableCell colSpan={7} className="text-center py-8">
+                                    <TableCell colSpan={canManage ? 7 : 6} className="text-center py-8">
                                         <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
                                     </TableCell>
                                 </TableRow>
                             ) : codes.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={7} className="text-center py-8 text-slate-500">
+                                    <TableCell colSpan={canManage ? 7 : 6} className="text-center py-8 text-slate-500">
                                         No registration codes.
                                     </TableCell>
                                 </TableRow>
@@ -252,6 +258,7 @@ export function RegistrationCodeManagement() {
                                                     {statusInfo.label}
                                                 </Badge>
                                             </TableCell>
+                                            {canManage && (
                                             <TableCell>
                                                 <Switch
                                                     checked={code.is_active}
@@ -259,6 +266,7 @@ export function RegistrationCodeManagement() {
                                                     disabled={toggleMutation.isPending}
                                                 />
                                             </TableCell>
+                                            )}
                                             <TableCell className="text-slate-400 text-xs">
                                                 {parseUTCDate(code.created_at).toLocaleDateString()}
                                             </TableCell>
@@ -276,6 +284,7 @@ export function RegistrationCodeManagement() {
                                                     >
                                                         <Users className="h-4 w-4" />
                                                     </Button>
+                                                    {canManage && (
                                                     <Button
                                                         variant="ghost"
                                                         size="icon"
@@ -285,6 +294,7 @@ export function RegistrationCodeManagement() {
                                                     >
                                                         <Trash2 className="h-4 w-4" />
                                                     </Button>
+                                                    )}
                                                 </div>
                                             </TableCell>
                                         </TableRow>

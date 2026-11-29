@@ -28,6 +28,8 @@ import {
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import {
     useCustomFieldDefs, useCreateCustomFieldDef, useUpdateCustomFieldDef,
     useDeleteCustomFieldDef, useReorderCustomFieldDefs,
@@ -78,6 +80,7 @@ export default function CustomFieldsManagement() {
     const [dialogOpen, setDialogOpen] = useState(false);
     const [draft, setDraft] = useState<DraftState>(emptyDraft());
     const { confirm, ConfirmDialog } = useConfirmDialog();
+    const canManage = useGlobalPermission('manage_custom_fields');
 
     const { data: defs = [], isLoading } = useCustomFieldDefs(entity, true);
     const createDef = useCreateCustomFieldDef(entity);
@@ -175,12 +178,15 @@ export default function CustomFieldsManagement() {
                             Define extra fields that appear on the add/edit forms and detail views for each entity.
                         </CardDescription>
                     </div>
+                    {canManage && (
                     <Button onClick={openCreate} className="bg-primary hover:bg-primary/90 gap-1.5">
                         <Plus className="h-4 w-4" /> New Field
                     </Button>
+                    )}
                 </div>
             </CardHeader>
             <CardContent className="space-y-4">
+                {!canManage && <ReadOnlyNotice permission="manage_custom_fields" />}
                 {/* Entity selector */}
                 <div className="flex flex-wrap gap-2">
                     {ENTITIES.map(e => {
@@ -211,12 +217,14 @@ export default function CustomFieldsManagement() {
                     <div className="space-y-1.5">
                         {sorted.map((d, i) => (
                             <div key={d.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-800 bg-slate-950/40">
+                                {canManage && (
                                 <div className="flex flex-col">
                                     <button onClick={() => move(i, -1)} disabled={i === 0}
                                         className="text-slate-600 hover:text-slate-300 disabled:opacity-30"><ChevronUp className="h-3.5 w-3.5" /></button>
                                     <button onClick={() => move(i, 1)} disabled={i === sorted.length - 1}
                                         className="text-slate-600 hover:text-slate-300 disabled:opacity-30"><ChevronDown className="h-3.5 w-3.5" /></button>
                                 </div>
+                                )}
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2 flex-wrap">
                                         <span className="text-sm font-medium text-white">{d.label}</span>
@@ -235,9 +243,11 @@ export default function CustomFieldsManagement() {
                                 <Button size="icon" variant="ghost" className="h-8 w-8 text-slate-500 hover:text-white" onClick={() => openEdit(d)}>
                                     <Pencil className="h-3.5 w-3.5" />
                                 </Button>
+                                {canManage && (
                                 <Button size="icon" variant="ghost" className="h-8 w-8 text-slate-500 hover:text-red-400" onClick={() => remove(d)}>
                                     <Trash2 className="h-3.5 w-3.5" />
                                 </Button>
+                                )}
                             </div>
                         ))}
                     </div>
@@ -248,7 +258,7 @@ export default function CustomFieldsManagement() {
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
                 <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-[520px] max-h-[85vh] overflow-y-auto">
                     <DialogHeader>
-                        <DialogTitle>{draft.id ? 'Edit Custom Field' : 'New Custom Field'}</DialogTitle>
+                        <DialogTitle>{draft.id ? (canManage ? 'Edit Custom Field' : 'Custom Field') : 'New Custom Field'}</DialogTitle>
                         <DialogDescription className="text-slate-400">
                             On {ENTITIES.find(e => e.key === entity)?.label}. {draft.id ? 'The field key is fixed once created.' : 'A stable key is generated from the label.'}
                         </DialogDescription>
@@ -258,13 +268,13 @@ export default function CustomFieldsManagement() {
                         <div className="space-y-1.5">
                             <Label className="text-xs text-slate-400">Label</Label>
                             <Input value={draft.label} onChange={e => setDraft({ ...draft, label: e.target.value })}
-                                placeholder="e.g. Business Owner" className="bg-slate-950 border-slate-700 text-white" autoFocus />
+                                placeholder="e.g. Business Owner" className="bg-slate-950 border-slate-700 text-white" autoFocus disabled={!canManage} />
                         </div>
 
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                                 <Label className="text-xs text-slate-400">Type</Label>
-                                <Select value={draft.field_type} onValueChange={(v) => setDraft({ ...draft, field_type: v as CustomFieldType })}>
+                                <Select value={draft.field_type} onValueChange={(v) => setDraft({ ...draft, field_type: v as CustomFieldType })} disabled={!canManage}>
                                     <SelectTrigger className="bg-slate-950 border-slate-700 text-white"><SelectValue /></SelectTrigger>
                                     <SelectContent className="bg-slate-900 border-slate-800 text-white">
                                         {FIELD_TYPES.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
@@ -273,7 +283,7 @@ export default function CustomFieldsManagement() {
                             </div>
                             <div className="flex items-end pb-1">
                                 <label className="flex items-center gap-2 text-sm text-slate-300">
-                                    <Switch checked={draft.required} onCheckedChange={v => setDraft({ ...draft, required: v })} />
+                                    <Switch checked={draft.required} onCheckedChange={v => setDraft({ ...draft, required: v })} disabled={!canManage} />
                                     Required
                                 </label>
                             </div>
@@ -283,37 +293,37 @@ export default function CustomFieldsManagement() {
                             <div className="space-y-1.5">
                                 <Label className="text-xs text-slate-400">Options (one per line)</Label>
                                 <Textarea value={draft.optionsText} onChange={e => setDraft({ ...draft, optionsText: e.target.value })}
-                                    placeholder={'Production\nStaging\nDevelopment'} className="bg-slate-950 border-slate-700 text-white min-h-[90px]" />
+                                    placeholder={'Production\nStaging\nDevelopment'} className="bg-slate-950 border-slate-700 text-white min-h-[90px]" disabled={!canManage} />
                             </div>
                         )}
 
                         <div className="space-y-1.5">
                             <Label className="text-xs text-slate-400">Help text <span className="text-slate-600">(optional)</span></Label>
                             <Input value={draft.help_text} onChange={e => setDraft({ ...draft, help_text: e.target.value })}
-                                placeholder="Shown under the field" className="bg-slate-950 border-slate-700 text-white" />
+                                placeholder="Shown under the field" className="bg-slate-950 border-slate-700 text-white" disabled={!canManage} />
                         </div>
 
                         {draft.field_type !== 'boolean' && draft.field_type !== 'multiselect' && (
                             <div className="space-y-1.5">
                                 <Label className="text-xs text-slate-400">Placeholder <span className="text-slate-600">(optional)</span></Label>
                                 <Input value={draft.placeholder} onChange={e => setDraft({ ...draft, placeholder: e.target.value })}
-                                    className="bg-slate-950 border-slate-700 text-white" />
+                                    className="bg-slate-950 border-slate-700 text-white" disabled={!canManage} />
                             </div>
                         )}
 
                         <div className="space-y-2 pt-1">
                             <label className="flex items-center justify-between text-sm text-slate-300">
                                 Show as a column in the list view
-                                <Switch checked={draft.show_in_list} onCheckedChange={v => setDraft({ ...draft, show_in_list: v })} />
+                                <Switch checked={draft.show_in_list} onCheckedChange={v => setDraft({ ...draft, show_in_list: v })} disabled={!canManage} />
                             </label>
                             <label className="flex items-center justify-between text-sm text-slate-300">
                                 Include in generated reports
-                                <Switch checked={draft.show_in_report} onCheckedChange={v => setDraft({ ...draft, show_in_report: v })} />
+                                <Switch checked={draft.show_in_report} onCheckedChange={v => setDraft({ ...draft, show_in_report: v })} disabled={!canManage} />
                             </label>
                             {draft.id && (
                                 <label className="flex items-center justify-between text-sm text-slate-300">
                                     Active (uncheck to hide without deleting)
-                                    <Switch checked={draft.is_active} onCheckedChange={v => setDraft({ ...draft, is_active: v })} />
+                                    <Switch checked={draft.is_active} onCheckedChange={v => setDraft({ ...draft, is_active: v })} disabled={!canManage} />
                                 </label>
                             )}
                         </div>
@@ -321,11 +331,13 @@ export default function CustomFieldsManagement() {
 
                     <DialogFooter>
                         <Button variant="ghost" onClick={() => setDialogOpen(false)} disabled={busy}>Cancel</Button>
+                        {canManage && (
                         <Button onClick={submit} disabled={!draft.label.trim() || busy}
                             className="bg-primary hover:bg-primary/90 text-primary-foreground">
                             {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                             {draft.id ? 'Save' : 'Create'}
                         </Button>
+                        )}
                     </DialogFooter>
                 </DialogContent>
             </Dialog>

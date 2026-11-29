@@ -161,18 +161,17 @@ async def toggle_plugin(
 
 # ── Plugin settings ──────────────────────────────────────────────────
 
-@router.get("/{plugin_id}/settings")
+@router.get("/{plugin_id}/settings", dependencies=[Depends(require_global_perm_read(Permission.MANAGE_PLUGINS))])
 async def get_plugin_settings(
     plugin_id: str,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Get settings for a plugin. Secrets are masked."""
+    """Get settings for a plugin. Secrets are masked, so read-only admins
+    read them like the plugin list; saving needs manage_plugins."""
     plugin = plugin_registry.plugins.get(plugin_id)
     if not plugin:
         raise HTTPException(404, f"Plugin '{plugin_id}' not found")
-
-    await require_global_permission(Permission.MANAGE_PLUGINS, current_user, db)
 
     # Get saved values
     result = await db.execute(

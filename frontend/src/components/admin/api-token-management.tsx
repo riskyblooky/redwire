@@ -17,8 +17,11 @@ import { useUsers } from '@/lib/hooks/use-users';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useClientPage } from '@/lib/client-page';
 import { copyText } from '@/lib/clipboard';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 
 export function ApiTokenManagement() {
+    const canManage = useGlobalPermission('api_token_manage');
     const { data: tokens = [], isLoading: loading, isError } = useAdminApiTokens();
     const { data: allUsers = [] } = useUsers();
     const users = allUsers.map(u => ({ id: u.id, username: u.username, full_name: u.full_name ?? '' }));
@@ -98,6 +101,7 @@ export function ApiTokenManagement() {
                             Manage all API tokens across users. Generate service tokens for automation.
                         </CardDescription>
                     </div>
+                    {canManage && (
                     <Button
                         size="sm"
                         onClick={() => { setShowCreate(true); setRawToken(null); }}
@@ -105,9 +109,11 @@ export function ApiTokenManagement() {
                     >
                         <Plus className="h-4 w-4 mr-1" /> Service Token
                     </Button>
+                    )}
                 </div>
             </CardHeader>
             <CardContent className="space-y-4">
+                {!canManage && <ReadOnlyNotice permission="api_token_manage" />}
                 {/* Raw token display */}
                 {rawToken && (
                     <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4 space-y-2">
@@ -130,7 +136,7 @@ export function ApiTokenManagement() {
                 )}
 
                 {/* Create form */}
-                {showCreate && (
+                {canManage && showCreate && (
                     <div className="bg-slate-900/50 border border-slate-700 rounded-lg p-4 space-y-3">
                         <div className="space-y-2">
                             <Label className="text-slate-200">User</Label>
@@ -250,7 +256,7 @@ export function ApiTokenManagement() {
                                             <td className="py-2 px-3 text-slate-500">{parseUTCDate(t.created_at).toLocaleDateString()}</td>
                                             <td className="py-2 px-3 text-slate-500">{t.last_used_at ? parseUTCDate(t.last_used_at).toLocaleDateString() : '—'}</td>
                                             <td className="py-2 px-3 text-right">
-                                                {t.is_active && (
+                                                {canManage && t.is_active && (
                                                     <Button size="icon" variant="ghost" onClick={() => handleRevoke(t.id)} className="text-red-400 hover:text-red-300 h-8 w-8">
                                                         <Trash2 className="h-4 w-4" />
                                                     </Button>

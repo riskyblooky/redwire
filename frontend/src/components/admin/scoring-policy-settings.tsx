@@ -9,12 +9,15 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SlidersHorizontal, Save, Lock } from 'lucide-react';
 import { toast } from 'sonner';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 
 const NO_LOCK = '__none__';
 
 export function ScoringPolicySettings() {
     const { data, isLoading } = useScoringPolicy();
     const update = useUpdateScoringPolicy();
+    const canManage = useGlobalPermission('manage_site_settings');
 
     const allIds = useMemo(() => (data?.available_models ?? []).map((m) => m.id), [data]);
     const [enabled, setEnabled] = useState<string[]>([]);
@@ -72,6 +75,7 @@ export function ScoringPolicySettings() {
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
+                {!canManage && <ReadOnlyNotice permission="manage_site_settings" />}
                 <div className="space-y-2">
                     <Label className="text-xs text-slate-400">Enabled models</Label>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -83,7 +87,7 @@ export function ScoringPolicySettings() {
                                 <Checkbox
                                     checked={enabled.includes(m.id)}
                                     onCheckedChange={() => toggle(m.id)}
-                                    disabled={isLoading || !!lockedModel}
+                                    disabled={isLoading || !!lockedModel || !canManage}
                                 />
                                 <span className="text-sm text-slate-200">{m.label}</span>
                             </label>
@@ -97,7 +101,7 @@ export function ScoringPolicySettings() {
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
                         <Label className="text-xs text-slate-400">Site default model</Label>
-                        <Select value={defaultModel || undefined} onValueChange={setDefaultModel} disabled={isLoading}>
+                        <Select value={defaultModel || undefined} onValueChange={setDefaultModel} disabled={isLoading || !canManage}>
                             <SelectTrigger className="bg-slate-950/50 border-slate-800 h-9 text-sm">
                                 <SelectValue placeholder="First enabled" />
                             </SelectTrigger>
@@ -116,7 +120,7 @@ export function ScoringPolicySettings() {
                         <Select
                             value={lockedModel || NO_LOCK}
                             onValueChange={(v) => setLockedModel(v === NO_LOCK ? '' : v)}
-                            disabled={isLoading}
+                            disabled={isLoading || !canManage}
                         >
                             <SelectTrigger className="bg-slate-950/50 border-slate-800 h-9 text-sm">
                                 <SelectValue />
@@ -137,9 +141,9 @@ export function ScoringPolicySettings() {
                             ? 'Locked: every engagement and finding must use this model.'
                             : 'Not locked: engagements may choose from the enabled models.'}
                     </p>
-                    <Button onClick={handleSave} disabled={!hasChanges || update.isPending} size="sm" className="gap-1.5">
+                    {canManage && <Button onClick={handleSave} disabled={!hasChanges || update.isPending} size="sm" className="gap-1.5">
                         <Save className="h-3.5 w-3.5" /> Save
-                    </Button>
+                    </Button>}
                 </div>
             </CardContent>
         </Card>

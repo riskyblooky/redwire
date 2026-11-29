@@ -25,6 +25,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useClientPage } from '@/lib/client-page';
+import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import { useAdminUsers, useUpdateUser, useDeleteUser, useResetPassword, useAdminConfig, useCreateUser } from '@/lib/hooks/use-admin';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import {
@@ -1038,6 +1039,10 @@ function SkillsAdminPanel() {
     const updateSkill = useUpdateSkill();
     const deleteSkill = useDeleteSkill();
     const seedSkills = useSeedSkills();
+    // Each action needs its own permission (backend routers/skills.py).
+    const canManageCategories = useGlobalPermission('skill_manage_categories');
+    const canCreateSkill = useGlobalPermission('skill_create');
+    const canDeleteSkill = useGlobalPermission('skill_delete');
 
     const [newCatName, setNewCatName] = useState('');
     const [newCatColor, setNewCatColor] = useState('#6366f1');
@@ -1128,7 +1133,7 @@ function SkillsAdminPanel() {
                         Configure skill categories and individual skills that operators can add to their profiles.
                     </p>
                 </div>
-                {categories.length === 0 && (
+                {categories.length === 0 && canManageCategories && (
                     <Button
                         onClick={handleSeed}
                         disabled={seedSkills.isPending}
@@ -1140,7 +1145,10 @@ function SkillsAdminPanel() {
                 )}
             </div>
 
+            {!canManageCategories && !canCreateSkill && !canDeleteSkill && <ReadOnlyNotice />}
+
             {/* Add Category */}
+            {canManageCategories && (
             <Card className="border-slate-800 bg-slate-900/50">
                 <CardContent className="pt-4">
                     <div className="flex items-center gap-3">
@@ -1169,6 +1177,7 @@ function SkillsAdminPanel() {
                     </div>
                 </CardContent>
             </Card>
+            )}
 
             {/* Categories */}
             {categories.map((cat) => (
@@ -1205,6 +1214,7 @@ function SkillsAdminPanel() {
                                             {cat.skills.length} skills
                                         </Badge>
                                     </CardTitle>
+                                    {canManageCategories && (
                                     <div className="flex items-center gap-1">
                                         <Button
                                             size="sm"
@@ -1223,6 +1233,7 @@ function SkillsAdminPanel() {
                                             <Trash2 className="h-3.5 w-3.5" />
                                         </Button>
                                     </div>
+                                    )}
                                 </>
                             )}
                         </div>
@@ -1234,6 +1245,7 @@ function SkillsAdminPanel() {
                                 className="flex items-center justify-between py-2 px-3 rounded-lg hover:bg-slate-800/40 transition-colors group"
                             >
                                 <span className="text-sm text-white">{skill.name}</span>
+                                {canDeleteSkill && (
                                 <Button
                                     size="sm"
                                     variant="ghost"
@@ -1242,6 +1254,7 @@ function SkillsAdminPanel() {
                                 >
                                     <Trash2 className="h-3 w-3" />
                                 </Button>
+                                )}
                             </div>
                         ))}
 
@@ -1266,7 +1279,7 @@ function SkillsAdminPanel() {
                                     Cancel
                                 </Button>
                             </div>
-                        ) : (
+                        ) : canCreateSkill && (
                             <button
                                 onClick={() => setNewSkillCatId(cat.id)}
                                 className="w-full flex items-center gap-2 py-2 px-3 rounded-lg text-sm text-slate-600 hover:text-pink-400 hover:bg-slate-800/40 transition-colors"
@@ -1284,7 +1297,7 @@ function SkillsAdminPanel() {
                     <CardContent className="py-12 text-center">
                         <Radar className="h-12 w-12 text-slate-700 mx-auto mb-3" />
                         <p className="text-slate-400">No skill categories configured.</p>
-                        <p className="text-xs text-slate-600 mt-1">Use "Seed Default Skills" to get started quickly, or add categories manually above.</p>
+                        {canManageCategories && <p className="text-xs text-slate-600 mt-1">Use "Seed Default Skills" to get started quickly, or add categories manually above.</p>}
                     </CardContent>
                 </Card>
             )}

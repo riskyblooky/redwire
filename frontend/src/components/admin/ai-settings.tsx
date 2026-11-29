@@ -19,11 +19,14 @@ import {
 import { Brain, Key, Globe, Cpu, RefreshCw, Save, CheckCircle2, AlertTriangle, Sparkles, MessageCircle, Unplug, ShieldOff, Plus, X, Layers, Clock, Link2, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 
 export function AiSettingsManagement() {
     const { data: settings, isLoading } = useAiSettings();
     const updateSettings = useUpdateAiSettings();
     const fetchModels = useFetchAiModels();
+    const canManage = useGlobalPermission('manage_site_settings');
 
     // API config state
     const [apiUrl, setApiUrl] = useState('https://api.openai.com/v1');
@@ -197,6 +200,7 @@ export function AiSettingsManagement() {
 
     return (
         <div className="space-y-6">
+            {!canManage && <ReadOnlyNotice permission="manage_site_settings" />}
 
             {/* ═══════════════════════════════════════════════════════════
                 SECTION 1: API Configuration
@@ -221,6 +225,7 @@ export function AiSettingsManagement() {
                             API Base URL
                         </Label>
                         <Input
+                            disabled={!canManage}
                             value={apiUrl}
                             onChange={(e) => { setApiUrl(e.target.value); markApiChanged(); }}
                             placeholder="https://api.openai.com/v1"
@@ -238,6 +243,7 @@ export function AiSettingsManagement() {
                             API Key
                         </Label>
                         <Input
+                            disabled={!canManage}
                             type="password"
                             value={apiKey}
                             onChange={(e) => { setApiKey(e.target.value); markApiChanged(); }}
@@ -264,6 +270,7 @@ export function AiSettingsManagement() {
                             </div>
                         </div>
                         <Switch
+                            disabled={!canManage}
                             id="ai-tls-verify"
                             checked={tlsVerify}
                             onCheckedChange={(v) => { setTlsVerify(v); markApiChanged(); }}
@@ -283,6 +290,7 @@ export function AiSettingsManagement() {
                             {customHeaders.map((row, idx) => (
                                 <div key={idx} className="flex items-center gap-2">
                                     <Input
+                                        disabled={!canManage}
                                         value={row.name}
                                         onChange={(e) => {
                                             const copy = [...customHeaders];
@@ -294,6 +302,7 @@ export function AiSettingsManagement() {
                                         className="bg-slate-950 border-slate-700 text-white placeholder:text-slate-600 font-mono text-xs h-9 flex-1"
                                     />
                                     <Input
+                                        disabled={!canManage}
                                         value={row.value}
                                         onChange={(e) => {
                                             const copy = [...customHeaders];
@@ -304,7 +313,7 @@ export function AiSettingsManagement() {
                                         placeholder="value"
                                         className="bg-slate-950 border-slate-700 text-white placeholder:text-slate-600 font-mono text-xs h-9 flex-[2]"
                                     />
-                                    <Button
+                                    {canManage && <Button
                                         variant="ghost"
                                         size="icon"
                                         onClick={() => {
@@ -315,10 +324,10 @@ export function AiSettingsManagement() {
                                         aria-label="Remove header"
                                     >
                                         <X className="h-3.5 w-3.5" />
-                                    </Button>
+                                    </Button>}
                                 </div>
                             ))}
-                            <Button
+                            {canManage && <Button
                                 variant="outline"
                                 size="sm"
                                 onClick={() => {
@@ -329,7 +338,7 @@ export function AiSettingsManagement() {
                             >
                                 <Plus className="h-3.5 w-3.5" />
                                 Add header
-                            </Button>
+                            </Button>}
                         </div>
                     </div>
 
@@ -346,6 +355,7 @@ export function AiSettingsManagement() {
                             {extraQuery.map((row, idx) => (
                                 <div key={idx} className="flex items-center gap-2">
                                     <Input
+                                        disabled={!canManage}
                                         value={row.name}
                                         onChange={(e) => {
                                             const copy = [...extraQuery];
@@ -357,6 +367,7 @@ export function AiSettingsManagement() {
                                         className="bg-slate-950 border-slate-700 text-white placeholder:text-slate-600 font-mono text-xs h-9 flex-1"
                                     />
                                     <Input
+                                        disabled={!canManage}
                                         value={row.value}
                                         onChange={(e) => {
                                             const copy = [...extraQuery];
@@ -367,7 +378,7 @@ export function AiSettingsManagement() {
                                         placeholder="value"
                                         className="bg-slate-950 border-slate-700 text-white placeholder:text-slate-600 font-mono text-xs h-9 flex-[2]"
                                     />
-                                    <Button
+                                    {canManage && <Button
                                         variant="ghost"
                                         size="icon"
                                         onClick={() => {
@@ -378,10 +389,10 @@ export function AiSettingsManagement() {
                                         aria-label="Remove query param"
                                     >
                                         <X className="h-3.5 w-3.5" />
-                                    </Button>
+                                    </Button>}
                                 </div>
                             ))}
-                            <Button
+                            {canManage && <Button
                                 variant="outline"
                                 size="sm"
                                 onClick={() => {
@@ -392,7 +403,7 @@ export function AiSettingsManagement() {
                             >
                                 <Plus className="h-3.5 w-3.5" />
                                 Add parameter
-                            </Button>
+                            </Button>}
                         </div>
                     </div>
 
@@ -404,6 +415,7 @@ export function AiSettingsManagement() {
                                 Request timeout (seconds)
                             </Label>
                             <Input
+                                disabled={!canManage}
                                 id="ai-request-timeout"
                                 type="number"
                                 min={5}
@@ -427,6 +439,7 @@ export function AiSettingsManagement() {
                                     {streamingOn ? 'On (SSE)' : 'Off (buffered)'}
                                 </span>
                                 <Switch
+                                    disabled={!canManage}
                                     checked={streamingOn}
                                     onCheckedChange={(v) => { setStreamingOn(v); markApiChanged(); }}
                                 />
@@ -447,7 +460,7 @@ export function AiSettingsManagement() {
                         </Label>
                         <div className="flex gap-2">
                             {availableModels.length > 0 ? (
-                                <Select value={model} onValueChange={(v) => { setModel(v); markApiChanged(); }}>
+                                <Select value={model} onValueChange={(v) => { setModel(v); markApiChanged(); }} disabled={!canManage}>
                                     <SelectTrigger className="bg-slate-950 border-slate-700 text-white flex-1">
                                         <SelectValue placeholder="Select a model..." />
                                     </SelectTrigger>
@@ -461,13 +474,14 @@ export function AiSettingsManagement() {
                                 </Select>
                             ) : (
                                 <Input
+                                    disabled={!canManage}
                                     value={model}
                                     onChange={(e) => { setModel(e.target.value); markApiChanged(); }}
                                     placeholder="gpt-4o, llama3, etc."
                                     className="bg-slate-950 border-slate-700 text-white placeholder:text-slate-500 font-mono text-sm flex-1"
                                 />
                             )}
-                            <Button
+                            {canManage && <Button
                                 variant="outline"
                                 onClick={handleFetchModels}
                                 disabled={fetchModels.isPending || !apiUrl}
@@ -475,7 +489,7 @@ export function AiSettingsManagement() {
                             >
                                 <RefreshCw className={`h-3.5 w-3.5 ${fetchModels.isPending ? 'animate-spin' : ''}`} />
                                 Fetch Models
-                            </Button>
+                            </Button>}
                         </div>
                         {availableModels.length > 0 && (
                             <p className="text-[11px] text-slate-500">
@@ -505,14 +519,14 @@ export function AiSettingsManagement() {
                                 </Badge>
                             )}
                         </div>
-                        <Button
+                        {canManage && <Button
                             onClick={handleSaveApiConfig}
                             disabled={updateSettings.isPending || !apiHasChanges}
                             className="bg-blue-600 hover:bg-blue-500 text-white gap-1.5"
                         >
                             <Save className="h-3.5 w-3.5" />
                             Save API Config
-                        </Button>
+                        </Button>}
                     </div>
                 </CardContent>
             </Card>
@@ -552,6 +566,7 @@ export function AiSettingsManagement() {
                                 {editorEnabled ? 'On' : 'Off'}
                             </Badge>
                             <Switch
+                                disabled={!canManage}
                                 checked={editorEnabled}
                                 onCheckedChange={(v) => {
                                     setEditorEnabled(v);
@@ -580,6 +595,7 @@ export function AiSettingsManagement() {
                                 {chatbotEnabled ? 'On' : 'Off'}
                             </Badge>
                             <Switch
+                                disabled={!canManage}
                                 checked={chatbotEnabled}
                                 onCheckedChange={(v) => {
                                     setChatbotEnabled(v);
@@ -608,6 +624,7 @@ export function AiSettingsManagement() {
                                 {mcpEnabled ? 'On' : 'Off'}
                             </Badge>
                             <Switch
+                                disabled={!canManage}
                                 checked={mcpEnabled}
                                 onCheckedChange={(v) => {
                                     setMcpEnabled(v);
@@ -637,6 +654,7 @@ export function AiSettingsManagement() {
                                     {writeToolsEnabled ? 'On' : 'Off'}
                                 </Badge>
                                 <Switch
+                                    disabled={!canManage}
                                     checked={writeToolsEnabled}
                                     onCheckedChange={(v) => {
                                         setWriteToolsEnabled(v);
@@ -688,6 +706,7 @@ export function AiSettingsManagement() {
                         <div className="space-y-2">
                             <Label className="text-slate-300 text-xs">Max context tokens</Label>
                             <Input
+                                disabled={!canManage}
                                 type="number"
                                 min="1000"
                                 max="200000"
@@ -702,6 +721,7 @@ export function AiSettingsManagement() {
                         <div className="space-y-2">
                             <Label className="text-slate-300 text-xs">Keep last N turns</Label>
                             <Input
+                                disabled={!canManage}
                                 type="number"
                                 min="1"
                                 max="20"
@@ -716,6 +736,7 @@ export function AiSettingsManagement() {
                         <div className="space-y-2">
                             <Label className="text-slate-300 text-xs">Compact at (% of budget)</Label>
                             <Input
+                                disabled={!canManage}
                                 type="number"
                                 min="10"
                                 max="95"
@@ -728,7 +749,7 @@ export function AiSettingsManagement() {
                             </p>
                         </div>
                     </div>
-                    {compactionHasChanges && (
+                    {canManage && compactionHasChanges && (
                         <div className="flex items-center justify-end gap-2">
                             <Button
                                 onClick={handleSaveCompaction}

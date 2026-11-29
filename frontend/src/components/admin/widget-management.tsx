@@ -12,6 +12,8 @@ import {
     useQueryPreview, useQueryPreviewMulti, useQuerySchema, useComputedMetrics,
     type DashboardWidgetDef, type QueryDefinition, type QuerySchema,
 } from '@/lib/hooks/use-dashboard-widgets';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,7 +28,7 @@ import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import {
-    LayoutGrid, Plus, Pencil, Trash2, BarChart3, Play, X, Database,
+    LayoutGrid, Plus, Pencil, Eye, Trash2, BarChart3, Play, X, Database,
     Bug, Target, Server, CheckSquare, Flame, Clock, CalendarDays,
     TrendingUp, Layers, Filter, ArrowRight, Table2, AlertTriangle,
     Shield, ClipboardCheck, ChevronDown, ChevronUp, Zap, LineChart,
@@ -237,6 +239,7 @@ const EMPTY_FORM: FormState = {
 // ══════════════════════════════════════════════════════════════════
 
 export function WidgetManagement() {
+    const canManage = useGlobalPermission('manage_dashboard_widgets');
     const { data: widgets = [], isLoading } = useDashboardWidgets();
     const createWidget = useCreateWidget();
     const updateWidget = useUpdateWidget();
@@ -485,6 +488,8 @@ export function WidgetManagement() {
 
     return (
         <div className="space-y-6">
+            {!canManage && <ReadOnlyNotice permission="manage_dashboard_widgets" />}
+
             {/* Computed Metrics Cards */}
             {metricsData?.metrics && (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -521,10 +526,12 @@ export function WidgetManagement() {
                                 Manage widget definitions. {systemWidgets.length} system + {customWidgets.length} custom widgets.
                             </CardDescription>
                         </div>
+                        {canManage && (
                         <Button size="sm" onClick={openCreate}
                             className="bg-primary hover:bg-primary/90 text-white gap-1.5 h-8 text-xs">
                             <Plus className="h-3.5 w-3.5" /> Create Widget
                         </Button>
+                        )}
                     </div>
                 </CardHeader>
                 <CardContent>
@@ -560,15 +567,17 @@ export function WidgetManagement() {
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-2 shrink-0">
+                                    {canManage && (
                                     <Switch
                                         checked={w.is_active}
                                         onCheckedChange={() => handleToggleActive(w)}
                                     />
+                                    )}
                                     <Button size="sm" variant="ghost" onClick={() => openEdit(w)}
                                         className="h-7 w-7 p-0 text-slate-400 hover:text-white">
-                                        <Pencil className="h-3.5 w-3.5" />
+                                        {canManage ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                                     </Button>
-                                    {!w.is_system && (
+                                    {canManage && !w.is_system && (
                                         <Button size="sm" variant="ghost" onClick={() => handleDelete(w.id)}
                                             className="h-7 w-7 p-0 text-slate-400 hover:text-red-400">
                                             <Trash2 className="h-3.5 w-3.5" />
@@ -592,7 +601,7 @@ export function WidgetManagement() {
                     <DialogHeader>
                         <DialogTitle className="text-white flex items-center gap-2">
                             <Database className="h-5 w-5 text-primary" />
-                            {editingId ? 'Edit Widget' : 'Create Widget'}
+                            {!canManage ? 'View Widget' : editingId ? 'Edit Widget' : 'Create Widget'}
                         </DialogTitle>
                         <DialogDescription>
                             Define a widget that users can add to their dashboard.
@@ -604,13 +613,13 @@ export function WidgetManagement() {
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                                 <Label className="text-slate-300 text-xs">Name *</Label>
-                                <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+                                <Input disabled={!canManage} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
                                     placeholder="My Widget"
                                     className="bg-slate-900 border-slate-700 text-white h-9" />
                             </div>
                             <div className="space-y-1.5">
                                 <Label className="text-slate-300 text-xs">Description</Label>
-                                <Input value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
+                                <Input disabled={!canManage} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
                                     placeholder="Optional description"
                                     className="bg-slate-900 border-slate-700 text-white h-9" />
                             </div>
@@ -620,7 +629,7 @@ export function WidgetManagement() {
                         <div className="grid grid-cols-3 gap-3">
                             <div className="space-y-1.5">
                                 <Label className="text-slate-300 text-xs">Chart Type</Label>
-                                <Select value={form.widget_type} onValueChange={v => {
+                                <Select disabled={!canManage} value={form.widget_type} onValueChange={v => {
                                     setForm(f => ({ ...f, widget_type: v }));
                                     enforceQueryCount(v);
                                     setPreviewData(null);
@@ -639,7 +648,7 @@ export function WidgetManagement() {
                             </div>
                             <div className="space-y-1.5">
                                 <Label className="text-slate-300 text-xs">Size</Label>
-                                <Select value={form.size} onValueChange={v => setForm(f => ({ ...f, size: v }))}>
+                                <Select disabled={!canManage} value={form.size} onValueChange={v => setForm(f => ({ ...f, size: v }))}>
                                     <SelectTrigger className="bg-slate-900 border-slate-700 text-white h-9">
                                         <SelectValue />
                                     </SelectTrigger>
@@ -652,7 +661,7 @@ export function WidgetManagement() {
                             </div>
                             <div className="space-y-1.5">
                                 <Label className="text-slate-300 text-xs">Category</Label>
-                                <Select value={form.category} onValueChange={v => setForm(f => ({ ...f, category: v }))}>
+                                <Select disabled={!canManage} value={form.category} onValueChange={v => setForm(f => ({ ...f, category: v }))}>
                                     <SelectTrigger className="bg-slate-900 border-slate-700 text-white h-9">
                                         <SelectValue />
                                     </SelectTrigger>
@@ -668,7 +677,7 @@ export function WidgetManagement() {
                         {/* Data Source */}
                         <div className="space-y-1.5">
                             <Label className="text-slate-300 text-xs">Data Source</Label>
-                            <Select value={form.data_source} onValueChange={v => setForm(f => ({ ...f, data_source: v }))}>
+                            <Select disabled={!canManage} value={form.data_source} onValueChange={v => setForm(f => ({ ...f, data_source: v }))}>
                                 <SelectTrigger className="bg-slate-900 border-slate-700 text-white h-9">
                                     <SelectValue />
                                 </SelectTrigger>
@@ -723,7 +732,7 @@ export function WidgetManagement() {
                                                         {form.widget_type === 'percentage' && i === 1 && ' (whole)'}
                                                         {form.widget_type === 'scatter' && i === 0 && ' (x)'}
                                                         {form.widget_type === 'scatter' && i === 1 && ' (y)'}
-                                                        {form.queries.length > min && (
+                                                        {canManage && form.queries.length > min && (
                                                             <span
                                                                 onClick={(e) => {
                                                                     e.stopPropagation();
@@ -738,7 +747,7 @@ export function WidgetManagement() {
                                                         )}
                                                     </button>
                                                 ))}
-                                                {form.queries.length < max && (
+                                                {canManage && form.queries.length < max && (
                                                     <button
                                                         onClick={() => {
                                                             setForm(f => ({ ...f, queries: [...f.queries, { ...EMPTY_QUERY }] }));
@@ -756,6 +765,7 @@ export function WidgetManagement() {
                                                 <div className="pt-1.5 border-t border-cyan-500/10">
                                                     <Label className="text-[9px] text-cyan-500/70 uppercase tracking-wider">Series label (for legend)</Label>
                                                     <Input
+                                                        disabled={!canManage}
                                                         value={form.series_labels[activeQueryIdx] ?? ''}
                                                         onChange={e => {
                                                             const next = [...form.series_labels];
@@ -782,7 +792,7 @@ export function WidgetManagement() {
                                             const TIcon = TABLE_ICONS[t] || Database;
                                             const isActive = activeQuery.table === t;
                                             return (
-                                                <button key={t} onClick={() => handleTableChange(t)}
+                                                <button key={t} onClick={() => handleTableChange(t)} disabled={!canManage}
                                                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border
                                                         ${isActive
                                                             ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
@@ -804,7 +814,7 @@ export function WidgetManagement() {
                                     <div className="grid grid-cols-4 gap-2">
                                         <div className="space-y-1">
                                             <Label className="text-slate-400 text-[10px]">Group By</Label>
-                                            <Select value={activeQuery.group_by} onValueChange={v => { updateActiveQuery({ group_by: v }); setPreviewData(null); }}>
+                                            <Select disabled={!canManage} value={activeQuery.group_by} onValueChange={v => { updateActiveQuery({ group_by: v }); setPreviewData(null); }}>
                                                 <SelectTrigger className="bg-slate-900 border-slate-700 text-white h-8 text-xs">
                                                     <SelectValue />
                                                 </SelectTrigger>
@@ -822,7 +832,7 @@ export function WidgetManagement() {
                                         </div>
                                         <div className="space-y-1">
                                             <Label className="text-slate-400 text-[10px]">Aggregation</Label>
-                                            <Select value={activeQuery.aggregation} onValueChange={v => { updateActiveQuery({ aggregation: v }); setPreviewData(null); }}>
+                                            <Select disabled={!canManage} value={activeQuery.aggregation} onValueChange={v => { updateActiveQuery({ aggregation: v }); setPreviewData(null); }}>
                                                 <SelectTrigger className="bg-slate-900 border-slate-700 text-white h-8 text-xs">
                                                     <SelectValue />
                                                 </SelectTrigger>
@@ -835,7 +845,7 @@ export function WidgetManagement() {
                                         </div>
                                         <div className="space-y-1">
                                             <Label className="text-slate-400 text-[10px]">Value Column</Label>
-                                            <Select value={activeQuery.value_column} onValueChange={v => { updateActiveQuery({ value_column: v }); setPreviewData(null); }}>
+                                            <Select disabled={!canManage} value={activeQuery.value_column} onValueChange={v => { updateActiveQuery({ value_column: v }); setPreviewData(null); }}>
                                                 <SelectTrigger className="bg-slate-900 border-slate-700 text-white h-8 text-xs">
                                                     <SelectValue />
                                                 </SelectTrigger>
@@ -848,7 +858,7 @@ export function WidgetManagement() {
                                         </div>
                                         <div className="space-y-1">
                                             <Label className="text-slate-400 text-[10px]">Limit</Label>
-                                            <Input type="number" value={activeQuery.limit} min={1} max={500}
+                                            <Input disabled={!canManage} type="number" value={activeQuery.limit} min={1} max={500}
                                                 onChange={e => updateActiveQuery({ limit: parseInt(e.target.value) || 50 })}
                                                 className="bg-slate-900 border-slate-700 text-white h-8 text-xs" />
                                         </div>
@@ -869,7 +879,7 @@ export function WidgetManagement() {
                                             <div className="grid grid-cols-2 gap-2">
                                                 <div className="space-y-1">
                                                     <Label className="text-slate-400 text-[10px]">Date Column</Label>
-                                                    <Select value={activeQuery.date_column || '__none__'} onValueChange={v => { updateActiveQuery({ date_column: v === '__none__' ? '' : v }); setPreviewData(null); }}>
+                                                    <Select disabled={!canManage} value={activeQuery.date_column || '__none__'} onValueChange={v => { updateActiveQuery({ date_column: v === '__none__' ? '' : v }); setPreviewData(null); }}>
                                                         <SelectTrigger className="bg-slate-900 border-slate-700 text-white h-8 text-xs">
                                                             <SelectValue />
                                                         </SelectTrigger>
@@ -884,7 +894,7 @@ export function WidgetManagement() {
                                                 {activeQuery.date_column && (
                                                     <div className="space-y-1">
                                                         <Label className="text-slate-400 text-[10px]">Time Bucket</Label>
-                                                        <Select value={activeQuery.time_bucket || '__none__'} onValueChange={v => { updateActiveQuery({ time_bucket: v === '__none__' ? '' : v }); setPreviewData(null); }}>
+                                                        <Select disabled={!canManage} value={activeQuery.time_bucket || '__none__'} onValueChange={v => { updateActiveQuery({ time_bucket: v === '__none__' ? '' : v }); setPreviewData(null); }}>
                                                             <SelectTrigger className="bg-slate-900 border-slate-700 text-white h-8 text-xs">
                                                                 <SelectValue />
                                                             </SelectTrigger>
@@ -904,6 +914,7 @@ export function WidgetManagement() {
                                                 <div className="flex gap-1.5 flex-wrap">
                                                     {DATE_RANGE_OPTIONS.map(dr => (
                                                         <button key={dr.value}
+                                                            disabled={!canManage}
                                                             onClick={() => { updateActiveQuery({ date_range: dr.value }); setPreviewData(null); }}
                                                             className={`text-[10px] font-bold px-2.5 py-1 rounded-full transition-all border
                                                                 ${activeQuery.date_range === dr.value
@@ -922,7 +933,7 @@ export function WidgetManagement() {
                                                         <Label className="text-slate-400 text-[10px] flex items-center gap-1">
                                                             <Layers className="h-3 w-3" /> Multi-Series (split by)
                                                         </Label>
-                                                        <Select value={activeQuery.series_by || '__none__'} onValueChange={v => { updateActiveQuery({ series_by: v === '__none__' ? '' : v }); setPreviewData(null); }}>
+                                                        <Select disabled={!canManage} value={activeQuery.series_by || '__none__'} onValueChange={v => { updateActiveQuery({ series_by: v === '__none__' ? '' : v }); setPreviewData(null); }}>
                                                             <SelectTrigger className="bg-slate-900 border-slate-700 text-white h-8 text-xs">
                                                                 <SelectValue />
                                                             </SelectTrigger>
@@ -948,17 +959,19 @@ export function WidgetManagement() {
                                         <span className="w-5 h-5 rounded-full bg-cyan-500/20 text-cyan-400 text-[10px] font-bold flex items-center justify-center shrink-0">4</span>
                                         <span className="text-xs font-bold text-slate-200">Filters</span>
                                         <Filter className="h-3.5 w-3.5 text-slate-500" />
+                                        {canManage && (
                                         <button onClick={() => updateActiveQuery({ filters: [...activeQuery.filters, { column: tSchema.filter_columns[0] || '', operator: 'eq', value: '' }] })}
                                             className="ml-auto text-[10px] text-cyan-400 hover:text-cyan-300 font-semibold flex items-center gap-1">
                                             <Plus className="h-3 w-3" /> Add Filter
                                         </button>
+                                        )}
                                     </div>
                                     {activeQuery.filters.length === 0 && (
                                         <p className="text-slate-600 text-[10px] italic">No filters applied — showing all data.</p>
                                     )}
                                     {activeQuery.filters.map((filter, idx) => (
                                         <div key={idx} className="flex items-center gap-2">
-                                            <Select value={filter.column} onValueChange={v => {
+                                            <Select disabled={!canManage} value={filter.column} onValueChange={v => {
                                                 const filters = [...activeQuery.filters];
                                                 // Reset the value when switching between a reference column
                                                 // and a plain one, so an id doesn't linger on a text filter.
@@ -976,7 +989,7 @@ export function WidgetManagement() {
                                                     ))}
                                                 </SelectContent>
                                             </Select>
-                                            <Select value={filter.operator} onValueChange={v => {
+                                            <Select disabled={!canManage} value={filter.operator} onValueChange={v => {
                                                 const filters = [...activeQuery.filters];
                                                 filters[idx] = { ...filters[idx], operator: v };
                                                 updateActiveQuery({ filters });
@@ -991,16 +1004,20 @@ export function WidgetManagement() {
                                                     ))}
                                                 </SelectContent>
                                             </Select>
+                                            <fieldset disabled={!canManage} className="contents">
                                             <FilterValueInput
                                                 column={filter.column}
                                                 value={filter.value}
                                                 onChange={v => {
+                                                    if (!canManage) return;
                                                     const filters = [...activeQuery.filters];
                                                     filters[idx] = { ...filters[idx], value: v };
                                                     updateActiveQuery({ filters });
                                                     setPreviewData(null);
                                                 }}
                                             />
+                                            </fieldset>
+                                            {canManage && (
                                             <button onClick={() => {
                                                 updateActiveQuery({ filters: activeQuery.filters.filter((_, i) => i !== idx) });
                                                 setPreviewData(null);
@@ -1008,6 +1025,7 @@ export function WidgetManagement() {
                                                 className="text-red-400 hover:text-red-300 p-1">
                                                 <X className="h-3 w-3" />
                                             </button>
+                                            )}
                                         </div>
                                     ))}
                                 </div>
@@ -1030,6 +1048,7 @@ export function WidgetManagement() {
                                     </div>
 
                                     <div className="flex items-center gap-2">
+                                        {canManage && (
                                         <Button size="sm" onClick={handlePreview}
                                             disabled={queryPreview.isPending || queryPreviewMulti.isPending}
                                             className="bg-cyan-600 hover:bg-cyan-500 text-white h-7 text-xs gap-1.5">
@@ -1040,6 +1059,7 @@ export function WidgetManagement() {
                                                     ? `Run ${form.queries.length} queries`
                                                     : 'Run Query')}
                                         </Button>
+                                        )}
                                         {previewData && (
                                             <span className="text-[10px] text-cyan-400">
                                                 {previewData.results
@@ -1078,12 +1098,14 @@ export function WidgetManagement() {
 
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setDialogOpen(false)}
-                            className="border-slate-700 text-slate-300">Cancel</Button>
+                            className="border-slate-700 text-slate-300">{canManage ? 'Cancel' : 'Close'}</Button>
+                        {canManage && (
                         <Button onClick={handleSave}
                             disabled={!form.name || createWidget.isPending || updateWidget.isPending}
                             className="bg-primary hover:bg-primary/90 text-white">
                             {editingId ? 'Update' : 'Create'}
                         </Button>
+                        )}
                     </DialogFooter>
                 </DialogContent>
             </Dialog>

@@ -16,6 +16,8 @@ import { Users, UserCog, Trash2, Edit, Plus, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import { Separator } from '@/components/ui/separator';
 import { apiErrorMessage } from '@/lib/api';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 
 export function PermissionsManagement() {
     const [activeTab, setActiveTab] = useState('groups');
@@ -23,6 +25,8 @@ export function PermissionsManagement() {
     const [editingRole, setEditingRole] = useState<EngagementRole | null>(null);
     const [createGroupOpen, setCreateGroupOpen] = useState(false);
     const [createRoleOpen, setCreateRoleOpen] = useState(false);
+    const canManageGroups = useGlobalPermission('manage_groups');
+    const canManageRoles = useGlobalPermission('manage_engagement_roles');
 
     const { data: permissionCategories, isLoading: permissionsLoading } = usePermissions();
     const { data: groups, isLoading: groupsLoading } = useGroups();
@@ -140,6 +144,7 @@ export function PermissionsManagement() {
                 <TabsContent value="groups" className="space-y-6">
                     <div className="flex justify-between items-center">
                         <h2 className="text-xl font-semibold text-white">Site-Wide Groups</h2>
+                        {canManageGroups && (
                         <Dialog open={createGroupOpen} onOpenChange={setCreateGroupOpen}>
                             <DialogTrigger asChild>
                                 <Button className="bg-primary hover:bg-primary/90">
@@ -169,7 +174,10 @@ export function PermissionsManagement() {
                                 </form>
                             </DialogContent>
                         </Dialog>
+                        )}
                     </div>
+
+                    {!canManageGroups && <ReadOnlyNotice permission="manage_groups" />}
 
                     {groupsLoading && <p className="text-slate-400">Loading groups...</p>}
 
@@ -204,7 +212,7 @@ export function PermissionsManagement() {
                                             >
                                                 <Edit className="w-4 h-4" />
                                             </Button>
-                                            {!group.is_system && !group.is_default && (
+                                            {canManageGroups && !group.is_system && !group.is_default && (
                                                 <AlertDialog>
                                                     <AlertDialogTrigger asChild>
                                                         <Button
@@ -252,6 +260,7 @@ export function PermissionsManagement() {
                             group={editingGroup}
                             categories={permissionCategories || []}
                             onToggle={handleToggleGroupPermission}
+                            canManage={canManageGroups}
                             onClose={() => setEditingGroup(null)}
                         />
                     )}
@@ -261,6 +270,7 @@ export function PermissionsManagement() {
                 <TabsContent value="roles" className="space-y-6">
                     <div className="flex justify-between items-center">
                         <h2 className="text-xl font-semibold text-white">Engagement Roles</h2>
+                        {canManageRoles && (
                         <Dialog open={createRoleOpen} onOpenChange={setCreateRoleOpen}>
                             <DialogTrigger asChild>
                                 <Button className="bg-primary hover:bg-primary/90">
@@ -290,7 +300,10 @@ export function PermissionsManagement() {
                                 </form>
                             </DialogContent>
                         </Dialog>
+                        )}
                     </div>
+
+                    {!canManageRoles && <ReadOnlyNotice permission="manage_engagement_roles" />}
 
                     {rolesLoading && <p className="text-slate-400">Loading roles...</p>}
 
@@ -314,6 +327,7 @@ export function PermissionsManagement() {
                                             >
                                                 <Edit className="w-4 h-4" />
                                             </Button>
+                                            {canManageRoles && (
                                             <AlertDialog>
                                                 <AlertDialogTrigger asChild>
                                                     <Button
@@ -342,6 +356,7 @@ export function PermissionsManagement() {
                                                     </AlertDialogFooter>
                                                 </AlertDialogContent>
                                             </AlertDialog>
+                                            )}
                                         </div>
                                     </div>
                                 </CardHeader>
@@ -360,6 +375,7 @@ export function PermissionsManagement() {
                             role={editingRole}
                             categories={permissionCategories || []}
                             onToggle={handleToggleRolePermission}
+                            canManage={canManageRoles}
                             onClose={() => setEditingRole(null)}
                         />
                     )}
@@ -375,11 +391,13 @@ function GroupPermissionsDialog({
     categories,
     onToggle,
     onClose,
+    canManage,
 }: {
     group: Group;
     categories: PermissionCategory[];
     onToggle: (group: Group, permissionValue: string) => void;
     onClose: () => void;
+    canManage: boolean;
 }) {
     // Get live data from query to show real-time updates
     const { data: groups } = useGroups();
@@ -409,6 +427,7 @@ function GroupPermissionsDialog({
                                             id={`group-${liveGroup.id}-${permission.value}`}
                                             checked={(liveGroup.permissions || []).includes(permission.value)}
                                             onCheckedChange={() => onToggle(liveGroup, permission.value)}
+                                            disabled={!canManage}
                                         />
                                         <Label
                                             htmlFor={`group-${liveGroup.id}-${permission.value}`}
@@ -434,11 +453,13 @@ function RolePermissionsDialog({
     categories,
     onToggle,
     onClose,
+    canManage,
 }: {
     role: EngagementRole;
     categories: PermissionCategory[];
     onToggle: (role: EngagementRole, permissionValue: string) => void;
     onClose: () => void;
+    canManage: boolean;
 }) {
     // Get live data from query to show real-time updates
     const { data: roles } = useEngagementRoles();
@@ -468,6 +489,7 @@ function RolePermissionsDialog({
                                             id={`role-${liveRole.id}-${permission.value}`}
                                             checked={(liveRole.permissions || []).includes(permission.value)}
                                             onCheckedChange={() => onToggle(liveRole, permission.value)}
+                                            disabled={!canManage}
                                         />
                                         <Label
                                             htmlFor={`role-${liveRole.id}-${permission.value}`}

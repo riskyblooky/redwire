@@ -7,6 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Loader2, Mail, Send, CheckCircle2 } from 'lucide-react';
+import { useAuthStore } from '@/stores/auth-store';
+import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 
 interface SmtpConfig {
     enabled: boolean;
@@ -37,6 +39,7 @@ export default function EmailSettings() {
     const [testEmail, setTestEmail] = useState('');
     const [testing, setTesting] = useState(false);
     const [dirty, setDirty] = useState(false);
+    const canManage = !!useAuthStore((s) => s.user)?.holds_every_global_permission;
 
     useEffect(() => {
         api.get('/admin/auth-settings/smtp')
@@ -109,6 +112,7 @@ export default function EmailSettings() {
 
     return (
         <div className="space-y-6 max-w-2xl">
+            {!canManage && <ReadOnlyNotice />}
             <Card className="bg-slate-900/40 border-slate-700/50">
                 <CardHeader>
                     <div className="flex items-center gap-3">
@@ -131,6 +135,7 @@ export default function EmailSettings() {
                         <Switch
                             checked={config.enabled}
                             onCheckedChange={(v) => handleChange('enabled', v)}
+                            disabled={!canManage}
                         />
                     </div>
 
@@ -143,6 +148,7 @@ export default function EmailSettings() {
                                 placeholder="smtp.gmail.com"
                                 value={config.host}
                                 onChange={(e) => handleChange('host', e.target.value)}
+                                disabled={!canManage}
                             />
                         </div>
                         <div>
@@ -153,6 +159,7 @@ export default function EmailSettings() {
                                 placeholder="587"
                                 value={config.port}
                                 onChange={(e) => handleChange('port', parseInt(e.target.value) || 587)}
+                                disabled={!canManage}
                             />
                         </div>
                     </div>
@@ -165,6 +172,7 @@ export default function EmailSettings() {
                                 placeholder="user@example.com"
                                 value={config.username}
                                 onChange={(e) => handleChange('username', e.target.value)}
+                                disabled={!canManage}
                             />
                         </div>
                         <div>
@@ -175,6 +183,7 @@ export default function EmailSettings() {
                                 placeholder="••••••••"
                                 value={config.password}
                                 onChange={(e) => handleChange('password', e.target.value)}
+                                disabled={!canManage}
                             />
                         </div>
                     </div>
@@ -187,6 +196,7 @@ export default function EmailSettings() {
                                 placeholder="noreply@company.com"
                                 value={config.from_email}
                                 onChange={(e) => handleChange('from_email', e.target.value)}
+                                disabled={!canManage}
                             />
                         </div>
                         <div>
@@ -196,6 +206,7 @@ export default function EmailSettings() {
                                 placeholder="RedWire"
                                 value={config.from_name}
                                 onChange={(e) => handleChange('from_name', e.target.value)}
+                                disabled={!canManage}
                             />
                         </div>
                     </div>
@@ -209,11 +220,12 @@ export default function EmailSettings() {
                         <Switch
                             checked={config.use_tls}
                             onCheckedChange={(v) => handleChange('use_tls', v)}
+                            disabled={!canManage}
                         />
                     </div>
 
                     {/* Save button */}
-                    <Button
+                    {canManage && <Button
                         onClick={handleSave}
                         disabled={saving || !dirty}
                         className="w-full bg-primary hover:bg-primary/90 text-white"
@@ -223,12 +235,12 @@ export default function EmailSettings() {
                         ) : (
                             <><CheckCircle2 className="h-4 w-4 mr-2" /> Save Email Settings</>
                         )}
-                    </Button>
+                    </Button>}
                 </CardContent>
             </Card>
 
             {/* Test email */}
-            <Card className="bg-slate-900/40 border-slate-700/50">
+            {canManage && <Card className="bg-slate-900/40 border-slate-700/50">
                 <CardHeader>
                     <CardTitle className="text-base text-slate-100">Send Test Email</CardTitle>
                     <CardDescription>Verify your SMTP configuration by sending a test email</CardDescription>
@@ -258,7 +270,7 @@ export default function EmailSettings() {
                         Make sure to save your settings before sending a test email.
                     </p>
                 </CardContent>
-            </Card>
+            </Card>}
         </div>
     );
 }

@@ -80,3 +80,13 @@ async def test_delegated_token_manager_ceiling(client, db_session, make_user, as
 
     await as_user("read_only_admin")
     assert (await client.post("/admin/api-tokens", json={"name": "svc", "user_id": operator.id})).status_code == 403
+
+
+async def test_plugin_settings_read_like_the_plugin_list(client, as_user):
+    # Secrets come back masked, so the read follows the list's gate: the
+    # gate runs before the lookup, and a missing plugin is a 404 past it.
+    await as_user("operator")
+    assert (await client.get("/plugins/none/settings")).status_code == 403
+    for role, perm in (("read_only_admin", None), ("operator", "manage_plugins")):
+        await as_user(role, *([perm] if perm else []))
+        assert (await client.get("/plugins/none/settings")).status_code == 404, role

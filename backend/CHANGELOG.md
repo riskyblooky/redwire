@@ -25,6 +25,8 @@ section becomes one release entry.
 - An engagement's tabs show only with the view permission their data needs (vault_view for Vault, finding_view for Findings and ATT&CK, and so on); a link to a hidden tab opens Overview. Overview, Team and Logs are always shown. Plugin tabs are unchanged.
 - The admin Users and Security → Accounts lists show an account's actions only where you can act on it: a delegated user or security manager no longer sees Edit, Reset or Disable on accounts above their own access, which the server refused.
 
+- Admin sections you can view but not change (read-only admins, or view-only permission holders) now say so and hide their Save, Create, Edit, Delete and toggle controls, which the server refused; settings stay visible with their fields disabled. Read-only admins can now see plugin settings (secrets stay masked).
+
 ### Fixed
 - The engagement tab badges no longer count resources you can't view: someone with only engagement_view saw how many vault items, findings or notes an engagement held.
 - Edits made in a shared note or field while your connection was down now reach the other editors when you reconnect; before, they could stay on your screen only. Joining a busy shared document also no longer sends the whole document to every other editor.

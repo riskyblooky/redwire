@@ -9,6 +9,8 @@ import {
     useTestLdapConnection, useTestLdapLogin,
     type LdapSettings, type SamlSettings, type LdapTestResult, type LdapLoginTestResult, type LoginSplash, type TlsMode,
 } from '@/lib/hooks/use-auth-settings';
+import { useAuthStore } from '@/stores/auth-store';
+import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 
 const DEFAULT_LDAP: LdapSettings = {
     enabled: false,
@@ -39,6 +41,7 @@ export function AuthSettingsManagement() {
     const [ldap, setLdap] = useState<LdapSettings>(DEFAULT_LDAP);
     const [saml, setSaml] = useState<SamlSettings>(DEFAULT_SAML);
     const settings = useAuthSettings();
+    const canManage = !!useAuthStore((s) => s.user)?.holds_every_global_permission;
     // While loading, or when the current settings couldn't be loaded, the
     // form is not rendered: its defaults are blank, and saving them would
     // replace the real LDAP / SAML / splash configuration.
@@ -165,6 +168,7 @@ export function AuthSettingsManagement() {
 
     return (
         <div className="space-y-8">
+            {!canManage && <ReadOnlyNotice />}
             {/* Success banner */}
             {successMessage && (
                 <div className="bg-green-500/10 border border-green-500/30 text-green-400 px-4 py-3 rounded-lg text-sm">
@@ -186,6 +190,7 @@ export function AuthSettingsManagement() {
                             type="checkbox"
                             checked={ldap.enabled}
                             onChange={(e) => setLdap({ ...ldap, enabled: e.target.checked })}
+                            disabled={!canManage}
                             className="sr-only peer"
                         />
                         <div className="w-11 h-6 bg-muted rounded-full peer peer-checked:bg-primary peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all" />
@@ -199,6 +204,7 @@ export function AuthSettingsManagement() {
                                 type="text"
                                 value={ldap.server_url}
                                 onChange={(e) => setLdap({ ...ldap, server_url: e.target.value })}
+                                disabled={!canManage}
                                 placeholder="ldap://ldap.example.com:389"
                                 className="w-full bg-background text-white border border-border rounded-lg px-3 py-2 text-sm focus:border-primary focus:outline-hidden"
                             />
@@ -209,6 +215,7 @@ export function AuthSettingsManagement() {
                                 type="text"
                                 value={ldap.search_base}
                                 onChange={(e) => setLdap({ ...ldap, search_base: e.target.value })}
+                                disabled={!canManage}
                                 placeholder="dc=example,dc=com"
                                 className="w-full bg-background text-white border border-border rounded-lg px-3 py-2 text-sm focus:border-primary focus:outline-hidden"
                             />
@@ -222,6 +229,7 @@ export function AuthSettingsManagement() {
                                 type="text"
                                 value={ldap.bind_dn}
                                 onChange={(e) => setLdap({ ...ldap, bind_dn: e.target.value })}
+                                disabled={!canManage}
                                 placeholder="cn=admin,dc=example,dc=com"
                                 className="w-full bg-background text-white border border-border rounded-lg px-3 py-2 text-sm focus:border-primary focus:outline-hidden"
                             />
@@ -232,6 +240,7 @@ export function AuthSettingsManagement() {
                                 type="password"
                                 value={ldap.bind_password ?? ''}
                                 onChange={(e) => setLdap({ ...ldap, bind_password: e.target.value })}
+                                disabled={!canManage}
                                 placeholder="••••••••"
                                 className="w-full bg-background text-white border border-border rounded-lg px-3 py-2 text-sm focus:border-primary focus:outline-hidden"
                             />
@@ -245,6 +254,7 @@ export function AuthSettingsManagement() {
                                 type="text"
                                 value={ldap.search_filter}
                                 onChange={(e) => setLdap({ ...ldap, search_filter: e.target.value })}
+                                disabled={!canManage}
                                 className="w-full bg-background text-white border border-border rounded-lg px-3 py-2 text-sm focus:border-primary focus:outline-hidden"
                             />
                         </div>
@@ -254,6 +264,7 @@ export function AuthSettingsManagement() {
                                 type="text"
                                 value={ldap.username_attribute}
                                 onChange={(e) => setLdap({ ...ldap, username_attribute: e.target.value })}
+                                disabled={!canManage}
                                 className="w-full bg-background text-white border border-border rounded-lg px-3 py-2 text-sm focus:border-primary focus:outline-hidden"
                             />
                         </div>
@@ -263,6 +274,7 @@ export function AuthSettingsManagement() {
                                 type="text"
                                 value={ldap.email_attribute}
                                 onChange={(e) => setLdap({ ...ldap, email_attribute: e.target.value })}
+                                disabled={!canManage}
                                 className="w-full bg-background text-white border border-border rounded-lg px-3 py-2 text-sm focus:border-primary focus:outline-hidden"
                             />
                         </div>
@@ -274,6 +286,7 @@ export function AuthSettingsManagement() {
                             <select
                                 value={ldap.tls_mode}
                                 onChange={(e) => setLdap({ ...ldap, tls_mode: e.target.value as TlsMode })}
+                                disabled={!canManage}
                                 className="w-full max-w-xs bg-background text-white border border-border rounded-lg px-3 py-2 text-sm focus:border-primary focus:outline-hidden"
                             >
                                 <option value="ldaps">LDAPS (TLS from connect) — use with ldaps:// URL</option>
@@ -293,6 +306,7 @@ export function AuthSettingsManagement() {
                                     type="checkbox"
                                     checked={ldap.tls_verify}
                                     onChange={(e) => setLdap({ ...ldap, tls_verify: e.target.checked })}
+                                    disabled={!canManage}
                                     className="mt-0.5 rounded bg-secondary border-border text-primary focus:ring-primary"
                                 />
                                 <span>
@@ -315,6 +329,7 @@ export function AuthSettingsManagement() {
                                 type="checkbox"
                                 checked={ldap.debug_enabled}
                                 onChange={(e) => setLdap({ ...ldap, debug_enabled: e.target.checked })}
+                                disabled={!canManage}
                                 className="mt-0.5 rounded bg-secondary border-border text-primary focus:ring-primary"
                             />
                             <span>
@@ -336,6 +351,7 @@ export function AuthSettingsManagement() {
                     </div>
 
                     <div className="flex items-center gap-3 pt-4 border-t border-border/50">
+                        {canManage && <>
                         <button
                             onClick={saveLdap}
                             disabled={saving}
@@ -356,6 +372,7 @@ export function AuthSettingsManagement() {
                         >
                             Test Login…
                         </button>
+                        </>}
                         {testResult && (
                             <span className={`text-sm ${testResult.success ? 'text-green-400' : 'text-red-400'}`}>
                                 {testResult.message}
@@ -531,6 +548,7 @@ export function AuthSettingsManagement() {
                             type="checkbox"
                             checked={saml.enabled}
                             onChange={(e) => setSaml({ ...saml, enabled: e.target.checked })}
+                            disabled={!canManage}
                             className="sr-only peer"
                         />
                         <div className="w-11 h-6 bg-muted rounded-full peer peer-checked:bg-primary peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all" />
@@ -559,6 +577,7 @@ export function AuthSettingsManagement() {
                                 type="text"
                                 value={saml.idp_entity_id}
                                 onChange={(e) => setSaml({ ...saml, idp_entity_id: e.target.value })}
+                                disabled={!canManage}
                                 placeholder="https://idp.example.com/metadata"
                                 className="w-full bg-background text-white border border-border rounded-lg px-3 py-2 text-sm focus:border-primary focus:outline-hidden"
                             />
@@ -569,6 +588,7 @@ export function AuthSettingsManagement() {
                                 type="text"
                                 value={saml.sp_entity_id}
                                 onChange={(e) => setSaml({ ...saml, sp_entity_id: e.target.value })}
+                                disabled={!canManage}
                                 placeholder={`${API}/auth/saml/metadata`}
                                 className="w-full bg-background text-white border border-border rounded-lg px-3 py-2 text-sm focus:border-primary focus:outline-hidden"
                             />
@@ -582,6 +602,7 @@ export function AuthSettingsManagement() {
                                 type="text"
                                 value={saml.idp_sso_url}
                                 onChange={(e) => setSaml({ ...saml, idp_sso_url: e.target.value })}
+                                disabled={!canManage}
                                 placeholder="https://idp.example.com/sso"
                                 className="w-full bg-background text-white border border-border rounded-lg px-3 py-2 text-sm focus:border-primary focus:outline-hidden"
                             />
@@ -592,6 +613,7 @@ export function AuthSettingsManagement() {
                                 type="text"
                                 value={saml.idp_slo_url}
                                 onChange={(e) => setSaml({ ...saml, idp_slo_url: e.target.value })}
+                                disabled={!canManage}
                                 placeholder="https://idp.example.com/slo"
                                 className="w-full bg-background text-white border border-border rounded-lg px-3 py-2 text-sm focus:border-primary focus:outline-hidden"
                             />
@@ -603,6 +625,7 @@ export function AuthSettingsManagement() {
                         <textarea
                             value={saml.idp_x509_cert ?? ''}
                             onChange={(e) => setSaml({ ...saml, idp_x509_cert: e.target.value })}
+                            disabled={!canManage}
                             placeholder="Paste the IdP's public certificate here (PEM format, without header/footer)"
                             rows={4}
                             className="w-full bg-background text-white border border-border rounded-lg px-3 py-2 text-sm font-mono focus:border-primary focus:outline-hidden resize-none"
@@ -615,6 +638,7 @@ export function AuthSettingsManagement() {
                             id="saml-want-messages-signed"
                             checked={saml.want_messages_signed}
                             onChange={(e) => setSaml({ ...saml, want_messages_signed: e.target.checked })}
+                            disabled={!canManage}
                             className="mt-1 accent-primary"
                         />
                         <label htmlFor="saml-want-messages-signed" className="text-sm text-muted-foreground">
@@ -627,13 +651,13 @@ export function AuthSettingsManagement() {
                     </div>
 
                     <div className="flex items-center gap-3 pt-4 border-t border-border/50">
-                        <button
+                        {canManage && <button
                             onClick={saveSaml}
                             disabled={saving}
                             className="px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
                         >
                             {saving ? 'Saving...' : 'Save SAML Settings'}
-                        </button>
+                        </button>}
                         <a
                             href={`${API}/auth/saml/metadata`}
                             target="_blank"
@@ -660,6 +684,7 @@ export function AuthSettingsManagement() {
                             type="checkbox"
                             checked={splash.enabled}
                             onChange={(e) => setSplash({ ...splash, enabled: e.target.checked })}
+                            disabled={!canManage}
                             className="sr-only peer"
                         />
                         <div className="w-11 h-6 bg-muted rounded-full peer peer-checked:bg-amber-500 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all" />
@@ -672,6 +697,7 @@ export function AuthSettingsManagement() {
                             type="text"
                             value={splash.title}
                             onChange={(e) => setSplash({ ...splash, title: e.target.value })}
+                            disabled={!canManage}
                             placeholder="NOTICE TO USERS"
                             className="w-full bg-background text-white border border-border rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-hidden"
                         />
@@ -681,6 +707,7 @@ export function AuthSettingsManagement() {
                         <textarea
                             value={splash.message}
                             onChange={(e) => setSplash({ ...splash, message: e.target.value })}
+                            disabled={!canManage}
                             placeholder="You are accessing a U.S. Government information system...."
                             rows={6}
                             className="w-full bg-background text-white border border-border rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-hidden resize-none"
@@ -707,13 +734,13 @@ export function AuthSettingsManagement() {
                     )}
 
                     <div className="flex items-center gap-3 pt-4 border-t border-border/50">
-                        <button
+                        {canManage && <button
                             onClick={saveSplash}
                             disabled={savingSplash}
                             className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
                         >
                             {savingSplash ? 'Saving...' : 'Save Banner Settings'}
-                        </button>
+                        </button>}
                     </div>
                 </div>
             </div>

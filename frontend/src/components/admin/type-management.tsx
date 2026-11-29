@@ -10,6 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Palette, Pencil, Trash2, Loader2, Server, FileText, Shield, Lock, Wrench, Target, FolderOpen, Radar, GitBranch } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 
 import {
     useClientTypes,
@@ -50,9 +52,12 @@ interface TypeManagerSectionProps {
     isLoading: boolean;
     onSave: (data: { name: string; description: string; color: string }, editingId: string | null) => Promise<void>;
     onDelete: (id: string) => Promise<void>;
+    canManage: boolean;
+    /** Named in the view-only notice. */
+    permission?: string;
 }
 
-function TypeManagerSection({ title, description, types, isLoading, onSave, onDelete }: TypeManagerSectionProps) {
+function TypeManagerSection({ title, description, types, isLoading, onSave, onDelete, canManage, permission = 'manage_configurable_types' }: TypeManagerSectionProps) {
     const [editingType, setEditingType] = useState<TypeItem | null>(null);
     const [formData, setFormData] = useState({ name: '', description: '', color: '#6366f1' });
     const [isSaving, setIsSaving] = useState(false);
@@ -104,6 +109,7 @@ function TypeManagerSection({ title, description, types, isLoading, onSave, onDe
                 <CardDescription>{description}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+                {!canManage && <ReadOnlyNotice permission={permission} />}
                 {/* Existing Types */}
                 <div className="space-y-2">
                     {types.map(t => (
@@ -122,6 +128,7 @@ function TypeManagerSection({ title, description, types, isLoading, onSave, onDe
                                     </Badge>
                                 )}
                             </div>
+                            {canManage && (
                             <div className="flex items-center gap-1">
                                 <Button
                                     variant="ghost"
@@ -145,6 +152,7 @@ function TypeManagerSection({ title, description, types, isLoading, onSave, onDe
                                     </Button>
                                 )}
                             </div>
+                            )}
                         </div>
                     ))}
                     {types.length === 0 && (
@@ -152,6 +160,7 @@ function TypeManagerSection({ title, description, types, isLoading, onSave, onDe
                     )}
                 </div>
 
+                {canManage && (<>
                 <Separator className="bg-slate-800" />
 
                 {/* Add/Edit Form */}
@@ -204,13 +213,14 @@ function TypeManagerSection({ title, description, types, isLoading, onSave, onDe
                         </Button>
                     </div>
                 </div>
+                </>)}
             </CardContent>
         </Card>
     );
 }
 
 
-function ConfigurableTypeSection({ category, title, description }: { category: string; title: string; description: string }) {
+function ConfigurableTypeSection({ category, title, description, canManage }: { category: string; title: string; description: string; canManage: boolean }) {
     const { data: types = [], isLoading } = useConfigurableTypes(category);
     const createType = useCreateConfigurableType(category);
     const updateType = useUpdateConfigurableType(category);
@@ -234,12 +244,17 @@ function ConfigurableTypeSection({ category, title, description }: { category: s
             onDelete={async (id) => {
                 await deleteType.mutateAsync(id);
             }}
+            canManage={canManage}
         />
     );
 }
 
 
 export function TypeManagement() {
+    const canManage = useGlobalPermission('manage_configurable_types');
+    // Client types are written through /client-types, gated on manage_clients.
+    const canManageClients = useGlobalPermission('manage_clients');
+
     // Client types
     const { data: clientTypes = [], isLoading: clientTypesLoading } = useClientTypes();
     const createClientType = useCreateClientType();
@@ -315,6 +330,8 @@ export function TypeManagement() {
                     onDelete={async (id) => {
                         await deleteClientType.mutateAsync(id);
                     }}
+                    canManage={canManageClients}
+                    permission="manage_clients"
                 />
             </TabsContent>
 
@@ -336,6 +353,7 @@ export function TypeManagement() {
                     onDelete={async (id) => {
                         await deleteEngagementType.mutateAsync(id);
                     }}
+                    canManage={canManage}
                 />
             </TabsContent>
 
@@ -344,6 +362,7 @@ export function TypeManagement() {
                     category="asset"
                     title="Asset Types"
                     description="Configure how assets are categorized (e.g., IP Address, Domain, Server)."
+                    canManage={canManage}
                 />
             </TabsContent>
 
@@ -352,6 +371,7 @@ export function TypeManagement() {
                     category="testcase"
                     title="Test Case Categories"
                     description="Configure test case categories (e.g., Reconnaissance, Exploitation, Web Application)."
+                    canManage={canManage}
                 />
             </TabsContent>
 
@@ -360,6 +380,7 @@ export function TypeManagement() {
                     category="finding"
                     title="Finding Categories"
                     description="Configure finding categories (e.g., Authentication, Injection, Configuration)."
+                    canManage={canManage}
                 />
             </TabsContent>
 
@@ -368,6 +389,7 @@ export function TypeManagement() {
                     category="vault"
                     title="Vault Item Types"
                     description="Configure vault item types (e.g., Credential, Key, File, Note)."
+                    canManage={canManage}
                 />
             </TabsContent>
 
@@ -376,6 +398,7 @@ export function TypeManagement() {
                     category="cleanup"
                     title="Cleanup Item Types"
                     description="Configure cleanup artifact types (e.g., SSH Key, Backdoor, Implant)."
+                    canManage={canManage}
                 />
             </TabsContent>
 
@@ -384,6 +407,7 @@ export function TypeManagement() {
                     category="intel"
                     title="Intel Types"
                     description="Configure intelligence item types (e.g., CVE, Advisory, Exploit, Article)."
+                    canManage={canManage}
                 />
             </TabsContent>
 
@@ -392,6 +416,7 @@ export function TypeManagement() {
                     category="infra"
                     title="Infrastructure Types"
                     description="Configure infrastructure asset types (e.g., VPS, C2 Server, Redirector, Proxy)."
+                    canManage={canManage}
                 />
             </TabsContent>
 
@@ -400,6 +425,7 @@ export function TypeManagement() {
                     category="runbook"
                     title="Runbook Types"
                     description="Configure runbook categories (e.g., Web Application, Network, Cloud, Internal)."
+                    canManage={canManage}
                 />
             </TabsContent>
         </Tabs>

@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import { toast } from 'sonner';
 import {
     Card,
@@ -130,6 +132,7 @@ interface PluginSettingValue extends PluginSettingSchema {
 // ── Main component ────────────────────────────────────────────────
 
 export function PluginManagement() {
+    const canManage = useGlobalPermission('manage_plugins');
     const { data: plugins = [], isLoading } = usePlugins();
     const [expandedPlugin, setExpandedPlugin] = useState<string | null>(null);
 
@@ -153,6 +156,8 @@ export function PluginManagement() {
                     Manage installed plugins, configure settings, and extend platform functionality.
                 </p>
             </div>
+
+            {!canManage && <ReadOnlyNotice permission="manage_plugins" />}
 
             {/* Stats */}
             <div className="grid gap-4 md:grid-cols-3">
@@ -208,6 +213,7 @@ export function PluginManagement() {
                         <PluginCard
                             key={plugin.id}
                             plugin={plugin}
+                            canManage={canManage}
                             isExpanded={expandedPlugin === plugin.id}
                             onToggleExpand={() => setExpandedPlugin(
                                 expandedPlugin === plugin.id ? null : plugin.id
@@ -226,8 +232,9 @@ export function PluginManagement() {
 
 // ── Plugin Card ───────────────────────────────────────────────────
 
-function PluginCard({ plugin, isExpanded, onToggleExpand }: {
+function PluginCard({ plugin, canManage, isExpanded, onToggleExpand }: {
     plugin: Plugin;
+    canManage: boolean;
     isExpanded: boolean;
     onToggleExpand: () => void;
 }) {
@@ -327,11 +334,13 @@ function PluginCard({ plugin, isExpanded, onToggleExpand }: {
                                 {isExpanded ? 'Hide' : 'Settings'}
                             </Button>
                         )}
-                        <Switch
-                            checked={plugin.enabled}
-                            onCheckedChange={handleToggle}
-                            disabled={toggle.isPending}
-                        />
+                        {canManage && (
+                            <Switch
+                                checked={plugin.enabled}
+                                onCheckedChange={handleToggle}
+                                disabled={toggle.isPending}
+                            />
+                        )}
                     </div>
                 </div>
 
@@ -345,7 +354,7 @@ function PluginCard({ plugin, isExpanded, onToggleExpand }: {
             {/* Settings panel */}
             {isExpanded && plugin.settings_schema.length > 0 && (
                 <CardContent className="border-t border-slate-800 pt-4">
-                    <PluginSettingsForm pluginId={plugin.id} />
+                    <PluginSettingsForm pluginId={plugin.id} canManage={canManage} />
                 </CardContent>
             )}
         </Card>
@@ -355,7 +364,7 @@ function PluginCard({ plugin, isExpanded, onToggleExpand }: {
 
 // ── Settings Form ─────────────────────────────────────────────────
 
-function PluginSettingsForm({ pluginId }: { pluginId: string }) {
+function PluginSettingsForm({ pluginId, canManage }: { pluginId: string; canManage: boolean }) {
     const { data, isLoading } = usePluginSettings(pluginId);
     const saveSettings = useSavePluginSettings();
     const [values, setValues] = useState<Record<string, string>>({});
@@ -410,6 +419,7 @@ function PluginSettingsForm({ pluginId }: { pluginId: string }) {
                             onCheckedChange={(checked) =>
                                 setValues({ ...values, [setting.key]: String(checked) })
                             }
+                            disabled={!canManage}
                         />
                     ) : (
                         <Input
@@ -420,10 +430,12 @@ function PluginSettingsForm({ pluginId }: { pluginId: string }) {
                             }
                             placeholder={setting.default || `Enter ${setting.label}...`}
                             className="bg-slate-800 border-slate-700 text-white max-w-lg"
+                            disabled={!canManage}
                         />
                     )}
                 </div>
             ))}
+            {canManage && (
             <Button
                 onClick={handleSave}
                 disabled={saveSettings.isPending}
@@ -437,6 +449,7 @@ function PluginSettingsForm({ pluginId }: { pluginId: string }) {
                 )}
                 Save Settings
             </Button>
+            )}
         </div>
     );
 }

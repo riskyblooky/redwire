@@ -9,10 +9,13 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { ShieldCheck, Save } from 'lucide-react';
 import { toast } from 'sonner';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 
 export function PeerReviewSettings() {
     const { data, isLoading } = usePeerReviewConfig();
     const update = useUpdatePeerReviewConfig();
+    const canManage = useGlobalPermission('manage_site_settings');
 
     const [required, setRequired] = useState(false);
     const [minApprovals, setMinApprovals] = useState(2);
@@ -52,6 +55,7 @@ export function PeerReviewSettings() {
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+                {!canManage && <ReadOnlyNotice permission="manage_site_settings" />}
                 <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/50 p-3">
                     <div className="space-y-0.5">
                         <Label htmlFor="pr-required" className="text-sm font-medium text-slate-200">
@@ -66,7 +70,7 @@ export function PeerReviewSettings() {
                         id="pr-required"
                         checked={required}
                         onCheckedChange={setRequired}
-                        disabled={isLoading}
+                        disabled={isLoading || !canManage}
                     />
                 </div>
 
@@ -82,11 +86,11 @@ export function PeerReviewSettings() {
                             max={20}
                             value={minApprovals}
                             onChange={(e) => setMinApprovals(parseInt(e.target.value, 10) || 0)}
-                            disabled={isLoading || !required}
+                            disabled={isLoading || !required || !canManage}
                             className="w-24 bg-slate-950/50"
                         />
                     </div>
-                    <Button
+                    {canManage && <Button
                         onClick={handleSave}
                         disabled={!hasChanges || update.isPending}
                         size="sm"
@@ -94,7 +98,7 @@ export function PeerReviewSettings() {
                     >
                         <Save className="h-3.5 w-3.5" />
                         Save
-                    </Button>
+                    </Button>}
                 </div>
 
                 <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3 text-xs text-slate-400">
