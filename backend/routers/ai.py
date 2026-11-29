@@ -20,7 +20,7 @@ import database
 from database import get_db
 from models.user import User, UserRole
 from models.ai_settings import AiSetting
-from auth.dependencies import get_current_user, require_roles, ADMIN_ROLES, WRITE_ADMIN_ROLES
+from auth.dependencies import get_current_user, require_global_perm, require_global_perm_read
 from auth.rbac import check_engagement_permission
 from models.permission import Permission
 
@@ -298,7 +298,7 @@ async def ai_status(
 
 # ── admin: full settings CRUD ─────────────────────────────────────────
 
-@router.get("/settings", dependencies=[Depends(require_roles(ADMIN_ROLES))])
+@router.get("/settings", dependencies=[Depends(require_global_perm_read(Permission.MANAGE_SITE_SETTINGS))])
 async def get_ai_settings(
     db: AsyncSession = Depends(get_db),
 ):
@@ -333,7 +333,7 @@ async def get_ai_settings(
     }
 
 
-@router.put("/settings", dependencies=[Depends(require_roles(WRITE_ADMIN_ROLES))])
+@router.put("/settings", dependencies=[Depends(require_global_perm(Permission.MANAGE_SITE_SETTINGS))])
 async def update_ai_settings(
     data: AiSettingsUpdate,
     current_user: User = Depends(get_current_user),
@@ -367,7 +367,7 @@ async def update_ai_settings(
 
 # ── admin: fetch models from the configured API ──────────────────────
 
-@router.post("/fetch-models", dependencies=[Depends(require_roles(WRITE_ADMIN_ROLES))])
+@router.post("/fetch-models", dependencies=[Depends(require_global_perm(Permission.MANAGE_SITE_SETTINGS))])
 async def fetch_models(
     db: AsyncSession = Depends(get_db),
 ):

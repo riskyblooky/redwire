@@ -178,6 +178,9 @@ class Permission(str, enum.Enum):
     MANAGE_CONFIGURABLE_TYPES = "manage_configurable_types"  # Client/engagement/etc. type lists
     MANAGE_MARKING_PROFILES = "manage_marking_profiles"  # Classification / portion-marking profiles
     MANAGE_CUSTOM_FIELDS = "manage_custom_fields"  # Custom field definitions per entity
+    MANAGE_SITE_SETTINGS = "manage_site_settings"  # Peer-review, scoring-policy and AI settings
+    MANAGE_PLUGINS = "manage_plugins"  # Enable / disable plugins and edit their settings
+    API_TOKEN_MANAGE = "api_token_manage"  # Every user's API tokens: list, mint for, revoke
 
     # Security Center
     VIEW_SECURITY_CENTER = "view_security_center"  # Sign-in / web-traffic logs, posture, accounts
@@ -306,6 +309,9 @@ PERMISSION_CATEGORIES = {
         Permission.MANAGE_CONFIGURABLE_TYPES,
         Permission.MANAGE_MARKING_PROFILES,
         Permission.MANAGE_CUSTOM_FIELDS,
+        Permission.MANAGE_SITE_SETTINGS,
+        Permission.MANAGE_PLUGINS,
+        Permission.API_TOKEN_MANAGE,
     ],
     "Security Center": [
         Permission.VIEW_SECURITY_CENTER,
@@ -426,6 +432,9 @@ GLOBAL_PERMISSIONS = [
     Permission.MANAGE_CONFIGURABLE_TYPES,
     Permission.MANAGE_MARKING_PROFILES,
     Permission.MANAGE_CUSTOM_FIELDS,
+    Permission.MANAGE_SITE_SETTINGS,
+    Permission.MANAGE_PLUGINS,
+    Permission.API_TOKEN_MANAGE,
     Permission.VIEW_SECURITY_CENTER,
     Permission.MANAGE_SECURITY_CENTER,
     # Page access (main navigation).

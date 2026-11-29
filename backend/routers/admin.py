@@ -10,8 +10,8 @@ from database import get_db
 from models.user import User, UserRole
 from models.group import Group
 from schemas.user import UserResponse, UserUpdate
-from auth.dependencies import get_current_user, require_roles, ADMIN_ROLES, WRITE_ADMIN_ROLES
-from auth.permissions import require_global_permission, global_permission_set, group_permission_set
+from auth.dependencies import get_current_user, require_global_perm, require_global_perm_read
+from auth.permissions import global_permission_set, group_permission_set
 from models.permission import Permission
 
 router = APIRouter(
@@ -19,37 +19,6 @@ router = APIRouter(
     tags=["admin"]
 )
 
-
-def require_global_perm(permission: Permission):
-    """Route-dependency factory enforcing an assignable global permission —
-    the permission-based counterpart to ``require_roles``. Keeps these admin
-    surfaces delegable via group grants (3-tier) instead of being hardcoded to
-    the admin role. ADMIN always passes; READ_ONLY_ADMIN passes read-style
-    permissions; anyone else needs the grant via a group.
-    """
-    async def _checker(
-        current_user: User = Depends(get_current_user),
-        db: AsyncSession = Depends(get_db),
-    ) -> None:
-        await require_global_permission(permission, current_user, db)
-    return _checker
-
-
-def require_global_perm_read(permission: Permission):
-    """Read-side variant for RBAC-config lists: the assignable manage permission
-    OR the READ_ONLY_ADMIN auditor role (view-everything). Keeps auditor
-    visibility of groups/roles/registration-codes while still letting a
-    delegated group-manager (not just ADMIN) read them. ADMIN passes inside
-    require_global_permission.
-    """
-    async def _checker(
-        current_user: User = Depends(get_current_user),
-        db: AsyncSession = Depends(get_db),
-    ) -> None:
-        if current_user.role == UserRole.READ_ONLY_ADMIN:
-            return
-        await require_global_permission(permission, current_user, db)
-    return _checker
 
 # The least-privilege ceiling for delegated user managers lives in
 # auth.permissions (the Security Center applies it too).
@@ -610,7 +579,7 @@ class StatsScopeModeUpdate(BaseModel):
 @router.get(
     "/settings/stats-scope-mode",
     response_model=StatsScopeModeResponse,
-    dependencies=[Depends(require_roles(ADMIN_ROLES))],
+    dependencies=[Depends(require_global_perm_read(Permission.MANAGE_STATS_PAGES))],
 )
 async def read_stats_scope_mode(
     db: AsyncSession = Depends(get_db),
@@ -621,7 +590,7 @@ async def read_stats_scope_mode(
 @router.put(
     "/settings/stats-scope-mode",
     response_model=StatsScopeModeResponse,
-    dependencies=[Depends(require_roles(WRITE_ADMIN_ROLES))],
+    dependencies=[Depends(require_global_perm(Permission.MANAGE_STATS_PAGES))],
 )
 async def update_stats_scope_mode(
     payload: StatsScopeModeUpdate,
@@ -672,7 +641,7 @@ class PeerReviewConfigUpdate(BaseModel):
 @router.get(
     "/settings/peer-review",
     response_model=PeerReviewConfigResponse,
-    dependencies=[Depends(require_roles(ADMIN_ROLES))],
+    dependencies=[Depends(require_global_perm_read(Permission.MANAGE_SITE_SETTINGS))],
 )
 async def read_peer_review_config(db: AsyncSession = Depends(get_db)):
     from utils.peer_review import get_peer_review_config
@@ -683,7 +652,7 @@ async def read_peer_review_config(db: AsyncSession = Depends(get_db)):
 @router.put(
     "/settings/peer-review",
     response_model=PeerReviewConfigResponse,
-    dependencies=[Depends(require_roles(WRITE_ADMIN_ROLES))],
+    dependencies=[Depends(require_global_perm(Permission.MANAGE_SITE_SETTINGS))],
 )
 async def update_peer_review_config(
     payload: PeerReviewConfigUpdate,
@@ -740,7 +709,7 @@ def _scoring_policy_response(site: dict) -> "ScoringPolicyResponse":
 @router.get(
     "/settings/scoring",
     response_model=ScoringPolicyResponse,
-    dependencies=[Depends(require_roles(ADMIN_ROLES))],
+    dependencies=[Depends(require_global_perm_read(Permission.MANAGE_SITE_SETTINGS))],
 )
 async def read_scoring_policy(db: AsyncSession = Depends(get_db)):
     from utils.scoring_policy import get_site_policy
@@ -750,7 +719,7 @@ async def read_scoring_policy(db: AsyncSession = Depends(get_db)):
 @router.put(
     "/settings/scoring",
     response_model=ScoringPolicyResponse,
-    dependencies=[Depends(require_roles(WRITE_ADMIN_ROLES))],
+    dependencies=[Depends(require_global_perm(Permission.MANAGE_SITE_SETTINGS))],
 )
 async def update_scoring_policy(
     payload: ScoringPolicyUpdate,

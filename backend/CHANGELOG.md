@@ -16,6 +16,7 @@ section becomes one release entry.
 - Findings lists are paged, filtered, sorted and searched on the server, with exact and whole-word matches ranked first; the view (search, filters, sort, page and an open finding) is kept in the URL.
 - Test case lists are paged, filtered, sorted and searched on the server; the tree view pages by top-level test case, so a parent and its children stay together.
 - The vault, cleanup and attachments tabs, spray campaigns and scan history are paged; their search, sort and filters run on the server, and the vault type counts and cleanup stats count the whole engagement.
+- Peer-review, scoring-policy and AI settings can be delegated with the new **manage_site_settings** global permission, plugins with **manage_plugins**, and every user's API tokens with **api_token_manage**; the stats scope mode follows **manage_stats_pages**. Admins hold all of them and read-only admins can still view these pages. A delegated token manager can't mint or revoke tokens for an account that holds more than they do. LDAP, SAML and SMTP settings stay admin-only.
 
 ### Fixed
 - Edits made in a shared note or field while your connection was down now reach the other editors when you reconnect; before, they could stay on your screen only. Joining a busy shared document also no longer sends the whole document to every other editor.

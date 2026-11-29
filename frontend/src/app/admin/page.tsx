@@ -700,9 +700,13 @@ export default function AdminPage() {
 
                     {show('policies') && (
 <TabsContent value="policies" className="space-y-6">
-                        <StatsScopeSettings />
-                        <PeerReviewSettings />
-                        <ScoringPolicySettings />
+                        {(isAdminView || myPerms.includes('manage_stats_pages')) && <StatsScopeSettings />}
+                        {(isAdminView || myPerms.includes('manage_site_settings')) && (
+                            <>
+                                <PeerReviewSettings />
+                                <ScoringPolicySettings />
+                            </>
+                        )}
                     </TabsContent>
 )}
 

@@ -22,6 +22,8 @@ from schemas.api_token import (
     ApiTokenResponse, ApiTokenCreated, ApiTokenAdminResponse,
 )
 from auth.dependencies import get_current_user
+from auth.permissions import guard_user_admin_action, require_global_permission
+from models.permission import Permission
 from datetime import datetime, timezone
 import uuid
 import hashlib
@@ -223,9 +225,9 @@ async def admin_list_tokens(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """List all API tokens (admin only)."""
-    if current_user.role.value not in [UserRole.ADMIN.value, UserRole.READ_ONLY_ADMIN.value]:
-        raise HTTPException(status_code=403, detail="Admin access required")
+    """List all API tokens (api_token_manage, or a read-only admin)."""
+    if current_user.role != UserRole.READ_ONLY_ADMIN:
+        await require_global_permission(Permission.API_TOKEN_MANAGE, current_user, db)
 
     result = await db.execute(
         select(ApiToken, User.username, User.full_name)
@@ -277,14 +279,16 @@ async def admin_create_token(
                    "Please log in interactively.",
         )
 
-    if current_user.role != UserRole.ADMIN:
-        raise HTTPException(status_code=403, detail="Full admin access required")
+    await require_global_permission(Permission.API_TOKEN_MANAGE, current_user, db)
 
     # Verify target user exists
     target = await db.execute(select(User).where(User.id == body.user_id))
     target_user = target.scalar_one_or_none()
     if not target_user:
         raise HTTPException(status_code=404, detail="Target user not found")
+    # A token acts as its owner, so a delegated (non-admin) holder may only
+    # mint for accounts that hold nothing they don't: the user-manager ceiling.
+    await guard_user_admin_action(current_user, db, target=target_user)
 
     raw_token, token_hash, token_prefix = _generate_token(body.permission)
 
@@ -341,14 +345,16 @@ async def admin_revoke_token(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Revoke any API token (admin only)."""
-    if current_user.role != UserRole.ADMIN:
-        raise HTTPException(status_code=403, detail="Full admin access required")
+    """Revoke any API token (api_token_manage)."""
+    await require_global_permission(Permission.API_TOKEN_MANAGE, current_user, db)
 
     result = await db.execute(select(ApiToken).where(ApiToken.id == token_id))
     token = result.scalar_one_or_none()
     if not token:
         raise HTTPException(status_code=404, detail="Token not found")
+    owner = (await db.execute(select(User).where(User.id == token.user_id))).scalar_one_or_none()
+    if owner is not None and owner.id != current_user.id:
+        await guard_user_admin_action(current_user, db, target=owner)
 
     token.is_active = False
     await db.commit()

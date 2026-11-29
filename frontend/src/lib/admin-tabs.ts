@@ -10,17 +10,17 @@ export const ADMIN_TAB_PERMISSIONS: Record<string, string[]> = {
     users: ['view_all_users', 'manage_users'],
     security: ['view_security_center', 'manage_security_center'],
     permissions: ['manage_groups', 'manage_engagement_roles'],
-    policies: [],                  // site-wide policy toggles — admin-only
+    policies: ['manage_site_settings', 'manage_stats_pages'], // each section checks its own
     'registration-codes': ['manage_registration_codes'],
     types: ['manage_configurable_types'],
     authentication: [],            // LDAP/SAML/SMTP config — admin-only
-    'api-tokens': [],              // admin-only
+    'api-tokens': ['api_token_manage'],
     wordlists: ['wordlist_manage'],
-    ai: [],                        // admin-only
+    ai: ['manage_site_settings'],
     skills: ['skill_create', 'skill_edit', 'skill_delete', 'skill_manage_categories'],
     widgets: ['manage_dashboard_widgets'],
     'custom-fields': ['manage_custom_fields'],
-    plugins: [],                   // admin-only
+    plugins: ['manage_plugins'],
     email: [],                     // admin-only
     audit: ['view_all_engagements'], // deleted-engagement audit logs
 };

@@ -17,7 +17,9 @@ from pydantic import BaseModel, Field
 from typing import Optional
 
 from database import get_db
-from auth.dependencies import get_current_user, require_roles, ADMIN_ROLES
+from auth.dependencies import get_current_user, require_global_perm_read
+from auth.permissions import require_global_permission
+from models.permission import Permission
 from models.user import User
 from models.plugin import PluginSetting, PluginState, upsert_plugin_setting
 from plugin_loader import plugin_registry
@@ -42,15 +44,14 @@ class PluginSettingsUpdate(BaseModel):
 
 # ── List all plugins ─────────────────────────────────────────────────
 
-@router.get("/", dependencies=[Depends(require_roles(ADMIN_ROLES))])
+@router.get("/", dependencies=[Depends(require_global_perm_read(Permission.MANAGE_PLUGINS))])
 async def list_plugins(current_user: User = Depends(get_current_user)):
     """List all discovered plugins with their status.
 
     GHSA-7x2f-ff7r-h388 #7 (CWE-200): the response includes each
     plugin's manifest, which contains admin-configurable settings
     including default values for secrets. Previously exposed to any
-    authenticated user — now admin-only (read-only-admin included via
-    ADMIN_ROLES). The nav-items and widgets endpoints below stay
+    authenticated user — now manage_plugins (read-only admins included). The nav-items and widgets endpoints below stay
     open because they only return purely UI-relevant metadata (icon,
     label, path) that any user needs to render the sidebar.
     """
@@ -101,7 +102,7 @@ async def get_plugin_extensions(
 
 # ── Plugin details ───────────────────────────────────────────────────
 
-@router.get("/{plugin_id}", dependencies=[Depends(require_roles(ADMIN_ROLES))])
+@router.get("/{plugin_id}", dependencies=[Depends(require_global_perm_read(Permission.MANAGE_PLUGINS))])
 async def get_plugin(
     plugin_id: str,
     current_user: User = Depends(get_current_user),
@@ -127,9 +128,8 @@ async def toggle_plugin(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Enable or disable a plugin. Requires admin."""
-    if current_user.role != "admin":
-        raise HTTPException(403, "Admin only")
+    """Enable or disable a plugin. Requires manage_plugins."""
+    await require_global_permission(Permission.MANAGE_PLUGINS, current_user, db)
 
     plugin = plugin_registry.plugins.get(plugin_id)
     if not plugin:
@@ -172,8 +172,7 @@ async def get_plugin_settings(
     if not plugin:
         raise HTTPException(404, f"Plugin '{plugin_id}' not found")
 
-    if current_user.role != "admin":
-        raise HTTPException(403, "Admin only")
+    await require_global_permission(Permission.MANAGE_PLUGINS, current_user, db)
 
     # Get saved values
     result = await db.execute(
@@ -210,13 +209,12 @@ async def update_plugin_settings(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Update settings for a plugin. Admin only."""
+    """Update settings for a plugin. Requires manage_plugins."""
     plugin = plugin_registry.plugins.get(plugin_id)
     if not plugin:
         raise HTTPException(404, f"Plugin '{plugin_id}' not found")
 
-    if current_user.role != "admin":
-        raise HTTPException(403, "Admin only")
+    await require_global_permission(Permission.MANAGE_PLUGINS, current_user, db)
 
     # Build schema lookup
     schema_map = {s["key"]: s for s in plugin.manifest.settings}

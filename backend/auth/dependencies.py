@@ -228,6 +228,40 @@ def require_roles(allowed_roles: list[str]):
     return role_checker
 
 
+def require_global_perm(permission):
+    """Route-dependency factory enforcing an assignable global permission —
+    the permission-based counterpart to ``require_roles``. Keeps these admin
+    surfaces delegable via group grants (3-tier) instead of being hardcoded to
+    the admin role. ADMIN always passes; READ_ONLY_ADMIN passes read-style
+    permissions; anyone else needs the grant via a group.
+    """
+    async def _checker(
+        current_user: User = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ) -> None:
+        from auth.permissions import require_global_permission
+        await require_global_permission(permission, current_user, db)
+    return _checker
+
+
+def require_global_perm_read(permission):
+    """Read-side variant for RBAC-config lists: the assignable manage permission
+    OR the READ_ONLY_ADMIN auditor role (view-everything). Keeps auditor
+    visibility of groups/roles/registration-codes while still letting a
+    delegated group-manager (not just ADMIN) read them. ADMIN passes inside
+    require_global_permission.
+    """
+    async def _checker(
+        current_user: User = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ) -> None:
+        if current_user.role == UserRole.READ_ONLY_ADMIN:
+            return
+        from auth.permissions import require_global_permission
+        await require_global_permission(permission, current_user, db)
+    return _checker
+
+
 async def require_write(request: Request):
     """Dependency that rejects read-only API tokens.
 
