@@ -100,6 +100,7 @@ class Permission(str, enum.Enum):
     CALENDAR_CREATE = "calendar_create"
     CALENDAR_EDIT = "calendar_edit"
     CALENDAR_DELETE = "calendar_delete"
+    CALENDAR_MANAGE_OOO = "calendar_manage_ooo"  # Edit / delete anyone's out-of-office
     
     # Reports
     REPORT_VIEW = "report_view"
@@ -141,6 +142,10 @@ class Permission(str, enum.Enum):
     INFRA_DELETE = "infra_delete"
     INFRA_VAULT_VIEW = "infra_vault_view"
     INFRA_VAULT_MANAGE = "infra_vault_manage"
+    # Every infra vault item regardless of its access list (the ACL still
+    # governs everyone else); the manage half also delegates ACL managers.
+    VIEW_ALL_INFRA_VAULT = "view_all_infra_vault"
+    MANAGE_ALL_INFRA_VAULT = "manage_all_infra_vault"
 
     # Wordlists: upload / delete the shared password dataset. Lookups are open
     # to every authenticated user; no default group holds this (admins do).
@@ -152,6 +157,7 @@ class Permission(str, enum.Enum):
     SKILL_EDIT = "skill_edit"
     SKILL_DELETE = "skill_delete"
     SKILL_MANAGE_CATEGORIES = "skill_manage_categories"
+    VIEW_ALL_SKILL_PROFILES = "view_all_skill_profiles"  # Other users' skill profiles and focus fit
 
     # Runbooks
     RUNBOOK_VIEW = "runbook_view"
@@ -173,6 +179,7 @@ class Permission(str, enum.Enum):
 
     MANAGE_DASHBOARD_WIDGETS = "manage_dashboard_widgets"  # CRUD widget definitions + query builder
     MANAGE_STATS_PAGES = "manage_stats_pages"  # Create/arrange global stats-page tabs
+    VIEW_SENSITIVE_WIDGET_DATA = "view_sensitive_widget_data"  # Widget queries on vault / notification tables
 
     # Platform Configuration
     MANAGE_CONFIGURABLE_TYPES = "manage_configurable_types"  # Client/engagement/etc. type lists
@@ -285,6 +292,7 @@ PERMISSION_CATEGORIES = {
         Permission.CALENDAR_CREATE,
         Permission.CALENDAR_EDIT,
         Permission.CALENDAR_DELETE,
+        Permission.CALENDAR_MANAGE_OOO,
     ],
     "Reports & Templates": [
         Permission.REPORT_VIEW,
@@ -304,6 +312,7 @@ PERMISSION_CATEGORIES = {
         Permission.STATS_VIEW,
         Permission.MANAGE_DASHBOARD_WIDGETS,
         Permission.MANAGE_STATS_PAGES,
+        Permission.VIEW_SENSITIVE_WIDGET_DATA,
     ],
     "Platform Configuration": [
         Permission.MANAGE_CONFIGURABLE_TYPES,
@@ -353,6 +362,8 @@ PERMISSION_CATEGORIES = {
         Permission.INFRA_DELETE,
         Permission.INFRA_VAULT_VIEW,
         Permission.INFRA_VAULT_MANAGE,
+        Permission.VIEW_ALL_INFRA_VAULT,
+        Permission.MANAGE_ALL_INFRA_VAULT,
     ],
     "Wordlists": [
         Permission.WORDLIST_MANAGE,
@@ -363,6 +374,7 @@ PERMISSION_CATEGORIES = {
         Permission.SKILL_EDIT,
         Permission.SKILL_DELETE,
         Permission.SKILL_MANAGE_CATEGORIES,
+        Permission.VIEW_ALL_SKILL_PROFILES,
     ],
     "Runbooks": [
         Permission.RUNBOOK_VIEW,
@@ -394,6 +406,7 @@ GLOBAL_PERMISSIONS = [
     Permission.CALENDAR_CREATE,
     Permission.CALENDAR_EDIT,
     Permission.CALENDAR_DELETE,
+    Permission.CALENDAR_MANAGE_OOO,
     Permission.AUTOMATION_VIEW,
     Permission.AUTOMATION_CREATE,
     Permission.AUTOMATION_EDIT,
@@ -409,12 +422,15 @@ GLOBAL_PERMISSIONS = [
     Permission.INFRA_DELETE,
     Permission.INFRA_VAULT_VIEW,
     Permission.INFRA_VAULT_MANAGE,
+    Permission.VIEW_ALL_INFRA_VAULT,
+    Permission.MANAGE_ALL_INFRA_VAULT,
     Permission.WORDLIST_MANAGE,
     Permission.SKILL_VIEW,
     Permission.SKILL_CREATE,
     Permission.SKILL_EDIT,
     Permission.SKILL_DELETE,
     Permission.SKILL_MANAGE_CATEGORIES,
+    Permission.VIEW_ALL_SKILL_PROFILES,
     Permission.RUNBOOK_VIEW,
     Permission.RUNBOOK_CREATE,
     Permission.RUNBOOK_EDIT,
@@ -427,6 +443,7 @@ GLOBAL_PERMISSIONS = [
     # admin UI, which is what a "stats curator" role needs.
     Permission.MANAGE_DASHBOARD_WIDGETS,
     Permission.MANAGE_STATS_PAGES,
+    Permission.VIEW_SENSITIVE_WIDGET_DATA,
     # Platform configuration — assignable so type lists / marking profiles /
     # custom fields can be delegated instead of being hardcoded admin-only.
     Permission.MANAGE_CONFIGURABLE_TYPES,

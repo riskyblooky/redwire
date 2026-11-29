@@ -107,7 +107,7 @@ import {
 import { SchedulingAssistant } from '@/components/calendar/scheduling-assistant';
 import { useAuthStore } from '@/stores/auth-store';
 import { useFocusFit } from '@/lib/hooks/use-skills';
-import { UserRole } from '@/lib/types';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { STATUS_PHASE_INDEX, ENGAGEMENT_STATUS_BADGE } from '@/lib/engagement-status';
 
 // ── Phase colors (distinct from status colors) ─────────────────
@@ -227,9 +227,8 @@ export default function PlanningPage() {
     const { data: engagementTypes = [] } = useEngagementTypes();
     const { data: clients = [] } = useClients();
     const { data: focusFit = [] } = useFocusFit();
-    // Same roles the focus-fit endpoint treats as managers (it returns every user's matches to them).
-    const isManageRole = currentUser?.role === UserRole.ADMIN || currentUser?.role === UserRole.READ_ONLY_ADMIN
-        || currentUser?.role === UserRole.TEAM_LEAD;
+    // The permission the focus-fit endpoint uses to return every user's matches.
+    const isManageRole = useGlobalPermission('view_all_skill_profiles');
 
     // Map: engagement_id -> matches (scoped to current user for operators, all users for managers)
     const focusFitByEngagement = useMemo(() => {

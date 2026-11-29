@@ -21,7 +21,6 @@
 import { useState } from 'react';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import api, { apiErrorMessage } from '@/lib/api';
-import { useAuthStore } from '@/stores/auth-store';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { LinkedEntitiesList } from '@/components/ui/linked-entities-list';
@@ -278,10 +277,9 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
 
     const hasAccess = accessCheck?.has_access ?? false;
     const canManage = accessCheck?.can_manage ?? false;
-    // Only admins/team-leads may delegate ACL management to others
+    // Delegating ACL management needs manage_all_infra_vault
     // (backend gate at infra.py:grant_vault_access; GHSA-58q3-f33p-w84m).
-    const { user } = useAuthStore();
-    const canDelegateManage = user?.role === 'admin' || user?.role === 'team_lead';
+    const canDelegateManage = useGlobalPermission('manage_all_infra_vault');
     const [grantAsManager, setGrantAsManager] = useState(false);
 
     const fetchSecret = async (vi: IVaultItem): Promise<InfraVaultSecret | null> => {

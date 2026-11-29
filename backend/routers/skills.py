@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete, func
 from sqlalchemy.orm import selectinload
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from models.skill import SkillCategory, Skill, UserSkill, EngagementSkill
 from schemas.skill import (
     SkillCategoryCreate, SkillCategoryUpdate, SkillCategoryResponse,
@@ -15,7 +15,7 @@ from schemas.skill import (
 
 MAX_FOCUSES = 3
 from auth.dependencies import get_current_user
-from auth.permissions import require_global_permission
+from auth.permissions import has_global_permission, require_global_permission
 from models.permission import Permission
 from typing import List
 
@@ -298,11 +298,11 @@ async def get_user_skills(
     current_user: User = Depends(get_current_user),
 ):
     # Self-view is always allowed. Cross-user reads expose private growth
-    # targets, so they're limited to roles that already see them via
-    # /skills/focus-fit (admins and team leads). The global SKILL_VIEW
-    # permission is seeded into the Default group and would not gate this.
+    # targets, so they need view_all_skill_profiles, the permission that also
+    # opens everyone's matches in /skills/focus-fit. The global SKILL_VIEW is
+    # seeded into the Default group and would not gate this.
     if user_id != current_user.id:
-        if current_user.role not in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]:
+        if not await has_global_permission(current_user, Permission.VIEW_ALL_SKILL_PROFILES, db):
             raise HTTPException(status_code=403, detail="Cannot view another user's skill profile")
     result = await db.execute(
         select(UserSkill)
@@ -335,10 +335,11 @@ async def get_focus_fit(
     """For each engagement, list users whose growth-focus skills overlap the
     engagement's required skills.
 
-    - ADMIN / TEAM_LEAD see matches across all users.
-    - Operators only see their own matches (their growth focuses are private).
+    - view_all_skill_profiles holders (admins and read-only admins hold it)
+      see matches across all users.
+    - Everyone else only sees their own matches (growth focuses are private).
     """
-    is_manage = current_user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
+    is_manage = await has_global_permission(current_user, Permission.VIEW_ALL_SKILL_PROFILES, db)
 
     focus_query = (
         select(UserSkill)

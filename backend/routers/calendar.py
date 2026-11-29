@@ -7,7 +7,7 @@ from sqlalchemy.orm import selectinload
 
 from typing import List, Optional
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from models.calendar import CalendarEvent
 from models.engagement import Engagement, EngagementStatus
 from models.engagement_phase import EngagementPhase
@@ -32,14 +32,12 @@ async def get_calendar_events(
 ):
     """Get manual calendar events within a time range."""
     # Check global calendar_view permission
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
-    if not is_admin:
-        has_perm = await has_global_permission(current_user, Permission.CALENDAR_VIEW, db)
-        if not has_perm:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'calendar_view' permission to view calendar events."
-            )
+    has_perm = await has_global_permission(current_user, Permission.CALENDAR_VIEW, db)
+    if not has_perm:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Insufficient permissions. You need the 'calendar_view' permission to view calendar events."
+        )
 
     query = select(CalendarEvent)
     
@@ -69,9 +67,8 @@ async def create_calendar_event(
     # creator-only to edit/delete — so any authenticated user may create
     # one. Regular (shared) events still require the global calendar_create
     # permission.
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
     is_ooo = (event_data.event_type or "EVENT").upper() == "OOO"
-    if not is_admin and not is_ooo:
+    if not is_ooo:
         has_perm = await has_global_permission(current_user, Permission.CALENDAR_CREATE, db)
         if not has_perm:
             raise HTTPException(
@@ -103,8 +100,6 @@ async def update_calendar_event(
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
     
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
-
     # GHSA-fpj5-2p59-xq8r: OOO events are creator-only (mirrors DELETE), and
     # event_type is frozen at create time so a caller can't flip another
     # user's OOO to a non-OOO type to bypass the OOO guard on the DELETE path.
@@ -112,12 +107,14 @@ async def update_calendar_event(
     # without calendar_edit (which used to be required, so anyone without it
     # could add their own OOO but never change it).
     if event.event_type == "OOO":
-        if not is_admin and event.created_by != current_user.id:
+        if event.created_by != current_user.id and not await has_global_permission(
+            current_user, Permission.CALENDAR_MANAGE_OOO, db
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You can only edit your own Out of Office events.",
             )
-    elif not is_admin:
+    else:
         has_perm = await has_global_permission(current_user, Permission.CALENDAR_EDIT, db)
         if not has_perm:
             raise HTTPException(
@@ -147,24 +144,23 @@ async def delete_calendar_event(
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
     
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]
-
-    # OOO events: only the creator or admin can delete
+    # OOO events: only the creator, or calendar_manage_ooo (admins hold it)
     if event.event_type == "OOO":
-        if not is_admin and event.created_by != current_user.id:
+        if event.created_by != current_user.id and not await has_global_permission(
+            current_user, Permission.CALENDAR_MANAGE_OOO, db
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You can only delete your own Out of Office events."
             )
     else:
         # Regular events: check calendar_delete permission
-        if not is_admin:
-            has_perm = await has_global_permission(current_user, Permission.CALENDAR_DELETE, db)
-            if not has_perm:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Insufficient permissions. You need the 'calendar_delete' permission to delete calendar events."
-                )
+        has_perm = await has_global_permission(current_user, Permission.CALENDAR_DELETE, db)
+        if not has_perm:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Insufficient permissions. You need the 'calendar_delete' permission to delete calendar events."
+            )
         
     await db.delete(event)
     await db.commit()
@@ -180,14 +176,12 @@ async def get_calendar_feed(
 ):
     """Get a unified feed of engagement timelines and manual events."""
     # Check global calendar_view permission
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
-    if not is_admin:
-        has_perm = await has_global_permission(current_user, Permission.CALENDAR_VIEW, db)
-        if not has_perm:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'calendar_view' permission to view the calendar feed."
-            )
+    has_perm = await has_global_permission(current_user, Permission.CALENDAR_VIEW, db)
+    if not has_perm:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Insufficient permissions. You need the 'calendar_view' permission to view the calendar feed."
+        )
 
     # Ensure naive datetimes for SQL comparison against naive columns
     # Calendar times are wall-clock values with no zone (as entered); the
@@ -224,7 +218,7 @@ async def get_calendar_feed(
     # GHSA-fpj5-2p59-xq8r: CALENDAR_VIEW alone must not enumerate every
     # client's engagement. Confine to the caller's own assignments unless
     # they hold VIEW_ALL_ENGAGEMENTS (or are admin/team-lead).
-    can_view_all = is_admin or await has_global_permission(
+    can_view_all = sees_every_engagement(current_user) or await has_global_permission(
         current_user, Permission.VIEW_ALL_ENGAGEMENTS, db
     )
     if not can_view_all:
@@ -340,14 +334,12 @@ async def get_team_availability(
     current_user: User = Depends(get_current_user)
 ):
     """Get all active users with their engagement load for a date range."""
-    is_admin = current_user.role in [UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD]
-    if not is_admin:
-        has_perm = await has_global_permission(current_user, Permission.CALENDAR_VIEW, db)
-        if not has_perm:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions."
-            )
+    has_perm = await has_global_permission(current_user, Permission.CALENDAR_VIEW, db)
+    if not has_perm:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Insufficient permissions."
+        )
 
     # Calendar times are wall-clock values with no zone (as entered); the
     # client sends ranges the same way. A zone, if sent, is dropped.
@@ -373,7 +365,7 @@ async def get_team_availability(
         )
     )
     # GHSA-fpj5-2p59-xq8r: scope to assignments unless VIEW_ALL_ENGAGEMENTS.
-    can_view_all = is_admin or await has_global_permission(
+    can_view_all = sees_every_engagement(current_user) or await has_global_permission(
         current_user, Permission.VIEW_ALL_ENGAGEMENTS, db
     )
     if not can_view_all:

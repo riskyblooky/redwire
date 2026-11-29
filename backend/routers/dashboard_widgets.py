@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, delete, func, and_, cast, Float, Integer, String as SAString, case, extract, text
 
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from models.dashboard_widget import DashboardWidget
 from models.permission import Permission
 from models.finding import Finding, Severity, FindingStatus
@@ -792,19 +792,19 @@ def _resolve_date_filter(req: QueryPreviewRequest, model):
     return date_col >= range_fn()
 
 
-def _assert_query_access(req: "QueryPreviewRequest", current_user: User) -> None:
+async def _assert_query_access(req: "QueryPreviewRequest", current_user: User, db: AsyncSession) -> None:
     """Gate access to sensitive tables. Anyone with MANAGE_DASHBOARD_WIDGETS
-    can already reach the query endpoints, but for the vault/notifications
-    class we tighten further to admin / read-only-admin / team-lead — a
-    normal operator with widget-customize permission should not be able
-    to enumerate credential names or per-user inbox contents.
+    can already reach the query endpoints, but the vault/notifications class
+    also needs view_sensitive_widget_data (admins and read-only admins hold
+    it): a normal operator with widget-customize permission should not be
+    able to enumerate credential names or per-user inbox contents.
     """
     all_tables = {req.table}
     if all_tables & _SENSITIVE_TABLES:
-        if current_user.role not in (UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD):
+        if not await has_global_permission(current_user, Permission.VIEW_SENSITIVE_WIDGET_DATA, db):
             raise HTTPException(
                 status_code=403,
-                detail=f"Tables {sorted(_SENSITIVE_TABLES & all_tables)} require admin or team-lead role",
+                detail=f"Tables {sorted(_SENSITIVE_TABLES & all_tables)} require the 'view_sensitive_widget_data' permission",
             )
 
 
@@ -1190,7 +1190,7 @@ async def _run_single_query(
         restricted. This is what makes a shared stats page match the
         behavior of the built-in /stats/* pages.
     """
-    _assert_query_access(req, current_user)
+    await _assert_query_access(req, current_user, db)
     cf_map = await _cf_map_for_table(req.table, db)
     query = _build_query(req, cf_map)
 
