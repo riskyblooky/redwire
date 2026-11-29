@@ -14,7 +14,7 @@ from database import get_db
 from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission
 from models.permission import Permission
-from models.user import User, UserRole
+from models.user import User
 from utils.storage import storage_service
 from utils.uploads import read_upload_capped, content_disposition_attachment, safe_content_type, sanitize_original_filename
 # Note: vault secret columns are encrypted at rest via the EncryptedText
@@ -495,6 +495,24 @@ def _plain_fields(model, row, parse_dt, handled=()) -> dict:
 #  EXPORT
 # ═════════════════════════════════════════════════════════════════════════
 
+async def _require_export(current_user: User, engagement_id: str, db: AsyncSession) -> None:
+    """Exporting needs the global export_engagement permission (admins hold
+    it; no default group does) and every view permission on the engagement,
+    since the archive is all of it, vault plaintexts included: export must
+    not be a way around vault_view or finding_view. Team leads pass the
+    second half by role. export_engagement is a write, so read-only admins
+    don't export (GHSA-3r7j-7h5r-gxgx follow-up: a freestanding offline
+    copy with plaintexts is more than "read-only" implies)."""
+    from models.permission import ENGAGEMENT_PERMISSIONS
+    from auth.rbac import engagement_permissions, is_read_permission
+    if not await has_global_permission(current_user, Permission.EXPORT_ENGAGEMENT, db):
+        raise HTTPException(status_code=403, detail="Insufficient permissions. You need the 'export_engagement' permission to export an engagement.")
+    held = await engagement_permissions(current_user, engagement_id, db)
+    missing = sorted(p.value for p in ENGAGEMENT_PERMISSIONS if is_read_permission(p) and p.value not in held)
+    if missing:
+        raise HTTPException(status_code=403, detail=f"Exporting an engagement needs every view permission on it; missing: {', '.join(missing)}")
+
+
 @router.get("/{engagement_id}/export/preview")
 async def export_engagement_preview(
     engagement_id: str,
@@ -506,14 +524,10 @@ async def export_engagement_preview(
     real export. Returns the same flag the manifest will carry so the UI
     and the archive can't disagree.
 
-    GHSA-3r7j-7h5r-gxgx follow-up: READ_ONLY_ADMIN dropped from the role
-    check. Producing a freestanding offline copy — including the vault
-    plaintexts the GHSA-3r7j fix now includes — is a stronger action
-    than "read-only" implies, and the error message ("Admin or Team Lead
-    role required") suggests the inclusion was copy-paste, not intent.
+    Gated by _require_export (export_engagement plus every view
+    permission on the engagement).
     """
-    if current_user.role not in [UserRole.ADMIN, UserRole.TEAM_LEAD]:
-        raise HTTPException(status_code=403, detail="Admin or Team Lead role required")
+    await _require_export(current_user, engagement_id, db)
 
     from models.engagement import Engagement
     from models.vault import VaultItem
@@ -553,11 +567,9 @@ async def export_engagement(
     Filename gains a ``.enc.zip`` suffix as a UX cue and so the import
     flow has a hint to prompt for a passphrase before upload.
 
-    GHSA-3r7j-7h5r-gxgx follow-up: READ_ONLY_ADMIN dropped from the role
-    check — see the preview endpoint above for the rationale.
+    Gated by _require_export, as the preview is.
     """
-    if current_user.role not in [UserRole.ADMIN, UserRole.TEAM_LEAD]:
-        raise HTTPException(status_code=403, detail="Admin or Team Lead role required")
+    await _require_export(current_user, engagement_id, db)
 
     passphrase = _validate_passphrase(x_export_passphrase, kind="export")
 

@@ -80,6 +80,8 @@ interface EngagementRowProps {
 const EngagementRow = ({ engagement, handleView, handleEdit, handleDelete, handleExport, isDeleting, isExporting, typeLabels, markingProfile }: EngagementRowProps) => {
     const canEdit = useCanEdit(engagement.id, 'engagement' as any, engagement.created_by);
     const canDelete = useCanDelete(engagement.id, 'engagement' as any, engagement.created_by);
+    // The backend also needs every view permission on the engagement.
+    const canExport = useGlobalPermission('export_engagement');
 
     return (
         <TableRow
@@ -165,17 +167,19 @@ const EngagementRow = ({ engagement, handleView, handleEdit, handleDelete, handl
                                 Edit
                             </DropdownMenuItem>
                         )}
-                        <DropdownMenuItem
-                            onClick={() => handleExport(engagement.id, engagement.name)}
-                            disabled={isExporting === engagement.id}
-                        >
-                            {isExporting === engagement.id ? (
-                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                            ) : (
-                                <Download className="h-4 w-4 mr-2" />
-                            )}
-                            Export
-                        </DropdownMenuItem>
+                        {canExport && (
+                            <DropdownMenuItem
+                                onClick={() => handleExport(engagement.id, engagement.name)}
+                                disabled={isExporting === engagement.id}
+                            >
+                                {isExporting === engagement.id ? (
+                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                ) : (
+                                    <Download className="h-4 w-4 mr-2" />
+                                )}
+                                Export
+                            </DropdownMenuItem>
+                        )}
                         {canDelete && (
                             <>
                                 <DropdownMenuSeparator />
