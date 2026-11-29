@@ -35,7 +35,14 @@ def _body_model(route):
 
 
 def _query_names(route):
-    return {p.alias or p.name for p in route.dependant.query_params}
+    """Query params of the route, including those of its dependencies (the
+    shared list_params paging / search / sort ones)."""
+    def walk(dep):
+        names = {p.alias or p.name for p in dep.query_params}
+        for d in dep.dependencies:
+            names |= walk(d)
+        return names
+    return walk(route.dependant)
 
 
 def _path_args(path):

@@ -300,7 +300,7 @@ async def test_events_summary_and_filters(client, db_session, make_user, authent
     assert s["logins_failed"] == 3 and s["logins_ok"] == 1 and s["failing_ips"] == 1
     assert s["top_ips"][0] == {**s["top_ips"][0], "ip": "192.0.2.1", "failures": 3, "usernames": 3}
     r = (await client.get("/admin/security/events", params={"outcome": "failure", "q": "u1"})).json()
-    assert r["total"] == 1 and r["items"][0]["username"] == "u1"
+    assert r["total"] == 1 and r["items"][0]["username"] == "u1", r
 
 
 async def test_posture_flags_admin_without_mfa(client, make_user, authenticate_as):

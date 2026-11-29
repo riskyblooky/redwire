@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File as FastAPIFile
+from fastapi import APIRouter, Depends, HTTPException, Response, status, Query, UploadFile, File as FastAPIFile
+from utils import listing
 from auth.rbac import has_engagement_perm
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, or_
@@ -42,44 +43,32 @@ router = APIRouter(prefix="/intel", tags=["intelligence"])
 
 @router.get("/items")
 async def list_intel_items(
-    search: Optional[str] = None,
-    item_type: Optional[str] = None,
-    severity: Optional[str] = None,
-    sort_by: str = Query("created_at", regex="^(title|created_at|published_at|item_type|severity|source)$"),
-    sort_dir: str = Query("desc", regex="^(asc|desc)$"),
-    limit: int = Query(50, ge=1, le=500),
-    offset: int = Query(0, ge=0),
+    response: Response,
+    item_type: Optional[List[str]] = Query(None),
+    severity: Optional[List[str]] = Query(None),
+    page: listing.ListParams = Depends(listing.list_params(default_limit=50, max_limit=500)),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """List intel items with server-side search, filtering, sorting, and pagination."""
+    """List intel items with server-side search, filtering, sorting, and
+    pagination; the total is in the body and X-Total-Count."""
     await require_global_permission(Permission.INTEL_VIEW, current_user, db)
-    # Base filter
-    base_query = select(IntelItem)
-    if search:
-        base_query = base_query.where(
-            or_(
-                IntelItem.title.ilike(f"%{search}%"),
-                IntelItem.cve_id.ilike(f"%{search}%"),
-                IntelItem.content.ilike(f"%{search}%"),
-            )
-        )
+    filters = []
+    if page.q:
+        filters.append(listing.search_clause(page.q, [IntelItem.title, IntelItem.cve_id, IntelItem.content]))
     if item_type:
-        base_query = base_query.where(IntelItem.item_type == item_type)
+        filters.append(IntelItem.item_type.in_(item_type))
     if severity:
-        base_query = base_query.where(IntelItem.severity == severity)
-
-    # Total count (before limit/offset)
-    count_q = select(func.count()).select_from(base_query.subquery())
-    total = (await db.execute(count_q)).scalar() or 0
-
-    # Sorting
-    sort_column = getattr(IntelItem, sort_by, IntelItem.created_at)
-    order = sort_column.asc() if sort_dir == "asc" else sort_column.desc()
-    query = base_query.order_by(order, IntelItem.id).offset(offset).limit(limit)
-
-    result = await db.execute(query)
-    items = result.scalars().all()
+        filters.append(IntelItem.severity.in_(severity))
+    sortable = {"created_at": IntelItem.created_at, "title": func.lower(IntelItem.title),
+                "published_at": IntelItem.published_at, "item_type": IntelItem.item_type,
+                "severity": IntelItem.severity, "source": IntelItem.source}
+    rank = listing.search_rank(page.q, [IntelItem.title, IntelItem.cve_id]) if page.q else None
+    order = listing.order_keys(page, sortable, default="created_at", default_descending=True, pk=IntelItem.id, rank=rank)
+    rows = await listing.count_and_page(db, response, select(IntelItem).where(*filters), page,
+                                        count_from=IntelItem, filters=filters, order=order)
+    items = [r[0] for r in rows]
+    total = int(response.headers["X-Total-Count"])
 
     # Linked counts: one grouped query per link table for the whole page
     # (was three COUNT queries per item).
@@ -99,7 +88,7 @@ async def list_intel_items(
         resp.linked_count = linked.get(item.id, 0)
         responses.append(resp)
 
-    return {"items": responses, "total": total, "limit": limit, "offset": offset}
+    return {"items": responses, "total": total, "limit": page.limit, "offset": page.skip}
 
 
 @router.post("/items", response_model=IntelItemResponse, status_code=status.HTTP_201_CREATED)

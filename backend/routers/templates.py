@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Response
-from schemas._field_limits import MAX_LIST_LIMIT
+from utils import listing
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_, and_, func, text
 from typing import List, Optional
@@ -40,12 +40,8 @@ async def get_templates(
     current_user: User = Depends(get_current_user),
     category: Optional[List[str]] = Query(None),
     status_filter: Optional[TemplateStatus] = Query(None, alias="status"),
-    q: Optional[str] = Query(None),
     mine_only: bool = Query(False),
-    sort_by: str = Query("title"),
-    sort_dir: str = Query("asc"),
-    skip: int = 0,
-    limit: int = Query(100, ge=1, le=MAX_LIST_LIMIT),
+    page: listing.ListParams = Depends(listing.list_params(default_limit=100)),
 ):
     """List finding templates the user is allowed to see.
 
@@ -78,18 +74,12 @@ async def get_templates(
         base = base.where(FindingTemplate.status == status_filter)
     if mine_only:
         base = base.where(FindingTemplate.created_by == current_user.id)
-    if q and q.strip():
-        needle = f"%{q.strip().lower()}%"
-        base = base.where(or_(
-            func.lower(FindingTemplate.title).like(needle),
-            func.lower(func.coalesce(FindingTemplate.category, "")).like(needle),
-            func.lower(FindingTemplate.description).like(needle),
-        ))
+    if page.q:
+        base = base.where(listing.search_clause(page.q, [FindingTemplate.title, FindingTemplate.category, FindingTemplate.description]))
 
-    # Total (pre-pagination) so the UI can render paging controls. Read by the
-    # frontend via the X-Total-Count response header (CORS-exposed in main.py).
+    # Total (pre-pagination) for the paging controls, in X-Total-Count.
     total = (await db.execute(select(func.count()).select_from(base.subquery()))).scalar_one()
-    response.headers["X-Total-Count"] = str(total)
+    listing.set_total(response, total)
 
     sort_map = {
         "title": FindingTemplate.title,
@@ -98,10 +88,12 @@ async def get_templates(
         "updated_at": FindingTemplate.updated_at,
         "usage_count": FindingTemplate.usage_count,
     }
-    sort_col = sort_map.get(sort_by, FindingTemplate.title)
-    order = sort_col.desc() if sort_dir == "desc" else sort_col.asc()
+    # Sorts by name are case-insensitive; a search ranks whole matches first.
+    sort_map["title"] = func.lower(FindingTemplate.title)
+    rank = listing.search_rank(page.q, [FindingTemplate.title]) if page.q else None
+    order = listing.order_keys(page, sort_map, default="title", default_descending=False, pk=FindingTemplate.id, rank=rank)
 
-    result = await db.execute(base.order_by(order, FindingTemplate.id).offset(skip).limit(limit))
+    result = await db.execute(base.order_by(*order).offset(page.skip).limit(page.limit))
     return result.scalars().all()
 
 

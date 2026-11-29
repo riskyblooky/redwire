@@ -1,5 +1,6 @@
 import logging
-from fastapi import APIRouter, Depends, HTTPException, status, File, UploadFile, Query
+from fastapi import APIRouter, Depends, HTTPException, Response, status, File, UploadFile, Query
+from utils import listing
 from schemas._field_limits import MAX_LIST_LIMIT
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
@@ -407,10 +408,10 @@ async def upload_profile_photo(
 
 @router.get("", response_model=List[UserSummary])
 async def get_users(
+    response: Response,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    skip: int = 0,
-    limit: int = Query(100, ge=1, le=MAX_LIST_LIMIT)
+    page: listing.ListParams = Depends(listing.list_params(default_limit=100)),
 ):
     """Team picker — returns lightweight UserSummary rows visible to any
     authenticated user. The full UserResponse (with auth_provider,
@@ -423,13 +424,15 @@ async def get_users(
     intentionally omits is_active) turned that filter into a no-op
     that dropped every row.
     """
-    result = await db.execute(
-        select(User)
-        .where(User.is_active == True)
-        .order_by(func.lower(User.username), User.id)  # stable pages
-        .offset(skip).limit(limit)
-    )
-    return result.scalars().all()
+    filters = [User.is_active == True]  # noqa: E712
+    if page.q:
+        filters.append(listing.search_clause(page.q, [User.username, User.full_name]))
+    sortable = {"username": func.lower(User.username), "full_name": func.lower(User.full_name)}
+    rank = listing.search_rank(page.q, [User.username, User.full_name]) if page.q else None
+    order = listing.order_keys(page, sortable, default="username", default_descending=False, pk=User.id, rank=rank)
+    rows = await listing.count_and_page(db, response, select(User).where(*filters), page,
+                                        count_from=User, filters=filters, order=order)
+    return [r[0] for r in rows]
 
 @router.get("/{user_id}", response_model=UserResponse)
 async def get_user(

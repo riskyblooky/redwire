@@ -13,11 +13,12 @@ retention — need MANAGE_SECURITY_CENTER. Gated on permissions, never role.
 import asyncio
 import os
 import time
+from utils import listing
 from datetime import datetime, timedelta
 from typing import Literal, Optional
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -100,18 +101,19 @@ async def _usernames(db: AsyncSession, ids) -> dict:
 
 @router.get("/events")
 async def list_events(
+    response: Response,
     event_type: Optional[str] = None,
     outcome: Optional[Literal["success", "failure", "info"]] = None,
-    q: Optional[str] = Query(None, max_length=255, description="Username or IP contains"),
     ip: Optional[str] = Query(None, max_length=64),
     user_id: Optional[str] = None,
     audit: bool = Query(False, description="Only admin-action events"),
     hours: int = Query(24 * 7, ge=1, le=24 * 400),
-    limit: int = Query(100, ge=1, le=500),
-    offset: int = Query(0, ge=0),
+    page: listing.ListParams = Depends(listing.list_params(default_limit=100, max_limit=500)),
     _: User = Depends(_viewer),
     db: AsyncSession = Depends(get_db),
 ):
+    """Security events, newest first; q matches username, IP or reason.
+    The total is in the body and X-Total-Count."""
     conds = [SecurityEvent.created_at >= _since(hours)]
     if event_type:
         conds.append(SecurityEvent.event_type.in_(event_type.split(",")))
@@ -123,15 +125,14 @@ async def list_events(
         conds.append(SecurityEvent.ip == ip)
     if user_id:
         conds.append(or_(SecurityEvent.user_id == user_id, SecurityEvent.actor_id == user_id))
-    if q:
-        like = f"%{q}%"
-        conds.append(or_(SecurityEvent.username.ilike(like), SecurityEvent.ip.ilike(like),
-                         SecurityEvent.reason.ilike(like)))
-    where = and_(*conds)
-    total = (await db.execute(select(func.count()).select_from(SecurityEvent).where(where))).scalar_one()
-    rows = (await db.execute(
-        select(SecurityEvent).where(where).order_by(SecurityEvent.created_at.desc(), SecurityEvent.id).limit(limit).offset(offset)
-    )).scalars().all()
+    if page.q:
+        conds.append(listing.search_clause(page.q, [SecurityEvent.username, SecurityEvent.ip, SecurityEvent.reason]))
+    sortable = {"created_at": SecurityEvent.created_at, "event_type": SecurityEvent.event_type,
+                "username": func.lower(SecurityEvent.username), "ip": SecurityEvent.ip}
+    order = listing.order_keys(page, sortable, default="created_at", default_descending=True, pk=SecurityEvent.id)
+    rows = [r[0] for r in await listing.count_and_page(
+        db, response, select(SecurityEvent).where(*conds), page, count_from=SecurityEvent, filters=conds, order=order)]
+    total = int(response.headers["X-Total-Count"])
     names = await _usernames(db, [r.user_id for r in rows] + [r.actor_id for r in rows])
     return {"items": [_event_row(r, names) for r in rows], "total": total}
 

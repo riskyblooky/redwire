@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status, Query, Form, File, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status, Query, Form, File, UploadFile
+from utils import listing
 from auth.rbac import writes_every_engagement
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -135,48 +136,34 @@ async def _check_vault_membership_manage(
 
 @router.get("/items", response_model=dict)
 async def list_infra_items(
-    search: Optional[str] = Query(None),
-    infra_type: Optional[str] = Query(None),
-    status_filter: Optional[str] = Query(None, alias="status"),
-    limit: int = Query(50, ge=1, le=200),
-    offset: int = Query(0, ge=0),
+    response: Response,
+    infra_type: Optional[List[str]] = Query(None),
+    status_filter: Optional[List[str]] = Query(None, alias="status"),
+    page: listing.ListParams = Depends(listing.list_params(default_limit=50, max_limit=200)),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """List infra items with optional filters."""
+    """List infra items with optional filters; the total is in the body and
+    X-Total-Count."""
     await require_global_permission(Permission.INFRA_VIEW, current_user, db)
-
-    query = select(InfraItem)
-    count_query = select(func.count(InfraItem.id))
-
-    if search:
-        search_filter = or_(
-            InfraItem.name.ilike(f"%{search}%"),
-            InfraItem.ip_address.ilike(f"%{search}%"),
-            InfraItem.hostname.ilike(f"%{search}%"),
-            InfraItem.provider.ilike(f"%{search}%"),
-            InfraItem.point_of_presence.ilike(f"%{search}%"),
-        )
-        query = query.where(search_filter)
-        count_query = count_query.where(search_filter)
-
+    filters = []
+    if page.q:
+        filters.append(listing.search_clause(page.q, [InfraItem.name, InfraItem.ip_address, InfraItem.hostname,
+                                                      InfraItem.provider, InfraItem.point_of_presence]))
     if infra_type:
-        query = query.where(InfraItem.infra_type == infra_type)
-        count_query = count_query.where(InfraItem.infra_type == infra_type)
-
+        filters.append(InfraItem.infra_type.in_(infra_type))
     if status_filter:
-        query = query.where(InfraItem.status == status_filter)
-        count_query = count_query.where(InfraItem.status == status_filter)
-
-    total = (await db.execute(count_query)).scalar() or 0
-    result = await db.execute(
-        query.order_by(InfraItem.created_at.desc(), InfraItem.id).offset(offset).limit(limit)
-    )
-    items = result.scalars().all()
-
+        filters.append(InfraItem.status.in_(status_filter))
+    sortable = {"created_at": InfraItem.created_at, "name": func.lower(InfraItem.name),
+                "infra_type": InfraItem.infra_type, "status": InfraItem.status,
+                "provider": func.lower(InfraItem.provider), "ip_address": InfraItem.ip_address}
+    rank = listing.search_rank(page.q, [InfraItem.name, InfraItem.hostname, InfraItem.ip_address]) if page.q else None
+    order = listing.order_keys(page, sortable, default="created_at", default_descending=True, pk=InfraItem.id, rank=rank)
+    rows = await listing.count_and_page(db, response, select(InfraItem).where(*filters), page,
+                                        count_from=InfraItem, filters=filters, order=order)
     return {
-        "items": [InfraItemResponse.model_validate(item) for item in items],
-        "total": total,
+        "items": [InfraItemResponse.model_validate(r[0]) for r in rows],
+        "total": int(response.headers["X-Total-Count"]),
     }
 
 

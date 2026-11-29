@@ -11,9 +11,11 @@ Admin endpoints:
   POST   /admin/api-tokens       — create token for any user
   DELETE /admin/api-tokens/{id}  — revoke any token
 """
-from fastapi import APIRouter, Depends, HTTPException, status, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status, Request
+from utils import listing
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import func, select
+from typing import Optional
 from database import get_db
 from models.user import User, UserRole
 from models.api_token import ApiToken
@@ -34,6 +36,11 @@ from utils.security_events import record_security_event
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["api-tokens"])
+
+_TOKEN_SORTS = {
+    "created_at": ApiToken.created_at, "name": func.lower(ApiToken.name),
+    "last_used_at": ApiToken.last_used_at, "expires_at": ApiToken.expires_at,
+}
 
 
 def _generate_token(permission: str) -> tuple[str, str, str]:
@@ -66,16 +73,19 @@ def _naive_utc(value):
     description="Returns all API tokens belonging to the current user.",
 )
 async def list_own_tokens(
+    response: Response,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    page: listing.ListParams = Depends(listing.list_params()),
 ):
-    """List the current user's API tokens."""
-    result = await db.execute(
-        select(ApiToken)
-        .where(ApiToken.user_id == current_user.id)
-        .order_by(ApiToken.created_at.desc())
-    )
-    return result.scalars().all()
+    """List the current user's API tokens (every one when no limit is sent)."""
+    filters = [ApiToken.user_id == current_user.id]
+    if page.q:
+        filters.append(listing.search_clause(page.q, [ApiToken.name, ApiToken.token_prefix]))
+    order = listing.order_keys(page, _TOKEN_SORTS, default="created_at", default_descending=True, pk=ApiToken.id)
+    rows = await listing.count_and_page(db, response, select(ApiToken).where(*filters), page,
+                                        count_from=ApiToken, filters=filters, order=order)
+    return [r[0] for r in rows]
 
 
 @router.post(
@@ -222,19 +232,30 @@ async def revoke_own_token(
     description="Returns every API token across all users. Includes username and full name for each token owner.",
 )
 async def admin_list_tokens(
+    response: Response,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    page: listing.ListParams = Depends(listing.list_params()),
+    active: Optional[bool] = Query(None, description="Only active (true) or revoked (false) tokens"),
 ):
     """List all API tokens (api_token_manage, or a read-only admin)."""
     if current_user.role != UserRole.READ_ONLY_ADMIN:
         await require_global_permission(Permission.API_TOKEN_MANAGE, current_user, db)
 
-    result = await db.execute(
-        select(ApiToken, User.username, User.full_name)
-        .join(User, ApiToken.user_id == User.id)
-        .order_by(ApiToken.created_at.desc())
-    )
-    rows = result.all()
+    filters = [] if active is None else [ApiToken.is_active.is_(active)]
+    if page.q:
+        filters.append(listing.search_clause(page.q, [ApiToken.name, ApiToken.token_prefix, User.username, User.full_name]))
+    sortable = {**_TOKEN_SORTS, "username": func.lower(User.username)}
+    order = listing.order_keys(page, sortable, default="created_at", default_descending=True, pk=ApiToken.id)
+    query = select(ApiToken, User.username, User.full_name).join(User, ApiToken.user_id == User.id).where(*filters)
+    total = (await db.execute(
+        select(func.count()).select_from(ApiToken).join(User, ApiToken.user_id == User.id).where(*filters)
+    )).scalar_one()
+    listing.set_total(response, total)
+    query = query.order_by(*order).offset(page.skip)
+    if page.limit is not None:
+        query = query.limit(page.limit)
+    rows = (await db.execute(query)).all()
 
     return [
         ApiTokenAdminResponse(

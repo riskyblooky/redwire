@@ -788,17 +788,19 @@ async def delete_comment(
 
 # ============ ACTIVITY LOG ============
 
+_ACTIVITY_SEARCH = [ActivityLog.details, ActivityLog.resource_name, ActivityLog.action]
+_ACTIVITY_SORTS = {"created_at": ActivityLog.created_at, "action": ActivityLog.action,
+                   "resource_type": ActivityLog.resource_type}
+
+
 @router.get("/activity")
 async def get_activity_log(
+    response: Response,
     engagement_id: str,
     resource_type: Optional[ResourceType] = None,
     user_id: Optional[str] = None,
     action: Optional[str] = None,
-    search: Optional[str] = None,
-    sort_by: Optional[str] = "created_at",
-    sort_order: Optional[str] = "desc",
-    limit: int = Query(25, ge=1, le=MAX_LIST_LIMIT),
-    offset: int = 0,
+    page: listing.ListParams = Depends(listing.list_params(default_limit=25)),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -814,15 +816,8 @@ async def get_activity_log(
     if action:
         base_query = base_query.where(ActivityLog.action == action)
         
-    if search:
-        search_term = f"%{search}%"
-        base_query = base_query.where(
-            or_(
-                ActivityLog.details.ilike(search_term),
-                ActivityLog.resource_name.ilike(search_term),
-                ActivityLog.action.ilike(search_term)
-            )
-        )
+    if page.q:
+        base_query = base_query.where(listing.search_clause(page.q, _ACTIVITY_SEARCH))
     
     # Same visibility as the feed: only the resource types the caller may
     # view on this engagement (it was membership-only, so a member without
@@ -830,30 +825,15 @@ async def get_activity_log(
     if not sees_every_engagement(current_user):
         visible = await _feed_visibility_clause(db, current_user, engagement_id)
         if visible is None:
+            listing.set_total(response, 0)
             return {"items": [], "total": 0}
         base_query = base_query.where(visible)
     
-    # Get total count before pagination
-    count_query = select(func.count()).select_from(base_query.subquery())
-    total_result = await db.execute(count_query)
-    total = total_result.scalar() or 0
-
-    # Sorting
-    if sort_by == 'created_at':
-        sort_col = ActivityLog.created_at
-    elif sort_by == 'action':
-        sort_col = ActivityLog.action
-    elif sort_by == 'resource_type':
-        sort_col = ActivityLog.resource_type
-    else:
-        sort_col = ActivityLog.created_at
-
-    if sort_order == 'asc':
-        base_query = base_query.order_by(sort_col.asc(), ActivityLog.id)
-    else:
-        base_query = base_query.order_by(sort_col.desc(), ActivityLog.id)
-        
-    base_query = base_query.options(selectinload(ActivityLog.user)).offset(offset).limit(limit)
+    # Total before paging, in the body and X-Total-Count.
+    total = (await db.execute(select(func.count()).select_from(base_query.subquery()))).scalar() or 0
+    listing.set_total(response, total)
+    order = listing.order_keys(page, _ACTIVITY_SORTS, default="created_at", default_descending=True, pk=ActivityLog.id)
+    base_query = base_query.options(selectinload(ActivityLog.user)).order_by(*order).offset(page.skip).limit(page.limit)
     
     result = await db.execute(base_query)
     logs = result.scalars().all()
@@ -1205,6 +1185,7 @@ async def _enrich_feed_items(db: AsyncSession, items: List[dict]):
 
 @router.get("/activity/feed")
 async def get_activity_feed(
+    response: Response,
     engagement_id: str,
     resource_types: Optional[str] = None,      # CSV of resource types
     resource_ids: Optional[str] = None,        # CSV of specific entity ids to scope to
@@ -1212,13 +1193,10 @@ async def get_activity_feed(
     action_categories: Optional[str] = None,   # CSV of the above (multi-select)
     user_id: Optional[str] = None,
     user_ids: Optional[str] = None,            # CSV of user ids (multi-select)
-    search: Optional[str] = None,
     date_from: Optional[datetime] = None,
     date_to: Optional[datetime] = None,
     include_all: bool = False,
-    sort_order: Optional[str] = "desc",
-    limit: int = Query(25, ge=1, le=MAX_LIST_LIMIT),
-    offset: int = 0,
+    page: listing.ListParams = Depends(listing.list_params(default_limit=25)),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -1259,13 +1237,8 @@ async def get_activity_feed(
     elif user_id:
         base_query = base_query.where(ActivityLog.user_id == user_id)
 
-    if search:
-        term = f"%{search}%"
-        base_query = base_query.where(or_(
-            ActivityLog.details.ilike(term),
-            ActivityLog.resource_name.ilike(term),
-            ActivityLog.action.ilike(term),
-        ))
+    if page.q:
+        base_query = base_query.where(listing.search_clause(page.q, _ACTIVITY_SEARCH))
 
     if date_from:
         base_query = base_query.where(ActivityLog.created_at >= date_from)
@@ -1275,13 +1248,17 @@ async def get_activity_feed(
     if not sees_every_engagement(current_user):
         visible = await _feed_visibility_clause(db, current_user, engagement_id)
         if visible is None:
+            listing.set_total(response, 0)
             return {"items": [], "total": 0}
         base_query = base_query.where(visible)
 
     total = (await db.execute(select(func.count()).select_from(base_query.subquery()))).scalar() or 0
-
-    order = ActivityLog.created_at.asc() if sort_order == "asc" else ActivityLog.created_at.desc()
-    page_query = base_query.options(selectinload(ActivityLog.user)).order_by(order, ActivityLog.id).offset(offset).limit(limit)
+    listing.set_total(response, total)
+    if page.sort_by not in (None, "created_at"):
+        raise HTTPException(status_code=422, detail="sort_by must be one of: created_at")
+    order = listing.order_keys(page, {"created_at": ActivityLog.created_at}, default="created_at",
+                               default_descending=True, pk=ActivityLog.id)
+    page_query = base_query.options(selectinload(ActivityLog.user)).order_by(*order).offset(page.skip).limit(page.limit)
     logs = (await db.execute(page_query)).scalars().all()
 
     items = []

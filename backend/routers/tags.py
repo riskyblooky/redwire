@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, Response, status, Query
+from utils import listing
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from typing import List, Optional
@@ -18,16 +19,23 @@ router = APIRouter(prefix="/tags", tags=["tags"])
 
 @router.get("", response_model=List[TagResponse])
 async def get_tags(
+    response: Response,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     entity_type: Optional[str] = Query(None, description="Filter to one scope: finding | testcase | engagement"),
+    page: listing.ListParams = Depends(listing.list_params()),
 ):
-    """Get tags, optionally filtered to a single entity-type scope."""
-    stmt = select(Tag)
-    if entity_type:
-        stmt = stmt.where(Tag.entity_type == entity_type)
-    result = await db.execute(stmt.order_by(Tag.name))
-    return result.scalars().all()
+    """Get tags, optionally filtered to a single entity-type scope (every
+    one when no limit is sent; the total is in X-Total-Count)."""
+    filters = [Tag.entity_type == entity_type] if entity_type else []
+    if page.q:
+        filters.append(listing.search_clause(page.q, [Tag.name]))
+    sortable = {"name": func.lower(Tag.name), "entity_type": Tag.entity_type}
+    rank = listing.search_rank(page.q, [Tag.name]) if page.q else None
+    order = listing.order_keys(page, sortable, default="name", default_descending=False, pk=Tag.id, rank=rank)
+    rows = await listing.count_and_page(db, response, select(Tag).where(*filters), page,
+                                        count_from=Tag, filters=filters, order=order)
+    return [r[0] for r in rows]
 
 
 @router.post("", response_model=TagResponse, status_code=status.HTTP_201_CREATED)

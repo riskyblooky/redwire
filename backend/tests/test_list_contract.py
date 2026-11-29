@@ -77,7 +77,8 @@ async def test_list_contract(path, client, make_user, authenticate_as, ids):
     total = r.headers.get("X-Total-Count")
     assert total is not None and total.isdigit(), "X-Total-Count missing"
     body = r.json()
-    rows = body["items"] if isinstance(body, dict) else body
+    # Envelopes are {items, total}; automations keeps its older {rules, total}.
+    rows = (body.get("items", body.get("rules")) if isinstance(body, dict) else body)
     assert len(rows) <= 1
     assert (await client.get(url, params={**base, "offset": 0, "limit": 1})).status_code == 200
     for bad in ({"skip": -1}, {"limit": 0}, {"sort_by": "no_such_column"}, {"sort_order": "sideways"}):

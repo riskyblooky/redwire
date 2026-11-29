@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from utils import listing
 from utils.security_events import record_security_event
 from sqlalchemy.ext.asyncio import AsyncSession
 import sqlalchemy as sa
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
 
@@ -77,15 +78,36 @@ async def get_admin_config(
 
 @router.get("/users", response_model=List[UserResponse], dependencies=[Depends(require_global_perm(Permission.VIEW_ALL_USERS))])
 async def list_users(
+    response: Response,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    page: listing.ListParams = Depends(listing.list_params()),
+    role: Optional[List[UserRole]] = Query(None),
+    is_active: Optional[bool] = Query(None),
+    auth_provider: Optional[str] = Query(None, max_length=16),
 ):
     """List all users in the system (admin-only — full UserResponse with
     auth_provider, totp_enabled, last_login, etc.). The lightweight team
-    picker lives at /api/users (GHSA-52gv-wf4c-7qmm)."""
-    result = await db.execute(select(User).options(selectinload(User.groups)).order_by(User.created_at.desc()))
-    users = result.scalars().all()
-    return users
+    picker lives at /api/users (GHSA-52gv-wf4c-7qmm). Every user when no
+    limit is sent; the total is in X-Total-Count."""
+    filters = []
+    if role:
+        filters.append(User.role.in_(role))
+    if is_active is not None:
+        filters.append(User.is_active.is_(is_active))
+    if auth_provider:
+        filters.append(User.auth_provider == auth_provider)
+    if page.q:
+        filters.append(listing.search_clause(page.q, [User.username, User.full_name, User.email]))
+    sortable = {"created_at": User.created_at, "username": func.lower(User.username),
+                "full_name": func.lower(User.full_name), "email": func.lower(User.email),
+                "role": User.role, "last_login": User.last_login, "last_active": User.last_active}
+    rank = listing.search_rank(page.q, [User.username, User.full_name, User.email]) if page.q else None
+    order = listing.order_keys(page, sortable, default="created_at", default_descending=True, pk=User.id, rank=rank)
+    rows = await listing.count_and_page(
+        db, response, select(User).options(selectinload(User.groups)).where(*filters), page,
+        count_from=User, filters=filters, order=order)
+    return [r[0] for r in rows]
 
 @router.post("/users", response_model=UserResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_global_perm(Permission.MANAGE_USERS))])
 async def create_local_user(
@@ -340,10 +362,22 @@ from schemas.registration_code import RegistrationCodeCreate, RegistrationCodeUp
 import uuid
 
 @router.get("/registration-codes", response_model=List[RegistrationCodeResponse], dependencies=[Depends(require_global_perm_read(Permission.MANAGE_REGISTRATION_CODES))])
-async def list_registration_codes(db: AsyncSession = Depends(get_db)):
-    """List all registration codes."""
-    result = await db.execute(select(RegistrationCode).order_by(RegistrationCode.created_at.desc()))
-    return result.scalars().all()
+async def list_registration_codes(
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+    page: listing.ListParams = Depends(listing.list_params()),
+    is_active: Optional[bool] = Query(None),
+):
+    """List registration codes (every one when no limit is sent)."""
+    filters = [RegistrationCode.is_active.is_(is_active)] if is_active is not None else []
+    if page.q:
+        filters.append(listing.search_clause(page.q, [RegistrationCode.code, RegistrationCode.label]))
+    sortable = {"created_at": RegistrationCode.created_at, "label": func.lower(RegistrationCode.label),
+                "expires_at": RegistrationCode.expires_at, "used_count": RegistrationCode.used_count}
+    order = listing.order_keys(page, sortable, default="created_at", default_descending=True, pk=RegistrationCode.id)
+    rows = await listing.count_and_page(db, response, select(RegistrationCode).where(*filters), page,
+                                        count_from=RegistrationCode, filters=filters, order=order)
+    return [r[0] for r in rows]
 
 def _generate_registration_code() -> str:
     """CSPRNG-backed registration code, 12 chars from an unambiguous alphabet
@@ -778,8 +812,14 @@ _ORPHAN = (ActivityLog.engagement_id.is_(None), ActivityLog.origin_engagement_id
     response_model=List[DeletedEngagementLogGroupResponse],
     dependencies=[Depends(require_global_perm_read(Permission.VIEW_ALL_ENGAGEMENTS))],
 )
-async def list_deleted_engagement_logs(db: AsyncSession = Depends(get_db)):
-    """Deleted engagements whose audit rows survive, newest deletion first."""
+async def list_deleted_engagement_logs(
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+    page: listing.ListParams = Depends(listing.list_params()),
+):
+    """Deleted engagements whose audit rows survive, newest deletion first
+    (every one when no limit is sent; q matches the engagement name or who
+    deleted it). The groups are assembled in Python, so paging slices them."""
     groups = (await db.execute(
         select(
             ActivityLog.origin_engagement_id,
@@ -788,7 +828,10 @@ async def list_deleted_engagement_logs(db: AsyncSession = Depends(get_db)):
             _func.max(ActivityLog.created_at),
         ).where(*_ORPHAN).group_by(ActivityLog.origin_engagement_id)
     )).all()
+    if page.sort_by not in (None, "deleted_at"):
+        raise HTTPException(status_code=422, detail="sort_by must be one of: deleted_at")
     if not groups:
+        listing.set_total(response, 0)
         return []
     ids = [g[0] for g in groups]
     tombstones = {
@@ -812,8 +855,13 @@ async def list_deleted_engagement_logs(db: AsyncSession = Depends(get_db)):
             deleted_by=names.get(t.user_id) if t else None,
             log_count=count, first_at=first_at, last_at=last_at,
         ))
-    out.sort(key=lambda g: g.deleted_at or g.last_at or _dt.min, reverse=True)
-    return out
+    if page.q:
+        term = page.q.lower()
+        out = [g for g in out if term in (g.engagement_name or "").lower() or term in (g.deleted_by or "").lower()]
+    out.sort(key=lambda g: g.deleted_at or g.last_at or _dt.min, reverse=page.descending is not False)
+    listing.set_total(response, len(out))
+    end = None if page.limit is None else page.skip + page.limit
+    return out[page.skip:end]
 
 
 @router.get(
@@ -822,19 +870,23 @@ async def list_deleted_engagement_logs(db: AsyncSession = Depends(get_db)):
     dependencies=[Depends(require_global_perm_read(Permission.VIEW_ALL_ENGAGEMENTS))],
 )
 async def get_deleted_engagement_logs(
+    response: Response,
     engagement_id: str,
-    limit: int = Query(200, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
+    page: listing.ListParams = Depends(listing.list_params(default_limit=200, max_limit=1000)),
     db: AsyncSession = Depends(get_db),
 ):
-    """Audit rows of one deleted engagement, oldest first."""
-    rows = (await db.execute(
-        select(ActivityLog, User.username)
-        .outerjoin(User, User.id == ActivityLog.user_id)
-        .where(*_ORPHAN, ActivityLog.origin_engagement_id == engagement_id)
-        .order_by(ActivityLog.created_at.asc(), ActivityLog.id)
-        .limit(limit).offset(offset)
-    )).all()
+    """Audit rows of one deleted engagement, oldest first; the total is in
+    X-Total-Count."""
+    filters = [*_ORPHAN, ActivityLog.origin_engagement_id == engagement_id]
+    if page.q:
+        filters.append(listing.search_clause(page.q, [ActivityLog.action, ActivityLog.resource_name, ActivityLog.details]))
+    sortable = {"created_at": ActivityLog.created_at, "action": ActivityLog.action,
+                "resource_type": ActivityLog.resource_type}
+    order = listing.order_keys(page, sortable, default="created_at", default_descending=False, pk=ActivityLog.id)
+    rows = await listing.count_and_page(
+        db, response,
+        select(ActivityLog, User.username).outerjoin(User, User.id == ActivityLog.user_id).where(*filters),
+        page, count_from=ActivityLog, filters=filters, order=order)
     return [
         DeletedEngagementLogEntryResponse(
             id=log.id, created_at=log.created_at, username=username, action=log.action,

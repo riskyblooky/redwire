@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from utils import listing
 from auth.rbac import sees_every_engagement
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, update
@@ -204,15 +205,19 @@ async def delete_client_type(
 
 @router.get("", response_model=List[ClientResponse])
 async def get_clients(
+    response: Response,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    page: listing.ListParams = Depends(listing.list_params()),
 ):
-    """Get all clients as a flat list."""
+    """Get all clients as a flat list (every one when no limit is sent;
+    the total is in X-Total-Count)."""
     # GHSA-fj3c-4c5j-cq87: confine non-admins to their granted clients.
     accessible_ids = None
     if not sees_every_engagement(current_user):
         accessible_ids = await get_accessible_client_ids(current_user.id, db)
         if not accessible_ids:
+            listing.set_total(response, 0)
             return []
 
     # Subquery for engagement counts
@@ -223,16 +228,26 @@ async def get_clients(
         .subquery()
     )
 
+    eng_count = func.coalesce(eng_count_sq.c.eng_count, 0)
+    filters = []
+    if accessible_ids is not None:
+        filters.append(Client.id.in_(accessible_ids))
+    if page.q:
+        filters.append(listing.search_clause(page.q, [Client.name, Client.description, Client.contact_name, Client.contact_email]))
     query = (
-        select(Client, func.coalesce(eng_count_sq.c.eng_count, 0).label("engagement_count"))
+        select(Client, eng_count.label("engagement_count"))
         .outerjoin(eng_count_sq, Client.id == eng_count_sq.c.client_id)
         .options(selectinload(Client.client_type))
-        .order_by(Client.sort_order, Client.name)
+        .where(*filters)
     )
-    if accessible_ids is not None:
-        query = query.where(Client.id.in_(accessible_ids))
-    result = await db.execute(query)
-    rows = result.all()
+    sortable = {"sort_order": Client.sort_order, "name": func.lower(Client.name),
+                "created_at": Client.created_at, "engagement_count": eng_count}
+    rank = listing.search_rank(page.q, [Client.name]) if page.q else None
+    order = listing.order_keys(page, sortable, default="sort_order", default_descending=False, pk=Client.id, rank=rank)
+    if (page.sort_by or "sort_order") == "sort_order":
+        # The tree's order: position, then name.
+        order.insert(len(order) - 1, func.lower(Client.name))
+    rows = await listing.count_and_page(db, response, query, page, count_from=Client, filters=filters, order=order)
 
     clients = []
     for client, eng_count in rows:

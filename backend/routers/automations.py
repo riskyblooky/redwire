@@ -1,9 +1,10 @@
 import os
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from utils import listing
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import func, select
 from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
 from datetime import datetime
@@ -243,9 +244,13 @@ async def get_trigger_types(
 
 @router.get("")
 async def list_rules(
+    response: Response,
     scope: str = "org",
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    page: listing.ListParams = Depends(listing.list_params()),
+    trigger_type: Optional[List[str]] = Query(None),
+    is_enabled: Optional[bool] = Query(None),
 ):
     """List automation rules.
 
@@ -259,28 +264,27 @@ async def list_rules(
     permission grid.
     """
     if scope == "personal":
-        query = (
-            select(AutomationRule)
-            .where(AutomationRule.owner_user_id == current_user.id)
-            .order_by(AutomationRule.created_at.desc())
-        )
-        result = await db.execute(query)
-        rules = result.scalars().all()
-        return {"rules": [_rule_to_dict(r) for r in rules]}
-
-    if not await has_global_permission(current_user, Permission.AUTOMATION_VIEW, db):
-        raise HTTPException(403, "You don't have permission to view automations")
-
-    query = (
-        select(AutomationRule)
-        .where(AutomationRule.owner_user_id.is_(None))
-        .order_by(AutomationRule.created_at.desc())
-    )
-
-
-    result = await db.execute(query)
-    rules = result.scalars().all()
-    return {"rules": [_rule_to_dict(r) for r in rules]}
+        filters = [AutomationRule.owner_user_id == current_user.id]
+    else:
+        if not await has_global_permission(current_user, Permission.AUTOMATION_VIEW, db):
+            raise HTTPException(403, "You don't have permission to view automations")
+        filters = [AutomationRule.owner_user_id.is_(None)]
+    if trigger_type:
+        filters.append(AutomationRule.trigger_type.in_(trigger_type))
+    if is_enabled is not None:
+        filters.append(AutomationRule.is_enabled.is_(is_enabled))
+    if page.q:
+        filters.append(listing.search_clause(page.q, [AutomationRule.name, AutomationRule.description]))
+    sortable = {"created_at": AutomationRule.created_at, "name": func.lower(AutomationRule.name),
+                "trigger_type": AutomationRule.trigger_type, "last_triggered_at": AutomationRule.last_triggered_at,
+                "trigger_count": AutomationRule.trigger_count}
+    rank = listing.search_rank(page.q, [AutomationRule.name]) if page.q else None
+    order = listing.order_keys(page, sortable, default="created_at", default_descending=True,
+                               pk=AutomationRule.id, rank=rank)
+    rows = await listing.count_and_page(db, response, select(AutomationRule).where(*filters), page,
+                                        count_from=AutomationRule, filters=filters, order=order)
+    # Every rule when no limit is sent; the total is in the body and X-Total-Count.
+    return {"rules": [_rule_to_dict(r[0]) for r in rows], "total": int(response.headers["X-Total-Count"])}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

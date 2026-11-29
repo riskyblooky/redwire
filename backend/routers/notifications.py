@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, Response, status, Query
+from utils import listing
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, update, delete, or_
 from typing import List, Optional
@@ -47,29 +48,38 @@ class NotificationPreferenceUpdate(BaseModel):
 
 # ── Endpoints ────────────────────────────────────────────────────────────────
 
+_NOTIFICATION_SORTS = {"created_at": Notification.created_at, "event_type": Notification.event_type,
+                       "title": func.lower(Notification.title)}
+
+
+async def _page_notifications(db, response: Response, page: listing.ListParams, conds: list):
+    """(notification, actor name) rows for one page of the caller's
+    notifications, newest first by default, with X-Total-Count set."""
+    rank = listing.search_rank(page.q, [Notification.title]) if page.q else None
+    order = listing.order_keys(page, _NOTIFICATION_SORTS, default="created_at", default_descending=True,
+                               pk=Notification.id, rank=rank)
+    query = (
+        select(Notification, func.coalesce(User.full_name, User.username).label("actor_name"))
+        .outerjoin(User, Notification.actor_id == User.id)
+        .where(*conds)
+    )
+    return await listing.count_and_page(db, response, query, page, count_from=Notification, filters=conds, order=order)
+
+
 @router.get("", response_model=List[NotificationResponse])
 async def get_notifications(
-    skip: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=100),
+    response: Response,
     unread_only: bool = Query(False),
+    page: listing.ListParams = Depends(listing.list_params(default_limit=50, max_limit=100)),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """List current user's notifications, newest first."""
-    query = (
-        select(
-            Notification,
-            func.coalesce(User.full_name, User.username).label("actor_name"),
-        )
-        .outerjoin(User, Notification.actor_id == User.id)
-        .where(Notification.user_id == current_user.id)
-    )
+    """List current user's notifications, newest first; the total is in
+    X-Total-Count."""
+    conds = [Notification.user_id == current_user.id]
     if unread_only:
-        query = query.where(Notification.is_read == False)
-    query = query.order_by(Notification.created_at.desc(), Notification.id).offset(skip).limit(limit)
-
-    result = await db.execute(query)
-    rows = result.all()
+        conds.append(Notification.is_read == False)  # noqa: E712
+    rows = await _page_notifications(db, response, page, conds)
 
     return [
         NotificationResponse(
@@ -91,12 +101,10 @@ async def get_notifications(
 
 @router.get("/browse")
 async def browse_notifications(
-    skip: int = Query(0, ge=0),
-    limit: int = Query(25, ge=1, le=100),
-    read_status: Optional[str] = Query(None),   # "read" | "unread" | None (all)
-    event_type: Optional[str] = Query(None),
-    search: Optional[str] = Query(None),
-    sort_order: str = Query("desc"),
+    response: Response,
+    read_status: Optional[str] = Query(None, pattern="^(read|unread)$"),
+    event_type: Optional[List[str]] = Query(None),
+    page: listing.ListParams = Depends(listing.list_params(default_limit=25, max_limit=100)),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -111,25 +119,11 @@ async def browse_notifications(
     elif read_status == "read":
         conds.append(Notification.is_read == True)
     if event_type:
-        conds.append(Notification.event_type == event_type)
-    if search:
-        term = f"%{search}%"
-        conds.append(or_(Notification.title.ilike(term), Notification.message.ilike(term)))
-
-    total = (await db.execute(
-        select(func.count(Notification.id)).where(*conds)
-    )).scalar() or 0
-
-    order = Notification.created_at.asc() if sort_order == "asc" else Notification.created_at.desc()
-    query = (
-        select(Notification, func.coalesce(User.full_name, User.username).label("actor_name"))
-        .outerjoin(User, Notification.actor_id == User.id)
-        .where(*conds)
-        .order_by(order, Notification.id)
-        .offset(skip)
-        .limit(limit)
-    )
-    rows = (await db.execute(query)).all()
+        conds.append(Notification.event_type.in_(event_type))
+    if page.q:
+        conds.append(listing.search_clause(page.q, [Notification.title, Notification.message]))
+    rows = await _page_notifications(db, response, page, conds)
+    total = int(response.headers["X-Total-Count"])
 
     items = [
         NotificationResponse(
