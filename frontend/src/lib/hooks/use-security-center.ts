@@ -81,6 +81,8 @@ export interface HttpRequestRow {
 export interface TrafficDay { day: string; requests: number; s4xx: number; s5xx: number; s429: number; probes: number; scanner: number }
 
 export interface SecurityAccount {
+    /** The caller may act on this account (the server's ceiling). */
+    can_manage: boolean;
     id: string;
     username: string;
     full_name: string | null;

@@ -2,7 +2,6 @@
 
 import React, { ReactNode } from 'react';
 import { useAuthStore } from '@/stores/auth-store';
-import { UserRole } from '@/lib/types';
 import { Loader2 } from 'lucide-react';
 import { AccessDenied } from '@/components/ui/access-denied';
 import DashboardLayout from '@/components/layout/dashboard-layout';
@@ -15,9 +14,9 @@ interface AdminGuardProps {
 
 export function AdminGuard({ children }: AdminGuardProps) {
     const { user, isLoading } = useAuthStore();
-    // Admin roles bypass; other users may enter if they hold a delegatable
-    // admin-surface permission (the page then shows only their tabs).
-    const isAdminView = user?.role === UserRole.ADMIN || user?.role === UserRole.READ_ONLY_ADMIN;
+    // Users who read every admin page enter; others may if they hold a
+    // delegatable admin-surface permission (the page then shows only their tabs).
+    const isAdminView = !!user?.reads_admin_settings;
     const { data: myPerms = [], isLoading: permsLoading } = useGlobalPermissions();
 
     if (isLoading || (!isAdminView && permsLoading)) {

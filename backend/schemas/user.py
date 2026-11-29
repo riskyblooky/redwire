@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, computed_field, field_validator
 from typing import Optional, List
 from datetime import datetime
 import re
@@ -151,8 +151,42 @@ class UserResponse(BaseModel):
     theme_palette: str = "aurora"
     theme_accent_custom: Optional[str] = None
 
+    # What the role grants without a group or an engagement assignment,
+    # from the same helpers the API enforces, so the UI never restates
+    # role names to decide what to show.
+    @computed_field
+    @property
+    def holds_every_global_permission(self) -> bool:
+        from auth.permissions import holds_every_global_permission
+        return holds_every_global_permission(self)
+
+    @computed_field
+    @property
+    def reads_admin_settings(self) -> bool:
+        from auth.dependencies import reads_admin_settings
+        return reads_admin_settings(self)
+
+    @computed_field
+    @property
+    def sees_every_engagement(self) -> bool:
+        from auth.rbac import sees_every_engagement
+        return sees_every_engagement(self)
+
+    @computed_field
+    @property
+    def writes_every_engagement(self) -> bool:
+        from auth.rbac import writes_every_engagement
+        return writes_every_engagement(self)
+
     class Config:
         from_attributes = True
+
+class AdminUserResponse(UserResponse):
+    """A row of the admin users list. ``can_manage``: the caller may edit,
+    reset or delete this account (manage_users plus the user-manager
+    ceiling, auth.permissions.guard_user_admin_action)."""
+    can_manage: bool = False
+
 
 class UserSummary(BaseModel):
     id: str

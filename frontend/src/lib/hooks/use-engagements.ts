@@ -204,18 +204,20 @@ export function useEngagement(id: string) {
     });
 }
 
+/** Per-resource counts for the tab badges. A count is left out when the
+ *  caller lacks that resource's view permission (its tab is hidden too). */
 export interface EngagementCounts {
-    assets: number;
-    testcases: number;
-    testcases_executed: number;
-    findings: number;
-    findings_critical: number;
-    notes: number;
-    vault: number;
-    attachments: number;
-    cleanup: number;
-    cleanup_pending: number;
-    attack_techniques: number;
+    assets?: number;
+    testcases?: number;
+    testcases_executed?: number;
+    findings?: number;
+    findings_critical?: number;
+    notes?: number;
+    vault?: number;
+    attachments?: number;
+    cleanup?: number;
+    cleanup_pending?: number;
+    attack_techniques?: number;
 }
 
 /**

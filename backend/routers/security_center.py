@@ -24,7 +24,8 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.dependencies import get_current_user
-from auth.permissions import guard_user_admin_action, require_global_permission
+from auth.permissions import (guard_user_admin_action, has_global_permission, manageable_user_ids,
+                              require_global_permission)
 from database import get_db
 from models.api_token import ApiToken
 from models.permission import Permission
@@ -334,7 +335,7 @@ _PRIVILEGED = (UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD)
 
 
 @router.get("/accounts")
-async def accounts(_: User = Depends(_viewer), db: AsyncSession = Depends(get_db)):
+async def accounts(actor: User = Depends(_viewer), db: AsyncSession = Depends(get_db)):
     now = datetime.utcnow()
     users = (await db.execute(select(User).order_by(User.username))).scalars().all()
     # Most recent successful sign-in (IP) and failures in the last 24h, per user.
@@ -359,6 +360,10 @@ async def accounts(_: User = Depends(_viewer), db: AsyncSession = Depends(get_db
         if t.is_active:
             tokens_by_user[t.user_id] = tokens_by_user.get(t.user_id, 0) + 1
 
+    manageable = set()
+    if await has_global_permission(actor, Permission.MANAGE_SECURITY_CENTER, db):
+        manageable = await manageable_user_ids(actor, users, db)
+
     def dormant(u: User) -> bool:
         ref = u.last_login or u.created_at
         return bool(u.is_active and ref and ref < now - timedelta(days=DORMANT_DAYS))
@@ -372,6 +377,9 @@ async def accounts(_: User = Depends(_viewer), db: AsyncSession = Depends(get_db
         "failed_24h": fails.get(u.id, 0), "active_tokens": tokens_by_user.get(u.id, 0),
         "privileged": u.role in _PRIVILEGED, "dormant": dormant(u),
         "must_change_password": bool(u.must_change_password),
+        # The caller may revoke sessions / disable / force a reset here
+        # (manage_security_center plus the user-manager ceiling).
+        "can_manage": u.id in manageable,
     } for u in users]
 
     def token_flags(t: ApiToken) -> list[str]:

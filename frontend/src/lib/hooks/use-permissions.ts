@@ -42,10 +42,10 @@ export function useGlobalPermission(permission: string): boolean {
     const { user } = useAuthStore();
     const { data: permissions = [], isLoading } = useGlobalPermissionsQuery();
 
-    // Only full admins hold every global permission. Read-only admins get the
-    // view_* ones and team leads only what a group grants — the backend's
-    // /users/me/permissions reports exactly that, so trust it.
-    if (user?.role === 'admin') return true;
+    // /users/me/permissions is the effective set (read-only admins get the
+    // view ones, team leads only what a group grants). The flag only skips
+    // the loading gap for the role that holds them all.
+    if (user?.holds_every_global_permission) return true;
 
     if (isLoading) return false;
 
@@ -58,14 +58,14 @@ export function useGlobalPermission(permission: string): boolean {
 function useEngagementPermissions(engagementId: string | undefined) {
     const { user } = useAuthStore();
 
-    // admin and team_lead are short-circuited to "allow" by every consumer of
-    // this hook (usePermission / usePermissions / useCanEdit / useCanDelete)
-    // WITHOUT ever reading the response — so fetching their per-engagement
-    // permissions is pure waste, and on the engagements list it fires one
-    // GET /my-permissions request per row. Skip the fetch for those two roles.
-    // read_only_admin is intentionally NOT skipped: useCanEdit/useCanDelete
-    // don't grant it edit/delete, so they still consult the real permissions.
-    const roleGrantsAll = user?.role === 'admin' || user?.role === 'team_lead';
+    // A user who writes every engagement (the backend's
+    // writes_every_engagement) is short-circuited to "allow" by every
+    // consumer of this hook (usePermission / usePermissions / useCanEdit /
+    // useCanDelete) WITHOUT reading the response, so fetching is pure waste,
+    // and on the engagements list it fires one GET /my-permissions per row.
+    // Read-only admins aren't skipped: they read everything but write only
+    // what they're granted, so the real set still decides.
+    const roleGrantsAll = !!user?.writes_every_engagement;
 
     return useQuery<string[]>({
         queryKey: ['engagement-permissions', engagementId, user?.id],
@@ -90,9 +90,9 @@ export function usePermission(engagementId: string | undefined, permission: stri
     const { user } = useAuthStore();
     const { data: permissions = [], isLoading } = useEngagementPermissions(engagementId);
 
-    // Admins and Team Leads have all permissions. Read-only admins don't —
-    // /my-permissions returns their real (view-only + granted) set.
-    if (user?.role === 'admin' || user?.role === 'team_lead') {
+    // Writes-everywhere users hold every engagement permission. Read-only
+    // admins don't: /my-permissions returns their real (view + granted) set.
+    if (user?.writes_every_engagement) {
         return true;
     }
 
@@ -103,6 +103,18 @@ export function usePermission(engagementId: string | undefined, permission: stri
 
     // Check if user has the specific permission
     return permissions.includes(permission);
+}
+
+/**
+ * The caller's engagement permissions as a check plus a `ready` flag, for
+ * gates that must tell "not held" from "not loaded yet" (a hidden tab
+ * shouldn't bounce a deep link before the permissions arrive).
+ */
+export function useEngagementAccess(engagementId: string | undefined): { can: (permission: string) => boolean; ready: boolean } {
+    const { user } = useAuthStore();
+    const { data: permissions = [], isSuccess } = useEngagementPermissions(engagementId);
+    if (user?.writes_every_engagement) return { can: () => true, ready: true };
+    return { can: (p) => permissions.includes(p), ready: isSuccess };
 }
 
 /**
@@ -124,9 +136,9 @@ export function usePermissions(
         return {};
     }
 
-    // Admins and Team Leads have all permissions. Read-only admins don't —
-    // /my-permissions returns their real (view-only + granted) set.
-    if (user?.role === 'admin' || user?.role === 'team_lead') {
+    // Writes-everywhere users hold every engagement permission. Read-only
+    // admins don't: /my-permissions returns their real (view + granted) set.
+    if (user?.writes_every_engagement) {
         return permissionList.reduce((acc, perm) => ({ ...acc, [perm]: true }), {});
     }
 
@@ -160,8 +172,8 @@ export function useCanEdit(
     const { user } = useAuthStore();
     const { data: permissions = [], isLoading } = useEngagementPermissions(engagementId);
 
-    // Admins and Team Leads can edit anything (read-only admins cannot)
-    if (user?.role === 'admin' || user?.role === 'team_lead') {
+    // Writes-everywhere users can edit anything (read-only admins cannot)
+    if (user?.writes_every_engagement) {
         return true;
     }
 
@@ -207,8 +219,8 @@ export function useCanDelete(
     const { user } = useAuthStore();
     const { data: permissions = [], isLoading } = useEngagementPermissions(engagementId);
 
-    // Admins and Team Leads can delete anything (read-only admins cannot)
-    if (user?.role === 'admin' || user?.role === 'team_lead') {
+    // Writes-everywhere users can delete anything (read-only admins cannot)
+    if (user?.writes_every_engagement) {
         return true;
     }
 

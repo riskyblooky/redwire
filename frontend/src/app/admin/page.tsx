@@ -58,7 +58,7 @@ import {
     DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import { useAuthStore } from '@/stores/auth-store';
-import { useGlobalPermissions } from '@/lib/hooks/use-permissions';
+import { useGlobalPermission, useGlobalPermissions } from '@/lib/hooks/use-permissions';
 import { canSeeAdminTab, ADMIN_TAB_ORDER } from '@/lib/admin-tabs';
 import { apiErrorMessage } from '@/lib/api';
 import { format, formatDistanceToNow } from 'date-fns';
@@ -117,12 +117,12 @@ export default function AdminPage() {
     const searchParams = useSearchParams();
     const { user } = useAuthStore();
     const { data: myPerms = [] } = useGlobalPermissions();
-    const isAdminView = user?.role === UserRole.ADMIN || user?.role === ('read_only_admin' as any);
+    const isAdminView = !!user?.reads_admin_settings;
     const show = (tab: string) => canSeeAdminTab(tab, isAdminView, myPerms);
     // Write controls on the Operators tab require MANAGE_USERS (a viewer with
     // only VIEW_ALL_USERS sees the list but not the create/edit/delete actions).
     // Read-only admins see the tab but can't write (the API refuses them).
-    const canManageUsers = user?.role === UserRole.ADMIN || myPerms.includes('manage_users');
+    const canManageUsers = useGlobalPermission('manage_users');
     // Land on the requested tab only if the user can see it; otherwise the first
     // tab they can (delegated permission-holders won't have 'users').
     const requestedTab = searchParams?.get('tab') || 'users';
@@ -627,7 +627,7 @@ export default function AdminPage() {
                                                     </div>
                                                 </TableCell>
                                                 <TableCell className="text-right">
-                                                    {canManageUsers ? (
+                                                    {canManageUsers && user.can_manage ? (
                                                     <DropdownMenu>
                                                         <DropdownMenuTrigger asChild>
                                                             <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-slate-800 text-slate-400">

@@ -48,7 +48,6 @@ import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useEngagementTypes } from '@/lib/hooks/use-engagement-types';
 import { useAuthStore } from '@/stores/auth-store';
-import { UserRole } from '@/lib/types';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useCanEdit, useCanDelete, useGlobalPermission } from '@/lib/hooks/use-permissions';
@@ -239,11 +238,10 @@ export default function EngagementsPage() {
     // (e.g. `engagement_view_proposed`) once a second consumer needs it
     // — same gate is currently inlined in
     // backend/routers/engagements.py for `/engagements/proposed`.
-    const currentUser = useAuthStore(s => s.user);
-    // The API gates proposed engagements on VIEW_ALL_ENGAGEMENTS (admins pass;
-    // a team lead needs the group grant like anyone else).
-    const viewAll = useGlobalPermission('view_all_engagements');
-    const canSeeProposed = viewAll || currentUser?.role === UserRole.READ_ONLY_ADMIN;
+    // The API gates proposed engagements on VIEW_ALL_ENGAGEMENTS (admins pass,
+    // read-only admins hold it as a view permission; a team lead needs the
+    // group grant like anyone else).
+    const canSeeProposed = useGlobalPermission('view_all_engagements');
     const [showProposed, setShowProposed] = useState<boolean>(() => {
         if (typeof window !== 'undefined') {
             return localStorage.getItem('redwire_engagements_show_proposed') === '1';

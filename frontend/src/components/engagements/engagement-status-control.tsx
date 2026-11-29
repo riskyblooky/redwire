@@ -12,7 +12,6 @@ import { getErrorMessage } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
 import { useUpdateEngagement, type Engagement } from '@/lib/hooks/use-engagements';
 import { useAuthStore } from '@/stores/auth-store';
-import { UserRole } from '@/lib/hooks/use-auth';
 import { ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
 
 
@@ -31,12 +30,9 @@ export function EngagementStatusControl({ engagement, canEdit }: EngagementStatu
     const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
     // Who may change the status is what the backend accepts: engagement_edit,
-    // except that a COMPLETED engagement is locked to admins / team leads
-    // (GHSA-2gmw-jf4c-8q5g). The control used to be shown by role only.
-    const canChangeStatus = canEdit && (
-        engagement.status !== 'COMPLETED'
-        || currentUser?.role === UserRole.ADMIN || currentUser?.role === UserRole.TEAM_LEAD
-    );
+    // except that a COMPLETED engagement is locked to users who write every
+    // engagement (GHSA-2gmw-jf4c-8q5g; the backend's writes_every_engagement).
+    const canChangeStatus = canEdit && (engagement.status !== 'COMPLETED' || !!currentUser?.writes_every_engagement);
     // A PROPOSED engagement must show its own status (the Select rendered
     // blank for a value not in its list); it's only offered while current.
     const statusOptions = ENGAGEMENT_STATUSES.filter(

@@ -3,8 +3,7 @@
 import { useState } from 'react';
 import { Activity, Globe, KeyRound, ListChecks, ScrollText, ShieldCheck } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useAuthStore } from '@/stores/auth-store';
-import { useGlobalPermissions } from '@/lib/hooks/use-permissions';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { SecurityOverviewTab } from './overview-tab';
 import { SigninsTab } from './signins-tab';
 import { TrafficTab } from './traffic-tab';
@@ -22,9 +21,7 @@ const TRIGGER = 'rounded-lg px-3 py-1.5 text-xs font-semibold gap-1.5 data-[stat
 
 /** Admin → Security: sign-ins, web traffic, accounts & tokens, posture, audit. */
 export function SecurityCenter() {
-    const { user } = useAuthStore();
-    const { data: perms = [] } = useGlobalPermissions();
-    const canManage = user?.role === 'admin' || perms.includes('manage_security_center');
+    const canManage = useGlobalPermission('manage_security_center');
     const [tab, setTab] = useState<SecurityTab>('overview');
     const [ip, setIp] = useState<string | undefined>();
 

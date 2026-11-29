@@ -22,7 +22,11 @@ section becomes one release entry.
 - Team leads no longer get the calendar, other users' skill profiles, the dashboard widgets' vault and notification tables, or every infra vault item from their role; each is now a group permission (**calendar_manage_ooo**, **view_all_skill_profiles**, **view_sensitive_widget_data**, **view_all_infra_vault** and **manage_all_infra_vault** are new). On upgrade, existing team leads are added to a new **Team lead access** group that holds them, so nobody loses access.
 - Exporting an engagement now needs the new **export_engagement** global permission and every view permission on that engagement, since the archive includes all of it, vault plaintexts included. Existing team leads get it through the **Team lead access** group. The Export menu item shows only to holders.
 
+- An engagement's tabs show only with the view permission their data needs (vault_view for Vault, finding_view for Findings and ATT&CK, and so on); a link to a hidden tab opens Overview. Overview, Team and Logs are always shown. Plugin tabs are unchanged.
+- The admin Users and Security → Accounts lists show an account's actions only where you can act on it: a delegated user or security manager no longer sees Edit, Reset or Disable on accounts above their own access, which the server refused.
+
 ### Fixed
+- The engagement tab badges no longer count resources you can't view: someone with only engagement_view saw how many vault items, findings or notes an engagement held.
 - Edits made in a shared note or field while your connection was down now reach the other editors when you reconnect; before, they could stay on your screen only. Joining a busy shared document also no longer sends the whole document to every other editor.
 - Every open tab no longer receives the full list of signed-in users, with photos, each time someone opens or closes a page. That list was never displayed, and the traffic grew with the square of the number of users online.
 - Database downgrades (`migrate.py downgrade`) work again for every revision, down to an empty database; several failed partway. Unused leftover enum types are removed on upgrade.

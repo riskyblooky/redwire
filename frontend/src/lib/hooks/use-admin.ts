@@ -2,6 +2,11 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { User, UserUpdate } from './use-auth';
 
+/** A row of the admin users list. `can_manage`: the server will let the
+ *  caller edit, reset or delete this account (manage_users plus the
+ *  user-manager ceiling). */
+export type AdminUser = User & { can_manage: boolean };
+
 export function useAdminConfig() {
     return useQuery<{ session_timeout_hours: number }>({
         queryKey: ['admin', 'config'],
@@ -17,7 +22,7 @@ export function useAdminConfig() {
  *  admin-surface permission holder) — the list needs VIEW_ALL_USERS, and
  *  fetching it anyway retried and then polled 403s every 30s. */
 export function useAdminUsers(enabled = true) {
-    return useQuery<User[]>({
+    return useQuery<AdminUser[]>({
         queryKey: ['admin', 'users'],
         enabled,
         retry: (count, err: unknown) =>

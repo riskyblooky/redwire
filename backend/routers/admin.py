@@ -10,9 +10,9 @@ from typing import List, Optional
 from database import get_db
 from models.user import User, UserRole
 from models.group import Group
-from schemas.user import UserResponse, UserUpdate
+from schemas.user import AdminUserResponse, UserResponse, UserUpdate
 from auth.dependencies import get_current_user, require_global_perm, require_global_perm_read
-from auth.permissions import global_permission_set, group_permission_set
+from auth.permissions import global_permission_set, group_permission_set, has_global_permission, manageable_user_ids
 from models.permission import Permission
 
 router = APIRouter(
@@ -76,7 +76,7 @@ async def get_admin_config(
         "session_timeout_hours": REFRESH_TOKEN_EXPIRE_HOURS,
     }
 
-@router.get("/users", response_model=List[UserResponse], dependencies=[Depends(require_global_perm(Permission.VIEW_ALL_USERS))])
+@router.get("/users", response_model=List[AdminUserResponse], dependencies=[Depends(require_global_perm(Permission.VIEW_ALL_USERS))])
 async def list_users(
     response: Response,
     db: AsyncSession = Depends(get_db),
@@ -107,7 +107,12 @@ async def list_users(
     rows = await listing.count_and_page(
         db, response, select(User).options(selectinload(User.groups)).where(*filters), page,
         count_from=User, filters=filters, order=order)
-    return [r[0] for r in rows]
+    users = [r[0] for r in rows]
+    manageable = set()
+    if await has_global_permission(current_user, Permission.MANAGE_USERS, db):
+        manageable = await manageable_user_ids(current_user, users, db)
+    return [AdminUserResponse.model_validate(u).model_copy(update={"can_manage": u.id in manageable})
+            for u in users]
 
 @router.post("/users", response_model=UserResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_global_perm(Permission.MANAGE_USERS))])
 async def create_local_user(

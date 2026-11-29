@@ -18,6 +18,14 @@ logger = logging.getLogger(__name__)
 # Use these instead of hardcoding role lists in every router.
 ADMIN_ROLES = [UserRole.ADMIN.value, UserRole.READ_ONLY_ADMIN.value]
 WRITE_ADMIN_ROLES = [UserRole.ADMIN.value]
+
+
+def reads_admin_settings(user) -> bool:
+    """The roles that read every admin page, including the LDAP / SAML /
+    SMTP settings, which stay role-gated on purpose (ADMIN_ROLES)."""
+    return user.role.value in ADMIN_ROLES
+
+
 PRIVILEGED_ROLES = [UserRole.ADMIN.value, UserRole.READ_ONLY_ADMIN.value, UserRole.TEAM_LEAD.value]
 
 security = HTTPBearer()

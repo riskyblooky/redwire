@@ -59,8 +59,10 @@ export function AccountsTab({ canManage }: { canManage: boolean }) {
     }).sort((a, b) => Number(b.privileged) - Number(a.privileged) || a.username.localeCompare(b.username));
     const tokens = (data?.tokens ?? []).filter((t) => showInactiveTokens || !t.flags.some((f) => f === 'revoked' || f === 'expired'));
 
-    // A delegated security manager can't act on admin accounts (server enforces it too).
-    const canActOn = (u: SecurityAccount) => canManage && u.id !== me?.id && (u.role !== 'admin' || me?.role === 'admin');
+    // The server says which accounts the caller may act on (the user-manager
+    // ceiling: no admin, no higher role, no account holding permissions they
+    // don't). Your own account is left out of the row actions.
+    const canActOn = (u: SecurityAccount) => canManage && u.can_manage && u.id !== me?.id;
 
     const run = async (fn: () => Promise<unknown>, ok: string) => {
         try {
@@ -198,7 +200,7 @@ export function AccountsTab({ canManage }: { canManage: boolean }) {
                                         </td>
                                         {canManage && (
                                             <td className={`${TD} text-right`}>
-                                                {active && (!owner || canActOn(owner) || owner.id === me?.id) && (
+                                                {active && (!owner || owner.can_manage) && (
                                                     <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-red-400 hover:text-red-300"
                                                         onClick={async () => {
                                                             if (await confirm({

@@ -478,19 +478,31 @@ async def get_engagement_counts(
         (await db.execute(select(func.count()).select_from(techniques_union.subquery()))).scalar_one() or 0
     )
 
-    return {
-        "assets": await _count(Asset),
-        "testcases": await _count(TestCase),
-        "testcases_executed": await _count(TestCase, TestCase.is_executed.is_(True)),
-        "findings": await _count(Finding),
-        "findings_critical": await _count(Finding, Finding.severity == Severity.CRITICAL),
-        "notes": await _count(Note),
-        "vault": await _count(VaultItem),
-        "attachments": await _count(Evidence),
-        "cleanup": await _count(CleanupArtifact),
-        "cleanup_pending": await _count(CleanupArtifact, CleanupArtifactStatus.PENDING == CleanupArtifact.status),
-        "attack_techniques": attack_techniques,
-    }
+    # Only what the caller may view: a count of vault items or findings is
+    # still information about them, and the tabs it badges are hidden.
+    from auth.rbac import engagement_permissions
+    held = await engagement_permissions(current_user, engagement_id, db)
+    counts = {}
+    if Permission.ASSET_VIEW.value in held:
+        counts["assets"] = await _count(Asset)
+    if Permission.TESTCASE_VIEW.value in held:
+        counts["testcases"] = await _count(TestCase)
+        counts["testcases_executed"] = await _count(TestCase, TestCase.is_executed.is_(True))
+    if Permission.FINDING_VIEW.value in held:
+        counts["findings"] = await _count(Finding)
+        counts["findings_critical"] = await _count(Finding, Finding.severity == Severity.CRITICAL)
+        # The same gate as the ATT&CK coverage it badges.
+        counts["attack_techniques"] = attack_techniques
+    if Permission.NOTE_VIEW.value in held:
+        counts["notes"] = await _count(Note)
+    if Permission.VAULT_VIEW.value in held:
+        counts["vault"] = await _count(VaultItem)
+    if Permission.EVIDENCE_VIEW.value in held:
+        counts["attachments"] = await _count(Evidence)
+    if Permission.CLEANUP_VIEW.value in held:
+        counts["cleanup"] = await _count(CleanupArtifact)
+        counts["cleanup_pending"] = await _count(CleanupArtifact, CleanupArtifactStatus.PENDING == CleanupArtifact.status)
+    return counts
 
 
 @router.get("/{engagement_id}/note-links")

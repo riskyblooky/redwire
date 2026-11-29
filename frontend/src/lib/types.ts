@@ -44,6 +44,14 @@ export interface User {
     theme_preference?: ThemePreference;
     theme_palette?: ThemePalette;
     theme_accent_custom?: string | null;
+    /** What the role grants with no group or assignment, computed by the
+     *  backend from the helpers it enforces. Gate on these (or on a
+     *  permission), never on `role`. */
+    holds_every_global_permission?: boolean;
+    /** Every admin page, including the admin-only LDAP/SAML/SMTP settings. */
+    reads_admin_settings?: boolean;
+    sees_every_engagement?: boolean;
+    writes_every_engagement?: boolean;
 }
 
 // Engagement types

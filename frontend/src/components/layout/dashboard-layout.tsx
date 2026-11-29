@@ -8,7 +8,6 @@ import { CommandPalette } from '@/components/command-palette';
 import { WhatsNewModal } from '@/components/layout/whats-new-modal';
 import { PageHelpButton } from '@/components/layout/page-help-button';
 import { useAuthStore } from '@/stores/auth-store';
-import { UserRole } from '@/lib/types';
 import { useGlobalPermissions } from '@/lib/hooks/use-permissions';
 import { ADMIN_SURFACE_PERMISSIONS } from '@/lib/admin-tabs';
 import { useActivityHeartbeat } from '@/lib/hooks/use-activity-heartbeat';
@@ -287,7 +286,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         }
     };
 
-    const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.READ_ONLY_ADMIN;
+    const isAdmin = !!user?.reads_admin_settings;
     // The Admin link shows for admins OR anyone holding a delegatable admin-surface
     // permission (the admin page then shows only the tabs they can manage).
     const { data: myGlobalPerms = [] } = useGlobalPermissions();

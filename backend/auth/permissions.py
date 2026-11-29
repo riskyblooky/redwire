@@ -18,6 +18,14 @@ from models.associations import EngagementAssignment
 
 # View-style permissions are reads (one rule, shared with the engagement checks).
 from auth.rbac import is_read_permission as _is_read_permission  # noqa: E402
+from auth.rbac import sees_every_engagement, writes_every_engagement  # noqa: E402
+
+
+def holds_every_global_permission(user) -> bool:
+    """ADMIN holds every global permission without a group grant. Read-only
+    admins hold the read-style ones (see has_global_permission)."""
+    from models.user import UserRole
+    return user.role == UserRole.ADMIN
 
 
 async def has_global_permission(
@@ -41,7 +49,7 @@ async def has_global_permission(
     # permissions — write actions still go through the group membership
     # check below (and will fall through to False unless an explicit
     # group grants it).
-    if user.role == UserRole.ADMIN:
+    if holds_every_global_permission(user):
         return True
     if user.role == UserRole.READ_ONLY_ADMIN and _is_read_permission(permission):
         return True
@@ -71,23 +79,37 @@ async def has_global_permission(
 
 
 
+def _role_global_permissions(user: User) -> set:
+    """The global permissions the role carries before any group grant."""
+    if holds_every_global_permission(user):
+        return {p.value for p in GLOBAL_PERMISSIONS}
+    if user.role == UserRole.READ_ONLY_ADMIN:
+        return {p.value for p in GLOBAL_PERMISSIONS if _is_read_permission(p)}
+    return set()
+
+
+async def _group_grants(user_ids, db: AsyncSession) -> dict:
+    """user id -> union of the global permissions their groups grant."""
+    held: dict = {uid: set() for uid in user_ids}
+    if not held:
+        return held
+    result = await db.execute(
+        select(user_groups.c.user_id, GroupPermissions.permissions)
+        .join(GroupPermissions, GroupPermissions.group_id == user_groups.c.group_id)
+        .where(user_groups.c.user_id.in_(list(held)))
+    )
+    for uid, perms in result.all():
+        held[uid].update(perms or [])
+    return held
+
+
 async def global_permission_set(user: User, db: AsyncSession) -> set:
     """Every global permission value the user effectively holds — the set
     form of has_global_permission, for subset ("ceiling") checks."""
-    from models.user import UserRole
-    if user.role == UserRole.ADMIN:
-        return {p.value for p in GLOBAL_PERMISSIONS}
-    held = set()
-    if user.role == UserRole.READ_ONLY_ADMIN:
-        held = {p.value for p in GLOBAL_PERMISSIONS if _is_read_permission(p)}
-    result = await db.execute(
-        select(GroupPermissions.permissions)
-        .join(user_groups, GroupPermissions.group_id == user_groups.c.group_id)
-        .where(user_groups.c.user_id == user.id)
-    )
-    for perms in result.scalars().all():
-        held.update(perms or [])
-    return held & {p.value for p in GLOBAL_PERMISSIONS}
+    if holds_every_global_permission(user):
+        return _role_global_permissions(user)
+    grants = (await _group_grants([user.id], db))[user.id]
+    return (_role_global_permissions(user) | grants) & {p.value for p in GLOBAL_PERMISSIONS}
 
 
 async def engagement_permission_ceiling(user: User, db: AsyncSession) -> set:
@@ -97,12 +119,11 @@ async def engagement_permission_ceiling(user: User, db: AsyncSession) -> set:
     hold in any engagement they're assigned to, plus the view permissions
     their role / VIEW_ALL_ENGAGEMENTS grant. Roles are global templates, so
     "held somewhere" is the only meaningful comparison."""
-    from models.user import UserRole
     every = {p.value for p in ENGAGEMENT_PERMISSIONS}
-    if user.role in (UserRole.ADMIN, UserRole.TEAM_LEAD):
+    if writes_every_engagement(user):
         return every
     held = set()
-    if user.role == UserRole.READ_ONLY_ADMIN:
+    if sees_every_engagement(user):
         held = {p.value for p in ENGAGEMENT_PERMISSIONS if _is_read_permission(p)}
     if Permission.VIEW_ALL_ENGAGEMENTS.value in await global_permission_set(user, db):
         # The one definition of what view-all holds (no vault_view: stored
@@ -178,7 +199,7 @@ async def guard_user_admin_action(
     holds a role or global permissions they don't (resetting its password
     or editing its groups would hand them that access), and may only add
     users to groups whose permissions they already hold."""
-    if actor.role == UserRole.ADMIN:
+    if holds_every_global_permission(actor):
         return
     allowed_roles = _ORDINARY_ROLES | {actor.role}
     if new_role is not None and new_role not in allowed_roles:
@@ -207,3 +228,21 @@ async def guard_user_admin_action(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Cannot add a user to a group that grants permissions you do not hold",
             )
+
+
+async def manageable_user_ids(actor: User, users, db: AsyncSession) -> set:
+    """Which of ``users`` the actor may act on: the target half of
+    guard_user_admin_action for a whole list, in one query, so a list can
+    show an account's actions only where the API will allow them. (The
+    caller still checks the manage permission itself.)"""
+    if holds_every_global_permission(actor):
+        return {u.id for u in users}
+    allowed_roles = _ORDINARY_ROLES | {actor.role}
+    candidates = [u for u in users if u.role in allowed_roles]
+    if not candidates:
+        return set()
+    actor_perms = await global_permission_set(actor, db)
+    every = {p.value for p in GLOBAL_PERMISSIONS}
+    grants = await _group_grants([u.id for u in candidates], db)
+    return {u.id for u in candidates
+            if ((_role_global_permissions(u) | grants[u.id]) & every) <= actor_perms}

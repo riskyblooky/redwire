@@ -151,9 +151,10 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
     const { data: siteScoringPolicy } = useEffectiveScoringPolicy(undefined);
     const siteScoringLocked = !!siteScoringPolicy?.locked;
     const siteScoringModels = siteScoringPolicy?.allowed ?? [];
-    // Admins and team leads may make any status change; others follow the workflow.
+    // Users who write every engagement may make any status change (the
+    // backend's writes_every_engagement); others follow the workflow.
     const authUser = useAuthStore((st) => st.user);
-    const bypassStatusRules = authUser?.role === 'admin' || authUser?.role === 'team_lead';
+    const bypassStatusRules = !!authUser?.writes_every_engagement;
     const [isTeamDialogOpen, setIsTeamDialogOpen] = useState(false);
     const [editingPhases, setEditingPhases] = useState<Record<string, { start: string; end: string }>>({});
     const [phasesEdited, setPhasesEdited] = useState(false);

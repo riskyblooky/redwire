@@ -75,7 +75,8 @@ import { AssetDetailSheet } from '@/components/engagements/asset-detail-sheet';
 import { QuickCreateVaultDialog, QuickCreateCleanupDialog, type QuickLinkTarget } from '@/components/engagements/quick-create-dialogs';
 import { useClients, useClientTypes } from '@/lib/hooks/use-clients';
 import { ClientDetailModal } from '@/components/clients/client-detail-modal';
-import { useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
+import { useCanEdit, useCanDelete, useEngagementAccess } from '@/lib/hooks/use-permissions';
+import { canSeeEngagementTab, resolveEngagementTab } from '@/lib/engagement-tabs';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 
 
@@ -84,7 +85,12 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
     const { id } = useParams(params);
     const router = useRouter();
     const searchParams = useSearchParams();
-    const [activeTab, setActiveTab] = useState('overview');
+    const [requestedTab, setActiveTab] = useState('overview');
+    // Tabs show only with the view permission their data needs (the API
+    // would 403 the rest); a link to a hidden one lands on Overview.
+    const access = useEngagementAccess(id);
+    const showTab = (tab: string) => canSeeEngagementTab(tab, access.can);
+    const activeTab = resolveEngagementTab(requestedTab, access.can, access.ready);
 
     const [isTeamDialogOpen, setIsTeamDialogOpen] = useState(false);
     const [viewClientDetail, setViewClientDetail] = useState(false);
@@ -247,140 +253,164 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
 
                     {/* Meta tabs (Overview / Team / Logs) — share the same Tabs parent as the main work tabs below */}
                     <TabsList className="bg-slate-950/40 border border-slate-800/60 p-1 h-auto rounded-lg gap-0.5">
-                        <TabsTrigger
-                            value="overview"
-                            className="px-3 h-8 rounded-md text-xs font-semibold border border-transparent data-[state=active]:bg-indigo-500/10 data-[state=active]:text-indigo-400 data-[state=active]:border-indigo-500/30 hover:text-indigo-400/80 transition-colors"
-                        >
-                            <Target className="h-3.5 w-3.5 mr-1.5" />
-                            Overview
-                        </TabsTrigger>
-                        <TabsTrigger
-                            value="team"
-                            className="px-3 h-8 rounded-md text-xs font-semibold border border-transparent data-[state=active]:bg-fuchsia-500/10 data-[state=active]:text-fuchsia-400 data-[state=active]:border-fuchsia-500/30 hover:text-fuchsia-400/80 transition-colors"
-                        >
-                            <Users className="h-3.5 w-3.5 mr-1.5" />
-                            Team
-                            {(engagement?.assigned_users?.length || 0) > 0 && (
-                                <Badge variant="secondary" className="ml-1.5 bg-fuchsia-500/20 text-fuchsia-400 border-none px-1.5 h-4 text-[10px]">
-                                    {engagement.assigned_users.length}
-                                </Badge>
-                            )}
-                        </TabsTrigger>
-                        <TabsTrigger
-                            value="logs"
-                            className="px-3 h-8 rounded-md text-xs font-semibold border border-transparent data-[state=active]:bg-orange-500/10 data-[state=active]:text-orange-400 data-[state=active]:border-orange-500/30 hover:text-orange-400/80 transition-colors"
-                        >
-                            <History className="h-3.5 w-3.5 mr-1.5" />
-                            Activity
-                        </TabsTrigger>
+                        {showTab('overview') && (
+                            <TabsTrigger
+                                value="overview"
+                                className="px-3 h-8 rounded-md text-xs font-semibold border border-transparent data-[state=active]:bg-indigo-500/10 data-[state=active]:text-indigo-400 data-[state=active]:border-indigo-500/30 hover:text-indigo-400/80 transition-colors"
+                            >
+                                <Target className="h-3.5 w-3.5 mr-1.5" />
+                                Overview
+                            </TabsTrigger>
+                        )}
+                        {showTab('team') && (
+                            <TabsTrigger
+                                value="team"
+                                className="px-3 h-8 rounded-md text-xs font-semibold border border-transparent data-[state=active]:bg-fuchsia-500/10 data-[state=active]:text-fuchsia-400 data-[state=active]:border-fuchsia-500/30 hover:text-fuchsia-400/80 transition-colors"
+                            >
+                                <Users className="h-3.5 w-3.5 mr-1.5" />
+                                Team
+                                {(engagement?.assigned_users?.length || 0) > 0 && (
+                                    <Badge variant="secondary" className="ml-1.5 bg-fuchsia-500/20 text-fuchsia-400 border-none px-1.5 h-4 text-[10px]">
+                                        {engagement.assigned_users.length}
+                                    </Badge>
+                                )}
+                            </TabsTrigger>
+                        )}
+                        {showTab('logs') && (
+                            <TabsTrigger
+                                value="logs"
+                                className="px-3 h-8 rounded-md text-xs font-semibold border border-transparent data-[state=active]:bg-orange-500/10 data-[state=active]:text-orange-400 data-[state=active]:border-orange-500/30 hover:text-orange-400/80 transition-colors"
+                            >
+                                <History className="h-3.5 w-3.5 mr-1.5" />
+                                Activity
+                            </TabsTrigger>
+                        )}
                     </TabsList>
                 </div>
 
                 {/* Main work tabs */}
                     <TabsList className="bg-slate-950/40 border border-slate-800/60 p-1.5 h-auto flex-wrap justify-start gap-1 rounded-xl backdrop-blur-md">
-                        <TabsTrigger
-                            value="assets"
-                            className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-blue-500/10 data-[state=active]:text-blue-400 data-[state=active]:border-blue-500/30 hover:border-blue-500/20 hover:text-blue-400/80 border border-transparent transition-all duration-300 group"
-                        >
-                            <Server className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
-                            <span className="font-semibold">Assets</span>
-                            {(counts?.assets ?? 0) > 0 && (
-                                <Badge variant="secondary" className="ml-2 bg-blue-500/20 text-blue-400 border-none px-1.5 h-4 text-[10px]">
-                                    {counts?.assets}
-                                </Badge>
-                            )}
-                        </TabsTrigger>
-                        <TabsTrigger
-                            value="testcases"
-                            className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-emerald-500/10 data-[state=active]:text-emerald-400 data-[state=active]:border-emerald-500/30 hover:border-emerald-500/20 hover:text-emerald-400/80 border border-transparent transition-all duration-300 group"
-                        >
-                            <CheckSquare className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
-                            <span className="font-semibold">Test Cases</span>
-                            {(counts?.testcases ?? 0) > 0 && (
-                                <Badge variant="secondary" className="ml-2 bg-emerald-500/20 text-emerald-400 border-none px-1.5 h-4 text-[10px]">
-                                    {counts?.testcases}
-                                </Badge>
-                            )}
-                        </TabsTrigger>
-                        <TabsTrigger
-                            value="findings"
-                            className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-red-500/10 data-[state=active]:text-red-400 data-[state=active]:border-red-500/30 hover:border-red-500/20 hover:text-red-400/80 border border-transparent transition-all duration-300 group"
-                        >
-                            <Bug className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
-                            <span className="font-semibold">Findings</span>
-                            {(counts?.findings ?? 0) > 0 && (
-                                <Badge variant="secondary" className="ml-2 bg-red-500/20 text-red-400 border-none px-1.5 h-4 text-[10px]">
-                                    {counts?.findings}
-                                </Badge>
-                            )}
-                        </TabsTrigger>
-                        <TabsTrigger
-                            value="attack"
-                            className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-violet-500/10 data-[state=active]:text-violet-400 data-[state=active]:border-violet-500/30 hover:border-violet-500/20 hover:text-violet-400/80 border border-transparent transition-all duration-300 group"
-                        >
-                            <Shield className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
-                            <span className="font-semibold">ATT&amp;CK</span>
-                            {(counts?.attack_techniques ?? 0) > 0 && (
-                                <Badge variant="secondary" className="ml-2 bg-violet-500/20 text-violet-400 border-none px-1.5 h-4 text-[10px]">
-                                    {counts?.attack_techniques}
-                                </Badge>
-                            )}
-                        </TabsTrigger>
-                        <TabsTrigger
-                            value="notes"
-                            className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-teal-500/10 data-[state=active]:text-teal-400 data-[state=active]:border-teal-500/30 hover:border-teal-500/20 hover:text-teal-400/80 border border-transparent transition-all duration-300 group"
-                        >
-                            <StickyNote className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
-                            <span className="font-semibold">Notes</span>
-                            {(counts?.notes ?? 0) > 0 && (
-                                <Badge variant="secondary" className="ml-2 bg-teal-500/20 text-teal-400 border-none px-1.5 h-4 text-[10px]">
-                                    {counts?.notes}
-                                </Badge>
-                            )}
-                        </TabsTrigger>
-                        <TabsTrigger
-                            value="vault"
-                            className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 data-[state=active]:border-amber-500/30 hover:border-amber-500/20 hover:text-amber-400/80 border border-transparent transition-all duration-300 group"
-                        >
-                            <Lock className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
-                            <span className="font-semibold">Vault</span>
-                            {(counts?.vault ?? 0) > 0 && (
-                                <Badge variant="secondary" className="ml-2 bg-amber-500/20 text-amber-400 border-none px-1.5 h-4 text-[10px]">
-                                    {counts?.vault}
-                                </Badge>
-                            )}
-                        </TabsTrigger>
-                        <TabsTrigger
-                            value="attachments"
-                            className="flex-1 min-w-[150px] rounded-lg py-2.5 data-[state=active]:bg-pink-500/10 data-[state=active]:text-pink-400 data-[state=active]:border-pink-500/30 hover:border-pink-500/20 hover:text-pink-400/80 border border-transparent transition-all duration-300 group"
-                        >
-                            <Paperclip className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
-                            <span className="font-semibold">Attachments</span>
-                            {(counts?.attachments ?? 0) > 0 && (
-                                <Badge variant="secondary" className="ml-2 bg-pink-500/20 text-pink-400 border-none px-1.5 h-4 text-[10px]">
-                                    {counts?.attachments}
-                                </Badge>
-                            )}
-                        </TabsTrigger>
-                        <TabsTrigger
-                            value="cleanup"
-                            className="flex-1 min-w-[150px] rounded-lg py-2.5 data-[state=active]:bg-lime-500/10 data-[state=active]:text-lime-400 data-[state=active]:border-lime-500/30 hover:border-lime-500/20 hover:text-lime-400/80 border border-transparent transition-all duration-300 group"
-                        >
-                            <Sparkles className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
-                            <span className="font-semibold">Cleanup</span>
-                            {(counts?.cleanup ?? 0) > 0 && (
-                                <Badge variant="secondary" className="ml-2 bg-lime-500/20 text-lime-400 border-none px-1.5 h-4 text-[10px]">
-                                    {counts?.cleanup}
-                                </Badge>
-                            )}
-                        </TabsTrigger>
-                        <TabsTrigger
-                            value="reporting"
-                            className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-cyan-500/10 data-[state=active]:text-cyan-400 data-[state=active]:border-cyan-500/30 hover:border-cyan-500/20 hover:text-cyan-400/80 border border-transparent transition-all duration-300 group"
-                        >
-                            <FileText className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
-                            <span className="font-semibold">Reporting</span>
-                        </TabsTrigger>
+                        {showTab('assets') && (
+                            <TabsTrigger
+                                value="assets"
+                                className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-blue-500/10 data-[state=active]:text-blue-400 data-[state=active]:border-blue-500/30 hover:border-blue-500/20 hover:text-blue-400/80 border border-transparent transition-all duration-300 group"
+                            >
+                                <Server className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
+                                <span className="font-semibold">Assets</span>
+                                {(counts?.assets ?? 0) > 0 && (
+                                    <Badge variant="secondary" className="ml-2 bg-blue-500/20 text-blue-400 border-none px-1.5 h-4 text-[10px]">
+                                        {counts?.assets}
+                                    </Badge>
+                                )}
+                            </TabsTrigger>
+                        )}
+                        {showTab('testcases') && (
+                            <TabsTrigger
+                                value="testcases"
+                                className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-emerald-500/10 data-[state=active]:text-emerald-400 data-[state=active]:border-emerald-500/30 hover:border-emerald-500/20 hover:text-emerald-400/80 border border-transparent transition-all duration-300 group"
+                            >
+                                <CheckSquare className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
+                                <span className="font-semibold">Test Cases</span>
+                                {(counts?.testcases ?? 0) > 0 && (
+                                    <Badge variant="secondary" className="ml-2 bg-emerald-500/20 text-emerald-400 border-none px-1.5 h-4 text-[10px]">
+                                        {counts?.testcases}
+                                    </Badge>
+                                )}
+                            </TabsTrigger>
+                        )}
+                        {showTab('findings') && (
+                            <TabsTrigger
+                                value="findings"
+                                className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-red-500/10 data-[state=active]:text-red-400 data-[state=active]:border-red-500/30 hover:border-red-500/20 hover:text-red-400/80 border border-transparent transition-all duration-300 group"
+                            >
+                                <Bug className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
+                                <span className="font-semibold">Findings</span>
+                                {(counts?.findings ?? 0) > 0 && (
+                                    <Badge variant="secondary" className="ml-2 bg-red-500/20 text-red-400 border-none px-1.5 h-4 text-[10px]">
+                                        {counts?.findings}
+                                    </Badge>
+                                )}
+                            </TabsTrigger>
+                        )}
+                        {showTab('attack') && (
+                            <TabsTrigger
+                                value="attack"
+                                className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-violet-500/10 data-[state=active]:text-violet-400 data-[state=active]:border-violet-500/30 hover:border-violet-500/20 hover:text-violet-400/80 border border-transparent transition-all duration-300 group"
+                            >
+                                <Shield className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
+                                <span className="font-semibold">ATT&amp;CK</span>
+                                {(counts?.attack_techniques ?? 0) > 0 && (
+                                    <Badge variant="secondary" className="ml-2 bg-violet-500/20 text-violet-400 border-none px-1.5 h-4 text-[10px]">
+                                        {counts?.attack_techniques}
+                                    </Badge>
+                                )}
+                            </TabsTrigger>
+                        )}
+                        {showTab('notes') && (
+                            <TabsTrigger
+                                value="notes"
+                                className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-teal-500/10 data-[state=active]:text-teal-400 data-[state=active]:border-teal-500/30 hover:border-teal-500/20 hover:text-teal-400/80 border border-transparent transition-all duration-300 group"
+                            >
+                                <StickyNote className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
+                                <span className="font-semibold">Notes</span>
+                                {(counts?.notes ?? 0) > 0 && (
+                                    <Badge variant="secondary" className="ml-2 bg-teal-500/20 text-teal-400 border-none px-1.5 h-4 text-[10px]">
+                                        {counts?.notes}
+                                    </Badge>
+                                )}
+                            </TabsTrigger>
+                        )}
+                        {showTab('vault') && (
+                            <TabsTrigger
+                                value="vault"
+                                className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 data-[state=active]:border-amber-500/30 hover:border-amber-500/20 hover:text-amber-400/80 border border-transparent transition-all duration-300 group"
+                            >
+                                <Lock className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
+                                <span className="font-semibold">Vault</span>
+                                {(counts?.vault ?? 0) > 0 && (
+                                    <Badge variant="secondary" className="ml-2 bg-amber-500/20 text-amber-400 border-none px-1.5 h-4 text-[10px]">
+                                        {counts?.vault}
+                                    </Badge>
+                                )}
+                            </TabsTrigger>
+                        )}
+                        {showTab('attachments') && (
+                            <TabsTrigger
+                                value="attachments"
+                                className="flex-1 min-w-[150px] rounded-lg py-2.5 data-[state=active]:bg-pink-500/10 data-[state=active]:text-pink-400 data-[state=active]:border-pink-500/30 hover:border-pink-500/20 hover:text-pink-400/80 border border-transparent transition-all duration-300 group"
+                            >
+                                <Paperclip className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
+                                <span className="font-semibold">Attachments</span>
+                                {(counts?.attachments ?? 0) > 0 && (
+                                    <Badge variant="secondary" className="ml-2 bg-pink-500/20 text-pink-400 border-none px-1.5 h-4 text-[10px]">
+                                        {counts?.attachments}
+                                    </Badge>
+                                )}
+                            </TabsTrigger>
+                        )}
+                        {showTab('cleanup') && (
+                            <TabsTrigger
+                                value="cleanup"
+                                className="flex-1 min-w-[150px] rounded-lg py-2.5 data-[state=active]:bg-lime-500/10 data-[state=active]:text-lime-400 data-[state=active]:border-lime-500/30 hover:border-lime-500/20 hover:text-lime-400/80 border border-transparent transition-all duration-300 group"
+                            >
+                                <Sparkles className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
+                                <span className="font-semibold">Cleanup</span>
+                                {(counts?.cleanup ?? 0) > 0 && (
+                                    <Badge variant="secondary" className="ml-2 bg-lime-500/20 text-lime-400 border-none px-1.5 h-4 text-[10px]">
+                                        {counts?.cleanup}
+                                    </Badge>
+                                )}
+                            </TabsTrigger>
+                        )}
+                        {showTab('reporting') && (
+                            <TabsTrigger
+                                value="reporting"
+                                className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-cyan-500/10 data-[state=active]:text-cyan-400 data-[state=active]:border-cyan-500/30 hover:border-cyan-500/20 hover:text-cyan-400/80 border border-transparent transition-all duration-300 group"
+                            >
+                                <FileText className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
+                                <span className="font-semibold">Reporting</span>
+                            </TabsTrigger>
+                        )}
                         {/* Plugin-registered tabs. Each entry from
                             /plugins/extensions/engagement.tabs renders as a
                             TabsTrigger; the matching TabsContent below picks
