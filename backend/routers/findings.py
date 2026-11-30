@@ -592,7 +592,7 @@ async def create_finding(
         event_type="finding_created",
         title=f"New finding: {new_finding.title}",
         message=f"{current_user.full_name or current_user.username} created a {new_finding.severity.value} finding",
-        link=f"/engagements/{finding_data.engagement_id}/findings/{new_finding.id}",
+        link=f"/findings/{new_finding.id}?engagementId={finding_data.engagement_id}",
         actor_id=current_user.id,
     )
     await db.commit()
