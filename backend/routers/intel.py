@@ -195,6 +195,16 @@ async def update_intel_item(
     return item
 
 
+async def _delete_attachment_objects_after_commit(db: AsyncSession, where) -> None:
+    """Queue the stored files of the attachments matching ``where`` for
+    deletion once the transaction commits. Deleting an item (or a feed's
+    items) cascades the attachment rows, which left their objects in
+    storage forever."""
+    keys = (await db.execute(select(IntelAttachment.filename).where(where))).scalars().all()
+    for key in keys:
+        storage_tx.delete_after_commit(db, key)
+
+
 @router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_intel_item(
     item_id: str,
@@ -207,6 +217,7 @@ async def delete_intel_item(
     item = result.scalar_one_or_none()
     if not item:
         raise HTTPException(status_code=404, detail="Intel item not found")
+    await _delete_attachment_objects_after_commit(db, IntelAttachment.intel_item_id == item.id)
     await db.delete(item)
     await db.commit()
 
@@ -544,6 +555,8 @@ async def delete_feed(
     feed = result.scalar_one_or_none()
     if not feed:
         raise HTTPException(status_code=404, detail="Feed not found")
+    await _delete_attachment_objects_after_commit(
+        db, IntelAttachment.intel_item_id.in_(select(IntelItem.id).where(IntelItem.feed_id == feed.id)))
     await db.delete(feed)
     await db.commit()
 

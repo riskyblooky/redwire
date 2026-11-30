@@ -105,3 +105,28 @@ async def test_evidence_delete_that_fails_keeps_the_file(client, db_session, mak
     assert (await client.delete(f"/evidence/{ev_id}")).status_code in (200, 204)
     await storage_tx.settle(db_session)
     assert not await _exists(key)
+
+
+@pytest.mark.parametrize("what", ["item", "feed"])
+async def test_intel_delete_removes_attachment_files(what, client, db_session, make_user, authenticate_as):
+    """Deleting an intel item, or a feed with its items, cascades the
+    attachment rows; their stored files go too (they used to stay)."""
+    from models.intel_attachment import IntelAttachment
+    from models.intel_feed import IntelFeed
+    from models.intel_item import IntelItem
+    feed = IntelFeed(id=str(uuid.uuid4()), name="f", url="https://example.invalid/rss")
+    item = IntelItem(id=str(uuid.uuid4()), title="i", feed_id=feed.id)
+    key = _key()
+    await storage_service.upload_file(b"intel", key)
+    db_session.add_all([feed, item])
+    await db_session.flush()
+    db_session.add(IntelAttachment(id=str(uuid.uuid4()), intel_item_id=item.id, filename=key,
+                                   original_filename="a.bin", file_size=5))
+    await db_session.commit()
+    db_session.expunge_all()
+    authenticate_as(await make_user(role="admin"))
+
+    url = f"/intel/items/{item.id}" if what == "item" else f"/intel/feeds/{feed.id}"
+    assert (await client.delete(url)).status_code == 204
+    await storage_tx.settle(db_session)
+    assert not await _exists(key)
