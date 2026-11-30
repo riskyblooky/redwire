@@ -58,7 +58,6 @@ export function useInfraVault(infraItemId: string) {
             return data;
         },
         enabled: !!infraItemId,
-        retry: (count, err: any) => err?.response?.status !== 403 && count < 3,
     });
 }
 
@@ -77,13 +76,8 @@ export function useInfraVaultAccessList(infraItemId: string) {
     return useQuery({
         queryKey: ['infra-vault-access', infraItemId],
         queryFn: async () => {
-            try {
-                const { data } = await api.get<InfraVaultAccess[]>(`/infra/items/${infraItemId}/vault/access`);
-                return data;
-            } catch (err: any) {
-                if (err?.response?.status === 403) return [];
-                throw err;
-            }
+            const { data } = await api.get<InfraVaultAccess[]>(`/infra/items/${infraItemId}/vault/access`);
+            return data;
         },
         enabled: !!infraItemId,
     });

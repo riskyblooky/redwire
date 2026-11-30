@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
+import { useGlobalPermission } from './use-permissions';
 
 // ── Types ───────────────────────────────────────────────────────
 
@@ -46,19 +47,15 @@ export function useInfraItems(params: {
     limit?: number;
     offset?: number;
 } = {}, enabled: boolean = true) {
+    // Gated on infra_view (the API's check): no request that can only 403.
+    const canView = useGlobalPermission('infra_view');
     return useQuery({
-        enabled,
+        enabled: enabled && canView,
         queryKey: ['infra-items', params],
         queryFn: async () => {
-            try {
-                const { data } = await api.get<{ items: InfraItem[]; total: number }>('/infra/items', { params });
-                return data;
-            } catch (err: any) {
-                if (err?.response?.status === 403) return { items: [], total: 0 };
-                throw err;
-            }
+            const { data } = await api.get<{ items: InfraItem[]; total: number }>('/infra/items', { params });
+            return data;
         },
-        retry: (count, err: any) => err?.response?.status !== 403 && count < 3,
     });
 }
 
@@ -74,21 +71,16 @@ export function useInfraItem(id: string) {
 }
 
 export function useInfraByEntity(entityType: 'finding' | 'testcase' | 'note', entityId: string) {
+    const canView = useGlobalPermission('infra_view');
     return useQuery({
         queryKey: ['infra-by-entity', entityType, entityId],
         queryFn: async () => {
-            try {
-                const { data } = await api.get<InfraItem[]>('/infra/by-entity', {
-                    params: { entity_type: entityType, entity_id: entityId },
-                });
-                return data;
-            } catch (err: any) {
-                if (err?.response?.status === 403) return [];
-                throw err;
-            }
+            const { data } = await api.get<InfraItem[]>('/infra/by-entity', {
+                params: { entity_type: entityType, entity_id: entityId },
+            });
+            return data;
         },
-        enabled: !!entityId,
-        retry: (count, err: any) => err?.response?.status !== 403 && count < 3,
+        enabled: !!entityId && canView,
     });
 }
 

@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
+import { useGlobalPermission } from './use-permissions';
 
 // ── Types ───────────────────────────────────────────────────────
 
@@ -64,20 +65,16 @@ export interface IntelItemsResponse {
 // ── Intel Items ─────────────────────────────────────────────────
 
 export function useIntelItems(params?: { search?: string; item_type?: string; severity?: string; sort_by?: string; sort_dir?: string; limit?: number; offset?: number }, enabled: boolean = true) {
+    // Gated on intel_view (the API's check): no request that can only 403.
+    const canView = useGlobalPermission('intel_view');
     return useQuery({
         queryKey: ['intel-items', params],
-        enabled,
+        enabled: enabled && canView,
         queryFn: async () => {
-            try {
-                const { data } = await api.get<IntelItemsResponse>('/intel/items', { params });
-                return data;
-            } catch (err: any) {
-                if (err?.response?.status === 403) return { items: [], total: 0, limit: params?.limit ?? 50, offset: params?.offset ?? 0 } as IntelItemsResponse;
-                throw err;
-            }
+            const { data } = await api.get<IntelItemsResponse>('/intel/items', { params });
+            return data;
         },
         staleTime: 30_000,
-        retry: (count, err: any) => err?.response?.status !== 403 && count < 3,
     });
 }
 
@@ -94,22 +91,17 @@ export function useIntelItem(id: string) {
 }
 
 export function useIntelByEntity(entityType: 'finding' | 'testcase' | 'note', entityId: string) {
+    const canView = useGlobalPermission('intel_view');
     return useQuery({
         queryKey: ['intel-by-entity', entityType, entityId],
         queryFn: async () => {
-            try {
-                const { data } = await api.get<IntelItem[]>('/intel/by-entity', {
-                    params: { entity_type: entityType, entity_id: entityId },
-                });
-                return data;
-            } catch (err: any) {
-                if (err?.response?.status === 403) return [];
-                throw err;
-            }
+            const { data } = await api.get<IntelItem[]>('/intel/by-entity', {
+                params: { entity_type: entityType, entity_id: entityId },
+            });
+            return data;
         },
-        enabled: !!entityId,
+        enabled: !!entityId && canView,
         staleTime: 30_000,
-        retry: (count, err: any) => err?.response?.status !== 403 && count < 3,
     });
 }
 
@@ -230,19 +222,15 @@ export function useDeleteIntelAttachment() {
 // ── Feeds ───────────────────────────────────────────────────────
 
 export function useIntelFeeds() {
+    const canView = useGlobalPermission('intel_view');
     return useQuery({
         queryKey: ['intel-feeds'],
         queryFn: async () => {
-            try {
-                const { data } = await api.get<IntelFeed[]>('/intel/feeds');
-                return data;
-            } catch (err: any) {
-                if (err?.response?.status === 403) return [];
-                throw err;
-            }
+            const { data } = await api.get<IntelFeed[]>('/intel/feeds');
+            return data;
         },
+        enabled: canView,
         staleTime: 60_000,
-        retry: (count, err: any) => err?.response?.status !== 403 && count < 3,
     });
 }
 

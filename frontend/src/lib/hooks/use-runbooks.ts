@@ -101,16 +101,10 @@ export function useRunbooks(enabled: boolean = true) {
     return useQuery({
         queryKey: ['runbooks'],
         queryFn: async () => {
-            try {
-                // Every page: a bare request returned the first 100.
-                return await fetchAllPages<Runbook>('/runbooks');
-            } catch (err: any) {
-                if (err?.response?.status === 403) return [];
-                throw err;
-            }
+            // Every page: a bare request returned the first 100.
+            return await fetchAllPages<Runbook>('/runbooks');
         },
         enabled,
-        retry: (count, err: any) => err?.response?.status !== 403 && count < 3,
     });
 }
 

@@ -14,6 +14,7 @@
  */
 'use client';
 
+import { RecordUnavailable } from '@/components/ui/record-unavailable';
 import { FINDING_STATUSES } from '@/lib/finding-status';
 import type { EditorChangeMeta } from '@/components/ui/tiptap-editor';
 import { useParams } from '@/lib/hooks/use-params';
@@ -88,7 +89,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
     const returnEngagementId = searchParams?.get('engagementId');
     const returnTab = searchParams?.get('tab') || 'findings';
 
-    const { data: finding, isLoading: isLoadingFinding } = useFinding(id);
+    const { data: finding, isLoading: isLoadingFinding, error: findingError } = useFinding(id);
     const { data: engagements = [] } = useEngagements();
     const { data: tags = [], isLoading: isLoadingTags } = useTags('finding');
     const updateFinding = useUpdateFinding();
@@ -424,6 +425,10 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
                 </div>
             </DashboardLayout>
         );
+    }
+
+    if (!finding) {
+        return <RecordUnavailable error={findingError} noun="Finding" backPath="/findings" />;
     }
 
     return (

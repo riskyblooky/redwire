@@ -36,15 +36,9 @@ export function usePermissionCategories() {
     return useQuery<PermissionCategory[]>({
         queryKey: ['admin', 'permissions', 'list'],
         queryFn: async () => {
-            try {
-                const response = await api.get('/admin/permissions/list');
-                return response.data;
-            } catch (err: any) {
-                if (err?.response?.status === 403) return [];
-                throw err;
-            }
+            const response = await api.get('/admin/permissions/list');
+            return response.data;
         },
-        retry: (count, err: any) => err?.response?.status !== 403 && count < 3,
     });
 }
 
@@ -53,15 +47,9 @@ export function useGroups() {
     return useQuery<Group[]>({
         queryKey: ['admin', 'groups'],
         queryFn: async () => {
-            try {
-                const response = await api.get('/admin/permissions/groups');
-                return response.data;
-            } catch (err: any) {
-                if (err?.response?.status === 403) return [];
-                throw err;
-            }
+            const response = await api.get('/admin/permissions/groups');
+            return response.data;
         },
-        retry: (count, err: any) => err?.response?.status !== 403 && count < 3,
     });
 }
 
@@ -125,16 +113,10 @@ export function useEngagementRoles(enabled: boolean = true) {
     return useQuery<EngagementRole[]>({
         queryKey: ['admin', 'engagement-roles'],
         queryFn: async () => {
-            try {
-                const response = await api.get('/admin/permissions/engagement-roles');
-                return response.data;
-            } catch (err: any) {
-                if (err?.response?.status === 403) return [];
-                throw err;
-            }
+            const response = await api.get('/admin/permissions/engagement-roles');
+            return response.data;
         },
         enabled,
-        retry: (count, err: any) => err?.response?.status !== 403 && count < 3,
     });
 }
 

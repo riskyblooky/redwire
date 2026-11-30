@@ -15,6 +15,7 @@
  */
 'use client';
 
+import { RecordUnavailable } from '@/components/ui/record-unavailable';
 import { useParams } from '@/lib/hooks/use-params';
 import { buildAssetContext } from '@/lib/ai-entity-context';
 import { useState } from 'react';
@@ -227,11 +228,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
     }
 
     if (assetError || !asset) {
-        return (
-            <DashboardLayout>
-                <div className="p-6 text-center text-red-400">Asset not found.</div>
-            </DashboardLayout>
-        );
+        return <RecordUnavailable error={assetError} noun="Asset" backPath="/assets" />;
     }
 
     return (

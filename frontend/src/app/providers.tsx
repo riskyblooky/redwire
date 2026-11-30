@@ -1,5 +1,6 @@
 'use client';
 
+import { shouldRetryQuery } from '@/lib/query-retry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactNode, useEffect } from 'react';
 import { useAuthStore } from '@/stores/auth-store';
@@ -76,6 +77,7 @@ const queryClient = new QueryClient({
         queries: {
             staleTime: 60 * 1000, // 1 minute
             refetchOnWindowFocus: false,
+            retry: shouldRetryQuery, // no retries on 401/403/404
         },
     },
 });

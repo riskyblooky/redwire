@@ -13,6 +13,7 @@
  */
 'use client';
 
+import { RecordUnavailable } from '@/components/ui/record-unavailable';
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
 import { useState, useEffect } from 'react';
 import { UserName } from '@/components/ui/user-name';
@@ -83,12 +84,6 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
     const source = searchParams?.get('source');
     const { data: evidence, isLoading: isLoadingEvidence, error: evidenceError } = useEvidence(eid);
     const { data: engagement, isLoading: isLoadingEngagement } = useEngagement(id);
-
-    useEffect(() => {
-        if (evidenceError && (evidenceError as any).response?.status === 403) {
-            router.push('/unauthorized');
-        }
-    }, [evidenceError, router]);
 
     const { activeUsers } = useCollaboration({
         resourceType: 'evidence',
@@ -256,13 +251,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
     }
 
     if (!evidence) {
-        return (
-            <DashboardLayout>
-                <div className="p-6 text-center text-slate-400">
-                    Evidence not found
-                </div>
-            </DashboardLayout>
-        );
+        return <RecordUnavailable error={evidenceError} noun="Evidence" backPath={`/engagements/${id}?tab=attachments`} />;
     }
 
     const isImage = evidence.mime_type?.startsWith('image/');

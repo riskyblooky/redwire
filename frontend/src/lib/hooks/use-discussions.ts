@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import { useEngagementAccess } from './use-permissions';
 
 export type ResourceType = 'engagement' | 'finding' | 'asset' | 'testcase' | 'evidence' | 'cleanup_artifact' | 'finding_remediation' | 'report_section';
 
@@ -81,12 +82,16 @@ export interface ActivityLog {
 
 // Threads
 export function useThreads(params?: { engagement_id?: string; resource_type?: ResourceType; resource_id?: string }) {
+    // An engagement's threads need discussion_view there (the API's check):
+    // don't send a request that can only 403.
+    const { can, ready } = useEngagementAccess(params?.engagement_id);
     return useQuery({
         queryKey: ['threads', params],
         queryFn: async () => {
             const { data } = await api.get<Thread[]>('/discussions/threads', { params });
             return data;
         },
+        enabled: !params?.engagement_id || (ready && can('discussion_view')),
         // Driven by WS discussion_update events, no polling needed
     });
 }

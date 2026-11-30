@@ -4,6 +4,13 @@ All notable user-facing changes to RedWire. This file is the source for the
 in-app **What's New** modal and the `/changelog` page — each `## [version] — date`
 section becomes one release entry.
 
+## [1.9.7] — Unreleased
+
+### Fixed
+- Opening a finding, asset, test case, evidence item or engagement you aren't allowed to see says so ("You can't view this …") instead of "not found", and the evidence page no longer jumps to a separate Permission Denied page.
+- Opening an engagement's edit page waits for your permissions instead of briefly saying you lack permission and sending you back; without engagement_edit it says so in place.
+- Intelligence, infrastructure, skills and focus-fit lists no longer show as empty when you lack the permission to see them: those requests aren't sent, and a refusal is no longer retried three times or turned into an empty list. Finding, test case and note pages stop requesting linked intel, infrastructure and comment threads you can't see.
+
 ## [1.9.6] — 2026-11-30
 
 ### Changed

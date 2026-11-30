@@ -68,17 +68,13 @@ export const SKILL_LEVELS = [
 // ── Categories ──────────────────────────────────────────────────
 
 export function useSkillCategories() {
+    const canView = useGlobalPermission('skill_view');
     return useQuery<SkillCategory[]>({
         queryKey: ['skill-categories'],
         queryFn: async () => {
-            try {
-                return (await api.get('/skills/categories')).data;
-            } catch (err: any) {
-                if (err?.response?.status === 403) return [];
-                throw err;
-            }
+            return (await api.get('/skills/categories')).data;
         },
-        retry: (count, err: any) => err?.response?.status !== 403 && count < 3,
+        enabled: canView,
     });
 }
 
@@ -161,18 +157,13 @@ export function useSetMySkills() {
 }
 
 export function useFocusFit(enabled: boolean = true) {
+    const canView = useGlobalPermission('view_all_skill_profiles');
     return useQuery<EngagementFocusFit[]>({
         queryKey: ['focus-fit'],
         queryFn: async () => {
-            try {
-                return (await api.get('/skills/focus-fit')).data;
-            } catch (err: any) {
-                if (err?.response?.status === 403) return [];
-                throw err;
-            }
+            return (await api.get('/skills/focus-fit')).data;
         },
-        enabled,
-        retry: (count, err: any) => err?.response?.status !== 403 && count < 3,
+        enabled: enabled && canView,
     });
 }
 
@@ -192,15 +183,9 @@ export function useEngagementSkills(engagementId: string | undefined) {
     return useQuery<EngagementSkill[]>({
         queryKey: ['engagement-skills', engagementId],
         queryFn: async () => {
-            try {
-                return (await api.get(`/skills/engagements/${engagementId}`)).data;
-            } catch (err: any) {
-                if (err?.response?.status === 403) return [];
-                throw err;
-            }
+            return (await api.get(`/skills/engagements/${engagementId}`)).data;
         },
         enabled: !!engagementId && canView,
-        retry: (count, err: any) => err?.response?.status !== 403 && count < 3,
     });
 }
 

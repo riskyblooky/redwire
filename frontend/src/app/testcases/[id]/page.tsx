@@ -17,6 +17,7 @@
  */
 'use client';
 
+import { RecordUnavailable } from '@/components/ui/record-unavailable';
 import { useParams } from '@/lib/hooks/use-params';
 import { buildTestcaseContext } from '@/lib/ai-entity-context';
 
@@ -256,11 +257,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
     }
 
     if (error || !testcase) {
-        return (
-            <DashboardLayout>
-                <div className="p-6 text-center text-red-400">Test case not found.</div>
-            </DashboardLayout>
-        );
+        return <RecordUnavailable error={error} noun="Test case" backPath="/testcases" />;
     }
 
     const categoryStyle = testCaseCategoryStyles[testcase.category] || testCaseCategoryStyles.OTHER;

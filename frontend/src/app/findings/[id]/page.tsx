@@ -21,6 +21,7 @@
  */
 'use client';
 
+import { RecordUnavailable } from '@/components/ui/record-unavailable';
 import { FINDING_STATUS_BADGE } from '@/lib/finding-status';
 import { useParams } from '@/lib/hooks/use-params';
 import { buildFindingContext } from '@/lib/ai-entity-context';
@@ -393,11 +394,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
     }
 
     if (error || !finding) {
-        return (
-            <DashboardLayout>
-                <div className="p-6 text-center text-red-400">Finding not found.</div>
-            </DashboardLayout>
-        );
+        return <RecordUnavailable error={error} noun="Finding" backPath="/findings" />;
     }
 
     return (

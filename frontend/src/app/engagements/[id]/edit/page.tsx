@@ -10,6 +10,8 @@
  */
 'use client';
 
+import { RecordUnavailable } from '@/components/ui/record-unavailable';
+import { EngagementWriteGate } from '@/components/auth/engagement-write-gate';
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { buildEngagementContext } from '@/lib/ai-entity-context';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -51,7 +53,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { format, parseISO, differenceInDays, isAfter } from 'date-fns';
 import { useSkillCategories, useEngagementSkills, useSetEngagementSkills, SKILL_LEVELS } from '@/lib/hooks/use-skills';
-import { useCanEdit, usePermission } from '@/lib/hooks/use-permissions';
+import { usePermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { apiErrorMessage } from '@/lib/api';
@@ -119,7 +121,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
     const fromPlanning = searchParams?.get('from') === 'planning';
     const returnUrl = fromPlanning ? '/planning' : `/engagements/${id}`;
 
-    const { data: engagement, isLoading } = useEngagement(id);
+    const { data: engagement, isLoading, error: engagementError } = useEngagement(id);
     const updateEngagement  = useUpdateEngagement();
     const updatePhases      = useUpdateEngagementPhases();
     const generatePhases    = useGenerateEngagementPhases();
@@ -128,7 +130,6 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
     // is pending, which re-ran the populate effect on each render.
     const { data: engagementTypesData } = useEngagementTypes();
     const engagementTypes = useMemo(() => engagementTypesData ?? [], [engagementTypesData]);
-    const canEdit = useCanEdit(id, 'engagement' as any, engagement?.created_by);
     const canManageMembers = usePermission(id, 'engagement_manage_members');
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
@@ -173,13 +174,6 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
 
     const { navigateWithGuard } = useNavigationGuard(hasUnsaved, confirm);
 
-    // Permission guard
-    useEffect(() => {
-        if (!isLoading && engagement && !canEdit) {
-            toast.error('You do not have permission to edit this engagement');
-            router.replace(`/engagements/${id}`);
-        }
-    }, [engagement, canEdit, isLoading, router, id]);
 
     // Normalize a stored engagement_type string against the loaded types list
     // (handles old SCREAMING_SNAKE_CASE values like RED_TEAM vs current "Red Team")
@@ -263,7 +257,9 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
         );
     }
 
-    if (!canEdit || !engagement) return null;
+    if (!engagement) {
+        return <RecordUnavailable error={engagementError} noun="Engagement" backPath="/engagements" />;
+    }
 
     const handleChange = (field: string, value: any) => {
         setFormData(prev => ({ ...prev, [field]: value }));
@@ -365,7 +361,11 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
     const tabBase = 'relative flex items-center gap-2 px-5 py-3 text-sm font-semibold rounded-none bg-transparent text-slate-400 hover:text-slate-200 transition-colors border-b-2 border-transparent';
     const tabActive = (color: string) => `${tabBase} data-[state=active]:${color} data-[state=active]:border-current`;
 
+    // Waits for the caller's permissions instead of bouncing while they
+    // load (the old effect toasted "no permission" and redirected then).
     return (
+        <EngagementWriteGate engagementId={id} permission="engagement_edit"
+            action="edit this engagement" backPath={`/engagements/${id}`}>
         <DashboardLayout>
         <div className="flex flex-col min-h-full">
         <Tabs defaultValue="details" className="flex flex-col flex-1">
@@ -884,6 +884,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
         </Tabs>
         </div>
         </DashboardLayout>
+        </EngagementWriteGate>
     );
 }
 

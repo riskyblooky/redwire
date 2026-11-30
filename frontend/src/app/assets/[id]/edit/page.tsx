@@ -9,6 +9,7 @@
  */
 'use client';
 
+import { RecordUnavailable } from '@/components/ui/record-unavailable';
 import type { EditorChangeMeta } from '@/components/ui/tiptap-editor';
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -54,7 +55,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
     const returnEngagementId = searchParams?.get('engagementId');
     const returnTab = searchParams?.get('tab') || 'assets';
 
-    const { data: asset, isLoading: isLoadingAsset } = useAsset(id);
+    const { data: asset, isLoading: isLoadingAsset, error: assetError } = useAsset(id);
     const { data: engagements = [], isLoading: isLoadingEngagements } = useEngagements();
     const updateAsset = useUpdateAsset();
     const { confirm, ConfirmDialog } = useConfirmDialog();
@@ -238,15 +239,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
     }
 
     if (!asset) {
-        return (
-            <DashboardLayout>
-                <div className="p-6">
-                    <div className="text-center text-red-400">
-                        Asset not found
-                    </div>
-                </div>
-            </DashboardLayout>
-        );
+        return <RecordUnavailable error={assetError} noun="Asset" backPath="/assets" />;
     }
 
     return (

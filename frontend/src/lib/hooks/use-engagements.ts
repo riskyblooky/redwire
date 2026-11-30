@@ -206,11 +206,6 @@ export function useEngagement(id: string) {
             return data;
         },
         enabled: !!id,
-        retry: (failureCount, error: any) => {
-            // Don't retry on authorization errors
-            if (error.response?.status === 403 || error.response?.status === 401) return false;
-            return failureCount < 3;
-        },
         staleTime: 30_000,
     });
 }

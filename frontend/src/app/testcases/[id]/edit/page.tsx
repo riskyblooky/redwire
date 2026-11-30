@@ -12,6 +12,7 @@
  */
 'use client';
 
+import { RecordUnavailable } from '@/components/ui/record-unavailable';
 import type { EditorChangeMeta } from '@/components/ui/tiptap-editor';
 import { useParams } from '@/lib/hooks/use-params';
 import { buildTestcaseContext } from '@/lib/ai-entity-context';
@@ -70,7 +71,7 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
     const returnEngagementId = searchParams?.get('engagementId');
     const returnTab = searchParams?.get('tab') || 'testcases';
 
-    const { data: testcase, isLoading: isLoadingTC } = useTestCase(id);
+    const { data: testcase, isLoading: isLoadingTC, error: testcaseError } = useTestCase(id);
     const { data: engagements = [], isLoading: isLoadingEngagements } = useEngagements();
     const { data: categories = [] } = useConfigurableTypes('testcase');
     const { data: tags = [], isLoading: isLoadingTags } = useTags('testcase');
@@ -229,6 +230,10 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
                 </div>
             </DashboardLayout>
         );
+    }
+
+    if (!testcase) {
+        return <RecordUnavailable error={testcaseError} noun="Test case" backPath="/testcases" />;
     }
 
     return (
