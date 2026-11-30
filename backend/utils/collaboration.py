@@ -617,15 +617,18 @@ async def create_activity_log(
     # scope changed, …) to every logged-in user. Those stay in the audit log.
     if engagement_id:
         try:
+            # Says only what changed, not its name or details: clients use it
+            # to refetch, and the refetch applies each type's *_view. The
+            # channels admit anyone who can view the engagement, and the
+            # name / details of a vault item or finding are that record's
+            # data (the activity feed filters them per type too).
             event_payload = {
                 "type": "activity_log",
                 "action": action,
                 "resource_type": resource_type,
                 "resource_id": resource_id,
-                "resource_name": resource_name,
                 "user_id": user_id,
                 "engagement_id": engagement_id,
-                "details": details,
             }
             await manager.broadcast_to_resource("engagement", engagement_id, event_payload)
             # dashboard:global is open to any authenticated subscriber, so pass

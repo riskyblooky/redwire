@@ -20,6 +20,7 @@ from schemas.vault import (
     VaultItemResponse,
     VaultItemRevealResponse,
 )
+from utils.link_visibility import hide_unviewable_links
 from auth.dependencies import get_current_user
 from auth.rbac import check_engagement_permission, require_engagement_perm, require_owned_perm, writes_every_engagement
 from models.permission import Permission
@@ -118,6 +119,7 @@ async def get_vault_facets(
 
 
 @router.get("", response_model=List[VaultItemResponse])
+@hide_unviewable_links(VaultItemResponse)
 async def get_vault_items(
     engagement_id: str,
     response: Response,
@@ -168,6 +170,7 @@ async def get_vault_items(
     ]
 
 @router.post("", response_model=VaultItemResponse, status_code=status.HTTP_201_CREATED)
+@hide_unviewable_links(VaultItemResponse)
 async def create_vault_item(
     item_data: VaultItemCreate,
     db: AsyncSession = Depends(get_db),
@@ -212,6 +215,7 @@ async def create_vault_item(
     return _build_metadata_response(db_item)
 
 @router.post("/upload", response_model=VaultItemResponse)
+@hide_unviewable_links(VaultItemResponse)
 async def upload_vault_file(
     engagement_id: str = Form(...),
     name: str = Form(..., max_length=255),
@@ -273,6 +277,7 @@ async def upload_vault_file(
     return _build_metadata_response(db_item)
 
 @router.patch("/{item_id}", response_model=VaultItemResponse)
+@hide_unviewable_links(VaultItemResponse)
 async def update_vault_item(
     item_id: str,
     item_update: VaultItemUpdate,
@@ -367,6 +372,7 @@ async def update_vault_item(
 
 
 @router.get("/{item_id}", response_model=VaultItemResponse)
+@hide_unviewable_links(VaultItemResponse)
 async def get_vault_item(
     item_id: str,
     db: AsyncSession = Depends(get_db),

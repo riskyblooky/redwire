@@ -1528,12 +1528,14 @@ async def _execute_mcp_tool(
             find_count = (await db.execute(select(func.count(Finding.id)))).scalar() or 0
             asset_count = (await db.execute(select(func.count(Asset.id)))).scalar() or 0
         else:
+            # Each count covers the engagements where that type's *_view is
+            # held, as list_findings / list_assets do; membership isn't enough.
             eng_count = len(accessible)
-            find_count = (await db.execute(
-                select(func.count(Finding.id)).where(Finding.engagement_id.in_(accessible))
+            find_count = (await db.execute(_scope_by_permission(
+                select(func.count(Finding.id)), Finding.engagement_id, Permission.FINDING_VIEW.value)
             )).scalar() or 0
-            asset_count = (await db.execute(
-                select(func.count(Asset.id)).where(Asset.engagement_id.in_(accessible))
+            asset_count = (await db.execute(_scope_by_permission(
+                select(func.count(Asset.id)), Asset.engagement_id, Permission.ASSET_VIEW.value)
             )).scalar() or 0
         return {
             "total_engagements": eng_count,
@@ -1549,20 +1551,18 @@ async def _execute_mcp_tool(
         accessible = await _get_accessible_engagement_ids()
         if not is_privileged and eid not in accessible:
             raise HTTPException(403, "Access denied to this engagement")
-        find_count = (await db.execute(
-            select(func.count(Finding.id)).where(Finding.engagement_id == eid)
-        )).scalar() or 0
-        asset_count = (await db.execute(
-            select(func.count(Asset.id)).where(Asset.engagement_id == eid)
-        )).scalar() or 0
-        tc_count = (await db.execute(
-            select(func.count(TestCase.id)).where(TestCase.engagement_id == eid)
-        )).scalar() or 0
-        return {
-            "findings": find_count,
-            "assets": asset_count,
-            "testcases": tc_count,
-        }
+        # Only the counts of types the caller can view (as the engagement
+        # counts endpoint does); the others are left out.
+        from auth.rbac import viewable_types
+        seen = {"finding", "asset", "testcase"} if is_privileged else await viewable_types(user, eid, db)
+        out = {}
+        for key, kind, model in (("findings", "finding", Finding), ("assets", "asset", Asset),
+                                 ("testcases", "testcase", TestCase)):
+            if kind in seen:
+                out[key] = (await db.execute(
+                    select(func.count(model.id)).where(model.engagement_id == eid)
+                )).scalar() or 0
+        return out
 
     elif tool_name == "get_field_examples":
         # Ground the in-editor assistant on how a specific field is written in

@@ -22,6 +22,7 @@ from utils.scoring_policy import assert_model_allowed
 from models.evidence import Evidence
 from schemas.finding import FindingCreate, FindingUpdate, FindingResponse, TagResponse
 from schemas.evidence import EvidenceResponse
+from utils.link_visibility import hide_unviewable_links
 from auth.dependencies import get_current_user
 from auth.rbac import can_modify_resource, check_engagement_permission, is_engagement_member, require_engagement_perm, require_owned_perm, role_bypasses, scope_filter, sees_every_engagement, writes_every_engagement
 from models.permission import Permission
@@ -72,6 +73,7 @@ _SEVERITY_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}
 
 
 @router.get("", response_model=List[FindingResponse])
+@hide_unviewable_links(FindingResponse)
 async def get_findings(
     response: Response,
     db: AsyncSession = Depends(get_db),
@@ -427,6 +429,7 @@ async def _finding_detail(db: AsyncSession, finding_id: str, viewer: Optional[Us
 
 
 @router.get("/{finding_id}", response_model=FindingResponse)
+@hide_unviewable_links(FindingResponse)
 async def get_finding(
     finding_id: str,
     db: AsyncSession = Depends(get_db),
@@ -475,6 +478,7 @@ def _apply_scoring(data: dict, existing: Finding | None = None) -> None:
 
 
 @router.post("", response_model=FindingResponse, status_code=status.HTTP_201_CREATED)
+@hide_unviewable_links(FindingResponse)
 async def create_finding(
     finding_data: FindingCreate,
     db: AsyncSession = Depends(get_db),
@@ -650,6 +654,7 @@ async def _assert_status_change_allowed(
 
 
 @router.put("/{finding_id}", response_model=FindingResponse)
+@hide_unviewable_links(FindingResponse)
 async def update_finding(
     finding_id: str,
     finding_data: FindingUpdate,

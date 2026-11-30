@@ -403,6 +403,30 @@ async def engagement_permissions(user, engagement_id: str, db: AsyncSession) -> 
     return perms
 
 
+# Each engagement record type and the permission that reveals its content.
+# Aliases cover the spellings the routers use for the same type.
+def _type_view_permissions() -> dict:
+    from models.permission import Permission as P
+    return {
+        "finding": P.FINDING_VIEW, "testcase": P.TESTCASE_VIEW, "asset": P.ASSET_VIEW,
+        "note": P.NOTE_VIEW, "evidence": P.EVIDENCE_VIEW,
+        "cleanup": P.CLEANUP_VIEW, "cleanup_artifact": P.CLEANUP_VIEW,
+        "vault": P.VAULT_VIEW, "vault_item": P.VAULT_VIEW,
+        "thread": P.DISCUSSION_VIEW, "comment": P.DISCUSSION_VIEW,
+    }
+
+
+async def viewable_types(user, engagement_id: str, db: AsyncSession) -> set:
+    """The record types whose content the user may see on this engagement
+    (every key of the type map whose *_view they hold, aliases included).
+
+    A response that carries another resource's data (a graph node, a link
+    label, an embedded linked item) includes it only when its type is in
+    here, matching that resource's own GET. Membership alone isn't enough."""
+    held = await engagement_permissions(user, engagement_id, db)
+    return {t for t, p in _type_view_permissions().items() if p.value in held}
+
+
 def _denied(permission, action: str) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,

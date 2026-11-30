@@ -1,0 +1,117 @@
+"""Another record's data reaches the caller only under that record's own view
+permission. A member who can view findings but not vault items or test cases
+sees the finding, but not the linked vault item's name or the test case:
+not in the attack graph, the chain links, the finding's embedded links, the
+AI stats or the intel/infra link lookups. (The activity feed already worked
+this way; see test_discussion_events.)"""
+
+from __future__ import annotations
+
+import uuid
+
+import pytest
+
+from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role, _make_finding
+
+SECRET_VAULT = "ZZvault-name"
+SECRET_TC = "ZZtestcase-title"
+
+
+@pytest.fixture
+async def world(db_session, make_user):
+    from models.associations import VaultItemFinding
+    from models.chain_link import ChainLink
+    from models.testcase import TestCase
+    from models.vault import VaultItem
+    eng = await _make_engagement(db_session)
+    finding = await _make_finding(db_session, eng, title="Visible finding")
+    vault = VaultItem(id=str(uuid.uuid4()), engagement_id=eng.id, name=SECRET_VAULT, item_type="CREDENTIAL")
+    tc = TestCase(id=str(uuid.uuid4()), engagement_id=eng.id, title=SECRET_TC, category="Recon", description="d")
+    db_session.add_all([vault, tc])
+    await db_session.flush()
+    db_session.add_all([
+        VaultItemFinding(vault_item_id=vault.id, finding_id=finding.id),
+        ChainLink(id=str(uuid.uuid4()), engagement_id=eng.id, source_type="vault_item", source_id=vault.id,
+                  target_type="finding", target_id=finding.id, relation="led_to"),
+        ChainLink(id=str(uuid.uuid4()), engagement_id=eng.id, source_type="testcase", source_id=tc.id,
+                  target_type="finding", target_id=finding.id, relation="led_to"),
+    ])
+    member, full = await make_user(), await make_user()
+    await _assign(db_session, member, eng, await _make_engagement_role(
+        db_session, ["engagement_view", "engagement_edit", "finding_view"]))
+    await _assign(db_session, full, eng, await _make_engagement_role(
+        db_session, ["engagement_view", "engagement_edit", "finding_view", "vault_view", "testcase_view"]))
+    await db_session.commit()
+    return eng, finding, vault, tc, member, full
+
+
+async def test_attack_graph_drops_hidden_nodes(client, authenticate_as, world):
+    eng, finding, vault, tc, member, full = world
+    authenticate_as(member)
+    body = (await client.get(f"/engagements/{eng.id}/attack-graph")).json()
+    types = {n["type"] for n in body["nodes"]}
+    assert "finding" in types and not types & {"vault", "testcase"}
+    ids = {n["id"] for n in body["nodes"]}
+    assert all(e["source"] in ids and e["target"] in ids for e in body["edges"])
+    authenticate_as(full)
+    assert {"vault", "testcase"} <= {n["type"] for n in (await client.get(
+        f"/engagements/{eng.id}/attack-graph")).json()["nodes"]}
+
+
+async def test_chain_links_follow_each_endpoint(client, authenticate_as, world):
+    eng, finding, vault, tc, member, full = world
+    authenticate_as(member)
+    r = await client.get(f"/engagements/{eng.id}/chain-links")
+    assert r.status_code == 200 and r.json() == [], "both edges touch a hidden type"
+    r = await client.get(f"/engagements/{eng.id}/chain-links/for/finding/{finding.id}")
+    assert SECRET_VAULT not in r.text and SECRET_TC not in r.text and vault.id not in r.text
+    assert (await client.get(f"/engagements/{eng.id}/chain-links/for/vault_item/{vault.id}")).status_code == 404
+    r = await client.post(f"/engagements/{eng.id}/chain-links", json={
+        "source_type": "finding", "source_id": finding.id, "target_type": "vault_item", "target_id": vault.id})
+    assert r.status_code == 404, "the response would echo the vault item's name"
+
+    authenticate_as(full)
+    assert len((await client.get(f"/engagements/{eng.id}/chain-links")).json()) == 2
+
+
+async def test_embedded_links_follow_their_view_permission(client, authenticate_as, world):
+    eng, finding, vault, tc, member, full = world
+    authenticate_as(member)
+    r = await client.get(f"/findings/{finding.id}")
+    assert r.status_code == 200 and r.json()["vault_items"] == [] and SECRET_VAULT not in r.text
+    r = await client.get("/findings", params={"engagement_id": eng.id})
+    assert SECRET_VAULT not in r.text
+    authenticate_as(full)
+    assert [v["name"] for v in (await client.get(f"/findings/{finding.id}")).json()["vault_items"]] == [SECRET_VAULT]
+
+
+async def test_ai_engagement_stats_count_only_viewable_types(db_session, world):
+    from routers.ai import _execute_mcp_tool
+    eng, finding, vault, tc, member, full = world
+    stats = await _execute_mcp_tool("get_engagement_stats", {"engagement_id": eng.id}, member, db_session)
+    assert set(stats) == {"findings"}
+    stats = await _execute_mcp_tool("get_engagement_stats", {"engagement_id": eng.id}, full, db_session)
+    assert set(stats) == {"findings", "testcases"}
+
+
+async def test_by_entity_needs_the_record(client, db_session, make_user, authenticate_as, world):
+    from models.associations import IntelItemFinding
+    from models.intel_item import IntelItem
+    from tests.test_security_center import _grant
+    eng, finding, vault, tc, member, full = world
+    intel = IntelItem(id=str(uuid.uuid4()), title="Shared intel")
+    db_session.add(intel)
+    await db_session.flush()
+    db_session.add(IntelItemFinding(intel_item_id=intel.id, finding_id=finding.id))
+    outsider = await make_user()
+    await _grant(db_session, outsider, "intel_view", "infra_view")
+    await _grant(db_session, member, "intel_view")
+    await db_session.commit()
+    params = {"entity_type": "finding", "entity_id": finding.id}
+
+    authenticate_as(outsider)
+    for kind in ("intel", "infra"):
+        r = await client.get(f"/{kind}/by-entity", params=params)
+        assert r.status_code == 200 and r.json() == [], kind
+    authenticate_as(member)
+    assert [i["id"] for i in (await client.get("/intel/by-entity", params=params)).json()] == [intel.id]

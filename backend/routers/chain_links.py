@@ -18,7 +18,7 @@ from schemas.chain_link import (
     ChainLinkOut, ChainNeighbor, ChainLinksForEntity,
 )
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, has_engagement_perm, writes_every_engagement
+from auth.rbac import check_engagement_permission, has_engagement_perm, viewable_types, writes_every_engagement
 from utils.collaboration import create_activity_log, manager
 
 router = APIRouter(prefix="/engagements", tags=["chain-links"])
@@ -47,12 +47,13 @@ def _tc_status(is_executed, is_successful) -> str:
     return "Pass" if is_successful is True else "Fail" if is_successful is False else "Executed"
 
 
-async def _load_node_maps(engagement_id: str, db: AsyncSession):
+async def _load_node_maps(engagement_id: str, db: AsyncSession, seen: set):
     """Build {id: ChainNodeRef} lookups for every chain-eligible entity in the
-    engagement, so edges can be resolved to labels in one pass."""
-    maps: dict[str, dict[str, ChainNodeRef]] = {"testcase": {}, "finding": {}, "vault_item": {}}
+    engagement whose type is in ``seen`` (viewable_types), so edges can be
+    resolved to labels in one pass. Hidden types get no map at all."""
+    maps: dict[str, dict[str, ChainNodeRef]] = {t: {} for t in ("testcase", "finding", "vault_item") if t in seen}
 
-    tcs = (await db.execute(
+    tcs = [] if "testcase" not in maps else (await db.execute(
         select(TestCase.id, TestCase.title, TestCase.category, TestCase.is_executed, TestCase.is_successful)
         .where(TestCase.engagement_id == engagement_id)
     )).all()
@@ -60,7 +61,7 @@ async def _load_node_maps(engagement_id: str, db: AsyncSession):
         maps["testcase"][r.id] = ChainNodeRef(type="testcase", id=r.id, label=r.title, sub=r.category,
                                               status=_tc_status(r.is_executed, r.is_successful))
 
-    fs = (await db.execute(
+    fs = [] if "finding" not in maps else (await db.execute(
         select(Finding.id, Finding.title, Finding.category, Finding.severity, Finding.status)
         .where(Finding.engagement_id == engagement_id)
     )).all()
@@ -71,7 +72,7 @@ async def _load_node_maps(engagement_id: str, db: AsyncSession):
             status=r.status.value if r.status else None,
         )
 
-    vs = (await db.execute(
+    vs = [] if "vault_item" not in maps else (await db.execute(
         select(VaultItem.id, VaultItem.name, VaultItem.item_type)
         .where(VaultItem.engagement_id == engagement_id)
     )).all()
@@ -79,6 +80,14 @@ async def _load_node_maps(engagement_id: str, db: AsyncSession):
         maps["vault_item"][r.id] = ChainNodeRef(type="vault_item", id=r.id, label=r.name, sub=r.item_type)
 
     return maps
+
+
+async def _require_types_visible(user: User, engagement_id: str, types, db: AsyncSession) -> None:
+    """404 unless the caller may view every endpoint type: a chain edge
+    carries both endpoints' titles, as their own GETs would."""
+    seen = await viewable_types(user, engagement_id, db)
+    if any(t not in seen for t in types):
+        raise HTTPException(status_code=404, detail="Chain link not found")
 
 
 def _resolve(maps, type_: str, id_: str) -> ChainNodeRef:
@@ -173,10 +182,13 @@ async def list_chain_links(
     await _require_view(current_user, engagement_id, db)
     await _verify_engagement(engagement_id, db)
 
-    maps = await _load_node_maps(engagement_id, db)
+    seen = await viewable_types(current_user, engagement_id, db)
+    maps = await _load_node_maps(engagement_id, db, seen)
     rows = (await db.execute(
         select(ChainLink).where(ChainLink.engagement_id == engagement_id)
     )).scalars().all()
+    # An edge with an endpoint the caller can't view is left out entirely.
+    rows = [r for r in rows if r.source_type in seen and r.target_type in seen]
     return [
         ChainLinkOut(
             id=row.id, relation=row.relation, note=row.note,
@@ -202,7 +214,9 @@ async def chain_links_for_entity(
     if entity_type not in CHAIN_NODE_TYPES:
         raise HTTPException(status_code=400, detail="Unsupported entity_type")
 
-    maps = await _load_node_maps(engagement_id, db)
+    seen = await viewable_types(current_user, engagement_id, db)
+    maps = await _load_node_maps(engagement_id, db, seen)
+    # (A type the caller can't view has no map, so it 404s here too.)
     # The focused entity must belong to this engagement. Without this, a
     # foreign entity_id would fall through to _flat_linked_refs (which is
     # keyed only on the id, not the engagement) and leak the ids of another
@@ -222,6 +236,7 @@ async def chain_links_for_entity(
 
     upstream: list[ChainNeighbor] = []
     downstream: list[ChainNeighbor] = []
+    rows = [r for r in rows if r.source_type in seen and r.target_type in seen]
     for row in rows:
         is_source = row.source_type == entity_type and row.source_id == entity_id
         if is_source:
@@ -242,11 +257,11 @@ async def chain_links_for_entity(
     # are offered as one-click promotions rather than auto-created edges.
     chained_keys = {(n.node.type, n.node.id) for n in (upstream + downstream)}
     candidates: list[ChainNodeRef] = []
-    seen: set[tuple[str, str]] = set()
+    offered: set[tuple[str, str]] = set()
     for (t, i) in await _flat_linked_refs(entity_type, entity_id, db):
-        if (t, i) in chained_keys or (t, i) in seen:
+        if t not in seen or (t, i) in chained_keys or (t, i) in offered:
             continue
-        seen.add((t, i))
+        offered.add((t, i))
         candidates.append(_resolve(maps, t, i))
 
     return ChainLinksForEntity(upstream=upstream, downstream=downstream, candidates=candidates)
@@ -320,6 +335,7 @@ async def create_chain_link(
             detail="Testcase-to-testcase links are the testcase tree, not a chain. Use the parent relationship.",
         )
 
+    await _require_types_visible(current_user, engagement_id, (body.source_type, body.target_type), db)
     # Both endpoints must exist and belong to this engagement.
     src = await _fetch_scoped(body.source_type, body.source_id, engagement_id, db, "source")
     tgt = await _fetch_scoped(body.target_type, body.target_id, engagement_id, db, "target")
@@ -427,6 +443,7 @@ async def update_chain_link_note(
     )).scalar_one_or_none()
     if link is None:
         raise HTTPException(status_code=404, detail="Chain link not found")
+    await _require_types_visible(current_user, engagement_id, (link.source_type, link.target_type), db)
 
     link.note = body.note
     link.updated_by = current_user.id
@@ -457,6 +474,7 @@ async def delete_chain_link(
     )).scalar_one_or_none()
     if link is None:
         raise HTTPException(status_code=404, detail="Chain link not found")
+    await _require_types_visible(current_user, engagement_id, (link.source_type, link.target_type), db)
 
     source = await _resolve_one(link.source_type, link.source_id, db)
     target = await _resolve_one(link.target_type, link.target_id, db)

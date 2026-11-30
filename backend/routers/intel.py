@@ -354,6 +354,11 @@ async def get_intel_by_entity(
 ):
     """Get all intel items linked to a specific finding, testcase, or note."""
     await require_global_permission(Permission.INTEL_VIEW, current_user, db)
+    # Which items link to a record is that record's data: empty unless the
+    # caller can view it.
+    from utils.link_visibility import can_view_record
+    if not await can_view_record(current_user, db, entity_type, entity_id):
+        return []
     if entity_type == "finding":
         query = (
             select(IntelItem)

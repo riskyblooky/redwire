@@ -15,7 +15,7 @@ from schemas.engagement import (
     EngagementPhaseResponse, EngagementPhaseUpdate,
 )
 from auth.dependencies import get_current_user
-from auth.rbac import can_modify_resource, check_engagement_permission, has_engagement_perm, require_engagement_perm, sees_every_engagement, writes_every_engagement
+from auth.rbac import can_modify_resource, check_engagement_permission, has_engagement_perm, require_engagement_perm, sees_every_engagement, viewable_types, writes_every_engagement
 
 from sqlalchemy.orm import selectinload
 from models.associations import EngagementAssignment
@@ -540,13 +540,16 @@ async def get_engagement_note_links(
             out.setdefault(resource_id, []).append({"id": note_id, "title": title})
         return out
 
-    return {
-        "finding": await _links(NoteFinding.finding_id, NoteFinding),
-        "testcase": await _links(NoteTestCase.testcase_id, NoteTestCase),
-        "asset": await _links(NoteAsset.asset_id, NoteAsset),
-        "vault": await _links(NoteVaultItem.vault_item_id, NoteVaultItem),
-        "cleanup": await _links(NoteCleanupArtifact.cleanup_artifact_id, NoteCleanupArtifact),
+    # Keyed by the linked record's id, so each map also needs that type's view.
+    seen = await viewable_types(current_user, engagement_id, db)
+    sources = {
+        "finding": (NoteFinding.finding_id, NoteFinding),
+        "testcase": (NoteTestCase.testcase_id, NoteTestCase),
+        "asset": (NoteAsset.asset_id, NoteAsset),
+        "vault": (NoteVaultItem.vault_item_id, NoteVaultItem),
+        "cleanup": (NoteCleanupArtifact.cleanup_artifact_id, NoteCleanupArtifact),
     }
+    return {k: (await _links(*src) if k in seen else {}) for k, src in sources.items()}
 
 
 @router.get("/{engagement_id}/asset-links")
@@ -609,7 +612,18 @@ async def get_engagement_intel_infra_links(
 
     await require_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_VIEW, db, action="view this engagement")
 
+    # Intel / infra items are global records (intel_view / infra_view), keyed
+    # here by finding / test case id (finding_view / testcase_view).
+    seen = await viewable_types(current_user, engagement_id, db)
+    if await has_global_permission(current_user, Permission.INTEL_VIEW, db):
+        seen.add("intel")
+    if await has_global_permission(current_user, Permission.INFRA_VIEW, db):
+        seen.add("infra")
+
     async def _map(resource_fk_col, item_link_col, item_model, label_col, label_key, resource_model) -> dict:
+        kind = "intel" if item_model is IntelItem else "infra"
+        if kind not in seen or ("finding" if resource_model is Finding else "testcase") not in seen:
+            return {}
         rows = await db.execute(
             select(resource_fk_col, item_model.id, label_col)
             .join(item_model, item_model.id == item_link_col)

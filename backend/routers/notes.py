@@ -16,6 +16,7 @@ from models.asset import Asset
 from models.vault import VaultItem
 from models.cleanup_artifact import CleanupArtifact
 from models.associations import NoteAsset, NoteTestCase, NoteFinding, NoteVaultItem, NoteCleanupArtifact
+from utils.link_visibility import hide_unviewable_links
 from auth.dependencies import get_current_user
 from auth.rbac import check_engagement_permission, require_engagement_perm, writes_every_engagement
 from models.permission import Permission
@@ -114,6 +115,7 @@ def _build_note_response(note, creator_username=None, creator_profile_photo=None
 # ─── Endpoints ─────────────────────────────────────────────────────────
 
 @router.get("/engagements/{engagement_id}/notes", response_model=List[NoteResponse])
+@hide_unviewable_links(NoteResponse)
 async def get_notes(
     engagement_id: str,
     response: Response,
@@ -160,6 +162,7 @@ async def get_notes(
 
 
 @router.get("/notes/{note_id}", response_model=NoteResponse)
+@hide_unviewable_links(NoteResponse)
 async def get_note(
     note_id: str,
     db: AsyncSession = Depends(get_db),
@@ -189,6 +192,7 @@ async def get_note(
 
 
 @router.post("/engagements/{engagement_id}/notes", response_model=NoteResponse, status_code=status.HTTP_201_CREATED)
+@hide_unviewable_links(NoteResponse)
 async def create_note(
     engagement_id: str,
     note_data: NoteCreate,
@@ -242,7 +246,6 @@ async def create_note(
         await manager.broadcast_to_resource("engagement", engagement_id, {
             "type": "note_created",
             "note_id": db_note.id,
-            "title": db_note.title,
             "user_id": current_user.id,
         })
     except Exception:
@@ -275,6 +278,7 @@ async def create_note(
 
 
 @router.patch("/notes/{note_id}", response_model=NoteResponse)
+@hide_unviewable_links(NoteResponse)
 async def update_note(
     note_id: str,
     note_data: NoteUpdate,
@@ -374,7 +378,6 @@ async def update_note(
         await manager.broadcast_to_resource("engagement", note.engagement_id, {
             "type": "note_updated",
             "note_id": note.id,
-            "title": note.title,
             "user_id": current_user.id,
         })
     except Exception:

@@ -54,8 +54,10 @@ async def test_note_link_map_needs_note_view(client, db_session, make_user, auth
     db_session.add(NoteFinding(note_id=note.id, finding_id=finding.id))
     await db_session.flush()
 
-    reader, blind = await make_user(), await make_user()
-    await _assign(db_session, reader, eng, await _make_engagement_role(db_session, ["engagement_view", "note_view"]))
+    reader, blind, notes_only = await make_user(), await make_user(), await make_user()
+    await _assign(db_session, reader, eng, await _make_engagement_role(
+        db_session, ["engagement_view", "note_view", "finding_view"]))
+    await _assign(db_session, notes_only, eng, await _make_engagement_role(db_session, ["engagement_view", "note_view"]))
     await _assign(db_session, blind, eng, await _make_engagement_role(db_session, ["engagement_view", "finding_view"]))
 
     authenticate_as(reader)
@@ -68,3 +70,7 @@ async def test_note_link_map_needs_note_view(client, db_session, make_user, auth
     assert r.status_code == 200
     assert "ZZsecret" not in r.text
     assert all(v == {} for v in r.json().values())
+
+    # The map is keyed by finding id, so it also needs finding_view.
+    authenticate_as(notes_only)
+    assert (await client.get(f"/engagements/{eng.id}/note-links")).json()["finding"] == {}

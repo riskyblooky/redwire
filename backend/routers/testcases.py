@@ -11,6 +11,7 @@ from database import get_db
 from models.user import User
 from models.testcase import TestCase
 from schemas.testcase import TestCaseCreate, TestCaseUpdate, TestCaseResponse
+from utils.link_visibility import hide_unviewable_links
 from auth.dependencies import get_current_user
 from auth.rbac import check_engagement_permission, has_engagement_perm, is_engagement_member, require_engagement_perm, require_owned_perm, scope_filter, writes_every_engagement
 from models.permission import Permission
@@ -58,6 +59,7 @@ def _testcase_list_filters(current_user: User, engagement_id, category, tag, exe
 
 
 @router.get("", response_model=List[TestCaseResponse])
+@hide_unviewable_links(TestCaseResponse)
 async def get_testcases(
     response: Response,
     engagement_id: Optional[str] = Query(None),
@@ -193,6 +195,7 @@ async def get_testcase_facets(
 
 
 @router.get("/{testcase_id}", response_model=TestCaseResponse)
+@hide_unviewable_links(TestCaseResponse)
 async def get_testcase(
     testcase_id: str,
     db: AsyncSession = Depends(get_db),
@@ -263,6 +266,7 @@ async def get_testcase(
     return TestCaseResponse(**testcase_dict)
 
 @router.post("", response_model=TestCaseResponse, status_code=status.HTTP_201_CREATED)
+@hide_unviewable_links(TestCaseResponse)
 async def create_testcase(
     testcase_data: TestCaseCreate,
     db: AsyncSession = Depends(get_db),
@@ -336,6 +340,7 @@ async def create_testcase(
     return db_testcase
 
 @router.put("/{testcase_id}", response_model=TestCaseResponse)
+@hide_unviewable_links(TestCaseResponse)
 async def update_testcase(
     testcase_id: str,
     testcase_update: TestCaseUpdate,

@@ -21,11 +21,37 @@ from models.infra_item import InfraItem
 from models.vault import VaultItem
 from models.chain_link import ChainLink
 from auth.dependencies import get_current_user
-from auth.rbac import require_engagement_perm
+from auth.permissions import has_global_permission
+from auth.rbac import require_engagement_perm, viewable_types
 from models.permission import Permission
 from utils.collaboration import manager
 
 router = APIRouter(prefix="/engagements", tags=["attack-graph"])
+
+
+async def _node_types_seen(user: User, engagement_id: str, db: AsyncSession) -> set:
+    """The graph node types this user may see: each record type with its
+    *_view, infra with the global infra_view; attacker nodes are the graph's
+    own and need only engagement_view."""
+    seen = await viewable_types(user, engagement_id, db)
+    if await has_global_permission(user, Permission.INFRA_VIEW, db):
+        seen.add("infra")
+    seen.add("attacker")
+    return seen
+
+
+def _merge_hidden_positions(stored: str | None, positions: dict, seen: set) -> dict:
+    """New positions, plus the stored ones of nodes the saver can't see
+    (node ids are "<type>-<uuid>"), so a restricted editor saving the layout
+    doesn't throw away where everyone else's hidden nodes were."""
+    try:
+        old = json.loads(stored) if stored else {}
+    except (TypeError, ValueError):
+        old = {}
+    if not isinstance(old, dict):
+        return positions
+    kept = {k: v for k, v in old.items() if k.split("-", 1)[0] not in seen and k not in positions}
+    return {**positions, **kept}
 
 
 @router.get("/{engagement_id}/attack-graph")
@@ -398,6 +424,16 @@ async def get_attack_graph(
             await db.execute(sa_delete(AttackerNodeEdge).where(AttackerNodeEdge.id.in_(stale)))
             await db.commit()
 
+    # ── Only what the caller may view ──
+    # Each node carries its record's title and status; it's shown only with
+    # that type's *_view (infra: the global infra_view), as on its own page.
+    # This runs after the stale-edge cleanup above, which must see every node.
+    # Edges to a hidden node go with it.
+    seen = await _node_types_seen(current_user, engagement_id, db)
+    nodes = [n for n in nodes if n["type"] in seen]
+    shown = {n["id"] for n in nodes}
+    edges = [e for e in edges if e["source"] in shown and e["target"] in shown]
+
     # ── Check for active pinned layout ──
     layout_row = await db.execute(
         select(AttackGraphLayout)
@@ -411,6 +447,8 @@ async def get_attack_graph(
     pinned_at = None
     if saved_layout:
         pinned_positions = json.loads(saved_layout.positions)
+        if isinstance(pinned_positions, dict):
+            pinned_positions = {k: v for k, v in pinned_positions.items() if k in shown}
         pinned_by = saved_layout.pinned_by
         pinned_at = saved_layout.pinned_at.isoformat() if saved_layout.pinned_at else None
 
@@ -565,7 +603,8 @@ async def update_attack_graph_layout(
                 status_code=400,
                 detail=f"positions dict exceeds the {MAX_GRAPH_NODES}-node cap.",
             )
-        layout.positions = json.dumps(positions)
+        seen = await _node_types_seen(current_user, engagement_id, db)
+        layout.positions = json.dumps(_merge_hidden_positions(layout.positions, positions, seen))
         layout.pinned_by = current_user.id
         layout.pinned_at = datetime.utcnow()
 
@@ -713,7 +752,8 @@ async def save_attack_graph_layout(
     )
     existing = result.scalar_one_or_none()
     if existing:
-        existing.positions = json.dumps(positions)
+        seen = await _node_types_seen(current_user, engagement_id, db)
+        existing.positions = json.dumps(_merge_hidden_positions(existing.positions, positions, seen))
         existing.pinned_by = current_user.id
         existing.pinned_at = datetime.utcnow()
         existing.is_active = True

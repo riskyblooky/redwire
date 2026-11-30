@@ -333,6 +333,13 @@ async def websocket_endpoint(
         if engagement_id is not None and not await _engagement_view_allowed(user_row, engagement_id, db):
             await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
             return
+        # A record's own channel (finding, asset, …) carries its live edits
+        # and presence: it also needs that type's *_view, as its GET does.
+        if engagement_id is not None and resource_type not in ("engagement", "report"):
+            from auth.rbac import viewable_types
+            if resource_type not in await viewable_types(user_row, engagement_id, db):
+                await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+                return
 
     # 3. Connect to manager. Identity comes from the authenticated DB row;
     # the client's `identify` frame may only set its edit/view mode (see

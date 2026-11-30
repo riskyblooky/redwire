@@ -208,18 +208,33 @@ async def get_infra_item(
     if not item:
         raise HTTPException(status_code=404, detail="Infra item not found")
 
+    # Infra items are global but what they link to isn't: a linked finding /
+    # test case / note shows only to callers who can view it in its
+    # engagement (as intel item detail does).
+    from auth.rbac import viewable_types
+    seen_by_engagement: dict[str, set] = {}
+
+    async def visible(entities, kind):
+        out = []
+        for e in entities:
+            if e.engagement_id not in seen_by_engagement:
+                seen_by_engagement[e.engagement_id] = await viewable_types(current_user, e.engagement_id, db)
+            if kind in seen_by_engagement[e.engagement_id]:
+                out.append(e)
+        return out
+
     detail = InfraItemDetail.model_validate(item)
     detail.linked_findings = [
         LinkedEntitySummary(id=f.id, title=f.title, type="finding")
-        for f in item.findings
+        for f in await visible(item.findings, "finding")
     ]
     detail.linked_testcases = [
         LinkedEntitySummary(id=tc.id, title=tc.title, type="testcase")
-        for tc in item.testcases
+        for tc in await visible(item.testcases, "testcase")
     ]
     detail.linked_notes = [
         LinkedEntitySummary(id=n.id, title=n.title, type="note")
-        for n in item.notes_rel
+        for n in await visible(item.notes_rel, "note")
     ]
     detail.linked_count = len(detail.linked_findings) + len(detail.linked_testcases) + len(detail.linked_notes)
     return detail
@@ -411,6 +426,13 @@ async def get_infra_by_entity(
 ):
     """Get infra items linked to a specific entity."""
     await require_global_permission(Permission.INFRA_VIEW, current_user, db)
+    if entity_type not in ("finding", "testcase", "note"):
+        raise HTTPException(status_code=400, detail="Invalid entity_type")
+    # Which items link to a record is that record's data: empty unless the
+    # caller can view it.
+    from utils.link_visibility import can_view_record
+    if not await can_view_record(current_user, db, entity_type, entity_id):
+        return []
 
     if entity_type == "finding":
         query = (

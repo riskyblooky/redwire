@@ -11,6 +11,7 @@ from models.user import User
 from models.asset import Asset
 from models.asset_port import AssetPort, PortProtocol, PortState
 from schemas.asset import AssetCreate, AssetUpdate, AssetResponse, AssetPortCreate, AssetPortUpdate, AssetPortResponse, AssetImportResult
+from utils.link_visibility import hide_unviewable_links
 from auth.dependencies import get_current_user
 from auth.rbac import require_engagement_perm, require_owned_perm, scope_filter
 from models.permission import Permission
@@ -670,6 +671,7 @@ async def get_asset_facets(
 
 
 @router.get("")
+@hide_unviewable_links(AssetResponse)
 async def get_assets(
     response: Response,
     engagement_id: Optional[str] = Query(None),
@@ -745,6 +747,7 @@ async def get_assets(
     return {"items": assets_with_counts, "total": total}
 
 @router.get("/{asset_id}", response_model=AssetResponse)
+@hide_unviewable_links(AssetResponse)
 async def get_asset(
     asset_id: str,
     db: AsyncSession = Depends(get_db),
@@ -803,6 +806,7 @@ async def _refuse_duplicate_identifier(db, engagement_id: str, identifier: str, 
 
 
 @router.post("", response_model=AssetResponse, status_code=status.HTTP_201_CREATED)
+@hide_unviewable_links(AssetResponse)
 async def create_asset(
     asset_data: AssetCreate,
     db: AsyncSession = Depends(get_db),
@@ -843,6 +847,7 @@ async def create_asset(
     return db_asset
 
 @router.put("/{asset_id}", response_model=AssetResponse)
+@hide_unviewable_links(AssetResponse)
 async def update_asset(
     asset_id: str,
     asset_update: AssetUpdate,

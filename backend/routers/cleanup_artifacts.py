@@ -12,6 +12,7 @@ from models.finding import Finding
 from models.testcase import TestCase
 from models.asset import Asset
 from schemas.cleanup_artifact import CleanupArtifactCreate, CleanupArtifactUpdate, CleanupArtifactResponse
+from utils.link_visibility import hide_unviewable_links
 from auth.dependencies import get_current_user
 from auth.rbac import check_engagement_permission, require_engagement_perm, sees_every_engagement, writes_every_engagement
 from models.permission import Permission
@@ -82,6 +83,7 @@ async def get_cleanup_facets(
 
 
 @router.get("", response_model=List[CleanupArtifactResponse])
+@hide_unviewable_links(CleanupArtifactResponse)
 async def get_cleanup_artifacts(
     engagement_id: str,
     response: Response,
@@ -146,6 +148,7 @@ async def get_cleanup_artifacts(
 
 
 @router.get("/{artifact_id}", response_model=CleanupArtifactResponse)
+@hide_unviewable_links(CleanupArtifactResponse)
 async def get_cleanup_artifact(
     artifact_id: str,
     db: AsyncSession = Depends(get_db),
@@ -180,6 +183,7 @@ async def get_cleanup_artifact(
 
 
 @router.post("", response_model=CleanupArtifactResponse, status_code=status.HTTP_201_CREATED)
+@hide_unviewable_links(CleanupArtifactResponse)
 async def create_cleanup_artifact(
     data: CleanupArtifactCreate,
     db: AsyncSession = Depends(get_db),
@@ -214,6 +218,7 @@ async def create_cleanup_artifact(
 
 
 @router.patch("/{artifact_id}", response_model=CleanupArtifactResponse)
+@hide_unviewable_links(CleanupArtifactResponse)
 async def update_cleanup_artifact(
     artifact_id: str,
     data: CleanupArtifactUpdate,
