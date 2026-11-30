@@ -8,6 +8,7 @@ section becomes one release entry.
 
 ### Fixed
 - `.env.example` documented plugin signature modes that don't exist (`warn`, `enforce`) and a PEM key. The modes are `off`, `preferred` and `required`, and the key is base64 (as `scripts/sign_plugin.py` prints it). `PLUGIN_VERIFY=enforce` used to switch signature checks **off** as an unknown value; `enforce` and `warn` are now accepted as `required` and `preferred`. If you set `enforce`, plugins without a valid signature will now be refused, as you intended.
+- The in-app admin help's "Rolling back" section still told you to check out an older tag and rebuild, which leaves the backend restarting in a loop. It now describes `deploy_server.sh --rollback` and `backup.sh --restore-db`, like the admin guide on GitHub.
 
 ## [1.9.5] — 2026-11-30
 
