@@ -46,7 +46,10 @@ async def _strip(client, db_session, make_user, authenticate_as, data: bytes, mi
     authenticate_as(admin)
     r = await client.post(f"/evidence/{ev.id}/strip-exif")
     assert r.status_code == 200, r.text
-    return await storage_service.download_file(key)
+    # The stripped image is a new object; the row points at it.
+    await db_session.refresh(ev)
+    assert ev.filename != key
+    return await storage_service.download_file(ev.filename)
 
 
 async def test_jpeg_keeps_dates_orientation_and_quality(client, db_session, make_user, authenticate_as):

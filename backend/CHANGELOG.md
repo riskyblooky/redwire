@@ -12,6 +12,7 @@ section becomes one release entry.
 - Intelligence, infrastructure, skills and focus-fit lists no longer show as empty when you lack the permission to see them: those requests aren't sent, and a refusal is no longer retried three times or turned into an empty list. Finding, test case and note pages stop requesting linked intel, infrastructure and comment threads you can't see.
 - Signing in with SSO now keeps the session refreshed in the background like a password sign-in; it used to wait for a request to fail first. Changing your password or two-factor settings on the profile page does the same with the new session. A sign-in the server rejects also clears the stored token and the previous user's engagement selection.
 - Creating or renaming a configurable type, an engagement type or an infrastructure link no longer reports any failure as "must be unique" / "already exists": only a real duplicate says so. A duplicate group, engagement role, client type or skills import now answers 409 like every other duplicate, not 400.
+- Replacing an evidence file (image edit) or stripping its EXIF data keeps the original file if the save fails; the file used to be overwritten before the save, so a failure left the new bytes with the old details.
 
 ## [1.9.6] — 2026-11-30
 

@@ -1,4 +1,6 @@
 import asyncio
+import os
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, Form, Query, UploadFile, File as FastAPIFile
 from sqlalchemy.ext.asyncio import AsyncSession
 from utils.uploads import content_disposition_attachment, read_upload_capped, safe_content_type, MAX_EVIDENCE_BYTES
@@ -326,6 +328,22 @@ async def delete_evidence(
     
     return {"message": "Evidence deleted successfully"}
 
+async def _swap_evidence_object(db: AsyncSession, evidence: Evidence, body: bytes, content_type: str) -> None:
+    """Point ``evidence`` at a new object holding ``body``. The new object
+    is tied to the transaction and the old one is deleted only after the
+    commit, so a failed save keeps the original file and leaves no orphan.
+    (Overwriting the key in place changed the file even when the save
+    failed.)"""
+    old_key = evidence.filename
+    new_key = f"{uuid.uuid4()}{os.path.splitext(old_key or '')[1]}"
+    await storage_tx.upload(db, body, new_key, content_type)
+    storage_tx.delete_after_commit(db, old_key)
+    if evidence.file_path and evidence.file_path != old_key:
+        storage_tx.delete_after_commit(db, evidence.file_path)
+    evidence.filename = new_key
+    evidence.file_path = new_key
+
+
 @router.put("/{evidence_id}/replace-file", response_model=EvidenceResponse)
 async def replace_evidence_file(
     evidence_id: str,
@@ -358,7 +376,7 @@ async def replace_evidence_file(
     )
     content_type = safe_content_type(evidence.filename)
 
-    await storage_service.upload_file(file_content, evidence.filename, content_type)
+    await _swap_evidence_object(db, evidence, file_content, content_type)
 
     # Update metadata in DB
     evidence.file_size = len(file_content)
@@ -690,7 +708,7 @@ async def strip_evidence_exif(
 
     # Re-upload the clean image
     content_type = evidence.mime_type or "application/octet-stream"
-    await storage_service.upload_file(clean_bytes, evidence.filename, content_type)
+    await _swap_evidence_object(db, evidence, clean_bytes, content_type)
 
     # Update file size in DB
     evidence.file_size = len(clean_bytes)
