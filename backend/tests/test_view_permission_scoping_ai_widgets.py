@@ -62,3 +62,27 @@ async def test_dashboard_widget_counts_follow_view_permissions(client, db_sessio
     assert await total(view_all) == 1
     assert await total(with_findings) == 1
     assert await total(no_findings) == 0
+
+
+async def test_activity_widget_counts_follow_row_type(client, db_session, make_user, authenticate_as):
+    from models.dashboard_widget import DashboardWidget
+    from models.discussion import ActivityLog
+    eng, no_findings, with_findings, view_all = await _world(db_session, make_user)
+    for rtype in ("vault", "finding", "spray", "engagement"):
+        db_session.add(ActivityLog(engagement_id=eng.id, action=f"created_{rtype}", resource_type=rtype,
+                                   resource_id=str(uuid.uuid4()), resource_name=rtype))
+    widget = DashboardWidget(id=str(uuid.uuid4()), name="Activity by type", widget_type="bar",
+                             data_source="custom_query", config={"query": {
+                                 "table": "activity_logs", "group_by": "resource_type",
+                                 "aggregation": "count", "value_column": "id"}})
+    db_session.add(widget)
+    await db_session.commit()
+
+    async def types(user):
+        authenticate_as(user)
+        r = await client.get(f"/dashboard/widgets/{widget.id}/data")
+        assert r.status_code == 200, r.text
+        return sorted(d["label"] for d in r.json()["data"])
+
+    assert await types(no_findings) == ["engagement"]
+    assert await types(with_findings) == ["engagement", "finding"]

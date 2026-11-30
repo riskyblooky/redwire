@@ -1050,7 +1050,7 @@ _TABLE_VIEW_PERM = {
     "assets": Permission.ASSET_VIEW, "testcases": Permission.TESTCASE_VIEW,
     "cleanup_artifacts": Permission.CLEANUP_VIEW, "notes": Permission.NOTE_VIEW,
     "evidence": Permission.EVIDENCE_VIEW, "vault_items": Permission.VAULT_VIEW,
-    "activity_logs": Permission.ENGAGEMENT_VIEW,
+    # activity_logs: per row type, see _activity_visibility.
     "threads": Permission.DISCUSSION_VIEW, "comments": Permission.DISCUSSION_VIEW,
     "spray_campaigns": Permission.VAULT_VIEW, "spray_results": Permission.VAULT_VIEW,
 }
@@ -1062,10 +1062,36 @@ def _apply_permission_scope(query, req: QueryPreviewRequest, current_user: User)
     view-all tier), as the REST lists do. Assignment alone used to decide
     it, so a view-all user's widgets came back empty and a member without
     e.g. finding_view still counted findings."""
+    if req.table == "activity_logs":
+        return query.where(_activity_visibility(current_user))
     perm = _TABLE_VIEW_PERM.get(req.table)
     if perm is None:
         return query
     return _scope_to_engagements(query, req, engagements_with_permission(current_user.id, perm.value))
+
+
+def _activity_visibility(current_user: User):
+    """Activity rows about a record type need that type's view permission on
+    the row's engagement (spray → vault_view, a finding → finding_view, …);
+    other rows need engagement_view. The activity feed applies the same rule;
+    without it a widget counted vault or finding actions for members who
+    can't see either."""
+    from sqlalchemy import and_, or_
+    from auth.rbac import type_view_permissions
+    by_perm: dict[str, list[str]] = {}
+    for rtype, perm in type_view_permissions().items():
+        by_perm.setdefault(perm.value, []).append(rtype)
+    typed = [t for types in by_perm.values() for t in types]
+    clauses = [
+        and_(ActivityLog.resource_type.in_(types),
+             ActivityLog.engagement_id.in_(engagements_with_permission(current_user.id, perm)))
+        for perm, types in by_perm.items()
+    ]
+    clauses.append(and_(
+        or_(ActivityLog.resource_type.is_(None), ActivityLog.resource_type.notin_(typed)),
+        ActivityLog.engagement_id.in_(engagements_with_permission(current_user.id, Permission.ENGAGEMENT_VIEW.value)),
+    ))
+    return or_(*clauses)
 
 
 def _apply_assignment_scope(query, req: QueryPreviewRequest, current_user: User):
