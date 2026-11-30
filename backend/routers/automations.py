@@ -231,9 +231,12 @@ async def get_trigger_types(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """List all available trigger types with their filterable fields."""
-    if not await has_global_permission(current_user, Permission.AUTOMATION_VIEW, db):
-        raise HTTPException(403, "You don't have permission to view automations")
+    """List all available trigger types with their filterable fields.
+
+    Any signed-in user: personal rules are open to everyone and their editor
+    picks from this list, which is the static trigger catalogue (no rule or
+    engagement data). It needed automation_view, so without that the
+    personal-rule editor offered no triggers at all."""
     return {
         "trigger_types": [
             {"value": key, **val}

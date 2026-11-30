@@ -63,3 +63,6 @@ async def test_personal_automations_need_no_permission(client, db_session, make_
     authenticate_as(await make_user())
     assert (await client.get("/automations", params={"scope": "personal"})).status_code == 200
     assert (await client.get("/automations")).status_code == 403
+    # The personal-rule editor picks its trigger from this catalogue.
+    r = await client.get("/automations/trigger-types")
+    assert r.status_code == 200 and r.json()["trigger_types"]
