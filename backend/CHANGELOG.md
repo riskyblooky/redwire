@@ -26,6 +26,7 @@ section becomes one release entry.
 - Deleting an intel item, or a feed and its items, also deletes their attachments' files from storage; they used to stay behind.
 - Editing or resolving a discussion thread now needs discussion_edit, and adding evidence to a finding or test case needs evidence_create, for the record's creator too. A creator later moved to a view-only role could still do both. No built-in role loses access: every role that can create these records holds both permissions.
 - `%` and `_` typed into global search, the engagements list search, the AI search tool, the Security Center path and flag filters and dashboard widget "contains" filters match themselves; they used to act as wildcards, so a search for `%` matched everything.
+- An oversized image pasted into a markdown field is refused as soon as it passes 10 MB, instead of after the whole upload has been read into memory.
 
 ## [1.9.5] — 2026-11-30
 

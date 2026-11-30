@@ -94,3 +94,23 @@ async def test_can_view_engagement_three_tiers(db_session, make_user, monkeypatc
     admin.is_active = False
     await db_session.flush()
     assert await can_view_engagement(admin.id, eng.id, db_session) is False
+
+
+async def test_image_upload_reads_capped(client, make_user, authenticate_as, mem_storage, monkeypatch):
+    """An oversized image is refused without reading it whole into memory."""
+    from starlette.datastructures import UploadFile
+    import routers.markdown_images as mi
+    sizes = []
+    real_read = UploadFile.read
+
+    async def spy(self, size=-1):
+        sizes.append(size)
+        return await real_read(self, size)
+    monkeypatch.setattr(UploadFile, "read", spy)
+    monkeypatch.setattr(mi, "_MAX_SIZE_BYTES", 1024)
+    authenticate_as(await make_user(role="operator", username=f"cap_{uuid.uuid4().hex[:6]}"))
+    up = await client.post("/markdown-images", data={"scope": "library"},
+                           files={"file": ("big.png", PNG + b"\0" * 200_000, "image/png")})
+    assert up.status_code == 413
+    assert sizes and all(s is not None and s > 0 for s in sizes), sizes
+    assert not any(k.startswith("markdown/library/") and "big" in k for k in mem_storage)
