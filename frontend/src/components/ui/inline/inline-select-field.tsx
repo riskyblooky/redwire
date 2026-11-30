@@ -1,5 +1,6 @@
 'use client';
 
+import { apiErrorMessage } from '@/lib/api';
 import { useState, useEffect, ReactNode } from 'react';
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -62,7 +63,7 @@ export function InlineSelectField({
             await onSave(next);
         } catch (e: any) {
             setOverride(null);
-            toast.error(e?.response?.data?.detail || e?.message || 'Failed to save');
+            toast.error(apiErrorMessage(e, 'Failed to save'));
         }
     };
 

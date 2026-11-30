@@ -1,5 +1,6 @@
 'use client';
 
+import { apiErrorMessage } from '@/lib/api';
 import { useState } from 'react';
 import { TagList, TagListTag } from '@/components/ui/tag-list';
 import {
@@ -55,7 +56,7 @@ export function InlineTagsField({
             await onSave(next);
             toast.success('Tags updated');
         } catch (e: any) {
-            toast.error(e?.response?.data?.detail || e?.message || 'Failed to update tags');
+            toast.error(apiErrorMessage(e, 'Failed to update tags'));
         }
     };
 

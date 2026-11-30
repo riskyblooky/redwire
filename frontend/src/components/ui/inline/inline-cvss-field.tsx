@@ -1,5 +1,6 @@
 'use client';
 
+import { apiErrorMessage } from '@/lib/api';
 import { useEffect, useState, ReactNode } from 'react';
 import { ScoringApplyResult, ScoringCalculatorModal } from '@/components/findings/scoring-calculator-modal';
 import { useEffectiveScoringPolicy } from '@/lib/hooks/use-scoring';
@@ -73,7 +74,7 @@ export function InlineCvssField({ vector, scoreModel, scoreInputs, engagementId,
                             await onSave(result);
                             toast.success('Score updated');
                         } catch (e: any) {
-                            toast.error(e?.response?.data?.detail || e?.message || 'Failed to update score');
+                            toast.error(apiErrorMessage(e, 'Failed to update score'));
                         }
                     }}
                 />

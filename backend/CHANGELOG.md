@@ -20,6 +20,7 @@ section becomes one release entry.
 - Controls the server would refuse are hidden outside engagements too: New/Edit/Delete/drag on Clients (manage_clients); New Event offers only Out of Office without calendar_create, and Delete shows only where it would work; org automation rules' create, edit, toggle, run and delete (automation_create / _edit / _delete); attachments and unlinking in an intel item (intel_edit, and deleting an attachment now asks first); Import and New Engagement (create_engagement); and a global test case row's Add Sub-Test Case, Edit and Delete.
 - Opening a finding's, asset's or test case's edit page without permission to change it now says so instead of showing a form whose Save fails, and `/engagements/new` needs create_engagement. The new finding / asset / test case forms and the scan import say when you lack the create permission on the engagement you picked.
 - Personal automation rules work for users without automation_view: the editor's trigger list needed that permission, so it was empty.
+- Error messages from inline edits (titles, descriptions, tags, scores, selects) and review comments show the server's reason; a validation error used to appear as "[object Object]". When the server gives no reason, the toast says what failed ("Failed to delete rule") instead of "Request failed with status code 500".
 
 ## [1.9.5] — 2026-11-30
 

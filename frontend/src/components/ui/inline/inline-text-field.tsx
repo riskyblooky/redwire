@@ -1,5 +1,6 @@
 'use client';
 
+import { apiErrorMessage } from '@/lib/api';
 import { useState, useRef, useEffect, KeyboardEvent } from 'react';
 import { Pencil } from 'lucide-react';
 import { toast } from 'sonner';
@@ -59,7 +60,7 @@ export function InlineTextField({
             await onSave(next);
             setEditing(false);
         } catch (e: any) {
-            toast.error(e?.response?.data?.detail || e?.message || 'Failed to save');
+            toast.error(apiErrorMessage(e, 'Failed to save'));
             committedRef.current = false;      // let them retry
             setEditing(true);
         } finally {

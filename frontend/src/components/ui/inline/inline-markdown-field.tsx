@@ -1,5 +1,6 @@
 'use client';
 
+import { apiErrorMessage } from '@/lib/api';
 import { useEffect, useRef, useState, KeyboardEvent } from 'react';
 import { MarkdownEditor, MarkdownPreview } from '@/components/ui/markdown-editor';
 import { Button } from '@/components/ui/button';
@@ -122,7 +123,7 @@ function PlainInlineMarkdownField({
             try {
                 await onSave(draft);
             } catch (e: any) {
-                toast.error(e?.response?.data?.detail || e?.message || 'Failed to save');
+                toast.error(apiErrorMessage(e, 'Failed to save'));
                 return;
             } finally {
                 setSaving(false);
@@ -145,7 +146,7 @@ function PlainInlineMarkdownField({
             setEditing(false);
             toast.success('Saved');
         } catch (e: any) {
-            toast.error(e?.response?.data?.detail || e?.message || 'Failed to save');
+            toast.error(apiErrorMessage(e, 'Failed to save'));
             // Stay in edit mode so the draft survives.
         } finally {
             setSaving(false);

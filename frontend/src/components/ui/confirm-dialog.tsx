@@ -12,7 +12,6 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { AlertTriangle, Trash2, ShieldAlert } from 'lucide-react';
-import { apiErrorMessage } from '@/lib/api';
 
 interface ConfirmDialogState {
     open: boolean;
@@ -144,27 +143,5 @@ export function useConfirmDialog() {
     return { confirm, ConfirmDialog };
 }
 
-/**
- * Extracts a user-friendly error message from API errors.
- * Specifically handles 403 permission denied errors with detailed messages.
- */
-export function getErrorMessage(error: any, fallback: string): string {
-    // Check for Axios-style error response
-    const status = error?.response?.status;
-    const detail = apiErrorMessage(error);
-
-    if (status === 403) {
-        // Permission denied - use the backend's detail message if available
-        return typeof detail === 'string' ? detail : 'You do not have permission to perform this action.';
-    }
-
-    // Handle Pydantic validation errors (detail is an array of objects)
-    if (Array.isArray(detail)) {
-        const first = detail[0];
-        if (first?.msg) return first.msg;
-        return fallback;
-    }
-
-    // For other errors, use detail if available, otherwise fallback
-    return (typeof detail === 'string' ? detail : null) || error?.message || fallback;
-}
+// Lives in lib/api.ts (next to apiErrorMessage); re-exported for its callers.
+export { getErrorMessage } from '@/lib/api';

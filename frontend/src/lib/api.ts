@@ -346,3 +346,16 @@ export function apiErrorMessage(err: any, fallback = 'Something went wrong'): st
     if (typeof err?.message === 'string') return err.message;
     return fallback;
 }
+
+/**
+ * A toast message for a failed request: the server's own explanation when
+ * it gave one (string, validation list or {msg}), otherwise ``fallback``
+ * ("Failed to delete rule"), not axios's "Request failed with status code
+ * 500". A 403 without a reason says so plainly.
+ */
+export function getErrorMessage(error: any, fallback: string): string {
+    const detail = error?.response?.data?.detail;
+    if (detail !== undefined && detail !== null && detail !== '') return apiErrorMessage(error, fallback);
+    if (error?.response?.status === 403) return 'You do not have permission to perform this action.';
+    return fallback;
+}

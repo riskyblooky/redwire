@@ -1,5 +1,6 @@
 'use client';
 
+import { apiErrorMessage } from '@/lib/api';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { Button } from '@/components/ui/button';
@@ -98,7 +99,7 @@ export function AnnotatableMarkdownField({
             try {
                 await onSave(draft);
             } catch (e: any) {
-                toast.error(e?.response?.data?.detail || e?.message || 'Failed to save');
+                toast.error(apiErrorMessage(e, 'Failed to save'));
                 return;
             } finally {
                 setSaving(false);
@@ -118,7 +119,7 @@ export function AnnotatableMarkdownField({
             setMode('view');
             toast.success('Saved');
         } catch (e: any) {
-            toast.error(e?.response?.data?.detail || e?.message || 'Failed to save');
+            toast.error(apiErrorMessage(e, 'Failed to save'));
         } finally {
             setSaving(false);
         }

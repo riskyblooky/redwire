@@ -1,5 +1,6 @@
 'use client';
 
+import { apiErrorMessage } from '@/lib/api';
 import { useState, useEffect, ReactNode } from 'react';
 import {
     Popover, PopoverContent, PopoverTrigger,
@@ -76,7 +77,7 @@ export function InlineComboboxField({
             await onSave(next);
         } catch (e: any) {
             setOverride(null);
-            toast.error(e?.response?.data?.detail || e?.message || 'Failed to save');
+            toast.error(apiErrorMessage(e, 'Failed to save'));
         }
     };
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { apiErrorMessage } from '@/lib/api';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import type { EditorChangeMeta } from '@/components/ui/tiptap-editor';
@@ -275,7 +276,7 @@ export const AnnotationSurface = forwardRef<AnnotationSurfaceHandle, AnnotationS
                 } catch { /* non-fatal: the comment already posted */ }
             }
         } catch (e: any) {
-            toast.error(e?.response?.data?.detail || 'Failed to add comment');
+            toast.error(apiErrorMessage(e, 'Failed to add comment'));
         }
     };
 
