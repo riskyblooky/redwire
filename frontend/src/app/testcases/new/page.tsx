@@ -14,6 +14,7 @@
  */
 'use client';
 
+import { useEngagementAccess } from '@/lib/hooks/use-permissions';
 import { useState } from 'react';
 import { buildTestcaseContext } from '@/lib/ai-entity-context';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -79,6 +80,9 @@ export default function NewTestCasePage() {
         attack_technique_ids: [] as string[],
         custom_fields: {} as Record<string, unknown>,
     });
+    // Creating needs testcase_create on the chosen engagement (the API's check).
+    const createAccess = useEngagementAccess(formData.engagement_id || undefined);
+    const cannotCreateHere = !!formData.engagement_id && createAccess.ready && !createAccess.can('testcase_create');
     // Every setFormData call on this page is a user edit (no effect writes
     // the form), so it also marks the form dirty for the leave-page guard.
     const [isDirty, setIsDirty] = useState(false);
@@ -289,7 +293,10 @@ export default function NewTestCasePage() {
                                     }} className="border-slate-700 text-slate-300">
                                         Cancel
                                     </Button>
-                                    <Button type="submit" disabled={createTestCase.isPending} className="bg-primary hover:bg-primary/90 text-white">
+                                    {cannotCreateHere && (
+                                        <span className="text-xs text-muted-foreground">You need testcase_create on this engagement.</span>
+                                    )}
+                                    <Button type="submit" disabled={cannotCreateHere || createTestCase.isPending} className="bg-primary hover:bg-primary/90 text-white">
                                         {createTestCase.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
                                         Create Test Case
                                     </Button>

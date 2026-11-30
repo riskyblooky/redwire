@@ -162,7 +162,7 @@ const FIELD_LABELS: Record<string, string> = {
 
 // ── empty state ──────────────────────────────────────────────────────
 
-function EmptyState({ onCreateClick }: { onCreateClick: () => void }) {
+function EmptyState({ onCreateClick }: { onCreateClick?: () => void }) {
     return (
         <div className="flex flex-col items-center justify-center py-20 text-center">
             <div className="relative mb-6">
@@ -178,10 +178,10 @@ function EmptyState({ onCreateClick }: { onCreateClick: () => void }) {
                 Create rules to automate notifications, webhooks and more. When events happen in RedWire,
                 your rules will fire automatically.
             </p>
-            <Button onClick={onCreateClick} className="bg-primary hover:bg-primary/90 text-white gap-2">
+            {onCreateClick && <Button onClick={onCreateClick} className="bg-primary hover:bg-primary/90 text-white gap-2">
                 <Plus className="h-4 w-4" />
                 Create Your First Rule
-            </Button>
+            </Button>}
         </div>
     );
 }
@@ -196,6 +196,8 @@ function RuleCard({
     onDelete,
     onRun,
     isRunning,
+    canEdit,
+    canDelete,
 }: {
     rule: AutomationRule;
     triggers: TriggerType[];
@@ -204,6 +206,9 @@ function RuleCard({
     onDelete: () => void;
     onRun: () => void;
     isRunning: boolean;
+    /** Org rules: automation_edit (edit, toggle, run) / automation_delete; your personal rules: always. */
+    canEdit: boolean;
+    canDelete: boolean;
 }) {
     const trigger = triggers.find(t => t.value === rule.trigger_type);
     const TriggerIcon = TRIGGER_ICONS[rule.trigger_type] || Zap;
@@ -233,6 +238,7 @@ function RuleCard({
                     <Switch
                         checked={rule.is_enabled}
                         onCheckedChange={onToggle}
+                        disabled={!canEdit}
                     />
                 </div>
 
@@ -275,6 +281,7 @@ function RuleCard({
                         )}
                     </div>
                     <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        {canEdit && <>
                         <Button
                             variant="ghost" size="sm" onClick={onRun} disabled={isRunning}
                             className="h-7 w-7 p-0 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10"
@@ -285,9 +292,10 @@ function RuleCard({
                         <Button variant="ghost" size="sm" onClick={onEdit} className="h-7 w-7 p-0 text-slate-400 hover:text-white">
                             <Pencil className="h-3.5 w-3.5" />
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={onDelete} className="h-7 w-7 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10">
+                        </>}
+                        {canDelete && <Button variant="ghost" size="sm" onClick={onDelete} className="h-7 w-7 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10">
                             <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        </Button>}
                     </div>
                 </div>
             </div>
@@ -857,6 +865,12 @@ export default function AutomationsPage() {
     // Everyone can manage their personal rules; org rules need automation_view.
     const { data: myPerms = [] } = useGlobalPermissions();
     const canViewOrg = myPerms.includes('automation_view');
+    const orgCan = {
+        create: myPerms.includes('automation_create'),
+        edit: myPerms.includes('automation_edit'),
+        delete: myPerms.includes('automation_delete'),
+    };
+    const isPersonalRule = (rule: AutomationRule) => !!(rule.is_personal || rule.owner_user_id);
     const { data: orgRules, isLoading: orgLoading } = useAutomations(canViewOrg);
     const { data: personalRules, isLoading: personalLoading } = useMyPersonalAutomations();
     const { data: triggers } = useTriggerTypes();
@@ -873,6 +887,7 @@ export default function AutomationsPage() {
     const [search, setSearch] = useState('');
 
     const rules = scope === 'personal' ? personalRules : orgRules;
+    const canCreate = scope === 'personal' || orgCan.create;
     const isLoading = scope === 'personal' ? personalLoading : orgLoading;
 
     const filteredRules = (rules || []).filter(r =>
@@ -943,10 +958,10 @@ export default function AutomationsPage() {
                             </p>
                         </div>
                     </div>
-                    <Button onClick={handleCreate} className="bg-primary hover:bg-primary/90 text-white gap-2">
+                    {canCreate && <Button onClick={handleCreate} className="bg-primary hover:bg-primary/90 text-white gap-2">
                         <Plus className="h-4 w-4" />
                         {scope === 'personal' ? 'New Personal Rule' : 'New Rule'}
-                    </Button>
+                    </Button>}
                 </div>
 
                 {/* Scope tabs */}
@@ -989,7 +1004,7 @@ export default function AutomationsPage() {
                 {isLoading ? (
                     <div className="text-center py-20 text-slate-500">Loading rules...</div>
                 ) : (rules || []).length === 0 ? (
-                    <EmptyState onCreateClick={handleCreate} />
+                    <EmptyState onCreateClick={canCreate ? handleCreate : undefined} />
                 ) : filteredRules.length === 0 ? (
                     <div className="text-center py-20 text-slate-500">No rules match your search</div>
                 ) : (
@@ -1001,7 +1016,9 @@ export default function AutomationsPage() {
                                 onToggle={() => handleToggle(rule)}
                                 onDelete={() => handleDelete(rule)}
                                 onRun={() => handleRun(rule)}
-                                isRunning={triggerRule.isPending} />
+                                isRunning={triggerRule.isPending}
+                                canEdit={isPersonalRule(rule) || orgCan.edit}
+                                canDelete={isPersonalRule(rule) || orgCan.delete} />
                         ))}
                     </div>
                     <ListPagination {...rulePage.pager} />

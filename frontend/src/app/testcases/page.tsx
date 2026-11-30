@@ -16,6 +16,7 @@
 
 import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
+import { useCanDelete, useCanEdit, usePermission } from '@/lib/hooks/use-permissions';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -78,6 +79,51 @@ const PAGE_SPEC = {
 
 // useSearchParams (the list's URL state) needs a Suspense boundary for the
 // production build's prerender.
+/** A row's Add Sub-Test Case / Edit / Delete, each shown only with the
+ *  permission its endpoint checks on the row's engagement (the owner rule
+ *  for edit and delete). Rows come from many engagements. */
+function TestCaseRowActions({ tc, onDelete, deleting }: { tc: any; onDelete: () => void; deleting: boolean }) {
+    const router = useRouter();
+    const canCreate = usePermission(tc.engagement_id, 'testcase_create');
+    const canEdit = useCanEdit(tc.engagement_id, 'testcase', tc.created_by);
+    const canDelete = useCanDelete(tc.engagement_id, 'testcase', tc.created_by);
+    return (
+        <>
+            {canCreate && (
+                <Button
+                    variant="ghost" size="icon"
+                    onClick={() => router.push(`/testcases/new?parentId=${tc.id}&engagementId=${tc.engagement_id}`)}
+                    className="text-slate-400 hover:text-primary"
+                    title="Add Sub-Test Case" aria-label="Add sub-test case"
+                >
+                    <Plus className="h-4 w-4" />
+                </Button>
+            )}
+            {canEdit && (
+                <Button
+                    variant="ghost" size="icon"
+                    onClick={() => router.push(`/testcases/${tc.id}/edit`)}
+                    className="text-slate-400 hover:text-white"
+                    title="Edit" aria-label="Edit test case"
+                >
+                    <Edit className="h-4 w-4" />
+                </Button>
+            )}
+            {canDelete && (
+                <Button
+                    variant="ghost" size="icon"
+                    onClick={onDelete}
+                    disabled={deleting}
+                    className="text-slate-400 hover:text-red-400"
+                    title="Delete" aria-label="Delete test case"
+                >
+                    <Trash2 className="h-4 w-4" />
+                </Button>
+            )}
+        </>
+    );
+}
+
 export default function TestCasesPage() {
     return <Suspense fallback={null}><TestCasesList /></Suspense>;
 }
@@ -383,31 +429,11 @@ function TestCasesList() {
                                                                 >
                                                                     <Eye className="h-4 w-4" />
                                                                 </Button>
-                                                                <Button
-                                                                    variant="ghost" size="icon"
-                                                                    onClick={() => router.push(`/testcases/new?parentId=${tc.id}&engagementId=${tc.engagement_id}`)}
-                                                                    className="text-slate-400 hover:text-primary"
-                                                                    title="Add Sub-Test Case"
-                                                                >
-                                                                    <Plus className="h-4 w-4" />
-                                                                </Button>
-                                                                <Button
-                                                                    variant="ghost" size="icon"
-                                                                    onClick={() => router.push(`/testcases/${tc.id}/edit`)}
-                                                                    className="text-slate-400 hover:text-white"
-                                                                    title="Edit"
-                                                                >
-                                                                    <Edit className="h-4 w-4" />
-                                                                </Button>
-                                                                <Button
-                                                                    variant="ghost" size="icon"
-                                                                    onClick={() => handleDelete(tc.id)}
-                                                                    disabled={deleteTestCase.isPending}
-                                                                    className="text-slate-400 hover:text-red-400"
-                                                                    title="Delete"
-                                                                >
-                                                                    <Trash2 className="h-4 w-4" />
-                                                                </Button>
+                                                                <TestCaseRowActions
+                                                                    tc={tc}
+                                                                    onDelete={() => handleDelete(tc.id)}
+                                                                    deleting={deleteTestCase.isPending}
+                                                                />
                                                             </div>
                                                         </TableCell>
                                                     </TableRow>

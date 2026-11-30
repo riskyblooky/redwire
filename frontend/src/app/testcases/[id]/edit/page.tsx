@@ -57,6 +57,7 @@ import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { EditLockBanner } from '@/components/collaboration/edit-lock-banner';
 import { VersionHistoryPanel } from '@/components/ui/version-history-panel';
+import { EngagementWriteGate, ownedPermission } from '@/components/auth/engagement-write-gate';
 import { useAuthStore } from '@/stores/auth-store';
 import { apiErrorMessage } from '@/lib/api';
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
@@ -231,6 +232,12 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
     }
 
     return (
+        <EngagementWriteGate
+            engagementId={testcase?.engagement_id}
+            permission={ownedPermission('testcase_edit', testcase?.created_by, currentUserId)}
+            action="edit this test case"
+            backPath={`/testcases/${id}`}
+        >
         <DashboardLayout>
           <div className="flex flex-col min-h-full">
             {/* ── Sticky header ── */}
@@ -567,5 +574,6 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
           </div>
           <ConfirmDialog />
         </DashboardLayout>
+        </EngagementWriteGate>
     );
 }

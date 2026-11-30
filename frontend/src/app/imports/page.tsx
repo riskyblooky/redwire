@@ -24,6 +24,7 @@ import { UserName } from '@/components/ui/user-name';
 import { useSearchParams } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { useEngagements } from '@/lib/hooks/use-engagements';
+import { usePermission } from '@/lib/hooks/use-permissions';
 import {
     usePreviewImport,
     useCommitImport,
@@ -312,6 +313,8 @@ export default function ImportsPage() {
     // Wizard state
     const [step, setStep] = useState(0);
     const [selectedEngagement, setSelectedEngagement] = useState(preScopedEngagementId);
+    // Importing needs asset_create on the target engagement (the API's check).
+    const canImportHere = usePermission(selectedEngagement || undefined, 'asset_create');
 
     // Sync from URL if it changes after mount (unlikely in practice, but keeps
     // the state honest if a link handler pushes a new ?engagement= param).
@@ -955,6 +958,11 @@ export default function ImportsPage() {
                                 )}
                             </div>
                             <div className="flex items-center gap-2">
+                                {selectedEngagement && !canImportHere && (
+                                    <span className="text-xs text-muted-foreground">
+                                        You need asset_create on this engagement to import.
+                                    </span>
+                                )}
                                 <Button
                                     variant="outline"
                                     className="border-slate-700 text-slate-400 hover:bg-slate-800"
@@ -966,6 +974,7 @@ export default function ImportsPage() {
                                     onClick={handleCommit}
                                     disabled={
                                         !selectedEngagement ||
+                                        !canImportHere ||
                                         commitMutation.isPending ||
                                         (selectedAssets.size === 0 && selectedFindings.size === 0)
                                     }

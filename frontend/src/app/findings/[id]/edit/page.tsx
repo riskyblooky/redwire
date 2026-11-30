@@ -61,6 +61,7 @@ import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { EditLockBanner } from '@/components/collaboration/edit-lock-banner';
 import { VersionHistoryPanel } from '@/components/ui/version-history-panel';
+import { EngagementWriteGate, ownedPermission } from '@/components/auth/engagement-write-gate';
 import { useAuthStore } from '@/stores/auth-store';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { EntityClassificationField } from '@/components/marking/entity-classification-field';
@@ -431,6 +432,12 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
     }
 
     return (
+        <EngagementWriteGate
+            engagementId={finding?.engagement_id}
+            permission={ownedPermission('finding_edit', finding?.created_by, currentUserId)}
+            action="edit this finding"
+            backPath={`/findings/${id}`}
+        >
         <DashboardLayout>
           <div className="flex flex-col min-h-full">
             {/* ── Sticky page header ── */}
@@ -905,6 +912,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
 
             <ConfirmDialog />
         </DashboardLayout>
+        </EngagementWriteGate>
     );
 }
 

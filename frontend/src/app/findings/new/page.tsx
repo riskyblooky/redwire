@@ -15,6 +15,7 @@
  * TemplatePickerDialog and auto-linking a test case via ?testCaseId.
  */
 'use client';
+import { useEngagementAccess } from '@/lib/hooks/use-permissions';
 import { useState, useEffect } from 'react';
 import { buildFindingContext } from '@/lib/ai-entity-context';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -99,6 +100,9 @@ export default function NewFindingPage() {
         attack_technique_ids: [] as string[],
         custom_fields: {} as Record<string, unknown>,
     });
+    // Creating needs finding_create on the chosen engagement (the API's check).
+    const createAccess = useEngagementAccess(formData.engagement_id || undefined);
+    const cannotCreateHere = !!formData.engagement_id && createAccess.ready && !createAccess.can('finding_create');
     // Every setFormData call on this page is a user edit (no effect writes
     // the form), so it also marks the form dirty for the leave-page guard.
     const [isDirty, setIsDirty] = useState(false);
@@ -331,9 +335,12 @@ export default function NewFindingPage() {
                             description="Search and select a template to populate finding fields."
                         />
 
+                        {cannotCreateHere && (
+                            <span className="text-xs text-muted-foreground">You need finding_create on this engagement.</span>
+                        )}
                         <Button
                             onClick={handleSubmit}
-                            disabled={createFinding.isPending}
+                            disabled={cannotCreateHere || createFinding.isPending}
                             className="bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-900/20 px-6"
                         >
                             {createFinding.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}

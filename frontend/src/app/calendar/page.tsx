@@ -88,11 +88,19 @@ const PHASE_STYLE: Record<string, { label: string; tile: string; sidebar: string
 const ENGAGEMENT_DEFAULT_TILE = 'bg-purple-500/10 border-purple-500/20 text-purple-400 border-l-purple-500';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useQueryClient } from '@tanstack/react-query';
 
 export default function CalendarPage() {
     const router = useRouter();
     const { user: currentUser } = useAuthStore();
+    // Shared events need calendar_create / calendar_delete; an out-of-office
+    // block is self-service (its creator, or calendar_manage_ooo), as the API checks.
+    const canCreateEvents = useGlobalPermission('calendar_create');
+    const canDeleteEvents = useGlobalPermission('calendar_delete');
+    const canManageOoo = useGlobalPermission('calendar_manage_ooo');
+    const canDeleteSelected = (ev: { type?: string; created_by?: string } | null) =>
+        !!ev && (ev.type === 'ooo' ? (ev.created_by === currentUser?.id || canManageOoo) : canDeleteEvents);
     const queryClient = useQueryClient();
 
     // ── Live updates via WebSocket ───────────────────────────────
@@ -364,7 +372,13 @@ export default function CalendarPage() {
                         </div>
 
                         {/* New Event */}
-                        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                        <Dialog open={isDialogOpen} onOpenChange={(open) => {
+                            // Without calendar_create only an out-of-office block can be added.
+                            if (open && !canCreateEvents && newEvent.event_type !== 'OOO') {
+                                setNewEvent({ ...newEvent, event_type: 'OOO', title: `${currentUser?.full_name || currentUser?.username || ''} - OoO` });
+                            }
+                            setIsDialogOpen(open);
+                        }}>
                             <DialogTrigger asChild>
                                 <Button size="sm" className="bg-primary hover:bg-primary/90">
                                     <Plus className="h-4 w-4 mr-2" /> New Event
@@ -380,7 +394,7 @@ export default function CalendarPage() {
                                         <div className="space-y-2">
                                             <Label>Event Type</Label>
                                             <div className="flex gap-2">
-                                                <Button
+                                                {canCreateEvents && <Button
                                                     type="button"
                                                     size="sm"
                                                     variant={newEvent.event_type === 'EVENT' ? 'default' : 'outline'}
@@ -391,7 +405,7 @@ export default function CalendarPage() {
                                                 >
                                                     <Clock className="h-3.5 w-3.5 mr-1.5" />
                                                     Ops Event
-                                                </Button>
+                                                </Button>}
                                                 <Button
                                                     type="button"
                                                     size="sm"
@@ -782,7 +796,7 @@ export default function CalendarPage() {
                                                 <Button onClick={() => router.push(`/engagements/${selectedEvent.engagement_id ?? selectedEvent.id}`)} className="w-full bg-primary hover:bg-primary/90">
                                                     Go to Engagement
                                                 </Button>
-                                            ) : (
+                                            ) : canDeleteSelected(selectedEvent) && (
                                                 <Button variant="outline" onClick={() => handleDeleteEvent(selectedEvent.id)} className={`w-full ${selectedEvent.type === 'ooo' ? 'border-red-500/20 text-red-500 hover:bg-red-500/10' : 'border-red-500/20 text-red-500 hover:bg-red-500/10'}`}>
                                                     <Trash2 className="h-4 w-4 mr-2" /> Delete {selectedEvent.type === 'ooo' ? 'OOO' : 'Event'}
                                                 </Button>

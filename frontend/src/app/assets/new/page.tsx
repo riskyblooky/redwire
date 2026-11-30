@@ -9,6 +9,7 @@
  */
 'use client';
 
+import { useEngagementAccess } from '@/lib/hooks/use-permissions';
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
@@ -53,6 +54,9 @@ export default function NewAssetPage() {
         notes: '',
         custom_fields: {} as Record<string, unknown>,
     });
+    // Creating needs asset_create on the chosen engagement (the API's check).
+    const createAccess = useEngagementAccess(formData.engagement_id || undefined);
+    const cannotCreateHere = !!formData.engagement_id && createAccess.ready && !createAccess.can('asset_create');
     // Every setFormData call on this page is a user edit (no effect writes
     // the form), so it also marks the form dirty for the leave-page guard.
     const [isDirty, setIsDirty] = useState(false);
@@ -260,9 +264,12 @@ export default function NewAssetPage() {
                                 >
                                     Cancel
                                 </Button>
+                                {cannotCreateHere && (
+                                    <span className="text-xs text-muted-foreground">You need asset_create on this engagement.</span>
+                                )}
                                 <Button
                                     type="submit"
-                                    disabled={createAsset.isPending}
+                                    disabled={cannotCreateHere || createAsset.isPending}
                                     className="bg-primary hover:bg-primary/90 text-white"
                                 >
                                     {createAsset.isPending ? (

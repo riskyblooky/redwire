@@ -17,6 +17,9 @@ section becomes one release entry.
 - An engagement's activity log and feed show password-spray entries only to people with vault_view, and scan-import entries only to people with asset_view. They showed to everyone who could view the engagement, with campaign and file names.
 - The in-app AI assistant and dashboard widgets show what the rest of the app shows you. Both counted only engagements you're assigned to: someone who can view all engagements got nothing from them, and a member without finding_view still saw finding counts on a dashboard widget. They now follow each record type's view permission.
 - Dashboard widgets on the activity log count only the entries you could see in the engagement's activity feed: vault, finding, spray and other record activity needs that record type's view permission, as the feed already required.
+- Controls the server would refuse are hidden outside engagements too: New/Edit/Delete/drag on Clients (manage_clients); New Event offers only Out of Office without calendar_create, and Delete shows only where it would work; org automation rules' create, edit, toggle, run and delete (automation_create / _edit / _delete); attachments and unlinking in an intel item (intel_edit, and deleting an attachment now asks first); Import and New Engagement (create_engagement); and a global test case row's Add Sub-Test Case, Edit and Delete.
+- Opening a finding's, asset's or test case's edit page without permission to change it now says so instead of showing a form whose Save fails, and `/engagements/new` needs create_engagement. The new finding / asset / test case forms and the scan import say when you lack the create permission on the engagement you picked.
+- Personal automation rules work for users without automation_view: the editor's trigger list needed that permission, so it was empty.
 
 ## [1.9.5] — 2026-11-30
 

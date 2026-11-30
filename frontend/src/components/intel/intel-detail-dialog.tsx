@@ -32,6 +32,8 @@ import { useIntelItem, useUnlinkIntel, useUploadIntelAttachment, useDeleteIntelA
 import { toast } from 'sonner';
 import api from '@/lib/api';
 import { SEVERITY_BADGE } from '@/lib/severity';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 
 // ── Constants ───────────────────────────────────────────────────
 
@@ -79,6 +81,9 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
     const unlinkIntel = useUnlinkIntel();
     const uploadAttachment = useUploadIntelAttachment();
     const deleteAttachment = useDeleteIntelAttachment();
+    // Attachments and links change the item: intel_edit, as the API checks.
+    const canEdit = useGlobalPermission('intel_edit');
+    const { confirm, ConfirmDialog } = useConfirmDialog();
 
     if (!item && isLoading) {
         return (
@@ -203,24 +208,30 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
                                                 >
                                                     <Download className="h-3 w-3" />
                                                 </Button>
-                                                <Button
+                                                {canEdit && <Button
                                                     variant="ghost"
                                                     size="icon"
                                                     className="h-6 w-6 text-slate-600 hover:text-red-400"
+                                                    aria-label="Delete attachment"
                                                     onClick={async () => {
+                                                        if (!await confirm({
+                                                            title: 'Delete attachment',
+                                                            description: `Delete "${att.original_filename}"? This cannot be undone.`,
+                                                            confirmLabel: 'Delete',
+                                                        })) return;
                                                         await deleteAttachment.mutateAsync({ itemId, attachmentId: att.id });
                                                         toast.success('Attachment deleted');
                                                     }}
                                                 >
                                                     <Trash2 className="h-3 w-3" />
-                                                </Button>
+                                                </Button>}
                                             </div>
                                         </div>
                                     ))}
                                 </div>
                             ) : null}
 
-                            {item.source === 'manual' && (
+                            {item.source === 'manual' && canEdit && (
                                 <FileDropzone
                                     onFiles={handleFileUpload}
                                     multiple
@@ -243,7 +254,7 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
                         <LinkedEntitiesList
                             entities={allLinked}
                             emptyText="No linked findings, test cases, or notes yet."
-                            onUnlink={async (entity) => {
+                            onUnlink={!canEdit ? undefined : async (entity) => {
                                 await unlinkIntel.mutateAsync({ itemId, entityType: entity.type, entityId: entity.id });
                                 toast.success('Unlinked');
                             }}
@@ -258,6 +269,7 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
                 </div>
                 </div>
             </DialogContent>
+            <ConfirmDialog />
         </Dialog>
     );
 }

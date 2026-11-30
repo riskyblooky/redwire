@@ -242,6 +242,8 @@ export default function EngagementsPage() {
     // read-only admins hold it as a view permission; a team lead needs the
     // group grant like anyone else).
     const canSeeProposed = useGlobalPermission('view_all_engagements');
+    // Creating and importing an engagement both need create_engagement.
+    const canCreate = useGlobalPermission('create_engagement');
     const [showProposed, setShowProposed] = useState<boolean>(() => {
         if (typeof window !== 'undefined') {
             return localStorage.getItem('redwire_engagements_show_proposed') === '1';
@@ -654,6 +656,7 @@ export default function EngagementsPage() {
                             className="hidden"
                             id="import-engagement"
                         />
+                        {canCreate && <>
                         <Button
                             variant="outline"
                             onClick={() => importInputRef.current?.click()}
@@ -671,6 +674,7 @@ export default function EngagementsPage() {
                             <Plus className="h-4 w-4 mr-2" />
                             New Engagement
                         </Button>
+                        </>}
                     </div>
                 </div>
 

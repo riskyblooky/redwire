@@ -38,6 +38,7 @@ import { cn } from '@/lib/utils';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { apiErrorMessage } from '@/lib/api';
+import { EngagementWriteGate, ownedPermission } from '@/components/auth/engagement-write-gate';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
@@ -248,6 +249,12 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
     }
 
     return (
+        <EngagementWriteGate
+            engagementId={asset?.engagement_id}
+            permission={ownedPermission('asset_edit', asset?.created_by, currentUserId)}
+            action="edit this asset"
+            backPath={`/assets/${id}`}
+        >
         <DashboardLayout>
           <div className="flex flex-col min-h-full">
             {/* ── Sticky header ── */}
@@ -673,5 +680,6 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
           </div>
           <ConfirmDialog />
         </DashboardLayout>
+        </EngagementWriteGate>
     );
 }

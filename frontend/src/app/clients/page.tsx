@@ -108,6 +108,7 @@ import { ClientDetailModal } from '@/components/clients/client-detail-modal';
 import { CustomFieldsForm } from '@/components/custom-fields/custom-fields-form';
 import { ClientStatsPanel } from '@/components/clients/client-stats-panel';
 import { apiErrorMessage } from '@/lib/api';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 
 // ============ Client Tree Node Component ============
 
@@ -129,6 +130,8 @@ interface TreeNodeProps {
     onDrop: (e: React.DragEvent, node: Client) => void;
     dragOverId: string | null;
     dragPosition: 'above' | 'below' | 'inside' | null;
+    /** manage_clients: edit, add, delete and drag (the API refuses them otherwise). */
+    canManage: boolean;
 }
 
 /** Engagements on this client plus all descendants. `engagement_count` from
@@ -140,7 +143,7 @@ function subtreeEngagementCount(node: Client): number {
     return sum;
 }
 
-function TreeNode({ node, depth, expandedNodes, toggleNode, onEdit, onDelete, onView, onCreateChild, onSelect, selectedId, clientTypes, onDragStart, onDragOver, onDragLeave, onDrop, dragOverId, dragPosition }: TreeNodeProps) {
+function TreeNode({ node, depth, expandedNodes, toggleNode, onEdit, onDelete, onView, onCreateChild, onSelect, selectedId, clientTypes, onDragStart, onDragOver, onDragLeave, onDrop, dragOverId, dragPosition, canManage }: TreeNodeProps) {
     const isExpanded = expandedNodes.has(node.id);
     const hasChildren = node.children && node.children.length > 0;
     const clientType = clientTypes.find(t => t.id === node.client_type_id);
@@ -150,7 +153,7 @@ function TreeNode({ node, depth, expandedNodes, toggleNode, onEdit, onDelete, on
     return (
         <div>
             <div
-                draggable
+                draggable={canManage}
                 onDragStart={(e) => onDragStart(e, node)}
                 onDragOver={(e) => onDragOver(e, node)}
                 onDragLeave={onDragLeave}
@@ -239,6 +242,7 @@ function TreeNode({ node, depth, expandedNodes, toggleNode, onEdit, onDelete, on
                             <Eye className="h-4 w-4 mr-2" />
                             View Details
                         </DropdownMenuItem>
+                        {canManage && <>
                         <DropdownMenuItem onClick={() => onEdit(node)}>
                             <Pencil className="h-4 w-4 mr-2" />
                             Edit
@@ -254,6 +258,7 @@ function TreeNode({ node, depth, expandedNodes, toggleNode, onEdit, onDelete, on
                             <Trash2 className="h-4 w-4 mr-2" />
                             Delete
                         </DropdownMenuItem>
+                        </>}
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
@@ -285,6 +290,7 @@ function TreeNode({ node, depth, expandedNodes, toggleNode, onEdit, onDelete, on
                             onDrop={onDrop}
                             dragOverId={dragOverId}
                             dragPosition={dragPosition}
+                            canManage={canManage}
                         />
                     ))}
                 </div>
@@ -297,6 +303,7 @@ function TreeNode({ node, depth, expandedNodes, toggleNode, onEdit, onDelete, on
 
 export default function ClientsPage() {
     const { data: tree, isLoading: treeLoading } = useClientTree();
+    const canManage = useGlobalPermission('manage_clients');
     const { data: flatClients } = useClients();
     const { data: clientTypes = [] } = useClientTypes();
     const createClient = useCreateClient();
@@ -612,13 +619,13 @@ export default function ClientsPage() {
                         </h1>
                     </div>
                     <div className="flex items-center gap-2">
-                        <Button
+                        {canManage && <Button
                             onClick={() => openCreateDialog()}
                             className="bg-primary hover:bg-primary/90 text-white"
                         >
                             <Plus className="h-4 w-4 mr-2" />
                             New Client
-                        </Button>
+                        </Button>}
                     </div>
                 </div>
 
@@ -774,7 +781,7 @@ export default function ClientsPage() {
                                 <p className="text-sm">
                                     {searchQuery ? 'No clients match your search.' : 'No clients yet. Create your first client to get started.'}
                                 </p>
-                                {!searchQuery && (
+                                {!searchQuery && canManage && (
                                     <Button
                                         onClick={() => openCreateDialog()}
                                         variant="outline"
@@ -808,6 +815,7 @@ export default function ClientsPage() {
                                         onDrop={handleDrop}
                                         dragOverId={dragOverId}
                                         dragPosition={dragPosition}
+                                        canManage={canManage}
                                     />
                                 ))}
                             </div>
