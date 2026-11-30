@@ -14,6 +14,8 @@
  */
 'use client';
 
+import { FINDING_STATUSES } from '@/lib/finding-status';
+import { FINDING_STATUS_BADGE } from '@/lib/finding-status';
 import { useState, useMemo, useEffect } from 'react';
 import { useColumnVisibility, ColumnDef } from '@/lib/hooks/use-column-visibility';
 import { CustomFieldListHeads, CustomFieldListCells, useCustomFieldListDefs, customFieldColumnDefs } from '@/components/custom-fields/custom-field-list-columns';
@@ -91,13 +93,7 @@ import { ScoreModelPolicyBadge } from '@/components/findings/score-model-policy-
 // ── Constants ────────────────────────────────────────────────────────
 
 
-const findingStatusColors: Record<string, string> = {
-    OPEN: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
-    IN_REVIEW: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-    VERIFIED: 'bg-green-500/10 text-green-400 border-green-500/20',
-    CLOSED: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
-    FALSE_POSITIVE: 'bg-pink-500/10 text-pink-400 border-pink-500/20',
-};
+const findingStatusColors = FINDING_STATUS_BADGE;
 
 /** Renders the appropriate sort direction indicator for a column header. */
 const SortIcon = ({ field, currentField, order }: { field: string; currentField: string; order: 'asc' | 'desc' }) => {
@@ -613,10 +609,10 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
                         <div className="flex flex-col gap-1.5">
                             <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">Status</span>
                             <div className="flex flex-wrap gap-x-3 gap-y-1">
-                                {['OPEN','IN_REVIEW','VERIFIED','CLOSED','FALSE_POSITIVE'].map(s => (
+                                {FINDING_STATUSES.map(({ value: s, label }) => (
                                     <label key={s} className="flex items-center gap-1.5 cursor-pointer">
                                         <Checkbox checked={filters.statuses.includes(s)} onCheckedChange={() => toggleMulti('statuses', s)} className="h-3.5 w-3.5" />
-                                        <span className="text-xs text-slate-300">{s.replace('_', ' ')}</span>
+                                        <span className="text-xs text-slate-300">{label}</span>
                                     </label>
                                 ))}
                             </div>

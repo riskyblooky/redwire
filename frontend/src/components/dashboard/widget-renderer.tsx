@@ -6,6 +6,7 @@
  * Chart data hooks use stable memoized params to avoid infinite re-fetch.
  */
 
+import { FINDING_STATUS_HEX } from '@/lib/finding-status';
 import { useMemo, createContext, useContext } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -59,9 +60,7 @@ const ICON_MAP: Record<string, any> = {
 // made it run off the bottom of the page for widgets low on the dashboard.
 // The card doesn't clip its content, so clamping doesn't reintroduce clipping.
 
-const STATUS_COLORS: Record<string, string> = {
-    OPEN: '#ef4444', IN_REVIEW: '#f59e0b', VERIFIED: '#3b82f6', REMEDIATED: '#10b981', CLOSED: '#64748b',
-};
+const STATUS_COLORS = FINDING_STATUS_HEX;
 const CLEANUP_COLORS: Record<string, string> = {
     PENDING: '#f97316', CLEANED: '#10b981', PARTIALLY_CLEANED: '#f59e0b', NOT_APPLICABLE: '#64748b',
 };

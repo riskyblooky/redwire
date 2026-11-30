@@ -21,6 +21,7 @@ section becomes one release entry.
 - Opening a finding's, asset's or test case's edit page without permission to change it now says so instead of showing a form whose Save fails, and `/engagements/new` needs create_engagement. The new finding / asset / test case forms and the scan import say when you lack the create permission on the engagement you picked.
 - Personal automation rules work for users without automation_view: the editor's trigger list needed that permission, so it was empty.
 - Error messages from inline edits (titles, descriptions, tags, scores, selects) and review comments show the server's reason; a validation error used to appear as "[object Object]". When the server gives no reason, the toast says what failed ("Failed to delete rule") instead of "Request failed with status code 500".
+- The engagement Findings tab's status filter offered "False Positive", which no finding can have, and lacked Remediated; remediated findings also showed an unstyled badge there. Finding status lists, labels and colours now come from one place.
 
 ## [1.9.5] — 2026-11-30
 

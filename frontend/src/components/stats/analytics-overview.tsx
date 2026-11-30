@@ -33,6 +33,7 @@
  */
 'use client';
 
+import { FINDING_STATUS_HEX } from '@/lib/finding-status';
 import { useState, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { parseUTCDate } from '@/lib/utils';
@@ -74,9 +75,7 @@ import { ENGAGEMENT_STATUS_HEX } from '@/lib/engagement-status';
 type TimeRange = '7d' | '30d' | '90d' | '180d' | 'custom';
 
 // ─── Shared constants ───
-const STATUS_COLORS: Record<string, string> = {
-    OPEN: '#ef4444', IN_REVIEW: '#f59e0b', VERIFIED: '#3b82f6', REMEDIATED: '#10b981', CLOSED: '#64748b',
-};
+const STATUS_COLORS = FINDING_STATUS_HEX;
 const CLEANUP_COLORS: Record<string, string> = {
     PENDING: '#f97316', CLEANED: '#10b981', PARTIALLY_CLEANED: '#f59e0b', NOT_APPLICABLE: '#64748b',
 };

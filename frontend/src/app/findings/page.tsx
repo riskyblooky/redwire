@@ -11,6 +11,7 @@
  */
 'use client';
 
+import { FINDING_STATUS_BADGE } from '@/lib/finding-status';
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
@@ -127,13 +128,7 @@ import { ScoreModelPolicyBadge } from '@/components/findings/score-model-policy-
 
 
 
-const statusColors: Record<string, string> = {
-    OPEN: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
-    IN_REVIEW: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-    VERIFIED: 'bg-green-500/10 text-green-400 border-green-500/20',
-    REMEDIATED: 'bg-teal-500/10 text-teal-400 border-teal-500/20',
-    CLOSED: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
-};
+const statusColors = FINDING_STATUS_BADGE;
 
 type SortField = 'title' | 'severity' | 'status' | 'created_at';
 type SortOrder = 'asc' | 'desc';

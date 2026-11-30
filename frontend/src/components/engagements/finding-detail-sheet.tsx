@@ -1,5 +1,6 @@
 'use client';
 
+import { FINDING_STATUS_BADGE } from '@/lib/finding-status';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -75,14 +76,7 @@ import { SEVERITY_SOLID as severityAccent, SEVERITY_BADGE as severityBadge } fro
 
 
 
-const statusBadge: Record<string, string> = {
-    OPEN: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
-    IN_REVIEW: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-    VERIFIED: 'bg-green-500/10 text-green-400 border-green-500/20',
-    CLOSED: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
-    FALSE_POSITIVE: 'bg-pink-500/10 text-pink-400 border-pink-500/20',
-    REMEDIATED: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-};
+const statusBadge = FINDING_STATUS_BADGE;
 
 const assetTypeColors: Record<string, string> = {
     IP_ADDRESS: 'text-blue-400',

@@ -14,6 +14,7 @@
  */
 'use client';
 
+import { FINDING_STATUSES } from '@/lib/finding-status';
 import type { EditorChangeMeta } from '@/components/ui/tiptap-editor';
 import { useParams } from '@/lib/hooks/use-params';
 import { buildFindingContext } from '@/lib/ai-entity-context';
@@ -78,13 +79,7 @@ const severities = [
     { value: 'INFO', label: 'Info', color: 'text-slate-400 bg-slate-500/10 border-slate-500/20' },
 ];
 
-const statuses = [
-    { value: 'OPEN', label: 'Open' },
-    { value: 'IN_REVIEW', label: 'In Review' },
-    { value: 'VERIFIED', label: 'Verified' },
-    { value: 'REMEDIATED', label: 'Remediated' },
-    { value: 'CLOSED', label: 'Closed' },
-];
+const statuses = FINDING_STATUSES;
 
 export default function EditFindingPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = useParams(params);
