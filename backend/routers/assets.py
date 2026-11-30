@@ -445,7 +445,10 @@ async def add_asset_port(
         raise HTTPException(status_code=404, detail="Asset not found")
 
     # Permission check
-    await require_engagement_perm(current_user, asset.engagement_id, Permission.ASSET_EDIT, db, action="modify this asset")
+    # The owner rule, as for editing the asset itself: its ports and links
+    # are part of the record.
+    await require_owned_perm(current_user, asset.engagement_id, asset.created_by,
+                             Permission.ASSET_EDIT, Permission.ASSET_EDIT_ANY, db, action="modify this asset")
 
     # Check for duplicates
     existing = await db.execute(
@@ -493,7 +496,10 @@ async def update_asset_port(
     if not asset:
         raise HTTPException(status_code=404, detail="Asset not found")
 
-    await require_engagement_perm(current_user, asset.engagement_id, Permission.ASSET_EDIT, db, action="modify this asset")
+    # The owner rule, as for editing the asset itself: its ports and links
+    # are part of the record.
+    await require_owned_perm(current_user, asset.engagement_id, asset.created_by,
+                             Permission.ASSET_EDIT, Permission.ASSET_EDIT_ANY, db, action="modify this asset")
 
     update_data = port_data.model_dump(exclude_unset=True)
 
@@ -541,7 +547,10 @@ async def delete_asset_port(
     if not asset:
         raise HTTPException(status_code=404, detail="Asset not found")
 
-    await require_engagement_perm(current_user, asset.engagement_id, Permission.ASSET_EDIT, db, action="modify this asset")
+    # The owner rule, as for editing the asset itself: its ports and links
+    # are part of the record.
+    await require_owned_perm(current_user, asset.engagement_id, asset.created_by,
+                             Permission.ASSET_EDIT, Permission.ASSET_EDIT_ANY, db, action="modify this asset")
 
     await db.delete(db_port)
     await db.commit()
@@ -955,7 +964,10 @@ async def _require_asset(asset_id: str, db: AsyncSession, current_user: User) ->
     if not asset:
         raise HTTPException(status_code=404, detail="Asset not found")
     # Write gate: READ_ONLY_ADMIN views everything but only writes with an explicit grant.
-    await require_engagement_perm(current_user, asset.engagement_id, Permission.ASSET_EDIT, db, action="modify this asset")
+    # The owner rule, as for editing the asset itself: its ports and links
+    # are part of the record.
+    await require_owned_perm(current_user, asset.engagement_id, asset.created_by,
+                             Permission.ASSET_EDIT, Permission.ASSET_EDIT_ANY, db, action="modify this asset")
     return asset
 
 

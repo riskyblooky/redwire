@@ -971,7 +971,10 @@ async def _require_testcase(testcase_id: str, db: AsyncSession, current_user: Us
     if not tc:
         raise HTTPException(status_code=404, detail="Test case not found")
     # Write gate: READ_ONLY_ADMIN views everything but only writes with an explicit grant.
-    await require_engagement_perm(current_user, tc.engagement_id, Permission.TESTCASE_EDIT, db)
+    # The owner rule, as for editing the test case itself: its links are
+    # part of the record.
+    await require_owned_perm(current_user, tc.engagement_id, tc.created_by,
+                             Permission.TESTCASE_EDIT, Permission.TESTCASE_EDIT_ANY, db, action="modify this test case")
     return tc
 
 

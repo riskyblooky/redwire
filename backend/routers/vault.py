@@ -577,7 +577,8 @@ async def link_vault_to_finding(
         raise HTTPException(status_code=404, detail="Vault item not found")
 
     # RBAC check
-    await require_engagement_perm(current_user, item.engagement_id, Permission.VAULT_EDIT, db)
+    await require_owned_perm(current_user, item.engagement_id, item.created_by,
+                             Permission.VAULT_EDIT, Permission.VAULT_EDIT_ANY, db, action="link this vault item")
 
     result = await db.execute(select(Finding).where(Finding.id == finding_id))
     finding = result.scalar_one_or_none()
@@ -621,7 +622,8 @@ async def unlink_vault_from_finding(
         raise HTTPException(status_code=404, detail="Vault item not found")
 
     # RBAC check
-    await require_engagement_perm(current_user, item.engagement_id, Permission.VAULT_EDIT, db)
+    await require_owned_perm(current_user, item.engagement_id, item.created_by,
+                             Permission.VAULT_EDIT, Permission.VAULT_EDIT_ANY, db, action="link this vault item")
 
     result = await db.execute(select(Finding).where(Finding.id == finding_id))
     finding = result.scalar_one_or_none()
@@ -661,7 +663,8 @@ async def link_vault_to_testcase(
         raise HTTPException(status_code=404, detail="Vault item not found")
 
     # RBAC check
-    await require_engagement_perm(current_user, item.engagement_id, Permission.VAULT_EDIT, db)
+    await require_owned_perm(current_user, item.engagement_id, item.created_by,
+                             Permission.VAULT_EDIT, Permission.VAULT_EDIT_ANY, db, action="link this vault item")
 
     result = await db.execute(select(TestCase).where(TestCase.id == testcase_id))
     testcase = result.scalar_one_or_none()
@@ -705,7 +708,8 @@ async def unlink_vault_from_testcase(
         raise HTTPException(status_code=404, detail="Vault item not found")
 
     # RBAC check
-    await require_engagement_perm(current_user, item.engagement_id, Permission.VAULT_EDIT, db)
+    await require_owned_perm(current_user, item.engagement_id, item.created_by,
+                             Permission.VAULT_EDIT, Permission.VAULT_EDIT_ANY, db, action="link this vault item")
 
     result = await db.execute(select(TestCase).where(TestCase.id == testcase_id))
     testcase = result.scalar_one_or_none()
@@ -746,7 +750,8 @@ async def link_vault_to_asset(
         raise HTTPException(status_code=404, detail="Vault item not found")
 
     # RBAC check
-    await require_engagement_perm(current_user, item.engagement_id, Permission.VAULT_EDIT, db)
+    await require_owned_perm(current_user, item.engagement_id, item.created_by,
+                             Permission.VAULT_EDIT, Permission.VAULT_EDIT_ANY, db, action="link this vault item")
 
     result = await db.execute(select(Asset).where(Asset.id == asset_id))
     asset = result.scalar_one_or_none()
@@ -790,7 +795,8 @@ async def unlink_vault_from_asset(
         raise HTTPException(status_code=404, detail="Vault item not found")
 
     # RBAC check
-    await require_engagement_perm(current_user, item.engagement_id, Permission.VAULT_EDIT, db)
+    await require_owned_perm(current_user, item.engagement_id, item.created_by,
+                             Permission.VAULT_EDIT, Permission.VAULT_EDIT_ANY, db, action="link this vault item")
 
     result = await db.execute(select(Asset).where(Asset.id == asset_id))
     asset = result.scalar_one_or_none()

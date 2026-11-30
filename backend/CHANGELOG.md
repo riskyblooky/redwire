@@ -26,6 +26,7 @@ section becomes one release entry.
 - The admin Users and Security → Accounts lists show an account's actions only where you can act on it: a delegated user or security manager no longer sees Edit, Reset or Disable on accounts above their own access, which the server refused.
 
 - Admin sections you can view but not change (read-only admins, or view-only permission holders) now say so and hide their Save, Create, Edit, Delete and toggle controls, which the server refused; settings stay visible with their fields disabled. Read-only admins can now see plugin settings (secrets stay masked).
+- Linking and unlinking an asset, test case or vault item, and adding, editing or removing an asset's ports, now follow the same owner rule as editing the record: on someone else's record you need asset_edit_any / testcase_edit_any / vault_edit_any. Before, the base edit permission was enough, so someone who couldn't edit a colleague's asset could still re-link it or change its ports. Findings, notes and cleanup artifacts already worked this way.
 
 ### Fixed
 - The engagement tab badges no longer count resources you can't view: someone with only engagement_view saw how many vault items, findings or notes an engagement held.
