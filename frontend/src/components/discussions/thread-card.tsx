@@ -51,10 +51,9 @@ export default function ThreadCard({ thread, currentUserId, users, targetComment
     const updateThread = useUpdateThread();
     const deleteThread = useDeleteThread();
     const canDelete = useCanDelete(thread.engagement_id, 'discussion', thread.created_by);
-    // Same rule as PATCH /threads: the creator, admins and team leads, or
-    // discussion_edit (usePermission passes admins and team leads).
-    const hasDiscussionEdit = usePermission(thread.engagement_id, 'discussion_edit');
-    const canResolve = thread.created_by === currentUserId || hasDiscussionEdit;
+    // Same rule as PUT /threads: discussion_edit, creator included
+    // (usePermission passes admins and team leads).
+    const canResolve = usePermission(thread.engagement_id, 'discussion_edit');
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
     const handleToggleResolved = async () => {

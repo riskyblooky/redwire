@@ -13,7 +13,7 @@ from models.testcase import TestCase
 from schemas.testcase import TestCaseCreate, TestCaseUpdate, TestCaseResponse
 from utils.link_visibility import hide_unviewable_links
 from auth.dependencies import get_current_user
-from auth.rbac import has_engagement_perm, is_engagement_member, require_engagement_perm, require_owned_perm, scope_filter, writes_every_engagement
+from auth.rbac import has_engagement_perm, require_engagement_perm, require_owned_perm, scope_filter, writes_every_engagement
 from models.permission import Permission
 import uuid
 from schemas.evidence import EvidenceResponse
@@ -910,24 +910,10 @@ async def upload_testcase_evidence(
             detail="Test case not found"
         )
 
-    # Check permissions
-    is_admin = writes_every_engagement(current_user)
-    is_creator = testcase.created_by == current_user.id
-
-    if not is_admin:
-        # GHSA-7x2f-ff7r-h388 #1: the is_creator bypass let an
-        # ex-member keep adding evidence to a testcase they created
-        # even after they were removed from the engagement. Gate on
-        # current membership.
-        if is_creator:
-            if not await is_engagement_member(current_user.id, testcase.engagement_id, db):
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="You are no longer a member of this engagement.",
-                )
-        else:
-            await require_engagement_perm(current_user, testcase.engagement_id, Permission.EVIDENCE_CREATE, db,
-                                          action="add evidence to this test case")
+    # The permission applies to the creator too: a creator bypass let a
+    # member downgraded to a role without it keep writing.
+    await require_engagement_perm(current_user, testcase.engagement_id, Permission.EVIDENCE_CREATE, db,
+                                  action="add evidence to this test case")
 
     new_evidence = await store_evidence(
         db, file, engagement_id=testcase.engagement_id, uploader=current_user,

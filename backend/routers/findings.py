@@ -24,7 +24,7 @@ from schemas.finding import FindingCreate, FindingUpdate, FindingResponse, TagRe
 from schemas.evidence import EvidenceResponse
 from utils.link_visibility import hide_unviewable_links
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, is_engagement_member, require_engagement_perm, require_owned_perm, role_bypasses, scope_filter, sees_every_engagement, writes_every_engagement
+from auth.rbac import check_engagement_permission, require_engagement_perm, require_owned_perm, role_bypasses, scope_filter, sees_every_engagement, writes_every_engagement
 from models.permission import Permission
 from utils.storage import storage_service
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
@@ -1124,23 +1124,10 @@ async def upload_evidence(
             detail="Finding not found"
         )
     
-    # Check permissions
-    is_admin = writes_every_engagement(current_user)
-    is_creator = finding.created_by == current_user.id
-    
-    if not is_admin:
-        # GHSA-7x2f-ff7r-h388 #1 (the finding-side path it missed): the
-        # creator bypass must still require current membership, or an
-        # ex-member keeps adding evidence to findings they created.
-        if is_creator:
-            if not await is_engagement_member(current_user.id, finding.engagement_id, db):
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="You are no longer a member of this engagement.",
-                )
-        else:
-            await require_engagement_perm(current_user, finding.engagement_id, Permission.EVIDENCE_CREATE, db,
-                                          action="add evidence to this finding")
+    # The permission applies to the creator too: a creator bypass let a
+    # member downgraded to a role without it keep writing.
+    await require_engagement_perm(current_user, finding.engagement_id, Permission.EVIDENCE_CREATE, db,
+                                  action="add evidence to this finding")
 
     if finding.status == FindingStatus.VERIFIED:
         # Chain of custody: what was verified is what the report proves.

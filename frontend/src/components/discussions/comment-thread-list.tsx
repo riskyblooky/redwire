@@ -11,7 +11,7 @@ import {
     type Thread,
     type Comment,
 } from '@/lib/hooks/use-discussions';
-import { useCanDelete } from '@/lib/hooks/use-permissions';
+import { useCanDelete, usePermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -123,6 +123,7 @@ export function CommentThread({ thread, active, orphaned, showQuote = true, onAc
     const deleteThread = useDeleteThread();
     const deleteComment = useDeleteComment();
     const canDeleteThread = useCanDelete(thread.engagement_id, 'discussion', thread.created_by);
+    const canResolve = usePermission(thread.engagement_id, 'discussion_edit');
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const [reply, setReply] = useState('');
     const [open, setOpen] = useState(false);
@@ -229,15 +230,17 @@ export function CommentThread({ thread, active, orphaned, showQuote = true, onAc
                                 <Trash2 className="h-3 w-3" /> Delete
                             </Button>
                         )}
-                        <Button
-                            size="sm"
-                            variant="ghost"
-                            className={cn('h-6 gap-1 text-[10px]', thread.is_resolved ? 'text-slate-400 hover:text-white' : 'text-emerald-400 hover:text-emerald-300')}
-                            onClick={() => resolveThread.mutate(thread.id)}
-                            disabled={resolveThread.isPending}
-                        >
-                            <Check className="h-3 w-3" /> {thread.is_resolved ? 'Reopen' : 'Resolve'}
-                        </Button>
+                        {canResolve && (
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                className={cn('h-6 gap-1 text-[10px]', thread.is_resolved ? 'text-slate-400 hover:text-white' : 'text-emerald-400 hover:text-emerald-300')}
+                                onClick={() => resolveThread.mutate(thread.id)}
+                                disabled={resolveThread.isPending}
+                            >
+                                <Check className="h-3 w-3" /> {thread.is_resolved ? 'Reopen' : 'Resolve'}
+                            </Button>
+                        )}
                     </div>
                 </div>
             )}

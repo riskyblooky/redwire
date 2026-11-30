@@ -60,13 +60,14 @@ async def test_ex_member_creator_cannot_change_thread(method, suffix, body, clie
     r = await client.request(method.upper(), f"/discussions/threads/{thread.id}{suffix}", json=body)
 
     assert r.status_code == 403
-    assert "no longer a member" in r.json()["detail"]
 
 
 async def test_member_creator_can_resolve_thread(client, db_session, make_user, authenticate_as):
     eng = await _make_engagement(db_session)
     creator = await make_user(role="operator")
-    await _assign(db_session, creator, eng, await _make_engagement_role(db_session, ["engagement_view", "discussion_view"]))
+    # discussion_edit is needed, creator or not (test_evidence_ex_member).
+    await _assign(db_session, creator, eng, await _make_engagement_role(
+        db_session, ["engagement_view", "discussion_view", "discussion_edit"]))
     thread = await _thread(db_session, eng, creator)
     authenticate_as(creator)
 

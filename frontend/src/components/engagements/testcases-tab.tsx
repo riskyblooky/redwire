@@ -50,7 +50,6 @@ import { LinkEntityDialog, LinkedIdMap, LinkResourceType } from '@/components/ui
 import { AttachmentQuickAddDialog } from '@/components/ui/attachment-quick-add-dialog';
 import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
 import { usePermission, useCanEdit, useCanDelete, useEngagementAccess } from '@/lib/hooks/use-permissions';
-import { useAuthStore } from '@/stores/auth-store';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useEngagementIntelInfraLinks } from '@/lib/hooks/use-intel';
 import { useRunbooks, useApplyRunbook, Runbook, RunbookItem } from '@/lib/hooks/use-runbooks';
@@ -177,13 +176,12 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
     const canDelete = useCanDelete(engagementId, 'testcase', testcase.created_by);
     // Each row action shows only with what its endpoint checks: links follow
     // the owner rule (canEdit), chain links need engagement_edit, quick-adds
-    // their own create permission (an attachment also its record's creator).
+    // their own create permission.
     const { can } = useEngagementAccess(engagementId);
-    const meId = useAuthStore((st) => st.user?.id);
     const canEditChain = can('engagement_edit');
     const canAddSub = can('testcase_create');
     const quick = { finding: can('finding_create'), vault: can('vault_create'), cleanup: can('cleanup_create'),
-                    attachment: can('evidence_create') || testcase.created_by === meId };
+                    attachment: can('evidence_create') };
     const deleteTestCase = useDeleteTestCase();
     const { confirm, ConfirmDialog } = useConfirmDialog();
     // Linked intel/infra come from the shared per-engagement batch (one request

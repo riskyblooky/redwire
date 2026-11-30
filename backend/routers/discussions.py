@@ -14,7 +14,7 @@ from schemas.discussion import (
     ActivityLogResponse
 )
 from auth.dependencies import get_current_user
-from auth.rbac import is_engagement_member, require_engagement_perm, require_owned_perm, scope_filter, sees_every_engagement, writes_every_engagement
+from auth.rbac import require_engagement_perm, require_owned_perm, scope_filter, sees_every_engagement, writes_every_engagement
 from models.permission import Permission
 from models.associations import EngagementAssignment
 from datetime import datetime, timedelta
@@ -278,25 +278,10 @@ async def update_thread(
     if not thread:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Thread not found")
     
-    # Check permissions - only creator, admins, or those with discussion_edit permission
-    is_admin = writes_every_engagement(current_user)
-    is_creator = thread.created_by == current_user.id
-
-    if not is_admin:
-        # GHSA-7x2f-ff7r-h388 #1 (CWE-863): the previous
-        # `if not (is_admin or is_creator)` short-circuit let a user
-        # who created a thread keep editing it forever, including
-        # after they were removed from the engagement. Gate the
-        # creator bypass on current engagement membership.
-        if is_creator:
-            if not await is_engagement_member(current_user.id, thread.engagement_id, db):
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="You are no longer a member of this engagement.",
-                )
-        else:
-            await require_engagement_perm(current_user, thread.engagement_id, Permission.DISCUSSION_EDIT, db,
-                                          action="modify threads")
+    # The permission applies to the creator too: a creator bypass let a
+    # member downgraded to a role without it keep writing.
+    await require_engagement_perm(current_user, thread.engagement_id, Permission.DISCUSSION_EDIT, db,
+                                  action="modify threads")
 
     update_data = thread_data.model_dump(exclude_unset=True)
     # Explicit nulls: title and is_resolved can't be cleared (was a 500).
@@ -359,21 +344,10 @@ async def resolve_thread(
     if not thread:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Thread not found")
     
-    # Check permissions
-    is_admin = writes_every_engagement(current_user)
-    is_creator = thread.created_by == current_user.id
-
-    if not is_admin:
-        # GHSA-7x2f-ff7r-h388 #1: same ex-member gate as update_thread above.
-        if is_creator:
-            if not await is_engagement_member(current_user.id, thread.engagement_id, db):
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="You are no longer a member of this engagement.",
-                )
-        else:
-            await require_engagement_perm(current_user, thread.engagement_id, Permission.DISCUSSION_EDIT, db,
-                                          action="resolve this thread")
+    # The permission applies to the creator too: a creator bypass let a
+    # member downgraded to a role without it keep writing.
+    await require_engagement_perm(current_user, thread.engagement_id, Permission.DISCUSSION_EDIT, db,
+                                  action="resolve this thread")
 
     thread.is_resolved = not thread.is_resolved
     await db.commit()
