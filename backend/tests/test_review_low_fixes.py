@@ -295,3 +295,38 @@ async def test_ws_bus_retries_until_redis_is_up(monkeypatch):
     await asyncio.wait_for(activated.wait(), 2)
     assert len(attempts) == 3 and bus.active
     bus._tasks = []
+
+
+async def test_retention_loop_prunes_once_per_cluster(monkeypatch):
+    """Two workers' loops: only the one holding the claim prunes."""
+    import utils.cluster as cluster
+    import utils.retention as retention
+    held, pruned = set(), []
+
+    async def fake_claim(name, ttl):
+        if name in held:
+            return False
+        held.add(name)
+        return True
+
+    async def fake_prune(db):
+        pruned.append(1)
+        return {}
+
+    class _Session:
+        async def __aenter__(self):
+            return None
+
+        async def __aexit__(self, *a):
+            return False
+
+    monkeypatch.setattr(cluster, "claim", fake_claim)
+    monkeypatch.setattr(retention, "prune_once", fake_prune)
+    monkeypatch.setattr(retention, "_FIRST_RUN_DELAY_S", 0)
+    monkeypatch.setattr(retention, "_INTERVAL_S", 3600)
+    tasks = [asyncio.create_task(retention.retention_loop(_Session)) for _ in range(2)]
+    await asyncio.sleep(0.05)
+    for t in tasks:
+        t.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
+    assert pruned == [1]

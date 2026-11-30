@@ -5,8 +5,10 @@ Windows (days; 0 keeps everything):
   NOTIFICATION_RETENTION_DAYS    default 90  — *read* notifications only
   ACTIVITY_LOG_RETENTION_DAYS    default 0   — the audit trail: opt-in
 
-Every worker runs the loop; the deletes are idempotent, so two workers
-pruning the same day just find nothing the second time.
+Every worker runs the loop, but a cluster claim lets only one prune per
+interval: two workers deleting the same ranges at once lock the same rows
+and can deadlock. The claim expires before the next cycle, so a dead
+worker's turn passes to another one; without Redis every worker prunes.
 """
 from __future__ import annotations
 
@@ -55,8 +57,12 @@ async def prune_once(db) -> dict:
 
 async def retention_loop(session_factory) -> None:
     await asyncio.sleep(_FIRST_RUN_DELAY_S)
+    from utils.cluster import claim
     while True:
         try:
+            if not await claim("retention-prune", max(60, _INTERVAL_S - 60)):
+                await asyncio.sleep(_INTERVAL_S)
+                continue
             async with session_factory() as db:
                 removed = await prune_once(db)
             if any(removed.values()):
