@@ -34,6 +34,7 @@ from models.intel_item import IntelItem
 from models.infra_item import InfraItem
 from models.discussion import Thread
 from schemas.evidence import EvidenceResponse
+from schemas.rbac import EngagementRoleResponse
 from fastapi import UploadFile, File, Form
 from utils.storage import storage_service
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict, manager
@@ -790,8 +791,13 @@ async def update_engagement(
     if not engagement:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Engagement not found")
     
-    await require_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_EDIT, db,
-                                  action="modify this engagement")
+    # A team-only change (the team dialog) needs engagement_manage_members,
+    # checked below; it doesn't also need engagement_edit.
+    _TEAM_FIELDS = {"assignments", "assigned_user_ids"}
+    sent = engagement_data.model_fields_set
+    if not (sent and sent <= _TEAM_FIELDS):
+        await require_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_EDIT, db,
+                                      action="modify this engagement")
     is_admin = writes_every_engagement(current_user)
 
     # GHSA-2gmw-jf4c-8q5g: COMPLETED is a terminal state. Once an engagement
@@ -1237,6 +1243,23 @@ async def upload_engagement_evidence(
     )
     
     return new_evidence
+
+
+@router.get("/{engagement_id}/assignable-roles", response_model=List[EngagementRoleResponse])
+async def list_assignable_roles(
+    engagement_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """The engagement roles the caller can hand out on this engagement: all
+    of them, for anyone holding engagement_manage_members here (see
+    _validate_assignments). The admin role list needs the global
+    manage_engagement_roles, which a member manager usually lacks."""
+    from models.engagement_role import EngagementRole
+    await require_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_MANAGE_MEMBERS, db,
+                                  action="change team membership")
+    rows = await db.execute(select(EngagementRole).order_by(EngagementRole.name, EngagementRole.id))
+    return rows.scalars().all()
 
 
 @router.get("/{engagement_id}/my-permissions", response_model=List[str])

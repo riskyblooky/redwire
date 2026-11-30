@@ -187,6 +187,17 @@ export function useEngagementsPage(options?: EngagementsPageQuery) {
 }
 
 // Fetch single engagement
+/** The roles the caller can hand out on this engagement (needs
+ *  engagement_manage_members there, not the admin manage_engagement_roles). */
+export function useAssignableRoles(engagementId: string | undefined, enabled: boolean = true) {
+    return useQuery<Pick<EngagementRole, 'id' | 'name' | 'description'>[]>({
+        queryKey: ['engagements', engagementId, 'assignable-roles'],
+        queryFn: async () => (await api.get(`/engagements/${engagementId}/assignable-roles`)).data,
+        enabled: enabled && !!engagementId,
+        staleTime: 60_000,
+    });
+}
+
 export function useEngagement(id: string) {
     return useQuery({
         queryKey: ['engagements', id],

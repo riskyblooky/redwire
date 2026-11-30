@@ -51,7 +51,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { format, parseISO, differenceInDays, isAfter } from 'date-fns';
 import { useSkillCategories, useEngagementSkills, useSetEngagementSkills, SKILL_LEVELS } from '@/lib/hooks/use-skills';
-import { useCanEdit } from '@/lib/hooks/use-permissions';
+import { useCanEdit, usePermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { apiErrorMessage } from '@/lib/api';
@@ -129,6 +129,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
     const { data: engagementTypesData } = useEngagementTypes();
     const engagementTypes = useMemo(() => engagementTypesData ?? [], [engagementTypesData]);
     const canEdit = useCanEdit(id, 'engagement' as any, engagement?.created_by);
+    const canManageMembers = usePermission(id, 'engagement_manage_members');
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
     const [formData, setFormData] = useState({
@@ -785,11 +786,11 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                                             </CardTitle>
                                             <CardDescription>Operators and their roles on this engagement</CardDescription>
                                         </div>
-                                        <Button type="button" variant="outline" size="sm"
+                                        {canManageMembers && <Button type="button" variant="outline" size="sm"
                                             onClick={() => setIsTeamDialogOpen(true)}
                                             className="border-indigo-500/30 bg-indigo-500/10 text-indigo-400 hover:bg-primary/90/20 gap-2">
                                             <Users className="h-4 w-4" /> Manage Team
-                                        </Button>
+                                        </Button>}
                                     </div>
                                 </CardHeader>
                                 <CardContent>
@@ -817,11 +818,11 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                                         <div className="flex flex-col items-center justify-center py-14 text-center gap-3">
                                             <Shield className="h-10 w-10 text-slate-700" />
                                             <p className="text-sm text-slate-500 italic">No personnel assigned.</p>
-                                            <Button type="button" variant="outline" size="sm"
+                                            {canManageMembers && <Button type="button" variant="outline" size="sm"
                                                 onClick={() => setIsTeamDialogOpen(true)}
                                                 className="border-indigo-500/30 bg-indigo-500/10 text-indigo-400 hover:bg-primary/90/20 gap-2 mt-1">
                                                 <Users className="h-4 w-4" /> Add Team Members
-                                            </Button>
+                                            </Button>}
                                         </div>
                                     )}
                                 </CardContent>

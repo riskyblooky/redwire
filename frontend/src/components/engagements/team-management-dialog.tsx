@@ -19,8 +19,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { useUsers } from '@/lib/hooks/use-users';
-import { useEngagementRoles } from '@/lib/hooks/use-admin-permissions';
-import { useUpdateEngagement, Engagement } from '@/lib/hooks/use-engagements';
+import { useUpdateEngagement, useAssignableRoles, Engagement } from '@/lib/hooks/use-engagements';
 import { UserPlus, Trash2, Shield, Loader2, User } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -38,7 +37,7 @@ export function TeamManagementDialog({ engagement, open, onOpenChange }: TeamMan
     // this component stays mounted on the engagement page for its open/close
     // animation, so ungated hooks would pull all users on every page load.
     const { data: users = [], isLoading: isLoadingUsers } = useUsers(open);
-    const { data: roles = [], isLoading: isLoadingRoles } = useEngagementRoles(open);
+    const { data: roles = [], isLoading: isLoadingRoles } = useAssignableRoles(engagement.id, open);
     const updateEngagement = useUpdateEngagement();
 
     const [assignments, setAssignments] = useState<{ user_id: string; role_id: string }[]>([]);

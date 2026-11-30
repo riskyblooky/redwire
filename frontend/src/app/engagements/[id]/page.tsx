@@ -75,7 +75,7 @@ import { AssetDetailSheet } from '@/components/engagements/asset-detail-sheet';
 import { QuickCreateVaultDialog, QuickCreateCleanupDialog, type QuickLinkTarget } from '@/components/engagements/quick-create-dialogs';
 import { useClients, useClientTypes } from '@/lib/hooks/use-clients';
 import { ClientDetailModal } from '@/components/clients/client-detail-modal';
-import { useCanEdit, useCanDelete, useEngagementAccess } from '@/lib/hooks/use-permissions';
+import { useCanEdit, useCanDelete, useEngagementAccess, usePermission } from '@/lib/hooks/use-permissions';
 import { canSeeEngagementTab, resolveEngagementTab } from '@/lib/engagement-tabs';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 
@@ -160,6 +160,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
 
     // Permission checks for engagement operations
     const canEditEngagement = useCanEdit(id, 'engagement' as any, engagement?.created_by);
+    const canManageMembers = usePermission(id, 'engagement_manage_members');
     const canDeleteEngagement = useCanDelete(id, 'engagement' as any, engagement?.created_by);
 
     const handleEdit = () => {
@@ -536,7 +537,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                     <TabsContent value="team" className="mt-6">
                         <TeamTab
                             engagement={engagement}
-                            canManageMembers={canEditEngagement}
+                            canManageMembers={canManageMembers}
                             onOpenTeamDialog={() => setIsTeamDialogOpen(true)}
                         />
                     </TabsContent>

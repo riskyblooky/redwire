@@ -13,6 +13,7 @@ section becomes one release entry.
 - `.env.example` documented plugin signature modes that don't exist (`warn`, `enforce`) and a PEM key. The modes are `off`, `preferred` and `required`, and the key is base64 (as `scripts/sign_plugin.py` prints it). `PLUGIN_VERIFY=enforce` used to switch signature checks **off** as an unknown value; `enforce` and `warn` are now accepted as `required` and `preferred`. If you set `enforce`, plugins without a valid signature will now be refused, as you intended.
 - The in-app admin help's "Rolling back" section still told you to check out an older tag and rebuild, which leaves the backend restarting in a loop. It now describes `deploy_server.sh --rollback` and `backup.sh --restore-db`, like the admin guide on GitHub.
 - Clicking a "New finding" notification opens the finding. It linked to a page that doesn't exist.
+- Managing an engagement's team follows **engagement_manage_members**, as the server always required. Manage Team showed to anyone with engagement_edit (saving then failed without manage_members), and someone with manage_members but not engagement_edit or the admin manage_engagement_roles permission saw no roles to pick and couldn't save. Team changes now need only engagement_manage_members, and the role list comes from the engagement (`GET /engagements/{id}/assignable-roles`).
 
 ## [1.9.5] — 2026-11-30
 
