@@ -19,7 +19,7 @@ import json
 import os
 import re
 import zlib
-from datetime import date, datetime
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -142,21 +142,11 @@ def _build(scheme):
 
 @pytest.fixture(autouse=True)
 def frozen_clock(monkeypatch):
-    class _DT(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return FIXED_NOW
-
-    class _D(date):
-        @classmethod
-        def today(cls):
-            return FIXED_NOW.date()
     import utils.reports.content as content
     import utils.reports.markdown_report as md
     import utils.reports.pdf.cover as cover
-    monkeypatch.setattr(md, "datetime", _DT)
-    monkeypatch.setattr(cover, "datetime", _DT)
-    monkeypatch.setattr(content, "date", _D)
+    for mod in (content, md, cover):
+        monkeypatch.setattr(mod, "utcnow", lambda: FIXED_NOW)
 
 
 def _check(text: str, name: str):

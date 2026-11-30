@@ -18,6 +18,7 @@ from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission
 from models.permission import Permission
 from datetime import datetime
+from utils.timeutil import wall_clock
 
 router = APIRouter(prefix="/calendar", tags=["calendar"])
 
@@ -44,8 +45,8 @@ async def get_calendar_events(
     if start and end:
         # Calendar times are wall-clock values with no zone (as entered); the
         # client sends ranges the same way. A zone, if sent, is dropped.
-        start_naive = start.replace(tzinfo=None) if start.tzinfo else start
-        end_naive = end.replace(tzinfo=None) if end.tzinfo else end
+        start_naive = wall_clock(start)
+        end_naive = wall_clock(end)
         query = query.where(
             CalendarEvent.start_time <= end_naive,
             CalendarEvent.end_time >= start_naive
@@ -186,8 +187,8 @@ async def get_calendar_feed(
     # Ensure naive datetimes for SQL comparison against naive columns
     # Calendar times are wall-clock values with no zone (as entered); the
     # client sends ranges the same way. A zone, if sent, is dropped.
-    start_naive = start.replace(tzinfo=None) if start.tzinfo else start
-    end_naive = end.replace(tzinfo=None) if end.tzinfo else end
+    start_naive = wall_clock(start)
+    end_naive = wall_clock(end)
 
     # Parse user_ids filter
     filter_user_ids = [uid.strip() for uid in user_ids.split(",")] if user_ids else None
@@ -343,8 +344,8 @@ async def get_team_availability(
 
     # Calendar times are wall-clock values with no zone (as entered); the
     # client sends ranges the same way. A zone, if sent, is dropped.
-    start_naive = start.replace(tzinfo=None) if start.tzinfo else start
-    end_naive = end.replace(tzinfo=None) if end.tzinfo else end
+    start_naive = wall_clock(start)
+    end_naive = wall_clock(end)
 
     # Get all active users
     users_result = await db.execute(
@@ -469,8 +470,8 @@ async def auto_assign_users(
 
     # Calendar times are wall-clock values with no zone (as entered); the
     # client sends ranges the same way. A zone, if sent, is dropped.
-    start_naive = start.replace(tzinfo=None) if start.tzinfo else start
-    end_naive = end.replace(tzinfo=None) if end.tzinfo else end
+    start_naive = wall_clock(start)
+    end_naive = wall_clock(end)
 
     # Get all active users
     users_result = await db.execute(

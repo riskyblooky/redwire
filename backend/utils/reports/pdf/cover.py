@@ -1,5 +1,4 @@
 """PDF report — cover page, page header/footer, table of contents and section header bars."""
-from datetime import datetime
 from reportlab.lib import colors
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch
@@ -9,6 +8,7 @@ from utils.reports.content import _v
 from utils.reports.common import _escape_xml, _t
 from utils.reports.pdf.page import _decode_logo
 from utils.reports.pdf.text import _bold_font
+from utils.timeutil import utcnow
 
 
 class CoverMixin:
@@ -149,7 +149,7 @@ class CoverMixin:
         # Date
         canvas.setFillColor(colors.HexColor('#94A3B8'))
         canvas.setFont(font, 8)
-        canvas.drawRightString(W - 54, band_y, datetime.now().strftime('%B %d, %Y'))
+        canvas.drawRightString(W - 54, band_y, utcnow().strftime('%B %d, %Y'))
 
         # ── Red accent rule (all templates except full-bleed image) ──
         if template != 'full_bleed_image':

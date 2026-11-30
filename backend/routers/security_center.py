@@ -34,6 +34,7 @@ from models.security_event import HttpRequestLog, HttpTrafficHourly, SecurityEve
 from models.user import User, UserRole
 from utils import http_log_ingest
 from utils.security_events import record_security_event
+from utils.timeutil import to_naive_utc
 
 router = APIRouter(prefix="/admin/security", tags=["security-center"])
 
@@ -528,7 +529,7 @@ def _tls_cert_days(host: str, server: str = "nginx", port: int = 443) -> tuple[O
             der = tls.getpeercert(binary_form=True)
     cert = x509.load_der_x509_certificate(der)
     expires = getattr(cert, "not_valid_after_utc", None) or cert.not_valid_after
-    expires = expires.replace(tzinfo=None)
+    expires = to_naive_utc(expires) if expires.tzinfo else expires  # not_valid_after is naive UTC
     issuer = cert.issuer.get_attributes_for_oid(NameOID.COMMON_NAME)
     return (expires - datetime.utcnow()).days, (issuer[0].value if issuer else None), cert.issuer == cert.subject
 

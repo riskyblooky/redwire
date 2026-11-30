@@ -13,6 +13,9 @@ section becomes one release entry.
 - Signing in with SSO now keeps the session refreshed in the background like a password sign-in; it used to wait for a request to fail first. Changing your password or two-factor settings on the profile page does the same with the new session. A sign-in the server rejects also clears the stored token and the previous user's engagement selection.
 - Creating or renaming a configurable type, an engagement type or an infrastructure link no longer reports any failure as "must be unique" / "already exists": only a real duplicate says so. A duplicate group, engagement role, client type or skills import now answers 409 like every other duplicate, not 400.
 - Replacing an evidence file (image edit) or stripping its EXIF data keeps the original file if the save fails; the file used to be overwritten before the save, so a failure left the new bytes with the old details.
+- Intel feed items whose publish date carries a timezone offset (most RSS feeds, e.g. `+0200`) are stored at the right time; the offset used to be dropped, putting them hours off. The same applies to a manual intel item's published date and to dashboard date ranges sent with an offset.
+- Report cover and Markdown report dates use UTC rather than the server's local time zone.
+- Uploading or downloading large vault files, reading or stripping EXIF data, exporting an engagement and importing a spray log no longer stall other requests on the same server worker while they run.
 
 ## [1.9.6] — 2026-11-30
 

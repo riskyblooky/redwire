@@ -26,6 +26,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from models.intel_feed import IntelFeed
 from models.intel_item import IntelItem
 from utils.ssrf import OutboundURLError, validate_outbound_url
+from utils.timeutil import parse_iso_utc, to_naive_utc
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +50,7 @@ def _parse_date(date_str):
     if not date_str:
         return None
     try:
-        return datetime.fromisoformat(date_str.replace("Z", "+00:00")).replace(tzinfo=None)
+        return parse_iso_utc(date_str)
     except Exception:
         return None
 
@@ -59,7 +60,7 @@ def _parse_rss_date(date_str):
         return None
     from email.utils import parsedate_to_datetime
     try:
-        return parsedate_to_datetime(date_str).replace(tzinfo=None)
+        return to_naive_utc(parsedate_to_datetime(date_str))
     except Exception:
         return _parse_date(date_str)
 

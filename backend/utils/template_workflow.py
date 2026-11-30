@@ -18,6 +18,7 @@ from fastapi import HTTPException, status
 from models.template_status import TemplateStatus
 from models.user import User
 from schemas.template_workflow import TemplateApproveRequest
+from utils.timeutil import to_naive_utc
 
 
 logger = logging.getLogger(__name__)
@@ -60,12 +61,8 @@ def enforce_approve_workflow(
             )
         # Normalize both sides to naive UTC — the DB column is naive and the
         # Pydantic-deserialized value may carry tz info from the client.
-        current = (
-            obj.updated_at.replace(tzinfo=None)
-            if obj.updated_at and obj.updated_at.tzinfo
-            else obj.updated_at
-        )
-        seen = expected.replace(tzinfo=None) if expected.tzinfo else expected
+        current = to_naive_utc(obj.updated_at)
+        seen = to_naive_utc(expected)
         if current != seen:
             logger.warning(
                 "Blocked stale-revision approve on %s %s by user %s: current=%s reviewer-saw=%s",

@@ -34,6 +34,7 @@ from utils.ssrf import validate_outbound_url, validate_outbound_url_sync, Outbou
 
 import logging
 from utils import storage_tx
+from utils.timeutil import to_naive_utc
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/intel", tags=["intelligence"])
@@ -100,9 +101,7 @@ async def create_intel_item(
     """Create a manual intel item."""
     await require_global_permission(Permission.INTEL_CREATE, current_user, db)
     item_data = data.model_dump()
-    # Strip timezone from published_at
-    if item_data.get("published_at") and hasattr(item_data["published_at"], "tzinfo") and item_data["published_at"].tzinfo:
-        item_data["published_at"] = item_data["published_at"].replace(tzinfo=None)
+    item_data["published_at"] = to_naive_utc(item_data.get("published_at"))
 
     item = IntelItem(**item_data, created_by=current_user.id)
     db.add(item)

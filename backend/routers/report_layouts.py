@@ -18,6 +18,7 @@ from schemas.report_layout import (
 from auth.dependencies import get_current_user
 from auth.rbac import has_engagement_perm
 from models.permission import Permission
+from utils.timeutil import to_naive_utc
 
 router = APIRouter(prefix="/engagements", tags=["report-layouts"])
 
@@ -33,8 +34,7 @@ async def _check_report_write(user: User, engagement_id: str, db: AsyncSession):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
 
 
-def _naive(dt: datetime) -> datetime:
-    return dt.replace(tzinfo=None) if dt.tzinfo else dt
+_naive = to_naive_utc  # updated_at is an instant
 
 
 def _assert_layout_current(layout: ReportLayout, expected: Optional[datetime]) -> None:

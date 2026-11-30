@@ -45,6 +45,7 @@ from models.discussion import ResourceType
 from auth.permissions import has_global_permission
 from models.permission import Permission
 from datetime import datetime, timedelta
+from utils.timeutil import wall_clock
 
 logger = logging.getLogger(__name__)
 
@@ -52,9 +53,8 @@ router = APIRouter(prefix="/engagements", tags=["engagements"])
 
 
 # ── Helper: auto-create default phases ──────────────────────────
-def _naive(d):
-    # asyncpg needs naive datetimes for DateTime columns.
-    return d.replace(tzinfo=None) if d is not None and d.tzinfo else d
+# Engagement / phase dates are wall-clock (see utils/timeutil).
+_naive = wall_clock
 
 
 def default_phase_ranges(start, end) -> dict:
@@ -706,7 +706,7 @@ async def create_engagement(
     # Strip timezone info from dates (asyncpg requires naive datetimes for DateTime columns)
     for date_field in ('start_date', 'end_date'):
         if data.get(date_field) and hasattr(data[date_field], 'tzinfo') and data[date_field].tzinfo:
-            data[date_field] = data[date_field].replace(tzinfo=None)
+            data[date_field] = wall_clock(data[date_field])
 
     new_engagement = Engagement(
         **data,
@@ -924,7 +924,7 @@ async def update_engagement(
     # Strip timezone info from dates (asyncpg requires naive datetimes for DateTime columns)
     for date_field in ('start_date', 'end_date'):
         if date_field in update_data and update_data[date_field] and hasattr(update_data[date_field], 'tzinfo') and update_data[date_field].tzinfo:
-            update_data[date_field] = update_data[date_field].replace(tzinfo=None)
+            update_data[date_field] = wall_clock(update_data[date_field])
 
     old_start, old_end = engagement.start_date, engagement.end_date
     for field, value in update_data.items():
@@ -1365,7 +1365,7 @@ async def update_engagement_phases(
         for field in ("planned_start", "planned_end"):
             if field in phase_update.model_fields_set:
                 dt = getattr(phase_update, field)
-                setattr(phase, field, dt.replace(tzinfo=None) if dt is not None and dt.tzinfo else dt)
+                setattr(phase, field, wall_clock(dt))
 
     await db.commit()
 

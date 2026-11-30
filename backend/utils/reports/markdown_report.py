@@ -1,6 +1,5 @@
 """Markdown report generator."""
 import re
-from datetime import datetime
 from html import unescape as _html_unescape
 from models.cleanup_artifact import CleanupArtifact
 from models.engagement import Engagement
@@ -11,6 +10,7 @@ from models.testcase import TestCase
 from typing import List, Optional
 from utils.reports.content import SEVERITY_ORDER, build_report_document
 from utils.reports.common import _DEFAULTS
+from utils.timeutil import utcnow
 
 
 def _markdown_from_html(html: str) -> str:
@@ -114,7 +114,7 @@ class MarkdownReportGenerator:
             parts.append(f'**{_t(doc.banner.text)}**\n')
         parts.append(f'# {_t(doc.title)}: {_t(doc.engagement_name)}\n')
         parts.append(f'**Client:** {_t(doc.client)}  ')
-        parts.append(f'**Date:** {datetime.now().strftime("%B %d, %Y")}\n')
+        parts.append(f'**Date:** {utcnow().strftime("%B %d, %Y")}\n')
         parts.append('---\n')
 
         render = {

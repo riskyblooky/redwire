@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, and_, extract, case, literal_column, or_, distinct
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import List, Dict, Any, Optional
 from database import get_db
 from models.user import User
@@ -15,6 +15,7 @@ from models.discussion import ActivityLog
 from auth.dependencies import get_current_user
 from auth.rbac import apply_stats_scope, scope_to_assignments
 import asyncio
+from utils.timeutil import parse_iso_utc, utcnow
 
 router = APIRouter(prefix="/stats", tags=["stats"])
 
@@ -22,11 +23,11 @@ router = APIRouter(prefix="/stats", tags=["stats"])
 def _parse_date_range(start_date: str = None, end_date: str = None, days: int = None):
     """Helper to parse date range from query params."""
     if start_date and end_date:
-        start = datetime.fromisoformat(start_date.replace('Z', '+00:00')).replace(tzinfo=None)
-        end = datetime.fromisoformat(end_date.replace('Z', '+00:00')).replace(tzinfo=None)
+        start = parse_iso_utc(start_date)
+        end = parse_iso_utc(end_date)
         return start, end
     elif days:
-        end = datetime.now(timezone.utc).replace(tzinfo=None)
+        end = utcnow()
         start = end - timedelta(days=days)
         return start, end
     return None, None
@@ -78,7 +79,7 @@ async def get_overview_stats(
     avg_cvss_query = select(func.avg(_numeric_cvss())).where(Finding.cvss_score.isnot(None))
 
     # Active users (users who created findings/engagements in last 30 days)
-    thirty_days_ago = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=30)
+    thirty_days_ago = utcnow() - timedelta(days=30)
     user_activity_query = select(func.count(func.distinct(Finding.created_by))).where(
         Finding.created_at >= thirty_days_ago
     )
@@ -132,14 +133,14 @@ async def get_findings_timeline(
 
     # Determine date range
     if start_date and end_date:
-        start = datetime.fromisoformat(start_date.replace('Z', '+00:00')).replace(tzinfo=None)
-        end = datetime.fromisoformat(end_date.replace('Z', '+00:00')).replace(tzinfo=None)
+        start = parse_iso_utc(start_date)
+        end = parse_iso_utc(end_date)
     elif days:
-        start = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)
-        end = datetime.now(timezone.utc).replace(tzinfo=None)
+        start = utcnow() - timedelta(days=days)
+        end = utcnow()
     else:
-        start = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=30)
-        end = datetime.now(timezone.utc).replace(tzinfo=None)
+        start = utcnow() - timedelta(days=30)
+        end = utcnow()
 
     # Group findings by date
     date_col = func.date_trunc('day', Finding.created_at).label('date')
@@ -186,8 +187,8 @@ async def get_severity_distribution(
 
     # Apply date filtering if provided
     if start_date and end_date:
-        start = datetime.fromisoformat(start_date.replace('Z', '+00:00')).replace(tzinfo=None)
-        end = datetime.fromisoformat(end_date.replace('Z', '+00:00')).replace(tzinfo=None)
+        start = parse_iso_utc(start_date)
+        end = parse_iso_utc(end_date)
         query = query.where(Finding.created_at >= start, Finding.created_at <= end)
 
     query = scope_to_assignments(query, Finding.engagement_id, engagement_id, is_admin, allowed)
@@ -229,8 +230,8 @@ async def get_user_activity(
     )
 
     if start_date and end_date:
-        start = datetime.fromisoformat(start_date.replace('Z', '+00:00')).replace(tzinfo=None)
-        end = datetime.fromisoformat(end_date.replace('Z', '+00:00')).replace(tzinfo=None)
+        start = parse_iso_utc(start_date)
+        end = parse_iso_utc(end_date)
         query = query.where(ActivityLog.created_at >= start, ActivityLog.created_at <= end)
 
     query = scope_to_assignments(query, ActivityLog.engagement_id, engagement_id, is_admin, allowed)
@@ -278,8 +279,8 @@ async def get_engagement_status(
 
     # Apply date filtering if provided
     if start_date and end_date:
-        start = datetime.fromisoformat(start_date.replace('Z', '+00:00')).replace(tzinfo=None)
-        end = datetime.fromisoformat(end_date.replace('Z', '+00:00')).replace(tzinfo=None)
+        start = parse_iso_utc(start_date)
+        end = parse_iso_utc(end_date)
         query = query.where(Engagement.created_at >= start, Engagement.created_at <= end)
 
     query = scope_to_assignments(query, Engagement.id, engagement_id, is_admin, allowed)

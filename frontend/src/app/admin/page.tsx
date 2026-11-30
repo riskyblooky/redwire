@@ -621,7 +621,7 @@ export default function AdminPage() {
                                                 </TableCell>
                                                 <TableCell className="text-slate-400 text-sm whitespace-nowrap">
                                                     <div className="flex flex-col gap-0.5">
-                                                        <span>{format(new Date(user.created_at), 'MMM d, yyyy')}</span>
+                                                        <span>{format(parseUTCDate(user.created_at), 'MMM d, yyyy')}</span>
                                                         <span className="text-[10px] text-slate-500 italic">
                                                             Login: {user.last_login ? format(new Date(user.last_login), 'HH:mm') : 'Never'}
                                                         </span>

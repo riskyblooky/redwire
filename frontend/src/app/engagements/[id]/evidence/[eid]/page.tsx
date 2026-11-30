@@ -69,7 +69,7 @@ import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
+import { cn, parseUTCDate } from '@/lib/utils';
 import { Textarea } from '@/components/ui/textarea';
 import { Pencil, Save, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -602,7 +602,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                         <div>
                                             <p className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Date Added</p>
                                             <p className="text-sm text-slate-200">
-                                                {format(new Date(evidence.created_at), 'PPPp')}
+                                                {format(parseUTCDate(evidence.created_at), 'PPPp')}
                                             </p>
                                         </div>
                                     </div>

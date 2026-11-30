@@ -21,6 +21,7 @@ from datetime import datetime, timedelta
 from utils.collaboration import create_activity_log
 from utils.collaboration import manager
 import logging
+from utils.timeutil import parse_iso_utc, to_naive_utc
 
 logger = logging.getLogger(__name__)
 
@@ -843,9 +844,9 @@ def _feed_as_dt(v):
     if v is None:
         return None
     if isinstance(v, datetime):
-        return v
+        return to_naive_utc(v)
     try:
-        return datetime.fromisoformat(str(v).replace("Z", "+00:00")).replace(tzinfo=None)
+        return parse_iso_utc(str(v))
     except Exception:
         return None
 

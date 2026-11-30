@@ -26,12 +26,13 @@ from schemas.api_token import (
 from auth.dependencies import get_current_user
 from auth.permissions import guard_user_admin_action, require_global_permission, require_global_permission_or_auditor
 from models.permission import Permission
-from datetime import datetime, timezone
+from datetime import datetime
 import uuid
 import hashlib
 import secrets
 import logging
 from utils.security_events import record_security_event
+from utils.timeutil import to_naive_utc
 
 logger = logging.getLogger(__name__)
 
@@ -59,12 +60,7 @@ def _generate_token(permission: str) -> tuple[str, str, str]:
 # ─── User endpoints ──────────────────────────────────────────────────────────
 
 
-def _naive_utc(value):
-    """Stored expiries are naive UTC (compared with utcnow()): convert an
-    offset-aware input rather than just dropping its offset."""
-    if value is None or value.tzinfo is None:
-        return value
-    return value.astimezone(timezone.utc).replace(tzinfo=None)
+_naive_utc = to_naive_utc  # stored expiries are naive UTC
 
 @router.get(
     "/api-tokens",

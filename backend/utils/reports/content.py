@@ -35,6 +35,7 @@ from typing import Any, Optional
 from scoring.display import outcome_label
 from scoring.registry import DEFAULT_MODEL_ID, scoring_registry
 from utils.marking import MarkingEngine
+from utils.timeutil import utcnow
 
 
 # ── small shared helpers (also used by the renderers) ─────────────
@@ -503,7 +504,7 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
     title = (getattr(theme, 'cover_title', None) if theme else None) or default_title
     return ReportDocument(
         engagement=engagement, title=title, client=getattr(engagement, 'client_name', None) or '',
-        engagement_name=getattr(engagement, 'name', None) or '', generated_on=date.today(),
+        engagement_name=getattr(engagement, 'name', None) or '', generated_on=utcnow().date(),
         marking=engine, sections=s_items, findings=f_items, testcases=t_items, cleanup=c_items,
         banner=banner, structural_mark=structural, default_mark=mk.mark(None, None),
         severity_counts=counts)

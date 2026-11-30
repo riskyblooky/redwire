@@ -6,6 +6,7 @@ Admins create widget definitions; users place them on their personal dashboard.
 from sqlalchemy import Column, String, Boolean, Text, JSON, ForeignKey, DateTime
 from sqlalchemy.sql import func
 from database import Base
+from datetime import datetime
 import uuid
 import enum
 
@@ -53,5 +54,6 @@ class DashboardWidget(Base):
     is_system = Column(Boolean, default=False)  # Built-in widgets can't be deleted
     is_active = Column(Boolean, default=True)
     created_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    # Naive UTC like every other table (utils/timeutil); was timestamptz.
+    created_at = Column(DateTime, default=datetime.utcnow, server_default=func.now())
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, server_default=func.now())

@@ -1,3 +1,4 @@
+from datetime import datetime
 from sqlalchemy import Column, String, Integer, Boolean, DateTime, ForeignKey, Text
 from sqlalchemy.orm import backref, relationship
 from database import Base, AuditMixin
@@ -73,7 +74,7 @@ class SprayResult(Base):
     target_port = Column(Integer, nullable=True)
     password = Column(EncryptedText, nullable=True)     # Fernet-encrypted at rest
 
-    created_at = Column(DateTime, server_default="now()")
+    created_at = Column(DateTime, default=datetime.utcnow, server_default="now()")  # naive UTC set by the app; server default only for raw inserts
 
     # Relationships
     campaign = relationship("SprayCampaign", back_populates="results")
