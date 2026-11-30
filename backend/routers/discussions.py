@@ -798,17 +798,11 @@ FEED_CONTENT_TYPES = {
 
 # The view permission each feed resource type needs, matching that
 # resource's own GET. Anything unlisted needs engagement_view.
-_FEED_TYPE_VIEW_PERM = {
-    "finding": Permission.FINDING_VIEW,
-    "testcase": Permission.TESTCASE_VIEW,
-    "note": Permission.NOTE_VIEW,
-    "asset": Permission.ASSET_VIEW,
-    "evidence": Permission.EVIDENCE_VIEW,
-    "cleanup_artifact": Permission.CLEANUP_VIEW,
-    "vault": Permission.VAULT_VIEW,
-    "comment": Permission.DISCUSSION_VIEW,
-    "thread": Permission.DISCUSSION_VIEW,
-}
+def _feed_type_view_perm() -> dict:
+    """Activity resource types and the view permission that shows their
+    rows; anything else is engagement-level and needs engagement_view."""
+    from auth.rbac import type_view_permissions
+    return type_view_permissions()
 
 
 async def _feed_visibility_clause(db: AsyncSession, user: User, engagement_id: str):
@@ -821,10 +815,11 @@ async def _feed_visibility_clause(db: AsyncSession, user: User, engagement_id: s
     held = await engagement_permissions(user, engagement_id, db)
     if not held:
         return None
-    allowed = [t for t, p in _FEED_TYPE_VIEW_PERM.items() if p.value in held]
+    type_perms = _feed_type_view_perm()
+    allowed = [t for t, p in type_perms.items() if p.value in held]
     clauses = [ActivityLog.resource_type.in_(allowed)] if allowed else []
     if Permission.ENGAGEMENT_VIEW.value in held:
-        clauses.append(ActivityLog.resource_type.notin_(list(_FEED_TYPE_VIEW_PERM)))
+        clauses.append(ActivityLog.resource_type.notin_(list(type_perms)))
     return or_(*clauses) if clauses else sa_false()
 
 

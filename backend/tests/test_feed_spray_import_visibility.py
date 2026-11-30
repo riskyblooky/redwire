@@ -1,0 +1,33 @@
+"""Spray-campaign and scan-import rows in an engagement's activity follow
+the permission of the data they describe (vault_view, asset_view), like
+every other record type; they needed only engagement_view."""
+
+from __future__ import annotations
+
+import uuid
+
+from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role
+
+
+async def test_spray_and_import_rows_need_their_view_permission(client, db_session, make_user, authenticate_as):
+    from models.discussion import ActivityLog
+    eng = await _make_engagement(db_session)
+    for rtype in ("spray", "import", "engagement"):
+        db_session.add(ActivityLog(engagement_id=eng.id, action=f"created_{rtype}", resource_type=rtype,
+                                   resource_id=str(uuid.uuid4()), resource_name=f"{rtype} name"))
+    plain, full = await make_user(), await make_user()
+    await _assign(db_session, plain, eng, await _make_engagement_role(db_session, ["engagement_view"]))
+    await _assign(db_session, full, eng, await _make_engagement_role(
+        db_session, ["engagement_view", "vault_view", "asset_view"]))
+    await db_session.commit()
+
+    # The feed shows content types by default; ask for these explicitly.
+    for path, extra in (("/discussions/activity", {}),
+                        ("/discussions/activity/feed", {"resource_types": "spray,import,engagement"})):
+        params = {"engagement_id": eng.id, **extra}
+        authenticate_as(plain)
+        rows = (await client.get(path, params=params)).json()["items"]
+        assert [r["resource_type"] for r in rows] == ["engagement"], path
+        authenticate_as(full)
+        rows = (await client.get(path, params=params)).json()["items"]
+        assert sorted(r["resource_type"] for r in rows) == ["engagement", "import", "spray"], path

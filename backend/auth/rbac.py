@@ -340,7 +340,7 @@ async def engagement_permissions(user, engagement_id: str, db: AsyncSession) -> 
 
 # Each engagement record type and the permission that reveals its content.
 # Aliases cover the spellings the routers use for the same type.
-def _type_view_permissions() -> dict:
+def type_view_permissions() -> dict:
     from models.permission import Permission as P
     return {
         "finding": P.FINDING_VIEW, "testcase": P.TESTCASE_VIEW, "asset": P.ASSET_VIEW,
@@ -348,6 +348,9 @@ def _type_view_permissions() -> dict:
         "cleanup": P.CLEANUP_VIEW, "cleanup_artifact": P.CLEANUP_VIEW,
         "vault": P.VAULT_VIEW, "vault_item": P.VAULT_VIEW,
         "thread": P.DISCUSSION_VIEW, "comment": P.DISCUSSION_VIEW,
+        # Activity-only types: a spray campaign holds tried credentials (the
+        # spray routes need vault_view); a scan import creates assets.
+        "spray": P.VAULT_VIEW, "import": P.ASSET_VIEW,
     }
 
 
@@ -359,7 +362,7 @@ async def viewable_types(user, engagement_id: str, db: AsyncSession) -> set:
     label, an embedded linked item) includes it only when its type is in
     here, matching that resource's own GET. Membership alone isn't enough."""
     held = await engagement_permissions(user, engagement_id, db)
-    return {t for t, p in _type_view_permissions().items() if p.value in held}
+    return {t for t, p in type_view_permissions().items() if p.value in held}
 
 
 def _denied(permission, action: str) -> HTTPException:
