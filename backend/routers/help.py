@@ -14,8 +14,8 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from auth.dependencies import get_current_user
-from models.user import User, UserRole
+from auth.dependencies import get_current_user, reads_admin_settings
+from models.user import User
 
 router = APIRouter(prefix="/help", tags=["help"])
 
@@ -47,11 +47,10 @@ _DOCS = [
 ]
 _BY_SLUG = {d["slug"]: d for d in _DOCS}
 
-_ADMIN_ROLES = (UserRole.ADMIN, UserRole.READ_ONLY_ADMIN)
-
-
 def _is_admin(user: User) -> bool:
-    return user.role in _ADMIN_ROLES
+    # The admin guides go to whoever reads the admin settings (the same
+    # flag the admin pages use).
+    return reads_admin_settings(user)
 
 
 @router.get("/docs")

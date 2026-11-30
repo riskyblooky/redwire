@@ -9,7 +9,8 @@ from typing import List
 from database import get_db
 from auth.dependencies import get_current_user, require_roles, ADMIN_ROLES
 from auth.permissions import (
-    require_global_permission, global_permission_set, engagement_permission_ceiling,
+    require_global_permission, require_global_permission_or_auditor, global_permission_set,
+    engagement_permission_ceiling, holds_every_global_permission,
 )
 from models.user import User, UserRole
 from models.group import Group
@@ -152,8 +153,7 @@ async def list_permissions(
     MANAGE_GROUPS so a delegated group-manager (not just ADMIN) can use the
     permission-management UI, mirroring the write ops in this router. READ_ONLY_ADMIN
     auditors keep read visibility."""
-    if current_user.role != UserRole.READ_ONLY_ADMIN:
-        await require_global_permission(Permission.MANAGE_GROUPS, current_user, db)
+    await require_global_permission_or_auditor(Permission.MANAGE_GROUPS, current_user, db)
 
     result = []
     for category, perms in PERMISSION_CATEGORIES.items():
@@ -186,8 +186,7 @@ async def list_groups(
     """List all groups with their permissions. Gated on MANAGE_GROUPS to match
     this router's group write ops (so a delegated manager can list them). READ_ONLY_ADMIN
     auditors keep read visibility."""
-    if current_user.role != UserRole.READ_ONLY_ADMIN:
-        await require_global_permission(Permission.MANAGE_GROUPS, current_user, db)
+    await require_global_permission_or_auditor(Permission.MANAGE_GROUPS, current_user, db)
 
     from sqlalchemy.orm import selectinload
     
@@ -352,8 +351,7 @@ async def update_group_permissions(
     # groups (e.g. Default — every user) must not be mutated via this route
     # by a non-admin manager.
     if group.is_system or group.is_default:
-        is_admin = current_user.role == UserRole.ADMIN
-        if not is_admin:
+        if not holds_every_global_permission(current_user):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Cannot modify permissions on a system or default group"
@@ -397,8 +395,7 @@ async def list_engagement_roles(
     """List all engagement roles with their permissions. Gated on
     MANAGE_ENGAGEMENT_ROLES to match this router's role write ops. READ_ONLY_ADMIN
     auditors keep read visibility."""
-    if current_user.role != UserRole.READ_ONLY_ADMIN:
-        await require_global_permission(Permission.MANAGE_ENGAGEMENT_ROLES, current_user, db)
+    await require_global_permission_or_auditor(Permission.MANAGE_ENGAGEMENT_ROLES, current_user, db)
 
     from sqlalchemy.orm import selectinload
     

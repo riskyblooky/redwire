@@ -592,6 +592,7 @@ os.makedirs("uploads/profile_photos", exist_ok=True)
 # of image MIMEs; everything else gets application/octet-stream so a legacy
 # .html upload cannot execute even when an authenticated user fetches it.
 from fastapi import Depends as _h77m_Depends, HTTPException as _h77m_HTTPException
+from database import get_db as _h77m_get_db
 from fastapi.responses import FileResponse as _h77m_FileResponse
 from auth.dependencies import get_current_user as _h77m_get_current_user
 from models.user import UserRole as _h77m_UserRole
@@ -607,7 +608,8 @@ _UPLOADS_MIME_BY_EXT = {
 
 
 @app.get("/uploads/{path:path}", include_in_schema=False)
-async def _serve_upload(path: str, _user=_h77m_Depends(_h77m_get_current_user)):
+async def _serve_upload(path: str, _user=_h77m_Depends(_h77m_get_current_user),
+                        _h77m_db=_h77m_Depends(_h77m_get_db)):
     """Authenticated, traversal-safe upload server with attachment disposition.
 
     GHSA-h77m-pjqc-5cm3 landed the authentication gate. This block adds
@@ -638,7 +640,12 @@ async def _serve_upload(path: str, _user=_h77m_Depends(_h77m_get_current_user)):
     rel = os.path.relpath(target, _UPLOADS_ROOT).replace(os.sep, "/")
     first_segment = rel.split("/", 1)[0] if "/" in rel else rel
     if first_segment == "wordlists":
-        if _user.role not in (_h77m_UserRole.ADMIN, _h77m_UserRole.READ_ONLY_ADMIN, _h77m_UserRole.TEAM_LEAD):
+        # The manage permission, like the wordlist routes (read-only admins
+        # can read it too); not a role list.
+        from auth.permissions import has_global_permission as _h77m_hgp
+        from models.permission import Permission as _h77m_Permission
+        if _user.role != _h77m_UserRole.READ_ONLY_ADMIN and not await _h77m_hgp(
+                _user, _h77m_Permission.WORDLIST_MANAGE, _h77m_db):
             raise _h77m_HTTPException(status_code=403, detail="Wordlists are admin-only")
 
     if not os.path.isfile(target):

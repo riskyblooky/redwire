@@ -7,7 +7,7 @@ import logging
 from database import get_db
 from models.user import User, UserRole
 from models.permission import Permission
-from auth.permissions import has_global_permission
+from auth.permissions import has_global_permission, holds_every_global_permission
 from models.report_theme import ReportTheme
 from schemas.report_theme import ReportThemeCreate, ReportThemeUpdate, ReportThemeResponse
 from auth.dependencies import get_current_user
@@ -31,7 +31,7 @@ def _check_default_flag_permission(user: User, is_default: bool):
     engagement that doesn't pin its own theme, so allowing TEAM_LEAD to take
     it over lets one team's manager rewrite every other team's deliverable.
     """
-    if is_default and user.role != UserRole.ADMIN:
+    if is_default and not holds_every_global_permission(user):
         logger.warning(
             "Blocked is_default takeover attempt by user %s (role=%s)",
             user.id, user.role,

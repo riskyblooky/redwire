@@ -24,7 +24,7 @@ from schemas.api_token import (
     ApiTokenResponse, ApiTokenCreated, ApiTokenAdminResponse,
 )
 from auth.dependencies import get_current_user
-from auth.permissions import guard_user_admin_action, require_global_permission
+from auth.permissions import guard_user_admin_action, require_global_permission, require_global_permission_or_auditor
 from models.permission import Permission
 from datetime import datetime, timezone
 import uuid
@@ -239,8 +239,7 @@ async def admin_list_tokens(
     active: Optional[bool] = Query(None, description="Only active (true) or revoked (false) tokens"),
 ):
     """List all API tokens (api_token_manage, or a read-only admin)."""
-    if current_user.role != UserRole.READ_ONLY_ADMIN:
-        await require_global_permission(Permission.API_TOKEN_MANAGE, current_user, db)
+    await require_global_permission_or_auditor(Permission.API_TOKEN_MANAGE, current_user, db)
 
     filters = [] if active is None else [ApiToken.is_active.is_(active)]
     if page.q:

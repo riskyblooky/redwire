@@ -468,8 +468,10 @@ class PluginRegistry:
                         if await _has_perm(user, perm, db):
                             continue
                         if engagement_id:
-                            from auth.rbac import check_engagement_permission
-                            if await check_engagement_permission(user.id, engagement_id, perm.value, db):
+                            # With the role bypasses, as every engagement
+                            # gate: a team lead sees an engagement_view tab.
+                            from auth.rbac import has_engagement_perm
+                            if await has_engagement_perm(user, engagement_id, perm, db):
                                 continue
                         ok = False
                         break

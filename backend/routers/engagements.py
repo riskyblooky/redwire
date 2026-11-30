@@ -15,7 +15,7 @@ from schemas.engagement import (
     EngagementPhaseResponse, EngagementPhaseUpdate,
 )
 from auth.dependencies import get_current_user
-from auth.rbac import can_modify_resource, check_engagement_permission, has_engagement_perm, require_engagement_perm, sees_every_engagement, viewable_types, writes_every_engagement
+from auth.rbac import has_engagement_perm, require_engagement_perm, sees_every_engagement, viewable_types, writes_every_engagement
 
 from sqlalchemy.orm import selectinload
 from models.associations import EngagementAssignment
@@ -40,7 +40,6 @@ from utils.collaboration import create_activity_log, build_change_summary, compu
 from utils.custom_fields import validate_custom_fields
 from utils.scoring_policy import assert_engagement_policy_allowed
 from models.discussion import ResourceType
-from auth.rbac import check_engagement_permission
 from auth.permissions import has_global_permission
 from models.permission import Permission
 from datetime import datetime, timedelta
@@ -791,16 +790,9 @@ async def update_engagement(
     if not engagement:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Engagement not found")
     
-    # Check if user has permission to modify using RBAC
+    await require_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_EDIT, db,
+                                  action="modify this engagement")
     is_admin = writes_every_engagement(current_user)
-    
-    if not is_admin:
-        has_permission = await check_engagement_permission(current_user.id, engagement_id, Permission.ENGAGEMENT_EDIT.value, db)
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'engagement_edit' permission to modify this engagement."
-            )
 
     # GHSA-2gmw-jf4c-8q5g: COMPLETED is a terminal state. Once an engagement
     # is signed off, only admins / team-leads may modify any field, including
@@ -886,14 +878,9 @@ async def update_engagement(
 
     # GHSA-2778-7vvg-h9x9: rewriting the engagement team is gated by a separate
     # permission; engagement_edit alone is not enough.
-    if not is_admin and (user_ids is not None or assignments_data is not None):
-        if not await check_engagement_permission(
-            current_user.id, engagement_id, Permission.ENGAGEMENT_MANAGE_MEMBERS.value, db
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'engagement_manage_members' permission to change team membership.",
-            )
+    if user_ids is not None or assignments_data is not None:
+        await require_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_MANAGE_MEMBERS, db,
+                                      action="change team membership")
 
     if assignments_data is not None or user_ids is not None:
         await _validate_assignments(db, assignments_data, user_ids)
@@ -1294,12 +1281,8 @@ async def generate_engagement_phases(
     current_user: User = Depends(get_current_user),
 ):
     """Generate default phases for an existing engagement that has none."""
-    is_admin = writes_every_engagement(current_user)
-    if not is_admin and not await check_engagement_permission(current_user.id, engagement_id, Permission.ENGAGEMENT_EDIT.value, db):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Insufficient permissions to generate engagement phases"
-        )
+    await require_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_EDIT, db,
+                                  action="generate engagement phases")
 
     # Verify engagement exists
     result = await db.execute(select(Engagement).where(Engagement.id == engagement_id))
@@ -1337,12 +1320,8 @@ async def update_engagement_phases(
     current_user: User = Depends(get_current_user),
 ):
     """Bulk-update phase dates for an engagement."""
-    is_admin = writes_every_engagement(current_user)
-    if not is_admin and not await check_engagement_permission(current_user.id, engagement_id, Permission.ENGAGEMENT_EDIT.value, db):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Insufficient permissions to modify engagement phases"
-        )
+    await require_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_EDIT, db,
+                                  action="modify engagement phases")
 
     for phase_update in phases_data:
         result = await db.execute(

@@ -105,15 +105,11 @@ async def manual_enrich(
             raise HTTPException(400, "Shodan API key not configured")
 
         # Get asset — and only one the caller may view.
-        from auth.rbac import check_engagement_permission
+        from auth.rbac import has_engagement_perm
         from models.permission import Permission
-        from models.user import UserRole
         asset_result = await db.execute(select(Asset).where(Asset.id == asset_id))
         asset = asset_result.scalar_one_or_none()
-        if not asset or not (
-            current_user.role in (UserRole.ADMIN, UserRole.TEAM_LEAD)
-            or await check_engagement_permission(current_user.id, asset.engagement_id, Permission.ASSET_EDIT.value, db)
-        ):
+        if not asset or not await has_engagement_perm(current_user, asset.engagement_id, Permission.ASSET_EDIT, db):
             raise HTTPException(404, "Asset not found")
 
     from .enricher import RateLimited, shared

@@ -18,7 +18,7 @@ from models.cleanup_artifact import CleanupArtifact
 from models.associations import NoteAsset, NoteTestCase, NoteFinding, NoteVaultItem, NoteCleanupArtifact
 from utils.link_visibility import hide_unviewable_links
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, require_engagement_perm, writes_every_engagement
+from auth.rbac import require_engagement_perm, require_owned_perm
 from models.permission import Permission
 from utils.collaboration import create_activity_log, manager
 
@@ -200,17 +200,7 @@ async def create_note(
     current_user: User = Depends(get_current_user)
 ):
     """Create a new note."""
-    is_admin = writes_every_engagement(current_user)
-
-    if not is_admin:
-        has_permission = await check_engagement_permission(
-            current_user.id, engagement_id, Permission.NOTE_CREATE.value, db
-        )
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'note_create' permission."
-            )
+    await require_engagement_perm(current_user, engagement_id, Permission.NOTE_CREATE, db, action="create notes")
 
     # Validate parent belongs to same engagement if specified
     if note_data.parent_id:
@@ -291,22 +281,8 @@ async def update_note(
     if not note:
         raise HTTPException(status_code=404, detail="Note not found")
 
-    is_admin = writes_every_engagement(current_user)
-    if not is_admin:
-        is_owner = note.created_by == current_user.id
-        if is_owner:
-            has_permission = await check_engagement_permission(
-                current_user.id, note.engagement_id, Permission.NOTE_EDIT.value, db
-            )
-        else:
-            has_permission = await check_engagement_permission(
-                current_user.id, note.engagement_id, Permission.NOTE_EDIT_ANY.value, db
-            )
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions."
-            )
+    await require_owned_perm(current_user, note.engagement_id, note.created_by,
+                             Permission.NOTE_EDIT, Permission.NOTE_EDIT_ANY, db, action="edit this note")
 
     # Snapshot the pre-edit state so the activity feed can show a field diff
     # (title/content) instead of the whole note. Must run before we mutate.
@@ -422,22 +398,8 @@ async def delete_note(
     if not note:
         raise HTTPException(status_code=404, detail="Note not found")
 
-    is_admin = writes_every_engagement(current_user)
-    if not is_admin:
-        is_owner = note.created_by == current_user.id
-        if is_owner:
-            has_permission = await check_engagement_permission(
-                current_user.id, note.engagement_id, Permission.NOTE_DELETE.value, db
-            )
-        else:
-            has_permission = await check_engagement_permission(
-                current_user.id, note.engagement_id, Permission.NOTE_DELETE_ANY.value, db
-            )
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions."
-            )
+    await require_owned_perm(current_user, note.engagement_id, note.created_by,
+                             Permission.NOTE_DELETE, Permission.NOTE_DELETE_ANY, db, action="delete this note")
 
     engagement_id = note.engagement_id
     note_title = note.title

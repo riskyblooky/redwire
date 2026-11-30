@@ -14,7 +14,7 @@ from schemas.discussion import (
     ActivityLogResponse
 )
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, is_engagement_member, require_engagement_perm, scope_filter, sees_every_engagement, writes_every_engagement
+from auth.rbac import is_engagement_member, require_engagement_perm, require_owned_perm, scope_filter, sees_every_engagement, writes_every_engagement
 from models.permission import Permission
 from models.associations import EngagementAssignment
 from datetime import datetime, timedelta
@@ -173,16 +173,8 @@ async def create_thread(
     current_user: User = Depends(get_current_user)
 ):
     """Create a new thread."""
-    # Authorization Check - need discussion_create permission
-    is_admin = writes_every_engagement(current_user)
-    
-    if not is_admin:
-        has_permission = await check_engagement_permission(current_user.id, thread_data.engagement_id, Permission.DISCUSSION_CREATE.value, db)
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'discussion_create' permission to create threads."
-            )
+    await require_engagement_perm(current_user, thread_data.engagement_id, Permission.DISCUSSION_CREATE, db,
+                                  action="create threads")
 
     # Verify the referenced resource lives in the same engagement as the
     # thread. Without this an attacker could pin a thread (and its
@@ -303,12 +295,8 @@ async def update_thread(
                     detail="You are no longer a member of this engagement.",
                 )
         else:
-            has_permission = await check_engagement_permission(current_user.id, thread.engagement_id, Permission.DISCUSSION_EDIT.value, db)
-            if not has_permission:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Insufficient permissions. You need the 'discussion_edit' permission to modify threads."
-                )
+            await require_engagement_perm(current_user, thread.engagement_id, Permission.DISCUSSION_EDIT, db,
+                                          action="modify threads")
 
     update_data = thread_data.model_dump(exclude_unset=True)
     # Explicit nulls: title and is_resolved can't be cleared (was a 500).
@@ -384,12 +372,8 @@ async def resolve_thread(
                     detail="You are no longer a member of this engagement.",
                 )
         else:
-            has_permission = await check_engagement_permission(current_user.id, thread.engagement_id, Permission.DISCUSSION_EDIT.value, db)
-            if not has_permission:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Insufficient permissions to resolve this thread."
-                )
+            await require_engagement_perm(current_user, thread.engagement_id, Permission.DISCUSSION_EDIT, db,
+                                          action="resolve this thread")
 
     thread.is_resolved = not thread.is_resolved
     await db.commit()
@@ -434,24 +418,9 @@ async def delete_thread(
     if not thread:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Thread not found")
     
-    # Check permissions using RBAC with ANY model
-    is_admin = writes_every_engagement(current_user)
-    is_creator = thread.created_by == current_user.id
-    
-    if not is_admin:
-        if is_creator:
-            # Creator needs base discussion_delete permission
-            has_permission = await check_engagement_permission(current_user.id, thread.engagement_id, Permission.DISCUSSION_DELETE.value, db)
-        else:
-            # Non-creator needs discussion_delete_any permission
-            has_permission = await check_engagement_permission(current_user.id, thread.engagement_id, Permission.DISCUSSION_DELETE_ANY.value, db)
-        
-        if not has_permission:
-            required_perm = Permission.DISCUSSION_DELETE.value if is_creator else Permission.DISCUSSION_DELETE_ANY.value
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Insufficient permissions. You need the '{required_perm}' permission to delete this thread."
-            )
+    await require_owned_perm(current_user, thread.engagement_id, thread.created_by,
+                             Permission.DISCUSSION_DELETE, Permission.DISCUSSION_DELETE_ANY, db,
+                             action="delete this thread")
     
     engagement_id = thread.engagement_id
     thread_id = thread.id
@@ -551,16 +520,8 @@ async def create_comment(
     if not thread:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Thread not found")
     
-    # Authorization Check - need discussion_create permission
-    is_admin = writes_every_engagement(current_user)
-    
-    if not is_admin:
-        has_permission = await check_engagement_permission(current_user.id, thread.engagement_id, Permission.DISCUSSION_CREATE.value, db)
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'discussion_create' permission to create comments."
-            )
+    await require_engagement_perm(current_user, thread.engagement_id, Permission.DISCUSSION_CREATE, db,
+                                  action="create comments")
     
     new_comment = Comment(
         **comment_data.model_dump(),
@@ -642,18 +603,10 @@ async def update_comment(
 
     # The owner rule, as for delete: the author needs discussion_edit, anyone
     # else discussion_edit_any (admins/team-leads always pass).
-    if not writes_every_engagement(current_user):
-        thread_r = await db.execute(select(Thread).where(Thread.id == comment.thread_id))
-        thread = thread_r.scalar_one_or_none()
-        own = comment.created_by == current_user.id
-        perm = Permission.DISCUSSION_EDIT if own else Permission.DISCUSSION_EDIT_ANY
-        if not thread or not thread.engagement_id or not await check_engagement_permission(
-            current_user.id, thread.engagement_id, perm.value, db
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Insufficient permissions. You need the '{perm.value}' permission to edit this comment.",
-            )
+    thread = (await db.execute(select(Thread).where(Thread.id == comment.thread_id))).scalar_one_or_none()
+    await require_owned_perm(current_user, thread.engagement_id if thread else None, comment.created_by,
+                             Permission.DISCUSSION_EDIT, Permission.DISCUSSION_EDIT_ANY, db,
+                             action="edit this comment")
 
     if comment_data.content is not None:
         new_content = comment_data.content.strip()
@@ -754,27 +707,10 @@ async def delete_comment(
     thread_result = await db.execute(select(Thread).where(Thread.id == comment.thread_id))
     thread = thread_result.scalar_one_or_none()
     
-    # Check permissions using RBAC with ANY model
-    is_admin = writes_every_engagement(current_user)
-    is_creator = comment.created_by == current_user.id
-    
-    if not is_admin:
-        if not thread or not thread.engagement_id:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
-        
-        if is_creator:
-            # Creator needs base discussion_delete permission
-            has_permission = await check_engagement_permission(current_user.id, thread.engagement_id, Permission.DISCUSSION_DELETE.value, db)
-        else:
-            # Non-creator needs discussion_delete_any permission
-            has_permission = await check_engagement_permission(current_user.id, thread.engagement_id, Permission.DISCUSSION_DELETE_ANY.value, db)
-        
-        if not has_permission:
-            required_perm = Permission.DISCUSSION_DELETE.value if is_creator else Permission.DISCUSSION_DELETE_ANY.value
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Insufficient permissions. You need the '{required_perm}' permission to delete this comment."
-            )
+    # (No thread / engagement: only the bypass roles pass.)
+    await require_owned_perm(current_user, thread.engagement_id if thread else None, comment.created_by,
+                             Permission.DISCUSSION_DELETE, Permission.DISCUSSION_DELETE_ANY, db,
+                             action="delete this comment")
     
     thread_id_ref = comment.thread_id
     await db.delete(comment)

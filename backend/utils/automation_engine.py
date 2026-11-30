@@ -283,7 +283,6 @@ async def _execute_notify_users(
     otherwise see. Fail closed on the check.
     """
     from utils.collaboration import create_notification
-    from auth.rbac import check_engagement_permission
     from auth.permissions import has_global_permission
     from models.permission import Permission
     from models.user import User, UserRole

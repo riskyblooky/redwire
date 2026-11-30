@@ -18,7 +18,7 @@ from schemas.chain_link import (
     ChainLinkOut, ChainNeighbor, ChainLinksForEntity,
 )
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, has_engagement_perm, viewable_types, writes_every_engagement
+from auth.rbac import has_engagement_perm, viewable_types
 from utils.collaboration import create_activity_log, manager
 
 router = APIRouter(prefix="/engagements", tags=["chain-links"])
@@ -33,9 +33,7 @@ async def _require_view(current_user: User, engagement_id: str, db: AsyncSession
 
 
 async def _require_edit(current_user: User, engagement_id: str, db: AsyncSession):
-    if writes_every_engagement(current_user):
-        return
-    if not await check_engagement_permission(current_user.id, engagement_id, "engagement_edit", db):
+    if not await has_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_EDIT, db):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
 

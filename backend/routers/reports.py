@@ -90,7 +90,7 @@ from models.report_theme import ReportTheme
 from models.marking_profile import MarkingProfile
 from schemas.report import ReportConfiguration, ReportFormat
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, require_engagement_perm, writes_every_engagement
+from auth.rbac import require_engagement_perm
 from models.permission import Permission
 from utils import storage_tx
 from utils.reports import PDFReportGenerator, MarkdownReportGenerator, HTMLReportGenerator
@@ -747,17 +747,9 @@ async def save_report_to_engagement(
 
     # 2. Permission check: generating the report AND adding an attachment
     # (it lands as Evidence, so EVIDENCE_CREATE applies as for any upload).
-    is_admin = writes_every_engagement(current_user)
-    if not is_admin:
-        has_permission = all([
-            await check_engagement_permission(current_user.id, engagement_id, perm.value, db)
-            for perm in (Permission.REPORT_GENERATE, Permission.EVIDENCE_CREATE)
-        ])
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions to save reports for this engagement.",
-            )
+    for perm in (Permission.REPORT_GENERATE, Permission.EVIDENCE_CREATE):
+        await require_engagement_perm(current_user, engagement_id, perm, db,
+                                      action="save reports for this engagement")
 
     # 3. Read file content (capped like any evidence upload) and clean the
     # client-supplied name before it's stored or displayed.

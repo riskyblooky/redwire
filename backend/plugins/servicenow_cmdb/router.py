@@ -34,17 +34,13 @@ async def _viewable_asset(asset_id: str, user: User):
     admin / read-only admin / team lead bypass) — else 404, so asset ids
     from other engagements aren't confirmed."""
     from sqlalchemy import select
-    from auth.rbac import check_engagement_permission
+    from auth.rbac import has_engagement_perm
     from models.asset import Asset
     from models.permission import Permission
-    from models.user import UserRole
 
     async with AsyncSessionLocal() as db:
         asset = (await db.execute(select(Asset).where(Asset.id == asset_id))).scalar_one_or_none()
-        if asset and (
-            user.role in (UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD)
-            or await check_engagement_permission(user.id, asset.engagement_id, Permission.ASSET_VIEW.value, db)
-        ):
+        if asset and await has_engagement_perm(user, asset.engagement_id, Permission.ASSET_VIEW, db):
             return asset
     raise HTTPException(404, "Asset not found")
 

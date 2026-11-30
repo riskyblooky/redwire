@@ -39,7 +39,7 @@ from sqlalchemy import and_, cast, false, func, not_, or_, select, String
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, engagements_with_permission, sees_every_engagement
+from auth.rbac import engagements_with_permission, has_engagement_perm, sees_every_engagement
 from models.permission import Permission
 from database import get_db
 from models.asset import Asset
@@ -907,8 +907,7 @@ async def global_search(
     if vault_eids is not None:
         vault_eids = [
             eid for eid in vault_eids
-            if await check_engagement_permission(
-                current_user.id, eid, Permission.VAULT_VIEW.value, db)
+            if await has_engagement_perm(current_user, eid, Permission.VAULT_VIEW, db)
         ]
     if _should_search_category(ast, "vault") and (vault_eids is None or vault_eids):
         clause = build_vault_clause(ast) if ast else None

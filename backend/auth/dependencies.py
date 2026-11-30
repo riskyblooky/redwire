@@ -26,7 +26,6 @@ def reads_admin_settings(user) -> bool:
     return user.role.value in ADMIN_ROLES
 
 
-PRIVILEGED_ROLES = [UserRole.ADMIN.value, UserRole.READ_ONLY_ADMIN.value, UserRole.TEAM_LEAD.value]
 
 security = HTTPBearer()
 
@@ -217,12 +216,6 @@ async def get_current_user(
     return user
 
 
-async def get_current_active_user(
-    current_user: User = Depends(get_current_user),
-) -> User:
-    """Get current active user (alias for consistency)."""
-    return current_user
-
 
 def require_roles(allowed_roles: list[str]):
     """Dependency factory for checking user roles."""
@@ -263,23 +256,8 @@ def require_global_perm_read(permission):
         current_user: User = Depends(get_current_user),
         db: AsyncSession = Depends(get_db),
     ) -> None:
-        if current_user.role == UserRole.READ_ONLY_ADMIN:
-            return
-        from auth.permissions import require_global_permission
-        await require_global_permission(permission, current_user, db)
+        from auth.permissions import require_global_permission_or_auditor
+        await require_global_permission_or_auditor(permission, current_user, db)
     return _checker
 
-
-async def require_write(request: Request):
-    """Dependency that rejects read-only API tokens.
-
-    Add this as a dependency to any endpoint that mutates data, e.g.:
-        @router.post("/items", dependencies=[Depends(require_write)])
-    """
-    perm = getattr(request.state, "api_token_permission", None)
-    if perm == "ro":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="This API token is read-only",
-        )
 

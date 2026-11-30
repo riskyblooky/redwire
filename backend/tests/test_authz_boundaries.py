@@ -24,8 +24,8 @@ Three families:
    (403) on a mutating method. The DB-integration harness overrides
    ``get_current_user`` wholesale, so a real ``ro_``-prefixed bearer never flows
    through the token-resolution path in a client request. We therefore
-   unit-test the enforcement helper (``auth.dependencies.require_write``) and
-   the inline ``get_current_user`` ro-branch predicate directly with a fake
+   unit-test the inline ``get_current_user`` ro-branch predicate directly
+   (the end-to-end check is test_api_tokens::test_ro_token_reads_but_cannot_write) with a fake
    Request whose ``state.api_token_permission == "ro"``. See the module summary
    returned to the caller for why this is a unit test rather than an
    integration one.
@@ -295,34 +295,6 @@ def _fake_request(permission, method="POST"):
         state=SimpleNamespace(api_token_permission=permission),
     )
 
-
-@pytest.mark.asyncio
-async def test_require_write_rejects_ro_token():
-    """The mutating-route guard: a ro token → 403."""
-    from fastapi import HTTPException
-
-    from auth.dependencies import require_write
-
-    with pytest.raises(HTTPException) as exc:
-        await require_write(_fake_request("ro"))
-    assert exc.value.status_code == 403
-
-
-@pytest.mark.asyncio
-async def test_require_write_allows_rw_token():
-    """A rw token is not blocked (allowed side)."""
-    from auth.dependencies import require_write
-
-    # Returns None without raising.
-    assert await require_write(_fake_request("rw")) is None
-
-
-@pytest.mark.asyncio
-async def test_require_write_allows_jwt_session():
-    """A JWT session sets api_token_permission=None → not a ro token, allowed."""
-    from auth.dependencies import require_write
-
-    assert await require_write(_fake_request(None)) is None
 
 
 def test_get_current_user_ro_branch_predicate():

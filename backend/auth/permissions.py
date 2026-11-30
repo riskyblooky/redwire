@@ -179,6 +179,15 @@ async def require_global_permission(
         )
 
 
+async def require_global_permission_or_auditor(permission: Permission, user: User, db: AsyncSession) -> None:
+    """For reading an admin surface: the read-only admin (the auditor role,
+    which views every admin page) passes, everyone else needs ``permission``
+    (typically the surface's manage permission)."""
+    if user.role == UserRole.READ_ONLY_ADMIN:
+        return
+    await require_global_permission(permission, user, db)
+
+
 # Roles a delegated (non-ADMIN) user manager may hand out or act on: the
 # ordinary ones, plus their own role. ADMIN / READ_ONLY_ADMIN / TEAM_LEAD
 # all carry role-level bypasses, so granting one is an escalation.

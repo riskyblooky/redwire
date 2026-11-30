@@ -13,7 +13,7 @@ from models.testcase import TestCase
 from schemas.testcase import TestCaseCreate, TestCaseUpdate, TestCaseResponse
 from utils.link_visibility import hide_unviewable_links
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, has_engagement_perm, is_engagement_member, require_engagement_perm, require_owned_perm, scope_filter, writes_every_engagement
+from auth.rbac import has_engagement_perm, is_engagement_member, require_engagement_perm, require_owned_perm, scope_filter, writes_every_engagement
 from models.permission import Permission
 import uuid
 from schemas.evidence import EvidenceResponse
@@ -273,16 +273,8 @@ async def create_testcase(
     current_user: User = Depends(get_current_user)
 ):
     """Create a new test case"""
-    # Check permissions using RBAC
-    is_admin = writes_every_engagement(current_user)
-    
-    if not is_admin:
-        has_permission = await check_engagement_permission(current_user.id, testcase_data.engagement_id, Permission.TESTCASE_CREATE.value, db)
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'testcase_create' permission to create test cases."
-            )
+    await require_engagement_perm(current_user, testcase_data.engagement_id, Permission.TESTCASE_CREATE, db,
+                                  action="create test cases")
     # Validate parent_id if provided
     if testcase_data.parent_id:
         parent_result = await db.execute(select(TestCase).where(TestCase.id == testcase_data.parent_id))
@@ -544,15 +536,9 @@ async def restore_testcase_version(
     if not tc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test case not found")
 
-    is_admin = writes_every_engagement(current_user)
-    if not is_admin:
-        is_owner = tc.created_by == current_user.id
-        perm = Permission.TESTCASE_EDIT.value if is_owner else Permission.TESTCASE_EDIT_ANY.value
-        if not await check_engagement_permission(current_user.id, tc.engagement_id, perm, db):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Insufficient permissions. You need the '{perm}' permission to restore a test case version.",
-            )
+    await require_owned_perm(current_user, tc.engagement_id, tc.created_by,
+                             Permission.TESTCASE_EDIT, Permission.TESTCASE_EDIT_ANY, db,
+                             action="restore a test case version")
 
     v = (await db.execute(
         select(VersionHistory).where(
@@ -940,12 +926,8 @@ async def upload_testcase_evidence(
                     detail="You are no longer a member of this engagement.",
                 )
         else:
-            has_permission = await check_engagement_permission(current_user.id, testcase.engagement_id, Permission.EVIDENCE_CREATE.value, db)
-            if not has_permission:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Insufficient permissions. You need the 'evidence_create' permission to add evidence to this test case."
-                )
+            await require_engagement_perm(current_user, testcase.engagement_id, Permission.EVIDENCE_CREATE, db,
+                                          action="add evidence to this test case")
 
     new_evidence = await store_evidence(
         db, file, engagement_id=testcase.engagement_id, uploader=current_user,

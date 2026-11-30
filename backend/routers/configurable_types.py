@@ -9,20 +9,10 @@ from models.user import User, UserRole
 from schemas.configurable_type import (
     ConfigurableTypeResponse, ConfigurableTypeCreate, ConfigurableTypeUpdate
 )
-from auth.dependencies import get_current_user, require_roles, WRITE_ADMIN_ROLES
-from auth.permissions import require_global_permission
+from auth.dependencies import get_current_user, require_global_perm
 from models.permission import Permission
 
 
-def require_global_perm(permission: Permission):
-    """Route dependency enforcing an assignable global permission (3-tier)
-    instead of a hardcoded admin role. ADMIN passes automatically."""
-    async def _checker(
-        current_user: User = Depends(get_current_user),
-        db: AsyncSession = Depends(get_db),
-    ) -> None:
-        await require_global_permission(permission, current_user, db)
-    return _checker
 
 VALID_CATEGORIES = {"asset", "testcase", "finding", "vault", "cleanup", "intel", "infra", "runbook"}
 

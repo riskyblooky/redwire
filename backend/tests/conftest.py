@@ -394,9 +394,8 @@ def authenticate_as() -> Callable:
 
     Overriding the dependency (rather than minting a real JWT) keeps tests
     fast and sidesteps Redis (blacklist lookups) and the last-active
-    middleware. ``require_roles(...)`` and ``get_current_active_user`` both
-    resolve through ``get_current_user``, so role-gated routes still enforce
-    correctly against the injected user.
+    middleware. ``require_roles(...)`` resolves through ``get_current_user``,
+    so role-gated routes still enforce correctly against the injected user.
     """
     import main
     from fastapi import HTTPException

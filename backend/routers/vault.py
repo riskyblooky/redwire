@@ -22,7 +22,7 @@ from schemas.vault import (
 )
 from utils.link_visibility import hide_unviewable_links
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, require_engagement_perm, require_owned_perm, writes_every_engagement
+from auth.rbac import require_engagement_perm, require_owned_perm
 from models.permission import Permission
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
 from utils.hash_utils import identify_hash_type
@@ -177,16 +177,8 @@ async def create_vault_item(
     current_user: User = Depends(get_current_user)
 ):
     """Create a new vault item."""
-    # Authorization Check using RBAC
-    is_admin = writes_every_engagement(current_user)
-    
-    if not is_admin:
-        has_permission = await check_engagement_permission(current_user.id, item_data.engagement_id, Permission.VAULT_CREATE.value, db)
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'vault_create' permission to create vault items."
-            )
+    await require_engagement_perm(current_user, item_data.engagement_id, Permission.VAULT_CREATE, db,
+                                  action="create vault items")
 
     # EncryptedText handles the field-level Fernet wrap at bind time.
     db_item = VaultItem(

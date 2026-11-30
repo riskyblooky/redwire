@@ -30,6 +30,7 @@ section becomes one release entry.
 - The seeded **Engagement Lead** role now holds asset_edit_any, asset_delete_any, testcase_edit_any, testcase_delete_any, vault_edit_any and vault_delete_any, like its finding, note and cleanup pairs. Existing deployments get them once on upgrade (unless the role was renamed); an Engagement Lead who isn't a team lead can now edit, delete and re-link a colleague's assets, test cases and vault items.
 - **discussion_edit_any** now lets you edit other people's comments; it did nothing before. Authors still need discussion_edit for their own.
 - Removed four permissions nothing checked: delete_any_engagement, view_all_analytics, runbook_view and runbook_create (runbooks stay open to every user). They are removed from existing groups and roles on upgrade.
+- Downloading a wordlist file directly (`/uploads/wordlists/...`) now needs **wordlist_manage** (read-only admins can still read them), like uploading and deleting; team leads got it from their role before. The app itself never links to these files.
 
 ### Fixed
 - The engagement tab badges no longer count resources you can't view: someone with only engagement_view saw how many vault items, findings or notes an engagement held.
@@ -46,6 +47,7 @@ section becomes one release entry.
 - A comment's Edit button now shows for exactly who can edit it: team leads see it on other people's comments, and authors without the discussion_edit permission no longer get a button that fails. A thread's Resolve button shows only for its creator, admins, team leads and discussion_edit holders.
 - Controls that the server would refuse are hidden in engagements: a row's Link…, Attack Chain and Quick Add items, Add Sub-Test Case, the overview Import button and New Discussion now show only with the permission they need, and attack-chain and attack-graph editing needs engagement_edit. The Link dialog leaves out the kinds you can't view (and never unlinks them), and the Activity filter and Overview counts skip what you can't view instead of failing.
 - Linked records now follow their own view permission everywhere. Someone who can view an engagement's findings but not its vault items or test cases no longer sees their names, titles or ids through the attack graph, chain links, a finding's, asset's or test case's linked items, the note and intel/infra link tooltips, the AI chat's stats, or the intel/infra "linked to" lookups. A record's live channel needs that record's view permission, and live activity events no longer carry record names or change details.
+- Team leads now see plugin tabs inside engagements (such as ServiceNow CMDB). A tab gated on an engagement permission was checked without the team lead's role bypass, so it showed to members and admins but not to team leads.
 
 ## [1.9.4] — 2026-11-27
 

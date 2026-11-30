@@ -131,48 +131,11 @@ async def can_view_engagement(user_id: str, engagement_id: str, db: AsyncSession
     return await check_engagement_permission(user_id, engagement_id, Permission.ENGAGEMENT_VIEW.value, db)
 
 
-async def resolve_engagement_scope(
-    engagement_id: Optional[str],
-    db: AsyncSession,
-    current_user,
-):
-    """Resolve the engagement-scoping context for an aggregate-read endpoint.
-
-    Returns ``(is_admin, allowed_eng_subq)``:
-      - ``is_admin`` — True for ADMIN / READ_ONLY_ADMIN / TEAM_LEAD; those
-        callers bypass engagement scoping entirely.
-      - ``allowed_eng_subq`` — a SQLAlchemy scalar subquery yielding the
-        engagement ids the caller is assigned to. Use with
-        ``column.in_(allowed_eng_subq)`` via ``scope_to_assignments``.
-
-    If ``engagement_id`` is supplied by a non-admin caller, the caller's
-    membership on that engagement is verified; if absent, raises 403.
-    """
-    is_admin = current_user.role in _ADMIN_ROLES
-    allowed_eng_subq = (
-        select(EngagementAssignment.engagement_id)
-        .where(EngagementAssignment.user_id == current_user.id)
-        .scalar_subquery()
-    )
-    if engagement_id and not is_admin:
-        member = await db.execute(
-            select(EngagementAssignment.user_id).where(
-                EngagementAssignment.user_id == current_user.id,
-                EngagementAssignment.engagement_id == engagement_id,
-            )
-        )
-        if not member.scalar_one_or_none():
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions for this engagement.",
-            )
-    return is_admin, allowed_eng_subq
-
 
 def scope_to_assignments(query, column, engagement_id, is_admin, allowed_eng_subq):
     """Apply engagement scoping to an aggregate-read query.
 
-    Use after ``resolve_engagement_scope``:
+    With ``allowed_eng_subq`` from ``engagements_with_permission``:
       - if ``engagement_id`` is supplied, filter the query to that engagement;
       - else if the caller is non-admin, restrict to their assigned engagements;
       - else (admin, no scope) return the query unchanged.
@@ -227,7 +190,7 @@ async def apply_stats_scope(
       - ``is_admin_effective`` — feed straight into ``scope_to_assignments``.
         True for actual admins, also True for non-admins when the toggle is
         in "global" mode (their query returns platform-wide counts).
-      - ``allowed_eng_subq`` — same shape as ``resolve_engagement_scope``.
+      - ``allowed_eng_subq`` — the caller's engagements, for ``scope_to_assignments``.
       - ``strip_identifiers`` — True when the caller is a non-admin in
         global mode; the handler MUST null out engagement/client/user names
         before returning so platform-wide counts don't leak identities.
@@ -285,36 +248,8 @@ async def apply_stats_scope(
         # Bypass the scope filter (is_admin_effective=True) but flag
         # the handler to strip names before returning.
         return True, allowed_eng_subq, True
-    # scoped mode — behave exactly like resolve_engagement_scope.
+    # scoped mode — filter to the caller's engagements.
     return False, allowed_eng_subq, False
-
-
-def can_modify_resource(resource_owner_id: str, current_user, engagement_role: Optional[str] = None) -> bool:
-    """Check if user can modify a resource."""
-    # GHSA-rq7c-4v9x-mjfp issue 1 (CWE-269): READ_ONLY_ADMIN was previously
-    # in this allow-list, letting a read-only auditor role silently mutate
-    # any resource that routed through can_modify_resource. Dropped here.
-    # Read-only administrators keep the aggregate-read bypass in
-    # resolve_engagement_scope() below but no longer get modify rights on
-    # anything. The broader "sweep READ_ONLY_ADMIN out of write-route admin
-    # triplets" cleanup across the ~18 router files that still spell out
-    # the tuple explicitly is tracked as a separate todo — this fix closes
-    # the specific rq7c sink, not the whole class.
-    if current_user.role in [UserRole.ADMIN, UserRole.TEAM_LEAD]:
-        return True
-    
-    # Check engagement-level role if provided
-    if engagement_role:
-        if engagement_role == "Engagement Lead":
-            return True
-        # Operators might be allowed based on higher-level logic (e.g. adding vs editing)
-    
-    # Operators can only modify their own resources
-    if current_user.role == UserRole.OPERATOR:
-        return resource_owner_id == current_user.id
-    
-    # Read-only cannot modify anything
-    return False
 
 
 
@@ -458,11 +393,3 @@ async def require_owned_perm(user, engagement_id: Optional[str], owner_id: Optio
     )
 
 
-def assert_same_engagement(expected: Optional[str], actual: Optional[str], what: str = "item") -> None:
-    """400 when a referenced record belongs to another engagement (the
-    cross-engagement link / move guard)."""
-    if expected and actual != expected:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"The {what} belongs to a different engagement.",
-        )

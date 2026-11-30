@@ -14,7 +14,7 @@ from models.asset import Asset
 from schemas.cleanup_artifact import CleanupArtifactCreate, CleanupArtifactUpdate, CleanupArtifactResponse
 from utils.link_visibility import hide_unviewable_links
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, require_engagement_perm, sees_every_engagement, writes_every_engagement
+from auth.rbac import require_engagement_perm, require_owned_perm
 from models.permission import Permission
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
 from sqlalchemy.orm import selectinload
@@ -25,43 +25,20 @@ router = APIRouter(prefix="/cleanup-artifacts", tags=["cleanup-artifacts"])
 
 # ── Engagement-scoping guards (GHSA-6r9w-whxr-3gvr) ─────────────────────
 
-# READ_ONLY_ADMIN views everything but only writes with an explicit grant.
-_is_admin = sees_every_engagement
-_is_write_admin = writes_every_engagement
-
-
 async def _require_artifact_view(
     artifact: CleanupArtifact, current_user: User, db: AsyncSession
 ) -> None:
-    if _is_admin(current_user):
-        return
-    if not await check_engagement_permission(
-        current_user.id, artifact.engagement_id, Permission.CLEANUP_VIEW.value, db
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Insufficient permissions. You need the 'cleanup_view' permission.",
-        )
+    await require_engagement_perm(current_user, artifact.engagement_id, Permission.CLEANUP_VIEW, db,
+                                  action="view this cleanup artifact")
 
 
 async def _require_artifact_edit(
     artifact: CleanupArtifact, current_user: User, db: AsyncSession
 ) -> None:
     """Owner -> CLEANUP_EDIT, otherwise CLEANUP_EDIT_ANY (matches PATCH/DELETE)."""
-    if _is_write_admin(current_user):
-        return
-    perm = (
-        Permission.CLEANUP_EDIT.value
-        if artifact.created_by == current_user.id
-        else Permission.CLEANUP_EDIT_ANY.value
-    )
-    if not await check_engagement_permission(
-        current_user.id, artifact.engagement_id, perm, db
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Insufficient permissions. You need the '{perm}' permission.",
-        )
+    await require_owned_perm(current_user, artifact.engagement_id, artifact.created_by,
+                             Permission.CLEANUP_EDIT, Permission.CLEANUP_EDIT_ANY, db,
+                             action="modify this cleanup artifact")
 
 
 # ============ CRUD ============
@@ -235,17 +212,7 @@ async def update_cleanup_artifact(
     if not artifact:
         raise HTTPException(status_code=404, detail="Cleanup artifact not found")
 
-    is_admin = writes_every_engagement(current_user)
-    is_owner = artifact.created_by == current_user.id
-
-    if not is_admin:
-        perm = Permission.CLEANUP_EDIT.value if is_owner else Permission.CLEANUP_EDIT_ANY.value
-        has_permission = await check_engagement_permission(current_user.id, artifact.engagement_id, perm, db)
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Insufficient permissions. You need the '{perm}' permission.",
-            )
+    await _require_artifact_edit(artifact, current_user, db)
 
     update_data = data.model_dump(exclude_unset=True)
 
@@ -301,17 +268,9 @@ async def delete_cleanup_artifact(
     if not artifact:
         raise HTTPException(status_code=404, detail="Cleanup artifact not found")
 
-    is_admin = writes_every_engagement(current_user)
-    is_owner = artifact.created_by == current_user.id
-
-    if not is_admin:
-        perm = Permission.CLEANUP_DELETE.value if is_owner else Permission.CLEANUP_DELETE_ANY.value
-        has_permission = await check_engagement_permission(current_user.id, artifact.engagement_id, perm, db)
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Insufficient permissions. You need the '{perm}' permission.",
-            )
+    await require_owned_perm(current_user, artifact.engagement_id, artifact.created_by,
+                             Permission.CLEANUP_DELETE, Permission.CLEANUP_DELETE_ANY, db,
+                             action="delete this cleanup artifact")
 
     from utils.thread_cleanup import sweep_threads
     await sweep_threads(db, "cleanup_artifact", artifact.id)

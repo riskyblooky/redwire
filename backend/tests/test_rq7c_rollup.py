@@ -8,8 +8,9 @@ memories for the rationale.
 
 This module pins:
 
-  Issue 1 (CWE-269): READ_ONLY_ADMIN can no longer bypass
-  ``can_modify_resource``. Regression test asserts every role individually.
+  Issue 1 (CWE-269): READ_ONLY_ADMIN could bypass ``can_modify_resource``.
+  That helper is gone (writes go through require_owned_perm, which uses
+  writes_every_engagement); the role split is pinned in test_access_flags.
 
   Issue 3 (CWE-835): batch reorder rejects parent-chain cycles up
   front; single-node update walk is bounded by _MAX_CLIENT_TREE_DEPTH
@@ -25,49 +26,6 @@ import pytest
 from fastapi import HTTPException
 
 
-# ── Issue 1: can_modify_resource ─────────────────────────────────────
-
-
-class TestCanModifyResourceRoles:
-    """Pin every role's outcome so a future edit to the allow-list
-    can't silently re-admit READ_ONLY_ADMIN or drop ADMIN."""
-
-    @pytest.fixture
-    def can_modify(self):
-        from auth.rbac import can_modify_resource
-        return can_modify_resource
-
-    @pytest.fixture
-    def user(self):
-        # Two-arg fixture: role -> user object with only .role and .id populated.
-        def _make(role):
-            return SimpleNamespace(role=role, id="user-1")
-        return _make
-
-    def test_admin_can_modify(self, can_modify, user):
-        from models.user import UserRole
-        assert can_modify("someone-else", user(UserRole.ADMIN)) is True
-
-    def test_team_lead_can_modify(self, can_modify, user):
-        from models.user import UserRole
-        assert can_modify("someone-else", user(UserRole.TEAM_LEAD)) is True
-
-    def test_read_only_admin_CANNOT_modify(self, can_modify, user):
-        # The whole point of the fix. Pre-flip this returned True.
-        from models.user import UserRole
-        assert can_modify("someone-else", user(UserRole.READ_ONLY_ADMIN)) is False
-
-    def test_operator_can_only_modify_own(self, can_modify, user):
-        from models.user import UserRole
-        u = user(UserRole.OPERATOR)
-        assert can_modify(u.id, u) is True
-        assert can_modify("someone-else", u) is False
-
-    def test_read_only_cannot_modify_anything(self, can_modify, user):
-        from models.user import UserRole
-        u = user(UserRole.READ_ONLY)
-        assert can_modify(u.id, u) is False
-        assert can_modify("someone-else", u) is False
 
 
 # ── Issue 3: _assert_no_reorder_cycle ────────────────────────────────

@@ -24,7 +24,7 @@ from schemas.finding import FindingCreate, FindingUpdate, FindingResponse, TagRe
 from schemas.evidence import EvidenceResponse
 from utils.link_visibility import hide_unviewable_links
 from auth.dependencies import get_current_user
-from auth.rbac import can_modify_resource, check_engagement_permission, is_engagement_member, require_engagement_perm, require_owned_perm, role_bypasses, scope_filter, sees_every_engagement, writes_every_engagement
+from auth.rbac import check_engagement_permission, is_engagement_member, require_engagement_perm, require_owned_perm, role_bypasses, scope_filter, sees_every_engagement, writes_every_engagement
 from models.permission import Permission
 from utils.storage import storage_service
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
@@ -485,15 +485,8 @@ async def create_finding(
     current_user: User = Depends(get_current_user)
 ):
     """Create a new finding for an engagement. Optionally link assets, tags, and a test case during creation."""
-    is_admin = writes_every_engagement(current_user)
-    
-    if not is_admin:
-        has_permission = await check_engagement_permission(current_user.id, finding_data.engagement_id, Permission.FINDING_CREATE.value, db)
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'finding_create' permission to create findings."
-            )
+    await require_engagement_perm(current_user, finding_data.engagement_id, Permission.FINDING_CREATE, db,
+                                  action="create findings")
 
     # Extract asset_ids, tag_ids, testcase_id, and attack_technique_ids
     asset_ids = finding_data.asset_ids
@@ -609,16 +602,9 @@ async def create_finding(
 async def _require_finding_edit(finding: Finding, current_user: User, db: AsyncSession) -> tuple[bool, bool]:
     """Owner -> FINDING_EDIT, otherwise FINDING_EDIT_ANY. Returns
     (is_admin, is_owner) for the status-transition rules."""
-    is_admin = writes_every_engagement(current_user)
-    is_owner = finding.created_by == current_user.id
-    if not is_admin:
-        required_perm = Permission.FINDING_EDIT.value if is_owner else Permission.FINDING_EDIT_ANY.value
-        if not await check_engagement_permission(current_user.id, finding.engagement_id, required_perm, db):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Insufficient permissions. You need the '{required_perm}' permission to modify this finding."
-            )
-    return is_admin, is_owner
+    await require_owned_perm(current_user, finding.engagement_id, finding.created_by,
+                             Permission.FINDING_EDIT, Permission.FINDING_EDIT_ANY, db, action="modify this finding")
+    return writes_every_engagement(current_user), finding.created_by == current_user.id
 
 
 async def _assert_status_change_allowed(
@@ -878,16 +864,7 @@ async def toggle_asset_remediation(
     parent_finding = parent.scalar_one_or_none()
     if not parent_finding:
         raise HTTPException(status_code=404, detail="Finding not found")
-    is_admin = writes_every_engagement(current_user)
-    is_owner = parent_finding.created_by == current_user.id
-    if not is_admin:
-        if is_owner:
-            has_permission = await check_engagement_permission(current_user.id, parent_finding.engagement_id, Permission.FINDING_EDIT.value, db)
-        else:
-            has_permission = await check_engagement_permission(current_user.id, parent_finding.engagement_id, Permission.FINDING_EDIT_ANY.value, db)
-        if not has_permission:
-            required_perm = Permission.FINDING_EDIT.value if is_owner else Permission.FINDING_EDIT_ANY.value
-            raise HTTPException(status_code=403, detail=f"Insufficient permissions. You need the '{required_perm}' permission to modify this finding.")
+    await _require_finding_edit(parent_finding, current_user, db)
 
     current = bool(fa.remediated)
     new_val = (not current) if remediated is None else remediated
@@ -1162,12 +1139,8 @@ async def upload_evidence(
                     detail="You are no longer a member of this engagement.",
                 )
         else:
-            has_permission = await check_engagement_permission(current_user.id, finding.engagement_id, Permission.EVIDENCE_CREATE.value, db)
-            if not has_permission:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Insufficient permissions. You need the 'evidence_create' permission to add evidence to this finding."
-                )
+            await require_engagement_perm(current_user, finding.engagement_id, Permission.EVIDENCE_CREATE, db,
+                                          action="add evidence to this finding")
 
     if finding.status == FindingStatus.VERIFIED:
         # Chain of custody: what was verified is what the report proves.
@@ -1216,12 +1189,7 @@ async def get_evidence_url(
                 detail="Associated engagement not found"
             )
             
-        has_permission = await check_engagement_permission(current_user.id, eng_id, Permission.EVIDENCE_VIEW.value, db)
-        if not has_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'evidence_view' permission to access this file."
-            )
+        await require_engagement_perm(current_user, eng_id, Permission.EVIDENCE_VIEW, db, action="access this file")
 
     result = await db.execute(
         select(Evidence)
