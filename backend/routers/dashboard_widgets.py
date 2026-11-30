@@ -38,7 +38,7 @@ from models.spray import SprayCampaign, SprayResult
 from models.associations import EngagementAssignment
 from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission
-from auth.rbac import apply_stats_scope, scope_to_assignments, sees_every_engagement
+from auth.rbac import apply_stats_scope, engagements_with_permission, scope_to_assignments, sees_every_engagement
 from utils.custom_fields import get_active_definitions
 
 logger = logging.getLogger(__name__)
@@ -1042,12 +1042,43 @@ def _group_by_list(req: QueryPreviewRequest) -> list[str]:
     return req.group_by if isinstance(req.group_by, list) else [req.group_by]
 
 
+# The view permission each engagement-scoped table needs on a dashboard,
+# matching that resource's REST list. Tables not listed here have no
+# engagement and are gated by _assert_query_access instead.
+_TABLE_VIEW_PERM = {
+    "engagements": Permission.ENGAGEMENT_VIEW, "findings": Permission.FINDING_VIEW,
+    "assets": Permission.ASSET_VIEW, "testcases": Permission.TESTCASE_VIEW,
+    "cleanup_artifacts": Permission.CLEANUP_VIEW, "notes": Permission.NOTE_VIEW,
+    "evidence": Permission.EVIDENCE_VIEW, "vault_items": Permission.VAULT_VIEW,
+    "activity_logs": Permission.ENGAGEMENT_VIEW,
+    "threads": Permission.DISCUSSION_VIEW, "comments": Permission.DISCUSSION_VIEW,
+    "spray_campaigns": Permission.VAULT_VIEW, "spray_results": Permission.VAULT_VIEW,
+}
+
+
+def _apply_permission_scope(query, req: QueryPreviewRequest, current_user: User):
+    """Dashboard runtime: restrict a query to the engagements where the caller
+    holds the table's view permission (their engagement role, or the
+    view-all tier), as the REST lists do. Assignment alone used to decide
+    it, so a view-all user's widgets came back empty and a member without
+    e.g. finding_view still counted findings."""
+    perm = _TABLE_VIEW_PERM.get(req.table)
+    if perm is None:
+        return query
+    return _scope_to_engagements(query, req, engagements_with_permission(current_user.id, perm.value))
+
+
 def _apply_assignment_scope(query, req: QueryPreviewRequest, current_user: User):
-    """Restrict a query to the caller's assigned engagements. Used for the
-    dashboard runtime path (always) and the stats path in scoped mode."""
+    """Restrict a query to the caller's assigned engagements: the stats path
+    in scoped mode, matching the built-in /stats/* pages."""
     eng_sq = select(EngagementAssignment.engagement_id).where(
         EngagementAssignment.user_id == current_user.id
     )
+    return _scope_to_engagements(query, req, eng_sq)
+
+
+def _scope_to_engagements(query, req: QueryPreviewRequest, eng_sq):
+    """Limit ``query`` to rows of the engagements in ``eng_sq``."""
     model = _TABLE_MAP[req.table]
     if req.table == "engagements":
         return query.where(model.id.in_(eng_sq))
@@ -1182,7 +1213,8 @@ async def _run_single_query(
 
     Scoping:
       - ``scope_to_user`` (dashboard runtime): non-admin callers are always
-        restricted to their own engagement assignments.
+        restricted to the engagements where they hold the table's view
+        permission.
       - ``stats_scope`` (global stats-page runtime): honor the platform
         STATS_SCOPE_MODE toggle via apply_stats_scope — admins and
         global-mode callers see platform-wide data (global mode additionally
@@ -1202,7 +1234,7 @@ async def _run_single_query(
         if not is_admin_eff:
             query = _apply_assignment_scope(query, req, current_user)
     elif scope_to_user and not sees_every_engagement(current_user):
-        query = _apply_assignment_scope(query, req, current_user)
+        query = _apply_permission_scope(query, req, current_user)
 
     rows = (await db.execute(query)).all()
     if req.time_bucket and req.date_column:
@@ -1260,8 +1292,9 @@ async def get_widget_data(
     """Get data for a custom-query widget.
 
     ``context`` selects the scoping model:
-      - ``dashboard`` (default): non-admins are always restricted to their
-        assigned engagements — the personal-dashboard behavior.
+      - ``dashboard`` (default): non-admins see the engagements where they
+        hold the table's view permission (role or view-all tier), as the
+        REST lists do — the personal-dashboard behavior.
       - ``stats``: the widget is rendered on a shared, global stats page, so
         honor the platform STATS_SCOPE_MODE toggle (global → platform-wide
         with identities masked for non-admins; scoped → assignment-limited),

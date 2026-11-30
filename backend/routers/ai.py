@@ -1301,7 +1301,8 @@ async def _execute_mcp_tool(
 
     Instead of proxying through the MCP server (which would require
     managing SSE connections), we execute the same queries directly.
-    RBAC is enforced: non-admin users only see engagements they're assigned to.
+    RBAC is enforced as in the REST API: each tool reads only the engagements
+    and record types the user holds the view permission for.
     """
     from sqlalchemy import select, func
     from sqlalchemy import or_
@@ -1314,30 +1315,14 @@ async def _execute_mcp_tool(
     is_privileged = user.role in (UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD)
 
     def _scope_engagement_query(query):
-        """Add RBAC filter to an engagement query for non-privileged users."""
-        if is_privileged:
-            return query
-        return query.where(Engagement.assigned_users.any(User.id == user.id))
-
-    async def _get_accessible_engagement_ids() -> list[str]:
-        """Return engagement IDs the current user can access."""
-        if is_privileged:
-            return []  # empty = no filter needed
-        q = select(Engagement.id).where(
-            Engagement.assigned_users.any(User.id == user.id)
-        )
-        result = await db.execute(q)
-        return [row[0] for row in result.all()]
-
-    def _scope_by_engagement(query, eid_col, accessible_ids: list[str]):
-        """Filter a sub-resource query by accessible engagement IDs."""
-        if is_privileged:
-            return query
-        return query.where(eid_col.in_(accessible_ids))
+        """Engagements the user may view (engagement_view)."""
+        return _scope_by_permission(query, Engagement.id, Permission.ENGAGEMENT_VIEW.value)
 
     def _scope_by_permission(query, eid_col, perm: str):
-        """Like _scope_by_engagement, but to the engagements where the user's
-        role grants ``perm`` — for tools that read across engagements."""
+        """Limit ``query`` to the engagements where the user holds ``perm``
+        (their engagement role, or the view-all tier), as the REST lists do.
+        Membership alone isn't enough, and isn't required either: a view-all
+        user sees what the REST API shows them."""
         if is_privileged:
             return query
         from auth.rbac import engagements_with_permission
@@ -1405,9 +1390,7 @@ async def _execute_mcp_tool(
         if not eid:
             raise HTTPException(400, "engagement_id required")
         await _require_perm(eid, Permission.FINDING_VIEW.value)
-        accessible = await _get_accessible_engagement_ids()
         query = select(Finding).where(Finding.engagement_id == eid).order_by(Finding.created_at.desc())
-        query = _scope_by_engagement(query, Finding.engagement_id, accessible)
         result = await db.execute(query)
         findings = result.scalars().all()
         return [
@@ -1419,9 +1402,8 @@ async def _execute_mcp_tool(
         ]
 
     elif tool_name == "get_finding":
-        accessible = await _get_accessible_engagement_ids()
         query = select(Finding).where(Finding.id == args["finding_id"])
-        query = _scope_by_engagement(query, Finding.engagement_id, accessible)
+        query = _scope_by_permission(query, Finding.engagement_id, Permission.FINDING_VIEW.value)
         result = await db.execute(query)
         f = result.scalar_one_or_none()
         if not f:
@@ -1438,9 +1420,7 @@ async def _execute_mcp_tool(
         if not eid:
             raise HTTPException(400, "engagement_id required")
         await _require_perm(eid, Permission.ASSET_VIEW.value)
-        accessible = await _get_accessible_engagement_ids()
         query = select(Asset).where(Asset.engagement_id == eid).order_by(Asset.created_at.desc())
-        query = _scope_by_engagement(query, Asset.engagement_id, accessible)
         result = await db.execute(query)
         assets = result.scalars().all()
         # Asset has no `type` / `ip_address` columns — the real ones are
@@ -1481,9 +1461,7 @@ async def _execute_mcp_tool(
         if not eid:
             raise HTTPException(400, "engagement_id required")
         await _require_perm(eid, Permission.TESTCASE_VIEW.value)
-        accessible = await _get_accessible_engagement_ids()
         query = select(TestCase).where(TestCase.engagement_id == eid).order_by(TestCase.created_at.desc())
-        query = _scope_by_engagement(query, TestCase.engagement_id, accessible)
         result = await db.execute(query)
         testcases = result.scalars().all()
         # TestCase has no `status` / `result` columns — execution state
@@ -1522,7 +1500,6 @@ async def _execute_mcp_tool(
         return results
 
     elif tool_name == "get_global_stats":
-        accessible = await _get_accessible_engagement_ids()
         if is_privileged:
             eng_count = (await db.execute(select(func.count(Engagement.id)))).scalar() or 0
             find_count = (await db.execute(select(func.count(Finding.id)))).scalar() or 0
@@ -1530,7 +1507,8 @@ async def _execute_mcp_tool(
         else:
             # Each count covers the engagements where that type's *_view is
             # held, as list_findings / list_assets do; membership isn't enough.
-            eng_count = len(accessible)
+            eng_count = (await db.execute(_scope_engagement_query(
+                select(func.count(Engagement.id))))).scalar() or 0
             find_count = (await db.execute(_scope_by_permission(
                 select(func.count(Finding.id)), Finding.engagement_id, Permission.FINDING_VIEW.value)
             )).scalar() or 0
@@ -1548,9 +1526,7 @@ async def _execute_mcp_tool(
         if not eid:
             raise HTTPException(400, "engagement_id required")
         # Verify user has access to this engagement
-        accessible = await _get_accessible_engagement_ids()
-        if not is_privileged and eid not in accessible:
-            raise HTTPException(403, "Access denied to this engagement")
+        await _require_perm(eid, Permission.ENGAGEMENT_VIEW.value)
         # Only the counts of types the caller can view (as the engagement
         # counts endpoint does); the others are left out.
         from auth.rbac import viewable_types

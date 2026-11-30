@@ -15,6 +15,7 @@ section becomes one release entry.
 - Clicking a "New finding" notification opens the finding. It linked to a page that doesn't exist.
 - Managing an engagement's team follows **engagement_manage_members**, as the server always required. Manage Team showed to anyone with engagement_edit (saving then failed without manage_members), and someone with manage_members but not engagement_edit or the admin manage_engagement_roles permission saw no roles to pick and couldn't save. Team changes now need only engagement_manage_members, and the role list comes from the engagement (`GET /engagements/{id}/assignable-roles`).
 - An engagement's activity log and feed show password-spray entries only to people with vault_view, and scan-import entries only to people with asset_view. They showed to everyone who could view the engagement, with campaign and file names.
+- The in-app AI assistant and dashboard widgets show what the rest of the app shows you. Both counted only engagements you're assigned to: someone who can view all engagements got nothing from them, and a member without finding_view still saw finding counts on a dashboard widget. They now follow each record type's view permission.
 
 ## [1.9.5] — 2026-11-30
 
