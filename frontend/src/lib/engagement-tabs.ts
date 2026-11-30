@@ -33,10 +33,15 @@ export function canSeeEngagementTab(tab: string, can: (permission: string) => bo
     return required.length === 0 || required.some(can);
 }
 
+/** Shown while a gated tab waits for the permissions: no tab has this
+ *  value, so nothing mounts (and fetches) before we know it's allowed. */
+export const PENDING_TAB = '';
+
 /** The tab to show for a requested one: itself when visible, else Overview.
- *  Until the permissions have loaded the request stands, so a shared
- *  `?tab=vault` link doesn't bounce to Overview and back. */
+ *  Until the permissions have loaded, an always-open tab shows and a gated
+ *  one waits (PENDING_TAB) rather than bouncing a shared `?tab=vault` link to
+ *  Overview, or mounting a tab whose requests would be refused. */
 export function resolveEngagementTab(requested: string, can: (permission: string) => boolean, ready: boolean): string {
-    if (!ready) return requested;
+    if (!ready) return canSeeEngagementTab(requested, () => false) ? requested : PENDING_TAB;
     return canSeeEngagementTab(requested, can) ? requested : 'overview';
 }

@@ -1,5 +1,7 @@
 'use client';
 
+import { usePermission } from '@/lib/hooks/use-permissions';
+
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -19,6 +21,8 @@ export default function NewThreadDialog({ engagementId, resourceType, resourceId
     const [open, setOpen] = useState(false);
     const [title, setTitle] = useState('');
     const createThread = useCreateThread();
+    // Creating a thread needs discussion_create on the engagement.
+    const canCreate = usePermission(engagementId, 'discussion_create');
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -40,6 +44,8 @@ export default function NewThreadDialog({ engagementId, resourceType, resourceId
             console.error('Failed to create thread:', error);
         }
     };
+
+    if (!canCreate) return null;
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>

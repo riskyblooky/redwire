@@ -27,7 +27,7 @@ import { cn, parseUTCDate } from '@/lib/utils';
 import { useFindingsTimeline } from '@/lib/hooks/use-stats';
 import { useEngagementCounts } from '@/lib/hooks/use-engagements';
 import { useEngagementTypes } from '@/lib/hooks/use-engagement-types';
-import { useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
+import { useCanEdit, useCanDelete, usePermission } from '@/lib/hooks/use-permissions';
 import { EngagementClientDialog } from '@/components/engagements/engagement-client-dialog';
 import { CustomFieldsDisplay } from '@/components/custom-fields/custom-fields-display';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
@@ -133,6 +133,7 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
     // Summary stats come from the lightweight counts endpoint — the overview
     // never needs the full findings / test-case lists.
     const { data: counts } = useEngagementCounts(engagementId);
+    const canImport = usePermission(engagementId, 'asset_create');
     const { data: timelineData } = useFindingsTimeline({ engagementId, days: 30 });
     const { data: engagementTypes = [] } = useEngagementTypes();
 
@@ -165,6 +166,9 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
         total: counts?.testcases ?? 0,
         executed: counts?.testcases_executed ?? 0,
     };
+    // The counts leave out what the caller can't view; say so rather than 0.
+    const noFindingAccess = !!counts && counts.findings === undefined;
+    const noTestCaseAccess = !!counts && counts.testcases === undefined;
 
     return (
         <>
@@ -184,9 +188,9 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                     {/* Import scanner output pre-scoped to this engagement.
                         Opens the wizard at /imports?engagement=<id>, which
                         pre-fills the target and hides the engagement
-                        selector. Any authenticated engagement viewer sees
-                        this — the wizard itself enforces write permissions
-                        at commit time. */}
+                        selector. Shown with asset_create, which the import
+                        itself requires (routers/imports.py). */}
+                    {canImport && (
                     <Button
                         onClick={() => router.push(`/imports?engagement=${engagementId}`)}
                         variant="outline"
@@ -195,6 +199,7 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                         <Upload className="h-4 w-4 mr-2" />
                         Import
                     </Button>
+                    )}
                     {canEditEngagement && (
                         <Button onClick={onEdit} variant="outline" className="border-slate-700 bg-slate-800/50 hover:bg-slate-800 text-slate-300">
                             <Edit className="h-4 w-4 mr-2" />Edit Engagement
@@ -216,8 +221,8 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                         <CardDescription className="flex items-center gap-2"><AlertCircle className="h-3 w-3 text-red-500" />Critical Findings</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <div className="text-3xl font-bold text-white">{findingStats.critical}</div>
-                        <p className="text-xs text-slate-500 mt-1">Requires immediate attention</p>
+                        <div className="text-3xl font-bold text-white">{noFindingAccess ? '—' : findingStats.critical}</div>
+                        <p className="text-xs text-slate-500 mt-1">{noFindingAccess ? 'No access to findings' : 'Requires immediate attention'}</p>
                     </CardContent>
                 </Card>
 
@@ -255,10 +260,15 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                         <CardDescription className="flex items-center gap-2"><CheckSquare className="h-3 w-3 text-blue-500" />Test Progress</CardDescription>
                     </CardHeader>
                     <CardContent>
+                        {noTestCaseAccess ? (<>
+                            <div className="text-3xl font-bold text-white">—</div>
+                            <p className="text-xs text-slate-500 mt-1">No access to test cases</p>
+                        </>) : (<>
                         <div className="text-3xl font-bold text-white">{testCaseStats.total > 0 ? Math.round((testCaseStats.executed / testCaseStats.total) * 100) : 0}%</div>
                         <div className="w-full bg-slate-800 h-1 mt-3 rounded-full overflow-hidden">
                             <div className="bg-blue-500 h-full rounded-full transition-all duration-500" style={{ width: `${testCaseStats.total > 0 ? (testCaseStats.executed / testCaseStats.total) * 100 : 0}%` }} />
                         </div>
+                        </>)}
                     </CardContent>
                 </Card>
 

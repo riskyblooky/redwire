@@ -66,14 +66,14 @@ export function useCleanupFacets(engagementId: string) {
     });
 }
 
-export function useCleanupArtifacts(engagementId: string) {
+export function useCleanupArtifacts(engagementId: string, enabled: boolean = true) {
     return useQuery({
         queryKey: ['engagements', engagementId, 'cleanup-artifacts'],
         queryFn: async () => {
             const { data } = await api.get<CleanupArtifact[]>(`/cleanup-artifacts?engagement_id=${engagementId}`);
             return data;
         },
-        enabled: !!engagementId,
+        enabled: !!engagementId && enabled,
     });
 }
 

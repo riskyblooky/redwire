@@ -45,8 +45,9 @@ export function useInfraItems(params: {
     status?: string;
     limit?: number;
     offset?: number;
-} = {}) {
+} = {}, enabled: boolean = true) {
     return useQuery({
+        enabled,
         queryKey: ['infra-items', params],
         queryFn: async () => {
             try {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { useEngagementAccess } from '@/lib/hooks/use-permissions';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
@@ -34,17 +35,21 @@ interface Group {
  * resource_ids. Toggling applies live (like the feed's other filters).
  */
 export function FeedItemPicker({ engagementId, selected, onChange }: FeedItemPickerProps) {
-    const { data: findings = [] } = useFindings({ engagement_id: engagementId });
-    const { data: testcases = [] } = useTestCases(engagementId);
-    const { data: assets = [] } = useAssets(engagementId);
-    const { data: notes = [] } = useNotes(engagementId);
+    // Only the kinds the caller can view (the rest would be refused).
+    const { can, ready } = useEngagementAccess(engagementId);
+    const show = { finding: ready && can('finding_view'), testcase: ready && can('testcase_view'),
+                   asset: ready && can('asset_view'), note: ready && can('note_view') };
+    const { data: findings = [] } = useFindings({ engagement_id: engagementId }, show.finding);
+    const { data: testcases = [] } = useTestCases(engagementId, show.testcase);
+    const { data: assets = [] } = useAssets({ engagementId, enabled: show.asset });
+    const { data: notes = [] } = useNotes(engagementId, show.note);
 
     const groups: Group[] = useMemo(() => [
         { key: 'finding', label: 'Findings', icon: Bug, color: 'text-red-400', items: findings.map((f: any) => ({ id: f.id, label: f.title })) },
         { key: 'testcase', label: 'Test Cases', icon: CheckSquare, color: 'text-emerald-400', items: testcases.map((t: any) => ({ id: t.id, label: t.title })) },
         { key: 'asset', label: 'Assets', icon: Server, color: 'text-blue-400', items: assets.map((a: any) => ({ id: a.id, label: a.name })) },
         { key: 'note', label: 'Notes', icon: StickyNote, color: 'text-teal-400', items: notes.map((n: any) => ({ id: n.id, label: n.title })) },
-    ], [findings, testcases, assets, notes]);
+    ].filter((g) => show[g.key as keyof typeof show]), [findings, testcases, assets, notes, show.finding, show.testcase, show.asset, show.note]);
 
     const selectedSet = new Set(selected);
 

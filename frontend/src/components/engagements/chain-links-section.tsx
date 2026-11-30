@@ -13,6 +13,7 @@
  */
 
 import { useMemo, useState } from 'react';
+import { usePermission } from '@/lib/hooks/use-permissions';
 import {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog';
@@ -50,8 +51,12 @@ interface ChainLinksSectionProps {
 }
 
 export function ChainLinksSection({
-    engagementId, entityType, entityId, entityName, canEdit = true,
+    engagementId, entityType, entityId, entityName, canEdit: canEditProp = true,
 }: ChainLinksSectionProps) {
+    // Chain links / the attack graph are written under engagement_edit
+    // (routers/chain_links.py, attack_graph.py), whatever the caller passes.
+    const canEditEngagement = usePermission(engagementId, 'engagement_edit');
+    const canEdit = canEditProp && canEditEngagement;
     const { data, isLoading } = useChainLinksFor(engagementId, entityType, entityId);
     const deleteLink = useDeleteChainLink(engagementId);
     const createLink = useCreateChainLink(engagementId);

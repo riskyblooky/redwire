@@ -25,7 +25,8 @@ describe('engagement tabs', () => {
     });
 
     it('falls back to overview only once permissions are known', () => {
-        expect(resolveEngagementTab('vault', holding(), false)).toBe('vault');
+        expect(resolveEngagementTab('vault', holding(), false)).toBe('');
+        expect(resolveEngagementTab('team', holding(), false)).toBe('team');
         expect(resolveEngagementTab('vault', holding(), true)).toBe('overview');
         expect(resolveEngagementTab('vault', holding('vault_view'), true)).toBe('vault');
     });

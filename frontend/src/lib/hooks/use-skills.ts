@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useGlobalPermission } from './use-permissions';
 import api from '@/lib/api';
 
 // ── Types ───────────────────────────────────────────────────────
@@ -186,6 +187,8 @@ export function useAverageSkills() {
 // ── Engagement Skills ───────────────────────────────────────────
 
 export function useEngagementSkills(engagementId: string | undefined) {
+    // The route needs the global skill_view; without it there's nothing to show.
+    const canView = useGlobalPermission('skill_view');
     return useQuery<EngagementSkill[]>({
         queryKey: ['engagement-skills', engagementId],
         queryFn: async () => {
@@ -196,7 +199,7 @@ export function useEngagementSkills(engagementId: string | undefined) {
                 throw err;
             }
         },
-        enabled: !!engagementId,
+        enabled: !!engagementId && canView,
         retry: (count, err: any) => err?.response?.status !== 403 && count < 3,
     });
 }

@@ -40,7 +40,7 @@ import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
 import { useDebounce } from '@/lib/hooks/use-debounce';
-import { usePermission, useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
+import { usePermission, useCanEdit, useCanDelete, useEngagementAccess } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { LinkTooltip } from '@/components/ui/link-tooltip';
 import { UserAvatar } from '@/components/ui/user-avatar';
@@ -172,6 +172,11 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
     const router = useRouter();
     const canEdit = useCanEdit(engagementId, 'asset', asset.created_by);
     const canDelete = useCanDelete(engagementId, 'asset', asset.created_by);
+    // Each row action shows only with what its endpoint checks: links follow
+    // the owner rule (canEdit), chain links need engagement_edit, quick-adds
+    // their own create permission (an attachment also its record's creator).
+    const { can } = useEngagementAccess(engagementId);
+    const quick = { vault: can('vault_create'), cleanup: can('cleanup_create') };
     const deleteAsset = useDeleteAsset();
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const style = assetTypeStyles[assetTypeKey(asset.asset_type)] || assetTypeStyles.OTHER;
@@ -366,27 +371,33 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent className="bg-slate-900 border-slate-800 text-white" align="end">
+                            {canEdit && (
                             <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); setLinkDialogOpen(true); }}>
                                 <LinkIcon className="h-4 w-4 mr-2" />Link…
                             </DropdownMenuItem>
+                            )}
 
+                            {((quick.vault && onAddVaultItem) || quick.cleanup) && (
                             <DropdownMenuSub>
                                 <DropdownMenuSubTrigger className="text-slate-300 focus:bg-slate-800/50 focus:text-white data-[state=open]:bg-slate-800/50 data-[state=open]:text-white">
                                     <Plus className="h-4 w-4 mr-2" />Quick Add
                                 </DropdownMenuSubTrigger>
                                 <DropdownMenuPortal>
                                     <DropdownMenuSubContent className="bg-slate-900 border-slate-800 text-white">
-                                        {onAddVaultItem && (
+                                        {onAddVaultItem && quick.vault && (
                                             <DropdownMenuItem className="text-amber-400 focus:bg-amber-500/10 focus:text-amber-400" onClick={(e) => { e.stopPropagation(); onAddVaultItem({ type: 'asset', id: asset.id, name: asset.name }); }}>
                                                 <Lock className="h-4 w-4 mr-2" />Vault Item
                                             </DropdownMenuItem>
                                         )}
+                                        {quick.cleanup && (
                                         <DropdownMenuItem className="text-lime-400 focus:bg-lime-500/10 focus:text-lime-400" onClick={(e) => { e.stopPropagation(); onAddCleanup({ type: 'asset', id: asset.id, name: asset.name }); }}>
                                             <Sparkles className="h-4 w-4 mr-2" />Cleanup Artifact
                                         </DropdownMenuItem>
+                                        )}
                                     </DropdownMenuSubContent>
                                 </DropdownMenuPortal>
                             </DropdownMenuSub>
+                            )}
 
                             <DropdownMenuSeparator className="bg-slate-800" />
                             {canEdit && (

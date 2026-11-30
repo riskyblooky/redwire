@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import { usePermission } from '@/lib/hooks/use-permissions';
 import { createPortal } from 'react-dom';
 import {
     ReactFlow,
@@ -1364,7 +1365,11 @@ interface AttackGraphProps {
     heightClass?: string;
 }
 
-export function AttackGraph({ engagementId, focusEntity, canEdit = true, heightClass }: AttackGraphProps) {
+export function AttackGraph({ engagementId, focusEntity, canEdit: canEditProp = true, heightClass }: AttackGraphProps) {
+    // Chain links / the attack graph are written under engagement_edit
+    // (routers/chain_links.py, attack_graph.py), whatever the caller passes.
+    const canEditEngagement = usePermission(engagementId, 'engagement_edit');
+    const canEdit = canEditProp && canEditEngagement;
     const { data: graphData, isLoading, error, refetch, isFetching } = useQuery<GraphData>({
         queryKey: ['attack-graph', engagementId],
         queryFn: async () => {

@@ -63,9 +63,10 @@ export interface IntelItemsResponse {
 
 // ── Intel Items ─────────────────────────────────────────────────
 
-export function useIntelItems(params?: { search?: string; item_type?: string; severity?: string; sort_by?: string; sort_dir?: string; limit?: number; offset?: number }) {
+export function useIntelItems(params?: { search?: string; item_type?: string; severity?: string; sort_by?: string; sort_dir?: string; limit?: number; offset?: number }, enabled: boolean = true) {
     return useQuery({
         queryKey: ['intel-items', params],
+        enabled,
         queryFn: async () => {
             try {
                 const { data } = await api.get<IntelItemsResponse>('/intel/items', { params });

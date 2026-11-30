@@ -49,7 +49,8 @@ import {
 import { LinkEntityDialog, LinkedIdMap, LinkResourceType } from '@/components/ui/link-entity-dialog';
 import { AttachmentQuickAddDialog } from '@/components/ui/attachment-quick-add-dialog';
 import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
-import { usePermission, useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
+import { usePermission, useCanEdit, useCanDelete, useEngagementAccess } from '@/lib/hooks/use-permissions';
+import { useAuthStore } from '@/stores/auth-store';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useEngagementIntelInfraLinks } from '@/lib/hooks/use-intel';
 import { useRunbooks, useApplyRunbook, Runbook, RunbookItem } from '@/lib/hooks/use-runbooks';
@@ -174,6 +175,15 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
     const router = useRouter();
     const canEdit = useCanEdit(engagementId, 'testcase', testcase.created_by);
     const canDelete = useCanDelete(engagementId, 'testcase', testcase.created_by);
+    // Each row action shows only with what its endpoint checks: links follow
+    // the owner rule (canEdit), chain links need engagement_edit, quick-adds
+    // their own create permission (an attachment also its record's creator).
+    const { can } = useEngagementAccess(engagementId);
+    const meId = useAuthStore((st) => st.user?.id);
+    const canEditChain = can('engagement_edit');
+    const canAddSub = can('testcase_create');
+    const quick = { finding: can('finding_create'), vault: can('vault_create'), cleanup: can('cleanup_create'),
+                    attachment: can('evidence_create') || testcase.created_by === meId };
     const deleteTestCase = useDeleteTestCase();
     const { confirm, ConfirmDialog } = useConfirmDialog();
     // Linked intel/infra come from the shared per-engagement batch (one request
@@ -345,24 +355,26 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:text-white" onClick={(e) => e.stopPropagation()}><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger>
                         <DropdownMenuContent className="bg-slate-900 border-slate-800 text-white" align="end">
-                            <DropdownMenuItem className="text-emerald-400 focus:bg-emerald-500/10 focus:text-emerald-400" onClick={(e) => { e.stopPropagation(); router.push(`/testcases/new?parentId=${testcase.id}&engagementId=${engagementId}`); }}><Plus className="h-4 w-4 mr-2" />Add Sub-Test Case</DropdownMenuItem>
+                            {canAddSub && <DropdownMenuItem className="text-emerald-400 focus:bg-emerald-500/10 focus:text-emerald-400" onClick={(e) => { e.stopPropagation(); router.push(`/testcases/new?parentId=${testcase.id}&engagementId=${engagementId}`); }}><Plus className="h-4 w-4 mr-2" />Add Sub-Test Case</DropdownMenuItem>}
 
-                            <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); setLinkDialogOpen(true); }}><LinkIcon className="h-4 w-4 mr-2" />Link…</DropdownMenuItem>
+                            {canEdit && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); setLinkDialogOpen(true); }}><LinkIcon className="h-4 w-4 mr-2" />Link…</DropdownMenuItem>}
                             <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); setChainDialogOpen(true); }}><GitBranch className="h-4 w-4 mr-2" />Attack Chain</DropdownMenuItem>
 
+                            {(quick.finding || quick.vault || quick.cleanup || quick.attachment) && (
                             <DropdownMenuSub>
                                 <DropdownMenuSubTrigger className="text-slate-300 focus:bg-slate-800/50 focus:text-white data-[state=open]:bg-slate-800/50 data-[state=open]:text-white">
                                     <Plus className="h-4 w-4 mr-2" />Quick Add
                                 </DropdownMenuSubTrigger>
                                 <DropdownMenuPortal>
                                     <DropdownMenuSubContent className="bg-slate-900 border-slate-800 text-white">
-                                        <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={(e) => { e.stopPropagation(); router.push(`/findings/new?engagementId=${engagementId}&testCaseId=${testcase.id}`); }}><Bug className="h-4 w-4 mr-2" />Finding</DropdownMenuItem>
-                                        <DropdownMenuItem className="text-lime-400 focus:bg-lime-500/10 focus:text-lime-400" onClick={(e) => { e.stopPropagation(); onAddCleanup({ type: 'testcase', id: testcase.id, name: testcase.title }); }}><Sparkles className="h-4 w-4 mr-2" />Cleanup Artifact</DropdownMenuItem>
-                                        <DropdownMenuItem className="text-amber-400 focus:bg-amber-500/10 focus:text-amber-400" onClick={(e) => { e.stopPropagation(); onAddVaultItem({ type: 'testcase', id: testcase.id, name: testcase.title }); }}><Lock className="h-4 w-4 mr-2" />Vault Item</DropdownMenuItem>
-                                        <DropdownMenuItem className="text-pink-400 focus:bg-pink-500/10 focus:text-pink-400" onClick={(e) => { e.stopPropagation(); setAttachmentDialogOpen(true); }}><Paperclip className="h-4 w-4 mr-2" />Attachment</DropdownMenuItem>
+                                        {quick.finding && <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={(e) => { e.stopPropagation(); router.push(`/findings/new?engagementId=${engagementId}&testCaseId=${testcase.id}`); }}><Bug className="h-4 w-4 mr-2" />Finding</DropdownMenuItem>}
+                                        {quick.cleanup && <DropdownMenuItem className="text-lime-400 focus:bg-lime-500/10 focus:text-lime-400" onClick={(e) => { e.stopPropagation(); onAddCleanup({ type: 'testcase', id: testcase.id, name: testcase.title }); }}><Sparkles className="h-4 w-4 mr-2" />Cleanup Artifact</DropdownMenuItem>}
+                                        {quick.vault && <DropdownMenuItem className="text-amber-400 focus:bg-amber-500/10 focus:text-amber-400" onClick={(e) => { e.stopPropagation(); onAddVaultItem({ type: 'testcase', id: testcase.id, name: testcase.title }); }}><Lock className="h-4 w-4 mr-2" />Vault Item</DropdownMenuItem>}
+                                        {quick.attachment && <DropdownMenuItem className="text-pink-400 focus:bg-pink-500/10 focus:text-pink-400" onClick={(e) => { e.stopPropagation(); setAttachmentDialogOpen(true); }}><Paperclip className="h-4 w-4 mr-2" />Attachment</DropdownMenuItem>}
                                     </DropdownMenuSubContent>
                                 </DropdownMenuPortal>
                             </DropdownMenuSub>
+                            )}
 
                             <DropdownMenuSeparator className="bg-slate-800" />
                             {canEdit && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); onMove?.({ id: testcase.id, title: testcase.title, parent_id: testcase.parent_id }); }}><FolderTree className="h-4 w-4 mr-2" />Move in Tree</DropdownMenuItem>}
@@ -391,7 +403,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
                 entityType="testcase"
                 entityId={testcase.id}
                 entityName={testcase.title}
-                canEdit={canEdit}
+                canEdit={canEditChain}
             />
             <AttachmentQuickAddDialog
                 open={attachmentDialogOpen}

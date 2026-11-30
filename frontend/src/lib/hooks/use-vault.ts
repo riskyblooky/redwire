@@ -81,14 +81,14 @@ export function useVaultFacets(engagementId: string) {
     });
 }
 
-export function useVaultItems(engagementId: string) {
+export function useVaultItems(engagementId: string, enabled: boolean = true) {
     return useQuery({
         queryKey: ['engagements', engagementId, 'vault'],
         queryFn: async () => {
             const { data } = await api.get<VaultItem[]>(`/vault?engagement_id=${engagementId}`);
             return data;
         },
-        enabled: !!engagementId,
+        enabled: !!engagementId && enabled,
     });
 }
 

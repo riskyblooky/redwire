@@ -40,14 +40,14 @@ export interface Note {
     linked_cleanup_artifacts: LinkedCleanupRef[];
 }
 
-export function useNotes(engagementId: string) {
+export function useNotes(engagementId: string, enabled: boolean = true) {
     return useQuery({
         queryKey: ['notes', engagementId],
         queryFn: async () => {
             const { data } = await api.get<Note[]>(`/engagements/${engagementId}/notes`);
             return data;
         },
-        enabled: !!engagementId,
+        enabled: !!engagementId && enabled,
     });
 }
 

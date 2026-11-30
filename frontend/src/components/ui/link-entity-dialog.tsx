@@ -26,6 +26,8 @@ import { useInfraItems, useLinkInfra, useUnlinkInfra, useInfraByEntity } from '@
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { diffLinkSelection } from '@/lib/link-diff';
+import { useEngagementAccess, useGlobalPermissionsQuery } from '@/lib/hooks/use-permissions';
+import { useAuthStore } from '@/stores/auth-store';
 
 export type EntityType = 'finding' | 'testcase' | 'asset' | 'vault' | 'cleanup';
 export type LinkResourceType = 'findings' | 'testcases' | 'assets' | 'vault' | 'cleanup' | 'intel' | 'infra';
@@ -82,7 +84,44 @@ interface LinkEntityDialogProps {
     allowedTypes?: LinkResourceType[];
 }
 
-export function LinkEntityDialog({
+/** The view permission each link type's list needs. Intel and infra are
+ *  global; the rest are permissions on the engagement. */
+const LINK_TYPE_PERMISSION: Record<LinkResourceType, { permission: string; global?: boolean }> = {
+    findings:  { permission: 'finding_view' },
+    testcases: { permission: 'testcase_view' },
+    assets:    { permission: 'asset_view' },
+    vault:     { permission: 'vault_view' },
+    cleanup:   { permission: 'cleanup_view' },
+    intel:     { permission: 'intel_view', global: true },
+    infra:     { permission: 'infra_view', global: true },
+};
+
+/**
+ * Mounted (closed) once per row on several tabs and detail sheets; the body
+ * loads up to seven lists, so it only exists while open. It also waits for
+ * the caller's permissions: the types they can't view are left out from the
+ * first render, and never flip in afterwards (a type appearing after its
+ * selection was seeded empty would unlink everything on Apply).
+ */
+export function LinkEntityDialog(props: LinkEntityDialogProps) {
+    return props.open ? <LinkEntityDialogGate {...props} /> : null;
+}
+
+function LinkEntityDialogGate(props: LinkEntityDialogProps) {
+    const access = useEngagementAccess(props.engagementId);
+    const user = useAuthStore((st) => st.user);
+    const globalQ = useGlobalPermissionsQuery();
+    const allGlobal = !!user?.holds_every_global_permission;
+    if (!access.ready || !(allGlobal || globalQ.isSuccess || globalQ.isError)) return null;
+    const globalPerms = globalQ.data ?? [];
+    const hiddenTypes = ALL_TABS.map((t) => t.key).filter((k) => {
+        const { permission, global } = LINK_TYPE_PERMISSION[k];
+        return global ? !(allGlobal || globalPerms.includes(permission)) : !access.can(permission);
+    });
+    return <LinkEntityDialogBody {...props} hiddenTypes={hiddenTypes} />;
+}
+
+function LinkEntityDialogBody({
     open,
     onOpenChange,
     engagementId,
@@ -93,10 +132,15 @@ export function LinkEntityDialog({
     onLink,
     onUnlink,
     allowedTypes,
-}: LinkEntityDialogProps) {
-    const excluded = allowedTypes
-        ? ALL_TABS.map(t => t.key).filter(k => !allowedTypes.includes(k))
-        : EXCLUDED_TABS[entityType];
+    hiddenTypes,
+}: LinkEntityDialogProps & { hiddenTypes: LinkResourceType[] }) {
+    const excluded = [
+        ...(allowedTypes
+            ? ALL_TABS.map(t => t.key).filter(k => !allowedTypes.includes(k))
+            : EXCLUDED_TABS[entityType]),
+        ...hiddenTypes,
+    ];
+    const shown = (type: LinkResourceType) => !excluded.includes(type);
     const TABS = ALL_TABS.filter(t => !excluded.includes(t.key));
 
     const [activeTab, setActiveTab] = useState<LinkResourceType>(TABS[0]?.key ?? 'findings');
@@ -112,12 +156,14 @@ export function LinkEntityDialog({
     const [isApplying, setIsApplying] = useState(false);
 
     // Data hooks
-    const { data: findings = [] } = useFindings({ engagement_id: engagementId });
-    const { data: testcases = [] } = useTestCases(engagementId);
-    const { data: assets = [] } = useAssets(engagementId);
-    const { data: vaultItems = [] } = useVaultItems(engagementId);
-    const { data: cleanupArtifacts = [] } = useCleanupArtifacts(engagementId);
-    const { data: intelData } = useIntelItems({ limit: 200, search: pickerSearch || undefined });
+    // Only the lists of the types on show (the rest would load for nothing,
+    // or 403 for a type the caller can't view).
+    const { data: findings = [] } = useFindings({ engagement_id: engagementId }, shown('findings'));
+    const { data: testcases = [] } = useTestCases(engagementId, shown('testcases'));
+    const { data: assets = [] } = useAssets({ engagementId, enabled: shown('assets') });
+    const { data: vaultItems = [] } = useVaultItems(engagementId, shown('vault'));
+    const { data: cleanupArtifacts = [] } = useCleanupArtifacts(engagementId, shown('cleanup'));
+    const { data: intelData } = useIntelItems({ limit: 200, search: pickerSearch || undefined }, shown('intel'));
     const intelItems = intelData?.items ?? [];
     // intel/infra hooks only support 'finding' | 'testcase' | 'note'.
     // For other entity types (asset/vault/cleanup) intel+infra are excluded
@@ -131,13 +177,15 @@ export function LinkEntityDialog({
     // row on the tab (the N+1 "by-entity spam"). Empty id → hooks stay disabled
     // until the dialog is actually opened for one entity.
     const intelInfraId = (open && (entityType === 'finding' || entityType === 'testcase')) ? entityId : '';
-    const intelLinksQ = useIntelByEntity(intelInfraCompat as any, intelInfraId);
+    const intelLinksId = shown('intel') ? intelInfraId : '';
+    const infraLinksId = shown('infra') ? intelInfraId : '';
+    const intelLinksQ = useIntelByEntity(intelInfraCompat as any, intelLinksId);
     const linkedIntelItems = intelLinksQ.data ?? [];
     const linkIntel = useLinkIntel();
     const unlinkIntel = useUnlinkIntel();
-    const { data: infraData } = useInfraItems({ limit: 200, search: pickerSearch || undefined });
+    const { data: infraData } = useInfraItems({ limit: 200, search: pickerSearch || undefined }, shown('infra'));
     const infraItems = infraData?.items ?? [];
-    const infraLinksQ = useInfraByEntity(intelInfraCompat as any, intelInfraId);
+    const infraLinksQ = useInfraByEntity(intelInfraCompat as any, infraLinksId);
     const linkedInfraItems = infraLinksQ.data ?? [];
     // The intel/infra link lists load after the dialog opens. Until each has
     // settled, its baseline is unknown: seeding the selection from the empty
