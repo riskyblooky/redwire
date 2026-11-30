@@ -6,6 +6,7 @@ and the hand-rolled copies had drifted — some set the Redis cutoff before
 deactivating API tokens, so a Redis failure left the change committed and
 the rw_ tokens live.
 """
+import asyncio
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,5 +42,5 @@ async def end_all_sessions(
     if api_tokens:
         await revoke_user_api_tokens(db, user_id)
     await db.commit()
-    if not revoke_all_user_tokens(user_id):
+    if not await asyncio.to_thread(revoke_all_user_tokens, user_id):
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=detail)

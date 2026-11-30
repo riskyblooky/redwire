@@ -508,7 +508,7 @@ async def verify_2fa(
 
     # Single use: it's blacklisted after a successful verify below, and a
     # revoke-all for the user invalidates it too — but only if checked.
-    if is_token_blacklisted(token):
+    if await asyncio.to_thread(is_token_blacklisted, token):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token",
@@ -606,7 +606,7 @@ async def verify_2fa(
     # Blacklist the pending token so it can't be reused. A silent failure
     # here would leave the 5-minute pending token live for replay; surface
     # it. GHSA-832g-v288-v593.
-    if not blacklist_token(token):
+    if not await asyncio.to_thread(blacklist_token, token):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Session revocation failed. Please retry.",
@@ -667,7 +667,7 @@ async def refresh_token_endpoint(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing refresh-token cookie"
         )
-    if is_token_blacklisted(refresh_token):
+    if await asyncio.to_thread(is_token_blacklisted, refresh_token):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Refresh token has been revoked"
@@ -703,7 +703,7 @@ async def refresh_token_endpoint(
     # revoke_all_user_tokens that landed during the DB read would otherwise
     # be missed and the new access token would carry an iat > revocation_ts.
     # GHSA-832g-v288-v593 issue 3.
-    if is_token_blacklisted(refresh_token):
+    if await asyncio.to_thread(is_token_blacklisted, refresh_token):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Refresh token has been revoked"
@@ -760,13 +760,13 @@ async def logout(
     # malformed bearer has no session to end, and used to 500 here because
     # blacklist_token can't take it.
     from auth.jwt import is_session_jwt
-    if is_session_jwt(access_token) and not blacklist_token(access_token):
+    if is_session_jwt(access_token) and not await asyncio.to_thread(blacklist_token, access_token):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Session revocation failed. Please retry.",
         )
     if is_session_jwt(refresh_token):
-        if not blacklist_token(refresh_token):
+        if not await asyncio.to_thread(blacklist_token, refresh_token):
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Session revocation failed. Please retry.",
@@ -1630,7 +1630,7 @@ async def reset_password(
     # Single use: the link is blacklisted once used (below), and the reset
     # also revokes everything issued before it — only effective if checked.
     from auth.jwt import is_token_blacklisted as _is_blacklisted
-    if _is_blacklisted(req.token):
+    if await asyncio.to_thread(_is_blacklisted, req.token):
         raise HTTPException(status_code=400, detail="Invalid or expired reset token")
 
     user_id = payload.get("sub")
@@ -1672,7 +1672,7 @@ async def reset_password(
     from auth.sessions import end_all_sessions, REVOCATION_FAILED
     await end_all_sessions(db, user.id)
     from auth.jwt import blacklist_token
-    if not blacklist_token(req.token):
+    if not await asyncio.to_thread(blacklist_token, req.token):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=REVOCATION_FAILED,
