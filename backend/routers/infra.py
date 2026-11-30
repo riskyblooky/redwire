@@ -16,6 +16,9 @@ from database import get_db
 from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission, require_global_permission
 from utils.collaboration import manager
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 async def _notify_infra_change():
@@ -25,7 +28,7 @@ async def _notify_infra_change():
     try:
         await manager.broadcast_to_resource("dashboard", "global", {"type": "infra_updated"})
     except Exception:
-        pass
+        logger.debug("Live-update broadcast failed", exc_info=True)
 from models.user import User
 from models.permission import Permission
 from models.infra_item import InfraItem, InfraType, InfraStatus

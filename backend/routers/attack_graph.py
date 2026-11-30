@@ -25,6 +25,9 @@ from auth.permissions import has_global_permission
 from auth.rbac import require_engagement_perm, viewable_types
 from models.permission import Permission
 from utils.collaboration import manager
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/engagements", tags=["attack-graph"])
 
@@ -558,7 +561,7 @@ async def create_attack_graph_layout(
             "username": current_user.username,
         })
     except Exception:
-        pass
+        logger.debug("Live-update broadcast failed", exc_info=True)
 
     return {
         "id": layout.id,
@@ -618,7 +621,7 @@ async def update_attack_graph_layout(
             "username": current_user.username,
         })
     except Exception:
-        pass
+        logger.debug("Live-update broadcast failed", exc_info=True)
 
     return {"status": "ok"}
 
@@ -663,7 +666,7 @@ async def activate_attack_graph_layout(
             "username": current_user.username,
         })
     except Exception:
-        pass
+        logger.debug("Live-update broadcast failed", exc_info=True)
 
     return {"status": "ok", "layout_name": layout.name}
 
@@ -705,7 +708,7 @@ async def delete_attack_graph_layout_named(
             "username": current_user.username,
         })
     except Exception:
-        pass
+        logger.debug("Live-update broadcast failed", exc_info=True)
 
     return {"status": "ok"}
 
@@ -776,7 +779,7 @@ async def save_attack_graph_layout(
             "username": current_user.username,
         })
     except Exception:
-        pass
+        logger.debug("Live-update broadcast failed", exc_info=True)
 
     return {"status": "ok"}
 
@@ -806,7 +809,7 @@ async def delete_attack_graph_layout(
             "username": current_user.username,
         })
     except Exception:
-        pass
+        logger.debug("Live-update broadcast failed", exc_info=True)
 
     return {"status": "ok"}
 
@@ -841,7 +844,7 @@ async def create_attacker_node(
             "username": current_user.username,
         })
     except Exception:
-        pass
+        logger.debug("Live-update broadcast failed", exc_info=True)
 
     return {"id": node.id, "name": node.name, "point_of_presence": node.point_of_presence}
 
@@ -879,7 +882,7 @@ async def update_attacker_node(
             "username": current_user.username,
         })
     except Exception:
-        pass
+        logger.debug("Live-update broadcast failed", exc_info=True)
 
     return {"status": "ok"}
 
@@ -909,7 +912,7 @@ async def delete_attacker_node(
             "username": current_user.username,
         })
     except Exception:
-        pass
+        logger.debug("Live-update broadcast failed", exc_info=True)
 
     return {"status": "ok"}
 
@@ -1037,7 +1040,7 @@ async def create_attacker_edge(
             "username": current_user.username,
         })
     except Exception:
-        pass
+        logger.debug("Live-update broadcast failed", exc_info=True)
 
     return {"id": edge.id}
 
@@ -1068,6 +1071,6 @@ async def delete_attacker_edge(
             "username": current_user.username,
         })
     except Exception:
-        pass
+        logger.debug("Live-update broadcast failed", exc_info=True)
 
     return {"status": "ok"}

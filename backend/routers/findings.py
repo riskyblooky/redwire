@@ -1462,7 +1462,7 @@ async def submit_finding_review(
             details=f"Peer review: {status_val.replace('_', ' ').lower()} on '{finding.title}'",
         )
     except Exception:
-        pass
+        logger.warning("Activity log write failed", exc_info=True)
     return await _review_to_response(db, review)
 
 

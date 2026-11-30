@@ -586,7 +586,7 @@ async def verify_2fa(
                 details="Consumed a 2FA recovery code at login",
             )
         except Exception:
-            pass  # audit best-effort; don't block login
+            logger.warning("Activity log write failed", exc_info=True)  # audit best-effort; don't block login
     else:
         # ── TOTP path (unchanged) ─────────────────────────────────
         from auth.crypto import decrypt_totp_secret
@@ -972,7 +972,7 @@ async def totp_verify_setup(
             details=f"Issued {len(codes)} 2FA recovery codes at enrollment",
         )
     except Exception:
-        pass  # audit best-effort; don't block the 2FA-enable
+        logger.warning("Activity log write failed", exc_info=True)  # audit best-effort; don't block the 2FA-enable
 
     # MFA boundary changed: end every session and API token so a stolen
     # bearer from before the change cannot survive it.
@@ -1057,7 +1057,7 @@ async def totp_disable(
             details="Recovery codes cleared on 2FA disable",
         )
     except Exception:
-        pass
+        logger.warning("Activity log write failed", exc_info=True)
 
     # MFA boundary changed: end every session and API token so a stolen
     # bearer from before the change cannot survive it.
@@ -1141,7 +1141,7 @@ async def regenerate_recovery_codes(
             details=f"Regenerated {len(codes)} 2FA recovery codes",
         )
     except Exception:
-        pass
+        logger.warning("Activity log write failed", exc_info=True)
 
     await record_security_event("mfa_recovery_regenerated", request=request, user=current_user)
     return RecoveryCodesResponse(recovery_codes=codes)

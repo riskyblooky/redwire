@@ -20,6 +20,9 @@ from schemas.chain_link import (
 from auth.dependencies import get_current_user
 from auth.rbac import has_engagement_perm, viewable_types
 from utils.collaboration import create_activity_log, manager
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/engagements", tags=["chain-links"])
 
@@ -400,7 +403,7 @@ async def create_chain_link(
             "type": "graph_attacker_changed", "username": current_user.username,
         })
     except Exception:
-        pass
+        logger.debug("Live-update broadcast failed", exc_info=True)
 
     # src/tgt are already loaded — resolve the response directly instead of
     # re-scanning the whole engagement via _load_node_maps.
@@ -485,5 +488,5 @@ async def delete_chain_link(
             "type": "graph_attacker_changed", "username": current_user.username,
         })
     except Exception:
-        pass
+        logger.debug("Live-update broadcast failed", exc_info=True)
     return None

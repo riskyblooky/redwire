@@ -679,7 +679,7 @@ async def _do_generate_report(
                                     # DEFLATE is CPU-bound: off the event loop.
                                     await asyncio.to_thread(zf.writestr, f"attachments/findings/{f.id}/{arc_name}", file_bytes)
                                 except Exception:
-                                    pass  # Skip files that can't be downloaded
+                                    logger.warning("Evidence %s left out of the export: download failed", e.id, exc_info=True)  # Skip files that can't be downloaded
 
                     # Standalone engagement evidence
                     for e in standalone_evidence:
@@ -694,7 +694,7 @@ async def _do_generate_report(
                                     )
                                 await asyncio.to_thread(zf.writestr, f"attachments/engagement/{arc_name}", file_bytes)
                             except Exception:
-                                pass
+                                logger.warning("Evidence %s left out of the export: download failed", e.id, exc_info=True)
         except Exception:
             # Anything that escapes the build phase (DB read, MinIO outage,
             # HTTPException for cap breach) — release the tempfile before

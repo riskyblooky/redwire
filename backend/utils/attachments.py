@@ -63,7 +63,7 @@ async def save_bytes_as_evidence(
                 details=f"Auto-saved import source file as attachment: {ev.original_filename}",
             )
         except Exception:
-            pass
+            logger.warning("Activity log write failed", exc_info=True)
         return ev.id
     except Exception as e:
         logger.warning("Failed to auto-save import file as evidence: %s", e)
@@ -117,7 +117,7 @@ async def save_bytes_as_vault_file(
                 details=f"Auto-saved spray log to vault (encrypted): {item.filename}",
             )
         except Exception:
-            pass
+            logger.warning("Activity log write failed", exc_info=True)
         return item.id
     except Exception as e:
         logger.warning("Failed to auto-save spray log as vault file: %s", e)

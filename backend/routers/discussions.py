@@ -22,6 +22,8 @@ from utils.collaboration import create_activity_log
 from utils.collaboration import manager
 import logging
 
+logger = logging.getLogger(__name__)
+
 _logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/discussions", tags=["discussions"])
@@ -256,6 +258,7 @@ async def create_thread(
             resource_name=thread_data.title
         )
     except Exception:
+        logger.warning("Activity log write failed", exc_info=True)
         try:
             await db.rollback()
         except Exception:
@@ -323,6 +326,7 @@ async def update_thread(
                 details=f"Updated thread: {thread.title}"
             )
         except Exception:
+            logger.warning("Activity log write failed", exc_info=True)
             try:
                 await db.rollback()
             except Exception:
@@ -370,6 +374,7 @@ async def resolve_thread(
             details=f"{action_word.capitalize()} thread: {thread.title}"
         )
     except Exception:
+        logger.warning("Activity log write failed", exc_info=True)
         try:
             await db.rollback()
         except Exception:
@@ -530,6 +535,7 @@ async def create_comment(
             resource_name=thread.title
         )
     except Exception:
+        logger.warning("Activity log write failed", exc_info=True)
         try:
             await db.rollback()
         except Exception:

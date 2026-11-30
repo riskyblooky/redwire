@@ -21,6 +21,9 @@ from auth.dependencies import get_current_user
 from auth.rbac import require_engagement_perm, require_owned_perm
 from models.permission import Permission
 from utils.collaboration import create_activity_log, manager
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["notes"])
 
@@ -239,7 +242,7 @@ async def create_note(
             "user_id": current_user.id,
         })
     except Exception:
-        pass
+        logger.debug("Live-update broadcast failed", exc_info=True)
 
     try:
         from utils.collaboration import notify_mentions
@@ -357,7 +360,7 @@ async def update_note(
             "user_id": current_user.id,
         })
     except Exception:
-        pass
+        logger.debug("Live-update broadcast failed", exc_info=True)
 
     # Notify mentioned users if content was updated
     if note_data.content is not None:
@@ -432,7 +435,7 @@ async def delete_note(
             "user_id": current_user.id,
         })
     except Exception:
-        pass
+        logger.debug("Live-update broadcast failed", exc_info=True)
 
 
 # ─── Note Link/Unlink endpoints ──────────────────────────────────────
