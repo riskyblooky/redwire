@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select, func
 from typing import List
 
@@ -79,9 +80,13 @@ async def create_type(
     try:
         await db.commit()
         await db.refresh(new_type)
-    except Exception:
+    except IntegrityError as e:
+        # Only a duplicate is a conflict; anything else (an outage, a bad
+        # reference) goes to the global handler with its real status.
         await db.rollback()
-        raise HTTPException(status_code=400, detail=f"Type name '{data.name}' already exists in category '{category}'")
+        if "duplicate key" not in str(e.orig):
+            raise
+        raise HTTPException(status_code=409, detail=f"Type name '{data.name}' already exists in category '{category}'")
     return new_type
 
 
@@ -112,9 +117,13 @@ async def update_type(
     try:
         await db.commit()
         await db.refresh(ct)
-    except Exception:
+    except IntegrityError as e:
+        # Only a duplicate is a conflict; anything else (an outage, a bad
+        # reference) goes to the global handler with its real status.
         await db.rollback()
-        raise HTTPException(status_code=400, detail="Type name must be unique within category")
+        if "duplicate key" not in str(e.orig):
+            raise
+        raise HTTPException(status_code=409, detail="Type name must be unique within category")
     return ct
 
 

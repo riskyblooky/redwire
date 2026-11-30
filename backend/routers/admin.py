@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from utils import listing
 from utils.security_events import record_security_event
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import IntegrityError
 import sqlalchemy as sa
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
@@ -529,9 +530,13 @@ async def create_engagement_type(
     try:
         await db.commit()
         await db.refresh(new_type)
-    except Exception:
+    except IntegrityError as e:
+        # Only a duplicate is a conflict; anything else (an outage, a bad
+        # reference) goes to the global handler with its real status.
         await db.rollback()
-        raise HTTPException(status_code=400, detail="Engagement type name must be unique")
+        if "duplicate key" not in str(e.orig):
+            raise
+        raise HTTPException(status_code=409, detail="Engagement type name must be unique")
     return new_type
 
 @engagement_type_router.put("/{type_id}", response_model=ConfigurableTypeResponse,
@@ -555,9 +560,13 @@ async def update_engagement_type(
     try:
         await db.commit()
         await db.refresh(et)
-    except Exception:
+    except IntegrityError as e:
+        # Only a duplicate is a conflict; anything else (an outage, a bad
+        # reference) goes to the global handler with its real status.
         await db.rollback()
-        raise HTTPException(status_code=400, detail="Engagement type name must be unique")
+        if "duplicate key" not in str(e.orig):
+            raise
+        raise HTTPException(status_code=409, detail="Engagement type name must be unique")
     return et
 
 @engagement_type_router.delete("/{type_id}", status_code=status.HTTP_204_NO_CONTENT,

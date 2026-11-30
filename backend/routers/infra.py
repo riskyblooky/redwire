@@ -3,6 +3,7 @@ from utils import listing
 from auth.rbac import writes_every_engagement
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select, func, or_
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
@@ -365,8 +366,12 @@ async def link_infra_item(
     db.add(link)
     try:
         await db.commit()
-    except Exception:
+    except IntegrityError as e:
+        # Only a duplicate is a conflict; anything else (an outage, a bad
+        # reference) goes to the global handler with its real status.
         await db.rollback()
+        if "duplicate key" not in str(e.orig):
+            raise
         raise HTTPException(status_code=409, detail="Link already exists")
 
     return {"status": "linked"}

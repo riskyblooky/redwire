@@ -121,7 +121,7 @@ async def create_client_type(
         )
     )
     if existing.scalar_one_or_none():
-        raise HTTPException(status_code=400, detail=f"Client type '{data.name}' already exists.")
+        raise HTTPException(status_code=409, detail=f"Client type '{data.name}' already exists.")
 
     # Get next sort order
     max_order = await db.execute(

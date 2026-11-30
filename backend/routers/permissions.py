@@ -229,7 +229,7 @@ async def create_group(
     existing = await db.execute(select(Group).where(Group.name == group_data.name))
     if existing.scalar_one_or_none():
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=status.HTTP_409_CONFLICT,
             detail="Group with this name already exists"
         )
     
@@ -432,7 +432,7 @@ async def create_engagement_role(
     existing = await db.execute(select(EngagementRole).where(EngagementRole.name == role_data.name))
     if existing.scalar_one_or_none():
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=status.HTTP_409_CONFLICT,
             detail="Engagement role with this name already exists"
         )
     

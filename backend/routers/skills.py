@@ -470,7 +470,7 @@ async def seed_skills(
     # Check if already seeded
     existing = await db.execute(select(SkillCategory))
     if existing.scalars().first():
-        raise HTTPException(status_code=400, detail="Skills data already exists. Delete existing categories first.")
+        raise HTTPException(status_code=409, detail="Skills data already exists. Delete existing categories first.")
 
     seed_data = {
         ("Offensive", "#ef4444"): [
