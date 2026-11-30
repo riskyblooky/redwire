@@ -1,3 +1,4 @@
+import asyncio
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form, Response
 from utils import listing
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -60,7 +61,7 @@ async def import_spray_log(
         raise HTTPException(status_code=400, detail="Could not decode file as text")
 
     from utils.parsers.netexec import parse_netexec_log
-    parsed = parse_netexec_log(text)
+    parsed = await asyncio.to_thread(parse_netexec_log, text)  # large logs: off the event loop
 
     if parsed.total_attempts == 0:
         raise HTTPException(

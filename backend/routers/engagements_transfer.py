@@ -4,6 +4,7 @@ Engagement Export / Import
 GET  /engagements/{id}/export  →  ZIP download
 POST /engagements/import       →  ZIP upload → new engagement
 """
+import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Header, Request, UploadFile, File, Form, status
 from fastapi.responses import StreamingResponse
@@ -1125,7 +1126,7 @@ async def export_engagement(
                     if file_bytes is None:
                         _missing("vault_item", vi.id, vi.name, None)
                         continue
-                    file_bytes = _decrypt_vault_bytes(file_bytes)
+                    file_bytes = await asyncio.to_thread(_decrypt_vault_bytes, file_bytes)
                     members[f"attachments/{vi.file_path}"] = file_bytes
                 except Exception as e:
                     _missing("vault_item", vi.id, vi.name, e)
@@ -1134,7 +1135,8 @@ async def export_engagement(
         # ordering-independent (JSON serialisation preserves insertion
         # order, which would otherwise let two identical exports differ
         # on disk).
-        digests = {name: _sha256_hex(members[name]) for name in sorted(members)}
+        # Hashing and DEFLATE are CPU-bound on up to the archive cap: off the loop.
+        digests = await asyncio.to_thread(lambda: {name: _sha256_hex(members[name]) for name in sorted(members)})
         root_digest = _compute_root_digest(digests)
 
         manifest = {
@@ -1147,12 +1149,15 @@ async def export_engagement(
             "root_digest": root_digest,
             "missing_files": missing_files,
         }
-        zf.writestr(
-            "manifest.json",
-            json.dumps(manifest, indent=2, sort_keys=True),
-        )
-        for name in sorted(members):
-            zf.writestr(name, members[name])
+
+        def _write_members() -> None:
+            zf.writestr(
+                "manifest.json",
+                json.dumps(manifest, indent=2, sort_keys=True),
+            )
+            for name in sorted(members):
+                zf.writestr(name, members[name])
+        await asyncio.to_thread(_write_members)
 
     if zip_buf.tell() > IMPORT_MAX_ARCHIVE_BYTES:
         raise HTTPException(status_code=413, detail=_too_big_detail(zip_buf.tell(), "archive"))

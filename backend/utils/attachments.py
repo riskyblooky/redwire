@@ -9,6 +9,7 @@ All helpers are best-effort: they never raise into the caller (a retention
 failure must not fail the import that already succeeded) and return the new
 record id or None.
 """
+import asyncio
 import os
 import uuid
 import logging
@@ -93,7 +94,7 @@ async def save_bytes_as_vault_file(
     from utils.uploads import sanitize_original_filename
     from utils.collaboration import create_activity_log
     try:
-        encrypted = encrypt_bytes(content)
+        encrypted = await asyncio.to_thread(encrypt_bytes, content)  # Fernet on a whole file: off the event loop
         storage_key = f"vault/{uuid.uuid4()}.enc"
         await storage_tx.upload(db, encrypted, storage_key, content_type="application/octet-stream")
         item = VaultItem(

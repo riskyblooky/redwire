@@ -12,6 +12,7 @@ one feed can't abort the others.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import uuid
@@ -195,7 +196,7 @@ async def refresh_enabled_feeds(db) -> tuple[int, int]:
                 if resp.status_code != 200:
                     continue
                 try:
-                    entries = parse_entries(feed.feed_type, resp)
+                    entries = await asyncio.to_thread(parse_entries, feed.feed_type, resp)  # XML parse: off the loop
                 except (ET.ParseError, ValueError):
                     logger.warning("Intel feed %r returned an unparseable body", name)
                     continue

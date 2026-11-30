@@ -1,3 +1,4 @@
+import asyncio
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
@@ -230,7 +231,7 @@ async def upload_vault_file(
         file, MAX_VAULT_FILE_BYTES,
         detail=f"Vault file exceeds the {MAX_VAULT_FILE_BYTES}-byte size limit.",
     )
-    encrypted_content = encrypt_bytes(content)
+    encrypted_content = await asyncio.to_thread(encrypt_bytes, content)  # Fernet on a whole file: off the event loop
     storage_key = f"vault/{uuid.uuid4()}.enc"
     await storage_tx.upload(db,
         encrypted_content,
@@ -540,7 +541,7 @@ async def download_vault_file(
     except Exception:
         raise HTTPException(status_code=404, detail="File content missing in storage")
 
-    file_bytes = decrypt_bytes(file_bytes)
+    file_bytes = await asyncio.to_thread(decrypt_bytes, file_bytes)  # Fernet on a whole file: off the event loop
 
     # GHSA-7x2f-ff7r-h388 #2 (CWE-116): the previous format string
     # interpolated `item.filename` verbatim into the header. A

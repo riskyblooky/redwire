@@ -19,8 +19,9 @@ object, bucket access denied, …). An unreachable blob is already
 broken from the user's perspective — the helper shouldn't abort the
 whole boot loop trying to fix it.
 """
-
 from __future__ import annotations
+
+import asyncio
 
 import logging
 from typing import Optional
@@ -121,7 +122,7 @@ async def backfill_legacy_vault_blobs(db: AsyncSession) -> dict[str, int]:
             continue
 
         try:
-            ciphertext = encrypt_bytes(blob)
+            ciphertext = await asyncio.to_thread(encrypt_bytes, blob)  # Fernet on a whole file: off the event loop
             await storage_service.upload_file(
                 ciphertext,
                 row.file_path,

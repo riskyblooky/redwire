@@ -1,3 +1,4 @@
+import asyncio
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status, Query, Form, File, UploadFile
 from utils import listing
 from auth.rbac import writes_every_engagement
@@ -573,7 +574,7 @@ async def upload_infra_vault_file(
         file, MAX_VAULT_FILE_BYTES,
         detail=f"Vault file exceeds the {MAX_VAULT_FILE_BYTES}-byte size limit.",
     )
-    encrypted_content = encrypt_bytes(content)
+    encrypted_content = await asyncio.to_thread(encrypt_bytes, content)  # Fernet on a whole file: off the event loop
     storage_key = f"infra-vault/{uuid.uuid4()}.enc"
     await storage_tx.upload(db,
         encrypted_content,
@@ -866,7 +867,7 @@ async def download_infra_vault_file(
     # isn't Fernet-shaped — covers legacy plaintext files uploaded
     # before RDW-057 shipped.
     file_data = await storage_service.download_file(vi.file_path)
-    file_data = decrypt_bytes(file_data)
+    file_data = await asyncio.to_thread(decrypt_bytes, file_data)  # Fernet on a whole file: off the event loop
     return StreamingResponse(
         io.BytesIO(file_data),
         media_type="application/octet-stream",

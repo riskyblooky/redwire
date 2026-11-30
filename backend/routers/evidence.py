@@ -617,7 +617,7 @@ async def get_evidence_exif(
         logger.exception("Failed to read evidence %s from storage", evidence.id)
         raise HTTPException(status_code=500, detail="Failed to read file")
 
-    exif = _extract_exif_dict(image_bytes)
+    exif = await asyncio.to_thread(_extract_exif_dict, image_bytes)  # PIL decode: off the loop
     return {"exif": exif, "has_exif": len(exif) > 0}
 
 
@@ -697,11 +697,11 @@ async def strip_evidence_exif(
         raise HTTPException(status_code=500, detail="Failed to read file")
 
     # Extract EXIF before stripping
-    old_exif = _extract_exif_dict(image_bytes)
+    old_exif = await asyncio.to_thread(_extract_exif_dict, image_bytes)  # PIL: off the loop
     date_taken = old_exif.get('DateTimeOriginal') or old_exif.get('DateTimeDigitized') or old_exif.get('DateTime')
 
     try:
-        clean_bytes = _strip_exif_bytes(image_bytes)
+        clean_bytes = await asyncio.to_thread(_strip_exif_bytes, image_bytes)
     except Exception:
         logger.exception("Failed to strip EXIF from evidence %s", evidence.id)
         raise HTTPException(status_code=400, detail="Could not process this image")

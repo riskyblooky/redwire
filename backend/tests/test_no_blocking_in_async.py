@@ -9,12 +9,17 @@ from pathlib import Path
 
 _BLOCKING = {"verify_password", "get_password_hash", "hash_code", "verify_code",
              "verify_recovery_code", "test_ldap_connection", "authenticate_ldap",
-             "authenticate_ldap_with_trace", "process_saml_response"}
+             "authenticate_ldap_with_trace", "process_saml_response",
+             # sync Redis (token blacklist / session cutoff)
+             "is_token_blacklisted", "blacklist_token", "revoke_all_user_tokens",
+             # Fernet over whole files, PIL decode/re-encode, large parsers
+             "encrypt_bytes", "decrypt_bytes", "_extract_exif_dict", "_strip_exif_bytes",
+             "parse_netexec_log"}
 
 
 def test_async_handlers_do_not_call_blocking_helpers_directly():
     offenders = []
-    for path in list(Path("routers").glob("*.py")) + [Path("main.py")]:
+    for path in list(Path("routers").glob("*.py")) + list(Path("utils").rglob("*.py")) + [Path("main.py")]:
         tree = ast.parse(path.read_text())
         for fn in ast.walk(tree):
             if not isinstance(fn, ast.AsyncFunctionDef):
