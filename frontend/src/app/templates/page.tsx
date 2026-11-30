@@ -1677,8 +1677,8 @@ export default function TemplatesPage() {
                                                 {filteredRT.map(theme => (
                                                     <TableRow
                                                         key={theme.id}
-                                                        className="border-slate-800 hover:bg-slate-800/50 cursor-pointer"
-                                                        onClick={() => router.push(`/templates/report-themes/${theme.id}/edit`)}
+                                                        className={cn("border-slate-800 hover:bg-slate-800/50", canManageTheme && "cursor-pointer")}
+                                                        onClick={canManageTheme ? () => router.push(`/templates/report-themes/${theme.id}/edit`) : undefined}
                                                     >
                                                         <TableCell>
                                                             <div>
