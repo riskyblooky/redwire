@@ -4,7 +4,7 @@ All notable user-facing changes to RedWire. This file is the source for the
 in-app **What's New** modal and the `/changelog` page — each `## [version] — date`
 section becomes one release entry.
 
-## [1.9.5] — Unreleased
+## [1.9.5] — 2026-11-30
 
 ### Added
 - `rotate_encryption_keys.py --verify` checks that every encrypted value and vault file opens under the current keys, without changing anything. The key-rotation guides now end with it.
@@ -21,10 +21,8 @@ section becomes one release entry.
 - Peer-review, scoring-policy and AI settings can be delegated with the new **manage_site_settings** global permission, plugins with **manage_plugins**, and every user's API tokens with **api_token_manage**; the stats scope mode follows **manage_stats_pages**. Admins hold all of them and read-only admins can still view these pages. A delegated token manager can't mint or revoke tokens for an account that holds more than they do. LDAP, SAML and SMTP settings stay admin-only.
 - Team leads no longer get the calendar, other users' skill profiles, the dashboard widgets' vault and notification tables, or every infra vault item from their role; each is now a group permission (**calendar_manage_ooo**, **view_all_skill_profiles**, **view_sensitive_widget_data**, **view_all_infra_vault** and **manage_all_infra_vault** are new). On upgrade, existing team leads are added to a new **Team lead access** group that holds them, so nobody loses access.
 - Exporting an engagement now needs the new **export_engagement** global permission and every view permission on that engagement, since the archive includes all of it, vault plaintexts included. Existing team leads get it through the **Team lead access** group. The Export menu item shows only to holders.
-
 - An engagement's tabs show only with the view permission their data needs (vault_view for Vault, finding_view for Findings and ATT&CK, and so on); a link to a hidden tab opens Overview. Overview, Team and Logs are always shown. Plugin tabs are unchanged.
 - The admin Users and Security → Accounts lists show an account's actions only where you can act on it: a delegated user or security manager no longer sees Edit, Reset or Disable on accounts above their own access, which the server refused.
-
 - Admin sections you can view but not change (read-only admins, or view-only permission holders) now say so and hide their Save, Create, Edit, Delete and toggle controls, which the server refused; settings stay visible with their fields disabled. Read-only admins can now see plugin settings (secrets stay masked).
 - Linking and unlinking an asset, test case or vault item, and adding, editing or removing an asset's ports, now follow the same owner rule as editing the record: on someone else's record you need asset_edit_any / testcase_edit_any / vault_edit_any. Before, the base edit permission was enough, so someone who couldn't edit a colleague's asset could still re-link it or change its ports. Findings, notes and cleanup artifacts already worked this way.
 - The seeded **Engagement Lead** role now holds asset_edit_any, asset_delete_any, testcase_edit_any, testcase_delete_any, vault_edit_any and vault_delete_any, like its finding, note and cleanup pairs. Existing deployments get them once on upgrade (unless the role was renamed); an Engagement Lead who isn't a team lead can now edit, delete and re-link a colleague's assets, test cases and vault items.
