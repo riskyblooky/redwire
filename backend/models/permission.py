@@ -22,7 +22,6 @@ class Permission(str, enum.Enum):
     # Engagement Global Permissions
     VIEW_ALL_ENGAGEMENTS = "view_all_engagements"
     CREATE_ENGAGEMENT = "create_engagement"
-    DELETE_ANY_ENGAGEMENT = "delete_any_engagement"
     # Export an engagement as an archive, vault plaintext included. Also needs
     # every view permission on that engagement (the archive is all of it).
     EXPORT_ENGAGEMENT = "export_engagement"
@@ -40,8 +39,6 @@ class Permission(str, enum.Enum):
     MANAGE_CLIENTS = "manage_clients"
     MANAGE_CLIENT_ACCESS = "manage_client_access"
     
-    # Analytics
-    VIEW_ALL_ANALYTICS = "view_all_analytics"
     
     # ============ Engagement-Specific Permissions ============
     # Engagement Management
@@ -163,8 +160,6 @@ class Permission(str, enum.Enum):
     VIEW_ALL_SKILL_PROFILES = "view_all_skill_profiles"  # Other users' skill profiles and focus fit
 
     # Runbooks
-    RUNBOOK_VIEW = "runbook_view"
-    RUNBOOK_CREATE = "runbook_create"
     RUNBOOK_EDIT = "runbook_edit"
     RUNBOOK_DELETE = "runbook_delete"
 
@@ -172,7 +167,9 @@ class Permission(str, enum.Enum):
     # ============ Page access (main navigation) ============
     # Gate a main-nav page: without it the tab is hidden and the page refuses.
     # The page's data keeps its own scoping (engagement membership, client
-    # grants); these decide whether the page is offered at all.
+    # grants); these decide whether the page is offered at all. Template, tag,
+    # client and planning are checked by the UI only: the same lists feed
+    # pickers on other pages, so their endpoints don't require them.
     STATS_VIEW = "stats_view"
     REMEDIATION_VIEW = "remediation_view"
     TEMPLATE_VIEW = "template_view"
@@ -235,7 +232,6 @@ PERMISSION_CATEGORIES = {
         Permission.PLANNING_VIEW,
         Permission.VIEW_ALL_ENGAGEMENTS,
         Permission.CREATE_ENGAGEMENT,
-        Permission.DELETE_ANY_ENGAGEMENT,
         Permission.EXPORT_ENGAGEMENT,
         Permission.ENGAGEMENT_VIEW,
         Permission.ENGAGEMENT_EDIT,
@@ -309,9 +305,6 @@ PERMISSION_CATEGORIES = {
         Permission.TAG_VIEW,
         Permission.MANAGE_TAGS,
     ],
-    "Analytics": [
-        Permission.VIEW_ALL_ANALYTICS,
-    ],
     "Dashboard & Stats": [
         Permission.STATS_VIEW,
         Permission.MANAGE_DASHBOARD_WIDGETS,
@@ -381,8 +374,6 @@ PERMISSION_CATEGORIES = {
         Permission.VIEW_ALL_SKILL_PROFILES,
     ],
     "Runbooks": [
-        Permission.RUNBOOK_VIEW,
-        Permission.RUNBOOK_CREATE,
         Permission.RUNBOOK_EDIT,
         Permission.RUNBOOK_DELETE,
     ],
@@ -397,7 +388,6 @@ GLOBAL_PERMISSIONS = [
     Permission.MANAGE_REGISTRATION_CODES,
     Permission.VIEW_ALL_ENGAGEMENTS,
     Permission.CREATE_ENGAGEMENT,
-    Permission.DELETE_ANY_ENGAGEMENT,
     Permission.EXPORT_ENGAGEMENT,
     Permission.MANAGE_FINDING_TEMPLATES,
     Permission.MANAGE_TESTCASE_TEMPLATES,
@@ -406,7 +396,6 @@ GLOBAL_PERMISSIONS = [
     Permission.MANAGE_TAGS,
     Permission.MANAGE_CLIENTS,
     Permission.MANAGE_CLIENT_ACCESS,
-    Permission.VIEW_ALL_ANALYTICS,
     Permission.CALENDAR_VIEW,
     Permission.CALENDAR_CREATE,
     Permission.CALENDAR_EDIT,
@@ -436,8 +425,6 @@ GLOBAL_PERMISSIONS = [
     Permission.SKILL_DELETE,
     Permission.SKILL_MANAGE_CATEGORIES,
     Permission.VIEW_ALL_SKILL_PROFILES,
-    Permission.RUNBOOK_VIEW,
-    Permission.RUNBOOK_CREATE,
     Permission.RUNBOOK_EDIT,
     Permission.RUNBOOK_DELETE,
     # Dashboard & Stats. These were previously declared in the Permission

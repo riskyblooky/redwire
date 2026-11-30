@@ -31,7 +31,7 @@ export default function CommentItem({ comment, engagementId, currentUserId, user
     const [isEditing, setIsEditing] = useState(false);
     const [draft, setDraft] = useState(comment.content || '');
     // Same rule as PATCH /comments: admins and team leads edit any comment;
-    // others only their own, with discussion_edit (there is no edit-any).
+    // others their own with discussion_edit, anyone's with discussion_edit_any.
     const canEditComment = useCanEdit(engagementId, 'discussion', comment.created_by);
 
     const handleSaveEdit = async () => {

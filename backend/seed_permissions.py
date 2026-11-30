@@ -43,7 +43,6 @@ async def seed_default_groups_and_roles():
                     Permission.MANAGE_TESTCASE_TEMPLATES.value,
                     Permission.MANAGE_REPORT_LAYOUT_TEMPLATES.value,
                     Permission.MANAGE_REPORT_THEMES.value,
-                    Permission.VIEW_ALL_ANALYTICS.value,
                     Permission.CALENDAR_VIEW.value,
                     Permission.CALENDAR_CREATE.value,
                     Permission.CALENDAR_EDIT.value,
@@ -65,8 +64,6 @@ async def seed_default_groups_and_roles():
                     Permission.SKILL_EDIT.value,
                     Permission.SKILL_DELETE.value,
                     Permission.SKILL_MANAGE_CATEGORIES.value,
-                    Permission.RUNBOOK_VIEW.value,
-                    Permission.RUNBOOK_CREATE.value,
                     Permission.RUNBOOK_EDIT.value,
                     Permission.RUNBOOK_DELETE.value,
                     Permission.MANAGE_DASHBOARD_WIDGETS.value,
@@ -93,7 +90,6 @@ async def seed_default_groups_and_roles():
                     Permission.INTEL_VIEW.value,
                     Permission.INFRA_VIEW.value,
                     Permission.SKILL_VIEW.value,
-                    Permission.RUNBOOK_VIEW.value,
                     # Main-nav pages (the tab is hidden without these).
                     Permission.STATS_VIEW.value,
                     Permission.REMEDIATION_VIEW.value,
@@ -112,7 +108,6 @@ async def seed_default_groups_and_roles():
                     Permission.INTEL_VIEW.value,
                     Permission.INFRA_VIEW.value,
                     Permission.SKILL_VIEW.value,
-                    Permission.RUNBOOK_VIEW.value,
                     # Main-nav pages (the tab is hidden without these).
                     Permission.STATS_VIEW.value,
                     Permission.REMEDIATION_VIEW.value,
@@ -143,10 +138,14 @@ async def seed_default_groups_and_roles():
                     Permission.ASSET_CREATE.value,
                     Permission.ASSET_EDIT.value,
                     Permission.ASSET_DELETE.value,
+                    Permission.ASSET_EDIT_ANY.value,
+                    Permission.ASSET_DELETE_ANY.value,
                     Permission.TESTCASE_VIEW.value,
                     Permission.TESTCASE_CREATE.value,
                     Permission.TESTCASE_EDIT.value,
                     Permission.TESTCASE_DELETE.value,
+                    Permission.TESTCASE_EDIT_ANY.value,
+                    Permission.TESTCASE_DELETE_ANY.value,
                     Permission.EVIDENCE_VIEW.value,
                     Permission.EVIDENCE_CREATE.value,
                     Permission.EVIDENCE_EDIT.value,
@@ -157,6 +156,8 @@ async def seed_default_groups_and_roles():
                     Permission.VAULT_CREATE.value,
                     Permission.VAULT_EDIT.value,
                     Permission.VAULT_DELETE.value,
+                    Permission.VAULT_EDIT_ANY.value,
+                    Permission.VAULT_DELETE_ANY.value,
                     Permission.DISCUSSION_VIEW.value,
                     Permission.DISCUSSION_CREATE.value,
                     Permission.DISCUSSION_EDIT.value,
@@ -388,6 +389,20 @@ SEED_REVISIONS: list[dict] = [
         "roles": {
             "Engagement Lead": [Permission.EVIDENCE_EDIT.value, Permission.EVIDENCE_EDIT_ANY.value],
             "Operator": [Permission.EVIDENCE_EDIT.value],
+        },
+    },
+    {
+        # "All engagement permissions" lacked the asset / test case / vault
+        # _ANY pairs (1.9.5), so a lead who isn't a team lead couldn't edit,
+        # delete or (since links follow the owner rule) re-link a colleague's.
+        "revision": 2,
+        "groups": {},
+        "roles": {
+            "Engagement Lead": [
+                Permission.ASSET_EDIT_ANY.value, Permission.ASSET_DELETE_ANY.value,
+                Permission.TESTCASE_EDIT_ANY.value, Permission.TESTCASE_DELETE_ANY.value,
+                Permission.VAULT_EDIT_ANY.value, Permission.VAULT_DELETE_ANY.value,
+            ],
         },
     },
 ]

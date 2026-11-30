@@ -628,7 +628,8 @@ async def update_comment(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Edit a comment's content. Author-only; admins/team-leads may edit any."""
+    """Edit a comment's content: the author with discussion_edit, anyone else
+    with discussion_edit_any (admins/team-leads always)."""
     from sqlalchemy.orm import selectinload
 
     result = await db.execute(
@@ -639,22 +640,19 @@ async def update_comment(
     if not comment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Comment not found")
 
-    # You may only edit your own comment (admins/team-leads may edit any). The
-    # author additionally needs discussion_edit on the engagement, mirroring
-    # how delete requires discussion_delete.
-    is_admin = writes_every_engagement(current_user)
-    if not is_admin:
-        if comment.created_by != current_user.id:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
-                                detail="You can only edit your own comments.")
+    # The owner rule, as for delete: the author needs discussion_edit, anyone
+    # else discussion_edit_any (admins/team-leads always pass).
+    if not writes_every_engagement(current_user):
         thread_r = await db.execute(select(Thread).where(Thread.id == comment.thread_id))
         thread = thread_r.scalar_one_or_none()
+        own = comment.created_by == current_user.id
+        perm = Permission.DISCUSSION_EDIT if own else Permission.DISCUSSION_EDIT_ANY
         if not thread or not thread.engagement_id or not await check_engagement_permission(
-            current_user.id, thread.engagement_id, Permission.DISCUSSION_EDIT.value, db
+            current_user.id, thread.engagement_id, perm.value, db
         ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'discussion_edit' permission to edit comments.",
+                detail=f"Insufficient permissions. You need the '{perm.value}' permission to edit this comment.",
             )
 
     if comment_data.content is not None:

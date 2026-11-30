@@ -27,6 +27,9 @@ section becomes one release entry.
 
 - Admin sections you can view but not change (read-only admins, or view-only permission holders) now say so and hide their Save, Create, Edit, Delete and toggle controls, which the server refused; settings stay visible with their fields disabled. Read-only admins can now see plugin settings (secrets stay masked).
 - Linking and unlinking an asset, test case or vault item, and adding, editing or removing an asset's ports, now follow the same owner rule as editing the record: on someone else's record you need asset_edit_any / testcase_edit_any / vault_edit_any. Before, the base edit permission was enough, so someone who couldn't edit a colleague's asset could still re-link it or change its ports. Findings, notes and cleanup artifacts already worked this way.
+- The seeded **Engagement Lead** role now holds asset_edit_any, asset_delete_any, testcase_edit_any, testcase_delete_any, vault_edit_any and vault_delete_any, like its finding, note and cleanup pairs. Existing deployments get them once on upgrade (unless the role was renamed); an Engagement Lead who isn't a team lead can now edit, delete and re-link a colleague's assets, test cases and vault items.
+- **discussion_edit_any** now lets you edit other people's comments; it did nothing before. Authors still need discussion_edit for their own.
+- Removed four permissions nothing checked: delete_any_engagement, view_all_analytics, runbook_view and runbook_create (runbooks stay open to every user). They are removed from existing groups and roles on upgrade.
 
 ### Fixed
 - The engagement tab badges no longer count resources you can't view: someone with only engagement_view saw how many vault items, findings or notes an engagement held.
