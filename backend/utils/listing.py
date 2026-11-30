@@ -86,6 +86,13 @@ def _regex_escape(term: str) -> str:
     return re.sub(r"([^0-9A-Za-z])", r"\\\1", term)
 
 
+def contains_pattern(term: str) -> str:
+    """A LIKE pattern matching ``term`` anywhere, its own ``%`` / ``_`` /
+    backslash taken literally. Pair with ``escape="\\"``:
+    ``col.ilike(contains_pattern(q), escape="\\")``."""
+    return f"%{_like_escape(term)}%"
+
+
 def search_clause(term: str, columns: Sequence[ColumnElement]) -> ColumnElement:
     """Rows where any searchable column contains ``term`` (case-insensitive)."""
     pattern = f"%{_like_escape(term)}%"

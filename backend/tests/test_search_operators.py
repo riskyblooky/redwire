@@ -74,3 +74,24 @@ async def test_relevance_ranks_beyond_the_most_recent_rows(client, db_session, m
     cats = _cats(await client.get("/search", params={"q": f"r{tag}", "limit": 2, "sort": "relevance"}))
     assert cats["findings"][0] == best.id
     assert len(cats["findings"]) == 2
+
+
+async def test_like_wildcards_in_the_query_are_literal(client, db_session, make_user, authenticate_as):
+    """`_` and `%` typed in a search match themselves, not any character
+    (global search, the engagements list)."""
+    admin = await make_user(role="admin")
+    authenticate_as(admin)
+    tag = uuid.uuid4().hex[:8]
+    eng = await _make_engagement(db_session, name=f"e{tag}_x")
+    decoy_eng = await _make_engagement(db_session, name=f"e{tag}ax")
+    hit = await _make_finding(db_session, eng, title=f"w{tag}_x")
+    decoy = await _make_finding(db_session, eng, title=f"w{tag}ax")
+
+    found = _cats(await client.get("/search", params={"q": f"finding:w{tag}_x"})).get("findings", [])
+    assert hit.id in found and decoy.id not in found
+    assert _cats(await client.get("/search", params={"q": f"finding:w{tag}%"})).get("findings", []) == []
+
+    r = await client.get("/engagements", params={"q": f"e{tag}_x"})
+    rows = r.json()["items"] if isinstance(r.json(), dict) else r.json()
+    ids = {e["id"] for e in rows}
+    assert eng.id in ids and decoy_eng.id not in ids

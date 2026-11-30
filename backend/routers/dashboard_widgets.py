@@ -5,6 +5,7 @@ time-series bucketing, and multi-series support.
 """
 
 import logging
+from utils.listing import contains_pattern
 from typing import Optional, List
 import enum
 from datetime import datetime, timedelta
@@ -389,8 +390,8 @@ _FILTER_OPS = {
     "lt":         lambda col, val: col < _coerce(col, val),
     "gte":        lambda col, val: col >= _coerce(col, val),
     "lte":        lambda col, val: col <= _coerce(col, val),
-    "like":       lambda col, val: col.ilike(f"%{val}%"),
-    "not_like":   lambda col, val: ~col.ilike(f"%{val}%"),
+    "like":       lambda col, val: col.ilike(contains_pattern(val), escape="\\"),
+    "not_like":   lambda col, val: ~col.ilike(contains_pattern(val), escape="\\"),
     # Multi-value: value is a comma-separated list ("critical,high,medium").
     "in":         lambda col, val: col.in_([_coerce(col, x) for x in _parse_csv(val)]),
     "not_in":     lambda col, val: col.notin_([_coerce(col, x) for x in _parse_csv(val)]),

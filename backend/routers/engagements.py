@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status, Query
+from utils.listing import _like_escape, contains_pattern
 from utils import listing
 from schemas._field_limits import MAX_LIST_LIMIT
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -278,11 +279,11 @@ async def get_engagements(
     # Text search — mirror client-side behavior (name / description / client_name,
     # case-insensitive substring, all three OR'd).
     if q:
-        needle = f"%{q.lower()}%"
+        needle = contains_pattern(q.lower())
         base_filters.append(or_(
-            func.lower(Engagement.name).like(needle),
-            func.lower(Engagement.description).like(needle),
-            func.lower(Engagement.client_name).like(needle),
+            func.lower(Engagement.name).like(needle, escape="\\"),
+            func.lower(Engagement.description).like(needle, escape="\\"),
+            func.lower(Engagement.client_name).like(needle, escape="\\"),
         ))
 
     if engagement_status:
@@ -349,14 +350,14 @@ async def get_engagements(
         # dictates the bucket. Rows failing the search WHERE never enter
         # here (relevance would be 3), so LEAST across 0/1/2 is well-defined.
         exact = q.lower()
-        starts = f"{q.lower()}%"
-        contains = f"%{q.lower()}%"
+        starts = _like_escape(q.lower()) + "%"
+        contains = contains_pattern(q.lower())
 
         def _rel(col):
             return case(
                 (func.lower(col) == exact, 0),
-                (func.lower(col).like(starts), 1),
-                (func.lower(col).like(contains), 2),
+                (func.lower(col).like(starts, escape="\\"), 1),
+                (func.lower(col).like(contains, escape="\\"), 2),
                 else_=3,
             )
         relevance = func.least(

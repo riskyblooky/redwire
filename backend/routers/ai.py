@@ -6,6 +6,7 @@ Proxies to OpenAI-compatible API with streaming.
 import os
 import logging
 import json
+from utils.listing import contains_pattern
 from typing import Optional, List, Any, Literal
 from pydantic import BaseModel, Field
 
@@ -1485,13 +1486,13 @@ async def _execute_mcp_tool(
             raise HTTPException(400, "query required")
         results = []
 
-        eng_query = select(Engagement).where(Engagement.name.ilike(f"%{q}%")).limit(10)
+        eng_query = select(Engagement).where(Engagement.name.ilike(contains_pattern(q), escape="\\")).limit(10)
         eng_query = _scope_engagement_query(eng_query)
         eng_result = await db.execute(eng_query)
         for e in eng_result.scalars().all():
             results.append({"type": "engagement", "id": e.id, "title": e.name})
 
-        find_query = select(Finding).where(Finding.title.ilike(f"%{q}%")).limit(10)
+        find_query = select(Finding).where(Finding.title.ilike(contains_pattern(q), escape="\\")).limit(10)
         find_query = _scope_by_permission(find_query, Finding.engagement_id, Permission.FINDING_VIEW.value)
         find_result = await db.execute(find_query)
         for f in find_result.scalars().all():

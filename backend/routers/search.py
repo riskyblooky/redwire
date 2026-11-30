@@ -31,6 +31,8 @@ Grammar (informal):
 from __future__ import annotations
 
 import re
+
+from utils.listing import contains_pattern
 from dataclasses import dataclass, field
 from typing import Any, List, Optional, Tuple
 
@@ -270,7 +272,7 @@ def _negate(inner):
 
 def _like(col, term: str):
     """Case-insensitive LIKE on a column for a term."""
-    return col.ilike(f"%{term}%")
+    return col.ilike(contains_pattern(term), escape="\\")
 
 
 def build_finding_clause(node: Any):
@@ -281,12 +283,12 @@ def build_finding_clause(node: Any):
         if not node.term:
             return None
         return or_(
-            Finding.title.ilike(f"%{node.term}%"),
-            Finding.category.ilike(f"%{node.term}%"),
-            Finding.description.ilike(f"%{node.term}%"),
-            Finding.impact.ilike(f"%{node.term}%"),
-            Finding.technical_details.ilike(f"%{node.term}%"),
-            cast(Finding.custom_fields, String).ilike(f"%{node.term}%"),
+            Finding.title.ilike(contains_pattern(node.term), escape="\\"),
+            Finding.category.ilike(contains_pattern(node.term), escape="\\"),
+            Finding.description.ilike(contains_pattern(node.term), escape="\\"),
+            Finding.impact.ilike(contains_pattern(node.term), escape="\\"),
+            Finding.technical_details.ilike(contains_pattern(node.term), escape="\\"),
+            cast(Finding.custom_fields, String).ilike(contains_pattern(node.term), escape="\\"),
         )
     if isinstance(node, FieldNode):
         if node.field == "severity":
@@ -294,15 +296,15 @@ def build_finding_clause(node: Any):
         if node.field == "status":
             return func.lower(cast(Finding.status, String)) == node.value.lower()
         if node.field == "cat":
-            return Finding.category.ilike(f"%{node.value}%")
+            return Finding.category.ilike(contains_pattern(node.value), escape="\\")
         if node.field == "engagement":
-            return Engagement.name.ilike(f"%{node.value}%")
+            return Engagement.name.ilike(contains_pattern(node.value), escape="\\")
         if node.field == "client":
-            return Engagement.client_name.ilike(f"%{node.value}%")
+            return Engagement.client_name.ilike(contains_pattern(node.value), escape="\\")
         # type / other fields → broad text match
         return or_(
-            Finding.title.ilike(f"%{node.value}%"),
-            Finding.description.ilike(f"%{node.value}%"),
+            Finding.title.ilike(contains_pattern(node.value), escape="\\"),
+            Finding.description.ilike(contains_pattern(node.value), escape="\\"),
         )
     if isinstance(node, CategoryNode):
         if node.category == "finding":
@@ -328,17 +330,17 @@ def build_note_clause(node: Any):
         if not node.term:
             return None
         return or_(
-            Note.title.ilike(f"%{node.term}%"),
-            Note.content.ilike(f"%{node.term}%"),
+            Note.title.ilike(contains_pattern(node.term), escape="\\"),
+            Note.content.ilike(contains_pattern(node.term), escape="\\"),
         )
     if isinstance(node, FieldNode):
         if node.field == "engagement":
-            return Engagement.name.ilike(f"%{node.value}%")
+            return Engagement.name.ilike(contains_pattern(node.value), escape="\\")
         if node.field == "client":
-            return Engagement.client_name.ilike(f"%{node.value}%")
+            return Engagement.client_name.ilike(contains_pattern(node.value), escape="\\")
         return or_(
-            Note.title.ilike(f"%{node.value}%"),
-            Note.content.ilike(f"%{node.value}%"),
+            Note.title.ilike(contains_pattern(node.value), escape="\\"),
+            Note.content.ilike(contains_pattern(node.value), escape="\\"),
         )
     if isinstance(node, CategoryNode):
         if node.category == "note":
@@ -363,13 +365,13 @@ def build_comment_clause(node: Any):
     if isinstance(node, TextNode):
         if not node.term:
             return None
-        return Comment.content.ilike(f"%{node.term}%")
+        return Comment.content.ilike(contains_pattern(node.term), escape="\\")
     if isinstance(node, FieldNode):
         if node.field == "engagement":
-            return Engagement.name.ilike(f"%{node.value}%")
+            return Engagement.name.ilike(contains_pattern(node.value), escape="\\")
         if node.field == "client":
-            return Engagement.client_name.ilike(f"%{node.value}%")
-        return Comment.content.ilike(f"%{node.value}%")
+            return Engagement.client_name.ilike(contains_pattern(node.value), escape="\\")
+        return Comment.content.ilike(contains_pattern(node.value), escape="\\")
     if isinstance(node, CategoryNode):
         if node.category == "comment":
             return build_comment_clause(TextNode(term=node.term))
@@ -406,22 +408,22 @@ def build_asset_clause(node: Any):
         if not node.term:
             return None
         return or_(
-            Asset.name.ilike(f"%{node.term}%"),
-            Asset.identifier.ilike(f"%{node.term}%"),
-            Asset.description.ilike(f"%{node.term}%"),
-            Asset.notes.ilike(f"%{node.term}%"),
-            cast(Asset.custom_fields, String).ilike(f"%{node.term}%"),
+            Asset.name.ilike(contains_pattern(node.term), escape="\\"),
+            Asset.identifier.ilike(contains_pattern(node.term), escape="\\"),
+            Asset.description.ilike(contains_pattern(node.term), escape="\\"),
+            Asset.notes.ilike(contains_pattern(node.term), escape="\\"),
+            cast(Asset.custom_fields, String).ilike(contains_pattern(node.term), escape="\\"),
         )
     if isinstance(node, FieldNode):
         if node.field == "type":
-            return Asset.asset_type.ilike(f"%{node.value}%")
+            return Asset.asset_type.ilike(contains_pattern(node.value), escape="\\")
         if node.field == "engagement":
-            return Engagement.name.ilike(f"%{node.value}%")
+            return Engagement.name.ilike(contains_pattern(node.value), escape="\\")
         if node.field == "client":
-            return Engagement.client_name.ilike(f"%{node.value}%")
+            return Engagement.client_name.ilike(contains_pattern(node.value), escape="\\")
         return or_(
-            Asset.name.ilike(f"%{node.value}%"),
-            Asset.identifier.ilike(f"%{node.value}%"),
+            Asset.name.ilike(contains_pattern(node.value), escape="\\"),
+            Asset.identifier.ilike(contains_pattern(node.value), escape="\\"),
         )
     if isinstance(node, CategoryNode):
         if node.category == "asset":
@@ -446,21 +448,21 @@ def build_engagement_clause(node: Any):
         if not node.term:
             return None
         return or_(
-            Engagement.name.ilike(f"%{node.term}%"),
-            Engagement.client_name.ilike(f"%{node.term}%"),
-            Engagement.description.ilike(f"%{node.term}%"),
-            cast(Engagement.custom_fields, String).ilike(f"%{node.term}%"),
+            Engagement.name.ilike(contains_pattern(node.term), escape="\\"),
+            Engagement.client_name.ilike(contains_pattern(node.term), escape="\\"),
+            Engagement.description.ilike(contains_pattern(node.term), escape="\\"),
+            cast(Engagement.custom_fields, String).ilike(contains_pattern(node.term), escape="\\"),
         )
     if isinstance(node, FieldNode):
         if node.field == "type":
-            return Engagement.engagement_type.ilike(f"%{node.value}%")
+            return Engagement.engagement_type.ilike(contains_pattern(node.value), escape="\\")
         if node.field == "status":
             return func.lower(cast(Engagement.status, String)) == node.value.lower()
         if node.field == "engagement":
-            return Engagement.name.ilike(f"%{node.value}%")
+            return Engagement.name.ilike(contains_pattern(node.value), escape="\\")
         if node.field == "client":
-            return Engagement.client_name.ilike(f"%{node.value}%")
-        return Engagement.name.ilike(f"%{node.value}%")
+            return Engagement.client_name.ilike(contains_pattern(node.value), escape="\\")
+        return Engagement.name.ilike(contains_pattern(node.value), escape="\\")
     if isinstance(node, CategoryNode):
         if node.category == "engagement":
             return build_engagement_clause(TextNode(term=node.term))
@@ -484,19 +486,19 @@ def build_testcase_clause(node: Any):
         if not node.term:
             return None
         return or_(
-            TestCase.title.ilike(f"%{node.term}%"),
-            TestCase.category.ilike(f"%{node.term}%"),
-            TestCase.description.ilike(f"%{node.term}%"),
-            cast(TestCase.custom_fields, String).ilike(f"%{node.term}%"),
+            TestCase.title.ilike(contains_pattern(node.term), escape="\\"),
+            TestCase.category.ilike(contains_pattern(node.term), escape="\\"),
+            TestCase.description.ilike(contains_pattern(node.term), escape="\\"),
+            cast(TestCase.custom_fields, String).ilike(contains_pattern(node.term), escape="\\"),
         )
     if isinstance(node, FieldNode):
         if node.field == "cat":
-            return TestCase.category.ilike(f"%{node.value}%")
+            return TestCase.category.ilike(contains_pattern(node.value), escape="\\")
         if node.field == "engagement":
-            return Engagement.name.ilike(f"%{node.value}%")
+            return Engagement.name.ilike(contains_pattern(node.value), escape="\\")
         if node.field == "client":
-            return Engagement.client_name.ilike(f"%{node.value}%")
-        return TestCase.title.ilike(f"%{node.value}%")
+            return Engagement.client_name.ilike(contains_pattern(node.value), escape="\\")
+        return TestCase.title.ilike(contains_pattern(node.value), escape="\\")
     if isinstance(node, CategoryNode):
         if node.category == "testcase":
             return build_testcase_clause(TextNode(term=node.term))
@@ -520,19 +522,19 @@ def build_client_clause(node: Any):
         if not node.term:
             return None
         return or_(
-            Client.name.ilike(f"%{node.term}%"),
-            Client.contact_name.ilike(f"%{node.term}%"),
-            Client.contact_email.ilike(f"%{node.term}%"),
-            Client.description.ilike(f"%{node.term}%"),
-            cast(Client.custom_fields, String).ilike(f"%{node.term}%"),
+            Client.name.ilike(contains_pattern(node.term), escape="\\"),
+            Client.contact_name.ilike(contains_pattern(node.term), escape="\\"),
+            Client.contact_email.ilike(contains_pattern(node.term), escape="\\"),
+            Client.description.ilike(contains_pattern(node.term), escape="\\"),
+            cast(Client.custom_fields, String).ilike(contains_pattern(node.term), escape="\\"),
         )
     if isinstance(node, FieldNode):
         if node.field == "client":
-            return Client.name.ilike(f"%{node.value}%")
+            return Client.name.ilike(contains_pattern(node.value), escape="\\")
         if node.field == "engagement":
             # Clients with an engagement of that name.
-            return Client.id.in_(select(Engagement.client_id).where(Engagement.name.ilike(f"%{node.value}%")))
-        return Client.name.ilike(f"%{node.value}%")
+            return Client.id.in_(select(Engagement.client_id).where(Engagement.name.ilike(contains_pattern(node.value), escape="\\")))
+        return Client.name.ilike(contains_pattern(node.value), escape="\\")
     if isinstance(node, CategoryNode):
         if node.category == "client":
             return build_client_clause(TextNode(term=node.term))
@@ -556,18 +558,18 @@ def build_vault_clause(node: Any):
         if not node.term:
             return None
         return or_(
-            VaultItem.name.ilike(f"%{node.term}%"),
-            VaultItem.item_type.ilike(f"%{node.term}%"),
-            VaultItem.description.ilike(f"%{node.term}%"),
+            VaultItem.name.ilike(contains_pattern(node.term), escape="\\"),
+            VaultItem.item_type.ilike(contains_pattern(node.term), escape="\\"),
+            VaultItem.description.ilike(contains_pattern(node.term), escape="\\"),
         )
     if isinstance(node, FieldNode):
         if node.field == "type":
-            return VaultItem.item_type.ilike(f"%{node.value}%")
+            return VaultItem.item_type.ilike(contains_pattern(node.value), escape="\\")
         if node.field == "engagement":
-            return Engagement.name.ilike(f"%{node.value}%")
+            return Engagement.name.ilike(contains_pattern(node.value), escape="\\")
         if node.field == "client":
-            return Engagement.client_name.ilike(f"%{node.value}%")
-        return VaultItem.name.ilike(f"%{node.value}%")
+            return Engagement.client_name.ilike(contains_pattern(node.value), escape="\\")
+        return VaultItem.name.ilike(contains_pattern(node.value), escape="\\")
     if isinstance(node, CategoryNode):
         if node.category == "vault":
             return build_vault_clause(TextNode(term=node.term))

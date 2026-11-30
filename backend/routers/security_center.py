@@ -13,6 +13,7 @@ retention — need MANAGE_SECURITY_CENTER. Gated on permissions, never role.
 import asyncio
 import os
 import time
+from utils.listing import contains_pattern
 from utils import listing
 from datetime import datetime, timedelta
 from typing import Literal, Optional
@@ -281,7 +282,7 @@ async def traffic_requests(
     if ip:
         conds.append(HttpRequestLog.ip == ip)
     if path:
-        conds.append(HttpRequestLog.path.ilike(f"%{path}%"))
+        conds.append(HttpRequestLog.path.ilike(contains_pattern(path), escape="\\"))
     if status_code:
         if status_code.endswith("xx"):
             lo = int(status_code[0]) * 100
@@ -291,7 +292,7 @@ async def traffic_requests(
     if flag == "any":
         conds.append(HttpRequestLog.flags.isnot(None))
     elif flag:
-        conds.append(HttpRequestLog.flags.like(f"%{flag}%"))
+        conds.append(HttpRequestLog.flags.like(contains_pattern(flag), escape="\\"))
     if area:
         conds.append(HttpRequestLog.area == area)
     where = and_(*conds)
