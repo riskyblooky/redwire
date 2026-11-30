@@ -4,6 +4,11 @@ All notable user-facing changes to RedWire. This file is the source for the
 in-app **What's New** modal and the `/changelog` page — each `## [version] — date`
 section becomes one release entry.
 
+## [1.9.6] — Unreleased
+
+### Fixed
+- `.env.example` documented plugin signature modes that don't exist (`warn`, `enforce`) and a PEM key. The modes are `off`, `preferred` and `required`, and the key is base64 (as `scripts/sign_plugin.py` prints it). `PLUGIN_VERIFY=enforce` used to switch signature checks **off** as an unknown value; `enforce` and `warn` are now accepted as `required` and `preferred`. If you set `enforce`, plugins without a valid signature will now be refused, as you intended.
+
 ## [1.9.5] — 2026-11-30
 
 ### Added

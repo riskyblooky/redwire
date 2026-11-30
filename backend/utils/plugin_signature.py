@@ -54,6 +54,11 @@ class VerifyMode(str, Enum):
     REQUIRED = "required"
 
 
+# The names .env.example documented before 1.9.6. An operator who set
+# ``enforce`` from it meant ``required``, not the "unknown value" OFF.
+_MODE_ALIASES = {"warn": VerifyMode.PREFERRED.value, "enforce": VerifyMode.REQUIRED.value}
+
+
 # Files that never participate in the manifest hash. ``__pycache__``
 # is build output; ``plugin.yaml.sig`` is the signature itself and
 # including it would create a self-referential cycle.
@@ -68,6 +73,7 @@ def get_verify_mode() -> VerifyMode:
     a typo doesn't accidentally lock out an operator who wasn't
     intending to require signatures."""
     raw = os.getenv("PLUGIN_VERIFY", "off").strip().lower()
+    raw = _MODE_ALIASES.get(raw, raw)
     try:
         return VerifyMode(raw)
     except ValueError:

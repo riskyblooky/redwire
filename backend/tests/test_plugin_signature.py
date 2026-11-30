@@ -283,3 +283,12 @@ def test_unknown_mode_defaults_to_off(monkeypatch):
     operator who wasn't intending to require signatures."""
     monkeypatch.setenv("PLUGIN_VERIFY", "strict")  # invalid
     assert get_verify_mode() == VerifyMode.OFF
+
+
+def test_documented_legacy_mode_names_map_to_their_meaning(monkeypatch):
+    """.env.example used to document warn / enforce; an operator who set
+    enforce asked for signatures to be required, not switched off."""
+    monkeypatch.setenv("PLUGIN_VERIFY", "enforce")
+    assert get_verify_mode() == VerifyMode.REQUIRED
+    monkeypatch.setenv("PLUGIN_VERIFY", "Warn")
+    assert get_verify_mode() == VerifyMode.PREFERRED
