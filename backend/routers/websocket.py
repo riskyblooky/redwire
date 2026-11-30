@@ -321,15 +321,14 @@ async def websocket_endpoint(
             return
 
         # 2c. Engagement-scoped resources: require ENGAGEMENT_VIEW on the owning
-        # engagement. (dashboard:global is intentionally permissive here;
-        # broadcast-side scoping is tracked separately.)
+        # engagement. (dashboard:global admits any signed-in user; its
+        # engagement events are filtered per recipient at broadcast time,
+        # in ConnectionManager._deliver_local.)
         #
         # Admin / read-only-admin / team-lead bypass the per-engagement
-        # gate — same pattern as every REST view endpoint (see e.g.
-        # engagements.py:323, notes.py:121). Without this an admin who
-        # isn't a direct member of the engagement can't open the
-        # collaboration WS at all, so /notes and every other real-time
-        # surface silently 1008-close for them.
+        # gate (has_engagement_perm), as every REST view endpoint does.
+        # Without it an admin who isn't a direct member of the engagement
+        # couldn't open the collaboration WS at all.
         if engagement_id is not None and not await _engagement_view_allowed(user_row, engagement_id, db):
             await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
             return
