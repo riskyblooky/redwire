@@ -76,3 +76,12 @@ def test_old_engagement_idiom_only_where_intended():
         if n:
             found[rel.as_posix()] = n
     assert found == OLD_IDIOM_ALLOWED, "use has_engagement_perm / require_engagement_perm / require_owned_perm"
+
+
+def test_public_asset_templates_stay_static():
+    """/assets/templates/* are unauthenticated by design (static examples
+    behind a plain link); they must not grow a database dependency."""
+    import inspect
+    from routers import assets
+    for fn in (assets.download_csv_template, assets.download_xlsx_template):
+        assert not inspect.signature(fn).parameters, f"{fn.__name__} takes a dependency; it is public"

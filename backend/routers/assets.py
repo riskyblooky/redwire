@@ -42,6 +42,10 @@ router = APIRouter(prefix="/assets", tags=["assets"])
 
 
 # ─── Template Downloads ──────────────────────────────────────────────────────
+# Public on purpose (no get_current_user): the files are static examples with
+# no tenant data, and the import dialog links to them with a plain <a href>,
+# which can't carry the bearer token. Anything that reads the database
+# doesn't belong here.
 
 TEMPLATE_COLUMNS = ["name", "asset_type", "identifier", "description", "in_scope", "ports"]
 TEMPLATE_EXAMPLE = ["Web Server", "Server", "192.168.1.10", "Main web server", "true", "80/tcp,443/tcp,22/tcp"]
