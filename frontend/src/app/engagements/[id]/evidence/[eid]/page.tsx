@@ -164,14 +164,13 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
 
     const handleDelete = async () => {
         if (!evidence) return;
-        if (confirm('Are you sure you want to delete this attachment?')) {
-            try {
-                await deleteEvidence.mutateAsync(evidence);
-                toast.success('Attachment deleted');
-                router.push(`/engagements/${id}?tab=attachments`);
-            } catch (err) {
-                toast.error('Failed to delete attachment');
-            }
+        if (!await confirmDialog({ title: 'Delete Attachment', description: `Delete attachment "${evidence.original_filename}"? This cannot be undone.`, confirmLabel: 'Delete' })) return;
+        try {
+            await deleteEvidence.mutateAsync(evidence);
+            toast.success('Attachment deleted');
+            router.push(`/engagements/${id}?tab=attachments`);
+        } catch (err) {
+            toast.error('Failed to delete attachment');
         }
     };
 
@@ -661,14 +660,13 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                                     className="h-6 text-[10px] bg-red-500/10 text-red-400 border-red-500/20 hover:bg-red-500/20 hover:text-red-300"
                                                     disabled={stripExif.isPending}
                                                     onClick={async () => {
-                                                        if (confirm('This will permanently remove all EXIF metadata except Date Taken. Continue?')) {
-                                                            try {
-                                                                await stripExif.mutateAsync(eid);
-                                                                toast.success('EXIF data stripped successfully');
-                                                                // The URL will auto-update if we add a cache buster, or we can just let it be since EXIF doesn't affect pixels
-                                                            } catch (err) {
-                                                                toast.error('Failed to strip EXIF data');
-                                                            }
+                                                        if (!await confirmDialog({ title: 'Strip EXIF Data', description: 'This will permanently remove all EXIF metadata except Date Taken. This cannot be undone.', confirmLabel: 'Strip', variant: 'warning' })) return;
+                                                        try {
+                                                            await stripExif.mutateAsync(eid);
+                                                            toast.success('EXIF data stripped successfully');
+                                                            // The URL will auto-update if we add a cache buster, or we can just let it be since EXIF doesn't affect pixels
+                                                        } catch (err) {
+                                                            toast.error('Failed to strip EXIF data');
                                                         }
                                                     }}
                                                 >

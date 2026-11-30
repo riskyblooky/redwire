@@ -70,6 +70,7 @@ import { useQueryClient, useQuery } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface NavItem {
     title: string;
@@ -205,6 +206,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     const markRead = useMarkRead();
     const markAllRead = useMarkAllRead();
     const clearAll = useClearAllNotifications();
+    const { confirm, ConfirmDialog } = useConfirmDialog();
     const [notifOpen, setNotifOpen] = useState(false);
     const [notifSettingsOpen, setNotifSettingsOpen] = useState(false);
     const { data: notifPrefs = [] } = useNotificationPreferences();
@@ -657,7 +659,11 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                                             variant="ghost"
                                             size="sm"
                                             className="text-[10px] text-red-400 hover:text-red-300 hover:bg-red-500/10 h-6 px-2"
-                                            onClick={() => { clearAll.mutate(); setNotifOpen(false); }}
+                                            onClick={async () => {
+                                                setNotifOpen(false);
+                                                if (!await confirm({ title: 'Clear All Notifications', description: 'Delete all your notifications? This cannot be undone.', confirmLabel: 'Clear' })) return;
+                                                clearAll.mutate();
+                                            }}
                                         >
                                             Clear all
                                         </Button>
@@ -805,6 +811,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                     </div>
                 </DialogContent>
             </Dialog>
+            <ConfirmDialog />
         </div>
     );
 }

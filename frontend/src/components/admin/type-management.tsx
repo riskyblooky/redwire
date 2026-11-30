@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
+import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 
 import {
     useClientTypes,
@@ -61,6 +62,7 @@ function TypeManagerSection({ title, description, types, isLoading, onSave, onDe
     const [editingType, setEditingType] = useState<TypeItem | null>(null);
     const [formData, setFormData] = useState({ name: '', description: '', color: '#6366f1' });
     const [isSaving, setIsSaving] = useState(false);
+    const { confirm, ConfirmDialog } = useConfirmDialog();
 
     const resetForm = () => {
         setEditingType(null);
@@ -81,6 +83,7 @@ function TypeManagerSection({ title, description, types, isLoading, onSave, onDe
     };
 
     const handleDelete = async (type: TypeItem) => {
+        if (!await confirm({ title: 'Delete Type', description: `Delete type "${type.name}"? This cannot be undone.`, confirmLabel: 'Delete' })) return;
         try {
             await onDelete(type.id);
             toast.success('Type deleted');
@@ -215,6 +218,7 @@ function TypeManagerSection({ title, description, types, isLoading, onSave, onDe
                 </div>
                 </>)}
             </CardContent>
+            <ConfirmDialog />
         </Card>
     );
 }

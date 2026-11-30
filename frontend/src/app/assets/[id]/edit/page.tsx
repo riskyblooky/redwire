@@ -140,7 +140,8 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
         }
     };
 
-    const handleDeletePort = async (portId: string, portNumber: number) => {
+    const handleDeletePort = async (portId: string, portNumber: number, protocol: string) => {
+        if (!await confirm({ title: 'Remove Port', description: `Remove port ${portNumber}/${protocol.toLowerCase()} from this asset?`, confirmLabel: 'Remove' })) return;
         try {
             await deletePort.mutateAsync({ assetId: id, portId });
             toast.success(`Port ${portNumber} removed`);
@@ -619,7 +620,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
                                                                     <Pencil className="h-3 w-3" />
                                                                 </Button>
                                                                 <Button variant="ghost" size="icon"
-                                                                    onClick={() => handleDeletePort(port.id, port.port_number)}
+                                                                    onClick={() => handleDeletePort(port.id, port.port_number, port.protocol)}
                                                                     className="h-6 w-6 text-slate-500 hover:text-red-400 hover:bg-red-500/10">
                                                                     <Trash2 className="h-3.5 w-3.5" />
                                                                 </Button>

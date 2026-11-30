@@ -1051,6 +1051,7 @@ function SkillsAdminPanel() {
     const [editingCat, setEditingCat] = useState<string | null>(null);
     const [editCatName, setEditCatName] = useState('');
     const [editCatColor, setEditCatColor] = useState('');
+    const { confirm, ConfirmDialog } = useConfirmDialog();
 
     const handleAddCategory = async () => {
         if (!newCatName.trim()) return;
@@ -1073,9 +1074,11 @@ function SkillsAdminPanel() {
         }
     };
 
-    const handleDeleteCategory = async (catId: string) => {
+    const handleDeleteCategory = async (cat: SkillCategory) => {
+        const n = cat.skills.length;
+        if (!await confirm({ title: 'Delete Skill Category', description: `Delete skill category "${cat.name}"${n ? ` and its ${n} skill${n === 1 ? '' : 's'}` : ''}? This cannot be undone.`, confirmLabel: 'Delete' })) return;
         try {
-            await deleteCategory.mutateAsync(catId);
+            await deleteCategory.mutateAsync(cat.id);
             toast.success('Category deleted');
         } catch (error: any) {
             toast.error(apiErrorMessage(error, 'Failed to delete category'));
@@ -1094,9 +1097,10 @@ function SkillsAdminPanel() {
         }
     };
 
-    const handleDeleteSkill = async (skillId: string) => {
+    const handleDeleteSkill = async (skill: Skill) => {
+        if (!await confirm({ title: 'Delete Skill', description: `Delete skill "${skill.name}"? This cannot be undone.`, confirmLabel: 'Delete' })) return;
         try {
-            await deleteSkill.mutateAsync(skillId);
+            await deleteSkill.mutateAsync(skill.id);
             toast.success('Skill deleted');
         } catch (error: any) {
             toast.error(apiErrorMessage(error, 'Failed to delete skill'));
@@ -1227,7 +1231,7 @@ function SkillsAdminPanel() {
                                         <Button
                                             size="sm"
                                             variant="ghost"
-                                            onClick={() => handleDeleteCategory(cat.id)}
+                                            onClick={() => handleDeleteCategory(cat)}
                                             className="text-slate-500 hover:text-red-400 h-7"
                                         >
                                             <Trash2 className="h-3.5 w-3.5" />
@@ -1249,7 +1253,7 @@ function SkillsAdminPanel() {
                                 <Button
                                     size="sm"
                                     variant="ghost"
-                                    onClick={() => handleDeleteSkill(skill.id)}
+                                    onClick={() => handleDeleteSkill(skill)}
                                     className="text-slate-600 hover:text-red-400 h-6 opacity-0 group-hover:opacity-100 transition-opacity"
                                 >
                                     <Trash2 className="h-3 w-3" />
@@ -1301,6 +1305,7 @@ function SkillsAdminPanel() {
                     </CardContent>
                 </Card>
             )}
+            <ConfirmDialog />
         </div>
     );
 }

@@ -479,6 +479,7 @@ export default function IntelligencePage() {
                                                     size="icon"
                                                     className="h-8 w-8 text-slate-500 hover:text-red-400 hover:bg-red-500/10"
                                                     onClick={async () => {
+                                                        if (!await confirm({ title: 'Delete Feed', description: `Delete feed "${feed.name}"? This cannot be undone.`, confirmLabel: 'Delete' })) return;
                                                         await deleteFeed.mutateAsync(feed.id);
                                                         toast.success('Feed removed');
                                                     }}

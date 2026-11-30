@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
+import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useFindings } from '@/lib/hooks/use-findings';
 import { useTestCases } from '@/lib/hooks/use-testcases';
 import { useVaultItems } from '@/lib/hooks/use-vault';
@@ -60,6 +61,7 @@ export function ChainLinksSection({
     const { data, isLoading } = useChainLinksFor(engagementId, entityType, entityId);
     const deleteLink = useDeleteChainLink(engagementId);
     const createLink = useCreateChainLink(engagementId);
+    const { confirm, ConfirmDialog } = useConfirmDialog();
 
     const [pickerDir, setPickerDir] = useState<'cause' | 'effect' | null>(null);
     const [noteEdit, setNoteEdit] = useState<ChainNeighbor | null>(null);
@@ -92,6 +94,8 @@ export function ChainLinksSection({
     }, [upstream, downstream]);
 
     const handleRemove = async (neighbor: ChainNeighbor) => {
+        const other = neighbor.node.label ? `"${neighbor.node.label}"` : 'a deleted item';
+        if (!await confirm({ title: 'Remove Chain Link', description: `Remove the chain link between "${entityName}" and ${other}? Neither item is deleted.`, confirmLabel: 'Remove' })) return;
         try {
             await deleteLink.mutateAsync(neighbor.link_id);
             toast.success('Chain link removed');
@@ -265,6 +269,7 @@ export function ChainLinksSection({
                     neighbor={noteEdit}
                 />
             )}
+            <ConfirmDialog />
         </div>
     );
 }

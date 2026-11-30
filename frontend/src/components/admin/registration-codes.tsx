@@ -41,6 +41,7 @@ import { toast } from 'sonner';
 import { copyText } from '@/lib/clipboard';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
+import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface CodeUser {
     id: string;
@@ -53,6 +54,7 @@ interface CodeUser {
 export function RegistrationCodeManagement() {
     const queryClient = useQueryClient();
     const canManage = useGlobalPermission('manage_registration_codes');
+    const { confirm, ConfirmDialog } = useConfirmDialog();
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     // The code value is now generated server-side with a CSPRNG
     // (GHSA-gc2q-wm5m-59xm). The client only chooses label and max_uses.
@@ -288,7 +290,10 @@ export function RegistrationCodeManagement() {
                                                     <Button
                                                         variant="ghost"
                                                         size="icon"
-                                                        onClick={() => deleteMutation.mutate(code.id)}
+                                                        onClick={async () => {
+                                                            if (!await confirm({ title: 'Delete Registration Code', description: `Delete registration code "${code.label || code.code}"? This cannot be undone.`, confirmLabel: 'Delete' })) return;
+                                                            deleteMutation.mutate(code.id);
+                                                        }}
                                                         disabled={deleteMutation.isPending}
                                                         className="h-8 w-8 text-red-400 hover:text-red-300 hover:bg-red-900/20"
                                                     >
@@ -347,6 +352,7 @@ export function RegistrationCodeManagement() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+            <ConfirmDialog />
         </Card>
     );
 }

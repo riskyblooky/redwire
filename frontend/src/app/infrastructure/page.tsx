@@ -907,6 +907,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                                 </span>
                                                                 <button
                                                                     onClick={async () => {
+                                                                        if (!await confirm({ title: 'Revoke Access', description: `Revoke ${a.display_name || a.username}'s access to this item's vault?`, confirmLabel: 'Revoke' })) return;
                                                                         try {
                                                                             await revokeAccess.mutateAsync({ infraItemId: itemId, userId: a.user_id });
                                                                             toast.success('Access revoked');

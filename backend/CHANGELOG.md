@@ -22,6 +22,7 @@ section becomes one release entry.
 - Personal automation rules work for users without automation_view: the editor's trigger list needed that permission, so it was empty.
 - Error messages from inline edits (titles, descriptions, tags, scores, selects) and review comments show the server's reason; a validation error used to appear as "[object Object]". When the server gives no reason, the toast says what failed ("Failed to delete rule") instead of "Request failed with status code 500".
 - The engagement Findings tab's status filter offered "False Positive", which no finding can have, and lacked Remediated; remediated findings also showed an unstyled badge there. Finding status lists, labels and colours now come from one place.
+- Deleting or revoking now asks first everywhere: registration codes, configurable types, dashboard widgets, skills and skill categories, intel feeds, infrastructure and client access, your own API tokens, chain links, saved attack-graph layouts and attacker nodes, ports on the asset edit page, and "clear all" notifications. Withdrawing your own peer review also asks. The evidence page and the Notifications page use the app's dialog instead of the browser's.
 
 ## [1.9.5] — 2026-11-30
 

@@ -40,6 +40,7 @@ import { UserAvatar } from '@/components/ui/user-avatar';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
+import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface ClientDetailModalProps {
     client: Client | null;
@@ -94,6 +95,7 @@ export function ClientDetailModal({
     const { data: allUsers = [] } = useUsers();
     const grantAccess = useGrantClientAccess();
     const revokeAccess = useRevokeClientAccess();
+    const { confirm, ConfirmDialog } = useConfirmDialog();
 
     if (!client) return null;
 
@@ -121,10 +123,11 @@ export function ClientDetailModal({
         }
     };
 
-    const handleRevoke = async (userId: string) => {
+    const handleRevoke = async (access: ClientAccessUser) => {
         if (!client) return;
+        if (!await confirm({ title: 'Revoke Access', description: `Revoke ${access.full_name || access.username}'s read access to "${client.name}"?`, confirmLabel: 'Revoke' })) return;
         try {
-            await revokeAccess.mutateAsync({ clientId: client.id, userId });
+            await revokeAccess.mutateAsync({ clientId: client.id, userId: access.user_id });
             toast.success('Access revoked');
         } catch (e: any) {
             toast.error(apiErrorMessage(e, 'Failed to revoke access'));
@@ -383,7 +386,7 @@ export function ClientDetailModal({
                                                     variant="ghost"
                                                     size="icon"
                                                     className="h-7 w-7 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
-                                                    onClick={() => handleRevoke(access.user_id)}
+                                                    onClick={() => handleRevoke(access)}
                                                     disabled={revokeAccess.isPending}
                                                 >
                                                     <X className="h-3.5 w-3.5" />
@@ -409,6 +412,7 @@ export function ClientDetailModal({
                     )}
                 </div>
             </DialogContent>
+            <ConfirmDialog />
         </Dialog>
     );
 }

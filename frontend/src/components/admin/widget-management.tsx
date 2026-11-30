@@ -14,6 +14,7 @@ import {
 } from '@/lib/hooks/use-dashboard-widgets';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
+import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -244,6 +245,7 @@ export function WidgetManagement() {
     const createWidget = useCreateWidget();
     const updateWidget = useUpdateWidget();
     const deleteWidget = useDeleteWidget();
+    const { confirm, ConfirmDialog } = useConfirmDialog();
     const queryPreview = useQueryPreview();
     const queryPreviewMulti = useQueryPreviewMulti();
     const { data: schema } = useQuerySchema();
@@ -438,9 +440,10 @@ export function WidgetManagement() {
         }
     };
 
-    const handleDelete = async (id: string) => {
+    const handleDelete = async (w: DashboardWidgetDef) => {
+        if (!await confirm({ title: 'Delete Widget', description: `Delete widget "${w.name}"? This cannot be undone.`, confirmLabel: 'Delete' })) return;
         try {
-            await deleteWidget.mutateAsync(id);
+            await deleteWidget.mutateAsync(w.id);
             toast.success('Widget deleted');
         } catch (err: any) {
             toast.error(apiErrorMessage(err, 'Failed to delete widget'));
@@ -578,7 +581,7 @@ export function WidgetManagement() {
                                         {canManage ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                                     </Button>
                                     {canManage && !w.is_system && (
-                                        <Button size="sm" variant="ghost" onClick={() => handleDelete(w.id)}
+                                        <Button size="sm" variant="ghost" onClick={() => handleDelete(w)}
                                             className="h-7 w-7 p-0 text-slate-400 hover:text-red-400">
                                             <Trash2 className="h-3.5 w-3.5" />
                                         </Button>
@@ -1109,6 +1112,7 @@ export function WidgetManagement() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+            <ConfirmDialog />
         </div>
     );
 }

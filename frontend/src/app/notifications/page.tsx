@@ -21,6 +21,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
@@ -46,6 +47,7 @@ export default function NotificationsPage() {
     const [eventType, setEventType] = useState('all');
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
     const [page, setPage] = useState(1);
+    const { confirm, ConfirmDialog } = useConfirmDialog();
 
     useEffect(() => {
         setPage(1);
@@ -105,10 +107,9 @@ export default function NotificationsPage() {
                             variant="outline"
                             size="sm"
                             className="gap-1.5 border-red-500/30 bg-slate-900 text-red-400 hover:bg-red-500/10 hover:text-red-300"
-                            onClick={() => {
-                                if (window.confirm('Delete ALL notifications? This cannot be undone.')) {
-                                    clearAll.mutate(undefined, { onSuccess: () => toast.success('Notifications cleared') });
-                                }
+                            onClick={async () => {
+                                if (!await confirm({ title: 'Clear All Notifications', description: 'Delete all your notifications? This cannot be undone.', confirmLabel: 'Clear' })) return;
+                                clearAll.mutate(undefined, { onSuccess: () => toast.success('Notifications cleared') });
                             }}
                         >
                             <Trash2 className="h-3.5 w-3.5" /> Clear all
@@ -268,6 +269,7 @@ export default function NotificationsPage() {
                     </div>
                 )}
             </div>
+            <ConfirmDialog />
         </DashboardLayout>
     );
 }

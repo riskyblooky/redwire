@@ -37,6 +37,7 @@ import { toast } from 'sonner';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { severityHex } from '@/lib/severity';
+import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 
 
 // ── Types ──
@@ -250,6 +251,7 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
     const [renamingId, setRenamingId] = useState<string | null>(null);
     const [renameValue, setRenameValue] = useState('');
     const popoverRef = useRef<HTMLDivElement>(null);
+    const { confirm, ConfirmDialog } = useConfirmDialog();
 
     // Close on outside click
     useEffect(() => {
@@ -309,6 +311,7 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
     };
 
     const handleDelete = async (layout: SavedLayout) => {
+        if (!await confirm({ title: 'Delete Layout', description: `Delete saved layout "${layout.name}"? This cannot be undone.`, confirmLabel: 'Delete' })) return;
         try {
             await api.delete(`/engagements/${engagementId}/attack-graph/layouts/${layout.id}`);
             toast.success(`"${layout.name}" deleted`);
@@ -464,6 +467,7 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
                     </div>
                 </div>
             )}
+            <ConfirmDialog />
         </div>
     );
 }
@@ -633,6 +637,7 @@ function AttackGraphInner({ graphData, engagementId, focusEntity, canEdit = true
     const [selectedChain, setSelectedChain] = useState<string>('all');
     const containerRef = useRef<HTMLDivElement>(null);
     const reactFlowInstance = useReactFlow();
+    const { confirm, ConfirmDialog } = useConfirmDialog();
 
     // Determine linked node IDs
     const linkedNodeIds = useMemo(() => {
@@ -1031,6 +1036,8 @@ ${edgeCells.join('\n')}
     }, [engagementId, attackerName, attackerPoP, onRefresh, snapshotPositions]);
 
     const handleDeleteAttacker = useCallback(async (entityId: string) => {
+        const label = selectedNode?.data.entityId === entityId ? selectedNode.data.label : '';
+        if (!await confirm({ title: 'Delete Attacker Node', description: `Delete attacker node${label ? ` "${label}"` : ''} and its connections? This cannot be undone.`, confirmLabel: 'Delete' })) return;
         try {
             await api.delete(`/engagements/${engagementId}/attack-graph/attacker/${entityId}`);
             toast.success('Attacker node removed');
@@ -1043,7 +1050,7 @@ ${edgeCells.join('\n')}
         } catch (e) {
             toast.error('Failed to delete attacker node');
         }
-    }, [engagementId, onRefresh, snapshotPositions, allPositionsRef]);
+    }, [engagementId, onRefresh, snapshotPositions, allPositionsRef, selectedNode, confirm]);
 
     const handleDeleteEdge = useCallback(async (attackerEntityId: string, edgeId: string) => {
         try {
@@ -1348,6 +1355,7 @@ ${edgeCells.join('\n')}
                     </div>
                 </div>
             )}
+            <ConfirmDialog />
         </div>
     );
 }
@@ -1457,8 +1465,10 @@ export function AttackGraph({ engagementId, focusEntity, canEdit: canEditProp = 
     );
 
     if (isFullscreen) {
+        // z-50, not higher: confirm dialogs portal to <body> at z-50 and,
+        // mounting later, stack above this layer — a higher z hid them.
         return createPortal(
-            <div className="fixed inset-0 z-[9999] bg-slate-950">
+            <div className="fixed inset-0 z-50 bg-slate-950">
                 {graphContent}
             </div>,
             document.body

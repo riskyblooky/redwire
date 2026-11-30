@@ -13,6 +13,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { useMyApiTokens, useCreateMyApiToken, useRevokeMyApiToken } from '@/lib/hooks/use-api-tokens';
 import { useAuthStore } from '@/stores/auth-store';
 import { copyText } from '@/lib/clipboard';
+import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 
 export function ApiTokensCard() {
     const { user } = useAuthStore();
@@ -35,6 +36,7 @@ export function ApiTokensCard() {
     const [copied, setCopied] = useState(false);
     const [showToken, setShowToken] = useState(false);
     const [showRevoked, setShowRevoked] = useState(false);
+    const { confirm, ConfirmDialog } = useConfirmDialog();
 
     useEffect(() => {
         if (isError) toast.error('Failed to load tokens');
@@ -67,9 +69,10 @@ export function ApiTokensCard() {
         }
     };
 
-    const handleRevoke = async (id: string) => {
+    const handleRevoke = async (t: { id: string; name: string }) => {
+        if (!await confirm({ title: 'Revoke API Token', description: `Revoke API token "${t.name}"? Anything using it stops working immediately. This cannot be undone.`, confirmLabel: 'Revoke' })) return;
         try {
-            await revokeToken.mutateAsync(id);
+            await revokeToken.mutateAsync(t.id);
             toast.success('Token revoked');
         } catch (err) {
             toast.error(apiErrorMessage(err, 'Failed to revoke token'));
@@ -254,7 +257,7 @@ export function ApiTokensCard() {
                                     </div>
                                 </div>
                                 {t.is_active && (
-                                    <Button size="icon" variant="ghost" onClick={() => handleRevoke(t.id)} className="text-red-400 hover:text-red-300 shrink-0">
+                                    <Button size="icon" variant="ghost" onClick={() => handleRevoke(t)} className="text-red-400 hover:text-red-300 shrink-0">
                                         <Trash2 className="h-4 w-4" />
                                     </Button>
                                 )}
@@ -264,6 +267,7 @@ export function ApiTokensCard() {
                     );
                 })()}
             </CardContent>
+            <ConfirmDialog />
         </Card>
     );
 }

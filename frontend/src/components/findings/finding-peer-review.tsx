@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { getErrorMessage } from '@/components/ui/confirm-dialog';
+import { getErrorMessage, useConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
     CheckCircle2,
     MessageSquareWarning,
@@ -38,6 +38,7 @@ export function FindingPeerReview({ findingId }: { findingId: string }) {
     const remove = useDeleteMyFindingReview(findingId);
 
     const [pending, setPending] = useState<ReviewStatus | null>(null);
+    const { confirm, ConfirmDialog } = useConfirmDialog();
 
     if (isLoading || !data) {
         return (
@@ -65,6 +66,7 @@ export function FindingPeerReview({ findingId }: { findingId: string }) {
     };
 
     const withdraw = async () => {
+        if (!await confirm({ title: 'Withdraw Review', description: 'Withdraw your review of this finding? It will no longer count toward approval; you can review it again later.', confirmLabel: 'Withdraw' })) return;
         try {
             await remove.mutateAsync();
             toast.success('Review withdrawn');
@@ -198,6 +200,7 @@ export function FindingPeerReview({ findingId }: { findingId: string }) {
             {reviews.length === 0 && !is_author && (
                 <p className="text-[11px] text-slate-600">No reviews yet.</p>
             )}
+            <ConfirmDialog />
         </div>
     );
 }
