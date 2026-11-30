@@ -68,10 +68,7 @@ function refreshAccessToken(): Promise<string> {
                 // (GHSA-gv65-p25x-qrqj); the new access token comes back in the body.
                 const response = await axios.post(`${API_URL}/auth/refresh`, {}, { withCredentials: true });
                 const { access_token } = response.data;
-                localStorage.setItem('access_token', access_token);
-                // Renew session cookie on successful refresh
-                document.cookie = 'has_session=1; path=/; max-age=86400; SameSite=Lax';
-                scheduleProactiveRefresh();
+                establishSession(access_token); // renews the cookie, reschedules
                 return access_token as string;
             } finally {
                 refreshInFlight = null;
@@ -153,9 +150,7 @@ api.interceptors.response.use(
                 // Refresh failed, clear access token and redirect to login.
                 // The refresh cookie is cleared by /auth/logout, or by the
                 // server when it issues a 401 on an expired/missing cookie.
-                localStorage.removeItem('access_token');
-                localStorage.removeItem('engagement-context'); // per-user selection (engagement-store)
-                document.cookie = 'has_session=; path=/; max-age=0; SameSite=Lax';
+                clearSession();
                 // Session expired mid-use: come back to this page after sign-in.
                 if (window.location.pathname !== '/login') window.location.href = loginUrlForCurrentPage();
                 return Promise.reject(_redactAuthOnError(refreshError));
@@ -310,6 +305,36 @@ export async function authedFetch(path: string, init: RequestInit = {}): Promise
 }
 
 export { startProactiveRefresh, stopProactiveRefresh };
+
+// ── Session start / end ─────────────────────────────────────────────
+// Every place that receives an access token (login, 2FA, SSO, refresh, a
+// credential change that reissues it) or ends a session goes through these,
+// so the token, the has_session cookie the middleware reads, and the
+// proactive-refresh timer can't drift apart. (The SSO callback and the
+// profile page's token swap used to skip the timer.)
+
+/** The has_session cookie Next.js middleware gates routes on. */
+export function setSessionCookie(on: boolean): void {
+    document.cookie = on
+        ? 'has_session=1; path=/; max-age=86400; SameSite=Lax'
+        : 'has_session=; path=/; max-age=0; SameSite=Lax';
+}
+
+/** Store a new access token and keep it alive. */
+export function establishSession(accessToken: string): void {
+    localStorage.setItem('access_token', accessToken);
+    setSessionCookie(true);
+    scheduleProactiveRefresh();
+}
+
+/** Forget this browser's session: token, cookie, timer and the per-user
+ *  engagement selection (engagement-store's persisted key). */
+export function clearSession(): void {
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('engagement-context');
+    setSessionCookie(false);
+    stopProactiveRefresh();
+}
 export default api;
 
 /**

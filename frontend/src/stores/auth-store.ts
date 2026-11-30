@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { User } from '@/lib/types';
-import api, { isTransientAuthFailure, startProactiveRefresh, stopProactiveRefresh } from '@/lib/api';
+import api, { clearSession, establishSession, isTransientAuthFailure, setSessionCookie } from '@/lib/api';
 import { useEngagementContext } from '@/stores/engagement-store';
 
 interface AuthState {
@@ -48,10 +48,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
             // The refresh token rides an HttpOnly cookie set by the backend
             // (GHSA-gv65-p25x-qrqj); we never see or store it client-side.
-            localStorage.setItem('access_token', access_token);
-            // Set session cookie for Next.js middleware (24h to match refresh token)
-            document.cookie = 'has_session=1; path=/; max-age=86400; SameSite=Lax';
-            startProactiveRefresh();
+            establishSession(access_token);
 
             // Fetch user info
             const userResponse = await api.get('/auth/me');
@@ -79,9 +76,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             });
             const { access_token, must_change_password } = response.data;
 
-            localStorage.setItem('access_token', access_token);
-            document.cookie = 'has_session=1; path=/; max-age=86400; SameSite=Lax';
-            startProactiveRefresh();
+            establishSession(access_token);
 
             const userResponse = await api.get('/auth/me');
             set({
@@ -109,9 +104,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             });
             const { access_token, must_change_password } = response.data;
 
-            localStorage.setItem('access_token', access_token);
-            document.cookie = 'has_session=1; path=/; max-age=86400; SameSite=Lax';
-            startProactiveRefresh();
+            establishSession(access_token);
 
             const userResponse = await api.get('/auth/me');
             set({
@@ -132,9 +125,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         const token = localStorage.getItem('access_token');
 
         // Clear local state immediately for responsive UX
-        localStorage.removeItem('access_token');
-        document.cookie = 'has_session=; path=/; max-age=0; SameSite=Lax';
-        stopProactiveRefresh();
+        clearSession();
         set({ user: null, isAuthenticated: false, needsRedirect: false, requires2fa: false, mustChangePassword: false });
         // The selected engagement is per-user context: don't hand it to
         // whoever signs in next on this browser.
@@ -163,8 +154,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     checkAuth: async () => {
         const token = localStorage.getItem('access_token');
         if (!token) {
-            // Clear session cookie if no token
-            document.cookie = 'has_session=; path=/; max-age=0; SameSite=Lax';
+            setSessionCookie(false);
             set({ isAuthenticated: false, isLoading: false });
             return;
         }
@@ -172,8 +162,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         try {
             const response = await api.get('/auth/me');
             checkAuthRetryMs = 0;
-            // Refresh session cookie on successful auth check
-            document.cookie = 'has_session=1; path=/; max-age=86400; SameSite=Lax';
+            setSessionCookie(true); // renew on a successful check
             set({
                 user: response.data,
                 isAuthenticated: true,
@@ -192,8 +181,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
                 return;
             }
             checkAuthRetryMs = 0;
-            // Clear session cookie on failed auth check
-            document.cookie = 'has_session=; path=/; max-age=0; SameSite=Lax';
+            // Rejected: drop the dead token and the previous user's
+            // engagement selection too (only the cookie was cleared).
+            clearSession();
+            useEngagementContext.getState().clearSelectedEngagement();
             set({ user: null, isAuthenticated: false, isLoading: false, needsRedirect: false });
         }
     },

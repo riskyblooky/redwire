@@ -10,6 +10,7 @@ section becomes one release entry.
 - Opening a finding, asset, test case, evidence item or engagement you aren't allowed to see says so ("You can't view this …") instead of "not found", and the evidence page no longer jumps to a separate Permission Denied page.
 - Opening an engagement's edit page waits for your permissions instead of briefly saying you lack permission and sending you back; without engagement_edit it says so in place.
 - Intelligence, infrastructure, skills and focus-fit lists no longer show as empty when you lack the permission to see them: those requests aren't sent, and a refusal is no longer retried three times or turned into an empty list. Finding, test case and note pages stop requesting linked intel, infrastructure and comment threads you can't see.
+- Signing in with SSO now keeps the session refreshed in the background like a password sign-in; it used to wait for a request to fail first. Changing your password or two-factor settings on the profile page does the same with the new session. A sign-in the server rejects also clears the stored token and the previous user's engagement selection.
 
 ## [1.9.6] — 2026-11-30
 

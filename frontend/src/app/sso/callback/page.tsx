@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth-store';
-import { apiErrorMessage } from '@/lib/api';
+import { apiErrorMessage, establishSession } from '@/lib/api';
 import { takeSsoNext } from '@/lib/login-redirect';
 
 /**
@@ -83,10 +83,9 @@ export default function SSOCallbackPage() {
 
         // Normal flow — store the access token only. The refresh token rides
         // an HttpOnly cookie set by the SAML ACS response (GHSA-gv65-p25x-qrqj).
-        localStorage.setItem('access_token', accessToken);
-
-        // Set session cookie for Next.js middleware
-        document.cookie = 'has_session=1; path=/; max-age=86400; SameSite=Lax';
+        // Token, session cookie and the proactive-refresh timer (this path
+        // used to skip the timer, so SSO sessions refreshed only on a 401).
+        establishSession(accessToken);
 
         checkAuth().then(() => {
             router.push(nextPath());

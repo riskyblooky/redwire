@@ -236,3 +236,29 @@ describe('error redaction', () => {
         expect(JSON.stringify(err.config.headers)).not.toContain('new-token');
     });
 });
+
+describe('establishSession / clearSession', () => {
+    const jwt = (expSecondsFromNow: number) => {
+        const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+        return `${b64({ alg: 'HS256' })}.${b64({ sub: 'u1', exp: Math.floor(Date.now() / 1000) + expSecondsFromNow })}.sig`;
+    };
+
+    it('stores the token, sets the cookie and arms the proactive refresh (SSO, profile swaps)', async () => {
+        vi.useFakeTimers();
+        const { establishSession } = await import('@/lib/api');
+        establishSession(jwt(300));
+        expect(storage.getItem('access_token')).toMatch(/\.sig$/);
+        expect(doc.cookie).toMatch(/^has_session=1;/);
+        expect(refreshCalls).toBe(0);
+        await vi.advanceTimersByTimeAsync(300_000);
+        expect(refreshCalls).toBe(1);
+    });
+
+    it('clearSession forgets the token, the cookie and the engagement selection', async () => {
+        const { clearSession } = await import('@/lib/api');
+        clearSession();
+        expect(storage.getItem('access_token')).toBeNull();
+        expect(storage.getItem('engagement-context')).toBeNull();
+        expect(doc.cookie).toMatch(/^has_session=; .*max-age=0/);
+    });
+});

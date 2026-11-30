@@ -46,7 +46,7 @@ import {
 import { Loader2, Camera, Mail, User, Lock, CheckCircle2, AlertCircle, Shield, ShieldCheck, ShieldOff, Copy, Eye, EyeOff, AlertTriangle, BellRing, Radar, Save, Target, Palette, Check, RefreshCw, Download } from 'lucide-react';
 import { useCheckPassword } from '@/lib/hooks/use-wordlist';
 import { cn } from '@/lib/utils';
-import api, { apiErrorMessage } from '@/lib/api';
+import api, { apiErrorMessage, establishSession } from '@/lib/api';
 import { toast } from 'sonner';
 import { ApiTokensCard } from '@/components/profile/api-tokens-card';
 import { useNotificationPreferences, useUpdateNotificationPreferences } from '@/lib/hooks/use-notifications';
@@ -246,7 +246,7 @@ export default function ProfilePage() {
             const res = await api.post('/auth/totp/verify-setup', { code: totpCode });
             // Enabling 2FA revokes every session, this one included; adopt the
             // fresh token the response carries so we stay signed in.
-            if (res.data?.access_token) localStorage.setItem('access_token', res.data.access_token);
+            if (res.data?.access_token) establishSession(res.data.access_token); // reschedules the refresh
             toast.success('Two-factor authentication enabled!');
             setTotpSetup(null);
             setTotpCode('');
@@ -321,7 +321,7 @@ export default function ProfilePage() {
         setTotpLoading(true);
         try {
             const res = await api.post('/auth/totp/disable', { password: disablePassword, code: disableCode });
-            if (res.data?.access_token) localStorage.setItem('access_token', res.data.access_token);
+            if (res.data?.access_token) establishSession(res.data.access_token); // reschedules the refresh
             toast.success('Two-factor authentication disabled.');
             setShowDisable(false);
             setDisablePassword('');
