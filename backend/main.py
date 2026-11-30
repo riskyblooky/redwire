@@ -12,6 +12,10 @@ import re
 import asyncio
 from contextlib import asynccontextmanager
 
+from logging_setup import configure_logging
+
+configure_logging()
+
 # Import database
 from database import Base, engine
 import utils.storage_tx  # noqa: F401  registers the session events that keep storage in step

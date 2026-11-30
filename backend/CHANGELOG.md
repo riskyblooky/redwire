@@ -6,6 +6,9 @@ section becomes one release entry.
 
 ## [1.9.6] — Unreleased
 
+### Changed
+- The backend's informational log lines now reach `docker compose logs backend`: LDAP debug traces (the admin LDAP debug switch did nothing in production before), automation actions, retention pruning and wordlist import progress. Set `LOG_LEVEL` (default `INFO`) in `.env` to change the level.
+
 ### Fixed
 - `.env.example` documented plugin signature modes that don't exist (`warn`, `enforce`) and a PEM key. The modes are `off`, `preferred` and `required`, and the key is base64 (as `scripts/sign_plugin.py` prints it). `PLUGIN_VERIFY=enforce` used to switch signature checks **off** as an unknown value; `enforce` and `warn` are now accepted as `required` and `preferred`. If you set `enforce`, plugins without a valid signature will now be refused, as you intended.
 - The in-app admin help's "Rolling back" section still told you to check out an older tag and rebuild, which leaves the backend restarting in a loop. It now describes `deploy_server.sh --rollback` and `backup.sh --restore-db`, like the admin guide on GitHub.
