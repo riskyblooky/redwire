@@ -4,7 +4,7 @@ All notable user-facing changes to RedWire. This file is the source for the
 in-app **What's New** modal and the `/changelog` page — each `## [version] — date`
 section becomes one release entry.
 
-## [1.9.6] — Unreleased
+## [1.9.6] — 2026-11-30
 
 ### Changed
 - The backend's informational log lines now reach `docker compose logs backend`: LDAP debug traces (the admin LDAP debug switch did nothing in production before), automation actions, retention pruning and wordlist import progress. Set `LOG_LEVEL` (default `INFO`) in `.env` to change the level.
