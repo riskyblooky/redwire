@@ -529,7 +529,7 @@ async def unpublish_runbook(
     return await _load_runbook(runbook.id, db)
 
 
-@router.post("/{runbook_id}/apply/{engagement_id}", status_code=status.HTTP_201_CREATED)
+@router.post("/{runbook_id}/apply/{engagement_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def apply_runbook_to_engagement(
     runbook_id: str,
     engagement_id: str,
@@ -671,7 +671,4 @@ async def apply_runbook_to_engagement(
             "apply_runbook activity_log failed after successful commit: %s", log_err,
         )
 
-    return {
-        "message": f"Runbook '{runbook.name}' applied successfully",
-        "testcases_created": len(created_testcases),
-    }
+    return None

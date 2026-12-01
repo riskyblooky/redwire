@@ -222,8 +222,8 @@ async def test_logout_blacklists_tokens(client, make_user):
         "/auth/logout",
         headers={"Authorization": f"Bearer {access}"},
     )
-    assert resp.status_code == 200, resp.text
-    assert resp.json()["message"] == "Successfully logged out"
+    assert resp.status_code == 204, resp.text
+    assert resp.content == b""
 
     # Re-present the (now-blacklisted) refresh token explicitly: logout
     # deletes the cookie AND blacklists the token, so a replay must 401.
@@ -273,4 +273,4 @@ async def test_logout_with_a_non_session_bearer_is_not_a_500(client):
     used to 500 because blacklist_token can't take it."""
     for bearer in ("rw_notajwt_0123456789", "garbage"):
         r = await client.post("/auth/logout", headers={"Authorization": f"Bearer {bearer}"})
-        assert r.status_code == 200, (bearer, r.status_code, r.text)
+        assert r.status_code == 204, (bearer, r.status_code, r.text)

@@ -33,7 +33,7 @@ async def test_password_reset_drops_recovery_codes(client, db_session, make_user
 
     r = await client.post("/auth/reset-password", json={"token": tok, "new_password": "An0ther!Passw0rd"})
 
-    assert r.status_code == 200, r.text
+    assert r.status_code == 204, r.text
     assert await _code_count(db_session, user.id) == 0
     assert sent == [user.email], "the post-reset security notice is queued"
 

@@ -89,46 +89,43 @@ async def _validate_bearer(token: str) -> bool:
 
 # ── HTTP Client ──────────────────────────────────────────────────────────────
 
+def _json_or_ok(resp: httpx.Response, ok: dict) -> dict | list:
+    """The response body, or ``ok`` for a 204 (deletes, links and other
+    actions answer 204 with no body)."""
+    resp.raise_for_status()
+    if resp.status_code == 204 or not resp.content:
+        return ok
+    return resp.json()
+
+
 async def _api_get(path: str, params: dict | None = None) -> dict | list:
     """GET request to RedWire API."""
     async with httpx.AsyncClient(base_url=REDWIRE_API_URL, timeout=30) as client:
-        resp = await client.get(path, headers=_headers(), params=params)
-        resp.raise_for_status()
-        return resp.json()
+        return _json_or_ok(await client.get(path, headers=_headers(), params=params), {})
 
 
 async def _api_post(path: str, data: dict | None = None) -> dict | list:
     """POST request to RedWire API."""
     async with httpx.AsyncClient(base_url=REDWIRE_API_URL, timeout=30) as client:
-        resp = await client.post(path, headers=_headers(), json=data or {})
-        resp.raise_for_status()
-        return resp.json()
+        return _json_or_ok(await client.post(path, headers=_headers(), json=data or {}), {"status": "ok"})
 
 
 async def _api_put(path: str, data: dict) -> dict:
     """PUT request to RedWire API."""
     async with httpx.AsyncClient(base_url=REDWIRE_API_URL, timeout=30) as client:
-        resp = await client.put(path, headers=_headers(), json=data)
-        resp.raise_for_status()
-        return resp.json()
+        return _json_or_ok(await client.put(path, headers=_headers(), json=data), {"status": "ok"})
 
 
 async def _api_patch(path: str, data: dict) -> dict:
     """PATCH request to RedWire API."""
     async with httpx.AsyncClient(base_url=REDWIRE_API_URL, timeout=30) as client:
-        resp = await client.patch(path, headers=_headers(), json=data)
-        resp.raise_for_status()
-        return resp.json()
+        return _json_or_ok(await client.patch(path, headers=_headers(), json=data), {"status": "ok"})
 
 
 async def _api_delete(path: str) -> dict | None:
     """DELETE request to RedWire API."""
     async with httpx.AsyncClient(base_url=REDWIRE_API_URL, timeout=30) as client:
-        resp = await client.delete(path, headers=_headers())
-        resp.raise_for_status()
-        if resp.status_code == 204:
-            return {"status": "deleted"}
-        return resp.json()
+        return _json_or_ok(await client.delete(path, headers=_headers()), {"status": "deleted"})
 
 
 # ── MCP Server ───────────────────────────────────────────────────────────────

@@ -43,7 +43,7 @@ async def test_every_upload_returns_the_uploader(client, db_session, make_user, 
     authenticate_as(admin)
     for url in await _targets(db_session, admin):
         r = await client.post(url, files={"file": ("shot.png", b"\x89PNG data", "image/png")})
-        assert r.status_code == 200, (url, r.text)
+        assert r.status_code == 201, (url, r.text)
         body = r.json()
         assert body["created_by_full_name"] == "Ada Admin" and body["mime_type"] == "image/png", url
 

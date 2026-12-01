@@ -41,7 +41,7 @@ async def test_cleanup_link_rejects_other_engagement(client, db_session, make_us
     r = await client.post(f"/cleanup-artifacts/{art.id}/assets/{other_asset.id}")
     assert r.status_code == 400
     own = await _make_finding(db_session, mine)
-    assert (await client.post(f"/cleanup-artifacts/{art.id}/findings/{own.id}")).status_code == 201
+    assert (await client.post(f"/cleanup-artifacts/{art.id}/findings/{own.id}")).status_code == 204
 
 
 # ── #4 finding version restore ───────────────────────────────────────────
@@ -174,8 +174,7 @@ async def test_intel_detail_hides_and_unlink_guards_other_engagements(client, db
     authenticate_as(user)
     detail = (await client.get(f"/intel/items/{item.id}")).json()
     assert [f["id"] for f in detail["linked_findings"]] == [visible.id]
-    r = await client.request("DELETE", f"/intel/items/{item.id}/link",
-                             json={"entity_type": "finding", "entity_id": hidden.id})
+    r = await client.delete(f"/intel/items/{item.id}/links/finding/{hidden.id}")
     assert r.status_code == 403
 
 

@@ -100,7 +100,7 @@ async def test_security_center_revoke_needs_the_token_permission(client, db_sess
     assert r.status_code == 403 and "api_token_manage" in r.json()["detail"]
     await _grant(db_session, sec, "api_token_manage")
     await db_session.commit()
-    assert (await client.post(f"/admin/security/api-tokens/{tok.id}/revoke")).status_code == 200
+    assert (await client.post(f"/admin/security/api-tokens/{tok.id}/revoke")).status_code == 204
 
 
 async def test_workflow_bypass_is_a_permission(client, db_session, make_user, authenticate_as):

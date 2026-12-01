@@ -10,6 +10,14 @@ section becomes one release entry.
 - Bypassing the engagement workflow (changing a COMPLETED engagement, skipping status steps, an author closing or verifying their own finding) is now the grantable `override_engagement_workflow` permission instead of the team-lead role. Admins hold it, and existing installs add it to the Team Leads group on upgrade; grant it to any other group that should have it.
 - The **Read-only** global role is now read-only everywhere: a user with it can't create, edit or delete anything, whatever their groups or engagement roles grant. Before, the role changed nothing.
 - A client-access grant shows the client and its engagement summaries but no longer lists the client's engagements on the Engagements page; those engagements refused to open anyway. Engagement access comes from being on the team, or from `view_all_engagements`.
+- **API (breaking for API-token scripts):** write responses follow one contract.
+  - Every DELETE answers `204 No Content` with no body (14 used to answer 200 with assorted bodies).
+  - Links between records: `POST /{a}/{id}/{b}/{b_id}` answers 204 and a repeat answers `409 Already linked`, from either side; unlinking answers 204. The vault, cleanup-artifact and test-case sides used to answer 200/201 with a body and accept repeats silently.
+  - Intel and infrastructure links take the target in the path: `POST`/`DELETE /intel/items/{id}/links/{entity_type}/{entity_id}` (same for `/infra/items`), replacing `/link` with a JSON body (a DELETE body some proxies drop).
+  - Test-case asset links take their ports as a JSON body (`{"port_ids": [...]}`) instead of a JSON string in the query; change the ports of an existing link with `PUT /testcases/{id}/assets/{asset_id}`.
+  - Actions that only acknowledge (logout, forgot / reset password, notification read / unread / mark-all / clear-all / preferences, changelog seen, Security Center revoke / disable, apply runbook, seed skills, change own password) answer 204. Disabling 2FA returns only the new `access_token`.
+  - Creates answer `201`: evidence uploads, vault file upload, saving a report to an engagement, registration codes, attack-graph layouts / attackers / edges, phase generation.
+  - A username or e-mail already in use, and deleting a client that still has child clients, answer `409` instead of 400.
 
 ### Fixed
 - Users given `view_all_engagements` through a group now see every client, as they already saw every engagement.

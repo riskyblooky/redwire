@@ -164,7 +164,7 @@ export function useLinkIntel() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async ({ itemId, entityType, entityId }: { itemId: string; entityType: string; entityId: string }) => {
-            await api.post(`/intel/items/${itemId}/link`, { entity_type: entityType, entity_id: entityId });
+            await api.post(`/intel/items/${itemId}/links/${entityType}/${entityId}`);
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['intel-items'] });
@@ -178,7 +178,7 @@ export function useUnlinkIntel() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async ({ itemId, entityType, entityId }: { itemId: string; entityType: string; entityId: string }) => {
-            await api.delete(`/intel/items/${itemId}/link`, { data: { entity_type: entityType, entity_id: entityId } });
+            await api.delete(`/intel/items/${itemId}/links/${entityType}/${entityId}`);
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['intel-items'] });

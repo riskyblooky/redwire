@@ -35,7 +35,7 @@ import { ResultCount } from '@/components/ui/result-count';
 import {
     useTestCases, useTestCasesPage, useTestCaseFacets, useDeleteTestCase, useUpdateTestCase,
     buildTestCaseTree, flattenTree, TestCaseTreeNode,
-    useLinkFinding, useUnlinkFinding, useLinkAsset, useUnlinkAsset,
+    useUnlinkFinding, useUnlinkAsset,
 } from '@/lib/hooks/use-testcases';
 import { useTags } from '@/lib/hooks/use-findings';
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter';

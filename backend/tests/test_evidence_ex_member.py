@@ -64,7 +64,7 @@ async def test_creator_needs_evidence_create(kind, client, db_session, make_user
     theirs = await _item(db_session, kind, eng, uploader)
     authenticate_as(uploader)
     r = await _upload(client, f"/{kind}s/{theirs.id}/evidence")
-    assert r.status_code == 200, r.text
+    assert r.status_code == 201, r.text
 
 
 async def test_thread_creator_needs_discussion_edit(client, db_session, make_user, authenticate_as):

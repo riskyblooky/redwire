@@ -459,7 +459,7 @@ async def set_engagement_skills(
 #  SEED DEFAULT SKILLS
 # ══════════════════════════════════════════════════════════════════
 
-@router.post("/seed", status_code=status.HTTP_201_CREATED)
+@router.post("/seed", status_code=status.HTTP_204_NO_CONTENT)
 async def seed_skills(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -525,4 +525,4 @@ async def seed_skills(
             db.add(Skill(category_id=cat.id, name=sname, sort_order=sidx))
 
     await db.commit()
-    return {"detail": f"Seeded {len(seed_data)} categories with skills"}
+    return None

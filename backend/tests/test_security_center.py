@@ -258,7 +258,7 @@ async def test_delegated_manager_cannot_act_on_admin(client, db_session, make_us
     assert (await client.get("/admin/security/accounts")).status_code == 200
     assert (await client.post(f"/admin/security/users/{admin.id}/disable")).status_code == 403
     r = await client.post(f"/admin/security/users/{op.id}/disable")
-    assert r.status_code == 200
+    assert r.status_code == 204
     await db_session.refresh(op)
     assert op.is_active is False
 
@@ -282,7 +282,7 @@ async def test_revoke_api_token(client, db_session, make_user, authenticate_as, 
     accounts = (await client.get("/admin/security/accounts")).json()
     row = next(t for t in accounts["tokens"] if t["id"] == tok.id)
     assert set(row["flags"]) >= {"no_expiry", "read_write"}
-    assert (await client.post(f"/admin/security/api-tokens/{tok.id}/revoke")).status_code == 200
+    assert (await client.post(f"/admin/security/api-tokens/{tok.id}/revoke")).status_code == 204
     await db_session.refresh(tok)
     assert tok.is_active is False
     (ev,) = await _events(db_session, "api_token_revoked")

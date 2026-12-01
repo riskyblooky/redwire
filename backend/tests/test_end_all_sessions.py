@@ -48,7 +48,7 @@ async def test_password_change_ends_api_tokens_and_sessions(client, db_session, 
     tid = await _token(db_session, user)
     authenticate_as(user)
     r = await client.put("/users/me/password", json={"old_password": "Sup3rSecret!pw", "new_password": "An0ther!Secret-pw"})
-    assert r.status_code == 200, r.text
+    assert r.status_code == 204, r.text
     assert calls == [user.id] and await _active(db_session, tid) is False
 
 
@@ -59,5 +59,5 @@ async def test_security_center_disable_leaves_api_tokens_to_is_active(client, db
     tid = await _token(db_session, target)
     authenticate_as(await make_user(role="admin"))
     r = await client.post(f"/admin/security/users/{target.id}/disable")
-    assert r.status_code == 200, r.text
+    assert r.status_code == 204, r.text
     assert await _active(db_session, tid) is True  # refused via user.is_active instead

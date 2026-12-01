@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 from typing import Literal, Optional
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import status, APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -422,7 +422,7 @@ async def _target_user(db: AsyncSession, user_id: str, actor: User) -> User:
     return user
 
 
-@router.post("/users/{user_id}/revoke-sessions")
+@router.post("/users/{user_id}/revoke-sessions", status_code=status.HTTP_204_NO_CONTENT)
 async def revoke_sessions(
     user_id: str, request: Request,
     current_user: User = Depends(_manager), db: AsyncSession = Depends(get_db),
@@ -434,10 +434,10 @@ async def revoke_sessions(
     await end_all_sessions(db, user.id, api_tokens=False)
     await record_security_event("sessions_revoked", request=request, user=user, actor=current_user,
                                 details={"via": "security_center"})
-    return {"ok": True}
+    return None
 
 
-@router.post("/users/{user_id}/disable")
+@router.post("/users/{user_id}/disable", status_code=status.HTTP_204_NO_CONTENT)
 async def disable_user(
     user_id: str, request: Request,
     current_user: User = Depends(_manager), db: AsyncSession = Depends(get_db),
@@ -453,10 +453,10 @@ async def disable_user(
     await record_security_event("user_updated", request=request, user=user, actor=current_user,
                                 details={"changes": {"is_active": {"old": True, "new": False}},
                                          "sessions_revoked": True, "via": "security_center"})
-    return {"ok": True}
+    return None
 
 
-@router.post("/api-tokens/{token_id}/revoke")
+@router.post("/api-tokens/{token_id}/revoke", status_code=status.HTTP_204_NO_CONTENT)
 async def revoke_api_token(
     token_id: str, request: Request,
     current_user: User = Depends(_manager), db: AsyncSession = Depends(get_db),
@@ -472,7 +472,7 @@ async def revoke_api_token(
     await record_security_event("api_token_revoked", request=request, user_id=token.user_id,
                                 actor=current_user,
                                 details={"token_prefix": token.token_prefix, "via": "security_center"})
-    return {"ok": True}
+    return None
 
 
 # ── Admin audit (sensitive activity-log actions) ────────────────────────────

@@ -82,11 +82,11 @@ export default function ResetPasswordPage() {
         setErrorMsg('');
 
         try {
-            const { data } = await api.post('/auth/reset-password', {
+            await api.post('/auth/reset-password', {
                 token,
                 new_password: password
             });
-            setSuccessMsg(data.message);
+            setSuccessMsg('Password has been reset successfully. You can now log in with your new password.');
             setTimeout(() => {
                 router.push('/login');
             }, 3000);

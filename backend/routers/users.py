@@ -215,7 +215,7 @@ async def update_current_user(
         result = await db.execute(select(User).where(User.email == user_data.email))
         if result.scalar_one_or_none():
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
+                status_code=status.HTTP_409_CONFLICT,
                 detail="Email already registered"
             )
 
@@ -271,7 +271,7 @@ async def update_current_user(
 
     return current_user
 
-@router.put("/me/password", status_code=status.HTTP_200_OK)
+@router.put("/me/password", status_code=status.HTTP_204_NO_CONTENT)
 async def change_password(
     password_data: UserPasswordUpdate,
     db: AsyncSession = Depends(get_db),
@@ -315,7 +315,7 @@ async def change_password(
     from auth.sessions import end_all_sessions
     await end_all_sessions(db, current_user.id)
 
-    return {"detail": "Password updated successfully"}
+    return None
 
 @router.post("/me/photo", response_model=UserResponse)
 async def upload_profile_photo(

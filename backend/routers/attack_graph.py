@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import status, APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete as sa_delete
 import json
@@ -499,7 +499,7 @@ async def list_attack_graph_layouts(
     ]
 
 
-@router.post("/{engagement_id}/attack-graph/layouts")
+@router.post("/{engagement_id}/attack-graph/layouts", status_code=status.HTTP_201_CREATED)
 async def create_attack_graph_layout(
     engagement_id: str,
     body: dict,
@@ -671,7 +671,7 @@ async def activate_attack_graph_layout(
     return {"status": "ok", "layout_name": layout.name}
 
 
-@router.delete("/{engagement_id}/attack-graph/layouts/{layout_id}")
+@router.delete("/{engagement_id}/attack-graph/layouts/{layout_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_attack_graph_layout_named(
     engagement_id: str,
     layout_id: str,
@@ -710,7 +710,7 @@ async def delete_attack_graph_layout_named(
     except Exception:
         logger.debug("Live-update broadcast failed", exc_info=True)
 
-    return {"status": "ok"}
+    return None
 
 
 # ═══════════════════════════════════════════════════════════
@@ -784,7 +784,7 @@ async def save_attack_graph_layout(
     return {"status": "ok"}
 
 
-@router.delete("/{engagement_id}/attack-graph/layout")
+@router.delete("/{engagement_id}/attack-graph/layout", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_attack_graph_layout(
     engagement_id: str,
     db: AsyncSession = Depends(get_db),
@@ -811,14 +811,14 @@ async def delete_attack_graph_layout(
     except Exception:
         logger.debug("Live-update broadcast failed", exc_info=True)
 
-    return {"status": "ok"}
+    return None
 
 
 # ═══════════════════════════════════════════════════════════
 # Attacker Node CRUD
 # ═══════════════════════════════════════════════════════════
 
-@router.post("/{engagement_id}/attack-graph/attacker")
+@router.post("/{engagement_id}/attack-graph/attacker", status_code=status.HTTP_201_CREATED)
 async def create_attacker_node(
     engagement_id: str,
     body: dict,
@@ -887,7 +887,7 @@ async def update_attacker_node(
     return {"status": "ok"}
 
 
-@router.delete("/{engagement_id}/attack-graph/attacker/{attacker_id}")
+@router.delete("/{engagement_id}/attack-graph/attacker/{attacker_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_attacker_node(
     engagement_id: str,
     attacker_id: str,
@@ -914,7 +914,7 @@ async def delete_attacker_node(
     except Exception:
         logger.debug("Live-update broadcast failed", exc_info=True)
 
-    return {"status": "ok"}
+    return None
 
 
 async def _require_attacker_in_engagement(db: AsyncSession, attacker_id: str, engagement_id: str) -> None:
@@ -929,7 +929,7 @@ async def _require_attacker_in_engagement(db: AsyncSession, attacker_id: str, en
         raise HTTPException(status_code=404, detail="Attacker node not found")
 
 
-@router.post("/{engagement_id}/attack-graph/attacker/{attacker_id}/edge")
+@router.post("/{engagement_id}/attack-graph/attacker/{attacker_id}/edge", status_code=status.HTTP_201_CREATED)
 async def create_attacker_edge(
     engagement_id: str,
     attacker_id: str,
@@ -1045,7 +1045,7 @@ async def create_attacker_edge(
     return {"id": edge.id}
 
 
-@router.delete("/{engagement_id}/attack-graph/attacker/{attacker_id}/edge/{edge_id}")
+@router.delete("/{engagement_id}/attack-graph/attacker/{attacker_id}/edge/{edge_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_attacker_edge(
     engagement_id: str,
     attacker_id: str,
@@ -1073,4 +1073,4 @@ async def delete_attacker_edge(
     except Exception:
         logger.debug("Live-update broadcast failed", exc_info=True)
 
-    return {"status": "ok"}
+    return None

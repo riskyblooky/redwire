@@ -152,7 +152,7 @@ async def get_unread_count(
     return {"count": count}
 
 
-@router.patch("/{notification_id}/read")
+@router.patch("/{notification_id}/read", status_code=status.HTTP_204_NO_CONTENT)
 async def mark_read(
     notification_id: str,
     db: AsyncSession = Depends(get_db),
@@ -171,10 +171,10 @@ async def mark_read(
 
     notification.is_read = True
     await db.commit()
-    return {"ok": True}
+    return None
 
 
-@router.patch("/{notification_id}/unread")
+@router.patch("/{notification_id}/unread", status_code=status.HTTP_204_NO_CONTENT)
 async def mark_unread(
     notification_id: str,
     db: AsyncSession = Depends(get_db),
@@ -193,10 +193,10 @@ async def mark_unread(
 
     notification.is_read = False
     await db.commit()
-    return {"ok": True}
+    return None
 
 
-@router.post("/mark-all-read")
+@router.post("/mark-all-read", status_code=status.HTTP_204_NO_CONTENT)
 async def mark_all_read(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -208,10 +208,10 @@ async def mark_all_read(
         .values(is_read=True)
     )
     await db.commit()
-    return {"ok": True}
+    return None
 
 
-@router.post("/clear-all")
+@router.post("/clear-all", status_code=status.HTTP_204_NO_CONTENT)
 async def clear_all_notifications(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -221,10 +221,10 @@ async def clear_all_notifications(
         delete(Notification).where(Notification.user_id == current_user.id)
     )
     await db.commit()
-    return {"ok": True}
+    return None
 
 
-@router.delete("/{notification_id}")
+@router.delete("/{notification_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_notification(
     notification_id: str,
     db: AsyncSession = Depends(get_db),
@@ -243,7 +243,7 @@ async def delete_notification(
 
     await db.delete(notification)
     await db.commit()
-    return {"ok": True}
+    return None
 
 
 # ── Preferences ──────────────────────────────────────────────────────────────
@@ -276,7 +276,7 @@ async def get_preferences(
     return response
 
 
-@router.put("/preferences")
+@router.put("/preferences", status_code=status.HTTP_204_NO_CONTENT)
 async def update_preferences(
     preferences: List[NotificationPreferenceUpdate],
     db: AsyncSession = Depends(get_db),
@@ -308,4 +308,4 @@ async def update_preferences(
             db.add(new_pref)
 
     await db.commit()
-    return {"ok": True}
+    return None

@@ -207,7 +207,7 @@ async def create_vault_item(
     # uniform response shape across endpoints makes the surface clearer.
     return _build_metadata_response(db_item)
 
-@router.post("/upload", response_model=VaultItemResponse)
+@router.post("/upload", status_code=status.HTTP_201_CREATED, response_model=VaultItemResponse)
 @hide_unviewable_links(VaultItemResponse)
 async def upload_vault_file(
     engagement_id: str = Form(...),
@@ -562,7 +562,7 @@ async def download_vault_file(
     )
 
 
-@router.post("/{item_id}/findings/{finding_id}", status_code=status.HTTP_201_CREATED)
+@router.post("/{item_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_vault_to_finding(
     item_id: str,
     finding_id: str,
@@ -588,23 +588,23 @@ async def link_vault_to_finding(
     if finding.engagement_id != item.engagement_id:
         raise HTTPException(status_code=400, detail="Finding belongs to a different engagement")
 
-    if finding not in item.findings:
-        item.findings.append(finding)
-        await db.commit()
+    if finding in item.findings:
+        raise HTTPException(status_code=409, detail="Already linked")
 
-        # Log activity
-        await create_activity_log(
-            db,
-            engagement_id=item.engagement_id,
-            user_id=current_user.id,
-            action="linked_vault_item",
-            resource_type="vault",
-            resource_id=item.id,
-            resource_name=item.name,
-            details=f"Linked vault item '{item.name}' to finding '{finding.title}'"
-        )
+    item.findings.append(finding)
+    await db.commit()
 
-    return {"status": "linked"}
+    # Log activity
+    await create_activity_log(
+        db,
+        engagement_id=item.engagement_id,
+        user_id=current_user.id,
+        action="linked_vault_item",
+        resource_type="vault",
+        resource_id=item.id,
+        resource_name=item.name,
+        details=f"Linked vault item '{item.name}' to finding '{finding.title}'"
+    )
 
 
 @router.delete("/{item_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -648,7 +648,7 @@ async def unlink_vault_from_finding(
     return None
 
 
-@router.post("/{item_id}/testcases/{testcase_id}", status_code=status.HTTP_201_CREATED)
+@router.post("/{item_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_vault_to_testcase(
     item_id: str,
     testcase_id: str,
@@ -674,23 +674,23 @@ async def link_vault_to_testcase(
     if testcase.engagement_id != item.engagement_id:
         raise HTTPException(status_code=400, detail="Test case belongs to a different engagement")
 
-    if testcase not in item.testcases:
-        item.testcases.append(testcase)
-        await db.commit()
+    if testcase in item.testcases:
+        raise HTTPException(status_code=409, detail="Already linked")
 
-        # Log activity
-        await create_activity_log(
-            db,
-            engagement_id=item.engagement_id,
-            user_id=current_user.id,
-            action="linked_vault_item",
-            resource_type="vault",
-            resource_id=item.id,
-            resource_name=item.name,
-            details=f"Linked vault item '{item.name}' to test case '{testcase.title}'"
-        )
+    item.testcases.append(testcase)
+    await db.commit()
 
-    return {"status": "linked"}
+    # Log activity
+    await create_activity_log(
+        db,
+        engagement_id=item.engagement_id,
+        user_id=current_user.id,
+        action="linked_vault_item",
+        resource_type="vault",
+        resource_id=item.id,
+        resource_name=item.name,
+        details=f"Linked vault item '{item.name}' to test case '{testcase.title}'"
+    )
 
 
 @router.delete("/{item_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -734,7 +734,7 @@ async def unlink_vault_from_testcase(
     return None
 
 
-@router.post("/{item_id}/assets/{asset_id}", status_code=status.HTTP_201_CREATED)
+@router.post("/{item_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_vault_to_asset(
     item_id: str,
     asset_id: str,
@@ -761,22 +761,22 @@ async def link_vault_to_asset(
     if asset.engagement_id != item.engagement_id:
         raise HTTPException(status_code=400, detail="Asset belongs to a different engagement")
 
-    if asset not in item.assets:
-        item.assets.append(asset)
-        await db.commit()
+    if asset in item.assets:
+        raise HTTPException(status_code=409, detail="Already linked")
 
-        await create_activity_log(
-            db,
-            engagement_id=item.engagement_id,
-            user_id=current_user.id,
-            action="linked_vault_item",
-            resource_type="vault",
-            resource_id=item.id,
-            resource_name=item.name,
-            details=f"Linked vault item '{item.name}' to asset '{asset.name}'"
-        )
+    item.assets.append(asset)
+    await db.commit()
 
-    return {"status": "linked"}
+    await create_activity_log(
+        db,
+        engagement_id=item.engagement_id,
+        user_id=current_user.id,
+        action="linked_vault_item",
+        resource_type="vault",
+        resource_id=item.id,
+        resource_name=item.name,
+        details=f"Linked vault item '{item.name}' to asset '{asset.name}'"
+    )
 
 
 @router.delete("/{item_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)

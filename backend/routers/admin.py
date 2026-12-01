@@ -136,7 +136,7 @@ async def create_local_user(
     )
     if existing.scalar_one_or_none():
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=status.HTTP_409_CONFLICT,
             detail="Username or email already in use",
         )
 
@@ -397,7 +397,7 @@ def _generate_registration_code() -> str:
     return "-".join(chunks)
 
 
-@router.post("/registration-codes", response_model=RegistrationCodeResponse, dependencies=[Depends(require_global_perm(Permission.MANAGE_REGISTRATION_CODES))])
+@router.post("/registration-codes", status_code=status.HTTP_201_CREATED, response_model=RegistrationCodeResponse, dependencies=[Depends(require_global_perm(Permission.MANAGE_REGISTRATION_CODES))])
 async def create_registration_code(
     code_data: RegistrationCodeCreate,
     current_user: User = Depends(get_current_user),

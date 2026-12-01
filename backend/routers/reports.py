@@ -717,7 +717,7 @@ async def _do_generate_report(
     )
 
 
-@router.post("/save-to-engagement")
+@router.post("/save-to-engagement", status_code=status.HTTP_201_CREATED)
 async def save_report_to_engagement(
     file: UploadFile = File(...),
     engagement_id: str = Form(...),

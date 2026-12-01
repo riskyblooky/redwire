@@ -293,7 +293,7 @@ async def delete_cleanup_artifact(
 
 # ============ Link / Unlink ============
 
-@router.post("/{artifact_id}/findings/{finding_id}", status_code=status.HTTP_201_CREATED)
+@router.post("/{artifact_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_cleanup_to_finding(
     artifact_id: str,
     finding_id: str,
@@ -316,22 +316,22 @@ async def link_cleanup_to_finding(
     if finding.engagement_id != artifact.engagement_id:
         raise HTTPException(status_code=400, detail="Finding belongs to a different engagement")
 
-    if finding not in artifact.findings:
-        artifact.findings.append(finding)
-        await db.commit()
+    if finding in artifact.findings:
+        raise HTTPException(status_code=409, detail="Already linked")
 
-        await create_activity_log(
-            db,
-            engagement_id=artifact.engagement_id,
-            user_id=current_user.id,
-            action="linked_cleanup_artifact",
-            resource_type="cleanup_artifact",
-            resource_id=artifact.id,
-            resource_name=artifact.title,
-            details=f"Linked cleanup artifact '{artifact.title}' to finding '{finding.title}'",
-        )
+    artifact.findings.append(finding)
+    await db.commit()
 
-    return {"status": "linked"}
+    await create_activity_log(
+        db,
+        engagement_id=artifact.engagement_id,
+        user_id=current_user.id,
+        action="linked_cleanup_artifact",
+        resource_type="cleanup_artifact",
+        resource_id=artifact.id,
+        resource_name=artifact.title,
+        details=f"Linked cleanup artifact '{artifact.title}' to finding '{finding.title}'",
+    )
 
 
 @router.delete("/{artifact_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -373,7 +373,7 @@ async def unlink_cleanup_from_finding(
     return None
 
 
-@router.post("/{artifact_id}/testcases/{testcase_id}", status_code=status.HTTP_201_CREATED)
+@router.post("/{artifact_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_cleanup_to_testcase(
     artifact_id: str,
     testcase_id: str,
@@ -396,22 +396,22 @@ async def link_cleanup_to_testcase(
     if testcase.engagement_id != artifact.engagement_id:
         raise HTTPException(status_code=400, detail="Test case belongs to a different engagement")
 
-    if testcase not in artifact.testcases:
-        artifact.testcases.append(testcase)
-        await db.commit()
+    if testcase in artifact.testcases:
+        raise HTTPException(status_code=409, detail="Already linked")
 
-        await create_activity_log(
-            db,
-            engagement_id=artifact.engagement_id,
-            user_id=current_user.id,
-            action="linked_cleanup_artifact",
-            resource_type="cleanup_artifact",
-            resource_id=artifact.id,
-            resource_name=artifact.title,
-            details=f"Linked cleanup artifact '{artifact.title}' to test case '{testcase.title}'",
-        )
+    artifact.testcases.append(testcase)
+    await db.commit()
 
-    return {"status": "linked"}
+    await create_activity_log(
+        db,
+        engagement_id=artifact.engagement_id,
+        user_id=current_user.id,
+        action="linked_cleanup_artifact",
+        resource_type="cleanup_artifact",
+        resource_id=artifact.id,
+        resource_name=artifact.title,
+        details=f"Linked cleanup artifact '{artifact.title}' to test case '{testcase.title}'",
+    )
 
 
 @router.delete("/{artifact_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -453,7 +453,7 @@ async def unlink_cleanup_from_testcase(
     return None
 
 
-@router.post("/{artifact_id}/assets/{asset_id}", status_code=status.HTTP_201_CREATED)
+@router.post("/{artifact_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_cleanup_to_asset(
     artifact_id: str,
     asset_id: str,
@@ -476,22 +476,22 @@ async def link_cleanup_to_asset(
     if asset.engagement_id != artifact.engagement_id:
         raise HTTPException(status_code=400, detail="Asset belongs to a different engagement")
 
-    if asset not in artifact.assets:
-        artifact.assets.append(asset)
-        await db.commit()
+    if asset in artifact.assets:
+        raise HTTPException(status_code=409, detail="Already linked")
 
-        await create_activity_log(
-            db,
-            engagement_id=artifact.engagement_id,
-            user_id=current_user.id,
-            action="linked_cleanup_artifact",
-            resource_type="cleanup_artifact",
-            resource_id=artifact.id,
-            resource_name=artifact.title,
-            details=f"Linked cleanup artifact '{artifact.title}' to asset '{asset.name}'",
-        )
+    artifact.assets.append(asset)
+    await db.commit()
 
-    return {"status": "linked"}
+    await create_activity_log(
+        db,
+        engagement_id=artifact.engagement_id,
+        user_id=current_user.id,
+        action="linked_cleanup_artifact",
+        resource_type="cleanup_artifact",
+        resource_id=artifact.id,
+        resource_name=artifact.title,
+        details=f"Linked cleanup artifact '{artifact.title}' to asset '{asset.name}'",
+    )
 
 
 @router.delete("/{artifact_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)

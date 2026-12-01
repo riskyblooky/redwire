@@ -71,7 +71,7 @@ async def test_ro_token_reads_but_cannot_write(client, make_user, bearer):
 async def test_rw_token_writes_but_cannot_mint(client, make_user, bearer):
     user = await make_user()
     raw = (await _mint(client, bearer(user), permission="rw")).json()["raw_token"]
-    assert (await client.post("/notifications/mark-all-read", headers=_tok(raw))).status_code == 200
+    assert (await client.post("/notifications/mark-all-read", headers=_tok(raw))).status_code == 204
     r = await _mint(client, _tok(raw))
     assert r.status_code == 403 and "log in interactively" in r.text, "a token can't replace itself"
 

@@ -1122,7 +1122,7 @@ async def delete_finding(
 
     return None
 
-@router.post("/{finding_id}/evidence", response_model=EvidenceResponse)
+@router.post("/{finding_id}/evidence", status_code=status.HTTP_201_CREATED, response_model=EvidenceResponse)
 async def upload_evidence(
     finding_id: str,
     file: UploadFile = File(...),

@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from models.loaders import load, options
+import json
 from typing import List, Literal, Optional
 from datetime import date, datetime
 from utils import listing
@@ -10,7 +11,7 @@ import logging
 from database import get_db
 from models.user import User
 from models.testcase import TestCase
-from schemas.testcase import TestCaseCreate, TestCaseUpdate, TestCaseResponse
+from schemas.testcase import TestCaseCreate, TestCaseUpdate, TestCaseResponse, TestCaseAssetPorts
 from utils.link_visibility import hide_unviewable_links
 from auth.dependencies import get_current_user
 from auth.rbac import has_engagement_perm, require_engagement_perm, require_owned_perm, scope_filter, writes_every_engagement
@@ -704,7 +705,7 @@ async def delete_testcase(
 
     return None
 
-@router.post("/{testcase_id}/findings/{finding_id}", status_code=status.HTTP_200_OK)
+@router.post("/{testcase_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_finding_to_testcase(
     testcase_id: str,
     finding_id: str,
@@ -735,7 +736,7 @@ async def link_finding_to_testcase(
         )
     )
     if existing.scalar_one_or_none():
-        return {"message": "Already linked"}
+        raise HTTPException(status_code=409, detail="Already linked")
 
     link = FindingTestCase(finding_id=finding_id, testcase_id=testcase_id)
     db.add(link)
@@ -752,10 +753,8 @@ async def link_finding_to_testcase(
         resource_name=testcase.title,
         details=f"Linked finding '{finding.title}' to test case '{testcase.title}'"
     )
-    
-    return {"message": "Finding linked to test case"}
 
-@router.delete("/{testcase_id}/findings/{finding_id}", status_code=status.HTTP_200_OK)
+@router.delete("/{testcase_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_finding_from_testcase(
     testcase_id: str,
     finding_id: str,
@@ -796,18 +795,18 @@ async def unlink_finding_from_testcase(
             resource_name=testcase.title,
             details=f"Unlinked finding '{finding.title}' from test case '{testcase.title}'"
         )
-    
-    return {"message": "Finding unlinked from test case"}
 
-@router.post("/{testcase_id}/assets/{asset_id}", status_code=status.HTTP_200_OK)
+@router.post("/{testcase_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_asset_to_testcase(
     testcase_id: str,
     asset_id: str,
-    port_ids: str = Query(None, description="JSON array of port IDs to associate"),
+    body: Optional[TestCaseAssetPorts] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Link an asset to a test case, optionally specifying ports"""
+    """Link an asset to a test case, optionally limited to some of its ports
+    (body ``{"port_ids": [...]}``). 409 if already linked; change the ports
+    of an existing link with PUT on the same path."""
     from models.asset import Asset
     from models.associations import TestCaseAsset
 
@@ -830,14 +829,11 @@ async def link_asset_to_testcase(
             TestCaseAsset.asset_id == asset_id
         )
     )
-    existing_link = existing.scalar_one_or_none()
-    if existing_link:
-        # Update port_ids on existing link
-        existing_link.port_ids = port_ids
-        await db.commit()
-        return {"message": "Asset link updated"}
+    if existing.scalar_one_or_none():
+        raise HTTPException(status_code=409, detail="Already linked")
 
-    link = TestCaseAsset(testcase_id=testcase_id, asset_id=asset_id, port_ids=port_ids)
+    link = TestCaseAsset(testcase_id=testcase_id, asset_id=asset_id,
+                         port_ids=_port_ids_json(body.port_ids if body else None))
     db.add(link)
     await db.commit()
 
@@ -853,9 +849,38 @@ async def link_asset_to_testcase(
         details=f"Linked asset '{asset.name}' to test case '{testcase.title}'"
     )
 
-    return {"message": "Asset linked to test case"}
 
-@router.delete("/{testcase_id}/assets/{asset_id}", status_code=status.HTTP_200_OK)
+def _port_ids_json(port_ids):
+    return json.dumps(list(dict.fromkeys(port_ids))) if port_ids else None
+
+
+@router.put("/{testcase_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def set_testcase_asset_ports(
+    testcase_id: str,
+    asset_id: str,
+    body: TestCaseAssetPorts,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Set which ports of a linked asset the test case covers
+    (``null`` / empty = the whole asset). 404 if the asset isn't linked."""
+    from models.associations import TestCaseAsset
+    testcase = await _require_testcase(testcase_id, db, current_user)
+    link = (await db.execute(
+        select(TestCaseAsset).where(TestCaseAsset.testcase_id == testcase_id, TestCaseAsset.asset_id == asset_id)
+    )).scalar_one_or_none()
+    if not link:
+        raise HTTPException(status_code=404, detail="Link not found")
+    link.port_ids = _port_ids_json(body.port_ids)
+    await db.commit()
+    await create_activity_log(
+        db, engagement_id=testcase.engagement_id, user_id=current_user.id,
+        action="updated_asset_ports", resource_type="testcase", resource_id=testcase.id,
+        resource_name=testcase.title, details=f"Updated the ports covered on asset {asset_id}",
+    )
+
+
+@router.delete("/{testcase_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_asset_from_testcase(
     testcase_id: str,
     asset_id: str,
@@ -897,9 +922,7 @@ async def unlink_asset_from_testcase(
             details=f"Unlinked asset '{asset.name}' from test case '{testcase.title}'"
         )
 
-    return {"message": "Asset unlinked from test case"}
-
-@router.post("/{testcase_id}/evidence", response_model=EvidenceResponse)
+@router.post("/{testcase_id}/evidence", status_code=status.HTTP_201_CREATED, response_model=EvidenceResponse)
 async def upload_testcase_evidence(
     testcase_id: str,
     file: UploadFile = File(...),

@@ -274,7 +274,7 @@ async def update_evidence(
     
     return evidence
 
-@router.delete("/{evidence_id}")
+@router.delete("/{evidence_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_evidence(
     evidence_id: str,
     db: AsyncSession = Depends(get_db),
@@ -324,7 +324,7 @@ async def delete_evidence(
     )
 
     
-    return {"message": "Evidence deleted successfully"}
+    return None
 
 async def _swap_evidence_object(db: AsyncSession, evidence: Evidence, body: bytes, content_type: str) -> None:
     """Point ``evidence`` at a new object holding ``body``. The new object

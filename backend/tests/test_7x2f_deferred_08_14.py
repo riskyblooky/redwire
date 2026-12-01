@@ -107,7 +107,7 @@ async def test_runbook_apply_keeps_testcases_when_logging_fails(client, db_sessi
 
     r = await client.post(f"/runbooks/{rb.json()['id']}/apply/{eng.id}")
 
-    assert r.status_code == 201, r.text
+    assert r.status_code == 204, r.text
     titles = (await db_session.execute(select(TestCase.title).where(TestCase.engagement_id == eng.id))).scalars().all()
     assert titles == ["Kerberoast"]
     assert calls, "the apply path never reached the activity log"

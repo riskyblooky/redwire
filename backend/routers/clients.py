@@ -466,7 +466,7 @@ async def delete_client(
     c_count = child_count.scalar() or 0
     if c_count > 0:
         raise HTTPException(
-            status_code=400,
+            status_code=409,
             detail=f"Cannot delete: {c_count} child client(s) exist. Delete or reassign them first."
         )
 

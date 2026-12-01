@@ -209,6 +209,7 @@ async def reorder_definitions(
 @router.delete(
     "/{entity}/{field_id}",
     dependencies=[Depends(require_global_perm(Permission.MANAGE_CUSTOM_FIELDS))],
+    status_code=status.HTTP_204_NO_CONTENT,
 )
 async def delete_definition(
     entity: str,
@@ -223,4 +224,4 @@ async def delete_definition(
     defn = await _get_or_404(entity, field_id, db)
     await db.delete(defn)
     await db.commit()
-    return {"status": "deleted"}
+    return None

@@ -34,7 +34,7 @@ async def test_password_change_deactivates_api_tokens(client, db_session, make_u
     await db_session.flush()
     authenticate_as(user)
     r = await client.put("/users/me/password", json={"old_password": "Old!Passw0rd1", "new_password": "New!Passw0rd2"})
-    assert r.status_code == 200
+    assert r.status_code == 204
     tokens = (await db_session.execute(select(ApiToken).where(ApiToken.user_id == user.id)
                                        .execution_options(populate_existing=True))).scalars().all()
     assert tokens and not any(t.is_active for t in tokens)

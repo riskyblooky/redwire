@@ -90,7 +90,7 @@ async def test_operators_cannot_manage_the_dataset(client, db_session, make_user
 
     authenticate_as(await make_user(role="admin"))
     assert (await client.delete(f"/wordlist/{uuid.uuid4()}")).status_code == 404
-    assert (await client.delete(f"/wordlist/{wordlist.id}")).status_code == 200
+    assert (await client.delete(f"/wordlist/{wordlist.id}")).status_code == 204
     db_session.expunge_all()
     left = (await db_session.execute(select(WordlistEntry).where(WordlistEntry.source == wordlist.id))).first()
     assert left is None, "the list's entries outlived it"

@@ -722,7 +722,7 @@ async def refresh_token_endpoint(
         "token_type": "bearer"
     }
 
-@router.post("/logout")
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(
     request: Request,
     response: Response,
@@ -775,7 +775,7 @@ async def logout(
             )
     _clear_refresh_cookie(response)
 
-    return {"message": "Successfully logged out"}
+    return None
 
 
 # ─── Force Password Change ────────────────────────────────────────────────────
@@ -1066,10 +1066,7 @@ async def totp_disable(
     from auth.sessions import end_all_sessions
     await end_all_sessions(db, current_user.id)
 
-    return {
-        "message": "Two-factor authentication disabled successfully",
-        "access_token": _reissue_session(response, request, current_user),
-    }
+    return {"access_token": _reissue_session(response, request, current_user)}
 
 
 @router.post(
@@ -1563,7 +1560,7 @@ async def _dispatch_password_changed_email(to_email: str, username: str) -> None
 
 
 @router.post(
-    "/forgot-password",
+    "/forgot-password", status_code=status.HTTP_204_NO_CONTENT,
     summary="Request password reset email",
     description="Public endpoint — sends a password reset email if the email exists. "
                 "Always returns 200 to prevent user enumeration.",
@@ -1603,11 +1600,11 @@ async def forgot_password(
             _dispatch_reset_email, user.email, reset_url, user.username,
         )
 
-    return {"message": "If an account with that email exists, a password reset link has been sent."}
+    return None
 
 
 @router.post(
-    "/reset-password",
+    "/reset-password", status_code=status.HTTP_204_NO_CONTENT,
     summary="Reset password with token",
     description="Public endpoint — resets the user's password using a valid reset token.",
 )
@@ -1689,4 +1686,4 @@ async def reset_password(
     if user.email:
         background_tasks.add_task(_dispatch_password_changed_email, user.email, user.username)
 
-    return {"message": "Password has been reset successfully. You can now log in with your new password."}
+    return None

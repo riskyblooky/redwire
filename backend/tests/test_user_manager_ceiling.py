@@ -122,4 +122,4 @@ async def test_security_center_applies_the_same_ceiling(client, db_session, make
     for target in (team_lead, richer):
         assert (await client.post(f"/admin/security/users/{target.id}/disable")).status_code == 403
         assert (await client.post(f"/admin/security/users/{target.id}/revoke-sessions")).status_code == 403
-    assert (await client.post(f"/admin/security/users/{peer.id}/disable")).status_code == 200
+    assert (await client.post(f"/admin/security/users/{peer.id}/disable")).status_code == 204

@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select, func, or_
 from sqlalchemy.orm import selectinload
-from typing import List, Optional
+from typing import Literal, List, Optional
 from datetime import datetime
 import uuid
 import os
@@ -310,14 +310,16 @@ async def delete_infra_item(
 
 # ── Linking ──────────────────────────────────────────────────────
 
-@router.post("/items/{item_id}/link", status_code=status.HTTP_201_CREATED)
+@router.post("/items/{item_id}/links/{entity_type}/{entity_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_infra_item(
     item_id: str,
-    data: InfraLinkRequest,
+    entity_type: Literal["finding", "testcase", "note"],
+    entity_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Link an infra item to a finding, testcase, or note."""
+    data = InfraLinkRequest(entity_type=entity_type, entity_id=entity_id)
     from auth.rbac import check_engagement_permission
     from models.finding import Finding as _F
     from models.testcase import TestCase as _TC
@@ -376,19 +378,19 @@ async def link_infra_item(
         await db.rollback()
         if "duplicate key" not in str(e.orig):
             raise
-        raise HTTPException(status_code=409, detail="Link already exists")
-
-    return {"status": "linked"}
+        raise HTTPException(status_code=409, detail="Already linked")
 
 
-@router.delete("/items/{item_id}/link")
+@router.delete("/items/{item_id}/links/{entity_type}/{entity_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_infra_item(
     item_id: str,
-    data: InfraLinkRequest,
+    entity_type: Literal["finding", "testcase", "note"],
+    entity_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Unlink an infra item from a finding, testcase, or note."""
+    data = InfraLinkRequest(entity_type=entity_type, entity_id=entity_id)
     await require_global_permission(Permission.INFRA_EDIT, current_user, db)
 
     if data.entity_type == "finding":
@@ -421,7 +423,6 @@ async def unlink_infra_item(
 
     await db.delete(link)
     await db.commit()
-    return {"status": "unlinked"}
 
 
 # ── By Entity ────────────────────────────────────────────────────

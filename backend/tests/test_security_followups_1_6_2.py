@@ -171,6 +171,6 @@ async def test_approved_runbook_applies_frozen_content(client, db_session, make_
 
     eng = await _engagement(db_session, admin)
     applied = await client.post(f"/runbooks/{rid}/apply/{eng.id}")
-    assert applied.status_code == 201, applied.text
+    assert applied.status_code == 204, applied.text
     tc = (await db_session.execute(select(TestCase).where(TestCase.engagement_id == eng.id))).scalar_one()
     assert tc.description == "original body"

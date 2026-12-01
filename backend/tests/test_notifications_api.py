@@ -54,20 +54,20 @@ async def test_another_users_notification_is_404_and_unchanged(client, db_sessio
         assert r.status_code == 404, (url, r.status_code)
     assert await _state(db_session, b1) is False, "bob's notification was touched"
 
-    assert (await client.patch(f"/notifications/{a1.id}/read")).status_code == 200
+    assert (await client.patch(f"/notifications/{a1.id}/read")).status_code == 204
     assert await _state(db_session, a1) is True
-    assert (await client.patch(f"/notifications/{a1.id}/unread")).status_code == 200
+    assert (await client.patch(f"/notifications/{a1.id}/unread")).status_code == 204
     assert await _state(db_session, a1) is False
-    assert (await client.delete(f"/notifications/{a2.id}")).status_code == 200
+    assert (await client.delete(f"/notifications/{a2.id}")).status_code == 204
     assert await _state(db_session, a2) is None
 
 
 async def test_bulk_actions_are_own_only(client, db_session, authenticate_as, pair):
     alice, bob, a1, a2, b1 = pair
     authenticate_as(alice)
-    assert (await client.post("/notifications/mark-all-read")).status_code == 200
+    assert (await client.post("/notifications/mark-all-read")).status_code == 204
     assert await _state(db_session, a1) is True and await _state(db_session, b1) is False
-    assert (await client.post("/notifications/clear-all")).status_code == 200
+    assert (await client.post("/notifications/clear-all")).status_code == 204
     assert await _state(db_session, a1) is None and await _state(db_session, a2) is None
     assert await _state(db_session, b1) is False, "clear-all removed another user's notification"
 
@@ -79,7 +79,7 @@ async def test_preferences_are_per_user_and_ignore_unknown_events(client, authen
         {"event_type": "finding_created", "site_muted": True, "email_muted": True},
         {"event_type": "no_such_event", "site_muted": True, "email_muted": True},
     ])
-    assert r.status_code == 200, r.text
+    assert r.status_code == 204, r.text
     prefs = {p["event_type"]: p for p in (await client.get("/notifications/preferences")).json()}
     assert prefs["finding_created"]["site_muted"] is True and "no_such_event" not in prefs
 

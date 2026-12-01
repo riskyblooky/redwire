@@ -14,7 +14,7 @@ import logging
 from typing import Optional, List
 from pydantic import BaseModel, Field
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import status, APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -234,7 +234,7 @@ async def reorder_stats_pages(
     return [_page_to_dict(p) for p in result.scalars().all()]
 
 
-@router.delete("/{page_id}")
+@router.delete("/{page_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_stats_page(
     page_id: str,
     current_user: User = Depends(get_current_user),
@@ -260,4 +260,4 @@ async def delete_stats_page(
         resource_name=name,
         details=f"Deleted stats page: {name}",
     )
-    return {"status": "deleted"}
+    return None

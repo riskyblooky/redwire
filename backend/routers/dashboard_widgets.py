@@ -698,7 +698,7 @@ async def update_widget(
     return _widget_to_dict(widget)
 
 
-@router.delete("/widgets/{widget_id}")
+@router.delete("/widgets/{widget_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_widget(
     widget_id: str,
     current_user: User = Depends(get_current_user),
@@ -716,7 +716,7 @@ async def delete_widget(
 
     await db.delete(widget)
     await db.commit()
-    return {"status": "deleted"}
+    return None
 
 
 # ── User layout endpoints ────────────────────────────────────────────

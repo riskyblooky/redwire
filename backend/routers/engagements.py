@@ -1214,7 +1214,7 @@ async def get_engagement_evidence(
         
     return results
 
-@router.post("/{engagement_id}/evidence", response_model=EvidenceResponse)
+@router.post("/{engagement_id}/evidence", status_code=status.HTTP_201_CREATED, response_model=EvidenceResponse)
 async def upload_engagement_evidence(
     engagement_id: str,
     file: UploadFile = File(...),
@@ -1302,7 +1302,7 @@ async def get_engagement_phases(
     return result.scalars().all()
 
 
-@router.post("/{engagement_id}/phases/generate", response_model=List[EngagementPhaseResponse])
+@router.post("/{engagement_id}/phases/generate", status_code=status.HTTP_201_CREATED, response_model=List[EngagementPhaseResponse])
 async def generate_engagement_phases(
     engagement_id: str,
     db: AsyncSession = Depends(get_db),

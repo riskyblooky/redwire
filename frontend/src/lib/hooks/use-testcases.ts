@@ -256,24 +256,6 @@ export function useDeleteTestCase() {
     });
 }
 
-// Link a finding to a test case
-export function useLinkFinding() {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: async ({ testcaseId, findingId }: { testcaseId: string; findingId: string }) => {
-            const { data } = await api.post(`/testcases/${testcaseId}/findings/${findingId}`);
-            return data;
-        },
-        onSuccess: (_, variables) => {
-            queryClient.invalidateQueries({ queryKey: ['testcases', variables.testcaseId] });
-            queryClient.invalidateQueries({ queryKey: ['findings', variables.findingId] });
-            queryClient.invalidateQueries({ queryKey: ['testcases'] });
-            queryClient.invalidateQueries({ queryKey: ['findings'] });
-        },
-    });
-}
-
 // Unlink a finding from a test case
 export function useUnlinkFinding() {
     const queryClient = useQueryClient();
@@ -288,27 +270,6 @@ export function useUnlinkFinding() {
             queryClient.invalidateQueries({ queryKey: ['findings', variables.findingId] });
             queryClient.invalidateQueries({ queryKey: ['testcases'] });
             queryClient.invalidateQueries({ queryKey: ['findings'] });
-        },
-    });
-}
-
-// Link an asset to a test case
-export function useLinkAsset() {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: async ({ testcaseId, assetId, portIds }: { testcaseId: string; assetId: string; portIds?: string[] }) => {
-            const params: any = {};
-            if (portIds && portIds.length > 0) {
-                params.port_ids = JSON.stringify(portIds);
-            }
-            const { data } = await api.post(`/testcases/${testcaseId}/assets/${assetId}`, null, { params });
-            return data;
-        },
-        onSuccess: (_, variables) => {
-            queryClient.invalidateQueries({ queryKey: ['testcases', variables.testcaseId] });
-            queryClient.invalidateQueries({ queryKey: ['assets'] });
-            queryClient.invalidateQueries({ queryKey: ['testcases'] });
         },
     });
 }

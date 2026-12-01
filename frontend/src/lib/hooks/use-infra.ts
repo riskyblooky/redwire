@@ -142,7 +142,7 @@ export function useLinkInfra() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async ({ itemId, entityType, entityId }: { itemId: string; entityType: string; entityId: string }) => {
-            await api.post(`/infra/items/${itemId}/link`, { entity_type: entityType, entity_id: entityId });
+            await api.post(`/infra/items/${itemId}/links/${entityType}/${entityId}`);
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['infra-items'] });
@@ -156,7 +156,7 @@ export function useUnlinkInfra() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async ({ itemId, entityType, entityId }: { itemId: string; entityType: string; entityId: string }) => {
-            await api.delete(`/infra/items/${itemId}/link`, { data: { entity_type: entityType, entity_id: entityId } });
+            await api.delete(`/infra/items/${itemId}/links/${entityType}/${entityId}`);
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['infra-items'] });

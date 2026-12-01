@@ -92,7 +92,7 @@ async def test_password_change(client, db_session, make_user, bearer):
                              json={"old_password": PW, "new_password": "short"})).status_code == 422
 
     r = await client.put("/users/me/password", headers=jwt, json={"old_password": PW, "new_password": "An0ther-good-one"})
-    assert r.status_code == 200, r.text
+    assert r.status_code == 204, r.text
     assert verify_password("An0ther-good-one", (await _reload(db_session, op)).hashed_password)
     assert not await _token_active(db_session, token)
 

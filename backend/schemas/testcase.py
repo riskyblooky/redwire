@@ -84,6 +84,11 @@ class LinkedPortResponse(BaseModel):
     class Config:
         from_attributes = True
 
+class TestCaseAssetPorts(BaseModel):
+    """Ports of a linked asset that a test case covers (None = the whole asset)."""
+    port_ids: Optional[list[str]] = Field(None, max_length=1000)
+
+
 class LinkedAssetResponse(BaseModel):
     id: str
     name: str

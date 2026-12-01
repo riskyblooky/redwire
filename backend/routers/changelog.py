@@ -8,7 +8,7 @@ frontend can show a one-time "What's New" modal accumulating everything since.
 import re
 from pathlib import Path
 
-from fastapi import APIRouter, Depends
+from fastapi import status, APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -88,7 +88,7 @@ async def get_unseen_changelog(
     return {"has_unseen": bool(entries), "current_version": VERSION, "entries": entries}
 
 
-@router.post("/seen")
+@router.post("/seen", status_code=status.HTTP_204_NO_CONTENT)
 async def mark_changelog_seen(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -97,4 +97,4 @@ async def mark_changelog_seen(
     user = (await db.execute(select(User).where(User.id == current_user.id))).scalar_one()
     user.last_seen_version = VERSION
     await db.commit()
-    return {"ok": True, "last_seen_version": VERSION}
+    return None

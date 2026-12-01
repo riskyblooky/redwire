@@ -7,7 +7,7 @@ from auth.rbac import has_engagement_perm
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, or_
 from sqlalchemy.orm import selectinload
-from typing import List, Optional
+from typing import Literal, List, Optional
 from datetime import datetime
 
 from database import get_db
@@ -236,14 +236,16 @@ def _require_linked_view(current_user: User, db: AsyncSession):
     return _require_view
 
 
-@router.post("/items/{item_id}/link", status_code=status.HTTP_201_CREATED)
+@router.post("/items/{item_id}/links/{entity_type}/{entity_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_intel_item(
     item_id: str,
-    data: IntelLinkRequest,
+    entity_type: Literal["finding", "testcase", "note"],
+    entity_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Link an intel item to a finding, testcase, or note."""
+    data = IntelLinkRequest(entity_type=entity_type, entity_id=entity_id)
     await require_global_permission(Permission.INTEL_EDIT, current_user, db)
     # Verify item exists
     result = await db.execute(select(IntelItem).where(IntelItem.id == item_id))
@@ -300,17 +302,18 @@ async def link_intel_item(
         raise HTTPException(status_code=400, detail="entity_type must be 'finding', 'testcase', or 'note'")
 
     await db.commit()
-    return {"status": "linked"}
 
 
-@router.delete("/items/{item_id}/link")
+@router.delete("/items/{item_id}/links/{entity_type}/{entity_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_intel_item(
     item_id: str,
-    data: IntelLinkRequest,
+    entity_type: Literal["finding", "testcase", "note"],
+    entity_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Unlink an intel item from a finding, testcase, or note."""
+    data = IntelLinkRequest(entity_type=entity_type, entity_id=entity_id)
     await require_global_permission(Permission.INTEL_EDIT, current_user, db)
     # Same engagement check as linking — otherwise anyone with intel_edit
     # could strip links off findings in engagements they can't see.
@@ -355,7 +358,6 @@ async def unlink_intel_item(
 
     await db.delete(link)
     await db.commit()
-    return {"status": "unlinked"}
 
 
 @router.get("/by-entity", response_model=List[IntelItemResponse])
