@@ -14,8 +14,10 @@ export interface VersionSummary {
     id: string;
     version: number;
     changed_fields: string[];
-    changed_by: string;
+    changed_by: string | null;
     changed_by_username: string | null;
+    changed_by_full_name: string | null;
+    changed_by_profile_photo: string | null;
     created_at: string;
 }
 

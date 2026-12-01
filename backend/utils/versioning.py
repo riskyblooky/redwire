@@ -189,3 +189,55 @@ async def sweep_engagement_versions(db: AsyncSession, engagement_id: str) -> Non
             VersionHistory.entity_type == entity_type,
             VersionHistory.entity_id.in_(select(model.id).where(model.engagement_id == engagement_id)),
         ))
+
+
+# ── reading history (one implementation for every versioned entity) ─────
+
+async def load_version(db: AsyncSession, entity_type: str, entity_id: str, version_id: str):
+    """The VersionHistory row, or a 404 (also when it belongs to another record)."""
+    from fastapi import HTTPException
+    from models.version_history import VersionHistory
+    v = (await db.execute(select(VersionHistory).where(
+        VersionHistory.id == version_id,
+        VersionHistory.entity_type == entity_type,
+        VersionHistory.entity_id == entity_id,
+    ))).scalar_one_or_none()
+    if v is None:
+        raise HTTPException(status_code=404, detail="Version not found")
+    return v
+
+
+def _version_dict(v, user, snapshot: bool) -> dict:
+    from schemas.user_ref import user_ref
+    out = {
+        "id": v.id,
+        "version": v.version,
+        "changed_fields": v.changed_fields or [],
+        **user_ref("changed_by", user, v.changed_by),
+        "created_at": v.created_at,
+    }
+    if snapshot:
+        out["snapshot"] = v.snapshot or {}
+    return out
+
+
+async def list_versions(db: AsyncSession, entity_type: str, entity_id: str) -> list[dict]:
+    """Every version of a record, newest first (``schemas.version.VersionSummary``).
+    The caller has already checked the record's view permission."""
+    from models.user import User
+    from models.version_history import VersionHistory
+    rows = (await db.execute(
+        select(VersionHistory, User)
+        .outerjoin(User, VersionHistory.changed_by == User.id)
+        .where(VersionHistory.entity_type == entity_type, VersionHistory.entity_id == entity_id)
+        .order_by(VersionHistory.version.desc())
+    )).all()
+    return [_version_dict(v, u, snapshot=False) for v, u in rows]
+
+
+async def get_version(db: AsyncSession, entity_type: str, entity_id: str, version_id: str) -> dict:
+    """One version with its snapshot (``schemas.version.VersionDetail``), or a 404."""
+    from models.user import User
+    v = await load_version(db, entity_type, entity_id, version_id)
+    user = await db.get(User, v.changed_by) if v.changed_by else None
+    return _version_dict(v, user, snapshot=True)

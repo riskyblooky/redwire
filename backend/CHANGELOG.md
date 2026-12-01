@@ -25,6 +25,7 @@ section becomes one release entry.
 - **API (breaking for API-token scripts):** every paged list answers `{"items": [...], "total": n}`.
   - Findings, test cases, vault items, notes, evidence, cleanup artifacts, threads, comments, clients, users, tags, templates, runbooks, notifications, API tokens, scan imports, spray campaigns, registration codes, deleted-engagement logs, engagements and calendar events used to answer a bare array with the total only in the `X-Total-Count` header; automations answered `{rules, total}` and intel items added `limit` / `offset`. `total` counts every match, ignoring paging, and is still mirrored in `X-Total-Count`.
   - One set of parameter names: `skip`, `limit`, `q`, `sort_by`, `sort_order`. The aliases `offset`, `search` and `sort_dir` are retired; on a list they answer `422` naming the replacement rather than being silently ignored. The Security Center traffic and audit-activity lists and the ATT&CK suggestion batches take `skip` (the batch response's `next_offset` is now `next_skip`). An unknown engagements `sort_by` answers `422` like the other lists.
+- **API:** version history (findings, test cases, assets) is typed and shared: entries add `changed_by_full_name` and `changed_by_profile_photo`, and a restore answers `{"restored_version": n}` (the `"status": "ok"` key is gone). The history panel shows the full name.
 
 ### Fixed
 - Users given `view_all_engagements` through a group now see every client, as they already saw every engagement.

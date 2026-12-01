@@ -33,12 +33,14 @@ from utils.collaboration import create_activity_log, build_change_summary, compu
 from utils.custom_fields import validate_custom_fields
 from utils.versioning import create_version_snapshot
 from models.discussion import ResourceType
-from models.version_history import VersionHistory
 
 
 logger = logging.getLogger(__name__)
 
 from utils.audit_links import log_link_change
+
+from schemas.version import VersionDetail, VersionRestored, VersionSummary
+from utils.versioning import get_version, list_versions, load_version
 
 router = APIRouter(prefix="/findings", tags=["findings"])
 
@@ -940,7 +942,7 @@ async def _set_asset_remediation(finding_id: str, asset_id: str, remediated: boo
 
 # ── Version History ────────────────────────────────────────────────────
 
-@router.get("/{finding_id}/versions")
+@router.get("/{finding_id}/versions", response_model=list[VersionSummary])
 async def get_finding_versions(
     finding_id: str,
     db: AsyncSession = Depends(get_db),
@@ -955,28 +957,10 @@ async def get_finding_versions(
 
     await require_engagement_perm(current_user, finding.engagement_id, Permission.FINDING_VIEW, db, action="view findings")
 
-    versions = await db.execute(
-        select(VersionHistory, User.username)
-        .outerjoin(User, VersionHistory.changed_by == User.id)
-        .where(VersionHistory.entity_type == "finding")
-        .where(VersionHistory.entity_id == finding_id)
-        .order_by(VersionHistory.version.desc())
-    )
-    rows = versions.all()
-    return [
-        {
-            "id": v.id,
-            "version": v.version,
-            "changed_fields": v.changed_fields,
-            "changed_by": v.changed_by,
-            "changed_by_username": username,
-            "created_at": v.created_at.isoformat(),
-        }
-        for v, username in rows
-    ]
+    return await list_versions(db, "finding", finding_id)
 
 
-@router.get("/{finding_id}/versions/{version_id}")
+@router.get("/{finding_id}/versions/{version_id}", response_model=VersionDetail)
 async def get_finding_version(
     finding_id: str,
     version_id: str,
@@ -992,30 +976,10 @@ async def get_finding_version(
 
     await require_engagement_perm(current_user, finding.engagement_id, Permission.FINDING_VIEW, db, action="view findings")
 
-    result = await db.execute(
-        select(VersionHistory, User.username)
-        .outerjoin(User, VersionHistory.changed_by == User.id)
-        .where(VersionHistory.id == version_id)
-        .where(VersionHistory.entity_type == "finding")
-        .where(VersionHistory.entity_id == finding_id)
-    )
-    row = result.one_or_none()
-    if not row:
-        raise HTTPException(status_code=404, detail="Version not found")
-
-    v, username = row
-    return {
-        "id": v.id,
-        "version": v.version,
-        "snapshot": v.snapshot,
-        "changed_fields": v.changed_fields,
-        "changed_by": v.changed_by,
-        "changed_by_username": username,
-        "created_at": v.created_at.isoformat(),
-    }
+    return await get_version(db, "finding", finding_id, version_id)
 
 
-@router.post("/{finding_id}/versions/{version_id}/restore")
+@router.post("/{finding_id}/versions/{version_id}/restore", response_model=VersionRestored)
 async def restore_finding_version(
     finding_id: str,
     version_id: str,
@@ -1033,15 +997,7 @@ async def restore_finding_version(
     # move its status, so it must not be a way around either.
     is_admin, is_owner = await _require_finding_edit(finding, current_user, db)
 
-    v = (await db.execute(
-        select(VersionHistory).where(
-            VersionHistory.id == version_id,
-            VersionHistory.entity_type == "finding",
-            VersionHistory.entity_id == finding_id,
-        )
-    )).scalar_one_or_none()
-    if not v:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Version not found")
+    v = await load_version(db, "finding", finding_id, version_id)
 
     from utils.versioning import FINDING_VERSIONED_FIELDS
     snap = v.snapshot or {}
@@ -1081,7 +1037,7 @@ async def restore_finding_version(
         action="restored_version", resource_type="finding", resource_id=finding.id,
         resource_name=finding.title, details=f"Restored finding to version {v.version}",
     )
-    return {"status": "ok", "restored_version": v.version}
+    return {"restored_version": v.version}
 
 
 @router.delete("/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)

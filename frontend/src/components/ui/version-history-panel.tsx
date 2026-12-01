@@ -274,7 +274,7 @@ export function VersionHistoryPanel({ entityType, entityId, currentData, liveEdi
                                         </div>
                                         <div className="flex items-center gap-1 mt-1">
                                             <User className="h-2.5 w-2.5 text-slate-600" />
-                                            <span className="text-[10px] text-slate-400">{v.changed_by_username || 'Unknown'}</span>
+                                            <span className="text-[10px] text-slate-400">{v.changed_by_full_name || v.changed_by_username || 'Unknown'}</span>
                                         </div>
                                         <div className="flex flex-wrap gap-1 mt-1.5">
                                             {v.changed_fields.map(f => (
@@ -310,7 +310,7 @@ export function VersionHistoryPanel({ entityType, entityId, currentData, liveEdi
                             <div className="flex items-center gap-3 text-xs text-slate-400 mt-1">
                                 <span className="flex items-center gap-1">
                                     <User className="h-3 w-3" />
-                                    {selectedVersion.changed_by_username || 'Unknown'}
+                                    {selectedVersion.changed_by_full_name || selectedVersion.changed_by_username || 'Unknown'}
                                 </span>
                                 <span className="flex items-center gap-1">
                                     <Clock className="h-3 w-3" />

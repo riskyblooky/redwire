@@ -24,7 +24,6 @@ from utils.collaboration import create_activity_log, build_change_summary, compu
 from utils.uploads import read_upload_capped
 from utils.custom_fields import validate_custom_fields
 from utils.versioning import create_version_snapshot, ASSET_VERSIONED_FIELDS
-from models.version_history import VersionHistory
 from utils.asset_types import canonical_name, configured_asset_types, resolve_asset_type
 from models.discussion import ResourceType
 
@@ -39,6 +38,9 @@ MAX_ASSET_IMPORT_ROWS = int(os.getenv("ASSET_IMPORT_MAX_ROWS", "50000"))
 
 
 from utils.audit_links import log_link_change
+
+from schemas.version import VersionDetail, VersionRestored, VersionSummary
+from utils.versioning import get_version, list_versions, load_version
 
 router = APIRouter(prefix="/assets", tags=["assets"])
 
@@ -1018,21 +1020,7 @@ async def _asset_for_view(asset_id: str, current_user: User, db: AsyncSession) -
     return asset
 
 
-def _version_row(v: VersionHistory, username: Optional[str], snapshot: bool = False) -> dict:
-    out = {
-        "id": v.id,
-        "version": v.version,
-        "changed_fields": v.changed_fields,
-        "changed_by": v.changed_by,
-        "changed_by_username": username,
-        "created_at": v.created_at.isoformat(),
-    }
-    if snapshot:
-        out["snapshot"] = v.snapshot
-    return out
-
-
-@router.get("/{asset_id}/versions")
+@router.get("/{asset_id}/versions", response_model=list[VersionSummary])
 async def get_asset_versions(
     asset_id: str,
     db: AsyncSession = Depends(get_db),
@@ -1040,17 +1028,11 @@ async def get_asset_versions(
 ):
     """List all versions for an asset (most recent first)."""
     await _asset_for_view(asset_id, current_user, db)
-    rows = (await db.execute(
-        select(VersionHistory, User.username)
-        .outerjoin(User, VersionHistory.changed_by == User.id)
-        .where(VersionHistory.entity_type == "asset")
-        .where(VersionHistory.entity_id == asset_id)
-        .order_by(VersionHistory.version.desc())
-    )).all()
-    return [_version_row(v, username) for v, username in rows]
+
+    return await list_versions(db, "asset", asset_id)
 
 
-@router.get("/{asset_id}/versions/{version_id}")
+@router.get("/{asset_id}/versions/{version_id}", response_model=VersionDetail)
 async def get_asset_version(
     asset_id: str,
     version_id: str,
@@ -1059,19 +1041,11 @@ async def get_asset_version(
 ):
     """Get the full snapshot of a specific asset version."""
     await _asset_for_view(asset_id, current_user, db)
-    row = (await db.execute(
-        select(VersionHistory, User.username)
-        .outerjoin(User, VersionHistory.changed_by == User.id)
-        .where(VersionHistory.id == version_id)
-        .where(VersionHistory.entity_type == "asset")
-        .where(VersionHistory.entity_id == asset_id)
-    )).one_or_none()
-    if not row:
-        raise HTTPException(status_code=404, detail="Version not found")
-    return _version_row(row[0], row[1], snapshot=True)
+
+    return await get_version(db, "asset", asset_id, version_id)
 
 
-@router.post("/{asset_id}/versions/{version_id}/restore")
+@router.post("/{asset_id}/versions/{version_id}/restore", response_model=VersionRestored)
 async def restore_asset_version(
     asset_id: str,
     version_id: str,
@@ -1088,15 +1062,7 @@ async def restore_asset_version(
     await require_owned_perm(current_user, asset.engagement_id, asset.created_by,
                              Permission.ASSET_EDIT, Permission.ASSET_EDIT_ANY, db, action="restore an asset version")
 
-    v = (await db.execute(
-        select(VersionHistory).where(
-            VersionHistory.id == version_id,
-            VersionHistory.entity_type == "asset",
-            VersionHistory.entity_id == asset_id,
-        )
-    )).scalar_one_or_none()
-    if not v:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Version not found")
+    v = await load_version(db, "asset", asset_id, version_id)
 
     snap = v.snapshot or {}
     update_data = {f: snap[f] for f in ASSET_VERSIONED_FIELDS if f in snap}
@@ -1117,7 +1083,7 @@ async def restore_asset_version(
         action="restored_version", resource_type="asset", resource_id=asset.id,
         resource_name=asset.name, details=f"Restored asset to version {v.version}",
     )
-    return {"status": "ok", "restored_version": v.version}
+    return {"restored_version": v.version}
 
 
 @router.post("/{asset_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
