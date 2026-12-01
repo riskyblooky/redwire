@@ -414,7 +414,7 @@ async def delete_thread(
         engagement_id=engagement_id,
         user_id=current_user.id,
         action="deleted_thread",
-        resource_type=ResourceType.COMMENT,
+        resource_type=ResourceType.THREAD,
         resource_id=thread_id,
         resource_name=thread_title,
         details=f"Deleted thread: {thread_title}"
@@ -597,6 +597,13 @@ async def update_comment(
         comment.content = new_content
 
     await db.commit()
+    if thread:
+        await create_activity_log(
+            db, engagement_id=thread.engagement_id, user_id=current_user.id,
+            action="updated_comment", resource_type=ResourceType.COMMENT,
+            resource_id=comment.id, resource_name=thread.title,
+            details=f"Edited a comment on thread: {thread.title}",
+        )
 
     result = await db.execute(
         select(Comment).options(selectinload(Comment.author), selectinload(Comment.resolver))
@@ -648,6 +655,12 @@ async def resolve_comment(
     
     await db.commit()
     await db.refresh(comment)
+    await create_activity_log(
+        db, engagement_id=parent_thread.engagement_id, user_id=current_user.id,
+        action="resolved_comment", resource_type=ResourceType.COMMENT,
+        resource_id=comment.id, resource_name=parent_thread.title,
+        details=f"Resolved a comment on thread: {parent_thread.title}",
+    )
     
     # Reload with resolver
     result = await db.execute(
@@ -696,6 +709,13 @@ async def delete_comment(
     thread_id_ref = comment.thread_id
     await db.delete(comment)
     await db.commit()
+    if thread:
+        await create_activity_log(
+            db, engagement_id=thread.engagement_id, user_id=current_user.id,
+            action="deleted_comment", resource_type=ResourceType.COMMENT,
+            resource_id=comment_id, resource_name=thread.title,
+            details=f"Deleted a comment on thread: {thread.title}",
+        )
 
     if thread:
         await _broadcast_discussion_update(thread.engagement_id, thread_id_ref, "deleted_comment")

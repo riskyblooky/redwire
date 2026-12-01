@@ -1327,6 +1327,11 @@ async def generate_engagement_phases(
 
     await auto_create_default_phases(db, engagement)
     await db.commit()
+    await create_activity_log(
+        db, engagement_id=engagement.id, user_id=current_user.id,
+        action="generated_phases", resource_type="engagement", resource_id=engagement.id,
+        resource_name=engagement.name, details="Generated the default phases",
+    )
 
     # Return the newly created phases
     result = await db.execute(
@@ -1369,6 +1374,11 @@ async def update_engagement_phases(
                 setattr(phase, field, wall_clock(dt))
 
     await db.commit()
+    await create_activity_log(
+        db, engagement_id=engagement_id, user_id=current_user.id,
+        action="updated_phases", resource_type="engagement", resource_id=engagement_id,
+        details=f"Updated the dates of {len(phases_data)} phase(s)",
+    )
 
     # Return updated phases
     result = await db.execute(

@@ -38,6 +38,8 @@ MAX_ASSET_IMPORT_BYTES = int(os.getenv("ASSET_IMPORT_MAX_BYTES", str(25 * 1024 *
 MAX_ASSET_IMPORT_ROWS = int(os.getenv("ASSET_IMPORT_MAX_ROWS", "50000"))
 
 
+from utils.audit_links import log_link_change
+
 router = APIRouter(prefix="/assets", tags=["assets"])
 
 
@@ -474,6 +476,11 @@ async def add_asset_port(
     db.add(db_port)
     await db.commit()
     await db.refresh(db_port)
+    await create_activity_log(
+        db, engagement_id=asset.engagement_id, user_id=current_user.id,
+        action="added_port", resource_type="asset", resource_id=asset.id,
+        resource_name=asset.name, details=f"Added port {db_port.port_number}/{db_port.protocol}",
+    )
 
     return db_port
 
@@ -528,6 +535,11 @@ async def update_asset_port(
 
     await db.commit()
     await db.refresh(db_port)
+    await create_activity_log(
+        db, engagement_id=asset.engagement_id, user_id=current_user.id,
+        action="updated_port", resource_type="asset", resource_id=asset.id,
+        resource_name=asset.name, details=f"Updated port {db_port.port_number}/{db_port.protocol}",
+    )
     return db_port
 
 
@@ -557,8 +569,14 @@ async def delete_asset_port(
     await require_owned_perm(current_user, asset.engagement_id, asset.created_by,
                              Permission.ASSET_EDIT, Permission.ASSET_EDIT_ANY, db, action="modify this asset")
 
+    port_label = f"{db_port.port_number}/{db_port.protocol}"
     await db.delete(db_port)
     await db.commit()
+    await create_activity_log(
+        db, engagement_id=asset.engagement_id, user_id=current_user.id,
+        action="deleted_port", resource_type="asset", resource_id=asset.id,
+        resource_name=asset.name, details=f"Deleted port {port_label}",
+    )
     return None
 
 
@@ -1118,19 +1136,21 @@ async def link_asset_to_finding(asset_id: str, finding_id: str, db: AsyncSession
         raise HTTPException(status_code=400, detail="Finding belongs to a different engagement")
     db.add(FindingAsset(finding_id=finding_id, asset_id=asset_id))
     await db.commit()
+    await log_link_change(db, current_user, asset, "asset", linked=True, other_type="finding", other_id=finding_id)
 
 
 @router.delete("/{asset_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_asset_from_finding(asset_id: str, finding_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between an asset and a finding."""
     from models.associations import FindingAsset
-    await _require_asset(asset_id, db, current_user)
+    asset = await _require_asset(asset_id, db, current_user)
     result = await db.execute(select(FindingAsset).where(FindingAsset.asset_id == asset_id, FindingAsset.finding_id == finding_id))
     link = result.scalar_one_or_none()
     if not link:
         raise HTTPException(status_code=404, detail="Link not found")
     await db.delete(link)
     await db.commit()
+    await log_link_change(db, current_user, asset, "asset", linked=False, other_type="finding", other_id=finding_id)
 
 
 # ── Asset ↔ TestCase ──
@@ -1151,19 +1171,21 @@ async def link_asset_to_testcase(asset_id: str, testcase_id: str, db: AsyncSessi
         raise HTTPException(status_code=400, detail="Test case belongs to a different engagement")
     db.add(TestCaseAsset(testcase_id=testcase_id, asset_id=asset_id))
     await db.commit()
+    await log_link_change(db, current_user, asset, "asset", linked=True, other_type="testcase", other_id=testcase_id)
 
 
 @router.delete("/{asset_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_asset_from_testcase(asset_id: str, testcase_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between an asset and a test case."""
     from models.associations import TestCaseAsset
-    await _require_asset(asset_id, db, current_user)
+    asset = await _require_asset(asset_id, db, current_user)
     result = await db.execute(select(TestCaseAsset).where(TestCaseAsset.asset_id == asset_id, TestCaseAsset.testcase_id == testcase_id))
     link = result.scalar_one_or_none()
     if not link:
         raise HTTPException(status_code=404, detail="Link not found")
     await db.delete(link)
     await db.commit()
+    await log_link_change(db, current_user, asset, "asset", linked=False, other_type="testcase", other_id=testcase_id)
 
 
 # ── Asset ↔ VaultItem ──
@@ -1184,19 +1206,21 @@ async def link_asset_to_vault_item(asset_id: str, vault_item_id: str, db: AsyncS
         raise HTTPException(status_code=400, detail="Vault item belongs to a different engagement")
     db.add(VaultItemAsset(vault_item_id=vault_item_id, asset_id=asset_id))
     await db.commit()
+    await log_link_change(db, current_user, asset, "asset", linked=True, other_type="vault_item", other_id=vault_item_id)
 
 
 @router.delete("/{asset_id}/vault-items/{vault_item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_asset_from_vault_item(asset_id: str, vault_item_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between an asset and a vault item."""
     from models.associations import VaultItemAsset
-    await _require_asset(asset_id, db, current_user)
+    asset = await _require_asset(asset_id, db, current_user)
     result = await db.execute(select(VaultItemAsset).where(VaultItemAsset.asset_id == asset_id, VaultItemAsset.vault_item_id == vault_item_id))
     link = result.scalar_one_or_none()
     if not link:
         raise HTTPException(status_code=404, detail="Link not found")
     await db.delete(link)
     await db.commit()
+    await log_link_change(db, current_user, asset, "asset", linked=False, other_type="vault_item", other_id=vault_item_id)
 
 
 @router.post("/{asset_id}/cleanup-artifacts/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -1215,16 +1239,18 @@ async def link_asset_to_cleanup_artifact(asset_id: str, cleanup_artifact_id: str
         raise HTTPException(status_code=400, detail="Cleanup artifact belongs to a different engagement")
     db.add(CleanupArtifactAsset(cleanup_artifact_id=cleanup_artifact_id, asset_id=asset_id))
     await db.commit()
+    await log_link_change(db, current_user, asset, "asset", linked=True, other_type="cleanup_artifact", other_id=cleanup_artifact_id)
 
 
 @router.delete("/{asset_id}/cleanup-artifacts/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_asset_from_cleanup_artifact(asset_id: str, cleanup_artifact_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between an asset and a cleanup artifact."""
     from models.associations import CleanupArtifactAsset
-    await _require_asset(asset_id, db, current_user)
+    asset = await _require_asset(asset_id, db, current_user)
     result = await db.execute(select(CleanupArtifactAsset).where(CleanupArtifactAsset.asset_id == asset_id, CleanupArtifactAsset.cleanup_artifact_id == cleanup_artifact_id))
     link = result.scalar_one_or_none()
     if not link:
         raise HTTPException(status_code=404, detail="Link not found")
     await db.delete(link)
     await db.commit()
+    await log_link_change(db, current_user, asset, "asset", linked=False, other_type="cleanup_artifact", other_id=cleanup_artifact_id)

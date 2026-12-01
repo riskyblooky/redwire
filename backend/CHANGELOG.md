@@ -21,6 +21,8 @@ section becomes one release entry.
 - The comment box on a thread, the reply box on an anchored comment and the "Add comment" button on selected text only appear with `discussion_create`; without it they ended in a refusal. The command palette offers Admin Settings only to users who can open it.
 - Lists that went stale until a reload now refresh: the calendar feed and team availability on live updates, the engagement Overview's recent activity, the Cleanup tab and an open cleanup item after a change, the port filters after editing a port, the average-skills chart after saving your skills, and the template picker after a template change.
 - Notification actions (mark read/unread, mark all read, clear, delete), notification preferences, unlinking a finding or asset from a test case, resolving a comment thread and the Security Center posture refresh now show an error when they fail; they used to fail silently.
+- The engagement activity log records links made or removed from a finding, asset, note or test case page (before, only the vault and cleanup pages logged them), comment edits, resolves and deletes, port changes on an asset, phase generation and date changes, and withdrawn peer reviews. A deleted thread is logged as a thread, not a comment.
+- Changes to clients, infrastructure, intel, automations, tags, dashboard widget definitions, the finding / test case template and runbook libraries, report themes and layout templates, and the skill catalogue now appear in the Security Center's admin audit.
 
 ## [1.9.7] — 2026-11-30
 

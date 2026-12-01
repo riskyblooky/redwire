@@ -37,6 +37,8 @@ from models.version_history import VersionHistory
 
 logger = logging.getLogger(__name__)
 
+from utils.audit_links import log_link_change
+
 router = APIRouter(prefix="/findings", tags=["findings"])
 
 def _finding_list_filters(current_user: User, engagement_id, severity, status, category, tag,
@@ -1248,19 +1250,21 @@ async def link_finding_to_testcase(finding_id: str, testcase_id: str, db: AsyncS
         raise HTTPException(status_code=400, detail="Test case belongs to a different engagement")
     db.add(FindingTestCase(finding_id=finding_id, testcase_id=testcase_id))
     await db.commit()
+    await log_link_change(db, current_user, finding, "finding", linked=True, other_type="testcase", other_id=testcase_id)
 
 
 @router.delete("/{finding_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_finding_from_testcase(finding_id: str, testcase_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between a finding and a test case."""
     from models.associations import FindingTestCase
-    await _require_finding(finding_id, db, current_user)
+    finding = await _require_finding(finding_id, db, current_user)
     result = await db.execute(select(FindingTestCase).where(FindingTestCase.finding_id == finding_id, FindingTestCase.testcase_id == testcase_id))
     link = result.scalar_one_or_none()
     if not link:
         raise HTTPException(status_code=404, detail="Link not found")
     await db.delete(link)
     await db.commit()
+    await log_link_change(db, current_user, finding, "finding", linked=False, other_type="testcase", other_id=testcase_id)
 
 
 # ── Finding ↔ VaultItem ──
@@ -1281,19 +1285,21 @@ async def link_finding_to_vault_item(finding_id: str, vault_item_id: str, db: As
         raise HTTPException(status_code=400, detail="Vault item belongs to a different engagement")
     db.add(VaultItemFinding(vault_item_id=vault_item_id, finding_id=finding_id))
     await db.commit()
+    await log_link_change(db, current_user, finding, "finding", linked=True, other_type="vault_item", other_id=vault_item_id)
 
 
 @router.delete("/{finding_id}/vault-items/{vault_item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_finding_from_vault_item(finding_id: str, vault_item_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between a finding and a vault item."""
     from models.associations import VaultItemFinding
-    await _require_finding(finding_id, db, current_user)
+    finding = await _require_finding(finding_id, db, current_user)
     result = await db.execute(select(VaultItemFinding).where(VaultItemFinding.finding_id == finding_id, VaultItemFinding.vault_item_id == vault_item_id))
     link = result.scalar_one_or_none()
     if not link:
         raise HTTPException(status_code=404, detail="Link not found")
     await db.delete(link)
     await db.commit()
+    await log_link_change(db, current_user, finding, "finding", linked=False, other_type="vault_item", other_id=vault_item_id)
 
 
 # ── Finding ↔ CleanupArtifact ──
@@ -1314,19 +1320,21 @@ async def link_finding_to_cleanup_artifact(finding_id: str, cleanup_artifact_id:
         raise HTTPException(status_code=400, detail="Cleanup artifact belongs to a different engagement")
     db.add(CleanupArtifactFinding(cleanup_artifact_id=cleanup_artifact_id, finding_id=finding_id))
     await db.commit()
+    await log_link_change(db, current_user, finding, "finding", linked=True, other_type="cleanup_artifact", other_id=cleanup_artifact_id)
 
 
 @router.delete("/{finding_id}/cleanup-artifacts/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_finding_from_cleanup_artifact(finding_id: str, cleanup_artifact_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between a finding and a cleanup artifact."""
     from models.associations import CleanupArtifactFinding
-    await _require_finding(finding_id, db, current_user)
+    finding = await _require_finding(finding_id, db, current_user)
     result = await db.execute(select(CleanupArtifactFinding).where(CleanupArtifactFinding.finding_id == finding_id, CleanupArtifactFinding.cleanup_artifact_id == cleanup_artifact_id))
     link = result.scalar_one_or_none()
     if not link:
         raise HTTPException(status_code=404, detail="Link not found")
     await db.delete(link)
     await db.commit()
+    await log_link_change(db, current_user, finding, "finding", linked=False, other_type="cleanup_artifact", other_id=cleanup_artifact_id)
 
 
 
@@ -1492,4 +1500,11 @@ async def withdraw_finding_review(
     if existing:
         await db.delete(existing)
         await db.commit()
+        finding = await db.get(Finding, finding_id)
+        if finding is not None:
+            await create_activity_log(
+                db, engagement_id=finding.engagement_id, user_id=current_user.id,
+                action="withdrew_review", resource_type="finding", resource_id=finding.id,
+                resource_name=finding.title, details=f"Withdrew peer review on '{finding.title}'",
+            )
     return None

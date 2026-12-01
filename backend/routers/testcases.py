@@ -25,6 +25,8 @@ from models.version_history import VersionHistory
 
 logger = logging.getLogger(__name__)
 
+from utils.audit_links import log_link_change
+
 router = APIRouter(prefix="/testcases", tags=["testcases"])
 
 def _testcase_list_filters(current_user: User, engagement_id, category, tag, executed, result,
@@ -975,19 +977,21 @@ async def link_testcase_to_vault_item(testcase_id: str, vault_item_id: str, db: 
         raise HTTPException(status_code=400, detail="Vault item belongs to a different engagement")
     db.add(VaultItemTestCase(vault_item_id=vault_item_id, testcase_id=testcase_id))
     await db.commit()
+    await log_link_change(db, current_user, tc, "testcase", linked=True, other_type="vault_item", other_id=vault_item_id)
 
 
 @router.delete("/{testcase_id}/vault-items/{vault_item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_testcase_from_vault_item(testcase_id: str, vault_item_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between a test case and a vault item."""
     from models.associations import VaultItemTestCase
-    await _require_testcase(testcase_id, db, current_user)
+    testcase = await _require_testcase(testcase_id, db, current_user)
     result = await db.execute(select(VaultItemTestCase).where(VaultItemTestCase.testcase_id == testcase_id, VaultItemTestCase.vault_item_id == vault_item_id))
     link = result.scalar_one_or_none()
     if not link:
         raise HTTPException(status_code=404, detail="Link not found")
     await db.delete(link)
     await db.commit()
+    await log_link_change(db, current_user, testcase, "testcase", linked=False, other_type="vault_item", other_id=vault_item_id)
 
 
 @router.post("/{testcase_id}/cleanup-artifacts/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -1006,16 +1010,18 @@ async def link_testcase_to_cleanup_artifact(testcase_id: str, cleanup_artifact_i
         raise HTTPException(status_code=400, detail="Cleanup artifact belongs to a different engagement")
     db.add(CleanupArtifactTestCase(cleanup_artifact_id=cleanup_artifact_id, testcase_id=testcase_id))
     await db.commit()
+    await log_link_change(db, current_user, tc, "testcase", linked=True, other_type="cleanup_artifact", other_id=cleanup_artifact_id)
 
 
 @router.delete("/{testcase_id}/cleanup-artifacts/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_testcase_from_cleanup_artifact(testcase_id: str, cleanup_artifact_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between a test case and a cleanup artifact."""
     from models.associations import CleanupArtifactTestCase
-    await _require_testcase(testcase_id, db, current_user)
+    testcase = await _require_testcase(testcase_id, db, current_user)
     result = await db.execute(select(CleanupArtifactTestCase).where(CleanupArtifactTestCase.testcase_id == testcase_id, CleanupArtifactTestCase.cleanup_artifact_id == cleanup_artifact_id))
     link = result.scalar_one_or_none()
     if not link:
         raise HTTPException(status_code=404, detail="Link not found")
     await db.delete(link)
     await db.commit()
+    await log_link_change(db, current_user, testcase, "testcase", linked=False, other_type="cleanup_artifact", other_id=cleanup_artifact_id)

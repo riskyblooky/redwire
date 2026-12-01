@@ -25,6 +25,8 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+from utils.audit_links import log_link_change
+
 router = APIRouter(tags=["notes"])
 
 
@@ -473,18 +475,20 @@ async def link_note_to_finding(note_id: str, finding_id: str, db: AsyncSession =
         raise HTTPException(status_code=400, detail="Finding belongs to a different engagement")
     db.add(NoteFinding(note_id=note_id, finding_id=finding_id))
     await db.commit()
+    await log_link_change(db, current_user, note, "note", linked=True, other_type="finding", other_id=finding_id)
 
 
 @router.delete("/notes/{note_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_note_from_finding(note_id: str, finding_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between a note and a finding."""
-    await _get_note_with_perm_check(note_id, db, current_user)
+    note = await _get_note_with_perm_check(note_id, db, current_user)
     result = await db.execute(select(NoteFinding).where(NoteFinding.note_id == note_id, NoteFinding.finding_id == finding_id))
     link = result.scalar_one_or_none()
     if not link:
         raise HTTPException(status_code=404, detail="Link not found")
     await db.delete(link)
     await db.commit()
+    await log_link_change(db, current_user, note, "note", linked=False, other_type="finding", other_id=finding_id)
 
 
 # ── Test Cases ──
@@ -503,18 +507,20 @@ async def link_note_to_testcase(note_id: str, testcase_id: str, db: AsyncSession
         raise HTTPException(status_code=400, detail="Test case belongs to a different engagement")
     db.add(NoteTestCase(note_id=note_id, testcase_id=testcase_id))
     await db.commit()
+    await log_link_change(db, current_user, note, "note", linked=True, other_type="testcase", other_id=testcase_id)
 
 
 @router.delete("/notes/{note_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_note_from_testcase(note_id: str, testcase_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between a note and a test case."""
-    await _get_note_with_perm_check(note_id, db, current_user)
+    note = await _get_note_with_perm_check(note_id, db, current_user)
     result = await db.execute(select(NoteTestCase).where(NoteTestCase.note_id == note_id, NoteTestCase.testcase_id == testcase_id))
     link = result.scalar_one_or_none()
     if not link:
         raise HTTPException(status_code=404, detail="Link not found")
     await db.delete(link)
     await db.commit()
+    await log_link_change(db, current_user, note, "note", linked=False, other_type="testcase", other_id=testcase_id)
 
 
 # ── Assets ──
@@ -533,18 +539,20 @@ async def link_note_to_asset(note_id: str, asset_id: str, db: AsyncSession = Dep
         raise HTTPException(status_code=400, detail="Asset belongs to a different engagement")
     db.add(NoteAsset(note_id=note_id, asset_id=asset_id))
     await db.commit()
+    await log_link_change(db, current_user, note, "note", linked=True, other_type="asset", other_id=asset_id)
 
 
 @router.delete("/notes/{note_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_note_from_asset(note_id: str, asset_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between a note and an asset."""
-    await _get_note_with_perm_check(note_id, db, current_user)
+    note = await _get_note_with_perm_check(note_id, db, current_user)
     result = await db.execute(select(NoteAsset).where(NoteAsset.note_id == note_id, NoteAsset.asset_id == asset_id))
     link = result.scalar_one_or_none()
     if not link:
         raise HTTPException(status_code=404, detail="Link not found")
     await db.delete(link)
     await db.commit()
+    await log_link_change(db, current_user, note, "note", linked=False, other_type="asset", other_id=asset_id)
 
 
 # ── Vault Items ──
@@ -563,18 +571,20 @@ async def link_note_to_vault_item(note_id: str, vault_item_id: str, db: AsyncSes
         raise HTTPException(status_code=400, detail="Vault item belongs to a different engagement")
     db.add(NoteVaultItem(note_id=note_id, vault_item_id=vault_item_id))
     await db.commit()
+    await log_link_change(db, current_user, note, "note", linked=True, other_type="vault_item", other_id=vault_item_id)
 
 
 @router.delete("/notes/{note_id}/vault-items/{vault_item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_note_from_vault_item(note_id: str, vault_item_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between a note and a vault item."""
-    await _get_note_with_perm_check(note_id, db, current_user)
+    note = await _get_note_with_perm_check(note_id, db, current_user)
     result = await db.execute(select(NoteVaultItem).where(NoteVaultItem.note_id == note_id, NoteVaultItem.vault_item_id == vault_item_id))
     link = result.scalar_one_or_none()
     if not link:
         raise HTTPException(status_code=404, detail="Link not found")
     await db.delete(link)
     await db.commit()
+    await log_link_change(db, current_user, note, "note", linked=False, other_type="vault_item", other_id=vault_item_id)
 
 
 # ── Cleanup Artifacts ──
@@ -593,15 +603,17 @@ async def link_note_to_cleanup_artifact(note_id: str, cleanup_artifact_id: str, 
         raise HTTPException(status_code=400, detail="Cleanup artifact belongs to a different engagement")
     db.add(NoteCleanupArtifact(note_id=note_id, cleanup_artifact_id=cleanup_artifact_id))
     await db.commit()
+    await log_link_change(db, current_user, note, "note", linked=True, other_type="cleanup_artifact", other_id=cleanup_artifact_id)
 
 
 @router.delete("/notes/{note_id}/cleanup-artifacts/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_note_from_cleanup_artifact(note_id: str, cleanup_artifact_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between a note and a cleanup artifact."""
-    await _get_note_with_perm_check(note_id, db, current_user)
+    note = await _get_note_with_perm_check(note_id, db, current_user)
     result = await db.execute(select(NoteCleanupArtifact).where(NoteCleanupArtifact.note_id == note_id, NoteCleanupArtifact.cleanup_artifact_id == cleanup_artifact_id))
     link = result.scalar_one_or_none()
     if not link:
         raise HTTPException(status_code=404, detail="Link not found")
     await db.delete(link)
     await db.commit()
+    await log_link_change(db, current_user, note, "note", linked=False, other_type="cleanup_artifact", other_id=cleanup_artifact_id)

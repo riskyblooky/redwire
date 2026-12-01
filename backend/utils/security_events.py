@@ -106,9 +106,18 @@ import re as _re
 _AUDITED_WRITE = _re.compile(
     r"^/(admin/(?!users(/|$)|api-tokens(/|$)|security(/|$))"
     r"|plugins/|ai/settings$|configurable-types|custom-field-definitions"
-    r"|marking-profiles|client-types|engagement-types|wordlist)"
+    r"|marking-profiles|client-types|engagement-types|wordlist"
+    # Org-wide libraries and records outside any engagement, which the
+    # engagement activity log never sees: clients, infrastructure, intel,
+    # automations, tags, dashboard widget definitions, the template and
+    # runbook libraries, report themes / layout templates, skill catalogue.
+    r"|clients(/|$)|infra/|intel/|automations(/|$)|tags(/|$)|dashboard/widgets(/|$)"
+    r"|templates(/|$)|testcase-templates(/|$)|runbooks(/|$)"
+    r"|report-themes(/|$)|report-layout-templates(/|$)|skills/(categories|skills|seed)(/|$))"
 )
-_NOT_A_CHANGE = _re.compile(r"/test$|/preview$|/fetch-models$")
+# Reads and actions that change no configuration (previews, connection
+# tests, feed fetches, template use counters).
+_NOT_A_CHANGE = _re.compile(r"/test$|/preview$|/fetch-models$|query-preview(-multi)?$|/feeds/refresh$|/use$")
 
 
 def is_audited_write(method: str, path: str) -> bool:
