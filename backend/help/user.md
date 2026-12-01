@@ -164,7 +164,7 @@ pre-scoped, upload the file, review the **preview**, then commit.
 
 ```mermaid
 flowchart LR
-    P["Proposed"] --> PL["Planning"] --> S["Scoping"] --> IP["In Progress"] --> R["Reporting"] --> C["Completed"]
+    P["Proposed"] --> S["Scoping"] --> PL["Planning"] --> IP["In Progress"] --> R["Reporting"] --> C["Completed"]
     classDef proposed fill:#14b8a6,color:#04231f,stroke:#0f766e
     classDef planning fill:#f59e0b,color:#3a2600,stroke:#b45309
     classDef scoping fill:#06b6d4,color:#042a33,stroke:#0e7490

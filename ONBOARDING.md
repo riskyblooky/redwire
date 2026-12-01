@@ -16,7 +16,7 @@ a single developer for internal/production use. It manages the full lifecycle of
 offensive-security engagements:
 
 engagements → assets/infra → findings (CVSS-scored) → evidence → credential vault
-→ cleanup artifacts → runbooks → test cases → reporting (PDF/DOCX) → team
+→ cleanup artifacts → runbooks → test cases → reporting (PDF/Markdown/HTML/JSON) → team
 collaboration, with an MCP server and a plugin system layered on top.
 
 Companion docs at repo root:
@@ -208,7 +208,7 @@ Each row is roughly: **router** (`backend/routers/`) ↔ **model(s)** (`backend/
 ## 10. Running it locally (see **`dev-workflow`** skill for full detail)
 
 ```bash
-docker compose up -d          # full dev stack
+docker compose -f docker-compose.dev.yml up -d   # full dev stack (plain `docker compose` is the prod file)
 ```
 
 Dev ports (all bound to `127.0.0.1` except Nginx):
@@ -220,7 +220,7 @@ Dev ports (all bound to `127.0.0.1` except Nginx):
 | Postgres | 5432 |
 | Redis | 6379 |
 | MinIO | 9000 (API) / 9001 (console) |
-| MCP server | 3001 |
+| MCP server | not published (reached through nginx) |
 | Nginx | 8080 (http) / 8443 (https) |
 
 **SSO/LDAP testing overlay** (adds OpenLDAP + Keycloak):

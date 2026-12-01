@@ -96,9 +96,9 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       JWT_ALGORITHM: HS256
-      ACCESS_TOKEN_EXPIRE_MINUTES: 30
-      REFRESH_TOKEN_EXPIRE_HOURS: 24
-      MINIO_ENDPOINT: minio:9000
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+      REFRESH_TOKEN_EXPIRE_HOURS: ${REFRESH_TOKEN_EXPIRE_HOURS:-24}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-minio:9000}
       # MinIO endpoint the BROWSER will hit. Presigned URLs get their
       # host swapped from MINIO_ENDPOINT to this value before being
       # returned to the frontend.
@@ -122,8 +122,8 @@ services:
       MINIO_EXTERNAL_ENDPOINT: ${MINIO_EXTERNAL_ENDPOINT:-}
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
-      MINIO_BUCKET: redwire-evidence
-      MINIO_SECURE: "false"
+      MINIO_BUCKET: ${MINIO_BUCKET:-redwire-evidence}
+      MINIO_SECURE: ${MINIO_SECURE:-false}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       # Public URLs for SAML (entity id / ACS), password-reset and
       # notification links. Without these they fell back to localhost.

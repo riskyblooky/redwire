@@ -228,7 +228,7 @@ redwire/
 
 ### File uploads
 
-- File type and size validation are enforced (default 50 MB).
+- File type and size validation are enforced (defaults: evidence 100 MB, intel attachments 50 MB, vault files 25 MB; see the upload limits in `.env.example`).
 - Uploads are stored in MinIO, not on the application filesystem.
 - Run an external antivirus scanner against the MinIO bucket for production use.
 

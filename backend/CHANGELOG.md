@@ -28,6 +28,9 @@ section becomes one release entry.
 - Intel attachments are stored under a generated name instead of the uploader's filename, and download with their original name.
 - Password-reset mails, notification mails and SAML redirects use one web address: `FRONTEND_URL`, else `https://$DOMAIN_NAME`. Before, with `FRONTEND_URL` unset, each used a different localhost default.
 - Startup, plugin-loading and backfill messages go through the backend log (with its timestamp, level and `LOG_LEVEL` filter) instead of bare console output.
+- `ACCESS_TOKEN_EXPIRE_MINUTES`, `REFRESH_TOKEN_EXPIRE_HOURS`, `MINIO_ENDPOINT`, `MINIO_BUCKET` and `MINIO_SECURE` set in `.env` now take effect in production; the prod compose file used to pin them, overriding `.env`. Defaults are unchanged.
+- `.env.example` documents every variable the backend reads (per-file upload caps, report render concurrency, automation and plugin timeouts, Redis and request-log tuning), and lists the ones supplied by compose or scripts.
+- The help page's engagement lifecycle diagram shows the real order (Proposed → Scoping → Planning), and the upload-limit note in the README gives the actual per-type defaults.
 
 ## [1.9.7] — 2026-11-30
 
