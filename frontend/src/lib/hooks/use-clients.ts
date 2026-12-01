@@ -1,58 +1,19 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import api from '../api';
 import type { ListEnvelope } from '@/lib/fetch-page';
 import { Client, ClientType } from '../types';
+import {
+    useConfigurableTypes, useCreateConfigurableType, useUpdateConfigurableType, useDeleteConfigurableType,
+} from './use-configurable-types';
 
 // ============ Client Types ============
+// The 'client' category of the configurable types (writes need manage_clients).
 
-export function useClientTypes(enabled: boolean = true) {
-    return useQuery({
-        queryKey: ['client-types'],
-        queryFn: async () => {
-            const { data } = await api.get<ClientType[]>('/client-types');
-            return data;
-        },
-        enabled,
-    });
-}
-
-export function useCreateClientType() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async (payload: { name: string; description?: string; color?: string }) => {
-            const { data } = await api.post<ClientType>('/client-types', payload);
-            return data;
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['client-types'] });
-        },
-    });
-}
-
-export function useUpdateClientType() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async ({ id, ...payload }: { id: string; name?: string; description?: string; color?: string }) => {
-            const { data } = await api.put<ClientType>(`/client-types/${id}`, payload);
-            return data;
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['client-types'] });
-        },
-    });
-}
-
-export function useDeleteClientType() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async (id: string) => {
-            await api.delete(`/client-types/${id}`);
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['client-types'] });
-        },
-    });
-}
+export const useClientTypes = (enabled: boolean = true) =>
+    useConfigurableTypes('client', enabled) as UseQueryResult<ClientType[]>;
+export const useCreateClientType = () => useCreateConfigurableType('client');
+export const useUpdateClientType = () => useUpdateConfigurableType('client');
+export const useDeleteClientType = () => useDeleteConfigurableType('client');
 
 // ============ Clients ============
 

@@ -118,7 +118,7 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
 
     const handleDownload = async (attachmentId: string) => {
         try {
-            const { data } = await api.get(`/intel/items/${itemId}/attachments/${attachmentId}/download`);
+            const { data } = await api.get(`/intel/items/${itemId}/attachments/${attachmentId}/url`);
             window.open(data.url, '_blank');
         } catch {
             toast.error('Download failed');

@@ -464,7 +464,7 @@ async def upload_intel_attachments(
     return created
 
 
-@router.get("/items/{item_id}/attachments/{attachment_id}/download", response_model=AttachmentUrl)
+@router.get("/items/{item_id}/attachments/{attachment_id}/url", response_model=AttachmentUrl)
 async def download_intel_attachment(
     item_id: str,
     attachment_id: str,

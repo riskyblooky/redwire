@@ -874,7 +874,7 @@ function AttackGraphInner({ graphData, engagementId, focusEntity, canEdit = true
             try {
                 // Snapshot current positions before refresh so nodes don't move
                 snapshotPositions();
-                await api.post(`/engagements/${engagementId}/attack-graph/attacker/${attackerEntityId}/edge`, {
+                await api.post(`/engagements/${engagementId}/attack-graph/attackers/${attackerEntityId}/edges`, {
                     target_node_id: connection.target,
                     target_node_type: targetType,
                 });
@@ -1022,7 +1022,7 @@ ${edgeCells.join('\n')}
 
     const handleAddAttacker = useCallback(async () => {
         try {
-            await api.post(`/engagements/${engagementId}/attack-graph/attacker`, {
+            await api.post(`/engagements/${engagementId}/attack-graph/attackers`, {
                 name: attackerName,
                 point_of_presence: attackerPoP,
             });
@@ -1042,7 +1042,7 @@ ${edgeCells.join('\n')}
         const label = selectedNode?.data.entityId === entityId ? selectedNode.data.label : '';
         if (!await confirm({ title: 'Delete Attacker Node', description: `Delete attacker node${label ? ` "${label}"` : ''} and its connections? This cannot be undone.`, confirmLabel: 'Delete' })) return;
         try {
-            await api.delete(`/engagements/${engagementId}/attack-graph/attacker/${entityId}`);
+            await api.delete(`/engagements/${engagementId}/attack-graph/attackers/${entityId}`);
             toast.success('Attacker node removed');
             setSelectedNode(null);
             // Snapshot first: it reads the still-rendered nodes, and would put
@@ -1057,7 +1057,7 @@ ${edgeCells.join('\n')}
 
     const handleDeleteEdge = useCallback(async (attackerEntityId: string, edgeId: string) => {
         try {
-            await api.delete(`/engagements/${engagementId}/attack-graph/attacker/${attackerEntityId}/edge/${edgeId}`);
+            await api.delete(`/engagements/${engagementId}/attack-graph/attackers/${attackerEntityId}/edges/${edgeId}`);
             toast.success('Connection removed');
             snapshotPositions();
             onRefresh();
@@ -1068,7 +1068,7 @@ ${edgeCells.join('\n')}
 
     const handleConnectAttacker = useCallback(async (attackerEntityId: string, targetNodeId: string, targetNodeType: string) => {
         try {
-            await api.post(`/engagements/${engagementId}/attack-graph/attacker/${attackerEntityId}/edge`, {
+            await api.post(`/engagements/${engagementId}/attack-graph/attackers/${attackerEntityId}/edges`, {
                 target_node_id: targetNodeId,
                 target_node_type: targetNodeType,
             });

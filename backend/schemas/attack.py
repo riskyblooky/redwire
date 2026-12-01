@@ -1,4 +1,4 @@
-"""Response models for /attack/engagement/{id} (ATT&CK coverage, AI suggest)."""
+"""Response models for /engagements/{id}/attack (ATT&CK coverage, AI suggest)."""
 
 from __future__ import annotations
 

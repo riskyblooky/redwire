@@ -248,6 +248,6 @@ export async function revealVaultItem(id: string): Promise<VaultItemReveal> {
 
 /** A FILE item's bytes, for a save-only download. */
 export async function downloadVaultFile(id: string): Promise<Blob> {
-    const { data } = await api.get<Blob>(`/vault/download/${id}`, { responseType: 'blob' });
+    const { data } = await api.get<Blob>(`/vault/${id}/download`, { responseType: 'blob' });
     return data;
 }

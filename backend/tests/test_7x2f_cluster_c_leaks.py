@@ -96,7 +96,7 @@ async def test_vault_download_header_is_sanitised(client, db_session, make_user,
                              filename='evil".txt\r\nX-Injected: yes')
     authenticate_as(admin)
 
-    r = await client.get(f"/vault/download/{item.id}")
+    r = await client.get(f"/vault/{item.id}/download")
 
     assert r.status_code == 200, r.text
     assert r.content == b"payload"

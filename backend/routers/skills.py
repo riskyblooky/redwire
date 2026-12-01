@@ -101,7 +101,7 @@ async def delete_category(
 #  SKILLS — Admin CRUD
 # ══════════════════════════════════════════════════════════════════
 
-@router.post("/skills", response_model=SkillResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=SkillResponse, status_code=status.HTTP_201_CREATED)
 async def create_skill(
     data: SkillCreate,
     db: AsyncSession = Depends(get_db),
@@ -120,7 +120,7 @@ async def create_skill(
     return skill
 
 
-@router.put("/skills/{skill_id}", response_model=SkillResponse)
+@router.put("/{skill_id}", response_model=SkillResponse)
 async def update_skill(
     skill_id: str,
     data: SkillUpdate,
@@ -141,7 +141,7 @@ async def update_skill(
     return skill
 
 
-@router.delete("/skills/{skill_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{skill_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_skill(
     skill_id: str,
     db: AsyncSession = Depends(get_db),

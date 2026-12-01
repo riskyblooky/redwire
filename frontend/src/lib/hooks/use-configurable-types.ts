@@ -24,14 +24,14 @@ export interface ConfigurableTypeUpdate {
 }
 
 // Fetch all configurable types for a category
-export function useConfigurableTypes(category: string) {
+export function useConfigurableTypes(category: string, enabled: boolean = true) {
     return useQuery({
         queryKey: ['configurable-types', category],
         queryFn: async () => {
             const { data } = await api.get<ConfigurableType[]>(`/configurable-types/${category}`);
             return data;
         },
-        enabled: !!category,
+        enabled: enabled && !!category,
     });
 }
 

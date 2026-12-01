@@ -24,7 +24,7 @@ async def test_unloaded_plugin_is_not_offered(client, make_user, authenticate_as
     nav = (await client.get("/plugins/nav-items")).json()
     tabs = (await client.get("/plugins/extensions/engagement.tabs")).json()
     assert bool(nav) is loaded and bool(tabs) is loaded
-    listed = next(p for p in (await client.get("/plugins/")).json() if p["id"] == "late_plugin")
+    listed = next(p for p in (await client.get("/plugins")).json() if p["id"] == "late_plugin")
     assert listed["requires_restart"] is (not loaded)
 
 

@@ -24,7 +24,7 @@ from auth.dependencies import get_current_user
 
 from schemas.system import TemplateUsage
 
-router = APIRouter(prefix="/templates", tags=["templates"])
+router = APIRouter(prefix="/finding-templates", tags=["finding-templates"])
 
 
 async def _can_review(user: User, db: AsyncSession) -> bool:

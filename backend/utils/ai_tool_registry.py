@@ -513,7 +513,7 @@ TOOLS: list[ToolSpec] = [
                                      'limit': {'type': 'integer', 'minimum': 1, 'maximum': 500,
                                                'description': 'Page size (default 100). Raise skip to read past it.'}}},
         method='GET',
-        path='/templates',
+        path='/finding-templates',
         query='*',
     ),
     ToolSpec(
@@ -523,7 +523,7 @@ TOOLS: list[ToolSpec] = [
                       'properties': {'template_id': {'type': 'string', 'description': 'The template UUID'}},
                       'required': ['template_id']},
         method='GET',
-        path='/templates/{template_id}',
+        path='/finding-templates/{template_id}',
     ),
     ToolSpec(
         name='create_finding_template',
@@ -536,7 +536,7 @@ TOOLS: list[ToolSpec] = [
                                      'category': {'type': 'string', 'description': 'Finding category'}},
                       'required': ['title', 'description']},
         method='POST',
-        path='/templates',
+        path='/finding-templates',
     ),
     ToolSpec(
         name='update_finding_template',
@@ -550,7 +550,7 @@ TOOLS: list[ToolSpec] = [
                                      'category': {'type': 'string', 'description': 'Updated category'}},
                       'required': ['template_id']},
         method='PUT',
-        path='/templates/{template_id}',
+        path='/finding-templates/{template_id}',
     ),
     ToolSpec(
         name='list_testcase_templates',

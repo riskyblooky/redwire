@@ -498,7 +498,7 @@ async def delete_vault_item(
 
     return None
 
-@router.get("/download/{item_id}", response_class=Response,
+@router.get("/{item_id}/download", response_class=Response,
             responses={200: {"content": {"application/octet-stream": {}}, "description": "The stored file"}})
 async def download_vault_file(
     item_id: str,

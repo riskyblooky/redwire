@@ -80,7 +80,7 @@ export function TemplatePickerDialog({
     const [previewing, setPreviewing] = useState<PickerTemplate | null>(null);
     const [sortPopular, setSortPopular] = useState(false);   // false = A–Z, true = most-used
 
-    const endpoint = resource === 'finding' ? '/templates' : '/testcase-templates';
+    const endpoint = resource === 'finding' ? '/finding-templates' : '/testcase-templates';
 
     // Category options + colors from the configurable types (full set).
     const { data: categoryTypes = [] } = useConfigurableTypes(resource);

@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 from schemas.attack import AttackCoverage, SuggestResult
 
-router = APIRouter(prefix="/attack", tags=["attack"])
+router = APIRouter(prefix="/engagements", tags=["attack"])
 
 
 # ── Schemas ───────────────────────────────────────────────────────────
@@ -50,7 +50,7 @@ class SuggestRequest(BaseModel):
 
 # ── Coverage ──────────────────────────────────────────────────────────
 
-@router.get("/engagement/{engagement_id}/coverage", response_model=AttackCoverage)
+@router.get("/{engagement_id}/attack/coverage", response_model=AttackCoverage)
 async def get_attack_coverage(
     engagement_id: str,
     db: AsyncSession = Depends(get_db),
@@ -440,7 +440,7 @@ async def _suggest_for_finding(
             }
 
 
-@router.post("/engagement/{engagement_id}/suggest", response_model=SuggestResult)
+@router.post("/{engagement_id}/attack/suggest", response_model=SuggestResult)
 async def suggest_techniques(
     engagement_id: str,
     request: SuggestRequest,
@@ -560,7 +560,7 @@ async def suggest_techniques(
 _NAV_TESTED_COLOR = "#22c55e"
 
 
-@router.get("/engagement/{engagement_id}/navigator", response_class=JSONResponse,
+@router.get("/{engagement_id}/attack/navigator", response_class=JSONResponse,
             responses={200: {"content": {"application/json": {}},
                              "description": "An ATT&CK Navigator layer file (download)"}})
 async def export_navigator_json(

@@ -43,7 +43,7 @@ class PluginSettingsUpdate(BaseModel):
 
 # ── List all plugins ─────────────────────────────────────────────────
 
-@router.get("/", response_model=list[plugin_schemas.PluginInfo], dependencies=[Depends(require_global_perm_read(Permission.MANAGE_PLUGINS))])
+@router.get("", response_model=list[plugin_schemas.PluginInfo], dependencies=[Depends(require_global_perm_read(Permission.MANAGE_PLUGINS))])
 async def list_plugins(current_user: User = Depends(get_current_user)):
     """List all discovered plugins with their status.
 

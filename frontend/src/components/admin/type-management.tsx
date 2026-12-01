@@ -256,7 +256,7 @@ function ConfigurableTypeSection({ category, title, description, canManage }: { 
 
 export function TypeManagement() {
     const canManage = useGlobalPermission('manage_configurable_types');
-    // Client types are written through /client-types, gated on manage_clients.
+    // Client types are the one category gated on manage_clients.
     const canManageClients = useGlobalPermission('manage_clients');
 
     // Client types

@@ -142,7 +142,7 @@ class EngagementRoleResponse(BaseModel):
 # ============ Permission Listing ============
 
 @router.get(
-    "/list",
+    "",
     response_model=List[PermissionCategoryResponse],
 )
 async def list_permissions(

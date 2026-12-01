@@ -131,7 +131,7 @@ async def test_spray_auto_inventory_needs_asset_create(client, db_session, make_
 # ── Issue 7: plugin list and details are admin-only ──────────────────
 
 
-@pytest.mark.parametrize("path", ["/plugins/", "/plugins/some-plugin"])
+@pytest.mark.parametrize("path", ["/plugins", "/plugins/some-plugin"])
 async def test_plugin_endpoints_refuse_non_admins(path, client, make_user, authenticate_as):
     authenticate_as(await make_user(role="operator"))
     assert (await client.get(path)).status_code == 403
@@ -139,7 +139,7 @@ async def test_plugin_endpoints_refuse_non_admins(path, client, make_user, authe
 
 async def test_plugin_list_open_to_admins(client, make_user, authenticate_as):
     authenticate_as(await make_user(role="admin"))
-    assert (await client.get("/plugins/")).status_code == 200
+    assert (await client.get("/plugins")).status_code == 200
 
 
 # ── Issue 11: email canonicalization symmetry ────────────────────────

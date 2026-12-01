@@ -20,15 +20,13 @@ from scoring.registry import scoring_registry
 from scoring.engine import evaluate as evaluate_score, ScoringError
 from scoring.display import outcome_label
 from utils.scoring_policy import assert_model_allowed
-from models.evidence import Evidence
-from schemas.finding import FindingCreate, FindingUpdate, FindingResponse, TagResponse
+from schemas.finding import FindingCreate, FindingUpdate, FindingResponse
 from schemas.evidence import EvidenceResponse
 from utils.link_visibility import hide_unviewable_links
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, require_engagement_perm, require_owned_perm, role_bypasses, scope_filter, sees_every_engagement, writes_every_engagement
+from auth.rbac import check_engagement_permission, require_engagement_perm, require_owned_perm, scope_filter, sees_every_engagement, writes_every_engagement
 from auth.permissions import has_global_permission
 from models.permission import Permission
-from utils.storage import storage_service
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
 from utils.custom_fields import validate_custom_fields
 from utils.versioning import create_version_snapshot
@@ -42,7 +40,7 @@ from utils.audit_links import log_link_change
 from schemas.user_ref import UserRef, user_ref
 from schemas.base import ResponseModel
 from schemas.facets import CategoryFacets
-from schemas.finding import AssetRemediation, PresignedUrl, RemediationSummary
+from schemas.finding import AssetRemediation, RemediationSummary
 from schemas.version import VersionDetail, VersionRestored, VersionSummary
 from utils.versioning import get_version, list_versions, load_version
 
@@ -1143,54 +1141,6 @@ async def upload_evidence(
     )
 
     return new_evidence
-
-@router.get("/{finding_id}/evidence/{evidence_id}/url", response_model=PresignedUrl)
-async def get_evidence_url(
-    finding_id: str,
-    evidence_id: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """Generate a presigned URL for an evidence file."""
-    # Authorization Check
-    if not role_bypasses(current_user, Permission.EVIDENCE_VIEW):
-        # Resolve engagement_id via finding
-        eng_res = await db.execute(select(Finding.engagement_id).where(Finding.id == finding_id))
-        eng_id = eng_res.scalar_one_or_none()
-        
-        if not eng_id:
-             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Associated engagement not found"
-            )
-            
-        await require_engagement_perm(current_user, eng_id, Permission.EVIDENCE_VIEW, db, action="access this file")
-
-    result = await db.execute(
-        select(Evidence)
-        .where(Evidence.id == evidence_id, Evidence.finding_id == finding_id)
-    )
-    evidence = result.scalar_one_or_none()
-    
-    if not evidence:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Evidence not found"
-        )
-    
-    url = storage_service.get_presigned_url(evidence.filename)
-    return {"url": url}
-
-
-@router.get("/tags/list", response_model=List[TagResponse])
-async def get_tags(
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """Get all available tags."""
-    result = await db.execute(select(Tag).order_by(Tag.name))
-    return result.scalars().all()
-
 
 # ── Cross-Link Endpoints ────────────────────────────────────────────────────
 

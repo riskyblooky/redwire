@@ -69,7 +69,7 @@ async def test_port_changes_log(client, db_session, make_user, authenticate_as):
 def test_catalogue_writes_reach_the_admin_audit():
     from utils.security_events import is_audited_write as w
     for path in ("/clients", "/clients/x", "/infra/items", "/intel/items/x", "/intel/feeds", "/automations/x",
-                 "/tags", "/dashboard/widgets/x", "/templates/x/approve", "/testcase-templates", "/runbooks/x",
+                 "/tags", "/dashboard/widgets/x", "/finding-templates/x/approve", "/testcase-templates", "/runbooks/x",
                  "/report-themes/x", "/report-layout-templates", "/skills/categories"):
         assert w("POST", path), path
     for path in ("/dashboard/layout", "/dashboard/widgets/query-preview", "/intel/feeds/refresh",

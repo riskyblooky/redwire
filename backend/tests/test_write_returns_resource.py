@@ -52,8 +52,8 @@ async def test_attack_graph_writes_answer_the_resource(client, db_session, make_
     pinned = (await client.put(f"{base}/layout", json={"positions": POS})).json()
     assert pinned["name"] == "Default" and pinned["is_active"] is True and pinned["pinned_by"] == admin.id
 
-    node = (await client.post(f"{base}/attacker", json={"name": "APT"})).json()
-    updated = (await client.put(f"{base}/attacker/{node['id']}", json={"name": "APT-2"})).json()
+    node = (await client.post(f"{base}/attackers", json={"name": "APT"})).json()
+    updated = (await client.put(f"{base}/attackers/{node['id']}", json={"name": "APT-2"})).json()
     assert updated == {**node, "name": "APT-2"}
 
 

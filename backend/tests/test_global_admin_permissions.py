@@ -29,7 +29,7 @@ READS = [
     ("manage_site_settings", "/admin/settings/scoring"),
     ("manage_site_settings", "/ai/settings"),
     ("manage_stats_pages", "/admin/settings/stats-scope-mode"),
-    ("manage_plugins", "/plugins/"),
+    ("manage_plugins", "/plugins"),
     ("api_token_manage", "/admin/api-tokens"),
 ]
 

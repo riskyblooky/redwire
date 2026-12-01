@@ -6,16 +6,27 @@ from typing import List
 
 from database import get_db
 from models.configurable_type import ConfigurableType
-from models.user import User, UserRole
+from models.user import User
 from schemas.configurable_type import (
     ConfigurableTypeResponse, ConfigurableTypeCreate, ConfigurableTypeUpdate
 )
-from auth.dependencies import get_current_user, require_global_perm
+from auth.dependencies import get_current_user
+from auth.permissions import require_global_permission
 from models.permission import Permission
 
 
 
-VALID_CATEGORIES = {"asset", "testcase", "finding", "vault", "cleanup", "intel", "infra", "runbook"}
+VALID_CATEGORIES = {"asset", "testcase", "finding", "vault", "cleanup", "intel", "infra", "runbook",
+                    "engagement", "client"}
+
+# Who may write a category's types: client types belong to whoever manages
+# clients; every other category to the type administrators.
+_WRITE_PERMISSION = {"client": Permission.MANAGE_CLIENTS}
+
+
+async def _require_write(category: str, user: User, db: AsyncSession) -> None:
+    perm = _WRITE_PERMISSION.get(category, Permission.MANAGE_CONFIGURABLE_TYPES)
+    await require_global_permission(perm, user, db)
 
 router = APIRouter(
     prefix="/configurable-types",
@@ -43,7 +54,7 @@ async def list_types(
     result = await db.execute(
         select(ConfigurableType)
         .where(ConfigurableType.category == category)
-        .order_by(ConfigurableType.sort_order)
+        .order_by(ConfigurableType.sort_order, ConfigurableType.name)
     )
     return result.scalars().all()
 
@@ -52,15 +63,16 @@ async def list_types(
     "/{category}",
     response_model=ConfigurableTypeResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_global_perm(Permission.MANAGE_CONFIGURABLE_TYPES))],
 )
 async def create_type(
     category: str,
     data: ConfigurableTypeCreate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Create a new configurable type."""
     _validate_category(category)
+    await _require_write(category, current_user, db)
 
     # Get max sort_order for this category
     max_result = await db.execute(
@@ -93,16 +105,17 @@ async def create_type(
 @router.put(
     "/{category}/{type_id}",
     response_model=ConfigurableTypeResponse,
-    dependencies=[Depends(require_global_perm(Permission.MANAGE_CONFIGURABLE_TYPES))],
 )
 async def update_type(
     category: str,
     type_id: str,
     data: ConfigurableTypeUpdate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Update a configurable type."""
     _validate_category(category)
+    await _require_write(category, current_user, db)
     result = await db.execute(
         select(ConfigurableType)
         .where(ConfigurableType.id == type_id, ConfigurableType.category == category)
@@ -130,15 +143,16 @@ async def update_type(
 @router.delete(
     "/{category}/{type_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_global_perm(Permission.MANAGE_CONFIGURABLE_TYPES))],
 )
 async def delete_type(
     category: str,
     type_id: str,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Delete a configurable type (blocked if system type or in use)."""
     _validate_category(category)
+    await _require_write(category, current_user, db)
     result = await db.execute(
         select(ConfigurableType)
         .where(ConfigurableType.id == type_id, ConfigurableType.category == category)
@@ -151,7 +165,7 @@ async def delete_type(
         raise HTTPException(status_code=400, detail="Cannot delete a system type")
 
     # Check if any entities reference this type
-    usage_check = await _check_usage(db, category, ct.name)
+    usage_check = await _check_usage(db, category, ct)
     if usage_check:
         raise HTTPException(status_code=400, detail=f"Cannot delete — {usage_check}")
 
@@ -160,9 +174,21 @@ async def delete_type(
     return None
 
 
-async def _check_usage(db: AsyncSession, category: str, name: str) -> str | None:
-    """Check if a type name is in use by any entity. Returns an error message or None."""
-    if category == "asset":
+async def _check_usage(db: AsyncSession, category: str, ct: ConfigurableType) -> str | None:
+    """Check if a type is in use by any entity. Returns an error message or None."""
+    name = ct.name
+    if category == "engagement":
+        from models.engagement import Engagement
+        result = await db.execute(select(Engagement.id).where(Engagement.engagement_type == name).limit(1))
+        if result.scalar_one_or_none():
+            return "engagements are using this type"
+    elif category == "client":
+        from models.client import Client
+        # Clients reference their type by id, not by name.
+        result = await db.execute(select(Client.id).where(Client.client_type_id == ct.id).limit(1))
+        if result.scalar_one_or_none():
+            return "clients are using this type; reassign them first"
+    elif category == "asset":
         from models.asset import Asset
         result = await db.execute(select(Asset).where(Asset.asset_type == name).limit(1))
         if result.scalar_one_or_none():

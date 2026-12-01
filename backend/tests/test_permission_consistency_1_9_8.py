@@ -84,7 +84,7 @@ async def test_auditor_reads_manage_gated_lists(client, db_session, make_user, a
     await db_session.commit()
     authenticate_as(roa)
     assert (await client.get(f"/clients/{c.id}/access")).status_code == 200
-    assert (await client.get(f"/templates/{t.id}")).status_code == 200
+    assert (await client.get(f"/finding-templates/{t.id}")).status_code == 200
 
 
 async def test_security_center_revoke_needs_the_token_permission(client, db_session, make_user, authenticate_as):

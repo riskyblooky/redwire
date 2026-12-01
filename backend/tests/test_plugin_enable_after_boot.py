@@ -90,7 +90,7 @@ async def test_plugin_disabled_at_boot_needs_restart(client, make_user, authenti
     assert reg.get_all_widgets() == [] and await reg.get_all_nav_items() == []
     assert await reg.get_extensions("engagement.tabs") == []
     assert (await client.get(f"/plugins/{p.slug}/ping")).status_code == 404
-    listed = {x["id"]: x for x in (await client.get("/plugins/")).json()}
+    listed = {x["id"]: x for x in (await client.get("/plugins")).json()}
     assert listed[p.id]["requires_restart"] is True and listed[p.id]["loaded"] is False
 
 

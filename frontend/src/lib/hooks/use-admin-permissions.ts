@@ -36,7 +36,7 @@ export function usePermissionCategories() {
     return useQuery<PermissionCategory[]>({
         queryKey: ['admin', 'permissions', 'list'],
         queryFn: async () => {
-            const response = await api.get('/admin/permissions/list');
+            const response = await api.get('/admin/permissions');
             return response.data;
         },
     });

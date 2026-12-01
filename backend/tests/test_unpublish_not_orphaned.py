@@ -14,7 +14,7 @@ from models.testcase_template import TestCaseTemplate
 
 
 @pytest.mark.parametrize("prefix,make", [
-    ("/templates", lambda by: FindingTemplate(id=str(uuid.uuid4()), title="T", description="d", created_by=by)),
+    ("/finding-templates", lambda by: FindingTemplate(id=str(uuid.uuid4()), title="T", description="d", created_by=by)),
     ("/testcase-templates", lambda by: TestCaseTemplate(id=str(uuid.uuid4()), title="T", category="c", description="d", created_by=by)),
     ("/runbooks", lambda by: Runbook(id=str(uuid.uuid4()), name="R", created_by=by)),
 ])

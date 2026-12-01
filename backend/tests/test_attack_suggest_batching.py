@@ -43,7 +43,7 @@ async def test_walks_in_batches_of_one(client, db_session, make_user, authentica
     authenticate_as(await make_user(role="admin"))
     offset, got = 0, []
     while offset is not None:
-        r = await client.post(f"/attack/engagement/{eng.id}/suggest", json={"skip": offset, "limit": 1})
+        r = await client.post(f"/engagements/{eng.id}/attack/suggest", json={"skip": offset, "limit": 1})
         assert r.status_code == 200, r.text
         body = r.json()
         assert body["total"] == 3 and len(body["suggestions"]) == 1
@@ -55,5 +55,5 @@ async def test_walks_in_batches_of_one(client, db_session, make_user, authentica
 async def test_without_limit_processes_everything(client, db_session, make_user, authenticate_as, monkeypatch):
     eng, ids, seen = await _setup(db_session, make_user, monkeypatch)
     authenticate_as(await make_user(role="admin"))
-    body = (await client.post(f"/attack/engagement/{eng.id}/suggest", json={})).json()
+    body = (await client.post(f"/engagements/{eng.id}/attack/suggest", json={})).json()
     assert body["total"] == 3 and body["next_skip"] is None and sorted(seen) == sorted(ids)

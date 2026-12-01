@@ -71,7 +71,7 @@ export function useAttackCoverage(engagementId: string, enabled: boolean = true)
         queryKey: ['attack', 'coverage', engagementId],
         queryFn: async () => {
             const { data } = await api.get<AttackCoverage>(
-                `/attack/engagement/${engagementId}/coverage`
+                `/engagements/${engagementId}/attack/coverage`
             );
             return data;
         },
@@ -98,7 +98,7 @@ export function useAiSuggestTechniques(engagementId: string) {
             let skip: number | null = 0;
             while (skip !== null) {
                 const { data }: { data: SuggestResponse } = await api.post<SuggestResponse>(
-                    `/attack/engagement/${engagementId}/suggest`,
+                    `/engagements/${engagementId}/attack/suggest`,
                     {
                         source: opts?.source ?? 'finding',
                         finding_ids: opts?.findingIds || [],
@@ -134,7 +134,7 @@ export function useAttackNavigatorExport(engagementId: string) {
     return useMutation({
         mutationFn: async () => {
             const { data } = await api.get(
-                `/attack/engagement/${engagementId}/navigator`,
+                `/engagements/${engagementId}/attack/navigator`,
                 { responseType: 'json' }
             );
             // Trigger download

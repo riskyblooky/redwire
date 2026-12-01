@@ -242,7 +242,7 @@ export function useFindingTemplate(id?: string) {
     return useQuery({
         queryKey: ['finding-template', id],
         queryFn: async () => {
-            const { data } = await api.get<FindingTemplate>(`/templates/${id}`);
+            const { data } = await api.get<FindingTemplate>(`/finding-templates/${id}`);
             return data;
         },
         enabled: !!id,
@@ -268,7 +268,7 @@ export function useFindingTemplatesPaged(params: TemplatePageParams = {}) {
     return useQuery({
         queryKey: ['finding-templates', 'paged', { q, category, status, mine_only, sort_by, sort_order, page, pageSize }],
         queryFn: async () => {
-            const res = await api.get<ListEnvelope<FindingTemplate>>('/templates', {
+            const res = await api.get<ListEnvelope<FindingTemplate>>('/finding-templates', {
                 params: {
                     q: q?.trim() || undefined,
                     category: category && category !== 'all' ? category : undefined,
@@ -291,7 +291,7 @@ export function useFindingTemplates(category?: string) {
         queryKey: ['finding-templates', category],
         queryFn: async () => {
             // Every page: the template picker stopped at the default 100.
-            return fetchAllPages<FindingTemplate>('/templates', category ? { category } : {});
+            return fetchAllPages<FindingTemplate>('/finding-templates', category ? { category } : {});
         },
         staleTime: 60_000,
     });
@@ -312,7 +312,7 @@ export function useCreateFindingTemplate() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async (template: FindingTemplateInput & { title: string; description: string }) => {
-            const { data } = await api.post<FindingTemplate>('/templates', template);
+            const { data } = await api.post<FindingTemplate>('/finding-templates', template);
             return data;
         },
         onSuccess: () => {
@@ -325,7 +325,7 @@ export function useUpdateFindingTemplate() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async ({ id, ...template }: FindingTemplateInput & { id: string }) => {
-            const { data } = await api.put<FindingTemplate>(`/templates/${id}`, template);
+            const { data } = await api.put<FindingTemplate>(`/finding-templates/${id}`, template);
             return data;
         },
         onSuccess: (_data, variables) => {
@@ -339,7 +339,7 @@ export function useDeleteFindingTemplate() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async (id: string) => {
-            await api.delete(`/templates/${id}`);
+            await api.delete(`/finding-templates/${id}`);
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['finding-templates'] });
@@ -359,7 +359,7 @@ function templateAction(action: 'submit' | 'withdraw' | 'approve' | 'reject' | '
                     // GHSA-9cvp-w26m-49j9: pin the approval to the exact row revision the reviewer read.
                     body = { expected_updated_at: args.expected_updated_at };
                 }
-                const { data } = await api.post<FindingTemplate>(`/templates/${args.id}/${action}`, body);
+                const { data } = await api.post<FindingTemplate>(`/finding-templates/${args.id}/${action}`, body);
                 return data;
             },
             onSuccess: (_data, variables) => {

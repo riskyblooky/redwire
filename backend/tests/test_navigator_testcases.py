@@ -23,7 +23,7 @@ async def test_layer_has_testcase_techniques(client, db_session, make_user, auth
     await db_session.flush()
     authenticate_as(await make_user(role="admin"))
 
-    layer = (await client.get(f"/attack/engagement/{eng.id}/navigator")).json()
+    layer = (await client.get(f"/engagements/{eng.id}/attack/navigator")).json()
     by_id = {t["techniqueID"]: t for t in layer["techniques"]}
     assert set(by_id) == {"T1059.001", "T1003"}
     assert by_id["T1003"]["comment"] == "1 test case" and by_id["T1003"]["color"] == "#22c55e"

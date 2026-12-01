@@ -794,7 +794,7 @@ async def delete_attack_graph_layout(
 # Attacker Node CRUD
 # ═══════════════════════════════════════════════════════════
 
-@router.post("/{engagement_id}/attack-graph/attacker", status_code=status.HTTP_201_CREATED, response_model=ag.AttackerNodeOut)
+@router.post("/{engagement_id}/attack-graph/attackers", status_code=status.HTTP_201_CREATED, response_model=ag.AttackerNodeOut)
 async def create_attacker_node(
     engagement_id: str,
     body: AttackerCreate,
@@ -825,7 +825,7 @@ async def create_attacker_node(
     return {"id": node.id, "name": node.name, "point_of_presence": node.point_of_presence}
 
 
-@router.put("/{engagement_id}/attack-graph/attacker/{attacker_id}", response_model=ag.AttackerNodeOut)
+@router.put("/{engagement_id}/attack-graph/attackers/{attacker_id}", response_model=ag.AttackerNodeOut)
 async def update_attacker_node(
     engagement_id: str,
     attacker_id: str,
@@ -861,7 +861,7 @@ async def update_attacker_node(
     return {"id": node.id, "name": node.name, "point_of_presence": node.point_of_presence}
 
 
-@router.delete("/{engagement_id}/attack-graph/attacker/{attacker_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{engagement_id}/attack-graph/attackers/{attacker_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_attacker_node(
     engagement_id: str,
     attacker_id: str,
@@ -903,7 +903,7 @@ async def _require_attacker_in_engagement(db: AsyncSession, attacker_id: str, en
         raise HTTPException(status_code=404, detail="Attacker node not found")
 
 
-@router.post("/{engagement_id}/attack-graph/attacker/{attacker_id}/edge", status_code=status.HTTP_201_CREATED, response_model=ag.AttackerEdgeOut)
+@router.post("/{engagement_id}/attack-graph/attackers/{attacker_id}/edges", status_code=status.HTTP_201_CREATED, response_model=ag.AttackerEdgeOut)
 async def create_attacker_edge(
     engagement_id: str,
     attacker_id: str,
@@ -1017,7 +1017,7 @@ async def create_attacker_edge(
             "target_node_id": edge.target_node_id, "target_node_type": edge.target_node_type}
 
 
-@router.delete("/{engagement_id}/attack-graph/attacker/{attacker_id}/edge/{edge_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{engagement_id}/attack-graph/attackers/{attacker_id}/edges/{edge_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_attacker_edge(
     engagement_id: str,
     attacker_id: str,

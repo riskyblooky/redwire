@@ -11,14 +11,10 @@ from database import get_db
 from models.user import User, UserRole
 from models.client import Client
 from models.engagement import Engagement
-from models.configurable_type import ConfigurableType
 from schemas.client import (
     ClientCreate, ClientUpdate, ClientResponse, ClientTreeNode,
     ClientReorderRequest,
     ClientStatsResponse, EngagementSummary,
-)
-from schemas.configurable_type import (
-    ConfigurableTypeCreate, ConfigurableTypeUpdate, ConfigurableTypeResponse
 )
 from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission
@@ -87,122 +83,6 @@ def build_tree(clients: List[Client], engagement_counts: dict) -> List[ClientTre
             roots.append(node)
 
     return roots
-
-
-# ============ Client Type Endpoints (backed by configurable_types) ============
-
-client_type_router = APIRouter(prefix="/client-types", tags=["client-types"])
-
-
-@client_type_router.get("", response_model=List[ConfigurableTypeResponse])
-async def get_client_types(
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Get all client types."""
-    result = await db.execute(
-        select(ConfigurableType)
-        .where(ConfigurableType.category == "client")
-        .order_by(ConfigurableType.sort_order, ConfigurableType.name)
-    )
-    return result.scalars().all()
-
-
-@client_type_router.post("", response_model=ConfigurableTypeResponse, status_code=status.HTTP_201_CREATED)
-async def create_client_type(
-    data: ConfigurableTypeCreate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Create a new client type."""
-    await require_manage_clients(current_user, db)
-
-    # Check uniqueness within category
-    existing = await db.execute(
-        select(ConfigurableType).where(
-            ConfigurableType.category == "client",
-            ConfigurableType.name == data.name
-        )
-    )
-    if existing.scalar_one_or_none():
-        raise HTTPException(status_code=409, detail=f"Client type '{data.name}' already exists.")
-
-    # Get next sort order
-    max_order = await db.execute(
-        select(func.max(ConfigurableType.sort_order)).where(ConfigurableType.category == "client")
-    )
-    next_order = (max_order.scalar() or 0) + 1
-
-    new_type = ConfigurableType(
-        category="client",
-        name=data.name,
-        description=data.description,
-        color=data.color,
-        sort_order=next_order,
-    )
-    db.add(new_type)
-    await db.commit()
-    await db.refresh(new_type)
-    return new_type
-
-
-@client_type_router.put("/{type_id}", response_model=ConfigurableTypeResponse)
-async def update_client_type(
-    type_id: str,
-    data: ConfigurableTypeUpdate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Update a client type."""
-    await require_manage_clients(current_user, db)
-
-    result = await db.execute(
-        select(ConfigurableType).where(ConfigurableType.id == type_id, ConfigurableType.category == "client")
-    )
-    ct = result.scalar_one_or_none()
-    if not ct:
-        raise HTTPException(status_code=404, detail="Client type not found.")
-
-    update_data = data.model_dump(exclude_unset=True)
-    for field, value in update_data.items():
-        setattr(ct, field, value)
-
-    await db.commit()
-    await db.refresh(ct)
-    return ct
-
-
-@client_type_router.delete("/{type_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_client_type(
-    type_id: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Delete a client type. Cannot delete system types."""
-    await require_manage_clients(current_user, db)
-
-    result = await db.execute(
-        select(ConfigurableType).where(ConfigurableType.id == type_id, ConfigurableType.category == "client")
-    )
-    ct = result.scalar_one_or_none()
-    if not ct:
-        raise HTTPException(status_code=404, detail="Client type not found.")
-    if ct.is_system:
-        raise HTTPException(status_code=400, detail="Cannot delete a system client type.")
-
-    # Check if any clients use this type
-    count_result = await db.execute(
-        select(func.count(Client.id)).where(Client.client_type_id == type_id)
-    )
-    count = count_result.scalar() or 0
-    if count > 0:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Cannot delete: {count} client(s) are using this type. Reassign them first."
-        )
-
-    await db.delete(ct)
-    await db.commit()
 
 
 # ============ Client Endpoints ============

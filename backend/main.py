@@ -70,14 +70,12 @@ openapi_tags = [
     {"name": "marking-profiles", "description": "Classification / portion-marking policies (TLP, IC/DoD, custom)"},
 
     # ── Templates ────────────────────────────────────────────────────
-    {"name": "templates", "description": "Finding templates for reusable vulnerability definitions"},
+    {"name": "finding-templates", "description": "Finding templates for reusable vulnerability definitions"},
     {"name": "testcase-templates", "description": "Test case template library for repeatable test procedures"},
     {"name": "runbooks", "description": "Runbook templates and execution step tracking"},
 
     # ── Organization ─────────────────────────────────────────────────
     {"name": "clients", "description": "Client organization management"},
-    {"name": "client-types", "description": "Client type definitions and customization"},
-    {"name": "engagement-types", "description": "Engagement type definitions (admin only)"},
     {"name": "configurable-types", "description": "Custom type management for assets, engagements, clients, findings, and more"},
 
     # ── Intelligence & Search ────────────────────────────────────────
@@ -739,9 +737,7 @@ app.include_router(report_layout_templates.router)
 app.include_router(report_themes.router)
 app.include_router(marking_profiles.router)
 app.include_router(clients.router)
-app.include_router(clients.client_type_router)
 app.include_router(cleanup_artifacts.router)
-app.include_router(admin.engagement_type_router)
 app.include_router(auth_settings.router)
 app.include_router(api_tokens.router)
 app.include_router(configurable_types.router)

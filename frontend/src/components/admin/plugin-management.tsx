@@ -44,7 +44,7 @@ function usePlugins() {
     return useQuery({
         queryKey: ['plugins'],
         queryFn: async () => {
-            const { data } = await api.get('/plugins/');
+            const { data } = await api.get('/plugins');
             return data as Plugin[];
         },
     });

@@ -195,7 +195,7 @@ async def test_attacker_edges_need_attacker_in_path_engagement(client, db_sessio
     await db_session.flush()
 
     authenticate_as(user)
-    base = f"/engagements/{mine.id}/attack-graph/attacker/{foreign.id}/edge"
+    base = f"/engagements/{mine.id}/attack-graph/attackers/{foreign.id}/edges"
     assert (await client.delete(f"{base}/{edge.id}")).status_code == 404
     assert (await client.post(base, json={"target_node_id": "testcase-x"})).status_code == 404
     assert (await db_session.execute(select(AttackerNodeEdge).where(AttackerNodeEdge.id == edge.id))).scalar_one_or_none()
