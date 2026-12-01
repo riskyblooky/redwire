@@ -16,7 +16,7 @@ import json
 import re
 import logging
 import contextvars
-from typing import Any
+from typing import Any, Optional
 
 import httpx
 from mcp.server import Server
@@ -267,47 +267,31 @@ async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=_wrap_untrusted(f"Error: {str(e)}"))]
 
 
-# Every ``*_id`` argument must be a UUID unless its schema gives a pattern
-# (e.g. scoring ``model_id``), which is checked instead. Either way nothing
-# unchecked is interpolated into a URL path.
+# ── Calling a tool's route ───────────────────────────────────────────────
+# _VAULT_SECRET_FIELDS, check_args, plan_request and shape_result are copies
+# of the ones in backend/utils/ai_tool_registry.py (the in-app chat uses
+# those): every *_id argument a UUID before it reaches a URL path, no path
+# argument that could leave its segment, the registry's row projection, and
+# vault secrets never handed to the model. backend/tests/test_ai_tool_runner.py
+# fails when the copies differ.
 
 _VAULT_SECRET_FIELDS = ("username", "password", "note")
 
 
-def _redact_vault_secrets(items):
-    """GHSA-q4x9-5gmc-fxh5 (b1): never hand plaintext credentials to the LLM.
-    Returns the input with `username` / `password` / `note` stripped from
-    each vault item dict (recursing into a list of items, or the `items` of
-    a list envelope: a list answers `{"items": [...], "total": n}`)."""
-    def _strip(it):
-        if not isinstance(it, dict):
-            return it
-        out = {k: v for k, v in it.items() if k not in _VAULT_SECRET_FIELDS}
-        out["_redacted"] = "secret fields hidden from AI assistant; view in UI"
-        return out
-    if isinstance(items, list):
-        return [_strip(i) for i in items]
-    if isinstance(items, dict) and isinstance(items.get("items"), list):
-        return {**items, "items": [_strip(i) for i in items["items"]]}
-    return _strip(items)
-
-
-def _validate_uuid_args(args: dict[str, Any], schema: dict | None = None) -> None:
-    """GHSA-q4x9-5gmc-fxh5: every *_id argument is interpolated into a backend
-    URL path. A model-supplied value containing '..' (or just a non-UUID path
-    fragment) would traverse to unintended routes. Validate as UUID (or the
-    schema's pattern) before any URL interpolation."""
+def check_args(input_schema: Optional[dict], args: dict) -> None:
+    """GHSA-q4x9-5gmc-fxh5: model-supplied ids are put into URL paths, so a
+    value like ``../admin/users`` would reach another route. Every ``*_id``
+    argument must be a UUID, unless its schema gives a ``pattern``, which is
+    checked instead."""
     import uuid as _uuid
-    props = (schema or {}).get("properties") or {}
+    props = (input_schema or {}).get("properties") or {}
     for k, v in args.items():
         pattern = (props.get(k) or {}).get("pattern")
         if pattern:
             if v is not None and not (isinstance(v, str) and re.fullmatch(pattern, v)):
                 raise ValueError(f"argument {k!r}={v!r} doesn't match {pattern}")
             continue
-        if not k.endswith("_id"):
-            continue
-        if v is None or v == "":
+        if not k.endswith("_id") or v is None or v == "":
             continue
         if not isinstance(v, str):
             raise ValueError(f"argument {k!r} must be a UUID string")
@@ -317,49 +301,68 @@ def _validate_uuid_args(args: dict[str, Any], schema: dict | None = None) -> Non
             raise ValueError(f"argument {k!r}={v!r} is not a valid UUID")
 
 
-async def _call_route(spec: dict, args: dict[str, Any]) -> Any:
-    """One tool call from its registry entry: path placeholders, query
-    arguments and (for POST/PUT) a JSON body of the rest."""
+def plan_request(spec: dict, args: dict) -> tuple[str, str, dict, Optional[dict]]:
+    """``(method, path, query, body)`` for one call of a route tool: path
+    placeholders and query arguments filled from ``args``; for POST/PUT the
+    rest of the arguments are the JSON body."""
+    check_args(spec.get("input_schema"), args)
     method, path = spec["method"], spec["path"]
     path_args = set(re.findall(r"{(\w+)}", path))
     for name in path_args:
         if not args.get(name):
             raise ValueError(f"argument {name!r} is required")
-        path = path.replace("{" + name + "}", str(args[name]))
+        value = str(args[name])
+        if "/" in value or ".." in value or "?" in value or "#" in value:
+            raise ValueError(f"argument {name!r}={value!r} can't be part of a path")
+        path = path.replace("{" + name + "}", value)
     props = (spec.get("input_schema") or {}).get("properties") or {}
     query_args = set(props) if spec.get("query") == "*" else set(spec.get("query") or ())
     rename = spec.get("query_rename") or {}
     params = {rename.get(a, a): args[a] for a in query_args if args.get(a) is not None}
     if method in ("GET", "DELETE"):
-        if method == "GET":
-            return await _api_get(path, params=params or None)
-        return await _api_delete(path + ("?" + str(httpx.QueryParams(params)) if params else ""))
+        return method, path, params, None
     skip = (path_args | query_args | set(spec.get("scope_args") or ())) - set(spec.get("body_keeps") or ())
-    body = {k: v for k, v in args.items() if k not in skip}
+    return method, path, params, {k: v for k, v in args.items() if k not in skip}
+
+
+def shape_result(spec: dict, result):
+    """Keep ``fields`` of each row (of ``items`` for a page), cut the
+    ``truncate`` fields, and for ``redact_vault_secrets`` drop the secret
+    fields (GHSA-q4x9-5gmc-fxh5 b1: never hand plaintext credentials to the
+    model); everything else passes through."""
+    keep, cut = spec.get("fields") or (), spec.get("truncate") or {}
+    redact = spec.get("redact_vault_secrets")
+    if not keep and not cut and not redact:
+        return result
+
+    def row(r):
+        if not isinstance(r, dict):
+            return r
+        out = {k: r.get(k) for k in keep} if keep else dict(r)
+        if redact:
+            out = {k: v for k, v in out.items() if k not in _VAULT_SECRET_FIELDS}
+            out["_redacted"] = "secret fields hidden from AI assistant; view in UI"
+        for k, n in cut.items():
+            if isinstance(out.get(k), str) and len(out[k]) > n:
+                out[k] = out[k][:n] + "…"
+        return out
+
+    if isinstance(result, dict) and isinstance(result.get("items"), list):
+        return {**result, "items": [row(r) for r in result["items"]]}
+    if isinstance(result, list):
+        return [row(r) for r in result]
+    return row(result)
+
+
+async def _call_route(spec: dict, args: dict[str, Any]) -> Any:
+    method, path, params, body = plan_request(spec, args)
+    if method == "GET":
+        return await _api_get(path, params=params or None)
     if params:
         path += "?" + str(httpx.QueryParams(params))
-    send = {"POST": _api_post, "PUT": _api_put}[method]
-    return await send(path, body)
-
-
-async def _engagement_stats(args: dict[str, Any]) -> Any:
-    # There is no /stats/engagement/{id} route; build the answer from the
-    # per-engagement endpoints.
-    eid = args["engagement_id"]
-    return {
-        "counts": await _api_get(f"/engagements/{eid}/counts"),
-        "overview": await _api_get("/stats/overview", params={"engagement_id": eid}),
-        "severity_distribution": await _api_get("/stats/severity-distribution", params={"engagement_id": eid}),
-        "findings_by_status": await _api_get("/stats/findings-by-status", params={"engagement_id": eid}),
-    }
-
-
-async def _global_stats(args: dict[str, Any]) -> Any:
-    # Likewise no /stats/global: the overview without an engagement is it.
-    return {
-        "overview": await _api_get("/stats/overview"),
-        "severity_distribution": await _api_get("/stats/severity-distribution"),
-    }
+    if method == "DELETE":
+        return await _api_delete(path)
+    return await {"POST": _api_post, "PUT": _api_put}[method](path, body)
 
 
 async def _ai_chat(args: dict[str, Any]) -> Any:
@@ -415,8 +418,6 @@ def _collect_chat_stream(body: str) -> dict:
 
 # Named special cases a registry entry can point at with ``handler``.
 _HANDLERS = {
-    "engagement_stats": _engagement_stats,
-    "global_stats": _global_stats,
     "ai_chat": _ai_chat,
 }
 
@@ -426,15 +427,15 @@ async def _dispatch(name: str, args: dict[str, Any]) -> Any:
     spec = (await _registry()).get(name)
     if spec is None:
         raise ValueError(f"Unknown tool: {name}")
-    _validate_uuid_args(args, spec.get("input_schema"))
     if spec.get("handler"):
-        result = await _HANDLERS[spec["handler"]](args)
-    else:
-        result = await _call_route(spec, dict(args))
-    if spec.get("redact_vault_secrets"):
-        # GHSA-q4x9-5gmc-fxh5 (b1): never return plaintext secrets to the LLM.
-        result = _redact_vault_secrets(result)
-    return result
+        check_args(spec.get("input_schema"), args)
+        return await _HANDLERS[spec["handler"]](args)
+    if spec.get("compose"):
+        # A tool answered by several GETs, one result key each.
+        return {key: await _call_route({"method": method, "path": path, "query": tuple(query),
+                                        "input_schema": spec.get("input_schema")}, dict(args))
+                for key, method, path, query in spec["compose"]}
+    return shape_result(spec, await _call_route(spec, dict(args)))
 
 
 # ── MCP 2.x handler registration ─────────────────────────────────────────────

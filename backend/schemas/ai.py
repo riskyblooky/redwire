@@ -24,6 +24,9 @@ class ToolCatalogEntry(ResponseModel):
     scope_args: list[str] = []
     handler: Optional[str] = None
     calls: list[Any] = []
+    compose: list[Any] = []  # (key, method, path, query_args) per part
+    fields: list[str] = []
+    truncate: dict[str, int] = {}
     redact_vault_secrets: bool = False
     taxonomy: dict[str, Any] = {}
     mcp: bool = True
@@ -91,6 +94,13 @@ class McpToolList(ResponseModel):
 
 class McpToolResult(ResponseModel):
     result: Any
+
+
+class FieldExamples(ResponseModel):
+    """Each example is ``{"title": ..., <field>: <text>}``."""
+    resource_type: str
+    field: str
+    examples: list[dict[str, Optional[str]]]
 
 
 

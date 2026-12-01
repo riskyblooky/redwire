@@ -17,14 +17,24 @@ and how the call reaches the API:
   DELETE ignore arguments not in the path or query.
 - ``scope_args``: arguments the model passes as scope confirmation (the
   engagement a row belongs to) that the API doesn't take; never sent.
-- ``handler``: a named special case in the MCP server (composite stats,
-  ``ai_chat``); ``calls`` lists the routes it uses so the test can check them.
+- ``compose``: a tool answered by several GETs, one result key each:
+  ``(key, method, path, query_args)``.
+- ``fields`` / ``truncate``: keep only these keys of each returned row (of
+  ``items`` for a page), and cut the named text fields to N characters, so a
+  list stays small in the model's context.
+- ``handler``: a named special case in the MCP server (``ai_chat``);
+  ``calls`` lists the routes it uses so the test can check them.
 - ``redact_vault_secrets``: strip username/password/note before the model
   sees the result (GHSA-q4x9-5gmc-fxh5 b1).
 - ``taxonomy``: fields whose legal values come from the configurable-types
   taxonomy at call time instead of a fixed enum.
-- ``mcp`` / ``in_app``: which catalogs carry the tool. In-app tools run
-  through ``routers.ai._execute_mcp_tool`` (direct DB queries).
+- ``mcp`` / ``in_app``: which catalogs carry the tool.
+
+Both catalogs call the REST API the same way: the MCP server over HTTP with
+the session's token, the in-app chat in-process with the caller's
+(``utils.ai_tool_runner``), each through ``plan_request`` /
+``shape_result`` below (the MCP server keeps a copy of the two; they must
+stay identical). So a tool sees exactly what the REST route shows that user.
 
 The MCP server reads this list from ``GET /ai/tool-registry``.
 ``tests/test_ai_tool_registry.py`` checks every entry against the real
@@ -33,6 +43,7 @@ routes and request schemas.
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict, dataclass, field
 from typing import Optional, Union
 
@@ -54,6 +65,9 @@ class ToolSpec:
     scope_args: tuple = ()
     handler: Optional[str] = None
     calls: tuple = ()
+    compose: tuple = ()
+    fields: tuple = ()
+    truncate: dict = field(default_factory=dict)
     redact_vault_secrets: bool = False
     taxonomy: dict = field(default_factory=dict)
     mcp: bool = True
@@ -79,6 +93,9 @@ TOOLS: list[ToolSpec] = [
                                      'limit': {'type': 'integer',
                                                'description': 'How many examples to return (1-5, default 3).'}},
                       'required': ['resource_type', 'field_name']},
+        method='GET',
+        path='/ai/field-examples',
+        query='*',
         mcp=False,
         in_app=True,
     ),
@@ -100,6 +117,7 @@ TOOLS: list[ToolSpec] = [
         method='GET',
         path='/engagements',
         query=('status',),
+        fields=('id', 'name', 'status', 'client_name', 'start_date', 'end_date'),
         in_app=True,
     ),
     ToolSpec(
@@ -121,6 +139,7 @@ TOOLS: list[ToolSpec] = [
         method='GET',
         path='/findings',
         query=('engagement_id',),
+        fields=('id', 'title', 'severity', 'status', 'category'),
         in_app=True,
     ),
     ToolSpec(
@@ -229,6 +248,7 @@ TOOLS: list[ToolSpec] = [
         method='GET',
         path='/assets',
         query=('engagement_id',),
+        fields=('id', 'name', 'asset_type', 'identifier', 'in_scope', 'is_pwned'),
         in_app=True,
     ),
     ToolSpec(
@@ -300,6 +320,7 @@ TOOLS: list[ToolSpec] = [
         method='GET',
         path='/testcases',
         query=('engagement_id',),
+        fields=('id', 'title', 'category', 'is_executed', 'is_successful', 'actual_result'),
         in_app=True,
     ),
     ToolSpec(
@@ -360,6 +381,8 @@ TOOLS: list[ToolSpec] = [
                       'required': ['engagement_id']},
         method='GET',
         path='/engagements/{engagement_id}/notes',
+        fields=('id', 'title', 'parent_id', 'content', 'updated_at'),
+        truncate={'content': 500},
         in_app=True,
     ),
     ToolSpec(
@@ -627,16 +650,20 @@ TOOLS: list[ToolSpec] = [
         input_schema={'type': 'object',
                       'properties': {'engagement_id': {'type': 'string', 'description': 'The engagement UUID'}},
                       'required': ['engagement_id']},
-        handler='engagement_stats',
-        calls=(('GET', '/engagements/{engagement_id}/counts'), ('GET', '/stats/overview'), ('GET', '/stats/severity-distribution'), ('GET', '/stats/findings-by-status')),
+        # No /stats/engagement/{id} route: the per-engagement endpoints.
+        compose=(('counts', 'GET', '/engagements/{engagement_id}/counts', ()),
+                 ('overview', 'GET', '/stats/overview', ('engagement_id',)),
+                 ('severity_distribution', 'GET', '/stats/severity-distribution', ('engagement_id',)),
+                 ('findings_by_status', 'GET', '/stats/findings-by-status', ('engagement_id',))),
         in_app=True,
     ),
     ToolSpec(
         name='get_global_stats',
         description='Get platform-wide statistics: total engagements, findings, assets, and severity breakdowns.',
         input_schema={'type': 'object', 'properties': {}},
-        handler='global_stats',
-        calls=(('GET', '/stats/overview'), ('GET', '/stats/severity-distribution')),
+        # No /stats/global either: the overview without an engagement is it.
+        compose=(('overview', 'GET', '/stats/overview', ()),
+                 ('severity_distribution', 'GET', '/stats/severity-distribution', ())),
         in_app=True,
     ),
     ToolSpec(
@@ -827,3 +854,86 @@ def openai_tools() -> list[dict]:
     return [{"type": "function", "function": {
         "name": t.name, "description": t.description, "parameters": t.input_schema,
     }} for t in in_app_tools()]
+
+
+# ── Calling a tool's route ───────────────────────────────────────────────
+# The MCP server keeps a copy of check_args / plan_request / shape_result
+# (it is a separate service and reads only the registry JSON): change both.
+
+_VAULT_SECRET_FIELDS = ("username", "password", "note")
+
+
+def check_args(input_schema: Optional[dict], args: dict) -> None:
+    """GHSA-q4x9-5gmc-fxh5: model-supplied ids are put into URL paths, so a
+    value like ``../admin/users`` would reach another route. Every ``*_id``
+    argument must be a UUID, unless its schema gives a ``pattern``, which is
+    checked instead."""
+    import uuid as _uuid
+    props = (input_schema or {}).get("properties") or {}
+    for k, v in args.items():
+        pattern = (props.get(k) or {}).get("pattern")
+        if pattern:
+            if v is not None and not (isinstance(v, str) and re.fullmatch(pattern, v)):
+                raise ValueError(f"argument {k!r}={v!r} doesn't match {pattern}")
+            continue
+        if not k.endswith("_id") or v is None or v == "":
+            continue
+        if not isinstance(v, str):
+            raise ValueError(f"argument {k!r} must be a UUID string")
+        try:
+            _uuid.UUID(v)
+        except (ValueError, AttributeError):
+            raise ValueError(f"argument {k!r}={v!r} is not a valid UUID")
+
+
+def plan_request(spec: dict, args: dict) -> tuple[str, str, dict, Optional[dict]]:
+    """``(method, path, query, body)`` for one call of a route tool: path
+    placeholders and query arguments filled from ``args``; for POST/PUT the
+    rest of the arguments are the JSON body."""
+    check_args(spec.get("input_schema"), args)
+    method, path = spec["method"], spec["path"]
+    path_args = set(re.findall(r"{(\w+)}", path))
+    for name in path_args:
+        if not args.get(name):
+            raise ValueError(f"argument {name!r} is required")
+        value = str(args[name])
+        if "/" in value or ".." in value or "?" in value or "#" in value:
+            raise ValueError(f"argument {name!r}={value!r} can't be part of a path")
+        path = path.replace("{" + name + "}", value)
+    props = (spec.get("input_schema") or {}).get("properties") or {}
+    query_args = set(props) if spec.get("query") == "*" else set(spec.get("query") or ())
+    rename = spec.get("query_rename") or {}
+    params = {rename.get(a, a): args[a] for a in query_args if args.get(a) is not None}
+    if method in ("GET", "DELETE"):
+        return method, path, params, None
+    skip = (path_args | query_args | set(spec.get("scope_args") or ())) - set(spec.get("body_keeps") or ())
+    return method, path, params, {k: v for k, v in args.items() if k not in skip}
+
+
+def shape_result(spec: dict, result):
+    """Keep ``fields`` of each row (of ``items`` for a page), cut the
+    ``truncate`` fields, and for ``redact_vault_secrets`` drop the secret
+    fields (GHSA-q4x9-5gmc-fxh5 b1: never hand plaintext credentials to the
+    model); everything else passes through."""
+    keep, cut = spec.get("fields") or (), spec.get("truncate") or {}
+    redact = spec.get("redact_vault_secrets")
+    if not keep and not cut and not redact:
+        return result
+
+    def row(r):
+        if not isinstance(r, dict):
+            return r
+        out = {k: r.get(k) for k in keep} if keep else dict(r)
+        if redact:
+            out = {k: v for k, v in out.items() if k not in _VAULT_SECRET_FIELDS}
+            out["_redacted"] = "secret fields hidden from AI assistant; view in UI"
+        for k, n in cut.items():
+            if isinstance(out.get(k), str) and len(out[k]) > n:
+                out[k] = out[k][:n] + "…"
+        return out
+
+    if isinstance(result, dict) and isinstance(result.get("items"), list):
+        return {**result, "items": [row(r) for r in result["items"]]}
+    if isinstance(result, list):
+        return [row(r) for r in result]
+    return row(result)

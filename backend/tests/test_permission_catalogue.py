@@ -52,15 +52,14 @@ def test_engagement_lead_seed_holds_every_engagement_permission():
 
 # The old engagement idiom (check_engagement_permission next to an inline
 # role bypass) lives on only where the semantics differ on purpose: writes
-# gated on a view permission (write bypass), the AI tool layer's privileged
-# short-circuit, the automation scope check and the @-mention filter (checks
+# gated on a view permission (write bypass), the automation scope check and
+# the @-mention filter (checks
 # other users by id). Everything else goes through has_engagement_perm /
 # require_engagement_perm / require_owned_perm.
 OLD_IDIOM_ALLOWED = {
     "routers/findings.py": 1,          # review submit: finding_view, write bypass
     "routers/infra.py": 1,             # link: linked entity's view, write bypass
     "routers/attack_techniques.py": 1,  # AI suggest: finding_view, write bypass
-    "routers/ai.py": 1,                # tool layer, is_privileged short-circuit
     "routers/automations.py": 1,       # rule scope: engagement_view, write bypass
     "utils/collaboration.py": 1,       # mention filter, other users by id
 }

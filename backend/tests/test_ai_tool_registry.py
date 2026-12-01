@@ -100,6 +100,32 @@ def test_handler_routes_exist(spec):
         _route(method, path)
 
 
+@pytest.mark.parametrize("spec", [t for t in TOOLS if t.compose], ids=lambda s: s.name)
+def test_composed_routes_fit(spec):
+    """Each part of a composed tool is a real GET whose path and query
+    arguments the tool takes."""
+    props = set(spec.input_schema.get("properties", {}))
+    required = set(spec.input_schema.get("required", []))
+    for _key, method, path, query in spec.compose:
+        route = _route(method, path)
+        assert _path_args(path) <= required
+        assert set(query) <= props and set(query) <= _query_names(route), (path, query)
+
+
+@pytest.mark.parametrize("spec", [t for t in TOOLS if t.fields], ids=lambda s: s.name)
+def test_projected_fields_exist(spec):
+    """``fields`` names keys the route's response rows actually have."""
+    import typing
+    from schemas.page import Page
+    rm = _route(spec.method, spec.path).response_model
+    if isinstance(rm, type) and issubclass(rm, Page):
+        rm = rm.model_fields["items"].annotation
+    if typing.get_origin(rm) is list:
+        rm = typing.get_args(rm)[0]
+    missing = set(spec.fields) - set(rm.model_fields)
+    assert not missing, f"{spec.name}: {missing} not in {rm.__name__}"
+
+
 @pytest.mark.parametrize("spec", TOOLS, ids=lambda s: s.name)
 def test_write_classification_matches_method(spec):
     # The MCP write-tool gate goes by name prefix: a writing method must
@@ -108,29 +134,3 @@ def test_write_classification_matches_method(spec):
         assert spec.is_write == (spec.method != "GET"), spec.name
     for f in spec.taxonomy:
         assert f in spec.input_schema["properties"], f
-
-
-@pytest.mark.parametrize("spec", [t for t in TOOLS if t.in_app], ids=lambda s: s.name)
-async def test_in_app_tool_has_an_executor(spec, db_session, make_user):
-    """Each in-app tool reaches a handler in routers.ai._execute_mcp_tool
-    (a missing one answers "Unknown tool")."""
-    from fastapi import HTTPException
-    from routers.ai import _execute_mcp_tool
-    from tests.test_authz_boundaries import _make_engagement
-    eng = await _make_engagement(db_session)
-    admin = await make_user(role="admin")
-    args = {}
-    for name in spec.input_schema.get("required", []):
-        if name == "engagement_id":
-            args[name] = eng.id
-        elif name.endswith("_id"):
-            args[name] = "00000000-0000-0000-0000-000000000000"
-        else:
-            schema = spec.input_schema["properties"][name]
-            args[name] = schema.get("enum", ["x"])[0]
-    try:
-        await _execute_mcp_tool(spec.name, args, admin, db_session)
-    except HTTPException as exc:
-        assert "Unknown tool" not in str(exc.detail), spec.name
-    except ValueError:
-        pass  # a handler ran and rejected the dummy input

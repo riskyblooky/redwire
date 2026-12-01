@@ -6,23 +6,21 @@ Proxies to OpenAI-compatible API with streaming.
 import os
 import logging
 import json
-from utils.listing import contains_pattern
 from typing import List, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 import httpx
 
-import database
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from models.ai_settings import AiSetting
 from auth.dependencies import get_current_user, require_global_perm, require_global_perm_read
-from auth.rbac import check_engagement_permission
 from models.permission import Permission
+from utils.ai_tool_runner import ToolCallError, ToolCaller
 
 logger = logging.getLogger(__name__)
 
@@ -512,13 +510,12 @@ def _build_mcp_tools() -> list[dict]:
 
 # ── Write-tool gate (Claude-Code-style approval, GHSA-q4x9 follow-up) ──
 #
-# Today the in-app chatbot's _execute_mcp_tool dispatcher routes ten
-# read tools (list_*, get_*, search, get_*_stats) — no write surface
-# is exposed. The gate below pauses execution on any tool whose name
-# starts with one of these prefixes, so the moment a write tool is
-# added to the dispatcher it gets the per-call user-approval UI for
-# free. Until then the gate is dormant — every tool call falls through
-# the read-fast path.
+# The in-app catalog (registry entries with in_app=True) is read tools
+# only today — no write surface is exposed. The gate below pauses
+# execution on any tool whose name starts with one of these prefixes, so
+# the moment a write tool joins the in-app catalog it gets the per-call
+# user-approval UI for free. Until then the gate is dormant — every tool
+# call falls through the read-fast path.
 _WRITE_TOOL_PREFIXES = ("create_", "update_", "delete_", "remove_", "add_")
 
 
@@ -556,6 +553,7 @@ def _sse(event: str, data: dict) -> str:
              responses={200: {"content": {"text/event-stream": {}}, "description": "Server-sent events"}})
 async def ai_chat(
     request: ChatRequest,
+    http_request: Request,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -583,6 +581,8 @@ async def ai_chat(
     proceeds or skips with a denial reason injected back into the LLM
     context so the model can adapt rather than re-trying blindly.
     """
+    # Who the tools run as: captured now, used from inside the stream.
+    tool_caller = ToolCaller.from_request(http_request)
     settings = await _get_ai_settings(db)
 
     if settings.get("ai_enabled", "false").lower() != "true":
@@ -880,15 +880,13 @@ async def ai_chat(
                                 continue
 
                             try:
-                                # Own short session per call: the request's
-                                # session was released before streaming (see
-                                # below), and a tool must not hold a pool
-                                # connection across the LLM / approval waits.
-                                async with database.AsyncSessionLocal() as tool_db:
-                                    result = await _execute_mcp_tool(
-                                        tool_name, tool_args, current_user, tool_db,
-                                    )
+                                # The tool's REST route, in-process, as this
+                                # user (its own session per call, so nothing
+                                # is held across the LLM / approval waits).
+                                result = await tool_caller.run(tool_name, tool_args)
                                 result_str = json.dumps(result, default=str)
+                            except ToolCallError as e:
+                                result_str = json.dumps({"error": e.detail, "status": e.status_code}, default=str)
                             except Exception as e:
                                 result_str = json.dumps({"error": str(e)})
 
@@ -1179,22 +1177,19 @@ async def list_mcp_tools(
 @router.post("/mcp/call-tool", response_model=ai_schemas.McpToolResult)
 async def call_mcp_tool(
     request: McpCallToolRequest,
+    http_request: Request,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
 ):
-    """Run one AI tool as the current user.
-
-    Uses the in-app executor (the tools of utils/ai_tool_registry.py), not
-    the MCP server, so the caller's own engagement permissions apply.
-    """
+    """Run one in-app AI tool as the current user: the REST route it names,
+    called in-process with the caller's credentials, as the chat does."""
     tool_name = request.tool_name
     args = request.arguments
 
     try:
-        result = await _execute_mcp_tool(tool_name, args, current_user, db)
+        result = await ToolCaller.from_request(http_request).run(tool_name, args)
         return {"result": result}
-    except HTTPException:
-        raise
+    except ToolCallError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.detail)
     except ValueError as e:
         # Bad tool argument (e.g. an engagement status that isn't in the
         # enum) — a caller error, not a server fault. 400 so the message
@@ -1205,317 +1200,49 @@ async def call_mcp_tool(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-def _testcase_status(t) -> str:
-    """Collapse the is_executed / is_successful pair into the single status
-    string the list_testcases tool contract advertises."""
-    if not t.is_executed:
-        return "NOT_EXECUTED"
-    if t.is_successful is True:
-        return "PASSED"
-    if t.is_successful is False:
-        return "FAILED"
-    return "EXECUTED"
-
-
-async def _execute_mcp_tool(
-    tool_name: str, args: dict, user: User, db: AsyncSession
-) -> Any:
-    """Execute an MCP tool directly using the database.
-
-    Instead of proxying through the MCP server (which would require
-    managing SSE connections), we execute the same queries directly.
-    RBAC is enforced as in the REST API: each tool reads only the engagements
-    and record types the user holds the view permission for.
-    """
-    from sqlalchemy import select, func
-    from sqlalchemy import or_
-    from models.engagement import Engagement, EngagementStatus
-    from models.finding import Finding
+@router.get("/field-examples", response_model=ai_schemas.FieldExamples)
+async def field_examples(
+    resource_type: str = Query(..., max_length=64, description="finding, testcase, engagement or asset"),
+    field_name: str = Query(..., max_length=64, description="e.g. description, impact, steps_to_reproduce"),
+    limit: int = Query(3, ge=1, le=5),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """A few real examples of ONE field's text from records the caller can
+    view, newest first, so the assistant can match the house style. Only
+    that field (and each record's title), never a whole record."""
+    from sqlalchemy import select
+    from auth.rbac import scope_filter
     from models.asset import Asset
+    from models.engagement import Engagement
+    from models.finding import Finding
     from models.testcase import TestCase
 
-    # ── RBAC helper: restrict queries to accessible engagements ────────
-    is_privileged = user.role in (UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD)
-
-    def _scope_engagement_query(query):
-        """Engagements the user may view (engagement_view)."""
-        return _scope_by_permission(query, Engagement.id, Permission.ENGAGEMENT_VIEW.value)
-
-    def _scope_by_permission(query, eid_col, perm: str):
-        """Limit ``query`` to the engagements where the user holds ``perm``
-        (their engagement role, or the view-all tier), as the REST lists do.
-        Membership alone isn't enough, and isn't required either: a view-all
-        user sees what the REST API shows them."""
-        if is_privileged:
-            return query
-        from auth.rbac import engagements_with_permission
-        return query.where(eid_col.in_(engagements_with_permission(user.id, perm)))
-
-    async def _require_perm(eid: str, perm: str) -> None:
-        """GHSA-m9p9-2ccq-2348: tool layer must honor per-permission grants,
-        not just engagement membership."""
-        if is_privileged:
-            return
-        if not await check_engagement_permission(user.id, eid, perm, db):
-            raise HTTPException(403, "Insufficient permissions for this engagement.")
-
-    if tool_name == "list_engagements":
-        query = select(Engagement).order_by(Engagement.created_at.desc())
-        if args.get("status"):
-            # The model supplies this string, so it can be anything — an
-            # older tool schema advertised statuses that never existed
-            # ("active", "planned", "cancelled"). Binding it straight into
-            # the query handed asyncpg an invalid enum literal and blew up
-            # at execute time with a 500, which the model can't recover
-            # from. Resolve against the enum here and, on a miss, return a
-            # normal tool error naming the legal values so the model can
-            # simply retry with a real one.
-            raw_status = str(args["status"]).strip()
-            try:
-                status_enum = EngagementStatus(raw_status.upper())
-            except ValueError:
-                valid = ", ".join(s.value for s in EngagementStatus)
-                raise ValueError(
-                    f"Invalid engagement status {raw_status!r}. "
-                    f"Valid statuses are: {valid}."
-                )
-            query = query.where(Engagement.status == status_enum)
-        query = _scope_engagement_query(query)
-        result = await db.execute(query)
-        engagements = result.scalars().all()
-        return [
-            {
-                "id": e.id, "name": e.name, "status": e.status,
-                "client_name": e.client_name,
-                "start_date": str(e.start_date) if e.start_date else None,
-                "end_date": str(e.end_date) if e.end_date else None,
-            }
-            for e in engagements
-        ]
-
-    elif tool_name == "get_engagement":
-        query = select(Engagement).where(Engagement.id == args["engagement_id"])
-        query = _scope_engagement_query(query)
-        result = await db.execute(query)
-        e = result.scalar_one_or_none()
-        if not e:
-            raise HTTPException(404, "Engagement not found")
-        await _require_perm(e.id, Permission.ENGAGEMENT_VIEW.value)
-        return {
-            "id": e.id, "name": e.name, "status": e.status,
-            "description": e.description, "client_name": e.client_name,
-            "start_date": str(e.start_date) if e.start_date else None,
-            "end_date": str(e.end_date) if e.end_date else None,
-        }
-
-    elif tool_name == "list_findings":
-        eid = args.get("engagement_id")
-        if not eid:
-            raise HTTPException(400, "engagement_id required")
-        await _require_perm(eid, Permission.FINDING_VIEW.value)
-        query = select(Finding).where(Finding.engagement_id == eid).order_by(Finding.created_at.desc())
-        result = await db.execute(query)
-        findings = result.scalars().all()
-        return [
-            {
-                "id": f.id, "title": f.title, "severity": f.severity,
-                "status": f.status, "category": getattr(f, 'category', None),
-            }
-            for f in findings
-        ]
-
-    elif tool_name == "get_finding":
-        query = select(Finding).where(Finding.id == args["finding_id"])
-        query = _scope_by_permission(query, Finding.engagement_id, Permission.FINDING_VIEW.value)
-        result = await db.execute(query)
-        f = result.scalar_one_or_none()
-        if not f:
-            raise HTTPException(404, "Finding not found")
-        await _require_perm(f.engagement_id, Permission.FINDING_VIEW.value)
-        return {
-            "id": f.id, "title": f.title, "severity": f.severity,
-            "status": f.status, "description": f.description,
-            "impact": f.impact, "mitigations": getattr(f, 'mitigations', None),
-        }
-
-    elif tool_name == "list_assets":
-        eid = args.get("engagement_id")
-        if not eid:
-            raise HTTPException(400, "engagement_id required")
-        await _require_perm(eid, Permission.ASSET_VIEW.value)
-        query = select(Asset).where(Asset.engagement_id == eid).order_by(Asset.created_at.desc())
-        result = await db.execute(query)
-        assets = result.scalars().all()
-        # Asset has no `type` / `ip_address` columns — the real ones are
-        # `asset_type` and `identifier`. `a.type` raised AttributeError on
-        # every call, so this tool never once returned data; `ip_address`
-        # was a getattr default and silently reported null.
-        return [
-            {
-                "id": a.id, "name": a.name, "asset_type": a.asset_type,
-                "identifier": a.identifier,
-                "in_scope": a.in_scope, "is_pwned": a.is_pwned,
-            }
-            for a in assets
-        ]
-
-    elif tool_name == "list_notes":
-        # Was advertised to the model but never dispatched ("Unknown tool").
-        eid = args.get("engagement_id")
-        if not eid:
-            raise HTTPException(400, "engagement_id required")
-        await _require_perm(eid, Permission.NOTE_VIEW.value)
-        from models.note import Note
-        result = await db.execute(
-            select(Note).where(Note.engagement_id == eid).order_by(Note.updated_at.desc())
-        )
-        return [
-            {
-                "id": n.id, "title": n.title, "parent_id": n.parent_id,
-                # A preview, not the whole page: notes can be long.
-                "content_preview": (n.content or "")[:500],
-                "updated_at": str(n.updated_at) if n.updated_at else None,
-            }
-            for n in result.scalars().all()
-        ]
-
-    elif tool_name == "list_testcases":
-        eid = args.get("engagement_id")
-        if not eid:
-            raise HTTPException(400, "engagement_id required")
-        await _require_perm(eid, Permission.TESTCASE_VIEW.value)
-        query = select(TestCase).where(TestCase.engagement_id == eid).order_by(TestCase.created_at.desc())
-        result = await db.execute(query)
-        testcases = result.scalars().all()
-        # TestCase has no `status` / `result` columns — execution state
-        # lives in the `is_executed` / `is_successful` booleans. The old
-        # getattr defaults meant every test case came back as
-        # status=null result=null, so the model could never answer
-        # "which test cases failed?".
-        return [
-            {
-                "id": t.id, "title": t.title,
-                "category": t.category,
-                "status": _testcase_status(t),
-                "actual_result": t.actual_result,
-            }
-            for t in testcases
-        ]
-
-    elif tool_name == "search":
-        q = args.get("query", "")
-        if not q:
-            raise HTTPException(400, "query required")
-        results = []
-
-        eng_query = select(Engagement).where(Engagement.name.ilike(contains_pattern(q), escape="\\")).limit(10)
-        eng_query = _scope_engagement_query(eng_query)
-        eng_result = await db.execute(eng_query)
-        for e in eng_result.scalars().all():
-            results.append({"type": "engagement", "id": e.id, "title": e.name})
-
-        find_query = select(Finding).where(Finding.title.ilike(contains_pattern(q), escape="\\")).limit(10)
-        find_query = _scope_by_permission(find_query, Finding.engagement_id, Permission.FINDING_VIEW.value)
-        find_result = await db.execute(find_query)
-        for f in find_result.scalars().all():
-            results.append({"type": "finding", "id": f.id, "title": f.title})
-
-        return results
-
-    elif tool_name == "get_global_stats":
-        if is_privileged:
-            eng_count = (await db.execute(select(func.count(Engagement.id)))).scalar() or 0
-            find_count = (await db.execute(select(func.count(Finding.id)))).scalar() or 0
-            asset_count = (await db.execute(select(func.count(Asset.id)))).scalar() or 0
-        else:
-            # Each count covers the engagements where that type's *_view is
-            # held, as list_findings / list_assets do; membership isn't enough.
-            eng_count = (await db.execute(_scope_engagement_query(
-                select(func.count(Engagement.id))))).scalar() or 0
-            find_count = (await db.execute(_scope_by_permission(
-                select(func.count(Finding.id)), Finding.engagement_id, Permission.FINDING_VIEW.value)
-            )).scalar() or 0
-            asset_count = (await db.execute(_scope_by_permission(
-                select(func.count(Asset.id)), Asset.engagement_id, Permission.ASSET_VIEW.value)
-            )).scalar() or 0
-        return {
-            "total_engagements": eng_count,
-            "total_findings": find_count,
-            "total_assets": asset_count,
-        }
-
-    elif tool_name == "get_engagement_stats":
-        eid = args.get("engagement_id")
-        if not eid:
-            raise HTTPException(400, "engagement_id required")
-        # Verify user has access to this engagement
-        await _require_perm(eid, Permission.ENGAGEMENT_VIEW.value)
-        # Only the counts of types the caller can view (as the engagement
-        # counts endpoint does); the others are left out.
-        from auth.rbac import viewable_types
-        seen = {"finding", "asset", "testcase"} if is_privileged else await viewable_types(user, eid, db)
-        out = {}
-        for key, kind, model in (("findings", "finding", Finding), ("assets", "asset", Asset),
-                                 ("testcases", "testcase", TestCase)):
-            if kind in seen:
-                out[key] = (await db.execute(
-                    select(func.count(model.id)).where(model.engagement_id == eid)
-                )).scalar() or 0
-        return out
-
-    elif tool_name == "get_field_examples":
-        # Ground the in-editor assistant on how a specific field is written in
-        # OTHER records the user can see. Returns just that one field per
-        # example (never a whole record), RBAC-scoped like every other tool.
-        rt = str(args.get("resource_type", "")).strip().lower().replace(" template", "")
-        fname = str(args.get("field_name", "")).strip().lower().replace(" ", "_")
-        try:
-            limit = int(args.get("limit", 3))
-        except (ValueError, TypeError):
-            limit = 3
-        limit = max(1, min(5, limit))
-
-        field_map = _EXAMPLE_FIELD_COLUMNS.get(rt)
-        if not field_map:
-            raise ValueError(
-                f"Unknown resource_type {rt!r}. Valid: {', '.join(_EXAMPLE_FIELD_COLUMNS)}."
-            )
-        column = field_map.get(fname)
-        if not column:
-            raise ValueError(
-                f"Unknown field {fname!r} for {rt}. Valid fields: {', '.join(sorted(set(field_map)))}."
-            )
-        model_by_resource = {
-            "finding": Finding, "testcase": TestCase,
-            "engagement": Engagement, "asset": Asset,
-        }
-        Model = model_by_resource[rt]
-        col_attr = getattr(Model, column)
-
-        query = select(Model).where(col_attr.isnot(None), col_attr != "")
-        if Model is Engagement:
-            query = _scope_engagement_query(query)
-        else:
-            view_perm = {
-                Finding: Permission.FINDING_VIEW, TestCase: Permission.TESTCASE_VIEW, Asset: Permission.ASSET_VIEW,
-            }[Model]
-            query = _scope_by_permission(query, Model.engagement_id, view_perm.value)
-        # Fetch a few extra to absorb whitespace-only rows we drop below.
-        query = query.order_by(Model.created_at.desc()).limit(limit * 3)
-        rows = (await db.execute(query)).scalars().all()
-
-        examples = []
-        for r in rows:
-            val = (getattr(r, column) or "").strip()
-            if not val:
-                continue
-            examples.append({
-                "title": getattr(r, "title", None) or getattr(r, "name", None),
-                fname: val[:2000],
-            })
-            if len(examples) >= limit:
-                break
-        return {"resource_type": rt, "field": fname, "examples": examples}
-
-    else:
-        raise HTTPException(400, f"Unknown tool: {tool_name}")
+    rt = resource_type.strip().lower().replace(" template", "")
+    fname = field_name.strip().lower().replace(" ", "_")
+    field_map = _EXAMPLE_FIELD_COLUMNS.get(rt)
+    if not field_map:
+        raise HTTPException(400, f"Unknown resource_type {rt!r}. Valid: {', '.join(_EXAMPLE_FIELD_COLUMNS)}.")
+    column = field_map.get(fname)
+    if not column:
+        raise HTTPException(400, f"Unknown field {fname!r} for {rt}. Valid fields: {', '.join(sorted(set(field_map)))}.")
+    Model, eid_col, perm = {
+        "finding": (Finding, Finding.engagement_id, Permission.FINDING_VIEW),
+        "testcase": (TestCase, TestCase.engagement_id, Permission.TESTCASE_VIEW),
+        "asset": (Asset, Asset.engagement_id, Permission.ASSET_VIEW),
+        "engagement": (Engagement, Engagement.id, Permission.ENGAGEMENT_VIEW),
+    }[rt]
+    col = getattr(Model, column)
+    query = select(Model).where(col.isnot(None), col != "")
+    if (clause := scope_filter(current_user, eid_col, perm)) is not None:
+        query = query.where(clause)
+    # A few extra absorb whitespace-only values, dropped below.
+    rows = (await db.execute(query.order_by(Model.created_at.desc(), Model.id).limit(limit * 3))).scalars().all()
+    examples = []
+    for r in rows:
+        val = (getattr(r, column) or "").strip()
+        if val:
+            examples.append({"title": getattr(r, "title", None) or getattr(r, "name", None), fname: val[:2000]})
+        if len(examples) >= limit:
+            break
+    return {"resource_type": rt, "field": fname, "examples": examples}

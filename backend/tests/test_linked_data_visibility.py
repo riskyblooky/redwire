@@ -85,13 +85,17 @@ async def test_embedded_links_follow_their_view_permission(client, authenticate_
     assert [v["name"] for v in (await client.get(f"/findings/{finding.id}")).json()["vault_items"]] == [SECRET_VAULT]
 
 
-async def test_ai_engagement_stats_count_only_viewable_types(db_session, world):
-    from routers.ai import _execute_mcp_tool
+async def test_ai_engagement_stats_count_only_viewable_types(client, authenticate_as, world):
     eng, finding, vault, tc, member, full = world
-    stats = await _execute_mcp_tool("get_engagement_stats", {"engagement_id": eng.id}, member, db_session)
-    assert set(stats) == {"findings"}
-    stats = await _execute_mcp_tool("get_engagement_stats", {"engagement_id": eng.id}, full, db_session)
-    assert set(stats) == {"findings", "testcases"}
+
+    async def counts(user):
+        authenticate_as(user)
+        r = await client.post("/ai/mcp/call-tool", json={
+            "tool_name": "get_engagement_stats", "arguments": {"engagement_id": eng.id}})
+        assert r.status_code == 200, r.text
+        return set(r.json()["result"]["counts"])
+    assert {"testcases", "vault_items"}.isdisjoint(await counts(member))
+    assert {"findings", "testcases"} <= await counts(full)
 
 
 async def test_by_entity_needs_the_record(client, db_session, make_user, authenticate_as, world):

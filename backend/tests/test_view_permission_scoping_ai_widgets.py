@@ -25,21 +25,27 @@ async def _world(db_session, make_user):
     return eng, no_findings, with_findings, view_all
 
 
-async def test_ai_tools_follow_view_permissions(db_session, make_user):
-    from routers.ai import _execute_mcp_tool
-    eng, no_findings, with_findings, view_all = await _world(db_session, make_user)
+async def _tool(client, authenticate_as, user, name, args):
+    authenticate_as(user)
+    r = await client.post("/ai/mcp/call-tool", json={"tool_name": name, "arguments": args})
+    assert r.status_code == 200, r.text
+    return r.json()["result"]
 
-    ids = {e["id"] for e in await _execute_mcp_tool("list_engagements", {}, view_all, db_session)}
+
+async def test_ai_tools_follow_view_permissions(client, db_session, make_user, authenticate_as):
+    eng, no_findings, with_findings, view_all = await _world(db_session, make_user)
+    tool = lambda *a: _tool(client, authenticate_as, *a)  # noqa: E731
+
+    ids = {e["id"] for e in (await tool(view_all, "list_engagements", {}))["items"]}
     assert eng.id in ids
-    found = await _execute_mcp_tool("list_findings", {"engagement_id": eng.id}, view_all, db_session)
-    assert len(found) == 1
-    stats = await _execute_mcp_tool("get_global_stats", {}, view_all, db_session)
-    assert stats["total_engagements"] >= 1 and stats["total_findings"] >= 1
-    assert "findings" in await _execute_mcp_tool("get_engagement_stats", {"engagement_id": eng.id},
-                                                  view_all, db_session)
+    found = await tool(view_all, "list_findings", {"engagement_id": eng.id})
+    assert found["total"] == 1
+    stats = await tool(view_all, "get_global_stats", {})
+    assert stats["overview"]["total_engagements"] >= 1 and stats["overview"]["total_findings"] >= 1
+    assert "findings" in (await tool(view_all, "get_engagement_stats", {"engagement_id": eng.id}))["counts"]
 
     outsider = await make_user()
-    assert eng.id not in {e["id"] for e in await _execute_mcp_tool("list_engagements", {}, outsider, db_session)}
+    assert eng.id not in {e["id"] for e in (await tool(outsider, "list_engagements", {}))["items"]}
 
 
 async def test_dashboard_widget_counts_follow_view_permissions(client, db_session, make_user, authenticate_as):
