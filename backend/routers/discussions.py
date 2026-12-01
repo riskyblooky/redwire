@@ -28,6 +28,8 @@ logger = logging.getLogger(__name__)
 
 _logger = logging.getLogger(__name__)
 
+from schemas.user_ref import user_ref
+
 router = APIRouter(prefix="/discussions", tags=["discussions"])
 
 
@@ -474,9 +476,8 @@ async def get_comments(
     response_comments = []
     for comment in comments:
         comment_dict = CommentResponse.model_validate(comment).model_dump()
-        comment_dict["author_name"] = (comment.author.full_name or comment.author.username) if comment.author else None
-        comment_dict["author_profile_photo"] = comment.author.profile_photo if comment.author else None
-        comment_dict["resolver_name"] = (comment.resolver.full_name or comment.resolver.username) if comment.resolver else None
+        comment_dict.update(user_ref("created_by", comment.author, comment.created_by))
+        comment_dict.update(user_ref("resolved_by", comment.resolver, comment.resolved_by))
         response_comments.append(CommentResponse(**comment_dict))
     
     return listing.page(response_comments, page)
@@ -538,8 +539,8 @@ async def create_comment(
     comment = result.scalar_one()
     
     comment_dict = CommentResponse.model_validate(comment).model_dump()
-    comment_dict["author_name"] = (comment.author.full_name or comment.author.username) if comment.author else None
-    comment_dict["author_profile_photo"] = comment.author.profile_photo if comment.author else None
+    comment_dict.update(user_ref("created_by", comment.author, comment.created_by))
+    comment_dict.update(user_ref("resolved_by", None, comment.resolved_by))
     response = CommentResponse(**comment_dict)
 
     # Fire-and-forget: activity log + notifications (non-fatal)
@@ -634,9 +635,8 @@ async def update_comment(
     if _t:
         await _broadcast_discussion_update(_t, comment.thread_id, "updated_comment")
     comment_dict = CommentResponse.model_validate(comment).model_dump()
-    comment_dict["author_name"] = (comment.author.full_name or comment.author.username) if comment.author else None
-    comment_dict["author_profile_photo"] = comment.author.profile_photo if comment.author else None
-    comment_dict["resolver_name"] = (comment.resolver.full_name or comment.resolver.username) if comment.resolver else None
+    comment_dict.update(user_ref("created_by", comment.author, comment.created_by))
+    comment_dict.update(user_ref("resolved_by", comment.resolver, comment.resolved_by))
     return CommentResponse(**comment_dict)
 
 
@@ -705,9 +705,8 @@ async def _set_comment_resolved(comment_id: str, resolved: bool, db, current_use
     comment = result.scalar_one()
     
     comment_dict = CommentResponse.model_validate(comment).model_dump()
-    comment_dict["author_name"] = (comment.author.full_name or comment.author.username) if comment.author else None
-    comment_dict["author_profile_photo"] = comment.author.profile_photo if comment.author else None
-    comment_dict["resolver_name"] = (comment.resolver.full_name or comment.resolver.username) if comment.resolver else None
+    comment_dict.update(user_ref("created_by", comment.author, comment.created_by))
+    comment_dict.update(user_ref("resolved_by", comment.resolver, comment.resolved_by))
     response = CommentResponse(**comment_dict)
 
     # Get thread for engagement_id
@@ -811,8 +810,7 @@ async def get_activity_log(
     response_logs = []
     for log in logs:
         log_dict = ActivityLogResponse.model_validate(log).model_dump()
-        log_dict["user_name"] = (log.user.full_name or log.user.username) if log.user else "Deleted user"
-        log_dict["user_profile_photo"] = log.user.profile_photo if log.user else None
+        log_dict.update(user_ref("actor", log.user, log.user_id))
         response_logs.append(log_dict)
     
     return {"items": response_logs, "total": total}
@@ -1228,8 +1226,7 @@ async def get_activity_feed(
     items = []
     for log in logs:
         d = ActivityLogResponse.model_validate(log).model_dump()
-        d["user_name"] = (log.user.full_name or log.user.username) if log.user else "Deleted user"
-        d["user_profile_photo"] = log.user.profile_photo if log.user else None
+        d.update(user_ref("actor", log.user, log.user_id))
         d["action_category"] = _feed_action_category(log.action or "")
         d["content_kind"] = "none"
         d["content"] = None

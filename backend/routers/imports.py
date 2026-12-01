@@ -38,6 +38,8 @@ import uuid
 _log = logging.getLogger(__name__)
 
 
+from schemas.user_ref import user_ref
+
 router = APIRouter(prefix="/imports", tags=["imports"])
 
 
@@ -541,14 +543,13 @@ async def list_scan_imports(
                                pk=ScanImport.id, rank=rank)
     rows = await listing.count_and_page(
         db, response,
-        select(ScanImport, User.username, User.full_name).outerjoin(User, ScanImport.created_by == User.id)
+        select(ScanImport, User).outerjoin(User, ScanImport.created_by == User.id)
         .where(*filters),
         page, count_from=ScanImport, filters=filters, order=order)
 
     out = []
-    for scan, username, full_name in rows:
+    for scan, creator in rows:
         d = ScanImportResponse.model_validate(scan).model_dump()
-        d["created_by_username"] = username
-        d["created_by_full_name"] = full_name
+        d.update(user_ref("created_by", creator, scan.created_by))
         out.append(d)
     return listing.page(out, page)

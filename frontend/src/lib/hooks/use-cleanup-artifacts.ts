@@ -16,7 +16,9 @@ export interface CleanupArtifact {
     classification_suffix?: string | null;
     cleaned_at?: string;
     cleaned_by?: string;
-    cleaned_by_username?: string;
+    cleaned_by_username?: string | null;
+    cleaned_by_full_name?: string | null;
+    cleaned_by_profile_photo?: string | null;
     created_at: string;
     updated_at: string;
     created_by: string;

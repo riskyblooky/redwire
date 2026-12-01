@@ -75,16 +75,20 @@ AUDIT_EVENT_TYPES = (
 )
 
 
-def _event_row(e: SecurityEvent, names: dict) -> dict:
+def _event_row(e: SecurityEvent, users: dict) -> dict:
+    """``user_id`` / ``username`` name the account the event is about (for a
+    failed sign-in, the name typed, which may match no user); ``actor`` is
+    who did it."""
+    from schemas.user_ref import user_ref
+    subject = users.get(e.user_id)
     return {
         "id": e.id,
         "created_at": _iso(e.created_at),
         "event_type": e.event_type,
         "outcome": e.outcome,
         "user_id": e.user_id,
-        "username": e.username or names.get(e.user_id),
-        "actor_id": e.actor_id,
-        "actor_username": names.get(e.actor_id),
+        "username": e.username or getattr(subject, "username", None),
+        **user_ref("actor", users.get(e.actor_id), e.actor_id),
         "ip": e.ip,
         "user_agent": e.user_agent,
         "reason": e.reason,
@@ -92,12 +96,13 @@ def _event_row(e: SecurityEvent, names: dict) -> dict:
     }
 
 
-async def _usernames(db: AsyncSession, ids) -> dict:
+async def _users(db: AsyncSession, ids) -> dict:
+    """id -> User for the ids given (missing ones are left out)."""
     ids = {i for i in ids if i}
     if not ids:
         return {}
-    rows = await db.execute(select(User.id, User.username).where(User.id.in_(ids)))
-    return dict(rows.all())
+    rows = await db.execute(select(User).where(User.id.in_(ids)))
+    return {u.id: u for u in rows.scalars().all()}
 
 
 # ── Sign-in & security events ───────────────────────────────────────────────
@@ -136,7 +141,7 @@ async def list_events(
     rows = [r[0] for r in await listing.count_and_page(
         db, response, select(SecurityEvent).where(*conds), page, count_from=SecurityEvent, filters=conds, order=order)]
     total = page.total
-    names = await _usernames(db, [r.user_id for r in rows] + [r.actor_id for r in rows])
+    names = await _users(db, [r.user_id for r in rows] + [r.actor_id for r in rows])
     return {"items": [_event_row(r, names) for r in rows], "total": total}
 
 
@@ -501,10 +506,11 @@ async def sensitive_activity(
     rows = (await db.execute(
         select(ActivityLog).where(where).order_by(ActivityLog.created_at.desc(), ActivityLog.id).limit(limit).offset(skip)
     )).scalars().all()
-    names = await _usernames(db, [r.user_id for r in rows])
+    from schemas.user_ref import user_ref
+    users = await _users(db, [r.user_id for r in rows])
     return {"total": total, "items": [{
-        "id": r.id, "created_at": _iso(r.created_at), "action": r.action, "user_id": r.user_id,
-        "username": names.get(r.user_id), "resource_type": r.resource_type, "resource_id": r.resource_id,
+        "id": r.id, "created_at": _iso(r.created_at), "action": r.action,
+        **user_ref("actor", users.get(r.user_id), r.user_id), "resource_type": r.resource_type, "resource_id": r.resource_id,
         "resource_name": r.resource_name, "engagement_id": r.engagement_id or r.origin_engagement_id,
         "details": r.details,
     } for r in rows]}

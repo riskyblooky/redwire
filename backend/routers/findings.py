@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
 
 from utils.audit_links import log_link_change
 
+from schemas.user_ref import UserRef, user_ref
 from schemas.version import VersionDetail, VersionRestored, VersionSummary
 from utils.versioning import get_version, list_versions, load_version
 
@@ -1319,12 +1320,10 @@ class FindingReviewCreate(BaseModel):
     status: str = Field(..., description="APPROVED | CHANGES_REQUESTED")
 
 
-class FindingReviewResponse(BaseModel):
+class FindingReviewResponse(UserRef("reviewer")):
+    """``reviewer`` is None once the reviewer's account is deleted."""
     id: str
     finding_id: str
-    reviewer_id: Optional[str] = None  # None: the reviewer's account was deleted
-    reviewer_username: Optional[str] = None
-    reviewer_full_name: Optional[str] = None
     status: str
     created_at: datetime
     updated_at: datetime
@@ -1348,12 +1347,9 @@ async def _load_finding_for_review(finding_id: str, db: AsyncSession, current_us
 
 
 async def _review_to_response(db: AsyncSession, review) -> FindingReviewResponse:
-    row = (await db.execute(
-        select(User.username, User.full_name).where(User.id == review.reviewer_id)
-    )).first()
+    reviewer = await db.get(User, review.reviewer_id) if review.reviewer_id else None
     return FindingReviewResponse(
-        id=review.id, finding_id=review.finding_id, reviewer_id=review.reviewer_id,
-        reviewer_username=(row[0] if row else None), reviewer_full_name=(row[1] if row else None),
+        id=review.id, finding_id=review.finding_id, **user_ref("reviewer", reviewer, review.reviewer_id),
         status=review.status,
         created_at=review.created_at, updated_at=review.updated_at,
     )
@@ -1371,7 +1367,7 @@ async def list_finding_reviews(
     finding = await _load_finding_for_review(finding_id, db, current_user, write=False)
 
     rows = (await db.execute(
-        select(FindingReview, User.username, User.full_name)
+        select(FindingReview, User)
         .outerjoin(User, FindingReview.reviewer_id == User.id)
         .where(FindingReview.finding_id == finding_id)
         .order_by(FindingReview.updated_at.desc())
@@ -1380,10 +1376,9 @@ async def list_finding_reviews(
     my_review = None
     approvals = 0
     changes_requested = 0
-    for rv, uname, ufull in rows:
+    for rv, reviewer in rows:
         resp = FindingReviewResponse(
-            id=rv.id, finding_id=rv.finding_id, reviewer_id=rv.reviewer_id,
-            reviewer_username=uname, reviewer_full_name=ufull, status=rv.status,
+            id=rv.id, finding_id=rv.finding_id, **user_ref("reviewer", reviewer, rv.reviewer_id), status=rv.status,
             created_at=rv.created_at, updated_at=rv.updated_at,
         )
         reviews.append(resp)

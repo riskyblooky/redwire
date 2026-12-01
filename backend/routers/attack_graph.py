@@ -33,6 +33,8 @@ from schemas.attack_graph import (
     AttackerCreate, AttackerEdgeCreate, AttackerUpdate, LayoutCreate, LayoutPin, LayoutUpdate,
 )
 
+from schemas.user_ref import UserRef, user_ref
+
 router = APIRouter(prefix="/engagements", tags=["attack-graph"])
 
 
@@ -482,7 +484,7 @@ async def list_attack_graph_layouts(
     await require_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_VIEW, db, action="view this engagement's attack graph")
 
     result = await db.execute(
-        select(AttackGraphLayout, User.username)
+        select(AttackGraphLayout, User)
         # Outer: pinned_by is SET NULL when the user is deleted, and an
         # inner join hid that user's layouts from the list.
         .outerjoin(User, AttackGraphLayout.pinned_by == User.id)
@@ -495,8 +497,7 @@ async def list_attack_graph_layouts(
             "id": row.AttackGraphLayout.id,
             "name": row.AttackGraphLayout.name,
             "is_active": row.AttackGraphLayout.is_active,
-            "pinned_by": row.AttackGraphLayout.pinned_by,
-            "pinned_by_username": row.username,
+            **user_ref("pinned_by", row.User, row.AttackGraphLayout.pinned_by),
             "pinned_at": row.AttackGraphLayout.pinned_at.isoformat() if row.AttackGraphLayout.pinned_at else None,
         }
         for row in rows

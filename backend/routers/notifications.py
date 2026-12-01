@@ -12,12 +12,15 @@ from models.user import User
 from models.notification import Notification, NotificationPreference, EVENT_TYPES
 from auth.dependencies import get_current_user
 
+from schemas.user_ref import UserRef, user_ref
+
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
 
 # ── Schemas ──────────────────────────────────────────────────────────────────
 
-class NotificationResponse(BaseModel):
+class NotificationResponse(UserRef("actor")):
+    """``user_id`` is the recipient; ``actor`` is who caused it."""
     id: str
     user_id: str
     event_type: str
@@ -25,8 +28,6 @@ class NotificationResponse(BaseModel):
     message: Optional[str] = None
     link: Optional[str] = None
     is_read: bool
-    actor_id: Optional[str] = None
-    actor_name: Optional[str] = None
     engagement_id: Optional[str] = None
     created_at: datetime
 
@@ -54,13 +55,13 @@ _NOTIFICATION_SORTS = {"created_at": Notification.created_at, "event_type": Noti
 
 
 async def _page_notifications(db, response: Response, page: listing.ListParams, conds: list):
-    """(notification, actor name) rows for one page of the caller's
+    """(notification, actor) rows for one page of the caller's
     notifications, newest first by default, with X-Total-Count set."""
     rank = listing.search_rank(page.q, [Notification.title]) if page.q else None
     order = listing.order_keys(page, _NOTIFICATION_SORTS, default="created_at", default_descending=True,
                                pk=Notification.id, rank=rank)
     query = (
-        select(Notification, func.coalesce(User.full_name, User.username).label("actor_name"))
+        select(Notification, User)
         .outerjoin(User, Notification.actor_id == User.id)
         .where(*conds)
     )
@@ -91,12 +92,11 @@ async def get_notifications(
             message=n.message,
             link=n.link,
             is_read=n.is_read,
-            actor_id=n.actor_id,
-            actor_name=actor_name,
             engagement_id=n.engagement_id,
             created_at=n.created_at,
+            **user_ref("actor", actor, n.actor_id),
         )
-        for n, actor_name in rows
+        for n, actor in rows
     ], page)
 
 
@@ -129,10 +129,10 @@ async def browse_notifications(
     items = [
         NotificationResponse(
             id=n.id, user_id=n.user_id, event_type=n.event_type, title=n.title,
-            message=n.message, link=n.link, is_read=n.is_read, actor_id=n.actor_id,
-            actor_name=actor_name, engagement_id=n.engagement_id, created_at=n.created_at,
+            message=n.message, link=n.link, is_read=n.is_read,
+            engagement_id=n.engagement_id, created_at=n.created_at, **user_ref("actor", actor, n.actor_id),
         ).model_dump()
-        for n, actor_name in rows
+        for n, actor in rows
     ]
     return {"items": items, "total": total}
 

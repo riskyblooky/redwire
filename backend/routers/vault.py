@@ -40,13 +40,14 @@ from sqlalchemy.orm import selectinload
 from models.loaders import load, options
 from utils import storage_tx
 
+from schemas.user_ref import user_ref
+
 router = APIRouter(prefix="/vault", tags=["vault"])
 
 
 def _build_metadata_response(
     item: VaultItem,
-    creator_username: Optional[str] = None,
-    creator_profile_photo: Optional[str] = None,
+    creator=None,
 ) -> VaultItemResponse:
     """Build the metadata-only response shape from a VaultItem. The
     decrypted secret values are inspected to compute ``has_*`` flags
@@ -86,10 +87,8 @@ def _build_metadata_response(
         file_path=item.file_path,
         created_at=item.created_at,
         updated_at=item.updated_at,
-        created_by=item.created_by,
+        **user_ref("created_by", creator, item.created_by),
         updated_by=item.updated_by,
-        created_by_username=creator_username,
-        created_by_profile_photo=creator_profile_photo,
         findings=[
             {"id": f.id, "title": f.title, "severity": f.severity.value if hasattr(f.severity, "value") else str(f.severity)}
             for f in (getattr(item, "findings", None) or [])
@@ -145,7 +144,7 @@ async def get_vault_items(
         filters.append(listing.search_clause(page.q, [VaultItem.name, VaultItem.item_type,
                                                       VaultItem.description, VaultItem.filename]))
     query = (
-        select(VaultItem, User.username.label("creator_username"), User.profile_photo.label("creator_profile_photo"))
+        select(VaultItem, User)
         .outerjoin(User, VaultItem.created_by == User.id)
         .where(*filters)
         .options(
@@ -167,8 +166,8 @@ async def get_vault_items(
     rows = await listing.count_and_page(db, response, query, page, count_from=VaultItem,
                                         filters=filters, order=order)
     return listing.page([
-        _build_metadata_response(item, creator_username, creator_profile_photo)
-        for item, creator_username, creator_profile_photo in rows
+        _build_metadata_response(item, creator)
+        for item, creator in rows
     ], page)
 
 @router.post("", response_model=VaultItemResponse, status_code=status.HTTP_201_CREATED)
@@ -376,7 +375,7 @@ async def get_vault_item(
     returned by this endpoint — call ``GET /vault/{item_id}/reveal``
     to fetch decrypted credentials with audit logging."""
     result = await db.execute(
-        select(VaultItem, User.username.label("creator_username"), User.profile_photo.label("creator_profile_photo"))
+        select(VaultItem, User)
         .outerjoin(User, VaultItem.created_by == User.id)
         .where(VaultItem.id == item_id)
         .options(
@@ -388,11 +387,11 @@ async def get_vault_item(
     row = result.first()
     if not row:
         raise HTTPException(status_code=404, detail="Vault item not found")
-    item, creator_username, creator_profile_photo = row
+    item, creator = row
 
     await require_engagement_perm(current_user, item.engagement_id, Permission.VAULT_VIEW, db, action="view vault items")
 
-    return _build_metadata_response(item, creator_username, creator_profile_photo)
+    return _build_metadata_response(item, creator)
 
 
 @router.get("/{item_id}/reveal", response_model=VaultItemRevealResponse)
@@ -413,7 +412,7 @@ async def reveal_vault_item(
     drown the audit signal.
     """
     result = await db.execute(
-        select(VaultItem, User.username.label("creator_username"), User.profile_photo.label("creator_profile_photo"))
+        select(VaultItem, User)
         .outerjoin(User, VaultItem.created_by == User.id)
         .where(VaultItem.id == item_id)
         .options(
@@ -425,13 +424,13 @@ async def reveal_vault_item(
     row = result.first()
     if not row:
         raise HTTPException(status_code=404, detail="Vault item not found")
-    item, creator_username, creator_profile_photo = row
+    item, creator = row
 
     await require_engagement_perm(current_user, item.engagement_id, Permission.VAULT_VIEW, db, action="reveal vault credentials")
 
     # The EncryptedText column type already returned plaintext from
     # the ORM read; metadata + reveal both consume the same values.
-    metadata = _build_metadata_response(item, creator_username, creator_profile_photo)
+    metadata = _build_metadata_response(item, creator)
     response = VaultItemRevealResponse(
         **metadata.model_dump(),
         username=item.username,

@@ -21,6 +21,8 @@ from utils.collaboration import create_activity_log, build_change_summary, compu
 from sqlalchemy.orm import selectinload
 from models.loaders import load, options
 
+from schemas.user_ref import user_ref
+
 router = APIRouter(prefix="/cleanup-artifacts", tags=["cleanup-artifacts"])
 
 
@@ -118,8 +120,7 @@ async def get_cleanup_artifacts(
         item_dict["created_by_username"] = creator_username
         item_dict["created_by_full_name"] = creator_full_name
         item_dict["created_by_profile_photo"] = creator_profile_photo
-        if artifact.cleaned_by_user:
-            item_dict["cleaned_by_username"] = artifact.cleaned_by_user.username
+        item_dict.update(user_ref("cleaned_by", artifact.cleaned_by_user, artifact.cleaned_by))
         items.append(CleanupArtifactResponse(**item_dict))
 
     return listing.page(items, page)
@@ -155,8 +156,7 @@ async def get_cleanup_artifact(
     item_dict["created_by_username"] = creator_username
     item_dict["created_by_full_name"] = creator_full_name
     item_dict["created_by_profile_photo"] = creator_profile_photo
-    if artifact.cleaned_by_user:
-        item_dict["cleaned_by_username"] = artifact.cleaned_by_user.username
+    item_dict.update(user_ref("cleaned_by", artifact.cleaned_by_user, artifact.cleaned_by))
     return CleanupArtifactResponse(**item_dict)
 
 

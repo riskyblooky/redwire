@@ -2,6 +2,7 @@ from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import datetime
 from schemas._field_limits import DESCRIPTION, ENUM_STR, NAME, SHORT_LABEL, UUID_FIELD
+from schemas.user_ref import UserRef
 
 class EvidenceBase(BaseModel):
     original_filename: str = Field(..., max_length=NAME)
@@ -27,7 +28,7 @@ class EvidenceCreate(EvidenceBase):
     testcase_id: Optional[str] = Field(None, max_length=UUID_FIELD)
     engagement_id: Optional[str] = Field(None, max_length=UUID_FIELD)
 
-class EvidenceResponse(EvidenceBase):
+class EvidenceResponse(EvidenceBase, UserRef("created_by")):
     id: str
     finding_id: Optional[str] = None
     testcase_id: Optional[str] = None
@@ -38,10 +39,6 @@ class EvidenceResponse(EvidenceBase):
     mime_type: Optional[str]
     created_at: datetime
     updated_at: datetime
-    created_by: Optional[str] = None  # NULL once the user is deleted
-    created_by_username: Optional[str] = None
-    created_by_full_name: Optional[str] = None
-    created_by_profile_photo: Optional[str] = None
     updated_by: Optional[str] = None
     unresolved_thread_count: Optional[int] = 0
     finding_title: Optional[str] = None

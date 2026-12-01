@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import Optional, List
 from models.discussion import ResourceType
 from schemas._field_limits import TITLE, UUID_FIELD
+from schemas.user_ref import UserRef
 
 # Anchor for peer-review "highlight" comments — points a thread at a span of text
 # inside one field of the resource. See docs/anchored-comments-peer-review.md.
@@ -58,28 +59,23 @@ class CommentUpdate(BaseModel):
     content: Optional[str] = Field(None, max_length=32768)
     is_resolved: Optional[bool] = None
 
-class CommentResponse(BaseModel):
+class CommentResponse(UserRef("created_by"), UserRef("resolved_by")):
     id: str
     thread_id: str
     content: str
-    created_by: Optional[str] = None  # NULL once the user is deleted
     created_at: datetime
     is_resolvable: bool
     is_resolved: bool
-    resolved_by: Optional[str]
     resolved_at: Optional[datetime]
-    author_name: Optional[str] = None
-    author_profile_photo: Optional[str] = None
-    resolver_name: Optional[str] = None
 
     class Config:
         from_attributes = True
 
 # Activity Log Schemas
-class ActivityLogResponse(BaseModel):
+class ActivityLogResponse(UserRef("actor")):
+    """``actor`` is the user who acted (None once deleted)."""
     id: str
     engagement_id: str
-    user_id: Optional[str] = None  # NULL once the user is deleted
     action: str
     # Stored as a free String on the model (many loggers use types outside the
     # ResourceType enum: spray, user, stats_page, import, …). Typing this as the
@@ -89,7 +85,6 @@ class ActivityLogResponse(BaseModel):
     resource_name: Optional[str]
     details: Optional[str]
     created_at: datetime
-    user_name: Optional[str] = None
 
     class Config:
         from_attributes = True

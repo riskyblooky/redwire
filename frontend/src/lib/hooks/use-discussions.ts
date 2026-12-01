@@ -50,15 +50,18 @@ export interface Comment {
     id: string;
     thread_id: string;
     content: string;
-    created_by: string;
     created_at: string;
     is_resolvable: boolean;
     is_resolved: boolean;
-    resolved_by: string | null;
     resolved_at: string | null;
-    author_name: string | null;
-    author_profile_photo?: string | null;
-    resolver_name: string | null;
+    created_by: string | null;
+    created_by_username: string | null;
+    created_by_full_name: string | null;
+    created_by_profile_photo: string | null;
+    resolved_by: string | null;
+    resolved_by_username: string | null;
+    resolved_by_full_name: string | null;
+    resolved_by_profile_photo: string | null;
 }
 
 export interface CommentCreate {
@@ -70,15 +73,16 @@ export interface CommentCreate {
 export interface ActivityLog {
     id: string;
     engagement_id: string;
-    user_id: string;
     action: string;
     resource_type: ResourceType;
     resource_id: string;
     resource_name: string | null;
     details: string | null;
     created_at: string;
-    user_name: string | null;
-    user_profile_photo: string | null;
+    actor: string | null;
+    actor_username: string | null;
+    actor_full_name: string | null;
+    actor_profile_photo: string | null;
 }
 
 // Threads

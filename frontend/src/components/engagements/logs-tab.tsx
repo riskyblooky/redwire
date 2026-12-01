@@ -63,6 +63,7 @@ import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { useQueryClient } from '@tanstack/react-query';
 import { UserAvatar } from '@/components/ui/user-avatar';
+import { userRefAvatar, userRefName } from '@/lib/user-ref';
 
 interface LogsTabProps {
     engagementId: string;
@@ -324,12 +325,12 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                                             <TableCell>
                                                 <div className="flex items-center gap-2">
                                                     <UserAvatar
-                                                        user={{ id: log.user_id, username: log.user_name || 'System', profile_photo: (log as any).user_profile_photo }}
-                                                        userId={log.user_id}
-                                                        username={log.user_name}
+                                                        user={userRefAvatar(log, 'actor')}
+                                                        userId={log.actor ?? undefined}
+                                                        username={userRefName(log, 'actor')}
                                                         className="h-6 w-6"
                                                     />
-                                                    <span className="text-sm text-slate-300">{log.user_name || 'System'}</span>
+                                                    <span className="text-sm text-slate-300">{userRefName(log, 'actor')}</span>
                                                 </div>
                                             </TableCell>
                                             <TableCell>

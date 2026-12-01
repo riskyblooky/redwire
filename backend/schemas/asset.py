@@ -9,6 +9,7 @@ from schemas._field_limits import (
     TITLE,
     UUID_FIELD,
 )
+from schemas.user_ref import UserRef
 
 
 class LinkedCleanupArtifactResponse(BaseModel):
@@ -113,7 +114,7 @@ class AssetUpdate(BaseModel):
         # before the length check, so all-blank is refused.
         return v.strip() if isinstance(v, str) else v
 
-class AssetResponse(AssetBase):
+class AssetResponse(AssetBase, UserRef("created_by")):
     id: str
     engagement_id: str
     is_pwned: bool
@@ -121,11 +122,7 @@ class AssetResponse(AssetBase):
     in_scope: bool
     created_at: datetime
     updated_at: datetime
-    created_by: Optional[str] = None  # NULL once the user is deleted
     updated_by: Optional[str] = None
-    created_by_username: Optional[str] = None
-    created_by_full_name: Optional[str] = None
-    created_by_profile_photo: Optional[str] = None
     unresolved_thread_count: int = 0
     cleanup_artifacts: List[LinkedCleanupArtifactResponse] = []
     testcases: List[LinkedTestCaseResponse] = []

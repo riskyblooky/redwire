@@ -12,8 +12,10 @@ export interface SecurityEvent {
     outcome: EventOutcome;
     user_id: string | null;
     username: string | null;
-    actor_id: string | null;
+    actor: string | null;
     actor_username: string | null;
+    actor_full_name: string | null;
+    actor_profile_photo: string | null;
     ip: string | null;
     user_agent: string | null;
     reason: string | null;
@@ -161,8 +163,10 @@ export interface SensitiveActivity {
     id: string;
     created_at: string;
     action: string;
-    user_id: string;
-    username: string | null;
+    actor: string | null;
+    actor_username: string | null;
+    actor_full_name: string | null;
+    actor_profile_photo: string | null;
     resource_type: string;
     resource_id: string;
     resource_name: string | null;

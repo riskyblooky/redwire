@@ -17,6 +17,7 @@ from schemas._field_limits import (
     TITLE,
     UUID_FIELD,
 )
+from schemas.user_ref import UserRef
 
 
 
@@ -114,19 +115,16 @@ class FindingUpdate(BaseModel):
     score_model: Optional[str] = Field(None, max_length=64)
     score_inputs: Optional[dict] = None
 
-class FindingResponse(FindingBase):
+class FindingResponse(FindingBase, UserRef("created_by")):
+    # created_by is nullable (the mixin's fields all are): the column is ON
+    # DELETE SET NULL, so a finding whose creator was deleted must still
+    # serialize (was a 500 before).
     id: str
     engagement_id: str
     status: FindingStatus
-    # Nullable: the column is created_by ON DELETE SET NULL (AuditMixin), so a
-    # finding whose creator was deleted must still serialize (was a 500 before).
-    created_by: Optional[str] = None
     created_at: datetime
     updated_at: datetime
     updated_by: Optional[str] = None
-    created_by_username: Optional[str] = None
-    created_by_full_name: Optional[str] = None
-    created_by_profile_photo: Optional[str] = None
     evidence: list[EvidenceResponse] = []
     assets: list[LinkedAssetResponse] = []
     tags: list[TagResponse] = []

@@ -25,14 +25,16 @@ import { resourceTypeIcons, resourceTypeColors, openThreadFromLog } from './logs
 import { FeedItemPicker } from './feed-item-picker';
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { DateRangeFilter } from '@/components/ui/date-range-filter';
+import { userRefAvatar, userRefName } from '@/lib/user-ref';
 
 interface FeedChange { field: string; label: string; old: string | null; new: string | null }
 interface FeedItem {
     id: string;
     created_at: string;
-    user_id: string;
-    user_name: string;
-    user_profile_photo?: string | null;
+    actor: string | null;
+    actor_username: string | null;
+    actor_full_name: string | null;
+    actor_profile_photo: string | null;
     action: string;
     action_category: string;
     resource_type: string;
@@ -180,14 +182,14 @@ function FeedCard({ item, engagementId }: { item: FeedItem; engagementId: string
         <div className="rounded-lg border border-slate-800 bg-slate-900/40 p-3">
             <div className="flex items-start gap-3">
                 <UserAvatar
-                    user={{ id: item.user_id, username: item.user_name || 'System', profile_photo: item.user_profile_photo }}
-                    userId={item.user_id}
-                    username={item.user_name}
+                    user={userRefAvatar(item, 'actor')}
+                    userId={item.actor ?? undefined}
+                    username={userRefName(item, 'actor')}
                     className="mt-0.5 h-7 w-7 shrink-0"
                 />
                 <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="text-sm font-semibold text-slate-200">{item.user_name || 'System'}</span>
+                        <span className="text-sm font-semibold text-slate-200">{userRefName(item, 'actor')}</span>
                         <Badge variant="outline" className={cn('h-4 px-1.5 text-[10px] font-bold uppercase', ACTION_CATEGORY_STYLE[item.action_category] || ACTION_CATEGORY_STYLE.other)}>
                             {ACTION_CATEGORY_LABEL[item.action_category] || item.action}
                         </Badge>

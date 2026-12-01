@@ -38,6 +38,7 @@ import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { severityHex } from '@/lib/severity';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
+import { userRefName } from '@/lib/user-ref';
 
 
 // ── Types ──
@@ -76,7 +77,9 @@ interface SavedLayout {
     name: string;
     is_active: boolean;
     pinned_by: string;
-    pinned_by_username: string;
+    pinned_by_username: string | null;
+    pinned_by_full_name: string | null;
+    pinned_by_profile_photo: string | null;
     pinned_at: string;
 }
 
@@ -402,7 +405,7 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
                                         <div className="flex-1 min-w-0">
                                             <p className={`text-xs font-medium truncate ${layout.is_active ? 'text-indigo-300' : 'text-white'}`}>{layout.name}</p>
                                             <p className="text-[10px] text-slate-500">
-                                                {layout.pinned_by_username} · {parseUTCDate(layout.pinned_at).toLocaleDateString()}
+                                                {userRefName(layout, 'pinned_by')} · {parseUTCDate(layout.pinned_at).toLocaleDateString()}
                                             </p>
                                         </div>
                                     )}

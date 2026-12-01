@@ -238,7 +238,7 @@ export function ApiTokenManagement() {
                                 <tbody>
                                     {tokenPage.rows.map((t) => (
                                         <tr key={t.id} className={`border-b border-slate-800 ${!t.is_active ? 'opacity-40' : ''}`}>
-                                            <td className="py-2 px-3 text-white">{t.username || t.user_id.slice(0, 8)}</td>
+                                            <td className="py-2 px-3 text-white">{t.owner_full_name || t.owner_username || t.user_id.slice(0, 8)}</td>
                                             <td className="py-2 px-3 text-slate-300">{t.name}</td>
                                             <td className="py-2 px-3 font-mono text-slate-500">{t.token_prefix}...</td>
                                             <td className="py-2 px-3">

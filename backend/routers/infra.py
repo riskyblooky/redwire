@@ -57,6 +57,8 @@ from utils.storage import storage_service
 from utils.uploads import MAX_VAULT_FILE_BYTES, read_upload_capped, content_disposition_attachment
 from utils import storage_tx
 
+from schemas.user_ref import user_ref
+
 router = APIRouter(prefix="/infra", tags=["infrastructure"])
 
 
@@ -512,8 +514,8 @@ async def list_infra_vault(
         resp = _vault_response(vi)
         if vi.created_by:
             user = await db.get(User, vi.created_by)
-            if user:
-                resp.created_by_username = user.username
+            for k, v in user_ref("created_by", user, vi.created_by).items():
+                setattr(resp, k, v)
         responses.append(resp)
 
     return responses

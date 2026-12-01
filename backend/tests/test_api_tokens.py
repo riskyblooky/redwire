@@ -117,7 +117,7 @@ async def test_admin_endpoints_are_gated(client, make_user, bearer):
 
     assert (await client.get("/admin/api-tokens", headers=bearer(op))).status_code == 403
     listed = (await client.get("/admin/api-tokens", headers=bearer(roa))).json()["items"]
-    mine = [t for t in listed if t["username"] == op.username]
+    mine = [t for t in listed if t["owner_username"] == op.username]
     assert len(mine) == 1 and "raw_token" not in mine[0] and "token_hash" not in mine[0]
 
     body = {"name": "svc", "user_id": op.id, "permission": "ro"}

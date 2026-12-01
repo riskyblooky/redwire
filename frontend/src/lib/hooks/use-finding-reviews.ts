@@ -6,9 +6,10 @@ export type ReviewStatus = 'APPROVED' | 'CHANGES_REQUESTED';
 export interface FindingReview {
     id: string;
     finding_id: string;
-    reviewer_id: string;
-    reviewer_username?: string | null;
-    reviewer_full_name?: string | null;
+    reviewer: string | null;
+    reviewer_username: string | null;
+    reviewer_full_name: string | null;
+    reviewer_profile_photo: string | null;
     status: ReviewStatus;
     created_at: string;
     updated_at: string;

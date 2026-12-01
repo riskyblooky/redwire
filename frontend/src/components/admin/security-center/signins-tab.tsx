@@ -156,7 +156,7 @@ export function SigninsTab({ initialIp }: { initialIp?: string }) {
                                     <td className={TD}><OutcomeBadge outcome={e.outcome} /></td>
                                     <td className={`${TD} text-xs`}>
                                         {e.username ?? '—'}
-                                        {e.actor_username && e.actor_id !== e.user_id && <span className="block text-muted-foreground">by {e.actor_username}</span>}
+                                        {e.actor_username && e.actor !== e.user_id && <span className="block text-muted-foreground">by {e.actor_full_name || e.actor_username}</span>}
                                     </td>
                                     <td className={`${TD} font-mono text-xs`}>
                                         {e.ip ? <button className="hover:underline" onClick={() => { setIp(e.ip!); reset(); }}>{e.ip}</button> : '—'}

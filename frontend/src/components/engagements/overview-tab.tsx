@@ -51,6 +51,7 @@ import {
     Tooltip,
 } from 'recharts';
 import { ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
+import { userRefAvatar, userRefName } from '@/lib/user-ref';
 
 // Types
 interface ActivityLog {
@@ -60,8 +61,10 @@ interface ActivityLog {
     resource_id: string;
     resource_name?: string;
     engagement_id: string;
-    user_id: string;
-    user_name: string;
+    actor: string | null;
+    actor_username: string | null;
+    actor_full_name: string | null;
+    actor_profile_photo: string | null;
     details: string;
     created_at: string;
     finding_id?: string;
@@ -532,8 +535,8 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                                                 </div>
                                                 <p className="text-sm font-medium text-slate-200 group-hover:text-blue-400 transition-colors truncate">{activity.details}</p>
                                                 <div className="flex items-center gap-2 mt-1">
-                                                    <UserAvatar user={engagement?.assigned_users?.find((u: any) => u.id === activity.user_id)} userId={activity.user_id} username={activity.user_name} className="h-4 w-4" />
-                                                    <span className="text-[11px] text-slate-500">{activity.user_name}</span>
+                                                    <UserAvatar user={userRefAvatar(activity, 'actor')} userId={activity.actor ?? undefined} username={userRefName(activity, 'actor')} className="h-4 w-4" />
+                                                    <span className="text-[11px] text-slate-500">{userRefName(activity, 'actor')}</span>
                                                     {activity.resource_name && (<><span className="text-slate-700 mx-1">•</span><span className="text-[11px] text-slate-600 truncate italic">{activity.resource_name}</span></>)}
                                                 </div>
                                             </div>

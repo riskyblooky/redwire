@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { cn, parseUTCDate } from '@/lib/utils';
 import { UserName } from '@/components/ui/user-name';
+import { userRefName } from '@/lib/user-ref';
 
 const ARTIFACT_TYPES: Record<string, { label: string; icon: any; color: string; bg: string; border: string }> = {
     SSH_KEY: { label: 'SSH Key', icon: Key, color: 'text-amber-400', bg: 'bg-amber-500/10', border: 'border-amber-500/30' },
@@ -186,7 +187,7 @@ export function CleanupDetailModal({ artifact: partialArtifact, open, onOpenChan
                                     <h4 className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Cleaned</h4>
                                     <div className="flex items-center gap-1.5 text-emerald-400">
                                         <User className="h-3 w-3" />
-                                        <span>{artifact.cleaned_by_username || 'Unknown'}</span>
+                                        <span>{userRefName(artifact, 'cleaned_by')}</span>
                                     </div>
                                     <div className="flex items-center gap-1.5 text-slate-500">
                                         <Calendar className="h-3 w-3" />

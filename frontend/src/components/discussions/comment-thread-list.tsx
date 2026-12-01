@@ -1,4 +1,5 @@
 'use client';
+import { userRefName } from '@/lib/user-ref';
 
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
@@ -61,18 +62,18 @@ function RailComment({ comment, engagementId, onDelete, deleting }: {
     onDelete: (c: Comment) => void;
     deleting: boolean;
 }) {
-    const canDelete = useCanDelete(engagementId, 'discussion', comment.created_by);
+    const canDelete = useCanDelete(engagementId, 'discussion', comment.created_by ?? undefined);
     return (
         <div className="group/rc rounded-md bg-slate-900/50 border border-slate-800/50 p-2">
             <div className="flex items-center justify-between gap-2 mb-0.5">
                 <span className="flex items-center gap-1.5 min-w-0">
                     <AvatarWithName
-                        userId={comment.created_by}
-                        name={comment.author_name}
-                        photo={comment.author_profile_photo}
+                        userId={comment.created_by ?? undefined}
+                        name={userRefName(comment, 'created_by')}
+                        photo={comment.created_by_profile_photo}
                         className="h-4 w-4 text-[8px]"
                     />
-                    <span className="text-[11px] font-semibold text-slate-300 truncate">{comment.author_name || 'Unknown'}</span>
+                    <span className="text-[11px] font-semibold text-slate-300 truncate">{userRefName(comment, 'created_by')}</span>
                 </span>
                 <span className="flex items-center gap-1 shrink-0">
                     <span className="text-[10px] text-slate-500 tabular-nums">{ago(comment.created_at)}</span>
@@ -173,8 +174,8 @@ export function CommentThread({ thread, active, orphaned, showQuote = true, onAc
                 <ChevronRight className={cn('h-3.5 w-3.5 text-slate-500 shrink-0 transition-transform', open && 'rotate-90')} />
                 <AvatarWithName
                     userId={creator?.created_by || thread.created_by}
-                    name={creator?.author_name}
-                    photo={creator?.author_profile_photo}
+                    name={creator ? userRefName(creator, 'created_by') : undefined}
+                    photo={creator?.created_by_profile_photo}
                     className="h-4 w-4 text-[8px] shrink-0"
                 />
                 <span className="min-w-0 flex-1 flex items-center gap-1 text-[11px]">

@@ -70,4 +70,5 @@ async def store_evidence(
     await db.refresh(evidence)
     evidence.created_by_username = uploader.username
     evidence.created_by_full_name = uploader.full_name
+    evidence.created_by_profile_photo = uploader.profile_photo
     return evidence

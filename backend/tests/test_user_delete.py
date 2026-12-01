@@ -36,7 +36,8 @@ async def test_delete_user_with_history_keeps_records(client, db_session, make_u
         assert len(rows) == 1 and getattr(rows[0], col.key) is None, model.__name__
 
     feed = (await client.get("/discussions/activity/feed", params={"engagement_id": eng.id, "include_all": True})).json()
-    assert feed["items"][0]["user_name"] == "Deleted user"
+    item = feed["items"][0]
+    assert item["actor"] is None and item["actor_username"] is None  # the UI labels it "Deleted user"
 
 
 async def test_delete_user_keeps_org_rules_and_reviews(client, db_session, make_user, authenticate_as):

@@ -25,6 +25,8 @@ from utils.hash_utils import (
 from utils.paths import ensure_within
 
 logger = logging.getLogger(__name__)
+from schemas.user_ref import UserRef, user_ref
+
 router = APIRouter(prefix="/wordlist", tags=["wordlist"])
 
 UPLOAD_DIR = "uploads/wordlists"
@@ -51,13 +53,12 @@ class LookupHashResponse(BaseModel):
     hash_type: Optional[str] = None
     note: Optional[str] = None
 
-class WordlistStatusItem(BaseModel):
+class WordlistStatusItem(UserRef("uploaded_by")):
     id: str
     filename: str
     entry_count: int
     status: str
     error_message: Optional[str] = None
-    uploaded_by: Optional[str] = None
     created_at: str
 
 class WordlistStatusResponse(BaseModel):
@@ -151,19 +152,19 @@ async def get_wordlist_status(
 ):
     """Get status of all uploaded wordlists and Bloom filter."""
     result = await db.execute(
-        select(WordlistMeta).order_by(WordlistMeta.created_at.desc())
+        select(WordlistMeta, User).outerjoin(User, WordlistMeta.uploaded_by == User.id)
+        .order_by(WordlistMeta.created_at.desc())
     )
-    metas = result.scalars().all()
 
     items = []
-    for m in metas:
+    for m, uploader in result.all():
         items.append(WordlistStatusItem(
             id=m.id,
             filename=m.filename,
             entry_count=m.entry_count,
             status=m.status,
             error_message=m.error_message,
-            uploaded_by=m.uploaded_by,
+            **user_ref("uploaded_by", uploader, m.uploaded_by),
             created_at=m.created_at.isoformat() if m.created_at else "",
         ))
 

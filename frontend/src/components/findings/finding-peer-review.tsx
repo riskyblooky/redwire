@@ -1,4 +1,5 @@
 'use client';
+import { userRefName } from '@/lib/user-ref';
 
 import { useState } from 'react';
 import {
@@ -182,7 +183,7 @@ export function FindingPeerReview({ findingId }: { findingId: string }) {
                             <div className="flex items-center justify-between gap-2">
                                 <span className="text-[11px] font-medium text-slate-300 truncate flex items-center gap-1.5">
                                     <UserRound className="h-3 w-3 text-slate-500 shrink-0" />
-                                    {r.reviewer_full_name || r.reviewer_username || 'Unknown'}
+                                    {userRefName(r, 'reviewer')}
                                 </span>
                                 <span className="flex items-center gap-1.5 shrink-0">
                                     {r.status === 'APPROVED' ? (

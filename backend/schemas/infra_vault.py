@@ -7,6 +7,7 @@ from schemas._field_limits import (
     NAME,
     SHORT_LABEL,
 )
+from schemas.user_ref import UserRef
 
 
 class InfraVaultItemCreate(BaseModel):
@@ -27,7 +28,7 @@ class InfraVaultItemUpdate(BaseModel):
     description: Optional[str] = Field(None, max_length=DESCRIPTION)
 
 
-class InfraVaultItemResponse(BaseModel):
+class InfraVaultItemResponse(UserRef("created_by")):
     """List / write response — never carries the secret fields; only
     ``GET .../vault/{id}/reveal`` does (audited), as on the engagement vault."""
     id: str
@@ -39,9 +40,7 @@ class InfraVaultItemResponse(BaseModel):
     has_note: bool = False
     filename: Optional[str] = None
     description: Optional[str] = None
-    created_by: Optional[str] = None
     updated_by: Optional[str] = None
-    created_by_username: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 

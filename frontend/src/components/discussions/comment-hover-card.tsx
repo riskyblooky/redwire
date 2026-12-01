@@ -2,6 +2,7 @@
 
 import { useComments, type Thread } from '@/lib/hooks/use-discussions';
 import { MessageSquare } from 'lucide-react';
+import { userRefName } from '@/lib/user-ref';
 
 /**
  * Small popover shown when hovering a comment highlight in the editor: the first
@@ -23,7 +24,7 @@ export function CommentHoverCard({ thread, rect, onOpen }: { thread: Thread; rec
             {first ? (
                 <>
                     <div className="flex items-center justify-between gap-2 mb-0.5">
-                        <span className="text-[11px] font-semibold text-slate-300 truncate">{first.author_name || 'Unknown'}</span>
+                        <span className="text-[11px] font-semibold text-slate-300 truncate">{userRefName(first, 'created_by')}</span>
                     </div>
                     <p className="text-[11px] text-slate-400 line-clamp-3 leading-snug">{first.content}</p>
                 </>

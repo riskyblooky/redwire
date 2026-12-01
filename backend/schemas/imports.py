@@ -14,6 +14,7 @@ from schemas._field_limits import (
     TITLE,
     UUID_FIELD,
 )
+from schemas.user_ref import UserRef
 
 
 class PreviewPort(BaseModel):
@@ -76,7 +77,7 @@ class CommitResponse(BaseModel):
     scan_import_id: Optional[str] = None
 
 
-class ScanImportResponse(BaseModel):
+class ScanImportResponse(UserRef("created_by")):
     id: str
     engagement_id: str
     source_tool: str
@@ -96,9 +97,6 @@ class ScanImportResponse(BaseModel):
     assets_merged: int = 0
     findings_created: int = 0
     ports_added: int = 0
-    created_by: Optional[str] = None
-    created_by_username: Optional[str] = None
-    created_by_full_name: Optional[str] = None
     created_at: Optional[datetime] = None
 
     class Config:

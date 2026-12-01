@@ -10,6 +10,7 @@ from schemas._field_limits import (
     TITLE,
     UUID_FIELD,
 )
+from schemas.user_ref import UserRef
 
 class TestCaseBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=TITLE)
@@ -101,17 +102,13 @@ class LinkedAssetResponse(BaseModel):
         from_attributes = True
 
 
-class TestCaseResponse(TestCaseBase):
+class TestCaseResponse(TestCaseBase, UserRef("created_by")):
     id: str
     engagement_id: str
     parent_id: Optional[str] = None
     created_at: datetime
     updated_at: datetime
-    created_by: Optional[str] = None  # SET NULL when the creator is deleted
     updated_by: Optional[str] = None
-    created_by_username: Optional[str] = None
-    created_by_full_name: Optional[str] = None
-    created_by_profile_photo: Optional[str] = None
     unresolved_thread_count: int = 0
     findings: list[LinkedFindingResponse] = []
     vault_items: list[LinkedVaultItemResponse] = []

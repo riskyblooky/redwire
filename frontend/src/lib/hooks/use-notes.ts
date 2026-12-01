@@ -31,7 +31,9 @@ export interface Note {
     created_by_username?: string;
     created_by_profile_photo?: string;
     updated_by?: string;
-    updated_by_username?: string;
+    updated_by_username?: string | null;
+    updated_by_full_name?: string | null;
+    updated_by_profile_photo?: string | null;
     created_at: string;
     updated_at: string;
     linked_findings: LinkedResourceRef[];

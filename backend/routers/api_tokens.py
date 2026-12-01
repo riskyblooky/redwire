@@ -37,6 +37,8 @@ from utils.timeutil import to_naive_utc
 
 logger = logging.getLogger(__name__)
 
+from schemas.user_ref import user_ref
+
 router = APIRouter(tags=["api-tokens"])
 
 _TOKEN_SORTS = {
@@ -243,7 +245,7 @@ async def admin_list_tokens(
         filters.append(listing.search_clause(page.q, [ApiToken.name, ApiToken.token_prefix, User.username, User.full_name]))
     sortable = {**_TOKEN_SORTS, "username": func.lower(User.username)}
     order = listing.order_keys(page, sortable, default="created_at", default_descending=True, pk=ApiToken.id)
-    query = select(ApiToken, User.username, User.full_name).join(User, ApiToken.user_id == User.id).where(*filters)
+    query = select(ApiToken, User).join(User, ApiToken.user_id == User.id).where(*filters)
     total = (await db.execute(
         select(func.count()).select_from(ApiToken).join(User, ApiToken.user_id == User.id).where(*filters)
     )).scalar_one()
@@ -265,10 +267,9 @@ async def admin_list_tokens(
             expires_at=token.expires_at,
             is_active=token.is_active,
             created_by=token.created_by,
-            username=username,
-            user_full_name=full_name,
+            **user_ref("owner", owner, token.user_id),
         )
-        for token, username, full_name in rows
+        for token, owner in rows
     ], page)
 
 

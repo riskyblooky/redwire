@@ -9,6 +9,7 @@ from schemas._field_limits import (
     TITLE,
     UUID_FIELD,
 )
+from schemas.user_ref import UserRef
 
 
 class LinkedFindingSummary(BaseModel):
@@ -63,19 +64,13 @@ class CleanupArtifactUpdate(BaseModel):
     classification_suffix: Optional[str] = Field(None, max_length=SHORT_LABEL)
 
 
-class CleanupArtifactResponse(CleanupArtifactBase):
+class CleanupArtifactResponse(CleanupArtifactBase, UserRef("created_by"), UserRef("cleaned_by")):
     id: str
     engagement_id: str
     cleaned_at: Optional[datetime] = None
-    cleaned_by: Optional[str] = None
     created_at: datetime
     updated_at: datetime
-    created_by: Optional[str] = None  # NULL once the user is deleted
     updated_by: Optional[str] = None
-    created_by_username: Optional[str] = None
-    created_by_full_name: Optional[str] = None
-    created_by_profile_photo: Optional[str] = None
-    cleaned_by_username: Optional[str] = None
     findings: List[LinkedFindingSummary] = []
     testcases: List[LinkedTestCaseSummary] = []
     assets: List[LinkedAssetSummary] = []

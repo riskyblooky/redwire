@@ -1,4 +1,5 @@
 'use client';
+import { userRefName } from '@/lib/user-ref';
 
 import { apiErrorMessage } from '@/lib/api';
 import { useEffect, useState } from 'react';
@@ -212,8 +213,8 @@ export default function NotificationsPage() {
                                         <Badge variant="outline" className="h-4 border-slate-700 bg-slate-800/60 px-1.5 text-[10px] text-slate-400">
                                             {eventLabel(n.event_type)}
                                         </Badge>
-                                        {n.actor_name && (
-                                            <span className="flex items-center gap-1"><UserIcon className="h-3 w-3" />{n.actor_name}</span>
+                                        {n.actor && (
+                                            <span className="flex items-center gap-1"><UserIcon className="h-3 w-3" />{userRefName(n, 'actor')}</span>
                                         )}
                                         <span title={parseUTCDate(n.created_at).toLocaleString()}>
                                             {formatDistanceToNow(parseUTCDate(n.created_at), { addSuffix: true })}

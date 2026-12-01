@@ -28,6 +28,8 @@ logger = logging.getLogger(__name__)
 
 from utils.audit_links import log_link_change
 
+from schemas.user_ref import UserRef, user_ref
+
 router = APIRouter(tags=["notes"])
 
 
@@ -70,17 +72,12 @@ class LinkedCleanupRef(BaseModel):
     class Config:
         from_attributes = True
 
-class NoteResponse(BaseModel):
+class NoteResponse(UserRef("created_by"), UserRef("updated_by")):
     id: str
     engagement_id: str
     parent_id: Optional[str] = None
     title: str
     content: Optional[str] = ""
-    created_by: Optional[str] = None  # NULL once the user is deleted
-    created_by_username: Optional[str] = None
-    created_by_profile_photo: Optional[str] = None
-    updated_by: Optional[str] = None
-    updated_by_username: Optional[str] = None
     created_at: datetime
     updated_at: datetime
     linked_findings: list[LinkedResourceRef] = []
@@ -95,19 +92,17 @@ class NoteResponse(BaseModel):
 
 # ─── Helpers ───────────────────────────────────────────────────────────
 
-def _build_note_response(note, creator_username=None, creator_profile_photo=None, editor_username=None):
-    """Build NoteResponse from a Note ORM object with eagerly loaded linked resources."""
+def _build_note_response(note, creator=None, editor=None):
+    """Build NoteResponse from a Note ORM object with eagerly loaded linked
+    resources; ``creator`` / ``editor`` are the User rows (None if deleted)."""
     return NoteResponse(
         id=note.id,
         engagement_id=note.engagement_id,
         parent_id=note.parent_id,
         title=note.title,
         content=note.content,
-        created_by=note.created_by,
-        created_by_username=creator_username,
-        created_by_profile_photo=creator_profile_photo,
-        updated_by=note.updated_by,
-        updated_by_username=editor_username,
+        **user_ref("created_by", creator, note.created_by),
+        **user_ref("updated_by", editor, note.updated_by),
         created_at=note.created_at,
         updated_at=note.updated_at,
         linked_findings=[LinkedResourceRef(id=f.id, title=f.title) for f in (note.findings or [])],
@@ -116,6 +111,13 @@ def _build_note_response(note, creator_username=None, creator_profile_photo=None
         linked_vault_items=[LinkedVaultRef(id=v.id, name=v.name, item_type=v.item_type) for v in (note.vault_items or [])],
         linked_cleanup_artifacts=[LinkedCleanupRef(id=c.id, title=c.title, artifact_type=c.artifact_type) for c in (note.cleanup_artifacts or [])],
     )
+
+
+async def _note_response(db, note):
+    from models.user import User as UserModel
+    creator = await db.get(UserModel, note.created_by) if note.created_by else None
+    editor = await db.get(UserModel, note.updated_by) if note.updated_by else None
+    return _build_note_response(note, creator, editor)
 
 
 # ─── Endpoints ─────────────────────────────────────────────────────────
@@ -135,22 +137,18 @@ async def get_notes(
     ``updated_at`` (default), ``created_at`` or ``title``."""
     await require_engagement_perm(current_user, engagement_id, Permission.NOTE_VIEW, db, action="view notes")
 
+    from sqlalchemy.orm import aliased
     from models.user import User as UserModel
-    CreatorUser = UserModel.__table__.alias("creator_user")
-    EditorUser = UserModel.__table__.alias("editor_user")
+    CreatorUser = aliased(UserModel, name="creator_user")
+    EditorUser = aliased(UserModel, name="editor_user")
 
     filters = [Note.engagement_id == engagement_id]
     if page.q:
         filters.append(listing.search_clause(page.q, [Note.title, Note.content]))
     query = (
-        select(
-            Note,
-            CreatorUser.c.username.label("creator_username"),
-            CreatorUser.c.profile_photo.label("creator_profile_photo"),
-            EditorUser.c.username.label("editor_username"),
-        )
-        .outerjoin(CreatorUser, Note.created_by == CreatorUser.c.id)
-        .outerjoin(EditorUser, Note.updated_by == EditorUser.c.id)
+        select(Note, CreatorUser, EditorUser)
+        .outerjoin(CreatorUser, Note.created_by == CreatorUser.id)
+        .outerjoin(EditorUser, Note.updated_by == EditorUser.id)
         .where(*filters)
         .options(*options("NOTE"))
     )
@@ -161,8 +159,8 @@ async def get_notes(
     rows = await listing.count_and_page(db, response, query, page, count_from=Note, filters=filters, order=order)
 
     notes = []
-    for note, creator_username, creator_profile_photo, editor_username in rows:
-        notes.append(_build_note_response(note, creator_username, creator_profile_photo, editor_username))
+    for note, creator, editor in rows:
+        notes.append(_build_note_response(note, creator, editor))
 
     return listing.page(notes, page)
 
@@ -182,19 +180,7 @@ async def get_note(
 
     await require_engagement_perm(current_user, note.engagement_id, Permission.NOTE_VIEW, db)
 
-    # Get usernames and profile photo
-    from models.user import User as UserModel
-    creator_result = await db.execute(select(UserModel.username, UserModel.profile_photo).where(UserModel.id == note.created_by))
-    creator_row = creator_result.first()
-    creator_username = creator_row[0] if creator_row else None
-    creator_profile_photo = creator_row[1] if creator_row else None
-
-    editor_username = None
-    if note.updated_by:
-        editor_result = await db.execute(select(UserModel.username).where(UserModel.id == note.updated_by))
-        editor_username = editor_result.scalar_one_or_none()
-
-    return _build_note_response(note, creator_username, creator_profile_photo, editor_username)
+    return await _note_response(db, note)
 
 
 @router.post("/engagements/{engagement_id}/notes", response_model=NoteResponse, status_code=status.HTTP_201_CREATED)
@@ -265,12 +251,7 @@ async def create_note(
         except Exception:
             pass
 
-    return _build_note_response(
-        db_note,
-        creator_username=current_user.username,
-        creator_profile_photo=current_user.profile_photo,
-        editor_username=None,
-    )
+    return _build_note_response(db_note, creator=current_user)
 
 
 @router.put("/notes/{note_id}", response_model=NoteResponse)
@@ -380,17 +361,7 @@ async def update_note(
         )
         await db.commit()
 
-    # Get usernames and profile photo
-    from models.user import User as UserModel
-    creator_result = await db.execute(select(UserModel.username, UserModel.profile_photo).where(UserModel.id == note.created_by))
-    creator_row = creator_result.first()
-    creator_username = creator_row[0] if creator_row else None
-    creator_profile_photo = creator_row[1] if creator_row else None
-
-    editor_result = await db.execute(select(UserModel.username).where(UserModel.id == note.updated_by))
-    editor_username = editor_result.scalar_one_or_none()
-
-    return _build_note_response(note, creator_username, creator_profile_photo, editor_username)
+    return await _note_response(db, note)
 
 
 @router.delete("/notes/{note_id}", status_code=status.HTTP_204_NO_CONTENT)

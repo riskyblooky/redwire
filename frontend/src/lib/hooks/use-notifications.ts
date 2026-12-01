@@ -10,8 +10,10 @@ export interface NotificationItem {
     message?: string;
     link?: string;
     is_read: boolean;
-    actor_id?: string;
-    actor_name?: string;
+    actor: string | null;
+    actor_username: string | null;
+    actor_full_name: string | null;
+    actor_profile_photo: string | null;
     engagement_id?: string;
     created_at: string;
 }

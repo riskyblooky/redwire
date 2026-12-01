@@ -94,7 +94,7 @@ export function AuditTab({ canManage }: { canManage: boolean }) {
                             {admin?.items.map((e) => (
                                 <tr key={e.id} className="hover:bg-accent/30">
                                     <td className={`${TD} whitespace-nowrap text-xs text-muted-foreground`} title={stamp(e.created_at)}>{ago(e.created_at)}</td>
-                                    <td className={`${TD} text-xs`}>{e.actor_username ?? '—'}</td>
+                                    <td className={`${TD} text-xs`}>{e.actor_full_name || e.actor_username || '—'}</td>
                                     <td className={`${TD} whitespace-nowrap`}>{eventLabel(e.event_type)}</td>
                                     <td className={`${TD} text-xs`}>{e.event_type === 'config_changed' ? '—' : e.username ?? '—'}</td>
                                     <td className={`${TD} font-mono text-xs text-muted-foreground`}>{describeEvent(e)}</td>
@@ -121,7 +121,7 @@ export function AuditTab({ canManage }: { canManage: boolean }) {
                             {activity?.items.map((a) => (
                                 <tr key={a.id} className="hover:bg-accent/30">
                                     <td className={`${TD} whitespace-nowrap text-xs text-muted-foreground`} title={stamp(a.created_at)}>{ago(a.created_at)}</td>
-                                    <td className={`${TD} text-xs`}>{a.username ?? '—'}</td>
+                                    <td className={`${TD} text-xs`}>{a.actor_full_name || a.actor_username || '—'}</td>
                                     <td className={`${TD} whitespace-nowrap`}>{ACTION_LABEL[a.action] ?? a.action}</td>
                                     <td className={`${TD} text-xs`}>{a.resource_name ?? a.resource_type}</td>
                                     <td className={`${TD} max-w-[360px] truncate text-xs text-muted-foreground`} title={a.details ?? ''}>{a.details ?? ''}</td>

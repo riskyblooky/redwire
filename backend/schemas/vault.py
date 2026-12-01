@@ -8,6 +8,7 @@ from schemas._field_limits import (
     SHORT_LABEL,
     UUID_FIELD,
 )
+from schemas.user_ref import UserRef
 
 class LinkedFindingResponse(BaseModel):
     id: str
@@ -52,7 +53,7 @@ class VaultItemUpdate(BaseModel):
     note: Optional[str] = Field(None, max_length=LONG_TEXT)
     description: Optional[str] = Field(None, max_length=DESCRIPTION)
 
-class VaultItemResponse(BaseModel):
+class VaultItemResponse(UserRef("created_by")):
     """Metadata-only view of a vault item — never carries decrypted
     plaintext on the wire. GHSA-fp69-w2mg-4pqp follow-up: list / create /
     update endpoints return this shape, the per-item reveal endpoint
@@ -82,10 +83,7 @@ class VaultItemResponse(BaseModel):
     file_path: Optional[str] = None
     created_at: datetime
     updated_at: datetime
-    created_by: Optional[str] = None  # SET NULL when the creator is deleted
     updated_by: Optional[str] = None
-    created_by_username: Optional[str] = None
-    created_by_profile_photo: Optional[str] = None
     findings: List[LinkedFindingResponse] = []
     testcases: List[LinkedTestCaseResponse] = []
     assets: List[LinkedAssetResponse] = []

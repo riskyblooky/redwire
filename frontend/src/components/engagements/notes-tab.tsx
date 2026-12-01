@@ -40,6 +40,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useIntelByEntity, useUnlinkIntel } from '@/lib/hooks/use-intel';
 import { useInfraByEntity, useUnlinkInfra } from '@/lib/hooks/use-infra';
 import { IntelDetailDialog } from '@/components/intel/intel-detail-dialog';
+import { userRefName } from '@/lib/user-ref';
 
 interface NotesTabProps {
     engagementId: string;
@@ -729,7 +730,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                             {selectedNote.updated_by_username && (
                                 <span className="flex items-center gap-1">
                                     <PenLine className="h-3 w-3" />
-                                    Last edited by {selectedNote.updated_by_username}
+                                    Last edited by {userRefName(selectedNote, 'updated_by')}
                                 </span>
                             )}
                         </div>

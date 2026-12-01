@@ -2,6 +2,7 @@
 from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import datetime
+from schemas.user_ref import UserRef
 
 
 class ApiTokenCreate(BaseModel):
@@ -46,7 +47,5 @@ class ApiTokenCreated(ApiTokenResponse):
     raw_token: str
 
 
-class ApiTokenAdminResponse(ApiTokenResponse):
-    """Admin listing — includes user info."""
-    username: Optional[str] = None
-    user_full_name: Optional[str] = None
+class ApiTokenAdminResponse(ApiTokenResponse, UserRef("owner")):
+    """Admin listing: ``owner`` is the user the token acts as (= user_id)."""

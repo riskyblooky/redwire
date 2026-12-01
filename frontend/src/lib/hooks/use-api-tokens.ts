@@ -16,8 +16,10 @@ export interface ApiToken {
 /** A service token as the admin list returns it (any user's). */
 export interface AdminApiToken extends ApiToken {
     user_id: string;
-    username?: string;
-    user_full_name?: string;
+    owner: string | null;
+    owner_username: string | null;
+    owner_full_name: string | null;
+    owner_profile_photo: string | null;
     created_by: string | null;
 }
 

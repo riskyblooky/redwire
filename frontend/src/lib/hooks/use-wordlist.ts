@@ -7,7 +7,10 @@ export interface WordlistMeta {
     entry_count: number;
     status: 'PROCESSING' | 'READY' | 'FAILED';
     error_message?: string;
-    uploaded_by?: string;
+    uploaded_by: string | null;
+    uploaded_by_username: string | null;
+    uploaded_by_full_name: string | null;
+    uploaded_by_profile_photo: string | null;
     created_at: string;
 }
 

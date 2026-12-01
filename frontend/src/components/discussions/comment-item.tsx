@@ -12,6 +12,7 @@ import { UserAvatar } from '@/components/ui/user-avatar';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { toast } from 'sonner';
+import { userRefAvatar, userRefName } from '@/lib/user-ref';
 
 interface CommentItemProps {
     comment: Comment;
@@ -32,7 +33,7 @@ export default function CommentItem({ comment, engagementId, currentUserId, user
     const [draft, setDraft] = useState(comment.content || '');
     // Same rule as PATCH /comments: admins and team leads edit any comment;
     // others their own with discussion_edit, anyone's with discussion_edit_any.
-    const canEditComment = useCanEdit(engagementId, 'discussion', comment.created_by);
+    const canEditComment = useCanEdit(engagementId, 'discussion', comment.created_by ?? undefined);
 
     const handleSaveEdit = async () => {
         const trimmed = draft.trim();
@@ -81,14 +82,10 @@ export default function CommentItem({ comment, engagementId, currentUserId, user
         }
     };
 
-    const canDelete = useCanDelete(engagementId, 'discussion', comment.created_by);
+    const canDelete = useCanDelete(engagementId, 'discussion', comment.created_by ?? undefined);
     const canResolve = comment.is_resolvable && !comment.is_resolved;
 
-    const user = users?.find((u: any) => u.id === comment.created_by) || {
-        id: comment.created_by,
-        username: comment.author_name || 'Unknown',
-        profile_photo: (comment as any).author_profile_photo || null,
-    };
+    const user = users?.find((u: any) => u.id === comment.created_by) || userRefAvatar(comment, 'created_by');
 
     return (
         <>
@@ -104,7 +101,7 @@ export default function CommentItem({ comment, engagementId, currentUserId, user
                         {/* Header */}
                         <div className="flex items-center gap-2 mb-1">
                             <span className="text-sm font-medium text-white">
-                                {comment.author_name || 'Unknown User'}
+                                {userRefName(comment, 'created_by')}
                             </span>
                             <span className="text-xs text-slate-500">
                                 {formatDistanceToNow(parseUTCDate(comment.created_at), { addSuffix: true })}
@@ -117,7 +114,7 @@ export default function CommentItem({ comment, engagementId, currentUserId, user
                             {comment.is_resolved && (
                                 <span className="text-xs px-2 py-0.5 rounded-full bg-green-500/10 text-green-400 border border-green-500/20 flex items-center gap-1">
                                     <CheckCircle className="h-3 w-3" />
-                                    Resolved by {comment.resolver_name}
+                                    Resolved by {userRefName(comment, 'resolved_by')}
                                 </span>
                             )}
                         </div>
