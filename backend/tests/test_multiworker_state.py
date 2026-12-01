@@ -131,7 +131,7 @@ async def test_plugin_toggle_publishes_to_other_workers(client, make_user, authe
     pid, plugin = next(iter(plugin_registry.plugins.items()))
     orig = plugin.manifest.enabled
     try:
-        resp = await client.put(f"/plugins/{pid}/toggle", json={"enabled": not orig})
+        resp = await client.post(f"/plugins/{pid}/" + ("disable" if orig else "enable"))
         assert resp.status_code == 200, resp.text
         assert published == [("plugin_toggle", {"id": pid, "enabled": not orig})]
     finally:

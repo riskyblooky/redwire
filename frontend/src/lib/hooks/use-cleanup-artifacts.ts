@@ -106,7 +106,7 @@ export function useUpdateCleanupArtifact() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async ({ id, ...data }: { id: string } & Partial<CleanupArtifact>) => {
-            const { data: result } = await api.patch<CleanupArtifact>(`/cleanup-artifacts/${id}`, data);
+            const { data: result } = await api.put<CleanupArtifact>(`/cleanup-artifacts/${id}`, data);
             return result;
         },
         onSuccess: () => {

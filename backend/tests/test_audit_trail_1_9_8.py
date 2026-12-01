@@ -44,7 +44,7 @@ async def test_comment_edit_resolve_delete_and_thread_delete_log(client, db_sess
     await db_session.commit()
     authenticate_as(admin)
     assert (await client.put(f"/discussions/comments/{c.id}", json={"content": "edited"})).status_code == 200
-    assert (await client.put(f"/discussions/comments/{c.id}/resolve")).status_code == 200
+    assert (await client.post(f"/discussions/comments/{c.id}/resolve")).status_code == 200
     assert (await client.delete(f"/discussions/comments/{c.id}")).status_code == 204
     assert {("updated_comment", "comment"), ("resolved_comment", "comment"), ("deleted_comment", "comment")} \
         <= await _actions(db_session, c.id)

@@ -16,6 +16,6 @@ async def test_cleaned_fields_track_status(client, db_session, make_user, authen
     body = r.json()
     assert body["cleaned_at"] and body["cleaned_by"] == admin.id
 
-    r = await client.patch(f"/cleanup-artifacts/{body['id']}", json={"status": "PENDING"})
+    r = await client.put(f"/cleanup-artifacts/{body['id']}", json={"status": "PENDING"})
     assert r.status_code == 200, r.text
     assert r.json()["cleaned_at"] is None and r.json()["cleaned_by"] is None

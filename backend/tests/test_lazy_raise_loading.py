@@ -48,7 +48,7 @@ async def test_create_returns_links_for_each_resource(client, db_session, make_u
     r = await client.post("/cleanup-artifacts", json={"engagement_id": eid, "title": "c", "artifact_type": "FILE"})
     assert r.status_code in (200, 201), r.text
     aid = r.json()["id"]
-    r = await client.patch(f"/cleanup-artifacts/{aid}", json={"title": "c2"})
+    r = await client.put(f"/cleanup-artifacts/{aid}", json={"title": "c2"})
     assert r.status_code == 200, r.text
     assert r.json()["findings"] == []
     r = await client.post(f"/engagements/{eid}/notes", json={"title": "n", "content": "x"})

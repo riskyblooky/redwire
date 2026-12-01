@@ -68,7 +68,6 @@ class InfraVaultAccessResponse(BaseModel):
 
 
 class InfraVaultAccessGrant(BaseModel):
-    """Body for POST /infra/items/{id}/vault/access. user_id can also be
-    passed as a query param for back-compat with the existing clients."""
-    user_id: Optional[str] = None
+    """Body for POST /infra/items/{id}/vault/access."""
+    user_id: str = Field(..., min_length=1, max_length=64)
     can_manage: bool = False

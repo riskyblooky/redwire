@@ -429,7 +429,7 @@ async def _log_chain_change(db, engagement_id, current_user, source, target, act
     )
 
 
-@router.patch("/{engagement_id}/chain-links/{link_id}", response_model=ChainLinkOut)
+@router.put("/{engagement_id}/chain-links/{link_id}", response_model=ChainLinkOut)
 async def update_chain_link_note(
     engagement_id: str,
     link_id: str,

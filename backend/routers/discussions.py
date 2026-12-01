@@ -336,13 +336,28 @@ async def update_thread(
         await _broadcast_discussion_update(thread.engagement_id, thread.id, "updated_thread")
     return response
 
-@router.put("/threads/{thread_id}/resolve", response_model=ThreadResponse)
+@router.post("/threads/{thread_id}/resolve", response_model=ThreadResponse)
 async def resolve_thread(
     thread_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Toggle resolve status of a thread."""
+    """Mark a thread resolved (idempotent)."""
+    return await _set_thread_resolved(thread_id, True, db, current_user)
+
+
+@router.post("/threads/{thread_id}/reopen", response_model=ThreadResponse)
+async def reopen_thread(
+    thread_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Reopen a resolved thread (idempotent)."""
+    return await _set_thread_resolved(thread_id, False, db, current_user)
+
+
+async def _set_thread_resolved(thread_id: str, resolved: bool, db, current_user):
+    """Explicit state, so a retried request can't undo itself (it was a flip)."""
     result = await db.execute(select(Thread).where(Thread.id == thread_id))
     thread = result.scalar_one_or_none()
     
@@ -354,7 +369,9 @@ async def resolve_thread(
     await require_engagement_perm(current_user, thread.engagement_id, Permission.DISCUSSION_EDIT, db,
                                   action="resolve this thread")
 
-    thread.is_resolved = not thread.is_resolved
+    if bool(thread.is_resolved) == resolved:
+        return await get_thread(thread_id, db, current_user)
+    thread.is_resolved = resolved
     await db.commit()
     await db.refresh(thread)
     
@@ -622,13 +639,27 @@ async def update_comment(
     return CommentResponse(**comment_dict)
 
 
-@router.put("/comments/{comment_id}/resolve", response_model=CommentResponse)
+@router.post("/comments/{comment_id}/resolve", response_model=CommentResponse)
 async def resolve_comment(
     comment_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Resolve a resolvable comment."""
+    """Resolve a resolvable comment (idempotent)."""
+    return await _set_comment_resolved(comment_id, True, db, current_user)
+
+
+@router.post("/comments/{comment_id}/reopen", response_model=CommentResponse)
+async def reopen_comment(
+    comment_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Reopen a resolved comment (idempotent)."""
+    return await _set_comment_resolved(comment_id, False, db, current_user)
+
+
+async def _set_comment_resolved(comment_id: str, resolved: bool, db, current_user):
     from sqlalchemy.orm import selectinload
     
     result = await db.execute(
@@ -649,18 +680,20 @@ async def resolve_comment(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Thread not found")
     await require_engagement_perm(current_user, parent_thread.engagement_id, Permission.DISCUSSION_EDIT, db)
 
-    comment.is_resolved = True
-    comment.resolved_by = current_user.id
-    comment.resolved_at = datetime.utcnow()
-    
-    await db.commit()
-    await db.refresh(comment)
-    await create_activity_log(
-        db, engagement_id=parent_thread.engagement_id, user_id=current_user.id,
-        action="resolved_comment", resource_type=ResourceType.COMMENT,
-        resource_id=comment.id, resource_name=parent_thread.title,
-        details=f"Resolved a comment on thread: {parent_thread.title}",
-    )
+    verb = "resolved" if resolved else "reopened"
+    changed = bool(comment.is_resolved) != resolved
+    if changed:
+        comment.is_resolved = resolved
+        comment.resolved_by = current_user.id if resolved else None
+        comment.resolved_at = datetime.utcnow() if resolved else None
+        await db.commit()
+        await db.refresh(comment)
+        await create_activity_log(
+            db, engagement_id=parent_thread.engagement_id, user_id=current_user.id,
+            action=f"{verb}_comment", resource_type=ResourceType.COMMENT,
+            resource_id=comment.id, resource_name=parent_thread.title,
+            details=f"{verb.capitalize()} a comment on thread: {parent_thread.title}",
+        )
     
     # Reload with resolver
     result = await db.execute(
@@ -679,8 +712,8 @@ async def resolve_comment(
     # Get thread for engagement_id
     thread_result2 = await db.execute(select(Thread).where(Thread.id == comment.thread_id))
     thread2 = thread_result2.scalar_one_or_none()
-    if thread2:
-        await _broadcast_discussion_update(thread2.engagement_id, comment.thread_id, "resolved_comment")
+    if thread2 and changed:
+        await _broadcast_discussion_update(thread2.engagement_id, comment.thread_id, f"{verb}_comment")
 
     return response
 

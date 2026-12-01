@@ -160,7 +160,7 @@ VALUE` pattern.
 
 ## Enable / disable — what actually gates the plugin
 
-Toggling a plugin off (via admin UI or `PUT /plugins/<id>/toggle`)
+Turning a plugin off (via admin UI or `POST /plugins/<id>/disable`)
 flips `manifest.enabled` in-memory. Once flipped:
 
 - Routes stay mounted for HTTP identity but a runtime dependency

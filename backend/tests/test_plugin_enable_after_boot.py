@@ -63,13 +63,13 @@ async def test_loaded_plugin_toggles_live(client, db_session, make_user, authent
     url = f"/plugins/{p.slug}/ping"
     assert (await client.get(url)).json() == {"pong": True}
 
-    off = await client.put(f"/plugins/{p.id}/toggle", json={"enabled": False})
+    off = await client.post(f"/plugins/{p.id}/disable")
     assert off.status_code == 200 and off.json()["requires_restart"] is False
     assert (await client.get(url)).status_code == 503
     assert reg.get_all_widgets() == [] and await reg.get_all_nav_items() == []
     assert quiet_bus[-1] == ("plugin_toggle", {"id": p.id, "enabled": False}), "other workers are told"
 
-    on = await client.put(f"/plugins/{p.id}/toggle", json={"enabled": True})
+    on = await client.post(f"/plugins/{p.id}/enable")
     assert on.json() == {"plugin_id": p.id, "enabled": True, "requires_restart": False}
     assert (await client.get(url)).status_code == 200
     assert [w["plugin_id"] for w in reg.get_all_widgets()] == [p.id]
@@ -83,7 +83,7 @@ async def test_plugin_disabled_at_boot_needs_restart(client, make_user, authenti
     reg = registry(p)
     authenticate_as(await make_user(role="admin"))
 
-    r = await client.put(f"/plugins/{p.id}/toggle", json={"enabled": True})
+    r = await client.post(f"/plugins/{p.id}/enable")
     assert r.status_code == 200 and r.json()["requires_restart"] is True
     # Enabled, but its code never ran: nothing of it is offered or served.
     assert p.manifest.enabled and not p.is_active
@@ -98,5 +98,5 @@ async def test_only_admins_toggle(client, make_user, authenticate_as, registry, 
     p = _plugin(enabled=True, loaded=True)
     registry(p)
     authenticate_as(await make_user(role="operator"))
-    r = await client.put(f"/plugins/{p.id}/toggle", json={"enabled": False})
+    r = await client.post(f"/plugins/{p.id}/disable")
     assert r.status_code == 403 and p.manifest.enabled is True and quiet_bus == []

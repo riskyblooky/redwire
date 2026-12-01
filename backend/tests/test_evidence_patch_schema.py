@@ -19,10 +19,10 @@ async def test_evidence_patch_is_typed(client, db_session, make_user, authentica
     authenticate_as(admin)
     for bad in ({"include_in_report": {"x": 1}}, {"description": ["a"]}, {"classification_level": "X" * 21},
                 {"finding_id": 5}):
-        r = await client.patch(f"/evidence/{ev.id}", json=bad)
+        r = await client.put(f"/evidence/{ev.id}", json=bad)
         assert r.status_code == 422, (bad, r.status_code, r.text)
-    r = await client.patch(f"/evidence/{ev.id}", json={"include_in_report": False, "bogus": 1})
+    r = await client.put(f"/evidence/{ev.id}", json={"include_in_report": False, "bogus": 1})
     assert r.status_code == 200, r.text
     assert r.json()["include_in_report"] is False and r.json()["description"] == "keep"
-    r = await client.patch(f"/evidence/{ev.id}", json={"include_in_report": None, "classification_level": "S"})
+    r = await client.put(f"/evidence/{ev.id}", json={"include_in_report": None, "classification_level": "S"})
     assert r.status_code == 200 and r.json()["include_in_report"] is False and r.json()["classification_level"] == "S"

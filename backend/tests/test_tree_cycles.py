@@ -48,5 +48,5 @@ async def test_note_cannot_move_under_descendant(client, db_session, make_user, 
     db_session.add(b)
     await db_session.flush()
     authenticate_as(await make_user(role="admin"))
-    r = await client.patch(f"/notes/{a.id}", json={"parent_id": b.id})
+    r = await client.put(f"/notes/{a.id}", json={"parent_id": b.id})
     assert r.status_code == 400

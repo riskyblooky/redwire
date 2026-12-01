@@ -52,12 +52,12 @@ async def test_writes_need_the_permission(client, as_user):
         # The gate runs before body validation, so an empty body still 403s.
         assert (await client.put("/admin/settings/peer-review", json={})).status_code == 403, role
         assert (await client.post("/ai/fetch-models", json={})).status_code == 403, role
-        assert (await client.put("/plugins/none/toggle", json={"enabled": True})).status_code == 403, role
+        assert (await client.post("/plugins/none/enable")).status_code == 403, role
     await as_user("operator", "manage_site_settings")
     body = (await client.get("/admin/settings/peer-review")).json()
     assert (await client.put("/admin/settings/peer-review", json=body)).status_code == 200
     await as_user("operator", "manage_plugins")
-    assert (await client.put("/plugins/none/toggle", json={"enabled": True})).status_code == 404, \
+    assert (await client.post("/plugins/none/enable")).status_code == 404, \
         "past the gate: the plugin doesn't exist"
 
 

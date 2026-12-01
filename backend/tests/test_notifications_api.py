@@ -48,15 +48,15 @@ async def test_reads_are_own_only(client, authenticate_as, pair):
 async def test_another_users_notification_is_404_and_unchanged(client, db_session, authenticate_as, pair):
     alice, bob, a1, a2, b1 = pair
     authenticate_as(alice)
-    for method, url in (("patch", f"/notifications/{b1.id}/read"), ("patch", f"/notifications/{b1.id}/unread"),
+    for method, url in (("post", f"/notifications/{b1.id}/read"), ("post", f"/notifications/{b1.id}/unread"),
                         ("delete", f"/notifications/{b1.id}")):
         r = await getattr(client, method)(url)
         assert r.status_code == 404, (url, r.status_code)
     assert await _state(db_session, b1) is False, "bob's notification was touched"
 
-    assert (await client.patch(f"/notifications/{a1.id}/read")).status_code == 204
+    assert (await client.post(f"/notifications/{a1.id}/read")).status_code == 204
     assert await _state(db_session, a1) is True
-    assert (await client.patch(f"/notifications/{a1.id}/unread")).status_code == 204
+    assert (await client.post(f"/notifications/{a1.id}/unread")).status_code == 204
     assert await _state(db_session, a1) is False
     assert (await client.delete(f"/notifications/{a2.id}")).status_code == 204
     assert await _state(db_session, a2) is None

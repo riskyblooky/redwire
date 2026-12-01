@@ -29,7 +29,7 @@ async def test_reopen_and_edit_broadcast(client, db_session, make_user, authenti
         sent.append(action)
     monkeypatch.setattr(discussions, "_broadcast_discussion_update", fake)
 
-    assert (await client.put(f"/discussions/threads/{t.id}/resolve")).status_code == 200   # toggles: reopen
+    assert (await client.post(f"/discussions/threads/{t.id}/reopen")).status_code == 200
     assert (await client.put(f"/discussions/comments/{c.id}", json={"content": "edited"})).status_code == 200
     assert sent == ["reopened_thread", "updated_comment"]
 

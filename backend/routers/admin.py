@@ -170,7 +170,7 @@ async def create_local_user(
     return created
 
 
-@router.patch("/users/{user_id}", response_model=UserResponse, dependencies=[Depends(require_global_perm(Permission.MANAGE_USERS))])
+@router.put("/users/{user_id}", response_model=UserResponse, dependencies=[Depends(require_global_perm(Permission.MANAGE_USERS))])
 async def update_user(
     user_id: str,
     user_update: UserUpdate,
@@ -435,7 +435,7 @@ async def create_registration_code(
     await db.refresh(new_code)
     return new_code
 
-@router.patch("/registration-codes/{code_id}", response_model=RegistrationCodeResponse, dependencies=[Depends(require_global_perm(Permission.MANAGE_REGISTRATION_CODES))])
+@router.put("/registration-codes/{code_id}", response_model=RegistrationCodeResponse, dependencies=[Depends(require_global_perm(Permission.MANAGE_REGISTRATION_CODES))])
 async def update_registration_code(
     code_id: str,
     code_update: RegistrationCodeUpdate,

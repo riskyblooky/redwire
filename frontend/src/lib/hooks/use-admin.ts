@@ -43,7 +43,7 @@ export function useUpdateUser() {
 
     return useMutation({
         mutationFn: async ({ userId, data }: { userId: string; data: UserUpdate }) => {
-            const response = await api.patch(`/admin/users/${userId}`, data);
+            const response = await api.put(`/admin/users/${userId}`, data);
             return response.data;
         },
         onSuccess: () => {

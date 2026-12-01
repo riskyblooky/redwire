@@ -194,7 +194,7 @@ async def create_cleanup_artifact(
     return db_item
 
 
-@router.patch("/{artifact_id}", response_model=CleanupArtifactResponse)
+@router.put("/{artifact_id}", response_model=CleanupArtifactResponse)
 @hide_unviewable_links(CleanupArtifactResponse)
 async def update_cleanup_artifact(
     artifact_id: str,

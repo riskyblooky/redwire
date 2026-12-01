@@ -68,11 +68,13 @@ async def update_category(
     cat = result.scalar_one_or_none()
     if not cat:
         raise HTTPException(status_code=404, detail="Category not found")
-    if data.name is not None:
+    from utils.partial_update import sent_fields
+    sent = sent_fields(data, required=('name', 'sort_order'))
+    if "name" in sent:
         cat.name = data.name
-    if data.color is not None:
+    if "color" in sent:
         cat.color = data.color
-    if data.sort_order is not None:
+    if "sort_order" in sent:
         cat.sort_order = data.sort_order
     await db.commit()
     await db.refresh(cat, attribute_names=["skills"])

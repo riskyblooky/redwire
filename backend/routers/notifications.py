@@ -152,7 +152,7 @@ async def get_unread_count(
     return {"count": count}
 
 
-@router.patch("/{notification_id}/read", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{notification_id}/read", status_code=status.HTTP_204_NO_CONTENT)
 async def mark_read(
     notification_id: str,
     db: AsyncSession = Depends(get_db),
@@ -174,7 +174,7 @@ async def mark_read(
     return None
 
 
-@router.patch("/{notification_id}/unread", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{notification_id}/unread", status_code=status.HTTP_204_NO_CONTENT)
 async def mark_unread(
     notification_id: str,
     db: AsyncSession = Depends(get_db),

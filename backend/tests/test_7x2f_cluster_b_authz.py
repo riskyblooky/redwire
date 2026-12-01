@@ -49,7 +49,7 @@ async def _thread(db, eng, creator):
 
 @pytest.mark.parametrize("method, suffix, body", [
     ("put", "", {"title": "edited"}),
-    ("put", "/resolve", None),
+    ("post", "/resolve", None),
 ])
 async def test_ex_member_creator_cannot_change_thread(method, suffix, body, client, db_session, make_user, authenticate_as):
     eng = await _make_engagement(db_session)
@@ -71,7 +71,7 @@ async def test_member_creator_can_resolve_thread(client, db_session, make_user, 
     thread = await _thread(db_session, eng, creator)
     authenticate_as(creator)
 
-    r = await client.put(f"/discussions/threads/{thread.id}/resolve")
+    r = await client.post(f"/discussions/threads/{thread.id}/resolve")
 
     assert r.status_code == 200, r.text
     assert r.json()["is_resolved"] is True

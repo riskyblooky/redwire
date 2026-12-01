@@ -101,7 +101,7 @@ export function RegistrationCodeManagement() {
 
     const toggleMutation = useMutation({
         mutationFn: async ({ id, is_active }: { id: string; is_active: boolean }) => {
-            const response = await api.patch<RegistrationCode>(`/admin/registration-codes/${id}`, { is_active });
+            const response = await api.put<RegistrationCode>(`/admin/registration-codes/${id}`, { is_active });
             return response.data;
         },
         onSuccess: (data) => {

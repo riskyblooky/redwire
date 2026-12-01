@@ -44,7 +44,7 @@ from schemas.infra import (
 )
 from schemas.infra_vault import (
     InfraVaultItemCreate, InfraVaultItemUpdate, InfraVaultItemResponse,
-    InfraVaultItemRevealResponse, InfraVaultAccessResponse,
+    InfraVaultItemRevealResponse, InfraVaultAccessResponse, InfraVaultAccessGrant,
 )
 from utils.security_events import record_security_event
 from utils.vault_access_log import should_log_vault_access
@@ -632,11 +632,10 @@ async def list_vault_access(
     return responses
 
 
-@router.post("/items/{item_id}/vault/access", status_code=status.HTTP_201_CREATED)
+@router.post("/items/{item_id}/vault/access", status_code=status.HTTP_204_NO_CONTENT)
 async def grant_vault_access(
     item_id: str,
-    user_id: str = Query(...),
-    can_manage: bool = Query(False, description="Delegate ACL management on this item to the grantee"),
+    body: InfraVaultAccessGrant,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -649,6 +648,7 @@ async def grant_vault_access(
     delegate further management.
     """
     await _check_vault_membership_manage(item_id, current_user, db)
+    user_id, can_manage = body.user_id, body.can_manage
 
     # Only manage_all_infra_vault holders can delegate ACL management
     # itself. A can_manage=True grantee can grant view-only access but
@@ -680,7 +680,6 @@ async def grant_vault_access(
     )
     db.add(grant)
     await db.commit()
-    return {"status": "granted", "user_id": user_id, "can_manage": can_manage}
 
 
 @router.get("/items/{item_id}/vault/check-access")

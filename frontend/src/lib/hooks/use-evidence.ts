@@ -111,7 +111,7 @@ export function useUpdateEvidence() {
             if (findingId !== undefined) updateData.finding_id = findingId;
             if (testcaseId !== undefined) updateData.testcase_id = testcaseId;
 
-            const { data } = await api.patch<Evidence>(`/evidence/${id}`, updateData);
+            const { data } = await api.put<Evidence>(`/evidence/${id}`, updateData);
             return data;
         },
         onSuccess: (data) => {

@@ -185,7 +185,7 @@ export default function RemediationPage() {
     // Toggle asset remediation
     const toggleRemediation = useMutation({
         mutationFn: async ({ findingId, assetId, remediated }: { findingId: string; assetId: string; remediated: boolean }) => {
-            const { data } = await api.patch(`/findings/${findingId}/assets/${assetId}/remediate`, null, { params: { remediated } });
+            const { data } = await api.post(`/findings/${findingId}/assets/${assetId}/${remediated ? 'remediate' : 'reopen'}`);
             return data;
         },
         onSuccess: (data, variables) => {

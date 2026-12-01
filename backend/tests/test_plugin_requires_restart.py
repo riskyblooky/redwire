@@ -33,6 +33,6 @@ async def test_enabling_an_unloaded_plugin_says_restart(client, make_user, authe
     p.manifest.enabled = False
     monkeypatch.setattr(plugin_registry, "plugins", {"late_plugin": p})
     authenticate_as(await make_user(role="admin"))
-    r = await client.put("/plugins/late_plugin/toggle", json={"enabled": True})
+    r = await client.post("/plugins/late_plugin/enable")
     assert r.status_code == 200, r.text
     assert r.json()["requires_restart"] is True

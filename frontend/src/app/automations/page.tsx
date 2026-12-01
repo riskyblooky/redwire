@@ -50,7 +50,7 @@ import {
     useCreateAutomation,
     useUpdateAutomation,
     useDeleteAutomation,
-    useToggleAutomation,
+    useSetAutomationEnabled,
     useTriggerAutomation,
     AutomationRule,
     AutomationCondition,
@@ -874,7 +874,7 @@ export default function AutomationsPage() {
     const { data: orgRules, isLoading: orgLoading } = useAutomations(canViewOrg);
     const { data: personalRules, isLoading: personalLoading } = useMyPersonalAutomations();
     const { data: triggers } = useTriggerTypes();
-    const toggleRule = useToggleAutomation();
+    const toggleRule = useSetAutomationEnabled();
     const deleteRule = useDeleteAutomation();
     const triggerRule = useTriggerAutomation();
     const { confirm, ConfirmDialog } = useConfirmDialog();
@@ -912,7 +912,7 @@ export default function AutomationsPage() {
 
     const handleToggle = async (rule: AutomationRule) => {
         try {
-            await toggleRule.mutateAsync(rule.id);
+            await toggleRule.mutateAsync({ id: rule.id, enabled: !rule.is_enabled });
             toast.success(rule.is_enabled ? 'Rule disabled' : 'Rule enabled');
         } catch (error: any) {
             toast.error(getErrorMessage(error, 'Failed to toggle rule'));

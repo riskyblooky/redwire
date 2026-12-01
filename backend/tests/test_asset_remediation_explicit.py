@@ -38,17 +38,17 @@ async def _state(db_session, fid, aid):
 async def test_setting_true_keeps_an_already_remediated_asset(client, db_session, make_user, authenticate_as):
     fid, aid = await _link(db_session, remediated=True)
     authenticate_as(await make_user(role="admin"))
-    r = await client.patch(f"/findings/{fid}/assets/{aid}/remediate", params={"remediated": "true"})
+    r = await client.post(f"/findings/{fid}/assets/{aid}/remediate")
     assert r.status_code == 200 and r.json()["remediated"] is True
     assert await _state(db_session, fid, aid) == (True, datetime(2026, 1, 2))   # untouched
 
 
-async def test_explicit_false_and_plain_toggle(client, db_session, make_user, authenticate_as):
+async def test_reopen_and_remediate_are_idempotent(client, db_session, make_user, authenticate_as):
     fid, aid = await _link(db_session, remediated=True)
     authenticate_as(await make_user(role="admin"))
-    await client.patch(f"/findings/{fid}/assets/{aid}/remediate", params={"remediated": "false"})
+    await client.post(f"/findings/{fid}/assets/{aid}/reopen")
     assert (await _state(db_session, fid, aid))[0] is False
-    await client.patch(f"/findings/{fid}/assets/{aid}/remediate", params={"remediated": "false"})
+    await client.post(f"/findings/{fid}/assets/{aid}/reopen")                     # a retry doesn't flip it back
     assert (await _state(db_session, fid, aid))[0] is False
-    await client.patch(f"/findings/{fid}/assets/{aid}/remediate")                 # no param: toggles
+    await client.post(f"/findings/{fid}/assets/{aid}/remediate")
     assert (await _state(db_session, fid, aid))[0] is True

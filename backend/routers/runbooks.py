@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_, and_, func, text
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
+from pydantic import BaseModel, Field
 from datetime import datetime
 import logging
 from database import get_db
@@ -300,15 +301,17 @@ async def update_runbook(
         if not await _can_manage(current_user, db):
             raise HTTPException(status_code=403, detail="Insufficient permissions")
 
-    if data.name is not None:
+    from utils.partial_update import sent_fields
+    sent = sent_fields(data, required=('name', 'items'))
+    if "name" in sent:
         runbook.name = data.name
-    if data.description is not None:
+    if "description" in sent:
         runbook.description = data.description
-    if "runbook_type" in data.model_fields_set:  # null clears the type
+    if "runbook_type" in sent:  # null clears the type
         runbook.runbook_type = data.runbook_type
     runbook.updated_by = current_user.id
 
-    if data.items is not None:
+    if "items" in sent:
         for old_item in runbook.items:
             await db.delete(old_item)
         await db.flush()
@@ -529,21 +532,26 @@ async def unpublish_runbook(
     return await _load_runbook(runbook.id, db)
 
 
+class RunbookApply(BaseModel):
+    parent_testcase_id: Optional[str] = Field(None, max_length=64)
+
+
 @router.post("/{runbook_id}/apply/{engagement_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def apply_runbook_to_engagement(
     runbook_id: str,
     engagement_id: str,
-    parent_testcase_id: str = None,
+    body: Optional[RunbookApply] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """
     Apply a runbook to an engagement — creates real TestCase records
     from the runbook's template tree. Optionally nest under an existing
-    test case via parent_testcase_id query param.
+    test case via the body's parent_testcase_id.
 
     The runbook must be visible to the user (PUBLISHED, or their own DRAFT/SUBMITTED).
     """
+    parent_testcase_id = body.parent_testcase_id if body else None
     from auth.rbac import require_engagement_perm
     from models.permission import Permission
     from utils.collaboration import create_activity_log

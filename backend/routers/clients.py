@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from pydantic import BaseModel, Field
 from utils import listing
 from auth.rbac import sees_every_engagement
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -636,19 +637,21 @@ async def get_client_access(
     ]
 
 
-@router.post("/{client_id}/access", status_code=status.HTTP_201_CREATED)
+class ClientAccessGrant(BaseModel):
+    user_id: str = Field(..., min_length=1, max_length=64)
+
+
+@router.post("/{client_id}/access", status_code=status.HTTP_204_NO_CONTENT)
 async def grant_client_access(
     client_id: str,
-    payload: dict,
+    payload: ClientAccessGrant,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Grant a user read access to a client."""
     await require_manage_client_access(current_user, db)
 
-    user_id = payload.get("user_id")
-    if not user_id:
-        raise HTTPException(status_code=400, detail="user_id is required")
+    user_id = payload.user_id
 
     # Verify client exists
     client = await db.execute(select(Client).where(Client.id == client_id))
@@ -677,7 +680,6 @@ async def grant_client_access(
         granted_by=current_user.id,
     ))
     await db.commit()
-    return {"status": "granted"}
 
 
 @router.delete("/{client_id}/access/{user_id}", status_code=status.HTTP_204_NO_CONTENT)

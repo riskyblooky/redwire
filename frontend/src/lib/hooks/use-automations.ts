@@ -117,11 +117,11 @@ export function useDeleteAutomation() {
     });
 }
 
-export function useToggleAutomation() {
+export function useSetAutomationEnabled() {
     const qc = useQueryClient();
     return useMutation({
-        mutationFn: async (id: string) => {
-            const { data } = await api.post(`/automations/${id}/toggle`);
+        mutationFn: async ({ id, enabled }: { id: string; enabled: boolean }) => {
+            const { data } = await api.post(`/automations/${id}/${enabled ? 'enable' : 'disable'}`);
             return data;
         },
         onSuccess: () => qc.invalidateQueries({ queryKey: ['automations'] }),

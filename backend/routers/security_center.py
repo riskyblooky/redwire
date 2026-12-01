@@ -775,7 +775,8 @@ async def update_settings(
     body: RetentionUpdate, request: Request,
     current_user: User = Depends(_manager), db: AsyncSession = Depends(get_db),
 ):
-    values = body.model_dump(exclude_none=True)
+    from utils.partial_update import sent_fields
+    values = sent_fields(body, required=tuple(type(body).model_fields))
     retention = await http_log_ingest.set_retention(db, values, current_user.id)
     await record_security_event("config_changed", request=request, user=current_user, actor=current_user,
                                 reason="Security Center retention", details={"retention": values})

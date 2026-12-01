@@ -145,7 +145,7 @@ async def get_evidence(
 
     return evidence
 
-@router.patch("/{evidence_id}", response_model=EvidenceResponse)
+@router.put("/{evidence_id}", response_model=EvidenceResponse)
 async def update_evidence(
     evidence_id: str,
     payload: EvidenceUpdate,

@@ -83,12 +83,12 @@ async def test_last_active_admin_cannot_be_demoted_or_deactivated(change, client
     authenticate_as(admin)
     db_session.expunge_all()  # the handler loads its own copy, as in a real request
 
-    r = await client.patch(f"/admin/users/{admin.id}", json=change)
+    r = await client.put(f"/admin/users/{admin.id}", json=change)
     assert r.status_code == 400, r.text
 
     second = await make_user(role="admin")
     db_session.expunge_all()
-    r = await client.patch(f"/admin/users/{second.id}", json=change)
+    r = await client.put(f"/admin/users/{second.id}", json=change)
     assert r.status_code == 200, r.text
 
 
@@ -99,7 +99,7 @@ async def test_admin_email_change_to_a_taken_address_is_409(client, db_session, 
     authenticate_as(admin)
     db_session.expunge_all()
 
-    r = await client.patch(f"/admin/users/{a.id}", json={"email": b.email})
+    r = await client.put(f"/admin/users/{a.id}", json={"email": b.email})
     assert r.status_code == 409, r.text
 
 
@@ -115,7 +115,7 @@ async def test_admin_email_change_is_audited(client, db_session, make_user, auth
     authenticate_as(admin)
     db_session.expunge_all()
 
-    r = await client.patch(f"/admin/users/{a.id}", json={"email": f"new-{uuid.uuid4().hex[:8]}@example.com"})
+    r = await client.put(f"/admin/users/{a.id}", json={"email": f"new-{uuid.uuid4().hex[:8]}@example.com"})
     assert r.status_code == 200, r.text
     assert events and "email" in events[-1][1]["changes"]
 

@@ -29,6 +29,10 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+from schemas.attack_graph import (
+    AttackerCreate, AttackerEdgeCreate, AttackerUpdate, LayoutCreate, LayoutPin, LayoutUpdate,
+)
+
 router = APIRouter(prefix="/engagements", tags=["attack-graph"])
 
 
@@ -502,33 +506,16 @@ async def list_attack_graph_layouts(
 @router.post("/{engagement_id}/attack-graph/layouts", status_code=status.HTTP_201_CREATED)
 async def create_attack_graph_layout(
     engagement_id: str,
-    body: dict,
+    body: LayoutCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Save current positions as a new named layout."""
     await require_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_EDIT, db, action="edit the attack graph")
 
-    positions = body.get("positions")
-    name = body.get("name", "Unnamed Layout")
-    make_active = body.get("make_active", True)
+    positions, name, make_active = body.positions, body.name, body.make_active
 
-    if not positions or not isinstance(positions, dict):
-        raise HTTPException(status_code=400, detail="positions is required and must be a dict")
-
-    # GHSA-7x2f-ff7r-h388 #10 (CWE-770): the positions dict was accepted
-    # verbatim regardless of size. An operator posting {"n1":{...},
-    # "n2":{...}, ...} with millions of keys would sink the encode-then-
-    # persist path (json.dumps + DB write) and blow up on subsequent
-    # tree reads. Cap at MAX_GRAPH_NODES — a legitimate engagement graph
-    # is well under 5000 nodes (RedWire's UI paginates at ~200 per view
-    # by default).
-    from schemas._field_limits import MAX_GRAPH_NODES
-    if len(positions) > MAX_GRAPH_NODES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"positions dict exceeds the {MAX_GRAPH_NODES}-node cap.",
-        )
+    # The node-count cap (GHSA-7x2f-ff7r-h388 #10) is on the schema.
 
     from sqlalchemy import update as sa_update
 
@@ -575,7 +562,7 @@ async def create_attack_graph_layout(
 async def update_attack_graph_layout(
     engagement_id: str,
     layout_id: str,
-    body: dict,
+    body: LayoutUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -592,20 +579,12 @@ async def update_attack_graph_layout(
     if not layout:
         raise HTTPException(status_code=404, detail="Layout not found")
 
-    if "name" in body:
-        layout.name = body["name"]
-    if "positions" in body:
-        # GHSA-7x2f-ff7r-h388 #10: same MAX_GRAPH_NODES cap as the create
-        # path — the update endpoint took positions verbatim too.
-        from schemas._field_limits import MAX_GRAPH_NODES
-        positions = body["positions"]
-        if not isinstance(positions, dict):
-            raise HTTPException(status_code=400, detail="positions must be a dict")
-        if len(positions) > MAX_GRAPH_NODES:
-            raise HTTPException(
-                status_code=400,
-                detail=f"positions dict exceeds the {MAX_GRAPH_NODES}-node cap.",
-            )
+    from utils.partial_update import sent_fields
+    sent = sent_fields(body, required=("name", "positions"))
+    if "name" in sent:
+        layout.name = body.name
+    if "positions" in sent:
+        positions = body.positions
         seen = await _node_types_seen(current_user, engagement_id, db)
         layout.positions = json.dumps(_merge_hidden_positions(layout.positions, positions, seen))
         layout.pinned_by = current_user.id
@@ -626,7 +605,7 @@ async def update_attack_graph_layout(
     return {"status": "ok"}
 
 
-@router.put("/{engagement_id}/attack-graph/layouts/{layout_id}/activate")
+@router.post("/{engagement_id}/attack-graph/layouts/{layout_id}/activate")
 async def activate_attack_graph_layout(
     engagement_id: str,
     layout_id: str,
@@ -720,23 +699,14 @@ async def delete_attack_graph_layout_named(
 @router.put("/{engagement_id}/attack-graph/layout")
 async def save_attack_graph_layout(
     engagement_id: str,
-    body: dict,
+    body: LayoutPin,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Pin the current attack graph layout (legacy: upsert a Default active layout)."""
     await require_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_EDIT, db, action="edit the attack graph")
 
-    positions = body.get("positions")
-    if not positions or not isinstance(positions, dict):
-        raise HTTPException(status_code=400, detail="positions is required and must be a dict")
-    # Same cap as the named-layout routes (this legacy path missed it).
-    from schemas._field_limits import MAX_GRAPH_NODES
-    if len(positions) > MAX_GRAPH_NODES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"positions dict exceeds the {MAX_GRAPH_NODES}-node cap.",
-        )
+    positions = body.positions
 
     # Deactivate all others
     from sqlalchemy import update as sa_update
@@ -821,7 +791,7 @@ async def delete_attack_graph_layout(
 @router.post("/{engagement_id}/attack-graph/attacker", status_code=status.HTTP_201_CREATED)
 async def create_attacker_node(
     engagement_id: str,
-    body: dict,
+    body: AttackerCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -830,9 +800,9 @@ async def create_attacker_node(
 
     node = AttackerNode(
         engagement_id=engagement_id,
-        name=body.get("name", "Threat Actor"),
-        point_of_presence=body.get("point_of_presence", "External"),
-        description=body.get("description"),
+        name=body.name,
+        point_of_presence=body.point_of_presence,
+        description=body.description,
     )
     db.add(node)
     await db.commit()
@@ -853,7 +823,7 @@ async def create_attacker_node(
 async def update_attacker_node(
     engagement_id: str,
     attacker_id: str,
-    body: dict,
+    body: AttackerUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -867,12 +837,10 @@ async def update_attacker_node(
     if not node:
         raise HTTPException(status_code=404, detail="Attacker node not found")
 
-    if "name" in body:
-        node.name = body["name"]
-    if "point_of_presence" in body:
-        node.point_of_presence = body["point_of_presence"]
-    if "description" in body:
-        node.description = body["description"]
+    from utils.partial_update import sent_fields
+    sent = sent_fields(body, required=("name", "point_of_presence"))
+    for field, value in sent.items():
+        setattr(node, field, value)
 
     await db.commit()
 
@@ -933,7 +901,7 @@ async def _require_attacker_in_engagement(db: AsyncSession, attacker_id: str, en
 async def create_attacker_edge(
     engagement_id: str,
     attacker_id: str,
-    body: dict,
+    body: AttackerEdgeCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -941,10 +909,7 @@ async def create_attacker_edge(
     await require_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_EDIT, db, action="edit the attack graph")
     await _require_attacker_in_engagement(db, attacker_id, engagement_id)
 
-    target_node_id = body.get("target_node_id")
-    target_node_type = body.get("target_node_type", "testcase")
-    if not target_node_id:
-        raise HTTPException(status_code=400, detail="target_node_id is required")
+    target_node_id, target_node_type = body.target_node_id, body.target_node_type
 
     # The frontend posts the React Flow graph id ("testcase-<uuid>", etc.)
     # which is also what `AttackerNodeEdge.target_node_id` stores (per its

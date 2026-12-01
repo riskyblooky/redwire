@@ -128,7 +128,7 @@ async def test_vault_update_500_does_not_reflect_the_exception(client, db_sessio
     item = await _vault_item(db_session, item_type="CREDENTIAL", username="u", password="p")
     authenticate_as(admin)
 
-    r = await client.patch(f"/vault/{item.id}", json={"name": "renamed"})
+    r = await client.put(f"/vault/{item.id}", json={"name": "renamed"})
 
     assert r.status_code == 500
     assert r.json() == {"detail": "Internal server error updating vault item."}

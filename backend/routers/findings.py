@@ -851,21 +851,32 @@ async def update_finding(
 
 # ── Per-Asset Remediation ─────────────────────────────────────────────
 
-@router.patch("/{finding_id}/assets/{asset_id}/remediate")
-async def toggle_asset_remediation(
+@router.post("/{finding_id}/assets/{asset_id}/remediate")
+async def remediate_finding_asset(
     finding_id: str,
     asset_id: str,
-    remediated: Optional[bool] = Query(None, description="Set this state instead of toggling"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Set (``?remediated=true|false``) or, without it, toggle an asset's
-    remediation status on a finding.
+    """Mark an affected asset as remediated for this finding (idempotent)."""
+    return await _set_asset_remediation(finding_id, asset_id, True, db, current_user)
 
-    A toggle applied from a stale page flips whatever the state is now:
-    "Remediate all assets" (which toggled every asset it *thought* was
-    open) un-remediated any a colleague had just remediated. Callers that
-    know the state they want pass it; setting the current state is a no-op."""
+
+@router.post("/{finding_id}/assets/{asset_id}/reopen")
+async def reopen_finding_asset(
+    finding_id: str,
+    asset_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Mark an affected asset as not remediated for this finding (idempotent)."""
+    return await _set_asset_remediation(finding_id, asset_id, False, db, current_user)
+
+
+async def _set_asset_remediation(finding_id: str, asset_id: str, remediated: bool, db, current_user):
+    """Set the state explicitly; setting the current state is a no-op. (A
+    flip applied from a stale page undid a colleague's change, and a
+    retried request undid itself.)"""
     from datetime import datetime
     result = await db.execute(
         select(FindingAsset).where(
@@ -885,7 +896,7 @@ async def toggle_asset_remediation(
     await _require_finding_edit(parent_finding, current_user, db)
 
     current = bool(fa.remediated)
-    new_val = (not current) if remediated is None else remediated
+    new_val = remediated
     changed = new_val != current
     if changed:
         fa.remediated = new_val

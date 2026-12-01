@@ -171,7 +171,7 @@ async def test_no_relink_into_verified_finding(client, db_session, make_user, au
     verified = await _make_finding(db_session, eng, status=FindingStatus.VERIFIED)
     ev = await _evidence(db_session, None, eng)
     authenticate_as(await make_user(role="admin"))
-    r = await client.patch(f"/evidence/{ev.id}", json={"finding_id": verified.id})
+    r = await client.put(f"/evidence/{ev.id}", json={"finding_id": verified.id})
     assert r.status_code == 409, r.text
 
 
@@ -180,7 +180,7 @@ async def test_evidence_change_details_include_link(client, db_session, make_use
     f = await _make_finding(db_session, eng)
     ev = await _evidence(db_session, None, eng)
     authenticate_as(await make_user(role="admin"))
-    r = await client.patch(f"/evidence/{ev.id}", json={"finding_id": f.id, "classification_level": "CUI"})
+    r = await client.put(f"/evidence/{ev.id}", json={"finding_id": f.id, "classification_level": "CUI"})
     assert r.status_code == 200, r.text
     log = (await db_session.execute(select(ActivityLog).where(
         ActivityLog.resource_id == ev.id, ActivityLog.action == "updated_evidence"))).scalars().one()
@@ -198,7 +198,7 @@ async def test_chain_link_update_and_delete_logged(client, db_session, make_user
     r = await client.post(f"/engagements/{eng.id}/chain-links", json={
         "source_type": "finding", "source_id": f.id, "target_type": "testcase", "target_id": tc.id})
     link_id = r.json()["id"]
-    r = await client.patch(f"/engagements/{eng.id}/chain-links/{link_id}", json={"note": "n2"})
+    r = await client.put(f"/engagements/{eng.id}/chain-links/{link_id}", json={"note": "n2"})
     assert r.status_code == 200 and r.json()["note"] == "n2", r.text
     assert (await client.delete(f"/engagements/{eng.id}/chain-links/{link_id}")).status_code == 204
     actions = set((await db_session.execute(select(ActivityLog.action).where(

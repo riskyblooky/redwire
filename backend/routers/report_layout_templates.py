@@ -126,11 +126,13 @@ async def update_report_layout_template(
     if not template:
         raise HTTPException(status_code=404, detail="Report layout template not found")
 
-    if data.name is not None:
+    from utils.partial_update import sent_fields
+    sent = sent_fields(data, required=('name', 'sections'))
+    if "name" in sent:
         template.name = data.name
-    if data.description is not None:
+    if "description" in sent:
         template.description = data.description
-    if data.sections is not None:
+    if "sections" in sent:
         _replace_template_sections(template, data.sections)
 
     template.updated_by = current_user.id

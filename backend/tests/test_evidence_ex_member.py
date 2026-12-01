@@ -83,8 +83,8 @@ async def test_thread_creator_needs_discussion_edit(client, db_session, make_use
 
     authenticate_as(creator)  # downgraded after creating it
     assert (await client.put(f"/discussions/threads/{thread.id}", json={"title": "x"})).status_code == 403
-    assert (await client.put(f"/discussions/threads/{thread.id}/resolve")).status_code == 403
+    assert (await client.post(f"/discussions/threads/{thread.id}/resolve")).status_code == 403
 
     authenticate_as(editor)
     assert (await client.put(f"/discussions/threads/{thread.id}", json={"title": "x"})).status_code == 200
-    assert (await client.put(f"/discussions/threads/{thread.id}/resolve")).status_code == 200
+    assert (await client.post(f"/discussions/threads/{thread.id}/resolve")).status_code == 200

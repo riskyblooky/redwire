@@ -195,8 +195,9 @@ export function useApplyRunbook() {
             engagementId: string;
             parentTestcaseId?: string;
         }) => {
-            const params = parentTestcaseId ? { parent_testcase_id: parentTestcaseId } : {};
-            const { data } = await api.post(`/runbooks/${runbookId}/apply/${engagementId}`, null, { params });
+            const { data } = await api.post(`/runbooks/${runbookId}/apply/${engagementId}`, {
+                parent_testcase_id: parentTestcaseId ?? null,
+            });
             return data;
         },
         onSuccess: (_data, vars) => {

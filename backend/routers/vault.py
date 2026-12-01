@@ -269,7 +269,7 @@ async def upload_vault_file(
 
     return _build_metadata_response(db_item)
 
-@router.patch("/{item_id}", response_model=VaultItemResponse)
+@router.put("/{item_id}", response_model=VaultItemResponse)
 @hide_unviewable_links(VaultItemResponse)
 async def update_vault_item(
     item_id: str,

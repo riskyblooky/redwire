@@ -75,7 +75,7 @@ export function useUpdateChainLinkNote(engagementId: string) {
     const invalidate = useInvalidateChain(engagementId);
     return useMutation({
         mutationFn: async ({ linkId, note }: { linkId: string; note: string | null }) => {
-            const res = await api.patch(
+            const res = await api.put(
                 `/engagements/${engagementId}/chain-links/${linkId}`,
                 { note },
             );

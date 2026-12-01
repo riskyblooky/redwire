@@ -197,13 +197,15 @@ async def update_report_layout(
     if not layout:
         raise HTTPException(status_code=404, detail="Report layout not found")
 
-    if data.name is not None:
+    from utils.partial_update import sent_fields
+    sent = sent_fields(data, required=('name', 'is_default', 'sections'))
+    if "name" in sent:
         layout.name = data.name
-    if data.is_default is not None:
+    if "is_default" in sent:
         if data.is_default and not layout.is_default:
             await _unset_layout_defaults(db, layout.engagement_id, exclude_id=layout.id)
         layout.is_default = data.is_default
-    if data.sections is not None:
+    if "sections" in sent:
         _assert_layout_current(layout, data.expected_updated_at)
         await _delete_section_threads(db, _replace_sections(layout, data.sections))
 

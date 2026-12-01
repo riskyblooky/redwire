@@ -223,7 +223,7 @@ export function useUpdateVaultItem(engagementId: string) {
     const invalidate = useInvalidateVault(engagementId);
     return useMutation({
         mutationFn: async ({ id, ...patch }: VaultItemUpdate & { id: string }) => {
-            const { data } = await api.patch<VaultItem>(`/vault/${id}`, patch);
+            const { data } = await api.put<VaultItem>(`/vault/${id}`, patch);
             return data;
         },
         onSuccess: invalidate,

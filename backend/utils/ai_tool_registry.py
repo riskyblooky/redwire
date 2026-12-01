@@ -12,7 +12,7 @@ and how the call reaches the API:
   are filled from the arguments.
 - ``query``: arguments sent as query parameters (``"*"`` = all of them),
   ``query_rename`` maps an argument name to its parameter name.
-- Every other argument goes in the JSON body for POST/PUT/PATCH;
+- Every other argument goes in the JSON body for POST/PUT;
   ``body_keeps`` are query arguments that also stay in the body. GET and
   DELETE ignore arguments not in the path or query.
 - ``scope_args``: arguments the model passes as scope confirmation (the
@@ -390,7 +390,7 @@ TOOLS: list[ToolSpec] = [
                                      'title': {'type': 'string', 'description': 'Updated title'},
                                      'content': {'type': 'string', 'description': 'Updated content (markdown)'}},
                       'required': ['note_id']},
-        method='PATCH',
+        method='PUT',
         path='/notes/{note_id}',
     ),
     ToolSpec(
@@ -433,7 +433,7 @@ TOOLS: list[ToolSpec] = [
                                      'password': {'type': 'string', 'description': 'Updated password'},
                                      'note': {'type': 'string', 'description': 'Updated notes'}},
                       'required': ['item_id', 'engagement_id']},
-        method='PATCH',
+        method='PUT',
         path='/vault/{item_id}',
         redact_vault_secrets=True,
         scope_args=('engagement_id',),
@@ -494,7 +494,7 @@ TOOLS: list[ToolSpec] = [
                                                 'description': 'Updated cleanup status',
                                                 'enum': ['PENDING', 'CLEANED', 'PARTIALLY_CLEANED', 'NOT_APPLICABLE']}},
                       'required': ['artifact_id', 'engagement_id']},
-        method='PATCH',
+        method='PUT',
         path='/cleanup-artifacts/{artifact_id}',
         scope_args=('engagement_id',),
     ),

@@ -38,7 +38,7 @@ async def manager(db_session, make_user):
 async def test_cannot_self_promote(client, manager, authenticate_as):
     authenticate_as(manager)
     for role in ("admin", "read_only_admin", "team_lead"):
-        r = await client.patch(f"/admin/users/{manager.id}", json={"role": role})
+        r = await client.put(f"/admin/users/{manager.id}", json={"role": role})
         assert r.status_code == 403, role
 
 
@@ -59,13 +59,13 @@ async def test_cannot_touch_admin_or_richer_account(client, db_session, manager,
     for target in (admin, richer):
         assert (await client.post(f"/admin/users/{target.id}/reset-password")).status_code == 403
         assert (await client.delete(f"/admin/users/{target.id}")).status_code == 403
-        assert (await client.patch(f"/admin/users/{target.id}", json={"is_active": False})).status_code == 403
+        assert (await client.put(f"/admin/users/{target.id}", json={"is_active": False})).status_code == 403
 
 
 async def test_cannot_join_richer_group(client, db_session, manager, authenticate_as):
     richer = await _group(db_session, "manage_users", "manage_groups")
     authenticate_as(manager)
-    r = await client.patch(f"/admin/users/{manager.id}", json={"group_ids": [richer.id]})
+    r = await client.put(f"/admin/users/{manager.id}", json={"group_ids": [richer.id]})
     assert r.status_code == 403
 
 
@@ -101,8 +101,8 @@ async def test_unguarded_group_and_role_duplicates_removed(client, db_session, m
     from sqlalchemy import select
     authenticate_as(await make_user(role="admin"))
     default = (await db_session.execute(select(Group).where(Group.is_default == True))).scalars().first()  # noqa: E712
-    for method, path in (("post", "/admin/groups"), ("patch", "/admin/groups/x"), ("delete", "/admin/groups/x"),
-                         ("post", "/admin/engagement-roles"), ("patch", "/admin/engagement-roles/x")):
+    for method, path in (("post", "/admin/groups"), ("put", "/admin/groups/x"), ("delete", "/admin/groups/x"),
+                         ("post", "/admin/engagement-roles"), ("put", "/admin/engagement-roles/x")):
         assert (await getattr(client, method)(path)).status_code in (404, 405), path
     if default:
         assert (await client.delete(f"/admin/permissions/groups/{default.id}")).status_code == 403

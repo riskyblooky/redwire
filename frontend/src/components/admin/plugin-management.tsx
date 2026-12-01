@@ -65,7 +65,7 @@ function useTogglePlugin() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async ({ pluginId, enabled }: { pluginId: string; enabled: boolean }) => {
-            const { data } = await api.put(`/plugins/${pluginId}/toggle`, { enabled });
+            const { data } = await api.post(`/plugins/${pluginId}/${enabled ? 'enable' : 'disable'}`);
             return data;
         },
         onSuccess: () => {

@@ -139,8 +139,8 @@ export function useResolveThread() {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: async (threadId: string) => {
-            const { data } = await api.put<Thread>(`/discussions/threads/${threadId}/resolve`);
+        mutationFn: async ({ threadId, resolved }: { threadId: string; resolved: boolean }) => {
+            const { data } = await api.post<Thread>(`/discussions/threads/${threadId}/${resolved ? 'resolve' : 'reopen'}`);
             return data;
         },
         onSuccess: (data) => {
@@ -206,7 +206,7 @@ export function useResolveComment() {
 
     return useMutation({
         mutationFn: async (id: string) => {
-            const { data } = await api.put<Comment>(`/discussions/comments/${id}/resolve`);
+            const { data } = await api.post<Comment>(`/discussions/comments/${id}/resolve`);
             return data;
         },
         onSuccess: (data) => {

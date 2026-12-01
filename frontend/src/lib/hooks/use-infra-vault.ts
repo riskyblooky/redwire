@@ -171,11 +171,10 @@ export function useGrantInfraVaultAccess() {
             userId: string;
             canManage?: boolean;
         }) => {
-            const params = new URLSearchParams({
+            await api.post(`/infra/items/${infraItemId}/vault/access`, {
                 user_id: userId,
-                can_manage: canManage ? 'true' : 'false',
+                can_manage: !!canManage,
             });
-            await api.post(`/infra/items/${infraItemId}/vault/access?${params.toString()}`);
         },
         onSuccess: (_, vars) => {
             queryClient.invalidateQueries({ queryKey: ['infra-vault-access', vars.infraItemId] });

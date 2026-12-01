@@ -58,8 +58,8 @@ async def test_vault_items_cannot_be_retyped_to_or_from_file(client, db_session,
     await db_session.flush()
     authenticate_as(admin)
 
-    assert (await client.patch(f"/vault/{file_item.id}", json={"item_type": "CREDENTIAL"})).status_code == 400
-    assert (await client.patch(f"/vault/{cred.id}", json={"item_type": "FILE"})).status_code == 400
+    assert (await client.put(f"/vault/{file_item.id}", json={"item_type": "CREDENTIAL"})).status_code == 400
+    assert (await client.put(f"/vault/{cred.id}", json={"item_type": "FILE"})).status_code == 400
 
 
 def _nuclei(*hosts):

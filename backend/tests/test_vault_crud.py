@@ -79,16 +79,16 @@ async def test_edit_and_delete_others_need_the_any_permission(client, db_session
     item = await _create(client, eng)
 
     authenticate_as(bob)  # same role as alice, not the owner
-    assert (await client.patch(f"/vault/{item['id']}", json={"password": "bob-was-here"})).status_code == 403
+    assert (await client.put(f"/vault/{item['id']}", json={"password": "bob-was-here"})).status_code == 403
     assert (await client.delete(f"/vault/{item['id']}")).status_code == 403
 
     authenticate_as(alice)  # the owner, with vault_edit
-    r = await client.patch(f"/vault/{item['id']}", json={"password": "rotated-1"})
+    r = await client.put(f"/vault/{item['id']}", json={"password": "rotated-1"})
     assert r.status_code == 200 and "rotated-1" not in r.text
     assert (await client.get(f"/vault/{item['id']}/reveal")).json()["password"] == "rotated-1"
 
     authenticate_as(lead)  # vault_edit_any / vault_delete_any
-    assert (await client.patch(f"/vault/{item['id']}", json={"name": "renamed"})).json()["name"] == "renamed"
+    assert (await client.put(f"/vault/{item['id']}", json={"name": "renamed"})).json()["name"] == "renamed"
     assert (await client.get(f"/vault/{item['id']}/reveal")).json()["password"] == "rotated-1", \
         "a metadata edit must not touch the secret"
     assert (await client.delete(f"/vault/{item['id']}")).status_code == 204

@@ -179,7 +179,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
     // Toggle asset remediation with optimistic updates.
     const toggleRemediation = useMutation({
         mutationFn: async ({ assetId, remediated }: { assetId: string; remediated: boolean }) => {
-            const { data } = await api.patch(`/findings/${fid}/assets/${assetId}/remediate`, null, { params: { remediated } });
+            const { data } = await api.post(`/findings/${fid}/assets/${assetId}/${remediated ? 'remediate' : 'reopen'}`);
             return data;
         },
         onMutate: async ({ assetId }) => {
@@ -224,7 +224,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
         mutationFn: async () => {
             const unremediated = (finding?.assets || []).filter((a: any) => !a.remediated);
             for (const asset of unremediated) {
-                await api.patch(`/findings/${fid}/assets/${asset.id}/remediate`, null, { params: { remediated: true } });
+                await api.post(`/findings/${fid}/assets/${asset.id}/remediate`);
             }
             await updateFinding.mutateAsync({ id: fid, status: 'REMEDIATED' });
         },

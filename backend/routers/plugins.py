@@ -29,9 +29,6 @@ router = APIRouter(prefix="/plugins", tags=["plugins"])
 
 # ── Schemas ──────────────────────────────────────────────────────────
 
-class PluginToggle(BaseModel):
-    enabled: bool
-
 class PluginSettingUpdate(BaseModel):
     key: str = Field(..., max_length=128)
     # Plugin setting values can carry serialized config blobs — pick a cap
@@ -119,16 +116,29 @@ async def get_plugin(
     return plugin.to_dict()
 
 
-# ── Toggle plugin ────────────────────────────────────────────────────
+# ── Enable / disable plugin ──────────────────────────────────────────
 
-@router.put("/{plugin_id}/toggle")
-async def toggle_plugin(
+@router.post("/{plugin_id}/enable")
+async def enable_plugin(
     plugin_id: str,
-    body: PluginToggle,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Enable or disable a plugin. Requires manage_plugins."""
+    """Enable a plugin. Requires manage_plugins."""
+    return await _set_plugin_enabled(plugin_id, True, current_user, db)
+
+
+@router.post("/{plugin_id}/disable")
+async def disable_plugin(
+    plugin_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Disable a plugin. Requires manage_plugins."""
+    return await _set_plugin_enabled(plugin_id, False, current_user, db)
+
+
+async def _set_plugin_enabled(plugin_id: str, enabled: bool, current_user, db):
     await require_global_permission(Permission.MANAGE_PLUGINS, current_user, db)
 
     plugin = plugin_registry.plugins.get(plugin_id)
@@ -141,22 +151,22 @@ async def toggle_plugin(
     )
     state = result.scalar_one_or_none()
     if state:
-        state.enabled = body.enabled
+        state.enabled = enabled
     else:
-        state = PluginState(plugin_id=plugin_id, enabled=body.enabled)
+        state = PluginState(plugin_id=plugin_id, enabled=enabled)
         db.add(state)
 
-    plugin.manifest.enabled = body.enabled
+    plugin.manifest.enabled = enabled
     await db.commit()
 
     # Other workers hold their own copy of the plugin registry.
     from utils.ws_bus import bus
-    await bus.publish("plugin_toggle", {"id": plugin_id, "enabled": body.enabled})
+    await bus.publish("plugin_toggle", {"id": plugin_id, "enabled": enabled})
 
     # Enabling a plugin that was disabled at boot only takes effect after a
     # restart (its code was never loaded); say so instead of showing a
     # plugin as on while its routes 404.
-    return {"plugin_id": plugin_id, "enabled": body.enabled, "requires_restart": plugin.requires_restart}
+    return {"plugin_id": plugin_id, "enabled": enabled, "requires_restart": plugin.requires_restart}
 
 
 # ── Plugin settings ──────────────────────────────────────────────────

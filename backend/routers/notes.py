@@ -272,7 +272,7 @@ async def create_note(
     )
 
 
-@router.patch("/notes/{note_id}", response_model=NoteResponse)
+@router.put("/notes/{note_id}", response_model=NoteResponse)
 @hide_unviewable_links(NoteResponse)
 async def update_note(
     note_id: str,
@@ -292,20 +292,21 @@ async def update_note(
     # Snapshot the pre-edit state so the activity feed can show a field diff
     # (title/content) instead of the whole note. Must run before we mutate.
     from utils.versioning import create_version_snapshot
-    snap_update = {}
-    if note_data.title is not None:
-        snap_update["title"] = note_data.title
-    if note_data.content is not None:
-        snap_update["content"] = note_data.content
+    # Fields that were sent, as on every other update: null clears a field
+    # (content -> empty, parent -> root); the title can't be cleared.
+    sent = note_data.model_fields_set
+    if "title" in sent and note_data.title is None:
+        raise HTTPException(status_code=400, detail="A note needs a title")
+    snap_update = {k: getattr(note_data, k) for k in ("title", "content") if k in sent}
     if snap_update:
         await create_version_snapshot(db, note, "note", snap_update, current_user.id)
 
-    if note_data.title is not None:
+    if "title" in sent:
         note.title = note_data.title
-    if note_data.content is not None:
-        note.content = note_data.content
-    if note_data.parent_id is not None:
-        if note_data.parent_id == "":
+    if "content" in sent:
+        note.content = note_data.content or ""
+    if "parent_id" in sent:
+        if not note_data.parent_id:
             note.parent_id = None
         else:
             # Validate parent belongs to same engagement and isn't a circular reference
@@ -334,9 +335,9 @@ async def update_note(
 
     # Build specific change details
     change_parts = []
-    if note_data.title is not None:
+    if "title" in sent:
         change_parts.append(f"title: '{note.title}'")
-    if note_data.content is not None:
+    if "content" in sent:
         change_parts.append("content")
     change_details = f"Updated note '{note.title}'"
     if change_parts:
@@ -365,7 +366,7 @@ async def update_note(
         logger.debug("Live-update broadcast failed", exc_info=True)
 
     # Notify mentioned users if content was updated
-    if note_data.content is not None:
+    if "content" in sent and note_data.content:
         from utils.collaboration import notify_mentions
         await notify_mentions(
             db=db,

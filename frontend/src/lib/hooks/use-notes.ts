@@ -101,7 +101,7 @@ export function useUpdateNote() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async ({ id, ...updates }: { id: string; title?: string; content?: string }) => {
-            const { data } = await api.patch<Note>(`/notes/${id}`, updates);
+            const { data } = await api.put<Note>(`/notes/${id}`, updates);
             return data;
         },
         onSuccess: (data) => {

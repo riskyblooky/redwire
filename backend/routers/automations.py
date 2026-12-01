@@ -433,18 +433,20 @@ async def update_rule(
 ):
     """Update an automation rule."""
     rule = await _load_rule_for_action(rule_id, Permission.AUTOMATION_EDIT, db, current_user)
+    from utils.partial_update import sent_fields
+    sent = sent_fields(data, required=("name", "trigger_type", "conditions", "actions", "is_enabled"))
 
-    if data.name is not None:
+    if "name" in sent:
         rule.name = data.name
-    if data.description is not None:
+    if "description" in sent:
         rule.description = data.description
-    if data.trigger_type is not None:
+    if "trigger_type" in sent:
         if data.trigger_type not in TRIGGER_TYPES:
             raise HTTPException(400, f"Unknown trigger type: {data.trigger_type}")
         rule.trigger_type = data.trigger_type
-    if data.conditions is not None:
+    if "conditions" in sent:
         rule.conditions = [c.model_dump() for c in data.conditions]
-    if data.actions is not None:
+    if "actions" in sent:
         if rule.owner_user_id is not None:
             # Personal rules keep the notify-self action shape regardless of
             # what the client sends. Pull only the optional message override.
@@ -459,7 +461,7 @@ async def update_rule(
         else:
             await _assert_user_ids_exist(data.actions, db)
             rule.actions = [a.model_dump(exclude_none=True) for a in data.actions]
-    if data.is_enabled is not None:
+    if "is_enabled" in sent:
         rule.is_enabled = data.is_enabled
 
     rule.updated_at = datetime.utcnow()
@@ -480,19 +482,34 @@ async def delete_rule(
     await db.commit()
 
 
-@router.post("/{rule_id}/toggle")
-async def toggle_rule(
+@router.post("/{rule_id}/enable")
+async def enable_rule(
     rule_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Toggle a rule's enabled state."""
-    rule = await _load_rule_for_action(rule_id, Permission.AUTOMATION_EDIT, db, current_user)
+    """Enable a rule (idempotent)."""
+    return await _set_rule_enabled(rule_id, True, db, current_user)
 
-    rule.is_enabled = not rule.is_enabled
-    rule.updated_at = datetime.utcnow()
-    await db.commit()
-    await db.refresh(rule)
+
+@router.post("/{rule_id}/disable")
+async def disable_rule(
+    rule_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Disable a rule (idempotent)."""
+    return await _set_rule_enabled(rule_id, False, db, current_user)
+
+
+async def _set_rule_enabled(rule_id: str, enabled: bool, db, current_user):
+    # Explicit state: the old /toggle flipped, so a retried request undid itself.
+    rule = await _load_rule_for_action(rule_id, Permission.AUTOMATION_EDIT, db, current_user)
+    if bool(rule.is_enabled) != enabled:
+        rule.is_enabled = enabled
+        rule.updated_at = datetime.utcnow()
+        await db.commit()
+        await db.refresh(rule)
     return _rule_to_dict(rule)
 
 

@@ -26,7 +26,7 @@ async def test_metadata_edit_is_logged(client, db_session, make_user, authentica
     db_session.add(ev)
     await db_session.flush()
 
-    r = await client.patch(f"/evidence/{ev.id}", json={"description": "new caption"})
+    r = await client.put(f"/evidence/{ev.id}", json={"description": "new caption"})
     assert r.status_code == 200, r.text
     logs = (await db_session.execute(select(ActivityLog).where(ActivityLog.resource_id == ev.id))).scalars().all()
     assert logs and logs[0].engagement_id is None

@@ -196,7 +196,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
     // Toggle asset remediation with optimistic updates
     const toggleRemediation = useMutation({
         mutationFn: async ({ findingId, assetId, remediated }: { findingId: string; assetId: string; remediated: boolean }) => {
-            const { data } = await api.patch(`/findings/${findingId}/assets/${assetId}/remediate`, null, { params: { remediated } });
+            const { data } = await api.post(`/findings/${findingId}/assets/${assetId}/${remediated ? 'remediate' : 'reopen'}`);
             return data;
         },
         onMutate: async ({ assetId }) => {
@@ -260,7 +260,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
         mutationFn: async () => {
             const unremediated = (finding?.assets || []).filter((a: any) => !a.remediated);
             for (const asset of unremediated) {
-                await api.patch(`/findings/${id}/assets/${asset.id}/remediate`, null, { params: { remediated: true } });
+                await api.post(`/findings/${id}/assets/${asset.id}/remediate`);
             }
             await updateFinding.mutateAsync({ id, status: 'REMEDIATED' });
         },

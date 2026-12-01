@@ -74,7 +74,7 @@ export function useMarkUnread() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async (id: string) => {
-            await api.patch(`/notifications/${id}/unread`);
+            await api.post(`/notifications/${id}/unread`);
         },
         onSuccess: () => {
             qc.invalidateQueries({ queryKey: ['notifications'] });
@@ -97,7 +97,7 @@ export function useMarkRead() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async (id: string) => {
-            await api.patch(`/notifications/${id}/read`);
+            await api.post(`/notifications/${id}/read`);
         },
         onSuccess: () => {
             qc.invalidateQueries({ queryKey: ['notifications'] });

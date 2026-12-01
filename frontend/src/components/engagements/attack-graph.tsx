@@ -289,7 +289,7 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
 
     const handleActivate = async (layout: SavedLayout) => {
         try {
-            await api.put(`/engagements/${engagementId}/attack-graph/layouts/${layout.id}/activate`);
+            await api.post(`/engagements/${engagementId}/attack-graph/layouts/${layout.id}/activate`);
             toast.success(`"${layout.name}" applied`);
             onRefreshLayouts();
             onRefreshGraph();

@@ -116,12 +116,6 @@ async def _api_put(path: str, data: dict) -> dict:
         return _json_or_ok(await client.put(path, headers=_headers(), json=data), {"status": "ok"})
 
 
-async def _api_patch(path: str, data: dict) -> dict:
-    """PATCH request to RedWire API."""
-    async with httpx.AsyncClient(base_url=REDWIRE_API_URL, timeout=30) as client:
-        return _json_or_ok(await client.patch(path, headers=_headers(), json=data), {"status": "ok"})
-
-
 async def _api_delete(path: str) -> dict | None:
     """DELETE request to RedWire API."""
     async with httpx.AsyncClient(base_url=REDWIRE_API_URL, timeout=30) as client:
@@ -322,7 +316,7 @@ def _validate_uuid_args(args: dict[str, Any], schema: dict | None = None) -> Non
 
 async def _call_route(spec: dict, args: dict[str, Any]) -> Any:
     """One tool call from its registry entry: path placeholders, query
-    arguments and (for POST/PUT/PATCH) a JSON body of the rest."""
+    arguments and (for POST/PUT) a JSON body of the rest."""
     method, path = spec["method"], spec["path"]
     path_args = set(re.findall(r"{(\w+)}", path))
     for name in path_args:
@@ -341,7 +335,7 @@ async def _call_route(spec: dict, args: dict[str, Any]) -> Any:
     body = {k: v for k, v in args.items() if k not in skip}
     if params:
         path += "?" + str(httpx.QueryParams(params))
-    send = {"POST": _api_post, "PUT": _api_put, "PATCH": _api_patch}[method]
+    send = {"POST": _api_post, "PUT": _api_put}[method]
     return await send(path, body)
 
 

@@ -75,8 +75,8 @@ async def _drive_every_action(client, db_session, make_user):
         "engagement_id": eid, "name": "v", "item_type": "Credential", "username": "u", "password": "p"}))
 
     cid = _ok(await client.post("/cleanup-artifacts", json={"engagement_id": eid, "title": "c", "artifact_type": "FILE"}))["id"]
-    _ok(await client.patch(f"/cleanup-artifacts/{cid}", json={"description": "edited"}))
-    _ok(await client.patch(f"/cleanup-artifacts/{cid}", json={"status": "CLEANED"}))
+    _ok(await client.put(f"/cleanup-artifacts/{cid}", json={"description": "edited"}))
+    _ok(await client.put(f"/cleanup-artifacts/{cid}", json={"status": "CLEANED"}))
 
     thread = _ok(await client.post("/discussions/threads", json={
         "engagement_id": eid, "resource_type": "finding", "resource_id": fid, "title": "t"}))
