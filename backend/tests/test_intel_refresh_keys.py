@@ -62,5 +62,5 @@ async def test_item_list_link_counts(client, db_session, make_user, authenticate
                         IntelItemFinding(intel_item_id=a.id, finding_id=f2.id)])
     await db_session.flush()
     authenticate_as(await make_user(role="admin"))
-    body = (await client.get("/intel/items", params={"search": tag})).json()
+    body = (await client.get("/intel/items", params={"q": tag})).json()
     assert {i["title"][0]: i["linked_count"] for i in body["items"]} == {"A": 2, "B": 0}

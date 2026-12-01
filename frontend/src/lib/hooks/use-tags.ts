@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
+import type { ListEnvelope } from '@/lib/fetch-page';
 
 export type TagEntityType = 'finding' | 'testcase' | 'engagement';
 
@@ -25,10 +26,10 @@ export function useTags(entityType?: TagEntityType) {
     return useQuery<Tag[]>({
         queryKey: ['tags', entityType ?? 'all'],
         queryFn: async () => {
-            const { data } = await api.get('/tags', {
+            const { data } = await api.get<ListEnvelope<any>>('/tags', {
                 params: entityType ? { entity_type: entityType } : undefined,
             });
-            return data;
+            return data.items;
         },
     });
 }

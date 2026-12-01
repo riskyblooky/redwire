@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import type { ListEnvelope } from '@/lib/fetch-page';
 import { fetchAllPages } from '../fetch-all';
 
 export type TestCaseCategory = string;
@@ -51,30 +52,29 @@ export interface TestCaseTemplatePageParams {
     status?: string;
     mine_only?: boolean;
     sort_by?: string;
-    sort_dir?: 'asc' | 'desc';
+    sort_order?: 'asc' | 'desc';
     page?: number;
     pageSize?: number;
 }
 
 /** Server-paged + server-searched test-case templates. Returns { items, total }. */
 export function useTestCaseTemplatesPaged(params: TestCaseTemplatePageParams = {}) {
-    const { q, category, status, mine_only, sort_by = 'title', sort_dir = 'asc', page = 0, pageSize = 20 } = params;
+    const { q, category, status, mine_only, sort_by = 'title', sort_order = 'asc', page = 0, pageSize = 20 } = params;
     return useQuery({
-        queryKey: ['testcase-templates', 'paged', { q, category, status, mine_only, sort_by, sort_dir, page, pageSize }],
+        queryKey: ['testcase-templates', 'paged', { q, category, status, mine_only, sort_by, sort_order, page, pageSize }],
         queryFn: async () => {
-            const res = await api.get<TestCaseTemplate[]>('/testcase-templates', {
+            const res = await api.get<ListEnvelope<TestCaseTemplate>>('/testcase-templates', {
                 params: {
                     q: q?.trim() || undefined,
                     category: category && category !== 'all' ? category : undefined,
                     status: status && status !== 'ALL' ? status : undefined,
                     mine_only: mine_only || undefined,
-                    sort_by, sort_dir,
+                    sort_by, sort_order,
                     skip: page * pageSize,
                     limit: pageSize,
                 },
             });
-            const total = Number(res.headers['x-total-count'] ?? res.data.length);
-            return { items: res.data, total };
+            return { items: res.data.items, total: res.data.total };
         },
         placeholderData: (prev) => prev,
         staleTime: 30_000,

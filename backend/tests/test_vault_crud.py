@@ -49,7 +49,7 @@ async def test_secret_is_encrypted_at_rest_and_only_revealed(client, db_session,
                                     {"i": item["id"]})).one()
     assert SECRET not in "".join(map(str, raw)) and "lsass" not in str(raw[2]), "stored in plaintext"
 
-    listed = (await client.get("/vault", params={"engagement_id": eng.id})).json()
+    listed = (await client.get("/vault", params={"engagement_id": eng.id})).json()["items"]
     assert [i["id"] for i in listed] == [item["id"]] and SECRET not in str(listed)
     assert SECRET not in (await client.get(f"/vault/{item['id']}")).text
 

@@ -693,11 +693,11 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
                                     // the backend's 500 cap and failed with a 422).
                                     const params: Record<string, string> = {};
                                     if (engagementId) params.engagement_id = engagementId;
-                                    if (parsedSearch.search) params.search = parsedSearch.search;
+                                    if (parsedSearch.search) params.q = parsedSearch.search;
                                     if (parsedSearch.port !== undefined) params.port = String(parsedSearch.port);
                                     if (parsedSearch.service) params.service = parsedSearch.service;
                                     if (parsedSearch.version) params.version = parsedSearch.version;
-                                    const allExportAssets = await fetchAllPages<any>('/assets', params, (d) => d.items);
+                                    const allExportAssets = await fetchAllPages<any>('/assets', params);
                                     const isSingleCol = selectedCols.length === 1;
                                     const colKey = selectedCols[0] as keyof typeof exportColumns;
                                     const fieldMap: Record<string, string> = { name: 'name', identifier: 'identifier', type: 'asset_type' };

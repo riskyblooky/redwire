@@ -10,7 +10,7 @@ from datetime import datetime
 from models.finding import Finding, Severity
 
 
-async def _walk(client, url, params, page=2, unwrap=lambda d: d):
+async def _walk(client, url, params, page=2, unwrap=lambda d: d["items"]):
     seen = []
     for skip in range(0, 1000, page):
         r = await client.get(url, params={**params, "skip": skip, "limit": page})
@@ -70,4 +70,4 @@ async def test_engagements_with_proposed_lists(client, db_session, make_user, au
     authenticate_as(await make_user(role="admin"))
     r = await client.get("/engagements", params={"include_proposed": "true", "limit": 500})
     assert r.status_code == 200, r.text
-    assert eng_id in {e["id"] for e in r.json()}
+    assert eng_id in {e["id"] for e in r.json()["items"]}

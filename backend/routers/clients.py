@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
 from utils import listing
+from schemas.page import Page
 from auth.rbac import sees_every_engagement
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, update
@@ -204,7 +205,7 @@ async def delete_client_type(
 
 # ============ Client Endpoints ============
 
-@router.get("", response_model=List[ClientResponse])
+@router.get("", response_model=Page[ClientResponse])
 async def get_clients(
     response: Response,
     db: AsyncSession = Depends(get_db),
@@ -218,8 +219,8 @@ async def get_clients(
     if not await sees_every_client(current_user, db):
         accessible_ids = await get_accessible_client_ids(current_user.id, db)
         if not accessible_ids:
-            listing.set_total(response, 0)
-            return []
+            listing.set_total(response, 0, page)
+            return listing.page([], page)
 
     # Subquery for engagement counts
     eng_count_sq = (
@@ -254,7 +255,7 @@ async def get_clients(
     for client, eng_count in rows:
         client.engagement_count = eng_count
         clients.append(client)
-    return clients
+    return listing.page(clients, page)
 
 
 @router.get("/tree", response_model=List[ClientTreeNode])

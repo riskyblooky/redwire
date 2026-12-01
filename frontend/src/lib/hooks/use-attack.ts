@@ -57,7 +57,7 @@ export interface SuggestResponse {
     failed?: number;
     first_error?: string | null;
     total?: number;
-    next_offset?: number | null;
+    next_skip?: number | null;
 }
 
 
@@ -95,8 +95,8 @@ export function useAiSuggestTechniques(engagementId: string) {
             // timeout, where a whole engagement in one request could outlive
             // the proxy's read timeout and lose every result.
             const merged: SuggestResponse = { suggestions: [], succeeded: 0, failed: 0, first_error: null };
-            let offset: number | null = 0;
-            while (offset !== null) {
+            let skip: number | null = 0;
+            while (skip !== null) {
                 const { data }: { data: SuggestResponse } = await api.post<SuggestResponse>(
                     `/attack/engagement/${engagementId}/suggest`,
                     {
@@ -104,7 +104,7 @@ export function useAiSuggestTechniques(engagementId: string) {
                         finding_ids: opts?.findingIds || [],
                         testcase_ids: opts?.testcaseIds || [],
                         include_mapped: opts?.includeMapped ?? false,
-                        offset,
+                        skip,
                         limit: 1,
                     },
                     { timeout: 600_000 } // 10 minutes — local LLM inference can be slow
@@ -116,7 +116,7 @@ export function useAiSuggestTechniques(engagementId: string) {
                 merged.first_error = merged.first_error ?? data.first_error ?? null;
                 merged.total = data.total;
                 opts?.onProgress?.(merged.suggestions.length, data.total ?? merged.suggestions.length);
-                offset = data.next_offset ?? null;
+                skip = data.next_skip ?? null;
             }
             return merged;
         },

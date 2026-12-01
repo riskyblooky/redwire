@@ -1,6 +1,7 @@
 """Every list endpoint built on utils.listing.list_params keeps the same
-contract: skip/limit (and the offset alias) are accepted, bad paging and
-an unknown sort_by are a 422, and the total is in X-Total-Count.
+contract: skip/limit are accepted, bad paging, an unknown sort_by and a
+retired parameter name (offset, search, sort_dir) are a 422, and the body
+is {"items": [...], "total": n} with the total mirrored in X-Total-Count.
 
 Endpoints are found from the app's routes, so a new paged list is
 covered the day it uses list_params."""
@@ -77,9 +78,31 @@ async def test_list_contract(path, client, make_user, authenticate_as, ids):
     total = r.headers.get("X-Total-Count")
     assert total is not None and total.isdigit(), "X-Total-Count missing"
     body = r.json()
-    # Envelopes are {items, total}; automations keeps its older {rules, total}.
-    rows = (body.get("items", body.get("rules")) if isinstance(body, dict) else body)
-    assert len(rows) <= 1
-    assert (await client.get(url, params={**base, "offset": 0, "limit": 1})).status_code == 200
-    for bad in ({"skip": -1}, {"limit": 0}, {"sort_by": "no_such_column"}, {"sort_order": "sideways"}):
+    assert isinstance(body, dict) and set(body) == {"items", "total"}, body
+    assert len(body["items"]) <= 1 and body["total"] == int(total)
+    for bad in ({"skip": -1}, {"limit": 0}, {"sort_by": "no_such_column"}, {"sort_order": "sideways"},
+                {"offset": 0}, {"search": "x"}, {"sort_dir": "asc"}):
         assert (await client.get(url, params={**base, **bad})).status_code == 422, bad
+
+
+def test_every_paged_route_answers_the_envelope():
+    """A route that pages (takes skip / limit) answers {items, total}: its
+    response model is Page[...], or it is built on list_params (whose
+    routes the contract test above checks by calling them)."""
+    import typing
+    from schemas.page import Page
+    bad = []
+    for r in app.routes:
+        if not isinstance(r, APIRoute) or "GET" not in r.methods:
+            continue
+        names = {p.name for p in r.dependant.query_params}
+        if not ({"skip", "offset"} & names) and not _uses_list_params(r.dependant):
+            continue
+        if "offset" in names:
+            bad.append(f"{r.path}: offset (use skip)")
+        rm = r.response_model
+        if _uses_list_params(r.dependant) or rm is None:
+            continue
+        if typing.get_origin(rm) is list or not (isinstance(rm, type) and issubclass(rm, Page)):
+            bad.append(f"{r.path}: response_model {rm}")
+    assert not bad, bad

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, History, Loader2 } from 'lucide-react';
 import api from '@/lib/api';
+import type { ListEnvelope } from '@/lib/fetch-page';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -34,7 +35,7 @@ const fmt = (d?: string | null) => (d ? new Date(d + (d.endsWith('Z') ? '' : 'Z'
 function GroupRows({ engagementId }: { engagementId: string }) {
     const { data = [], isLoading } = useQuery<LogEntry[]>({
         queryKey: ['admin', 'deleted-engagement-logs', engagementId],
-        queryFn: async () => (await api.get(`/admin/deleted-engagement-logs/${engagementId}`, { params: { limit: 1000 } })).data,
+        queryFn: async () => (await api.get<ListEnvelope<any>>(`/admin/deleted-engagement-logs/${engagementId}`, { params: { limit: 1000 } })).data.items,
         staleTime: 30_000,
     });
     if (isLoading) return <div className="py-4 text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin text-slate-500" /></div>;
@@ -74,7 +75,7 @@ export function DeletedEngagementLogs() {
     const [open, setOpen] = useState<string | null>(null);
     const { data: groups = [], isLoading } = useQuery<LogGroup[]>({
         queryKey: ['admin', 'deleted-engagement-logs'],
-        queryFn: async () => (await api.get('/admin/deleted-engagement-logs')).data,
+        queryFn: async () => (await api.get<ListEnvelope<any>>('/admin/deleted-engagement-logs')).data.items,
         staleTime: 30_000,
     });
 

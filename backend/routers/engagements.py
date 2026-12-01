@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status, Query
 from utils.listing import _like_escape, contains_pattern
 from utils import listing
+from schemas.page import Page
 from schemas._field_limits import MAX_LIST_LIMIT
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import case, select, func, and_, or_, delete as sa_delete
@@ -196,7 +197,7 @@ async def _validate_assignments(db: AsyncSession, assignments_data, user_ids) ->
         if missing := role_ids - found:
             raise HTTPException(status_code=400, detail=f"Unknown engagement role id(s): {', '.join(sorted(missing))}")
 
-@router.get("", response_model=List[EngagementResponse])
+@router.get("", response_model=Page[EngagementResponse])
 async def get_engagements(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -220,10 +221,8 @@ async def get_engagements(
     """Get engagements. Admins/Team Leads see all, others see assigned ones.
     PROPOSED engagements are excluded by default (they live on the Planning page).
 
-    Paginated via ``skip`` and ``limit``. The total row count (matching the
-    same filters, ignoring pagination) is returned in the ``X-Total-Count``
-    response header so the client can render page controls. Header is
-    exposed via CORS ``expose_headers`` in main.py.
+    Paginated via ``skip`` and ``limit``; the body is ``{items, total}``,
+    ``total`` counting every match (also in ``X-Total-Count``).
 
     Server-side search/filter/sort so the returned page reflects the whole
     dataset, not just the current window:
@@ -246,7 +245,7 @@ async def get_engagements(
 
     if sort_by not in _SORTABLE:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Invalid sort_by: {sort_by}. Allowed: {sorted(_SORTABLE)}",
         )
 
@@ -374,7 +373,7 @@ async def get_engagements(
 
     result = await db.execute(query)
     engagements = result.scalars().all()
-    return engagements
+    return listing.page(engagements, total)
 
 
 @router.get("/proposed", response_model=List[EngagementResponse])
@@ -1121,7 +1120,7 @@ async def delete_engagement(
 
     return None
 
-@router.get("/{engagement_id}/evidence", response_model=List[EvidenceResponse])
+@router.get("/{engagement_id}/evidence", response_model=Page[EvidenceResponse])
 async def get_engagement_evidence(
     engagement_id: str,
     response: Response,
@@ -1212,7 +1211,7 @@ async def get_engagement_evidence(
         evidence.testcase_title = testcase_title
         results.append(evidence)
         
-    return results
+    return listing.page(results, page)
 
 @router.post("/{engagement_id}/evidence", status_code=status.HTTP_201_CREATED, response_model=EvidenceResponse)
 async def upload_engagement_evidence(

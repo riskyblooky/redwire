@@ -66,8 +66,7 @@ async def test_server_side_filters(client, make_user, authenticate_as, eng):
 async def test_ranked_and_escaped_search(client, make_user, authenticate_as, eng):
     e, _ = eng
     authenticate_as(await make_user(role="admin"))
-    # "search" is the old name of q.
-    assert _names(await client.get("/assets", params={"engagement_id": e.id, "search": "dc"})) == \
+    assert _names(await client.get("/assets", params={"engagement_id": e.id, "q": "dc"})) == \
         ["dc", "web-dc-proxy", "dc01"]
     assert _names(await client.get("/assets", params={"engagement_id": e.id, "q": "100%"})) == ["100%_host"]
     assert _names(await client.get("/assets", params={"engagement_id": e.id, "q": "%"})) == ["100%_host"]

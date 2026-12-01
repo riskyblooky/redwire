@@ -102,7 +102,7 @@ async def test_team_picker_is_summary_only_and_active_only(client, db_session, m
     gone.is_active = False
     await db_session.commit()
     authenticate_as(await make_user())
-    rows = (await client.get("/users", params={"limit": 500})).json()
+    rows = (await client.get("/users", params={"limit": 500})).json()["items"]
     assert rows and all(set(r) <= {"id", "username", "email", "full_name", "profile_photo", "role"} for r in rows)
     assert gone.id not in {r["id"] for r in rows}
 

@@ -54,7 +54,7 @@ async def test_raw_token_shown_once_and_only_its_hash_stored(client, db_session,
     assert row.token_hash == hashlib.sha256(raw.encode()).hexdigest()
     assert raw not in {str(v) for v in vars(row).values()}, "the raw token is stored"
 
-    listed = (await client.get("/api-tokens", headers=jwt)).json()
+    listed = (await client.get("/api-tokens", headers=jwt)).json()["items"]
     assert [t["id"] for t in listed] == [created["id"]]
     assert raw not in str(listed) and "token_hash" not in listed[0] and "raw_token" not in listed[0]
 
@@ -116,7 +116,7 @@ async def test_admin_endpoints_are_gated(client, make_user, bearer):
     await _mint(client, bearer(op))
 
     assert (await client.get("/admin/api-tokens", headers=bearer(op))).status_code == 403
-    listed = (await client.get("/admin/api-tokens", headers=bearer(roa))).json()
+    listed = (await client.get("/admin/api-tokens", headers=bearer(roa))).json()["items"]
     mine = [t for t in listed if t["username"] == op.username]
     assert len(mine) == 1 and "raw_token" not in mine[0] and "token_hash" not in mine[0]
 

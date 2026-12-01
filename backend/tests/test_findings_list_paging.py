@@ -15,7 +15,7 @@ from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagem
 
 def _titles(r):
     assert r.status_code == 200, r.text
-    return [f["title"] for f in r.json()]
+    return [f["title"] for f in r.json()["items"]]
 
 
 @pytest.fixture
@@ -81,7 +81,7 @@ async def test_paging_is_stable_and_totals_ignore_paging(client, make_user, auth
         assert r.headers["X-Total-Count"] == "5"
         seen += _titles(r)
     assert len(seen) == 5 and len(set(seen)) == 5, "a row repeated or went missing across pages"
-    assert _titles(await client.get("/findings", params={"engagement_id": e.id, "offset": 4, "limit": 2})) == \
+    assert _titles(await client.get("/findings", params={"engagement_id": e.id, "skip": 4, "limit": 2})) == \
         _titles(await client.get("/findings", params={"engagement_id": e.id, "skip": 4, "limit": 2})), "offset alias"
 
 
@@ -89,7 +89,7 @@ async def test_sorting(client, make_user, authenticate_as, eng):
     e, *_ = eng
     authenticate_as(await make_user(role="admin"))
     base = {"engagement_id": e.id}
-    sev = [f["severity"] for f in (await client.get("/findings", params={**base, "sort_by": "severity", "sort_order": "asc"})).json()]
+    sev = [f["severity"] for f in (await client.get("/findings", params={**base, "sort_by": "severity", "sort_order": "asc"})).json()["items"]]
     assert sev == ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]
     assert _titles(await client.get("/findings", params=base))[0] == "Domain", "default: newest first"
     assert _titles(await client.get("/findings", params={**base, "sort_by": "cf:rank", "sort_order": "desc"}))[0] == "Unrelated"

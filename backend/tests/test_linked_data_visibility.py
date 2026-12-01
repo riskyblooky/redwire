@@ -115,3 +115,29 @@ async def test_by_entity_needs_the_record(client, db_session, make_user, authent
         assert r.status_code == 200 and r.json() == [], kind
     authenticate_as(member)
     assert [i["id"] for i in (await client.get("/intel/by-entity", params=params)).json()] == [intel.id]
+
+
+
+async def test_list_envelope_rows_are_converted_and_stripped(monkeypatch):
+    """Lists answer {items, total}. hide_unviewable_links converts the
+    envelope's rows too: the strip leaves ORM objects alone, so an ORM row
+    inside a dict would otherwise reach the client with its links intact."""
+    from types import SimpleNamespace
+    from pydantic import BaseModel, ConfigDict
+    from utils import link_visibility
+
+    class Row(BaseModel):
+        model_config = ConfigDict(from_attributes=True)
+        engagement_id: str
+        vault_items: list[str] = []
+
+    async def none_viewable(user, engagement_id, db):
+        return {"finding"}
+    monkeypatch.setattr(link_visibility, "viewable_types", none_viewable)
+
+    @link_visibility.hide_unviewable_links(Row)
+    async def endpoint(current_user=None, db=None):
+        return {"items": [SimpleNamespace(engagement_id="e1", vault_items=[SECRET_VAULT])], "total": 1}
+
+    out = await endpoint(current_user=object(), db=object())
+    assert out["total"] == 1 and isinstance(out["items"][0], Row) and out["items"][0].vault_items == []

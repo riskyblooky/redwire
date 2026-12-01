@@ -14,7 +14,7 @@ from tests.test_authz_boundaries import _make_engagement
 
 def _titles(r):
     assert r.status_code == 200, r.text
-    return [t["title"] for t in r.json()]
+    return [t["title"] for t in r.json()["items"]]
 
 
 async def _tc(db, eng, title, *, parent=None, category="Recon", executed=False, ok=None, description="d"):
@@ -63,7 +63,7 @@ async def test_filters_search_and_sort(client, make_user, authenticate_as, eng):
         ["A root", "B root", "C root"]
     # Not run < failed < passed.
     res = [(t["is_executed"], t["is_successful"]) for t in
-           (await client.get("/testcases", params={**base, "sort_by": "result"})).json()]
+           (await client.get("/testcases", params={**base, "sort_by": "result"})).json()["items"]]
     assert res[-1] == (True, True) and res[-2] == (True, None) and res[-3] == (True, False)
     assert (await client.get("/testcases", params={**base, "sort_by": "steps"})).status_code == 422
 

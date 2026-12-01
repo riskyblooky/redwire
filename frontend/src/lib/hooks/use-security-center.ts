@@ -181,7 +181,7 @@ export interface EventFilters {
     audit?: boolean;
     hours?: number;
     limit?: number;
-    offset?: number;
+    skip?: number;
 }
 
 export interface RequestFilters {
@@ -192,7 +192,7 @@ export interface RequestFilters {
     area?: 'web' | 'api' | 'ws';
     hours?: number;
     limit?: number;
-    offset?: number;
+    skip?: number;
 }
 
 // ── Queries ─────────────────────────────────────────────────────────────────
@@ -276,7 +276,7 @@ export function useSecurityPosture() {
     });
 }
 
-export function useSensitiveActivity(params: { hours?: number; limit?: number; offset?: number }) {
+export function useSensitiveActivity(params: { hours?: number; limit?: number; skip?: number }) {
     return useQuery({
         queryKey: ['security-center', 'activity', params],
         queryFn: async () => (await api.get<Paged<SensitiveActivity>>(`${BASE}/audit/activity`, { params: clean(params) })).data,

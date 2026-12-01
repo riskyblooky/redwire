@@ -72,7 +72,7 @@ async def list_intel_items(
     rows = await listing.count_and_page(db, response, select(IntelItem).where(*filters), page,
                                         count_from=IntelItem, filters=filters, order=order)
     items = [r[0] for r in rows]
-    total = int(response.headers["X-Total-Count"])
+    total = page.total
 
     # Linked counts: one grouped query per link table for the whole page
     # (was three COUNT queries per item).
@@ -92,7 +92,7 @@ async def list_intel_items(
         resp.linked_count = linked.get(item.id, 0)
         responses.append(resp)
 
-    return {"items": responses, "total": total, "limit": page.limit, "offset": page.skip}
+    return listing.page(responses, total)
 
 
 @router.post("/items", response_model=IntelItemResponse, status_code=status.HTTP_201_CREATED)

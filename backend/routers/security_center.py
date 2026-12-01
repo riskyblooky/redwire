@@ -135,7 +135,7 @@ async def list_events(
     order = listing.order_keys(page, sortable, default="created_at", default_descending=True, pk=SecurityEvent.id)
     rows = [r[0] for r in await listing.count_and_page(
         db, response, select(SecurityEvent).where(*conds), page, count_from=SecurityEvent, filters=conds, order=order)]
-    total = int(response.headers["X-Total-Count"])
+    total = page.total
     names = await _usernames(db, [r.user_id for r in rows] + [r.actor_id for r in rows])
     return {"items": [_event_row(r, names) for r in rows], "total": total}
 
@@ -275,7 +275,7 @@ async def traffic_requests(
     area: Optional[Literal["web", "api", "ws"]] = None,
     hours: int = Query(24, ge=1, le=24 * 30),
     limit: int = Query(100, ge=1, le=500),
-    offset: int = Query(0, ge=0),
+    skip: int = Query(0, ge=0),
     _: User = Depends(_viewer),
     db: AsyncSession = Depends(get_db),
 ):
@@ -299,7 +299,7 @@ async def traffic_requests(
     where = and_(*conds)
     total = (await db.execute(select(func.count()).select_from(HttpRequestLog).where(where))).scalar_one()
     rows = (await db.execute(
-        select(HttpRequestLog).where(where).order_by(HttpRequestLog.ts.desc(), HttpRequestLog.id).limit(limit).offset(offset)
+        select(HttpRequestLog).where(where).order_by(HttpRequestLog.ts.desc(), HttpRequestLog.id).limit(limit).offset(skip)
     )).scalars().all()
     return {"total": total, "items": [{
         "id": r.id, "ts": _iso(r.ts), "ip": r.ip, "method": r.method, "path": r.path,
@@ -488,7 +488,7 @@ SENSITIVE_ACTIONS = (
 async def sensitive_activity(
     hours: int = Query(24 * 30, ge=1, le=24 * 400),
     limit: int = Query(100, ge=1, le=500),
-    offset: int = Query(0, ge=0),
+    skip: int = Query(0, ge=0),
     _: User = Depends(_viewer),
     db: AsyncSession = Depends(get_db),
 ):
@@ -499,7 +499,7 @@ async def sensitive_activity(
     where = and_(ActivityLog.action.in_(SENSITIVE_ACTIONS), ActivityLog.created_at >= _since(hours))
     total = (await db.execute(select(func.count()).select_from(ActivityLog).where(where))).scalar_one()
     rows = (await db.execute(
-        select(ActivityLog).where(where).order_by(ActivityLog.created_at.desc(), ActivityLog.id).limit(limit).offset(offset)
+        select(ActivityLog).where(where).order_by(ActivityLog.created_at.desc(), ActivityLog.id).limit(limit).offset(skip)
     )).scalars().all()
     names = await _usernames(db, [r.user_id for r in rows])
     return {"total": total, "items": [{

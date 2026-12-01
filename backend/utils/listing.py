@@ -1,12 +1,13 @@
 """One contract for list endpoints: paging, total count, ranked text search
 and sorting.
 
-- Paging: ``skip`` (``offset`` accepted as an alias) and ``limit``. Lists
-  that returned everything before keep doing so when no ``limit`` is sent
-  (paging is opt-in there); already-paged lists keep their default.
-- Total: the number of rows matching the filters, ignoring paging, in the
-  ``X-Total-Count`` header (CORS exposes it). Response bodies don't change.
-- Search: ``q`` (``search`` accepted as an alias) matches any of the
+- Paging: ``skip`` and ``limit``. Lists that returned everything keep doing
+  so when no ``limit`` is sent (paging is opt-in there); the others keep
+  their default.
+- Body: ``{"items": [...], "total": n}`` (``schemas.page.Page``), built with
+  :func:`page`. ``total`` is the number of rows matching the filters,
+  ignoring paging; it is mirrored in the ``X-Total-Count`` header.
+- Search: ``q`` matches any of the
   searchable columns, and ranks hits so a whole match never sits below a
   partial one: the whole field equal to the term, then the term as whole
   words ("domain" in "domain admin"), then as a word prefix ("domain" in
@@ -14,7 +15,7 @@ and sorting.
   win ties (a title hit above a description hit). This is the ordering the
   list pages used to compute in the browser over a full download.
 - Sort: ``sort_by`` from the endpoint's allow-list (anything else is a 422
-  naming the allowed values) and ``sort_order`` (``sort_dir`` accepted).
+  naming the allowed values) and ``sort_order`` (asc | desc).
   While searching, rank comes first and the sort orders within a rank. The
   primary key is always the last key, so pages never repeat or drop rows.
 
@@ -27,13 +28,18 @@ import re
 from dataclasses import dataclass
 from typing import Mapping, Optional, Sequence
 
-from fastapi import HTTPException, Query, Response, status
+from fastapi import HTTPException, Query, Request, Response, status
 from sqlalchemy import Select, case, func, literal, or_, select
 from sqlalchemy.sql.elements import ColumnElement
 
 from schemas._field_limits import MAX_LIST_LIMIT
 
 MAX_QUERY_LENGTH = 200
+
+# Aliases accepted until 1.9.8. FastAPI ignores unknown query parameters, so
+# a caller still sending one would silently get page one, unfiltered or
+# unsorted; it gets a 422 naming the replacement instead.
+RETIRED_PARAMS = {"offset": "skip", "search": "q", "sort_dir": "sort_order"}
 
 
 @dataclass
@@ -43,6 +49,7 @@ class ListParams:
     q: Optional[str]
     sort_by: Optional[str]
     descending: Optional[bool]  # None = the endpoint's default direction
+    total: int = 0              # set by count_and_page / set_total
 
 
 def list_params(default_limit: Optional[int] = None, max_limit: int = MAX_LIST_LIMIT):
@@ -50,20 +57,22 @@ def list_params(default_limit: Optional[int] = None, max_limit: int = MAX_LIST_L
     when the caller sends no limit" (the opt-in lists)."""
 
     def _dep(
-        skip: Optional[int] = Query(None, ge=0, description="Rows to skip."),
-        offset: Optional[int] = Query(None, ge=0, description="Alias of skip."),
+        request: Request,
+        skip: int = Query(0, ge=0, description="Rows to skip."),
         limit: Optional[int] = Query(default_limit, ge=1, le=max_limit,
-                                     description="Page size; the total is in X-Total-Count."),
+                                     description="Page size; the body's total counts every match."),
         q: Optional[str] = Query(None, max_length=MAX_QUERY_LENGTH, description="Ranked text search."),
-        search: Optional[str] = Query(None, max_length=MAX_QUERY_LENGTH, description="Alias of q."),
         sort_by: Optional[str] = Query(None, max_length=64),
         sort_order: Optional[str] = Query(None, pattern="^(asc|desc)$"),
-        sort_dir: Optional[str] = Query(None, pattern="^(asc|desc)$", description="Alias of sort_order."),
     ) -> ListParams:
-        term = (q if q is not None else search) or ""
-        order = sort_order or sort_dir
+        retired = [f"{old} (use {new})" for old, new in RETIRED_PARAMS.items() if old in request.query_params]
+        if retired:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                                detail=f"Unsupported list parameter: {', '.join(retired)}")
+        term = q or ""
+        order = sort_order
         return ListParams(
-            skip=skip if skip is not None else (offset or 0),
+            skip=skip,
             limit=limit,
             q=term.strip() or None,
             sort_by=sort_by or None,
@@ -153,12 +162,20 @@ async def count_and_page(db, response: Response, query: Select, params: ListPara
     total = (await db.execute(
         select(func.count()).select_from(count_from).where(*filters)
     )).scalar_one()
-    set_total(response, total)
+    set_total(response, total, params)
     query = query.order_by(*order).offset(params.skip)
     if params.limit is not None:
         query = query.limit(params.limit)
     return (await db.execute(query)).all()
 
 
-def set_total(response: Response, total: int) -> None:
+def set_total(response: Response, total: int, params: Optional[ListParams] = None) -> None:
     response.headers["X-Total-Count"] = str(total)
+    if params is not None:
+        params.total = total
+
+
+def page(items, params_or_total) -> dict:
+    """The list envelope (``schemas.page.Page``): ``{"items", "total"}``."""
+    total = params_or_total.total if isinstance(params_or_total, ListParams) else params_or_total
+    return {"items": list(items), "total": int(total)}

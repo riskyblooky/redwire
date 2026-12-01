@@ -23,14 +23,14 @@ async def _check(client, path, params, expect):
     r = await client.get(path, params=params)
     assert r.status_code == 200, r.text
     body = r.json()
-    rows = body.get("items", body.get("rules")) if isinstance(body, dict) else body
+    rows = body["items"]
+    assert body["total"] == len(expect), (path, body["total"])
     assert int(r.headers["X-Total-Count"]) == len(expect), (path, r.headers["X-Total-Count"])
     got = [expect.key(x) for x in rows]
     assert sorted(got) == sorted(expect), (path, got)
     first = (await client.get(path, params={**params, "skip": 0, "limit": 1})).json()
-    second = (await client.get(path, params={**params, "offset": 1, "limit": 1})).json()
-    if isinstance(first, dict):
-        first, second = first.get("items", first.get("rules")), second.get("items", second.get("rules"))
+    second = (await client.get(path, params={**params, "skip": 1, "limit": 1})).json()
+    first, second = first["items"], second["items"]
     assert len(first) == 1 and len(second) == min(1, len(expect) - 1)
     assert not second or expect.key(first[0]) != expect.key(second[0]), "pages overlap"
     return got
@@ -60,7 +60,7 @@ async def test_admin_lists_filter_rows_and_total(client, db_session, make_user, 
     await _check(client, "/admin/security/events", {"outcome": "failure", "q": t},
                  _Keys([f"{t}-f{i}" for i in range(3)], by_user))
     await _check(client, "/admin/users", {"role": "operator", "q": t}, _Keys([u.username for u in users], by_user))
-    await _check(client, "/users", {"search": t}, _Keys([u.username for u in users] + [f"{t}-lead"], by_user))
+    await _check(client, "/users", {"q": t}, _Keys([u.username for u in users] + [f"{t}-lead"], by_user))
     await _check(client, "/clients", {"q": t}, _Keys([f"{t} client {i}" for i in range(2)], lambda x: x["name"]))
     await _check(client, "/tags", {"q": t}, _Keys([f"{t}{i}" for i in range(2)], lambda x: x["name"]))
     await _check(client, "/automations", {"q": t, "is_enabled": "false"},
@@ -74,7 +74,7 @@ async def test_automations_unpaged_by_default_and_sorted(client, db_session, mak
     await db_session.commit()
     authenticate_as(await make_user(role="admin"))
     body = (await client.get("/automations", params={"q": t, "sort_by": "name", "sort_order": "asc"})).json()
-    assert body["total"] == 3 and [r["name"] for r in body["rules"]] == [f"{t} a", f"{t} b", f"{t} c"]
+    assert body["total"] == 3 and [r["name"] for r in body["items"]] == [f"{t} a", f"{t} b", f"{t} c"]
     assert (await client.get("/automations", params={"sort_by": "nope"})).status_code == 422
 
 
@@ -84,6 +84,6 @@ async def test_security_events_sort_and_bad_sort(client, db_session, make_user, 
         db_session.add(SecurityEvent(event_type="login", outcome="failure", username=t, ip=ip))
     await db_session.commit()
     authenticate_as(await make_user(role="admin"))
-    r = (await client.get("/admin/security/events", params={"q": t, "sort_by": "ip", "sort_dir": "asc"})).json()
+    r = (await client.get("/admin/security/events", params={"q": t, "sort_by": "ip", "sort_order": "asc"})).json()
     assert [e["ip"] for e in r["items"]] == ["192.0.2.1", "192.0.2.2", "192.0.2.3"]
     assert (await client.get("/admin/security/events", params={"sort_by": "password"})).status_code == 422

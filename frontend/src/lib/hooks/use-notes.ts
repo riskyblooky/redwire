@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
+import type { ListEnvelope } from '@/lib/fetch-page';
 
 export interface LinkedResourceRef {
     id: string;
@@ -44,8 +45,8 @@ export function useNotes(engagementId: string, enabled: boolean = true) {
     return useQuery({
         queryKey: ['notes', engagementId],
         queryFn: async () => {
-            const { data } = await api.get<Note[]>(`/engagements/${engagementId}/notes`);
-            return data;
+            const { data } = await api.get<ListEnvelope<Note>>(`/engagements/${engagementId}/notes`);
+            return data.items;
         },
         enabled: !!engagementId && enabled,
     });

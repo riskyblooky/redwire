@@ -85,13 +85,13 @@ async def test_deleted_engagement_logs_survive_and_group(client, db_session, mak
     resp = await client.delete(f"/engagements/{eng.id}")
     assert resp.status_code == 204, resp.text
 
-    groups = (await client.get("/admin/deleted-engagement-logs")).json()
+    groups = (await client.get("/admin/deleted-engagement-logs")).json()["items"]
     mine = next(g for g in groups if g["engagement_id"] == eng.id)
     assert mine["engagement_name"] == "Status Test"
     assert mine["deleted_by"] == admin.username
     assert mine["log_count"] == 2
 
-    rows = (await client.get(f"/admin/deleted-engagement-logs/{eng.id}")).json()
+    rows = (await client.get(f"/admin/deleted-engagement-logs/{eng.id}")).json()["items"]
     assert [r["action"] for r in rows] == ["created", "deleted_engagement"]
 
 

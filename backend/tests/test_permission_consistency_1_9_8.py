@@ -54,7 +54,7 @@ async def test_group_view_all_sees_every_client(client, db_session, make_user, a
     await _grant(db_session, u, "view_all_engagements")
     await db_session.commit()
     authenticate_as(u)
-    assert c.id in {row["id"] for row in (await client.get("/clients")).json()}
+    assert c.id in {row["id"] for row in (await client.get("/clients")).json()["items"]}
     assert (await client.get(f"/clients/{c.id}")).status_code == 200
 
 

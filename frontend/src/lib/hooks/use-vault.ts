@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import type { ListEnvelope } from '@/lib/fetch-page';
 import { fetchPage } from '../fetch-page';
 
 // GHSA-fp69-w2mg-4pqp follow-up: the list / get / create / update
@@ -85,8 +86,8 @@ export function useVaultItems(engagementId: string, enabled: boolean = true) {
     return useQuery({
         queryKey: ['engagements', engagementId, 'vault'],
         queryFn: async () => {
-            const { data } = await api.get<VaultItem[]>(`/vault?engagement_id=${engagementId}`);
-            return data;
+            const { data } = await api.get<ListEnvelope<VaultItem>>(`/vault?engagement_id=${engagementId}`);
+            return data.items;
         },
         enabled: !!engagementId && enabled,
     });

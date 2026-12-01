@@ -38,10 +38,10 @@ async def _state(db, n):
 async def test_reads_are_own_only(client, authenticate_as, pair):
     alice, bob, a1, a2, b1 = pair
     authenticate_as(alice)
-    assert {n["title"] for n in (await client.get("/notifications")).json()} == {"alice one", "alice two"}
-    assert [n["title"] for n in (await client.get("/notifications", params={"unread_only": True})).json()] == ["alice one"]
+    assert {n["title"] for n in (await client.get("/notifications")).json()["items"]} == {"alice one", "alice two"}
+    assert [n["title"] for n in (await client.get("/notifications", params={"unread_only": True})).json()["items"]] == ["alice one"]
     assert (await client.get("/notifications/unread-count")).json() == {"count": 1}
-    browse = (await client.get("/notifications/browse", params={"search": "one"})).json()
+    browse = (await client.get("/notifications/browse", params={"q": "one"})).json()
     assert browse["total"] == 1 and [i["title"] for i in browse["items"]] == ["alice one"]
 
 

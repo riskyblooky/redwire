@@ -58,13 +58,11 @@ export interface IntelFeed {
 export interface IntelItemsResponse {
     items: IntelItem[];
     total: number;
-    limit: number;
-    offset: number;
 }
 
 // ── Intel Items ─────────────────────────────────────────────────
 
-export function useIntelItems(params?: { search?: string; item_type?: string; severity?: string; sort_by?: string; sort_dir?: string; limit?: number; offset?: number }, enabled: boolean = true) {
+export function useIntelItems(params?: { q?: string; item_type?: string; severity?: string; sort_by?: string; sort_order?: string; limit?: number; skip?: number }, enabled: boolean = true) {
     // Gated on intel_view (the API's check): no request that can only 403.
     const canView = useGlobalPermission('intel_view');
     return useQuery({

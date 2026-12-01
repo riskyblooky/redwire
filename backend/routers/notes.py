@@ -4,6 +4,7 @@ from sqlalchemy import func, select
 from models.loaders import load, options
 from typing import List, Optional
 from utils import listing
+from schemas.page import Page
 from pydantic import BaseModel, Field
 from datetime import datetime
 
@@ -119,7 +120,7 @@ def _build_note_response(note, creator_username=None, creator_profile_photo=None
 
 # ─── Endpoints ─────────────────────────────────────────────────────────
 
-@router.get("/engagements/{engagement_id}/notes", response_model=List[NoteResponse])
+@router.get("/engagements/{engagement_id}/notes", response_model=Page[NoteResponse])
 @hide_unviewable_links(NoteResponse)
 async def get_notes(
     engagement_id: str,
@@ -163,7 +164,7 @@ async def get_notes(
     for note, creator_username, creator_profile_photo, editor_username in rows:
         notes.append(_build_note_response(note, creator_username, creator_profile_photo, editor_username))
 
-    return notes
+    return listing.page(notes, page)
 
 
 @router.get("/notes/{note_id}", response_model=NoteResponse)

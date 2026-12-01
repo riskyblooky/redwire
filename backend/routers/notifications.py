@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status, Query
 from utils import listing
+from schemas.page import Page
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, update, delete, or_
 from typing import List, Optional
@@ -66,7 +67,7 @@ async def _page_notifications(db, response: Response, page: listing.ListParams, 
     return await listing.count_and_page(db, response, query, page, count_from=Notification, filters=conds, order=order)
 
 
-@router.get("", response_model=List[NotificationResponse])
+@router.get("", response_model=Page[NotificationResponse])
 async def get_notifications(
     response: Response,
     unread_only: bool = Query(False),
@@ -81,7 +82,7 @@ async def get_notifications(
         conds.append(Notification.is_read == False)  # noqa: E712
     rows = await _page_notifications(db, response, page, conds)
 
-    return [
+    return listing.page([
         NotificationResponse(
             id=n.id,
             user_id=n.user_id,
@@ -96,7 +97,7 @@ async def get_notifications(
             created_at=n.created_at,
         )
         for n, actor_name in rows
-    ]
+    ], page)
 
 
 @router.get("/browse")
@@ -123,7 +124,7 @@ async def browse_notifications(
     if page.q:
         conds.append(listing.search_clause(page.q, [Notification.title, Notification.message]))
     rows = await _page_notifications(db, response, page, conds)
-    total = int(response.headers["X-Total-Count"])
+    total = page.total
 
     items = [
         NotificationResponse(

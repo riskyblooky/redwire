@@ -37,7 +37,7 @@ export function SigninsTab({ initialIp }: { initialIp?: string }) {
 
     const { data: summary } = useSigninSummary(Math.min(hours, 24 * 90));
     const { data: events, isFetching } = useSecurityEvents({
-        hours, offset, limit: PAGE, ip, q: dq || undefined,
+        hours, skip: offset, limit: PAGE, ip, q: dq || undefined,
         event_type: type === 'all' ? undefined : type,
         outcome: outcome === 'all' ? undefined : outcome,
     });

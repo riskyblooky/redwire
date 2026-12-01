@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import type { ListEnvelope } from '@/lib/fetch-page';
 import { fetchPage } from '../fetch-page';
 
 export interface CleanupArtifact {
@@ -70,8 +71,8 @@ export function useCleanupArtifacts(engagementId: string, enabled: boolean = tru
     return useQuery({
         queryKey: ['engagements', engagementId, 'cleanup-artifacts'],
         queryFn: async () => {
-            const { data } = await api.get<CleanupArtifact[]>(`/cleanup-artifacts?engagement_id=${engagementId}`);
-            return data;
+            const { data } = await api.get<ListEnvelope<CleanupArtifact>>(`/cleanup-artifacts?engagement_id=${engagementId}`);
+            return data.items;
         },
         enabled: !!engagementId && enabled,
     });

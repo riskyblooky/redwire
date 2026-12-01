@@ -47,7 +47,7 @@ async def test_each_action_needs_its_own_permission(client, db_session, make_use
     assert (await client.get("/calendar/events")).status_code == 403, "create doesn't imply view"
 
     authenticate_as(viewer)
-    assert eid in {e["id"] for e in (await client.get("/calendar/events")).json()}
+    assert eid in {e["id"] for e in (await client.get("/calendar/events")).json()["items"]}
     for who in (viewer, creator, deleter):
         authenticate_as(who)
         assert (await client.put(f"/calendar/events/{eid}", json={"title": "Moved"})).status_code == 403
@@ -80,5 +80,5 @@ async def test_range_query_returns_overlapping_events(client, db_session, make_u
     authenticate_as(await make_user(role="admin"))
     eid = (await client.post("/calendar/events", json=EVENT)).json()["id"]
     got = {e["id"] for e in (await client.get("/calendar/events",
-                                              params={"start": window[0], "end": window[1]})).json()}
+                                              params={"start": window[0], "end": window[1]})).json()["items"]}
     assert (eid in got) is hit

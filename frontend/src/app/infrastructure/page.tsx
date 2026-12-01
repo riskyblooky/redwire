@@ -1028,11 +1028,11 @@ export default function InfrastructurePage() {
     const { data: infraTypes = [] } = useConfigurableTypes('infra');
 
     const { data, isLoading } = useInfraItems({
-        search: search || undefined,
+        q: search || undefined,
         infra_type: typeFilter || undefined,
         status: statusFilter || undefined,
         limit,
-        offset: page * limit,
+        skip: page * limit,
     });
     const items = data?.items || [];
     const totalItems = data?.total || 0;

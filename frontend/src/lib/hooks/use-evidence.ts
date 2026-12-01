@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import type { ListEnvelope } from '@/lib/fetch-page';
 import { fetchPage } from '../fetch-page';
 import { Evidence } from '../types';
 
@@ -8,8 +9,8 @@ export function useEngagementEvidence(engagementId: string) {
     return useQuery({
         queryKey: ['engagements', engagementId, 'evidence'],
         queryFn: async () => {
-            const { data } = await api.get<Evidence[]>(`/engagements/${engagementId}/evidence`);
-            return data;
+            const { data } = await api.get<ListEnvelope<Evidence>>(`/engagements/${engagementId}/evidence`);
+            return data.items;
         },
         enabled: !!engagementId,
     });

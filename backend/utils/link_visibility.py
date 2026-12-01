@@ -93,6 +93,10 @@ def hide_unviewable_links(model: type[BaseModel]):
             result = await endpoint(*args, **kwargs)
             if isinstance(result, list):
                 result = [convert(r) for r in result]
+            elif isinstance(result, dict) and isinstance(result.get("items"), list):
+                # A list envelope: convert its rows, or the strip below would
+                # skip them (it leaves ORM objects alone).
+                result = {**result, "items": [convert(r) for r in result["items"]]}
             else:
                 result = convert(result)
             return await strip_unviewable_links(kwargs["current_user"], kwargs["db"], result)

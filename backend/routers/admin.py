@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from utils import listing
+from schemas.page import Page
 from utils.security_events import record_security_event
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
@@ -77,7 +78,7 @@ async def get_admin_config(
         "session_timeout_hours": REFRESH_TOKEN_EXPIRE_HOURS,
     }
 
-@router.get("/users", response_model=List[AdminUserResponse], dependencies=[Depends(require_global_perm(Permission.VIEW_ALL_USERS))])
+@router.get("/users", response_model=Page[AdminUserResponse], dependencies=[Depends(require_global_perm(Permission.VIEW_ALL_USERS))])
 async def list_users(
     response: Response,
     db: AsyncSession = Depends(get_db),
@@ -112,8 +113,8 @@ async def list_users(
     manageable = set()
     if await has_global_permission(current_user, Permission.MANAGE_USERS, db):
         manageable = await manageable_user_ids(current_user, users, db)
-    return [AdminUserResponse.model_validate(u).model_copy(update={"can_manage": u.id in manageable})
-            for u in users]
+    return listing.page([AdminUserResponse.model_validate(u).model_copy(update={"can_manage": u.id in manageable})
+            for u in users], page)
 
 @router.post("/users", response_model=UserResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_global_perm(Permission.MANAGE_USERS))])
 async def create_local_user(
@@ -367,7 +368,7 @@ from models.registration_code import RegistrationCode
 from schemas.registration_code import RegistrationCodeCreate, RegistrationCodeUpdate, RegistrationCodeResponse, RegistrationCodeUserResponse
 import uuid
 
-@router.get("/registration-codes", response_model=List[RegistrationCodeResponse], dependencies=[Depends(require_global_perm_read(Permission.MANAGE_REGISTRATION_CODES))])
+@router.get("/registration-codes", response_model=Page[RegistrationCodeResponse], dependencies=[Depends(require_global_perm_read(Permission.MANAGE_REGISTRATION_CODES))])
 async def list_registration_codes(
     response: Response,
     db: AsyncSession = Depends(get_db),
@@ -383,7 +384,7 @@ async def list_registration_codes(
     order = listing.order_keys(page, sortable, default="created_at", default_descending=True, pk=RegistrationCode.id)
     rows = await listing.count_and_page(db, response, select(RegistrationCode).where(*filters), page,
                                         count_from=RegistrationCode, filters=filters, order=order)
-    return [r[0] for r in rows]
+    return listing.page([r[0] for r in rows], page)
 
 def _generate_registration_code() -> str:
     """CSPRNG-backed registration code, 12 chars from an unambiguous alphabet
@@ -806,7 +807,7 @@ _ORPHAN = (ActivityLog.engagement_id.is_(None), ActivityLog.origin_engagement_id
 
 @router.get(
     "/deleted-engagement-logs",
-    response_model=List[DeletedEngagementLogGroupResponse],
+    response_model=Page[DeletedEngagementLogGroupResponse],
     dependencies=[Depends(require_global_perm_read(Permission.VIEW_ALL_ENGAGEMENTS))],
 )
 async def list_deleted_engagement_logs(
@@ -828,8 +829,8 @@ async def list_deleted_engagement_logs(
     if page.sort_by not in (None, "deleted_at"):
         raise HTTPException(status_code=422, detail="sort_by must be one of: deleted_at")
     if not groups:
-        listing.set_total(response, 0)
-        return []
+        listing.set_total(response, 0, page)
+        return listing.page([], page)
     ids = [g[0] for g in groups]
     tombstones = {
         t.origin_engagement_id: t for t in (await db.execute(
@@ -856,14 +857,14 @@ async def list_deleted_engagement_logs(
         term = page.q.lower()
         out = [g for g in out if term in (g.engagement_name or "").lower() or term in (g.deleted_by or "").lower()]
     out.sort(key=lambda g: g.deleted_at or g.last_at or _dt.min, reverse=page.descending is not False)
-    listing.set_total(response, len(out))
+    listing.set_total(response, len(out), page)
     end = None if page.limit is None else page.skip + page.limit
-    return out[page.skip:end]
+    return listing.page(out[page.skip:end], page)
 
 
 @router.get(
     "/deleted-engagement-logs/{engagement_id}",
-    response_model=List[DeletedEngagementLogEntryResponse],
+    response_model=Page[DeletedEngagementLogEntryResponse],
     dependencies=[Depends(require_global_perm_read(Permission.VIEW_ALL_ENGAGEMENTS))],
 )
 async def get_deleted_engagement_logs(
@@ -884,11 +885,11 @@ async def get_deleted_engagement_logs(
         db, response,
         select(ActivityLog, User.username).outerjoin(User, User.id == ActivityLog.user_id).where(*filters),
         page, count_from=ActivityLog, filters=filters, order=order)
-    return [
+    return listing.page([
         DeletedEngagementLogEntryResponse(
             id=log.id, created_at=log.created_at, username=username, action=log.action,
             resource_type=log.resource_type, resource_id=log.resource_id,
             resource_name=log.resource_name, details=log.details,
         )
         for log, username in rows
-    ]
+    ], page)

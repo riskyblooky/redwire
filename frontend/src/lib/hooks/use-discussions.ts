@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import type { ListEnvelope } from '@/lib/fetch-page';
 import { useEngagementAccess } from './use-permissions';
 
 export type ResourceType = 'engagement' | 'finding' | 'asset' | 'testcase' | 'evidence' | 'cleanup_artifact' | 'finding_remediation' | 'report_section';
@@ -88,8 +89,8 @@ export function useThreads(params?: { engagement_id?: string; resource_type?: Re
     return useQuery({
         queryKey: ['threads', params],
         queryFn: async () => {
-            const { data } = await api.get<Thread[]>('/discussions/threads', { params });
-            return data;
+            const { data } = await api.get<ListEnvelope<Thread>>('/discussions/threads', { params });
+            return data.items;
         },
         enabled: !params?.engagement_id || (ready && can('discussion_view')),
         // Driven by WS discussion_update events, no polling needed
@@ -178,8 +179,8 @@ export function useComments(thread_id: string) {
     return useQuery({
         queryKey: ['comments', thread_id],
         queryFn: async () => {
-            const { data } = await api.get<Comment[]>('/discussions/comments', { params: { thread_id } });
-            return data;
+            const { data } = await api.get<ListEnvelope<Comment>>('/discussions/comments', { params: { thread_id } });
+            return data.items;
         },
         enabled: !!thread_id,
         // Driven by WS discussion_update events, no polling needed

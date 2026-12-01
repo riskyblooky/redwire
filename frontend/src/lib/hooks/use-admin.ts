@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
+import type { ListEnvelope } from '@/lib/fetch-page';
 import { User, UserUpdate } from './use-auth';
 
 /** A row of the admin users list. `can_manage`: the server will let the
@@ -26,8 +27,8 @@ export function useAdminUsers(enabled = true) {
         queryKey: ['admin', 'users'],
         enabled,
         queryFn: async () => {
-            const response = await api.get('/admin/users');
-            return response.data;
+            const response = await api.get<ListEnvelope<any>>('/admin/users');
+            return response.data.items;
         },
         // The online/last-active data can't change faster than the activity
         // heartbeat throttle (45s), so polling faster than that is pure waste.

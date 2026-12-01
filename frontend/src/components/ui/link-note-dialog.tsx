@@ -84,14 +84,14 @@ export function LinkNoteDialog({
     const { data: assets = [] } = useAssets(engagementId);
     const { data: vaultItems = [] } = useVaultItems(engagementId);
     const { data: cleanupArtifacts = [] } = useCleanupArtifacts(engagementId);
-    const { data: intelData } = useIntelItems({ limit: 200, search: pickerSearch || undefined });
+    const { data: intelData } = useIntelItems({ limit: 200, q: pickerSearch || undefined });
     const intelItems = intelData?.items ?? [];
     const { data: linkedIntelItems = [] } = useIntelByEntity('note', note.id);
     const linkIntel = useLinkIntel();
     const unlinkIntel = useUnlinkIntel();
 
     // Infra hooks
-    const { data: infraData } = useInfraItems({ limit: 200, search: pickerSearch || undefined });
+    const { data: infraData } = useInfraItems({ limit: 200, q: pickerSearch || undefined });
     const infraItems = infraData?.items ?? [];
     const { data: linkedInfraItems = [] } = useInfraByEntity('note', note.id);
     const linkInfra = useLinkInfra();

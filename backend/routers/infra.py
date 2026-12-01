@@ -166,10 +166,7 @@ async def list_infra_items(
     order = listing.order_keys(page, sortable, default="created_at", default_descending=True, pk=InfraItem.id, rank=rank)
     rows = await listing.count_and_page(db, response, select(InfraItem).where(*filters), page,
                                         count_from=InfraItem, filters=filters, order=order)
-    return {
-        "items": [InfraItemResponse.model_validate(r[0]) for r in rows],
-        "total": int(response.headers["X-Total-Count"]),
-    }
+    return listing.page([InfraItemResponse.model_validate(r[0]) for r in rows], page)
 
 
 @router.post("/items", response_model=InfraItemResponse, status_code=status.HTTP_201_CREATED)

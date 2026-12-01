@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Response
 from utils import listing
+from schemas.page import Page
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_, and_, func, text
 from typing import List, Optional
@@ -39,7 +40,7 @@ async def _can_manage(user: User, db: AsyncSession) -> bool:
     return await has_global_permission(user, Permission.MANAGE_FINDING_TEMPLATES, db)
 
 
-@router.get("", response_model=List[FindingTemplateResponse])
+@router.get("", response_model=Page[FindingTemplateResponse])
 async def get_templates(
     response: Response,
     db: AsyncSession = Depends(get_db),
@@ -85,7 +86,7 @@ async def get_templates(
 
     # Total (pre-pagination) for the paging controls, in X-Total-Count.
     total = (await db.execute(select(func.count()).select_from(base.subquery()))).scalar_one()
-    listing.set_total(response, total)
+    listing.set_total(response, total, page)
 
     sort_map = {
         "title": FindingTemplate.title,
@@ -100,7 +101,7 @@ async def get_templates(
     order = listing.order_keys(page, sort_map, default="title", default_descending=False, pk=FindingTemplate.id, rank=rank)
 
     result = await db.execute(base.order_by(*order).offset(page.skip).limit(page.limit))
-    return result.scalars().all()
+    return listing.page(result.scalars().all(), page)
 
 
 async def _get_visible_template(

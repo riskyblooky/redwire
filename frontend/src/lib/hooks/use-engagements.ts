@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import type { ListEnvelope } from '@/lib/fetch-page';
 import { fetchAllPages } from '../fetch-all';
 import { UserRole } from '../types';
 import type { EngagementRole } from './use-admin-permissions';
@@ -176,10 +177,8 @@ export function useEngagementsPage(options?: EngagementsPageQuery) {
             if (tagIds.length) params.set('tag_ids', tagIds.join(','));
             params.set('sort_by', sortBy);
             params.set('sort_order', sortOrder);
-            const res = await api.get<Engagement[]>(`/engagements?${params.toString()}`);
-            const totalHeader = res.headers?.['x-total-count'] ?? res.headers?.['X-Total-Count'];
-            const total = totalHeader ? Number(totalHeader) : res.data.length;
-            return { items: res.data, total, page, pageSize };
+            const { data } = await api.get<ListEnvelope<Engagement>>(`/engagements?${params.toString()}`);
+            return { items: data.items, total: data.total, page, pageSize };
         },
         staleTime: 30_000,
         placeholderData: (prev) => prev,

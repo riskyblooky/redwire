@@ -153,14 +153,14 @@ export function LogsTab({ engagementId }: LogsTabProps) {
         refetchOnMount: 'always',
         queryFn: async () => {
             const params = new URLSearchParams();
-            if (debouncedSearch) params.append('search', debouncedSearch);
+            if (debouncedSearch) params.append('q', debouncedSearch);
             if (resourceType && resourceType !== 'all') params.append('resource_type', resourceType);
             if (actionFilter && actionFilter !== 'all') params.append('action', actionFilter);
             if (userFilter && userFilter !== 'all') params.append('user_id', userFilter);
             params.append('sort_order', sortOrder);
             params.append('sort_by', 'created_at');
             params.append('limit', String(PAGE_SIZE));
-            params.append('offset', String((currentPage - 1) * PAGE_SIZE));
+            params.append('skip', String((currentPage - 1) * PAGE_SIZE));
 
             const response = await api.get<{ items: ActivityLog[]; total: number }>(`/discussions/activity?engagement_id=${engagementId}&${params.toString()}`);
             return response.data;

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import type { ListEnvelope } from '@/lib/fetch-page';
 
 export interface ApiToken {
     id: string;
@@ -37,7 +38,7 @@ const KEY = ['api-tokens'];
 export function useMyApiTokens() {
     return useQuery({
         queryKey: [...KEY, 'mine'],
-        queryFn: async () => (await api.get<ApiToken[]>('/api-tokens')).data,
+        queryFn: async () => (await api.get<ListEnvelope<ApiToken>>('/api-tokens')).data.items,
         staleTime: 30_000,
     });
 }
@@ -64,7 +65,7 @@ export function useRevokeMyApiToken() {
 export function useAdminApiTokens() {
     return useQuery({
         queryKey: [...KEY, 'all'],
-        queryFn: async () => (await api.get<AdminApiToken[]>('/admin/api-tokens')).data,
+        queryFn: async () => (await api.get<ListEnvelope<AdminApiToken>>('/admin/api-tokens')).data.items,
         staleTime: 30_000,
     });
 }

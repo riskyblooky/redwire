@@ -20,14 +20,17 @@ from models.permission import Permission
 from datetime import datetime
 from utils.timeutil import wall_clock
 
+from schemas.page import Page
+from utils import listing
+
 router = APIRouter(prefix="/calendar", tags=["calendar"])
 
-@router.get("/events", response_model=List[CalendarEventResponse])
+@router.get("/events", response_model=Page[CalendarEventResponse])
 async def get_calendar_events(
     start: Optional[datetime] = Query(None),
     end: Optional[datetime] = Query(None),
     limit: int = Query(MAX_LIST_LIMIT, ge=1, le=MAX_LIST_LIMIT),
-    offset: int = Query(0, ge=0),
+    skip: int = Query(0, ge=0),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -52,9 +55,10 @@ async def get_calendar_events(
             CalendarEvent.end_time >= start_naive
         )
 
-    query = query.order_by(CalendarEvent.start_time, CalendarEvent.id).offset(offset).limit(limit)
+    total = (await db.execute(select(func.count()).select_from(query.subquery()))).scalar_one()
+    query = query.order_by(CalendarEvent.start_time, CalendarEvent.id).offset(skip).limit(limit)
     result = await db.execute(query)
-    return result.scalars().all()
+    return listing.page(result.scalars().all(), total)
 
 @router.post("/events", response_model=CalendarEventResponse, status_code=status.HTTP_201_CREATED)
 async def create_calendar_event(

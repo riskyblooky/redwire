@@ -54,7 +54,7 @@ export function TrafficTab({ initialIp }: { initialIp?: string }) {
     const { data: s, isLoading } = useTrafficSummary(hours);
     const { data: history } = useTrafficHistory(90);
     const { data: reqs, isFetching } = useTrafficRequests({
-        hours, offset, limit: PAGE, ip, path: dPath || undefined,
+        hours, skip: offset, limit: PAGE, ip, path: dPath || undefined,
         status: status === 'all' ? undefined : status,
         flag: flag === 'all' ? undefined : flag,
         area: area === 'all' ? undefined : area,

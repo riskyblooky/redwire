@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
+import type { ListEnvelope } from '@/lib/fetch-page';
 
 export interface NotificationItem {
     id: string;
@@ -26,8 +27,8 @@ export function useNotifications(limit = 20) {
     return useQuery<NotificationItem[]>({
         queryKey: ['notifications', limit],
         queryFn: async () => {
-            const { data } = await api.get(`/notifications?limit=${limit}`);
-            return data;
+            const { data } = await api.get<ListEnvelope<any>>(`/notifications?limit=${limit}`);
+            return data.items;
         },
         // WS ('notification' → invalidate ['notifications'] in dashboard-layout)
         // is the primary path; this poll is just a recovery net for missed pushes.
@@ -40,7 +41,7 @@ export interface NotificationBrowseParams {
     limit?: number;
     read_status?: 'read' | 'unread' | '';
     event_type?: string;
-    search?: string;
+    q?: string;
     sort_order?: 'asc' | 'desc';
 }
 
@@ -62,7 +63,7 @@ export function useNotificationsBrowse(params: NotificationBrowseParams) {
             sp.set('limit', String(params.limit ?? 25));
             if (params.read_status) sp.set('read_status', params.read_status);
             if (params.event_type) sp.set('event_type', params.event_type);
-            if (params.search) sp.set('search', params.search);
+            if (params.q) sp.set('q', params.q);
             sp.set('sort_order', params.sort_order ?? 'desc');
             const { data } = await api.get(`/notifications/browse?${sp.toString()}`);
             return data;

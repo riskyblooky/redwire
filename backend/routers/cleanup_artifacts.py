@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
 from typing import List, Optional
 from utils import listing
+from schemas.page import Page
 from datetime import datetime
 
 from database import get_db
@@ -59,7 +60,7 @@ async def get_cleanup_facets(
     return {"total": sum(n for _, n in rows), "statuses": {st.value: n for st, n in rows}}
 
 
-@router.get("", response_model=List[CleanupArtifactResponse])
+@router.get("", response_model=Page[CleanupArtifactResponse])
 @hide_unviewable_links(CleanupArtifactResponse)
 async def get_cleanup_artifacts(
     engagement_id: str,
@@ -121,7 +122,7 @@ async def get_cleanup_artifacts(
             item_dict["cleaned_by_username"] = artifact.cleaned_by_user.username
         items.append(CleanupArtifactResponse(**item_dict))
 
-    return items
+    return listing.page(items, page)
 
 
 @router.get("/{artifact_id}", response_model=CleanupArtifactResponse)

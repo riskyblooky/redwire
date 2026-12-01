@@ -62,7 +62,7 @@ async def test_batch_ceiling_matches_the_guard(db_session, make_user):
 
 
 @pytest.mark.parametrize("path,perm,rows", [
-    ("/admin/users", "manage_users", lambda b: b),
+    ("/admin/users", "manage_users", lambda b: b["items"]),
     ("/admin/security/accounts", "manage_security_center", lambda b: b["users"]),
 ])
 async def test_lists_say_which_rows_the_caller_can_manage(client, db_session, make_user, authenticate_as,

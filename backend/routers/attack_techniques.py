@@ -38,11 +38,11 @@ class SuggestRequest(BaseModel):
     testcase_ids: list[str] = []
     source: str = "finding"          # 'finding' | 'testcase'
     include_mapped: bool = False     # re-suggest even for items that already have techniques
-    # Batching: process entities[offset:offset+limit] (stable order) and
+    # Batching: process entities[skip:skip+limit] (stable order) and
     # report the total, so a client can walk a large engagement in short
     # requests. Every item in one request (limit omitted) could outlive the
     # proxy's read timeout with a slow model, losing all the results.
-    offset: int = Field(0, ge=0)
+    skip: int = Field(0, ge=0)
     limit: Optional[int] = Field(None, ge=1, le=50)
 
 
@@ -514,9 +514,9 @@ async def suggest_techniques(
     if not entities:
         return {"suggestions": [], "total": 0, "message": f"No {noun} to map (all already have techniques mapped)."}
 
-    end = total if request.limit is None else request.offset + request.limit
-    entities = entities[request.offset:end]
-    logger.debug(f"[ATT&CK Suggest] {len(rows)} {noun}; processing {len(entities)} of {total} from {request.offset} "
+    end = total if request.limit is None else request.skip + request.limit
+    entities = entities[request.skip:end]
+    logger.debug(f"[ATT&CK Suggest] {len(rows)} {noun}; processing {len(entities)} of {total} from {request.skip} "
           f"(include_mapped={request.include_mapped})")
 
     # Process concurrently with bounded concurrency. Honor the admin's TLS-verify
@@ -548,7 +548,7 @@ async def suggest_techniques(
         "failed": failed,
         "first_error": first_error,
         "total": total,
-        "next_offset": end if end < total else None,
+        "next_skip": end if end < total else None,
     }
 
 

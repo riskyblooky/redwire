@@ -72,8 +72,8 @@ export function AuditTab({ canManage }: { canManage: boolean }) {
     const [hours, setHours] = useState(24 * 30);
     const [offset, setOffset] = useState(0);
     const [actOffset, setActOffset] = useState(0);
-    const { data: admin } = useSecurityEvents({ audit: true, hours, offset, limit: PAGE });
-    const { data: activity } = useSensitiveActivity({ hours, offset: actOffset, limit: PAGE });
+    const { data: admin } = useSecurityEvents({ audit: true, hours, skip: offset, limit: PAGE });
+    const { data: activity } = useSensitiveActivity({ hours, skip: actOffset, limit: PAGE });
 
     return (
         <div className="space-y-4">

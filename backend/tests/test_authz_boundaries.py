@@ -149,7 +149,7 @@ async def test_admin_write_route_allows_admin(client, make_user, authenticate_as
     authenticate_as(admin)
     resp = await client.get("/admin/users")
     assert resp.status_code == 200
-    assert isinstance(resp.json(), list)
+    assert isinstance(resp.json()["items"], list)
 
 
 @pytest.mark.integration
@@ -208,7 +208,7 @@ async def test_vault_list_member_allowed_nonmember_denied(
     authenticate_as(member)
     allowed = await client.get(f"/vault?engagement_id={engagement.id}")
     assert allowed.status_code == 200
-    assert isinstance(allowed.json(), list)
+    assert isinstance(allowed.json()["items"], list)
 
     # Denied side: an operator with no assignment on this engagement.
     authenticate_as(outsider)

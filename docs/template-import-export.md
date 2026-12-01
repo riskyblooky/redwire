@@ -32,8 +32,8 @@ Notes:
   `temp_key` / `parent_temp_key` to rebuild the tree in one POST
   (`RunbookItemCreate`).
 - Manage roles: `ADMIN`, `READ_ONLY_ADMIN`, `TEAM_LEAD` (`_can_manage`).
-- List endpoints already support `q`/`category`/`status`/`skip`/`limit` +
-  `X-Total-Count` (added for the paged Template Library).
+- List endpoints already support `q`/`category`/`status`/`skip`/`limit` and
+  answer `{items, total}` (the paged Template Library uses the total).
 
 ## Export format (portable JSON)
 

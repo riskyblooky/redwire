@@ -1,4 +1,4 @@
-"""ATT&CK auto-suggest can be walked in short batches (offset / limit over a
+"""ATT&CK auto-suggest can be walked in short batches (skip / limit over a
 stable order, with the total reported), so a large engagement isn't one
 request that outlives the proxy timeout and loses every result."""
 
@@ -42,12 +42,12 @@ async def test_walks_in_batches_of_one(client, db_session, make_user, authentica
     authenticate_as(await make_user(role="admin"))
     offset, got = 0, []
     while offset is not None:
-        r = await client.post(f"/attack/engagement/{eng.id}/suggest", json={"offset": offset, "limit": 1})
+        r = await client.post(f"/attack/engagement/{eng.id}/suggest", json={"skip": offset, "limit": 1})
         assert r.status_code == 200, r.text
         body = r.json()
         assert body["total"] == 3 and len(body["suggestions"]) == 1
         got += [s["finding_id"] for s in body["suggestions"]]
-        offset = body["next_offset"]
+        offset = body["next_skip"]
     assert got == ids and seen == ids          # each once, in creation order
 
 
@@ -55,4 +55,4 @@ async def test_without_limit_processes_everything(client, db_session, make_user,
     eng, ids, seen = await _setup(db_session, make_user, monkeypatch)
     authenticate_as(await make_user(role="admin"))
     body = (await client.post(f"/attack/engagement/{eng.id}/suggest", json={})).json()
-    assert body["total"] == 3 and body["next_offset"] is None and sorted(seen) == sorted(ids)
+    assert body["total"] == 3 and body["next_skip"] is None and sorted(seen) == sorted(ids)

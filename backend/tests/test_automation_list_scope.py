@@ -21,7 +21,7 @@ async def test_org_list_matches_single_rule_access(client, db_session, make_user
     db_session.add_all([org_rule, personal])
     await db_session.flush()
     authenticate_as(viewer)
-    ids = {r["id"] for r in (await client.get("/automations")).json()["rules"]}
+    ids = {r["id"] for r in (await client.get("/automations")).json()["items"]}
     assert org_rule.id in ids and personal.id not in ids
     assert (await client.get(f"/automations/{org_rule.id}")).status_code == 200
     assert (await client.get(f"/automations/{personal.id}")).status_code == 404

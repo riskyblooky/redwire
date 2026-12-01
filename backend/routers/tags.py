@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status, Query
 from utils import listing
+from schemas.page import Page
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from typing import List, Optional
@@ -17,7 +18,7 @@ from auth.permissions import has_global_permission
 router = APIRouter(prefix="/tags", tags=["tags"])
 
 
-@router.get("", response_model=List[TagResponse])
+@router.get("", response_model=Page[TagResponse])
 async def get_tags(
     response: Response,
     db: AsyncSession = Depends(get_db),
@@ -35,7 +36,7 @@ async def get_tags(
     order = listing.order_keys(page, sortable, default="name", default_descending=False, pk=Tag.id, rank=rank)
     rows = await listing.count_and_page(db, response, select(Tag).where(*filters), page,
                                         count_from=Tag, filters=filters, order=order)
-    return [r[0] for r in rows]
+    return listing.page([r[0] for r in rows], page)
 
 
 @router.post("", response_model=TagResponse, status_code=status.HTTP_201_CREATED)

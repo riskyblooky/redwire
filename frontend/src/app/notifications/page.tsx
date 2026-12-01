@@ -60,7 +60,7 @@ export default function NotificationsPage() {
         limit: PAGE_SIZE,
         read_status: readStatus === 'all' ? '' : readStatus,
         event_type: eventType === 'all' ? '' : eventType,
-        search: debouncedSearch,
+        q: debouncedSearch,
         sort_order: sortOrder,
     });
 

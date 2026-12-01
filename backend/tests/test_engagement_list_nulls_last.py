@@ -21,4 +21,4 @@ async def test_undated_engagements_sort_last(client, db_session, make_user, auth
                             ("asc", ["dated-old", "dated-new", "undated"])):
         r = await client.get("/engagements", params={"q": tag, "sort_by": "start_date", "sort_order": order})
         assert r.status_code == 200, r.text
-        assert [e["name"].split("-", 1)[1] for e in r.json()] == expected, order
+        assert [e["name"].split("-", 1)[1] for e in r.json()["items"]] == expected, order

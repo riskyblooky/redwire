@@ -19,14 +19,15 @@ export function serializeListQuery(params: Record<string, unknown>): string {
     return out.toString();
 }
 
-/** GET a paged list. The total comes from ``X-Total-Count``, or from an
- *  ``{items, total}`` body for the endpoints that return one. */
+/** The body every paged list answers: the page's rows and the number of
+ *  rows matching the filters (ignoring paging). */
+export interface ListEnvelope<T> {
+    items: T[];
+    total: number;
+}
+
+/** GET one page of a list. */
 export async function fetchPage<T>(url: string, params: Record<string, unknown>): Promise<Page<T>> {
-    const res = await api.get(url, { params, paramsSerializer: { serialize: serializeListQuery } });
-    const data = res.data;
-    if (Array.isArray(data)) {
-        const header = Number(res.headers['x-total-count']);
-        return { rows: data as T[], total: Number.isFinite(header) ? header : data.length };
-    }
-    return { rows: (data?.items ?? []) as T[], total: Number(data?.total ?? data?.items?.length ?? 0) };
+    const { data } = await api.get<ListEnvelope<T>>(url, { params, paramsSerializer: { serialize: serializeListQuery } });
+    return { rows: data.items, total: data.total };
 }

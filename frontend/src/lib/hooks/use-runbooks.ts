@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import type { ListEnvelope } from '@/lib/fetch-page';
 import { fetchAllPages } from '../fetch-all';
 
 export interface RunbookItemTemplate {
@@ -67,30 +68,29 @@ export interface RunbookPageParams {
     status?: string;
     mine_only?: boolean;
     sort_by?: string;
-    sort_dir?: 'asc' | 'desc';
+    sort_order?: 'asc' | 'desc';
     page?: number;
     pageSize?: number;
 }
 
 /** Server-paged + server-searched runbooks. Returns { items, total }. */
 export function useRunbooksPaged(params: RunbookPageParams = {}) {
-    const { q, runbook_type, status, mine_only, sort_by = 'name', sort_dir = 'asc', page = 0, pageSize = 20 } = params;
+    const { q, runbook_type, status, mine_only, sort_by = 'name', sort_order = 'asc', page = 0, pageSize = 20 } = params;
     return useQuery({
-        queryKey: ['runbooks', 'paged', { q, runbook_type, status, mine_only, sort_by, sort_dir, page, pageSize }],
+        queryKey: ['runbooks', 'paged', { q, runbook_type, status, mine_only, sort_by, sort_order, page, pageSize }],
         queryFn: async () => {
-            const res = await api.get<Runbook[]>('/runbooks', {
+            const res = await api.get<ListEnvelope<Runbook>>('/runbooks', {
                 params: {
                     q: q?.trim() || undefined,
                     runbook_type: runbook_type || undefined,
                     status: status && status !== 'ALL' ? status : undefined,
                     mine_only: mine_only || undefined,
-                    sort_by, sort_dir,
+                    sort_by, sort_order,
                     skip: page * pageSize,
                     limit: pageSize,
                 },
             });
-            const total = Number(res.headers['x-total-count'] ?? res.data.length);
-            return { items: res.data, total };
+            return { items: res.data.items, total: res.data.total };
         },
         placeholderData: (prev) => prev,
         staleTime: 30_000,

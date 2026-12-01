@@ -287,7 +287,7 @@ async def list_rules(
     rows = await listing.count_and_page(db, response, select(AutomationRule).where(*filters), page,
                                         count_from=AutomationRule, filters=filters, order=order)
     # Every rule when no limit is sent; the total is in the body and X-Total-Count.
-    return {"rules": [_rule_to_dict(r[0]) for r in rows], "total": int(response.headers["X-Total-Count"])}
+    return listing.page([_rule_to_dict(r[0]) for r in rows], page)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

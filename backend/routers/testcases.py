@@ -7,6 +7,7 @@ import json
 from typing import List, Literal, Optional
 from datetime import date, datetime
 from utils import listing
+from schemas.page import Page
 import logging
 from database import get_db
 from models.user import User
@@ -61,7 +62,7 @@ def _testcase_list_filters(current_user: User, engagement_id, category, tag, exe
     return filters
 
 
-@router.get("", response_model=List[TestCaseResponse])
+@router.get("", response_model=Page[TestCaseResponse])
 @hide_unviewable_links(TestCaseResponse)
 async def get_testcases(
     response: Response,
@@ -181,7 +182,7 @@ async def get_testcases(
             asset_dict["port_ids"] = asset_port_map.get(asset_dict["id"])
         testcases_with_counts.append(TestCaseResponse(**testcase_dict))
 
-    return testcases_with_counts
+    return listing.page(testcases_with_counts, page)
 
 @router.get("/facets")
 async def get_testcase_facets(

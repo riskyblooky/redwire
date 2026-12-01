@@ -41,11 +41,11 @@ export interface InfraItemDetail extends InfraItem {
 // ── Queries ─────────────────────────────────────────────────────
 
 export function useInfraItems(params: {
-    search?: string;
+    q?: string;
     infra_type?: string;
     status?: string;
     limit?: number;
-    offset?: number;
+    skip?: number;
 } = {}, enabled: boolean = true) {
     // Gated on infra_view (the API's check): no request that can only 403.
     const canView = useGlobalPermission('infra_view');

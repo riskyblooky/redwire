@@ -27,9 +27,9 @@ async def test_vault_facets_and_filters(client, db_session, make_user, authentic
     assert (await client.get("/vault/facets", params={"engagement_id": e.id})).json() == \
         {"total": 3, "types": {"CREDENTIAL": 2, "KEY": 1}}
     r = await client.get("/vault", params={"engagement_id": e.id, "item_type": "CREDENTIAL", "sort_by": "name"})
-    assert [i["name"] for i in r.json()] == ["Domain admin", "svc_backup"] and r.headers["X-Total-Count"] == "2"
+    assert [i["name"] for i in r.json()["items"]] == ["Domain admin", "svc_backup"] and r.headers["X-Total-Count"] == "2"
     r = await client.get("/vault", params={"engagement_id": e.id})
-    assert len(r.json()) == 3, "no limit: everything"
+    assert len(r.json()["items"]) == 3, "no limit: everything"
 
 
 async def test_cleanup_facets_and_filters(client, db_session, make_user, authenticate_as):
@@ -38,7 +38,7 @@ async def test_cleanup_facets_and_filters(client, db_session, make_user, authent
     assert (await client.get("/cleanup-artifacts/facets", params={"engagement_id": e.id})).json() == \
         {"total": 3, "statuses": {"PENDING": 2, "CLEANED": 1}}
     r = await client.get("/cleanup-artifacts", params={"engagement_id": e.id, "status": "PENDING", "q": "dc01"})
-    assert [a["title"] for a in r.json()] == ["Implant on DC01"]
+    assert [a["title"] for a in r.json()["items"]] == ["Implant on DC01"]
 
 
 async def test_facets_need_the_view_permission(client, db_session, make_user, authenticate_as):

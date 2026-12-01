@@ -266,7 +266,7 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
         queryFn: async () => {
             const params = new URLSearchParams();
             params.append('engagement_id', engagementId);
-            if (debouncedSearch) params.append('search', debouncedSearch);
+            if (debouncedSearch) params.append('q', debouncedSearch);
             if (types.length) params.append('resource_types', types.join(','));
             if (itemIds.length) params.append('resource_ids', itemIds.join(','));
             if (actionCategories.length) params.append('action_categories', actionCategories.join(','));
@@ -276,7 +276,7 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
             if (includeAll) params.append('include_all', 'true');
             params.append('sort_order', sortOrder);
             params.append('limit', String(PAGE_SIZE));
-            params.append('offset', String((page - 1) * PAGE_SIZE));
+            params.append('skip', String((page - 1) * PAGE_SIZE));
             const res = await api.get<{ items: FeedItem[]; total: number }>(`/discussions/activity/feed?${params.toString()}`);
             return res.data;
         },

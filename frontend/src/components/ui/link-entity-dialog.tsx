@@ -163,7 +163,7 @@ function LinkEntityDialogBody({
     const { data: assets = [] } = useAssets({ engagementId, enabled: shown('assets') });
     const { data: vaultItems = [] } = useVaultItems(engagementId, shown('vault'));
     const { data: cleanupArtifacts = [] } = useCleanupArtifacts(engagementId, shown('cleanup'));
-    const { data: intelData } = useIntelItems({ limit: 200, search: pickerSearch || undefined }, shown('intel'));
+    const { data: intelData } = useIntelItems({ limit: 200, q: pickerSearch || undefined }, shown('intel'));
     const intelItems = intelData?.items ?? [];
     // intel/infra hooks only support 'finding' | 'testcase' | 'note'.
     // For other entity types (asset/vault/cleanup) intel+infra are excluded
@@ -183,7 +183,7 @@ function LinkEntityDialogBody({
     const linkedIntelItems = intelLinksQ.data ?? [];
     const linkIntel = useLinkIntel();
     const unlinkIntel = useUnlinkIntel();
-    const { data: infraData } = useInfraItems({ limit: 200, search: pickerSearch || undefined }, shown('infra'));
+    const { data: infraData } = useInfraItems({ limit: 200, q: pickerSearch || undefined }, shown('infra'));
     const infraItems = infraData?.items ?? [];
     const infraLinksQ = useInfraByEntity(intelInfraCompat as any, infraLinksId);
     const linkedInfraItems = infraLinksQ.data ?? [];

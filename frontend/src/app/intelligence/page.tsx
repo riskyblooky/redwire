@@ -145,11 +145,11 @@ export default function IntelligencePage() {
 
     // Data
     const { data: itemsData, isLoading: itemsLoading } = useIntelItems({
-        search: search || undefined,
+        q: search || undefined,
         item_type: typeFilter || undefined,
         severity: severityFilter || undefined,
         limit: PAGE_SIZE,
-        offset: page * PAGE_SIZE,
+        skip: page * PAGE_SIZE,
     });
     const items = itemsData?.items ?? [];
     const totalItems = itemsData?.total ?? 0;

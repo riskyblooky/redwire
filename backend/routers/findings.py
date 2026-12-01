@@ -6,6 +6,7 @@ from sqlalchemy.orm import selectinload
 from models.loaders import load, options
 from sqlalchemy import case, func
 from utils import listing
+from schemas.page import Page
 from typing import List, Optional
 from datetime import date, datetime, timezone
 from pydantic import BaseModel, Field
@@ -75,7 +76,7 @@ def _finding_list_filters(current_user: User, engagement_id, severity, status, c
 _SEVERITY_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}
 
 
-@router.get("", response_model=List[FindingResponse])
+@router.get("", response_model=Page[FindingResponse])
 @hide_unviewable_links(FindingResponse)
 async def get_findings(
     response: Response,
@@ -176,7 +177,7 @@ async def get_findings(
             asset_dict["remediated_by"] = data.get("remediated_by")
         findings_with_counts.append(FindingResponse(**finding_dict))
     
-    return findings_with_counts
+    return listing.page(findings_with_counts, page)
 
 
 @router.get("/facets")

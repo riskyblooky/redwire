@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
 from typing import List, Optional
 from utils import listing
+from schemas.page import Page
 import uuid
 import os
 import logging
@@ -119,7 +120,7 @@ async def get_vault_facets(
     return {"total": sum(n for _, n in rows), "types": {t: n for t, n in rows}}
 
 
-@router.get("", response_model=List[VaultItemResponse])
+@router.get("", response_model=Page[VaultItemResponse])
 @hide_unviewable_links(VaultItemResponse)
 async def get_vault_items(
     engagement_id: str,
@@ -165,10 +166,10 @@ async def get_vault_items(
                                pk=VaultItem.id, rank=rank)
     rows = await listing.count_and_page(db, response, query, page, count_from=VaultItem,
                                         filters=filters, order=order)
-    return [
+    return listing.page([
         _build_metadata_response(item, creator_username, creator_profile_photo)
         for item, creator_username, creator_profile_photo in rows
-    ]
+    ], page)
 
 @router.post("", response_model=VaultItemResponse, status_code=status.HTTP_201_CREATED)
 @hide_unviewable_links(VaultItemResponse)

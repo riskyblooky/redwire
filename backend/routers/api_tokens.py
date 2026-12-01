@@ -13,6 +13,7 @@ Admin endpoints:
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status, Request
 from utils import listing
+from schemas.page import Page
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
 from typing import Optional
@@ -64,7 +65,7 @@ _naive_utc = to_naive_utc  # stored expiries are naive UTC
 
 @router.get(
     "/api-tokens",
-    response_model=list[ApiTokenResponse],
+    response_model=Page[ApiTokenResponse],
     summary="List own API tokens",
     description="Returns all API tokens belonging to the current user.",
 )
@@ -81,7 +82,7 @@ async def list_own_tokens(
     order = listing.order_keys(page, _TOKEN_SORTS, default="created_at", default_descending=True, pk=ApiToken.id)
     rows = await listing.count_and_page(db, response, select(ApiToken).where(*filters), page,
                                         count_from=ApiToken, filters=filters, order=order)
-    return [r[0] for r in rows]
+    return listing.page([r[0] for r in rows], page)
 
 
 @router.post(
@@ -223,7 +224,7 @@ async def revoke_own_token(
 
 @router.get(
     "/admin/api-tokens",
-    response_model=list[ApiTokenAdminResponse],
+    response_model=Page[ApiTokenAdminResponse],
     summary="List all API tokens (admin)",
     description="Returns every API token across all users. Includes username and full name for each token owner.",
 )
@@ -246,13 +247,13 @@ async def admin_list_tokens(
     total = (await db.execute(
         select(func.count()).select_from(ApiToken).join(User, ApiToken.user_id == User.id).where(*filters)
     )).scalar_one()
-    listing.set_total(response, total)
+    listing.set_total(response, total, page)
     query = query.order_by(*order).offset(page.skip)
     if page.limit is not None:
         query = query.limit(page.limit)
     rows = (await db.execute(query)).all()
 
-    return [
+    return listing.page([
         ApiTokenAdminResponse(
             id=token.id,
             name=token.name,
@@ -268,7 +269,7 @@ async def admin_list_tokens(
             user_full_name=full_name,
         )
         for token, username, full_name in rows
-    ]
+    ], page)
 
 
 @router.post(

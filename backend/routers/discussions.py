@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Response
 from utils import listing
+from schemas.page import Page
 from schemas._field_limits import MAX_LIST_LIMIT
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, update, delete as sql_delete, or_, false as sa_false
@@ -90,7 +91,7 @@ def _validate_anchor_field(resource_type: str, anchor) -> None:
 
 # ============ THREADS ============
 
-@router.get("/threads", response_model=List[ThreadResponse])
+@router.get("/threads", response_model=Page[ThreadResponse])
 async def get_threads(
     response: Response,
     engagement_id: Optional[str] = None,
@@ -143,7 +144,7 @@ async def get_threads(
     for thread, comment_count in rows:
         threads_with_counts.append(_thread_to_response(thread, comment_count or 0))
 
-    return threads_with_counts
+    return listing.page(threads_with_counts, page)
 
 @router.get("/threads/{thread_id}", response_model=ThreadResponse)
 async def get_thread(
@@ -442,7 +443,7 @@ async def delete_thread(
 
 # ============ COMMENTS ============
 
-@router.get("/comments", response_model=List[CommentResponse])
+@router.get("/comments", response_model=Page[CommentResponse])
 async def get_comments(
     thread_id: str,
     response: Response,
@@ -478,7 +479,7 @@ async def get_comments(
         comment_dict["resolver_name"] = (comment.resolver.full_name or comment.resolver.username) if comment.resolver else None
         response_comments.append(CommentResponse(**comment_dict))
     
-    return response_comments
+    return listing.page(response_comments, page)
 
 def _comment_deep_link(thread, comment_id: str) -> str:
     """Build a URL that opens the thread's parent entity and jumps to the
@@ -793,13 +794,13 @@ async def get_activity_log(
     if not sees_every_engagement(current_user):
         visible = await _feed_visibility_clause(db, current_user, engagement_id)
         if visible is None:
-            listing.set_total(response, 0)
+            listing.set_total(response, 0, page)
             return {"items": [], "total": 0}
         base_query = base_query.where(visible)
     
     # Total before paging, in the body and X-Total-Count.
     total = (await db.execute(select(func.count()).select_from(base_query.subquery()))).scalar() or 0
-    listing.set_total(response, total)
+    listing.set_total(response, total, page)
     order = listing.order_keys(page, _ACTIVITY_SORTS, default="created_at", default_descending=True, pk=ActivityLog.id)
     base_query = base_query.options(selectinload(ActivityLog.user)).order_by(*order).offset(page.skip).limit(page.limit)
     
@@ -1211,12 +1212,12 @@ async def get_activity_feed(
     if not sees_every_engagement(current_user):
         visible = await _feed_visibility_clause(db, current_user, engagement_id)
         if visible is None:
-            listing.set_total(response, 0)
+            listing.set_total(response, 0, page)
             return {"items": [], "total": 0}
         base_query = base_query.where(visible)
 
     total = (await db.execute(select(func.count()).select_from(base_query.subquery()))).scalar() or 0
-    listing.set_total(response, total)
+    listing.set_total(response, total, page)
     if page.sort_by not in (None, "created_at"):
         raise HTTPException(status_code=422, detail="sort_by must be one of: created_at")
     order = listing.order_keys(page, {"created_at": ActivityLog.created_at}, default="created_at",

@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import type { ListEnvelope } from '@/lib/fetch-page';
 import { Client, ClientType } from '../types';
 
 // ============ Client Types ============
@@ -59,8 +60,8 @@ export function useClients(enabled: boolean = true) {
     return useQuery({
         queryKey: ['clients'],
         queryFn: async () => {
-            const { data } = await api.get<Client[]>('/clients');
-            return data;
+            const { data } = await api.get<ListEnvelope<Client>>('/clients');
+            return data.items;
         },
         enabled,
     });

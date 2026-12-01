@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import api from '@/lib/api';
+import type { ListEnvelope } from '@/lib/fetch-page';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
@@ -105,12 +106,11 @@ export function TemplatePickerDialog({
             categories.forEach(c => params.append('category', c));
             if (!includeNonPublished) params.set('status', 'PUBLISHED');
             params.set('sort_by', sortPopular ? 'usage_count' : 'title');
-            params.set('sort_dir', sortPopular ? 'desc' : 'asc');
+            params.set('sort_order', sortPopular ? 'desc' : 'asc');
             params.set('skip', String(pageParam * PAGE_SIZE));
             params.set('limit', String(PAGE_SIZE));
-            const res = await api.get(`${endpoint}?${params.toString()}`);
-            const total = Number(res.headers['x-total-count'] ?? res.data.length);
-            return { items: res.data as PickerTemplate[], total, page: pageParam };
+            const { data } = await api.get<ListEnvelope<PickerTemplate>>(`${endpoint}?${params.toString()}`);
+            return { items: data.items, total: data.total, page: pageParam };
         },
         initialPageParam: 0,
         getNextPageParam: (lastPage, allPages) => {

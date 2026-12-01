@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Response
 from utils import listing
+from schemas.page import Page
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_, and_, func, text
 from sqlalchemy.orm import selectinload
@@ -167,7 +168,7 @@ async def _ensure_template_visible(
     )
 
 
-@router.get("", response_model=List[RunbookResponse])
+@router.get("", response_model=Page[RunbookResponse])
 async def get_runbooks(
     response: Response,
     db: AsyncSession = Depends(get_db),
@@ -190,7 +191,7 @@ async def get_runbooks(
 
     # Total (pre-pagination) for the paging controls, in X-Total-Count.
     total = (await db.execute(select(func.count()).select_from(base.subquery()))).scalar_one()
-    listing.set_total(response, total)
+    listing.set_total(response, total, page)
 
     sort_map = {
         "name": Runbook.name,
@@ -208,7 +209,7 @@ async def get_runbooks(
         base.options(selectinload(Runbook.items).selectinload(RunbookItem.template))
             .order_by(*order).offset(page.skip).limit(page.limit)
     )
-    return result.scalars().all()
+    return listing.page(result.scalars().all(), page)
 
 
 @router.get("/{runbook_id}", response_model=RunbookResponse)

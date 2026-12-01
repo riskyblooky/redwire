@@ -95,7 +95,7 @@ async def test_finding_list_and_search_need_finding_view(client, db_session, mem
     user, eng, finding = member_without_finding_view
     authenticate_as(user)
     assert (await client.get("/findings", params={"engagement_id": eng.id})).status_code == 403
-    assert (await client.get("/findings")).json() == []
+    assert (await client.get("/findings")).json() == {"items": [], "total": 0}
     body = (await client.get("/search", params={"q": "ZZsecretADCS"})).json()
     assert finding.id not in str(body)
 
@@ -106,7 +106,7 @@ async def test_finding_list_allowed_with_finding_view(client, db_session, make_u
     await _assign(db_session, user, eng, await _make_engagement_role(db_session, ["finding_view"]))
     finding = await _make_finding(db_session, eng)
     authenticate_as(user)
-    assert [f["id"] for f in (await client.get("/findings", params={"engagement_id": eng.id})).json()] == [finding.id]
+    assert [f["id"] for f in (await client.get("/findings", params={"engagement_id": eng.id})).json()["items"]] == [finding.id]
 
 
 async def test_activity_feed_drops_types_without_view(client, db_session, member_without_finding_view,

@@ -148,7 +148,7 @@ export function useAssets(engagementIdOrOptions?: string | UseAssetsOptions) {
         queryFn: async () => {
             const params: Record<string, string> = {};
             if (engagementId) params.engagement_id = engagementId;
-            if (search) params.search = search;
+            if (search) params.q = search;
             if (port !== undefined) params.port = String(port);
             if (service) params.service = service;
             if (version) params.version = version;
@@ -158,7 +158,7 @@ export function useAssets(engagementIdOrOptions?: string | UseAssetsOptions) {
             if (skip === undefined && limit === undefined) {
                 // No page asked for: pickers and tabs want every asset (one
                 // request stopped at the backend default of 100).
-                const items = await fetchAllPages<Asset>('/assets', params, (d) => d.items);
+                const items = await fetchAllPages<Asset>('/assets', params);
                 return { items, total: items.length };
             }
             if (skip !== undefined) params.skip = String(skip);

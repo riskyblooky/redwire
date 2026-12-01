@@ -24,7 +24,7 @@ async def test_notification_pages_with_equal_timestamps(client, db_session, make
     for skip in range(0, 9, 2):
         r = await client.get("/notifications", params={"skip": skip, "limit": 2})
         assert r.status_code == 200, r.text
-        seen += [x["id"] for x in r.json()]
+        seen += [x["id"] for x in r.json()["items"]]
     assert len(seen) == 9 and set(seen) == ids
 
 

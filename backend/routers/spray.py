@@ -1,6 +1,7 @@
 import asyncio
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form, Response
 from utils import listing
+from schemas.page import Page
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
@@ -284,7 +285,7 @@ async def commit_spray(
 
 # ── List campaigns ───────────────────────────────────────────────
 
-@router.get("/campaigns", response_model=List[SprayCampaignResponse])
+@router.get("/campaigns", response_model=Page[SprayCampaignResponse])
 async def list_spray_campaigns(
     engagement_id: str,
     response: Response,
@@ -312,7 +313,7 @@ async def list_spray_campaigns(
     campaigns = [row[0] for row in rows]
 
     # EncryptedText already decrypted password_used at ORM-read time.
-    return campaigns
+    return listing.page(campaigns, page)
 
 
 # ── Get campaign detail ──────────────────────────────────────────

@@ -277,7 +277,8 @@ _VAULT_SECRET_FIELDS = ("username", "password", "note")
 def _redact_vault_secrets(items):
     """GHSA-q4x9-5gmc-fxh5 (b1): never hand plaintext credentials to the LLM.
     Returns the input with `username` / `password` / `note` stripped from
-    each vault item dict (recursing into a list of items)."""
+    each vault item dict (recursing into a list of items, or the `items` of
+    a list envelope: a list answers `{"items": [...], "total": n}`)."""
     def _strip(it):
         if not isinstance(it, dict):
             return it
@@ -286,6 +287,8 @@ def _redact_vault_secrets(items):
         return out
     if isinstance(items, list):
         return [_strip(i) for i in items]
+    if isinstance(items, dict) and isinstance(items.get("items"), list):
+        return {**items, "items": [_strip(i) for i in items["items"]]}
     return _strip(items)
 
 

@@ -1,6 +1,7 @@
 import logging
 from fastapi import APIRouter, Depends, HTTPException, Response, status, File, UploadFile, Query
 from utils import listing
+from schemas.page import Page
 from schemas._field_limits import MAX_LIST_LIMIT
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
@@ -406,7 +407,7 @@ async def upload_profile_photo(
     
     return current_user
 
-@router.get("", response_model=List[UserSummary])
+@router.get("", response_model=Page[UserSummary])
 async def get_users(
     response: Response,
     db: AsyncSession = Depends(get_db),
@@ -432,7 +433,7 @@ async def get_users(
     order = listing.order_keys(page, sortable, default="username", default_descending=False, pk=User.id, rank=rank)
     rows = await listing.count_and_page(db, response, select(User).where(*filters), page,
                                         count_from=User, filters=filters, order=order)
-    return [r[0] for r in rows]
+    return listing.page([r[0] for r in rows], page)
 
 @router.get("/{user_id}", response_model=UserResponse)
 async def get_user(

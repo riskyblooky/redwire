@@ -57,7 +57,7 @@ export function useAutomations(enabled = true) {
         queryKey: ['automations'],
         queryFn: async () => {
             const { data } = await api.get('/automations');
-            return data.rules;
+            return data.items;
         },
         // Org rules need automation_view; callers without it pass false so
         // the page doesn't fire a request that can only 403.
@@ -70,7 +70,7 @@ export function useMyPersonalAutomations() {
         queryKey: ['automations', 'personal'],
         queryFn: async () => {
             const { data } = await api.get('/automations', { params: { scope: 'personal' } });
-            return data.rules;
+            return data.items;
         },
     });
 }

@@ -8,6 +8,7 @@ Two-step import flow:
 
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form, Response
 from utils import listing
+from schemas.page import Page
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlalchemy import select
@@ -513,7 +514,7 @@ async def commit_import(
     return result
 
 
-@router.get("/scans", response_model=list[ScanImportResponse])
+@router.get("/scans", response_model=Page[ScanImportResponse])
 async def list_scan_imports(
     engagement_id: str,
     response: Response,
@@ -550,4 +551,4 @@ async def list_scan_imports(
         d["created_by_username"] = username
         d["created_by_full_name"] = full_name
         out.append(d)
-    return out
+    return listing.page(out, page)

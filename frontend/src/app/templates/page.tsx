@@ -357,17 +357,17 @@ export default function TemplatesPage() {
     const tcQ = useDebounce(tcSearch, 300);
     const rbQ = useDebounce(rbSearch, 300);
 
-    const ftPaged = useFindingTemplatesPaged({ q: ftQ, category: ftCategoryFilter, status: ftStatusFilter, mine_only: ftMineOnly, sort_by: ftSortBy, sort_dir: ftSortDir, page: ftPage, pageSize: PAGE_SIZE });
+    const ftPaged = useFindingTemplatesPaged({ q: ftQ, category: ftCategoryFilter, status: ftStatusFilter, mine_only: ftMineOnly, sort_by: ftSortBy, sort_order: ftSortDir, page: ftPage, pageSize: PAGE_SIZE });
     const findingTemplates = ftPaged.data?.items ?? [];
     const ftTotal = ftPaged.data?.total ?? 0;
     const ftLoading = ftPaged.isLoading;
 
-    const tcPaged = useTestCaseTemplatesPaged({ q: tcQ, category: tcCategoryFilter, status: tcStatusFilter, mine_only: tcMineOnly, sort_by: tcSortBy, sort_dir: tcSortDir, page: tcPage, pageSize: PAGE_SIZE });
+    const tcPaged = useTestCaseTemplatesPaged({ q: tcQ, category: tcCategoryFilter, status: tcStatusFilter, mine_only: tcMineOnly, sort_by: tcSortBy, sort_order: tcSortDir, page: tcPage, pageSize: PAGE_SIZE });
     const tcTemplates = tcPaged.data?.items ?? [];
     const tcTotal = tcPaged.data?.total ?? 0;
     const tcLoading = tcPaged.isLoading;
 
-    const rbPaged = useRunbooksPaged({ q: rbQ, runbook_type: rbTypeFilter, status: rbStatusFilter, mine_only: rbMineOnly, sort_by: rbSortBy, sort_dir: rbSortDir, page: rbPage, pageSize: PAGE_SIZE });
+    const rbPaged = useRunbooksPaged({ q: rbQ, runbook_type: rbTypeFilter, status: rbStatusFilter, mine_only: rbMineOnly, sort_by: rbSortBy, sort_order: rbSortDir, page: rbPage, pageSize: PAGE_SIZE });
     const runbooks = rbPaged.data?.items ?? [];
     const rbTotal = rbPaged.data?.total ?? 0;
     const rbLoading = rbPaged.isLoading;

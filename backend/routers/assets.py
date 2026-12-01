@@ -763,7 +763,7 @@ async def get_assets(
                                pk=Asset.id, rank=rank)
     rows = await listing.count_and_page(db, response, query.where(*filters), page, count_from=Asset,
                                         filters=filters, order=order)
-    total = int(response.headers["X-Total-Count"])
+    total = page.total
 
     assets_with_counts = []
     for asset, creator_username, creator_full_name, creator_profile_photo, unresolved_count in rows:

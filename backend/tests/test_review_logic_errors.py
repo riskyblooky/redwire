@@ -34,7 +34,7 @@ async def test_finding_list_filters_by_severity_and_status(client, db_session, m
 
     def ids(r):
         assert r.status_code == 200, r.text
-        return {f["id"] for f in r.json()}
+        return {f["id"] for f in r.json()["items"]}
 
     base = f"/findings?engagement_id={eng.id}"
     assert ids(await client.get(base)) == {high.id, low.id}

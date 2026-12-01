@@ -5,6 +5,7 @@ import { ListPagination } from '@/components/ui/list-pagination';
 import { useClientPage } from '@/lib/client-page';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import type { ListEnvelope } from '@/lib/fetch-page';
 import { parseUTCDate } from '@/lib/utils';
 import { RegistrationCode } from '@/lib/types';
 import {
@@ -67,8 +68,8 @@ export function RegistrationCodeManagement() {
     const { data: codes = [], isLoading } = useQuery({
         queryKey: ['registration-codes'],
         queryFn: async () => {
-            const response = await api.get<RegistrationCode[]>('/admin/registration-codes');
-            return response.data;
+            const response = await api.get<ListEnvelope<RegistrationCode>>('/admin/registration-codes');
+            return response.data.items;
         }
     });
 
