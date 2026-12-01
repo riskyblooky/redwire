@@ -1,4 +1,3 @@
-import { userRefName } from '@/lib/user-ref';
 /**
  * remediation/page.tsx — Remediation Dashboard
  *
@@ -28,6 +27,7 @@ import { userRefName } from '@/lib/user-ref';
  * `ARTIFACT_TYPE_CONFIG`, `CLEANUP_STATUS_ICON`.
  */
 'use client';
+import { userRefName } from '@/lib/user-ref';
 
 import { useState, useMemo } from 'react';
 import DashboardLayout from '@/components/layout/dashboard-layout';
