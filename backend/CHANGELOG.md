@@ -4,7 +4,7 @@ All notable user-facing changes to RedWire. This file is the source for the
 in-app **What's New** modal and the `/changelog` page — each `## [version] — date`
 section becomes one release entry.
 
-## [1.9.7] — Unreleased
+## [1.9.7] — 2026-11-30
 
 ### Fixed
 - Opening a finding, asset, test case, evidence item or engagement you aren't allowed to see says so ("You can't view this …") instead of "not found", and the evidence page no longer jumps to a separate Permission Denied page.
