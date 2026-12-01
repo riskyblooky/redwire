@@ -286,12 +286,10 @@ async def test_ldap_login(
 
 # ─── Splash Screen / Login Banner ─────────────────────────────────────────────
 
-from pydantic import BaseModel, Field
 
-class SplashSettings(BaseModel):
-    enabled: bool = False
-    title: str = Field("", max_length=255)
-    message: str = Field("", max_length=8192)
+from schemas.auth_settings import (
+    SplashSettings,
+)
 
 @router.get(
     "/splash",

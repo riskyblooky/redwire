@@ -2,8 +2,6 @@ import asyncio
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, delete
-from pydantic import BaseModel, Field
-from typing import Optional
 import threading
 import logging
 import os
@@ -25,9 +23,8 @@ from utils.hash_utils import (
 from utils.paths import ensure_within
 
 logger = logging.getLogger(__name__)
-from schemas.user_ref import UserRef, user_ref
+from schemas.user_ref import user_ref
 
-from schemas.base import ResponseModel
 
 router = APIRouter(prefix="/wordlist", tags=["wordlist"])
 
@@ -37,44 +34,15 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 # ── Request/Response Schemas ──
 
-class CheckPasswordRequest(BaseModel):
-    # Wordlist passwords are real-world strings; 256 covers the long tail.
-    password: str = Field(..., max_length=256)
-
-class CheckPasswordResponse(BaseModel):
-    found: bool
-
-class LookupHashRequest(BaseModel):
-    # Longest practical hash (e.g. krb5tgs) tops out around 1 KB; 4 KB is
-    # safe headroom while still blocking the multi-MB-DoS path.
-    hash: str = Field(..., max_length=4096)
-
-class LookupHashResponse(BaseModel):
-    found: bool
-    password: Optional[str] = None
-    hash_type: Optional[str] = None
-    note: Optional[str] = None
-
-class WordlistStatusItem(UserRef("uploaded_by")):
-    id: str
-    filename: str
-    entry_count: int
-    status: str
-    error_message: Optional[str] = None
-    created_at: str
-
-class WordlistUploadAccepted(ResponseModel):
-    """Processing continues in the background; poll GET /wordlist/status."""
-    id: str
-    status: str
-    filename: str
-
-
-class WordlistStatusResponse(BaseModel):
-    bloom_loaded: bool
-    bloom_loading: bool
-    bloom_count: int
-    wordlists: list[WordlistStatusItem]
+from schemas.wordlist import (
+    CheckPasswordRequest,
+    CheckPasswordResponse,
+    LookupHashRequest,
+    LookupHashResponse,
+    WordlistStatusItem,
+    WordlistUploadAccepted,
+    WordlistStatusResponse,
+)
 
 
 # ── Endpoints ──

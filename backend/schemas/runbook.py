@@ -80,3 +80,8 @@ class RunbookResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+
+class RunbookApply(BaseModel):
+    parent_testcase_id: Optional[str] = Field(None, max_length=64)

@@ -143,8 +143,7 @@ def _has_max_length(field) -> bool:
 
 
 def _iter_request_models():
-    """Walk schemas/ and the routers known to declare inline BaseModels;
-    yield ``(module_name, model_class)`` for each non-response model."""
+    """Walk schemas/; yield ``(module_name, model_class)`` for each model."""
     import schemas  # noqa: F401  -- importing to populate the package
     for mod in pkgutil.iter_modules(schemas.__path__, prefix="schemas."):
         if mod.name.endswith("._field_limits"):
@@ -152,25 +151,16 @@ def _iter_request_models():
         module = importlib.import_module(mod.name)
         yield from _models_in_module(module)
 
-    # Routers with inline Pydantic models. List is closed — adding a new
-    # router with inline BaseModels should be a deliberate change here.
-    for router_name in (
-        "admin",
-        "ai",
-        "auth_settings",
-        "automations",
-        "dashboard_widgets",
-        "notes",
-        "notifications",
-        "permissions",
-        "plugins",
-        "wordlist",
-    ):
-        try:
-            module = importlib.import_module(f"routers.{router_name}")
-        except ImportError:
-            continue
-        yield from _models_in_module(module)
+
+def test_routers_define_no_models():
+    """Request and response models live in ``schemas/``; a router imports
+    them (the max_length scan above covers ``schemas/`` only)."""
+    import routers
+    bad = []
+    for mod in pkgutil.iter_modules(routers.__path__):
+        module = importlib.import_module(f"routers.{mod.name}")
+        bad += [f"{name}.{model.__name__}" for name, model in _models_in_module(module)]
+    assert not bad, bad
 
 
 def _models_in_module(module):

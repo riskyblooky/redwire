@@ -15,7 +15,6 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
-from pydantic import BaseModel, Field
 
 from database import get_db
 from models.user import User
@@ -35,17 +34,9 @@ router = APIRouter(prefix="/engagements", tags=["attack"])
 
 # ── Schemas ───────────────────────────────────────────────────────────
 
-class SuggestRequest(BaseModel):
-    finding_ids: list[str] = []
-    testcase_ids: list[str] = []
-    source: str = "finding"          # 'finding' | 'testcase'
-    include_mapped: bool = False     # re-suggest even for items that already have techniques
-    # Batching: process entities[skip:skip+limit] (stable order) and
-    # report the total, so a client can walk a large engagement in short
-    # requests. Every item in one request (limit omitted) could outlive the
-    # proxy's read timeout with a slow model, losing all the results.
-    skip: int = Field(0, ge=0)
-    limit: Optional[int] = Field(None, ge=1, le=50)
+from schemas.attack import (
+    SuggestRequest,
+)
 
 
 # ── Coverage ──────────────────────────────────────────────────────────

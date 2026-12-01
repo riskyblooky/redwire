@@ -160,11 +160,11 @@ class TestEmailNormalizationParity:
         assert u.email == "foo@bar.com"
 
     def test_admin_create_lowercases_email(self):
-        from routers.admin import AdminUserCreate
+        from schemas.admin import AdminUserCreate
         u = AdminUserCreate(username="alice", email="Foo@BAR.com", password="passw0rd")
         assert u.email == "foo@bar.com"
 
     def test_admin_create_uses_emailstr_validation(self):
-        from routers.admin import AdminUserCreate
+        from schemas.admin import AdminUserCreate
         with pytest.raises(ValidationError):
             AdminUserCreate(username="alice", email="not-an-email", password="passw0rd")

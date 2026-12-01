@@ -27,12 +27,11 @@ from utils.collaboration import create_activity_log
 
 logger = logging.getLogger(__name__)
 
-from schemas.base import ResponseModel
 
 
-class VaultedHits(ResponseModel):
-    vaulted: int  # new vault items created from the campaign's hits
-    message: str
+from schemas.spray import (
+    VaultedHits,
+)
 
 
 router = APIRouter(prefix="/spray", tags=["spray"])

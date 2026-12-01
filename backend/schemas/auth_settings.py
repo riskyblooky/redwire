@@ -152,3 +152,10 @@ class LdapLoginTestResult(ConnectionTestResult):
 
 class SmtpSettingsResponse(ResponseModel):
     smtp: SmtpSettings
+
+
+
+class SplashSettings(BaseModel):
+    enabled: bool = False
+    title: str = Field("", max_length=255)
+    message: str = Field("", max_length=8192)

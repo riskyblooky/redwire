@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from pydantic import BaseModel, Field
 from utils import listing
 from schemas.page import Page
 from auth.rbac import sees_every_engagement
@@ -520,8 +519,9 @@ async def get_client_access(
     ]
 
 
-class ClientAccessGrant(BaseModel):
-    user_id: str = Field(..., min_length=1, max_length=64)
+from schemas.client import (
+    ClientAccessGrant,
+)
 
 
 @router.post("/{client_id}/access", status_code=status.HTTP_204_NO_CONTENT)

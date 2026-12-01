@@ -124,3 +124,8 @@ class ClientAccessEntry(ResponseModel):
     email: Optional[str] = None
     profile_photo: Optional[str] = None
     granted_at: Optional[Timestamp] = None
+
+
+
+class ClientAccessGrant(BaseModel):
+    user_id: str = Field(..., min_length=1, max_length=64)

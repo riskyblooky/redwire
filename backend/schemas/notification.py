@@ -1,0 +1,42 @@
+"""Notifications and notification preferences."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from pydantic import BaseModel, Field
+from schemas.base import ResponseModel
+from schemas.user_ref import UserRef
+from typing import Optional
+
+
+class NotificationResponse(UserRef("actor")):
+    """``user_id`` is the recipient; ``actor`` is who caused it."""
+    id: str
+    user_id: str
+    event_type: str
+    title: str
+    message: Optional[str] = None
+    link: Optional[str] = None
+    is_read: bool
+    engagement_id: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class UnreadCount(ResponseModel):
+    count: int
+
+
+class NotificationPreferenceResponse(BaseModel):
+    event_type: str
+    label: str
+    site_muted: bool
+    email_muted: bool
+
+
+class NotificationPreferenceUpdate(BaseModel):
+    event_type: str = Field(..., max_length=64)
+    site_muted: bool
+    email_muted: bool

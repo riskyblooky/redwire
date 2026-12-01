@@ -5,7 +5,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_, and_, func, text
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
-from pydantic import BaseModel, Field
 from datetime import datetime
 import logging
 from database import get_db
@@ -533,8 +532,9 @@ async def unpublish_runbook(
     return await _load_runbook(runbook.id, db)
 
 
-class RunbookApply(BaseModel):
-    parent_testcase_id: Optional[str] = Field(None, max_length=64)
+from schemas.runbook import (
+    RunbookApply,
+)
 
 
 @router.post("/{runbook_id}/apply/{engagement_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -7,10 +7,9 @@ score client-side; the same engine runs on write for authoritative persistence
 catalog that both sides read.
 """
 
-from typing import Any, Dict, List, Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.dependencies import get_current_user
@@ -24,13 +23,11 @@ from utils.scoring_policy import get_effective_policy
 router = APIRouter(prefix="/scoring", tags=["scoring"])
 
 
-class ScoringModelSummary(BaseModel):
-    id: str
-    label: str
-    version: str
-    source: str
-    score_kind: str
-    description: str | None = None
+from schemas.scoring import (
+    ScoringModelSummary,
+    EffectivePolicyResponse,
+    EvaluateRequest,
+)
 
 
 @router.get("/models", response_model=List[ScoringModelSummary])
@@ -68,12 +65,6 @@ async def get_default_model(current_user: User = Depends(get_current_user)):
     )
 
 
-class EffectivePolicyResponse(BaseModel):
-    allowed: List[ScoringModelSummary]
-    default: str
-    locked: bool
-
-
 @router.get("/effective-policy", response_model=EffectivePolicyResponse)
 async def effective_policy(
     engagement_id: Optional[str] = None,
@@ -93,11 +84,6 @@ async def effective_policy(
         for mid in eff["allowed"] if (m := by_id.get(mid)) is not None
     ]
     return EffectivePolicyResponse(allowed=allowed, default=eff["default"], locked=eff["locked"])
-
-
-class EvaluateRequest(BaseModel):
-    model_id: str
-    inputs: Dict[str, Any]
 
 
 @router.post("/evaluate", response_model=ScoreResult)

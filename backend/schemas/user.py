@@ -318,3 +318,19 @@ class TotpDisableRequest(BaseModel):
     # max_length caps body allocation before the route runs (GHSA-8r3m-6x57-pg97).
     password: str = Field(..., max_length=256)
     code: str = Field(..., min_length=6, max_length=6)
+
+
+
+class ForceChangePasswordRequest(BaseModel):
+    # max_length caps body allocation before the route runs. GHSA-8r3m-6x57-pg97 follow-up.
+    current_password: str = Field(..., max_length=256)
+    new_password: str = Field(..., min_length=8, max_length=256)
+    _v_new_password_bcrypt = field_validator("new_password")(_validate_password_bcrypt_safe)
+
+
+
+class HeartbeatBody(BaseModel):
+    """Optional resource context — set by the frontend to the record currently
+    open (finding/testcase/asset/note). Enables per-resource time-on-task."""
+    resource_type: Optional[str] = Field(None, max_length=32)
+    resource_id: Optional[str] = Field(None, max_length=64)

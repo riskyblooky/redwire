@@ -40,14 +40,11 @@ from utils.storage import storage_service
 from utils.uploads import sanitize_original_filename
 from rate_limit import limiter
 
-from schemas.base import ResponseModel
 
 
-class MarkdownImageResponse(ResponseModel):
-    id: str
-    url: str  # embed this in the Markdown
-    content_type: str
-    size_bytes: int
+from schemas.markdown_image import (
+    MarkdownImageResponse,
+)
 
 
 router = APIRouter(prefix="/markdown-images", tags=["markdown-images"])

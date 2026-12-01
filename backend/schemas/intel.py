@@ -12,6 +12,7 @@ from schemas._field_limits import (
     TITLE,
     URL,
 )
+from schemas.base import ResponseModel
 
 
 # ── Intel Feed Schemas ───────────────────────────────────────────
@@ -140,3 +141,14 @@ class IntelItemDetail(IntelItemResponse):
 class IntelLinkRequest(BaseModel):
     entity_type: str = Field(..., max_length=ENUM_STR)  # "finding", "testcase", "note"
     entity_id: str = Field(..., max_length=SLUG)
+
+
+
+class AttachmentUrl(ResponseModel):
+    url: str  # presigned, short-lived
+    filename: str
+
+
+class FeedRefresh(ResponseModel):
+    new_items: int
+    feeds_processed: int

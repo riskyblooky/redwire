@@ -9,6 +9,8 @@ from typing import Any, Optional
 from pydantic import ConfigDict
 
 from schemas.base import ResponseModel
+from pydantic import BaseModel
+from pydantic import Field
 
 
 class _ManifestEntry(ResponseModel):
@@ -71,3 +73,15 @@ class PluginSetting(_ManifestEntry):
 class PluginSettings(ResponseModel):
     plugin_id: str
     settings: list[PluginSetting]
+
+
+
+class PluginSettingUpdate(BaseModel):
+    key: str = Field(..., max_length=128)
+    # Plugin setting values can carry serialized config blobs — pick a cap
+    # that survives larger JSON dumps but blocks the multi-MB-DoS path.
+    value: Optional[str] = Field(None, max_length=65536)
+
+
+class PluginSettingsUpdate(BaseModel):
+    settings: list[PluginSettingUpdate]

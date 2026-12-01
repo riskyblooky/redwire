@@ -9,6 +9,7 @@ from schemas._field_limits import (
     SHORT_LABEL,
     UUID_FIELD,
 )
+from schemas.base import ResponseModel
 
 
 # ── Spray Result schemas ─────────────────────────────────────────
@@ -113,3 +114,9 @@ class SprayCampaignResponse(BaseModel):
 
 class SprayCampaignDetailResponse(SprayCampaignResponse):
     results: List[SprayResultResponse] = []
+
+
+
+class VaultedHits(ResponseModel):
+    vaulted: int  # new vault items created from the campaign's hits
+    message: str

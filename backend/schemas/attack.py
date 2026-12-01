@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import Literal, Optional
 
 from schemas.base import ResponseModel
+from pydantic import BaseModel
+from pydantic import Field
 
 
 class CoveredFinding(ResponseModel):
@@ -59,3 +61,17 @@ class SuggestResult(ResponseModel):
     first_error: Optional[str] = None
     next_skip: Optional[int] = None
     message: Optional[str] = None
+
+
+
+class SuggestRequest(BaseModel):
+    finding_ids: list[str] = []
+    testcase_ids: list[str] = []
+    source: str = "finding"          # 'finding' | 'testcase'
+    include_mapped: bool = False     # re-suggest even for items that already have techniques
+    # Batching: process entities[skip:skip+limit] (stable order) and
+    # report the total, so a client can walk a large engagement in short
+    # requests. Every item in one request (limit omitted) could outlive the
+    # proxy's read timeout with a slow model, losing all the results.
+    skip: int = Field(0, ge=0)
+    limit: Optional[int] = Field(None, ge=1, le=50)

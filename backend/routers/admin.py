@@ -30,44 +30,22 @@ router = APIRouter(
 from auth.permissions import guard_user_admin_action as _guard_user_admin_action  # noqa: E402
 
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
-from schemas.user import _validate_password_bcrypt_safe
-from typing import Annotated, Optional
-
-from schemas.user import normalize_username
+from typing import Optional
 
 
-class AdminUserCreate(BaseModel):
-    username: str = Field(..., min_length=2, max_length=50)
-    # GHSA-7x2f-ff7r-h388 #11 (CWE-178): admin-create previously used
-    # `str` (raw text) for the email field while self-register uses
-    # `EmailStr` — the two paths validated to different rules, so an
-    # admin could create "Foo@BAR.com" while a subsequent self-register
-    # of "foo@bar.com" would slip through the case-sensitive equality
-    # check in the uniqueness query and create a shadow account.
-    # Switched to EmailStr for shape parity and force-lowercase for
-    # canonicalisation across both paths.
-    email: EmailStr = Field(..., max_length=254)
-    password: str = Field(..., min_length=8, max_length=256)
-    full_name: Optional[str] = Field("", max_length=255)
-    # Same 72-byte bcrypt guard as self-registration (schemas/user.py).
-    _v_password_bcrypt = field_validator("password")(_validate_password_bcrypt_safe)
-    role: UserRole = UserRole.OPERATOR
 
-    @field_validator("username")
-    @classmethod
-    def _validate_username(cls, v: str) -> str:
-        # Shared with UserBase so admin-created and self-registered users
-        # go through the same NFKC + casefold + ASCII allowlist.
-        # GHSA-2hrj-c2v3-8p2v.
-        return normalize_username(v)
-
-    @field_validator("email")
-    @classmethod
-    def _normalize_email(cls, v: str) -> str:
-        # GHSA-7x2f-ff7r-h388 #11: canonicalise so uniqueness checks
-        # match self-register's post-normalize form.
-        return v.strip().lower()
+from schemas.admin import (
+    AdminUserCreate,
+    StatsScopeModeResponse,
+    StatsScopeModeUpdate,
+    PeerReviewConfigResponse,
+    PeerReviewConfigUpdate,
+    ScoringPolicyModelInfo,
+    ScoringPolicyResponse,
+    ScoringPolicyUpdate,
+    DeletedEngagementLogGroupResponse,
+    DeletedEngagementLogEntryResponse,
+)
 
 
 @router.get("/config", response_model=AdminConfig)
@@ -486,7 +464,6 @@ async def delete_registration_code(code_id: str, db: AsyncSession = Depends(get_
     return None
 
 
-
 # ── stats scope-mode toggle ─────────────────────────────────────────
 #
 # Platform-wide knob controlling whether non-admin callers of the
@@ -496,23 +473,7 @@ async def delete_registration_code(code_id: str, db: AsyncSession = Depends(get_
 # so platform-wide counts don't leak engagement / client / user names.
 
 from models.auth_settings import set_auth_setting
-from auth.rbac import _STATS_SCOPE_MODE_KEY, _STATS_SCOPE_MODE_VALID, get_stats_scope_mode
-
-
-class StatsScopeModeResponse(BaseModel):
-    mode: str
-
-
-class StatsScopeModeUpdate(BaseModel):
-    mode: str = Field(..., max_length=16)
-
-    @field_validator("mode")
-    @classmethod
-    def _validate_mode(cls, v: str) -> str:
-        v = (v or "").strip().lower()
-        if v not in _STATS_SCOPE_MODE_VALID:
-            raise ValueError(f"mode must be one of {sorted(_STATS_SCOPE_MODE_VALID)}")
-        return v
+from auth.rbac import _STATS_SCOPE_MODE_KEY, get_stats_scope_mode
 
 
 @router.get(
@@ -554,16 +515,6 @@ async def update_stats_scope_mode(
     return StatsScopeModeResponse(mode=payload.mode)
 
 
-class PeerReviewConfigResponse(BaseModel):
-    required: bool
-    min_approvals: int
-
-
-class PeerReviewConfigUpdate(BaseModel):
-    required: bool
-    min_approvals: int = Field(2, ge=1, le=20)
-
-
 @router.get(
     "/settings/peer-review",
     response_model=PeerReviewConfigResponse,
@@ -598,24 +549,6 @@ async def update_peer_review_config(
 
 
 # ─── Scoring policy (site-wide) ──────────────────────────────────────────────
-
-class ScoringPolicyModelInfo(BaseModel):
-    id: str
-    label: str
-
-
-class ScoringPolicyResponse(BaseModel):
-    enabled_models: Optional[List[str]] = None   # null ⇒ all available enabled
-    default_model: Optional[str] = None
-    locked_model: Optional[str] = None            # forces this one model everywhere
-    available_models: List[ScoringPolicyModelInfo]
-
-
-class ScoringPolicyUpdate(BaseModel):
-    # Model ids match findings.score_model (String(64)).
-    enabled_models: Optional[List[Annotated[str, Field(max_length=64)]]] = Field(None, max_length=100)
-    default_model: Optional[str] = Field(None, max_length=64)
-    locked_model: Optional[str] = Field(None, max_length=64)
 
 
 def _scoring_policy_response(site: dict) -> "ScoringPolicyResponse":
@@ -659,37 +592,14 @@ async def update_scoring_policy(
     return _scoring_policy_response(await get_site_policy(db))
 
 
-
 # ── Deleted-engagement audit logs ──────────────────────────────────────────
 # GHSA-9h56 keeps activity_logs rows when their engagement is deleted (with
 # engagement_id SET NULL), but every normal view filters by engagement_id, so
 # those rows were only reachable from psql. These two read-only endpoints list
 # deleted engagements (grouped by origin_engagement_id) and their rows.
 from datetime import datetime as _dt
-from typing import Optional as _Opt
 from sqlalchemy import func as _func
 from models.discussion import ActivityLog
-
-
-class DeletedEngagementLogGroupResponse(BaseModel):
-    engagement_id: str
-    engagement_name: _Opt[str] = None
-    deleted_at: _Opt[_dt] = None
-    deleted_by: _Opt[str] = None
-    log_count: int
-    first_at: _Opt[_dt] = None
-    last_at: _Opt[_dt] = None
-
-
-class DeletedEngagementLogEntryResponse(BaseModel):
-    id: str
-    created_at: _dt
-    username: _Opt[str] = None
-    action: str
-    resource_type: str
-    resource_id: str
-    resource_name: _Opt[str] = None
-    details: _Opt[str] = None
 
 
 _ORPHAN = (ActivityLog.engagement_id.is_(None), ActivityLog.origin_engagement_id.isnot(None))

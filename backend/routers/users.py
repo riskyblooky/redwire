@@ -7,7 +7,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
-from pydantic import BaseModel, Field
 from database import get_db
 from models.user import User, UserRole
 from schemas.user import UserResponse, UserSummary, UserUpdate, UserPasswordUpdate, ALLOWED_THEMES, ALLOWED_PALETTES
@@ -86,11 +85,9 @@ _ping_cache: dict[str, float] = {}
 _PING_RESOURCE_TYPES = {"finding", "testcase", "asset", "note"}
 
 
-class HeartbeatBody(BaseModel):
-    """Optional resource context — set by the frontend to the record currently
-    open (finding/testcase/asset/note). Enables per-resource time-on-task."""
-    resource_type: Optional[str] = Field(None, max_length=32)
-    resource_id: Optional[str] = Field(None, max_length=64)
+from schemas.user import (
+    HeartbeatBody,
+)
 
 
 async def _resolve_ping_engagement_id(db: AsyncSession, resource_type: str, resource_id: str) -> Optional[str]:

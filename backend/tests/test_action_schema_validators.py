@@ -17,7 +17,7 @@ import uuid
 import pytest
 from pydantic import ValidationError
 
-from routers.automations import ActionSchema
+from schemas.automation import ActionSchema
 
 
 def _u() -> str:

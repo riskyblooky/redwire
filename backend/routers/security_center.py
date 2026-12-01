@@ -20,7 +20,6 @@ from typing import Literal, Optional
 from urllib.parse import urlparse
 
 from fastapi import status, APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, Field
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -767,10 +766,9 @@ async def overview(_: User = Depends(_viewer), db: AsyncSession = Depends(get_db
 
 # ── Settings ────────────────────────────────────────────────────────────────
 
-class RetentionUpdate(BaseModel):
-    http_days: Optional[int] = Field(None, ge=1, le=90)
-    events_days: Optional[int] = Field(None, ge=30, le=3650)
-    rollup_days: Optional[int] = Field(None, ge=30, le=3650)
+from schemas.security_center import (
+    RetentionUpdate,
+)
 
 
 @router.get("/settings", response_model=sc.SecuritySettings)

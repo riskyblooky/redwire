@@ -23,10 +23,8 @@ from models.permission import (
     GLOBAL_PERMISSIONS,
     ENGAGEMENT_PERMISSIONS
 )
-from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/admin/permissions", tags=["admin", "permissions"])
-
 
 
 def _assert_within_ceiling(changed: set, held: set, action: str) -> None:
@@ -39,53 +37,18 @@ def _assert_within_ceiling(changed: set, held: set, action: str) -> None:
 
 # ============ Schemas ============
 
-class PermissionInfo(BaseModel):
-    """Information about a permission."""
-    name: str
-    value: str
-    is_global: bool
-    is_engagement: bool
-
-
-class PermissionCategoryResponse(BaseModel):
-    """Permission category with list of permissions."""
-    category: str
-    permissions: List[PermissionInfo]
-
-
-class GroupBase(BaseModel):
-    """Base group schema."""
-    name: str = Field(..., max_length=255)
-    description: str | None = Field(None, max_length=2000)
-
-
-class GroupCreate(GroupBase):
-    """Schema for creating a group."""
-    pass
-
-
-class GroupUpdate(GroupBase):
-    """Schema for updating a group."""
-    pass
-
-
-class GroupPermissionsUpdate(BaseModel):
-    """Schema for updating group permissions."""
-    permissions: List[str]
-
-
-class GroupDetailResponse(BaseModel):
-    """Group response with permission details."""
-    id: str
-    name: str
-    description: str | None
-    permissions: List[str]
-    member_count: int | None = None
-    is_system: bool = False
-    is_default: bool = False
-
-    class Config:
-        from_attributes = True
+from schemas.rbac import (
+    PermissionInfo,
+    PermissionCategoryResponse,
+    GroupCreate,
+    GroupUpdate,
+    GroupPermissionsUpdate,
+    GroupDetailResponse,
+    EngagementRoleCreate,
+    EngagementRoleUpdate,
+    EngagementRolePermissionsUpdate,
+    EngagementRoleDetailResponse,
+)
 
 
 async def _group_response(db: AsyncSession, group, permissions=None) -> "GroupDetailResponse":
@@ -105,38 +68,6 @@ async def _group_response(db: AsyncSession, group, permissions=None) -> "GroupDe
         id=group.id, name=group.name, description=group.description, permissions=permissions,
         member_count=count, is_system=bool(group.is_system), is_default=bool(group.is_default),
     )
-
-
-class EngagementRoleBase(BaseModel):
-    """Base engagement role schema."""
-    name: str = Field(..., max_length=255)
-    description: str | None = Field(None, max_length=2000)
-
-
-class EngagementRoleCreate(EngagementRoleBase):
-    """Schema for creating an engagement role."""
-    pass
-
-
-class EngagementRoleUpdate(EngagementRoleBase):
-    """Schema for updating an engagement role."""
-    pass
-
-
-class EngagementRolePermissionsUpdate(BaseModel):
-    """Schema for updating role permissions."""
-    permissions: List[str]
-
-
-class EngagementRoleDetailResponse(BaseModel):
-    """Role response with permission details."""
-    id: str
-    name: str
-    description: str | None
-    permissions: List[str]
-
-    class Config:
-        from_attributes = True
 
 
 # ============ Permission Listing ============

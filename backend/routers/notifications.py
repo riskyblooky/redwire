@@ -4,54 +4,26 @@ from schemas.page import Page
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, update, delete, or_
 from typing import List, Optional
-from pydantic import BaseModel, Field
-from datetime import datetime
 
 from database import get_db
 from models.user import User
 from models.notification import Notification, NotificationPreference, EVENT_TYPES
 from auth.dependencies import get_current_user
 
-from schemas.user_ref import UserRef, user_ref
+from schemas.user_ref import user_ref
 
-from schemas.base import ResponseModel
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
 
 # ── Schemas ──────────────────────────────────────────────────────────────────
 
-class NotificationResponse(UserRef("actor")):
-    """``user_id`` is the recipient; ``actor`` is who caused it."""
-    id: str
-    user_id: str
-    event_type: str
-    title: str
-    message: Optional[str] = None
-    link: Optional[str] = None
-    is_read: bool
-    engagement_id: Optional[str] = None
-    created_at: datetime
-
-    class Config:
-        from_attributes = True
-
-
-class UnreadCount(ResponseModel):
-    count: int
-
-
-class NotificationPreferenceResponse(BaseModel):
-    event_type: str
-    label: str
-    site_muted: bool
-    email_muted: bool
-
-
-class NotificationPreferenceUpdate(BaseModel):
-    event_type: str = Field(..., max_length=64)
-    site_muted: bool
-    email_muted: bool
+from schemas.notification import (
+    NotificationResponse,
+    UnreadCount,
+    NotificationPreferenceResponse,
+    NotificationPreferenceUpdate,
+)
 
 
 # ── Endpoints ────────────────────────────────────────────────────────────────

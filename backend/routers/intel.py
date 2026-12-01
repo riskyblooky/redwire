@@ -40,18 +40,13 @@ from utils import storage_tx
 from utils.timeutil import to_naive_utc
 logger = logging.getLogger(__name__)
 
-from schemas.base import ResponseModel
 from schemas.page import Page
 
 
-class AttachmentUrl(ResponseModel):
-    url: str  # presigned, short-lived
-    filename: str
-
-
-class FeedRefresh(ResponseModel):
-    new_items: int
-    feeds_processed: int
+from schemas.intel import (
+    AttachmentUrl,
+    FeedRefresh,
+)
 
 
 router = APIRouter(prefix="/intel", tags=["intelligence"])
@@ -410,7 +405,6 @@ async def get_intel_by_entity(
     result = await db.execute(query.order_by(IntelItem.created_at.desc()))
     items = result.scalars().all()
     return [IntelItemResponse.model_validate(item) for item in items]
-
 
 
 # ── Attachments ──────────────────────────────────────────────────

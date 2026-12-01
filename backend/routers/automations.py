@@ -1,40 +1,29 @@
-import os
-import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from utils import listing
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
-from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
 from datetime import datetime
 
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from models.automation import AutomationRule, TRIGGER_TYPES
 from models.permission import Permission
 from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission
 from auth.rbac import check_engagement_permission, writes_every_engagement
 from rate_limit import limiter
-from utils.ssrf import validate_outbound_url_sync, OutboundURLError
 
 # UUID-shape used by every PK in this codebase (`str(uuid.uuid4())`).
-_UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+from schemas.automation import (
+    ActionSchema,
+    AutomationCreate,
+    AutomationUpdate,
+)
 # Pragmatic email-shape — strict enough to catch "I forgot the @" and
 # "I pasted a username", loose enough not to litigate RFC 5322.
-_EMAIL_RE = re.compile(r"^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$")
-_VALID_ROLES = {r.value for r in UserRole}
 
-
-def _email_domain_allowlist() -> Optional[set[str]]:
-    """Read AUTOMATION_EMAIL_DOMAIN_ALLOWLIST. Empty/unset = no restriction
-    (preserves current behaviour). When set, only addresses whose
-    lower-cased domain matches an entry are allowed."""
-    raw = os.environ.get("AUTOMATION_EMAIL_DOMAIN_ALLOWLIST", "").strip()
-    if not raw:
-        return None
-    return {d.strip().lower() for d in raw.split(",") if d.strip()}
 
 from schemas.automation import AutomationRuleResponse, TriggerTypes
 from schemas.page import Page
@@ -43,136 +32,6 @@ router = APIRouter(prefix="/automations", tags=["automations"])
 
 
 # ── schemas ───────────────────────────────────────────────────────────
-
-class ConditionSchema(BaseModel):
-    field: str = Field(..., max_length=64)
-    operator: str = Field(..., max_length=32)  # equals, not_equals, contains, in
-    value: str = Field(..., max_length=2048)
-
-    @field_validator("field")
-    @classmethod
-    def _validate_field_name(cls, v: str) -> str:
-        """GHSA-cjgm-6cr5-j3x2: ``field`` flows into a regex compiled and
-        executed against every matching activity event's ``details``
-        change-summary. Constrain it to a dotted-identifier charset so a
-        rule author can't smuggle regex metacharacters (ReDoS) or anchors
-        (match-bypass) into that pattern. Sink-side ``re.escape`` is the
-        runtime defense for any pre-existing rule that landed before this
-        validator went live.
-        """
-        import re as _re
-        if not _re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]{0,63}", v):
-            raise ValueError(
-                "condition.field must be a dotted identifier "
-                "(letters/digits/underscore/dot, 1-64 chars, no regex metacharacters)"
-            )
-        return v
-
-
-class ActionSchema(BaseModel):
-    type: str = Field(..., max_length=32)  # notify_users, notify_role, webhook, email, add_tags
-    user_ids: Optional[List[str]] = None
-    message: Optional[str] = Field(None, max_length=8192)
-    role: Optional[str] = Field(None, max_length=32)
-    url: Optional[str] = Field(None, max_length=2048)
-    method: Optional[str] = Field("POST", max_length=8)
-    headers: Optional[dict] = None
-    body_template: Optional[str] = Field(None, max_length=65536)
-    recipients: Optional[List[str]] = None
-    subject: Optional[str] = Field(None, max_length=500)
-    # (No `body`: it was accepted and stored but never read — the email
-    # action renders body_template. A client still sending it is ignored.)
-    tag_ids: Optional[List[str]] = None
-
-    @field_validator("url")
-    @classmethod
-    def _validate_url(cls, v: Optional[str]) -> Optional[str]:
-        # SSRF guard (GHSA-7f74-569m-w73h): refuse to store a webhook URL that
-        # points at a non-public address. Re-checked at fire time too.
-        if v:
-            try:
-                validate_outbound_url_sync(v)
-            except OutboundURLError as e:
-                raise ValueError(str(e))
-        return v
-
-    @field_validator("user_ids", "tag_ids")
-    @classmethod
-    def _validate_id_shape(cls, v: Optional[List[str]]) -> Optional[List[str]]:
-        """Typo guard (GHSA-3ccf-qpj4-vpx8 follow-up): reject anything that
-        isn't a UUID-shaped string. Existence-in-DB is checked separately at
-        the route handler (Pydantic validators are sync, so a DB lookup
-        belongs upstream of this). Recipient lists are intentionally not
-        engagement-scoped — that's the documented feature, not a security
-        boundary."""
-        if v is None:
-            return v
-        for entry in v:
-            if not isinstance(entry, str) or not _UUID_RE.match(entry):
-                raise ValueError(f"not a UUID: {entry!r}")
-        return v
-
-    @field_validator("role")
-    @classmethod
-    def _validate_role(cls, v: Optional[str]) -> Optional[str]:
-        """Reject role names that don't exist (catches `team-lead` /
-        `TeamLead` / `lead` typos). GHSA-3ccf-qpj4-vpx8 follow-up."""
-        if v is None:
-            return v
-        if v not in _VALID_ROLES:
-            raise ValueError(
-                f"unknown role {v!r}; must be one of {sorted(_VALID_ROLES)}"
-            )
-        return v
-
-    @field_validator("recipients")
-    @classmethod
-    def _validate_recipients(cls, v: Optional[List[str]]) -> Optional[List[str]]:
-        """Reject malformed email addresses up front, and reject any address
-        whose domain isn't on AUTOMATION_EMAIL_DOMAIN_ALLOWLIST when that
-        env var is set. The fire-time check in `_execute_email` still applies
-        because the allowlist can tighten after a rule is saved."""
-        if v is None:
-            return v
-        allowlist = _email_domain_allowlist()
-        for addr in v:
-            if not isinstance(addr, str) or not _EMAIL_RE.match(addr):
-                raise ValueError(f"not a valid email address: {addr!r}")
-            if allowlist is not None:
-                domain = addr.rsplit("@", 1)[1].lower()
-                if domain not in allowlist:
-                    raise ValueError(
-                        f"email domain {domain!r} not on "
-                        f"AUTOMATION_EMAIL_DOMAIN_ALLOWLIST"
-                    )
-        return v
-
-
-class AutomationCreate(BaseModel):
-    name: str = Field(..., max_length=255)
-    description: Optional[str] = Field(None, max_length=32768)
-    trigger_type: str = Field(..., max_length=64)
-    conditions: List[ConditionSchema] = []
-    actions: List[ActionSchema] = []
-    is_enabled: bool = True
-    # GHSA-jvcx-44v2-gc9m: None = global rule (requires VIEW_ALL_ENGAGEMENTS);
-    # a UUID scopes the rule to a single engagement (requires engagement_view
-    # on that engagement). Enforced in the create handler.
-    engagement_id: Optional[str] = Field(None, max_length=64)
-    # Personal rule flag. When True, the rule is scoped to the requesting
-    # user: owner_user_id is set to their id, actions are forced to
-    # notify-self, and the engine only dispatches when the triggering event
-    # was caused by the owner. AUTOMATION_CREATE is not required.
-    is_personal: bool = False
-
-
-class AutomationUpdate(BaseModel):
-    name: Optional[str] = Field(None, max_length=255)
-    description: Optional[str] = Field(None, max_length=32768)
-    trigger_type: Optional[str] = Field(None, max_length=64)
-    conditions: Optional[List[ConditionSchema]] = None
-    actions: Optional[List[ActionSchema]] = None
-    is_enabled: Optional[bool] = None
 
 
 async def _assert_user_ids_exist(actions: List[ActionSchema], db: AsyncSession) -> None:

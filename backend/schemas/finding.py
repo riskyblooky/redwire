@@ -271,3 +271,34 @@ class RemediationSummary(ResponseModel):
 
 class PresignedUrl(ResponseModel):
     url: str
+
+
+
+class FindingReviewCreate(BaseModel):
+    status: str = Field(..., max_length=ENUM_STR, description="APPROVED | CHANGES_REQUESTED")
+
+
+class FindingReviewResponse(UserRef("reviewer")):
+    """``reviewer`` is None once the reviewer's account is deleted."""
+    id: str
+    finding_id: str
+    status: str
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class FindingReviews(ResponseModel):
+    """A finding's reviews plus the peer-review policy status. The author's
+    own review (shouldn't exist) never counts toward ``approvals``."""
+    reviews: list[FindingReviewResponse]
+    my_review: Optional[FindingReviewResponse] = None
+    approvals: int
+    changes_requested: int
+    required: bool
+    min_approvals: int
+    satisfied: bool
+    author_id: Optional[str] = None
+    is_author: bool

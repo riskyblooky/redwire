@@ -31,6 +31,6 @@ async def test_trigger_count_increments_in_sql(client, db_session, make_user, au
 
 
 def test_action_schema_has_no_body():
-    from routers.automations import ActionSchema
+    from schemas.automation import ActionSchema
     assert "body" not in ActionSchema.model_fields
     assert ActionSchema(type="email", body="x", body_template="t").body_template == "t"

@@ -9,7 +9,6 @@ from utils import listing
 from schemas.page import Page
 from typing import List, Optional
 from datetime import date, datetime, timezone
-from pydantic import BaseModel, Field
 import json
 import logging
 from database import get_db
@@ -37,8 +36,7 @@ logger = logging.getLogger(__name__)
 
 from utils.audit_links import log_link_change
 
-from schemas.user_ref import UserRef, user_ref
-from schemas.base import ResponseModel
+from schemas.user_ref import user_ref
 from schemas.facets import CategoryFacets
 from schemas.finding import AssetRemediation, RemediationSummary
 from schemas.version import VersionDetail, VersionRestored, VersionSummary
@@ -939,7 +937,6 @@ async def _set_asset_remediation(finding_id: str, asset_id: str, remediated: boo
     return response
 
 
-
 # ── Version History ────────────────────────────────────────────────────
 
 @router.get("/{finding_id}/versions", response_model=list[VersionSummary])
@@ -1264,37 +1261,13 @@ async def unlink_finding_from_cleanup_artifact(finding_id: str, cleanup_artifact
     await log_link_change(db, current_user, finding, "finding", linked=False, other_type="cleanup_artifact", other_id=cleanup_artifact_id)
 
 
-
 # ── Peer review ──────────────────────────────────────────────────────
 
-class FindingReviewCreate(BaseModel):
-    status: str = Field(..., description="APPROVED | CHANGES_REQUESTED")
-
-
-class FindingReviewResponse(UserRef("reviewer")):
-    """``reviewer`` is None once the reviewer's account is deleted."""
-    id: str
-    finding_id: str
-    status: str
-    created_at: datetime
-    updated_at: datetime
-
-    class Config:
-        from_attributes = True
-
-
-class FindingReviews(ResponseModel):
-    """A finding's reviews plus the peer-review policy status. The author's
-    own review (shouldn't exist) never counts toward ``approvals``."""
-    reviews: list[FindingReviewResponse]
-    my_review: Optional[FindingReviewResponse] = None
-    approvals: int
-    changes_requested: int
-    required: bool
-    min_approvals: int
-    satisfied: bool
-    author_id: Optional[str] = None
-    is_author: bool
+from schemas.finding import (
+    FindingReviewCreate,
+    FindingReviewResponse,
+    FindingReviews,
+)
 
 
 async def _load_finding_for_review(finding_id: str, db: AsyncSession, current_user: User, *, write: bool):

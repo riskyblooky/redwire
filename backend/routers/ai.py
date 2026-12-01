@@ -7,8 +7,7 @@ import os
 import logging
 import json
 from utils.listing import contains_pattern
-from typing import Optional, List, Any, Literal
-from pydantic import BaseModel, Field
+from typing import List, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
@@ -181,86 +180,12 @@ async def _get_ai_settings(db: AsyncSession) -> dict:
 
 # ── schemas ───────────────────────────────────────────────────────────
 
-class ChatMessage(BaseModel):
-    # GHSA-q4x9-5gmc-fxh5: constrain to user/assistant so a client can't
-    # inject role="system" or role="tool" via the request body.
-    role: Literal["user", "assistant"]
-    content: str = Field(..., max_length=65536)
-
-class ChatRequest(BaseModel):
-    messages: list[ChatMessage]
-    # "generate" (default) writes/edits field content; "review" runs the
-    # bundled readability/AI-slop skill over editor_content and returns a
-    # critique (never a rewrite). Editor path only; ignored for the chatbot.
-    mode: str = Field("generate", max_length=32)
-    editor_content: str = Field("", max_length=65536)
-    # Optional excerpt the user highlighted in the editor. When present the
-    # editor prompt tells the model to act on this text only and return just
-    # its replacement (see the /chat handler). Same 64KB transport cap as
-    # editor_content; truncated to 8000 chars before it reaches the prompt.
-    editor_selection: str = Field("", max_length=65536)
-    field_context: Optional[dict] = None  # { resourceType, fieldName }
-    # Optional structured, read-only facts about the record being edited
-    # (title / severity / CVSS / status / …), rendered into a context block in
-    # the editor system prompt. Client-supplied; the editor path has no tools
-    # so it can only shape the user's own output. Key count and value length
-    # are bounded in _render_editor_entity_context.
-    entity_context: Optional[dict] = None
-
-class AiSettingsUpdate(BaseModel):
-    ai_enabled: Optional[str] = Field(None, max_length=8)
-    # Widened from 512 to 8192: some corporate deployments authenticate
-    # against internal AI proxies with signed JWTs (~700-1500 chars) or
-    # long-lived opaque bearers. 8192 is arbitrary but well above what
-    # any reasonable auth token needs, and the underlying DB column is
-    # already TEXT so there's no schema constraint to relax.
-    ai_api_key: Optional[str] = Field(None, max_length=8192)
-    ai_api_url: Optional[str] = Field(None, max_length=2048)
-    ai_default_model: Optional[str] = Field(None, max_length=255)
-    # Per-provider toggle to skip TLS certificate verification on the
-    # AI-API HTTP client. Same shape and use case as ldap_tls_verify:
-    # some operators point RedWire at an internal AI gateway with a
-    # self-signed / private-CA cert and can't easily install the CA
-    # into the backend image. "false" disables verification. Default
-    # "true" (verify).
-    ai_tls_verify: Optional[str] = Field(None, max_length=8)
-    # JSON object string mapping header name → value. Merged into every
-    # outbound httpx request against ai_api_url (fetch-models, chat,
-    # summarizer). Custom names override the built-in Authorization
-    # header case-insensitively so admins can plug in providers whose
-    # auth uses X-API-Key / api-key / x-goog-api-key etc. Bounded to
-    # keep an over-generous KV row from producing an oversized request
-    # or a huge parsed dict. See _ai_custom_headers for the guard set.
-    ai_custom_headers: Optional[str] = Field(None, max_length=16384)
-    # Request timeout (seconds) for the chat / tool-use / summarizer
-    # calls. Local Ollama on CPU can legitimately take 3-5 minutes;
-    # the built-in 120s default kills those mid-flight. Bounded [5,
-    # 600] to prevent both a stray "0" from tightening it to unusable
-    # and a runaway value from wedging the worker on a hung upstream.
-    ai_request_timeout_seconds: Optional[str] = Field(None, max_length=8)
-    # JSON object of extra query parameters merged onto every AI-API
-    # request URL. Common use: Azure OpenAI needs ?api-version=... on
-    # every path. Users can put params on the base URL for endpoints
-    # where our code appends nothing, but that breaks for /models,
-    # /chat/completions, etc. — this KV formalises it. Same guard
-    # shape as ai_custom_headers.
-    ai_extra_query: Optional[str] = Field(None, max_length=4096)
-    # Streaming toggle. Some corporate proxies strip SSE. When "false"
-    # the chat handler falls back to a non-streaming POST and returns
-    # the full response as a single SSE ``chunk`` event, so the
-    # frontend contract is unchanged. Default "true".
-    ai_streaming_enabled: Optional[str] = Field(None, max_length=8)
-    chatbot_enabled: Optional[str] = Field(None, max_length=8)
-    mcp_enabled: Optional[str] = Field(None, max_length=8)
-    # GHSA-q4x9-5gmc-fxh5 (a2): admin toggle for write-capable MCP tools.
-    # Default false — keep off unless per-call user confirmation lands.
-    ai_write_tools_enabled: Optional[str] = Field(None, max_length=8)
-    # GHSA-f4j9-gvm9-frjw follow-up: token-budget compaction settings.
-    # Numeric strings so they share the existing AiSetting (key, value)
-    # KV shape; coerced in the chat handler.
-    ai_max_context_tokens: Optional[str] = Field(None, max_length=8)
-    ai_compact_keep_recent_turns: Optional[str] = Field(None, max_length=4)
-    ai_compact_threshold_pct: Optional[str] = Field(None, max_length=4)
+from schemas.ai import (
+    ChatRequest,
+    AiSettingsUpdate,
+    ToolApprovalDecisionBody,
+    McpCallToolRequest,
+)
 
 
 async def _write_tools_enabled_setting(db: AsyncSession) -> bool:
@@ -1157,10 +1082,6 @@ async def ai_chat(
 # ── Per-call tool approval endpoint ──────────────────────────────────
 
 
-class ToolApprovalDecisionBody(BaseModel):
-    decision: Literal["approve", "deny"]
-
-
 @router.post("/chat/tool-approval/{call_id}", response_model=ai_schemas.ToolApproval)
 async def tool_approval(
     call_id: str,
@@ -1205,10 +1126,6 @@ async def tool_approval(
 
 # ── MCP proxy endpoints ──────────────────────────────────────────────
 
-class McpCallToolRequest(BaseModel):
-    tool_name: str = Field(..., max_length=128)
-    arguments: dict = {}
-
 
 def _get_mcp_url() -> str:
     """Get MCP server URL from env var."""
@@ -1232,7 +1149,6 @@ async def mcp_health(
             return resp.json()
     except Exception:
         return {"status": "offline"}
-
 
 
 @router.get("/mcp/tools", response_model=ai_schemas.McpToolList)

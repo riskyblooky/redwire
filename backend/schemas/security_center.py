@@ -7,6 +7,8 @@ from typing import Any, Literal, Optional
 from schemas.base import ResponseModel, Timestamp
 from schemas.page import Page
 from schemas.user_ref import UserRef
+from pydantic import BaseModel
+from pydantic import Field
 
 CheckStatus = Literal["pass", "warn", "fail", "info"]
 
@@ -240,3 +242,10 @@ class Retention(ResponseModel):
 
 class SecuritySettings(ResponseModel):
     retention: Retention
+
+
+
+class RetentionUpdate(BaseModel):
+    http_days: Optional[int] = Field(None, ge=1, le=90)
+    events_days: Optional[int] = Field(None, ge=30, le=3650)
+    rollup_days: Optional[int] = Field(None, ge=30, le=3650)
