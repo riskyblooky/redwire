@@ -25,6 +25,8 @@ from auth.permissions import has_global_permission
 from utils.custom_fields import validate_custom_fields
 from models.permission import Permission
 
+from schemas.client import ClientAccessEntry
+
 router = APIRouter(prefix="/clients", tags=["clients"])
 
 
@@ -536,7 +538,7 @@ async def _assert_no_reorder_cycle(
             )
 
 
-@router.post("/reorder", status_code=status.HTTP_200_OK)
+@router.post("/reorder", status_code=status.HTTP_204_NO_CONTENT)
 async def reorder_clients(
     data: ClientReorderRequest,
     db: AsyncSession = Depends(get_db),
@@ -557,7 +559,7 @@ async def reorder_clients(
         )
 
     await db.commit()
-    return {"status": "ok"}
+    return None
 
 
 # ============ Client User Access Endpoints ============
@@ -608,7 +610,7 @@ async def get_accessible_client_ids(user_id: str, db: AsyncSession) -> set[str]:
     return await get_descendant_client_ids(db, direct_ids)
 
 
-@router.get("/{client_id}/access")
+@router.get("/{client_id}/access", response_model=list[ClientAccessEntry])
 async def get_client_access(
     client_id: str,
     db: AsyncSession = Depends(get_db),

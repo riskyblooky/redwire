@@ -28,6 +28,8 @@ from utils.collaboration import create_activity_log
 
 logger = logging.getLogger(__name__)
 
+import schemas.dashboard as dash
+
 router = APIRouter(prefix="/stats-pages", tags=["stats-pages"])
 
 
@@ -99,7 +101,7 @@ async def _get_page_or_404(page_id: str, db: AsyncSession) -> StatsPage:
 
 # ── Endpoints ────────────────────────────────────────────────────────
 
-@router.get("")
+@router.get("", response_model=list[dash.StatsPage])
 async def list_stats_pages(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -116,7 +118,7 @@ async def list_stats_pages(
     return [_page_to_dict(p) for p in result.scalars().all()]
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=dash.StatsPage)
 async def create_stats_page(
     data: StatsPageCreate,
     current_user: User = Depends(get_current_user),
@@ -158,7 +160,7 @@ async def create_stats_page(
     return _page_to_dict(page)
 
 
-@router.put("/{page_id}")
+@router.put("/{page_id}", response_model=dash.StatsPage)
 async def update_stats_page(
     page_id: str,
     data: StatsPageUpdate,
@@ -189,7 +191,7 @@ async def update_stats_page(
     return _page_to_dict(page)
 
 
-@router.put("/{page_id}/layout")
+@router.put("/{page_id}/layout", response_model=dash.StatsPage)
 async def save_stats_page_layout(
     page_id: str,
     data: StatsPageLayoutUpdate,
@@ -208,7 +210,7 @@ async def save_stats_page_layout(
     return _page_to_dict(page)
 
 
-@router.post("/reorder")
+@router.post("/reorder", response_model=list[dash.StatsPage])
 async def reorder_stats_pages(
     data: ReorderRequest,
     current_user: User = Depends(get_current_user),

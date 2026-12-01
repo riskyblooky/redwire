@@ -35,6 +35,8 @@ from schemas.attack_graph import (
 
 from schemas.user_ref import UserRef, user_ref
 
+import schemas.attack_graph as ag
+
 router = APIRouter(prefix="/engagements", tags=["attack-graph"])
 
 
@@ -63,7 +65,7 @@ def _merge_hidden_positions(stored: str | None, positions: dict, seen: set) -> d
     return {**positions, **kept}
 
 
-@router.get("/{engagement_id}/attack-graph")
+@router.get("/{engagement_id}/attack-graph", response_model=ag.AttackGraph)
 async def get_attack_graph(
     engagement_id: str,
     db: AsyncSession = Depends(get_db),
@@ -474,7 +476,23 @@ async def get_attack_graph(
 # Named Layouts CRUD
 # ═══════════════════════════════════════════════════════════
 
-@router.get("/{engagement_id}/attack-graph/layouts")
+def _layout_summary(layout: AttackGraphLayout, pinner) -> dict:
+    """A named layout without its positions (``pinner``: the User or None)."""
+    return {
+        "id": layout.id,
+        "name": layout.name,
+        "is_active": layout.is_active,
+        **user_ref("pinned_by", pinner, layout.pinned_by),
+        "pinned_at": layout.pinned_at.isoformat() if layout.pinned_at else None,
+    }
+
+
+async def _layout_out(db: AsyncSession, layout: AttackGraphLayout) -> dict:
+    pinner = await db.get(User, layout.pinned_by) if layout.pinned_by else None
+    return _layout_summary(layout, pinner)
+
+
+@router.get("/{engagement_id}/attack-graph/layouts", response_model=list[ag.LayoutSummary])
 async def list_attack_graph_layouts(
     engagement_id: str,
     db: AsyncSession = Depends(get_db),
@@ -491,20 +509,10 @@ async def list_attack_graph_layouts(
         .where(AttackGraphLayout.engagement_id == engagement_id)
         .order_by(AttackGraphLayout.pinned_at.desc(), AttackGraphLayout.id)
     )
-    rows = result.all()
-    return [
-        {
-            "id": row.AttackGraphLayout.id,
-            "name": row.AttackGraphLayout.name,
-            "is_active": row.AttackGraphLayout.is_active,
-            **user_ref("pinned_by", row.User, row.AttackGraphLayout.pinned_by),
-            "pinned_at": row.AttackGraphLayout.pinned_at.isoformat() if row.AttackGraphLayout.pinned_at else None,
-        }
-        for row in rows
-    ]
+    return [_layout_summary(row.AttackGraphLayout, row.User) for row in result.all()]
 
 
-@router.post("/{engagement_id}/attack-graph/layouts", status_code=status.HTTP_201_CREATED)
+@router.post("/{engagement_id}/attack-graph/layouts", status_code=status.HTTP_201_CREATED, response_model=ag.LayoutSummary)
 async def create_attack_graph_layout(
     engagement_id: str,
     body: LayoutCreate,
@@ -551,15 +559,10 @@ async def create_attack_graph_layout(
     except Exception:
         logger.debug("Live-update broadcast failed", exc_info=True)
 
-    return {
-        "id": layout.id,
-        "name": layout.name,
-        "is_active": layout.is_active,
-        "pinned_at": layout.pinned_at.isoformat() if layout.pinned_at else None,
-    }
+    return await _layout_out(db, layout)
 
 
-@router.put("/{engagement_id}/attack-graph/layouts/{layout_id}")
+@router.put("/{engagement_id}/attack-graph/layouts/{layout_id}", response_model=ag.LayoutSummary)
 async def update_attack_graph_layout(
     engagement_id: str,
     layout_id: str,
@@ -603,10 +606,10 @@ async def update_attack_graph_layout(
     except Exception:
         logger.debug("Live-update broadcast failed", exc_info=True)
 
-    return {"status": "ok"}
+    return await _layout_out(db, layout)
 
 
-@router.post("/{engagement_id}/attack-graph/layouts/{layout_id}/activate")
+@router.post("/{engagement_id}/attack-graph/layouts/{layout_id}/activate", response_model=ag.LayoutSummary)
 async def activate_attack_graph_layout(
     engagement_id: str,
     layout_id: str,
@@ -648,7 +651,7 @@ async def activate_attack_graph_layout(
     except Exception:
         logger.debug("Live-update broadcast failed", exc_info=True)
 
-    return {"status": "ok", "layout_name": layout.name}
+    return await _layout_out(db, layout)
 
 
 @router.delete("/{engagement_id}/attack-graph/layouts/{layout_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -697,7 +700,7 @@ async def delete_attack_graph_layout_named(
 # Legacy / backward-compat layout endpoints
 # ═══════════════════════════════════════════════════════════
 
-@router.put("/{engagement_id}/attack-graph/layout")
+@router.put("/{engagement_id}/attack-graph/layout", response_model=ag.LayoutSummary)
 async def save_attack_graph_layout(
     engagement_id: str,
     body: LayoutPin,
@@ -731,6 +734,7 @@ async def save_attack_graph_layout(
         existing.pinned_by = current_user.id
         existing.pinned_at = datetime.utcnow()
         existing.is_active = True
+        layout = existing
     else:
         layout = AttackGraphLayout(
             engagement_id=engagement_id,
@@ -752,7 +756,8 @@ async def save_attack_graph_layout(
     except Exception:
         logger.debug("Live-update broadcast failed", exc_info=True)
 
-    return {"status": "ok"}
+    await db.refresh(layout)
+    return await _layout_out(db, layout)
 
 
 @router.delete("/{engagement_id}/attack-graph/layout", status_code=status.HTTP_204_NO_CONTENT)
@@ -789,7 +794,7 @@ async def delete_attack_graph_layout(
 # Attacker Node CRUD
 # ═══════════════════════════════════════════════════════════
 
-@router.post("/{engagement_id}/attack-graph/attacker", status_code=status.HTTP_201_CREATED)
+@router.post("/{engagement_id}/attack-graph/attacker", status_code=status.HTTP_201_CREATED, response_model=ag.AttackerNodeOut)
 async def create_attacker_node(
     engagement_id: str,
     body: AttackerCreate,
@@ -820,7 +825,7 @@ async def create_attacker_node(
     return {"id": node.id, "name": node.name, "point_of_presence": node.point_of_presence}
 
 
-@router.put("/{engagement_id}/attack-graph/attacker/{attacker_id}")
+@router.put("/{engagement_id}/attack-graph/attacker/{attacker_id}", response_model=ag.AttackerNodeOut)
 async def update_attacker_node(
     engagement_id: str,
     attacker_id: str,
@@ -853,7 +858,7 @@ async def update_attacker_node(
     except Exception:
         logger.debug("Live-update broadcast failed", exc_info=True)
 
-    return {"status": "ok"}
+    return {"id": node.id, "name": node.name, "point_of_presence": node.point_of_presence}
 
 
 @router.delete("/{engagement_id}/attack-graph/attacker/{attacker_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -898,7 +903,7 @@ async def _require_attacker_in_engagement(db: AsyncSession, attacker_id: str, en
         raise HTTPException(status_code=404, detail="Attacker node not found")
 
 
-@router.post("/{engagement_id}/attack-graph/attacker/{attacker_id}/edge", status_code=status.HTTP_201_CREATED)
+@router.post("/{engagement_id}/attack-graph/attacker/{attacker_id}/edge", status_code=status.HTTP_201_CREATED, response_model=ag.AttackerEdgeOut)
 async def create_attacker_edge(
     engagement_id: str,
     attacker_id: str,
@@ -1008,7 +1013,8 @@ async def create_attacker_edge(
     except Exception:
         logger.debug("Live-update broadcast failed", exc_info=True)
 
-    return {"id": edge.id}
+    return {"id": edge.id, "attacker_node_id": edge.attacker_node_id,
+            "target_node_id": edge.target_node_id, "target_node_type": edge.target_node_type}
 
 
 @router.delete("/{engagement_id}/attack-graph/attacker/{attacker_id}/edge/{edge_id}", status_code=status.HTTP_204_NO_CONTENT)

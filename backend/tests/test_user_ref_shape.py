@@ -14,7 +14,8 @@ SUFFIXES = ("_username", "_full_name", "_profile_photo")
 RETIRED = {"author_name", "author_profile_photo", "resolver_name", "user_name", "actor_name", "actor_id", "reviewer_id"}
 # A record that *is* a user (or lists users) names its own fields; these
 # models describe users rather than someone who acted on a record.
-NOT_ACTING = {"UserSummary", "UserResponse", "AdminUserResponse", "InfraVaultAccessResponse", "UserPublic"}
+NOT_ACTING = {"UserSummary", "UserResponse", "AdminUserResponse", "InfraVaultAccessResponse", "UserPublic",
+              "ArchivedUser"}  # ArchivedUser.local_*: the local account an archived user maps to
 
 
 def _models():

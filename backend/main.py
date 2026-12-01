@@ -30,6 +30,7 @@ from routers import attack_techniques as attack_techniques_router
 from routers import markdown_images as markdown_images_router
 from plugin_loader import plugin_registry
 from utils.event_bus import event_bus
+from schemas.system import Health, RootInfo
 
 logger = logging.getLogger(__name__)
 
@@ -613,7 +614,7 @@ _UPLOADS_MIME_BY_EXT = {
 }
 
 
-@app.get("/uploads/{path:path}", include_in_schema=False)
+@app.get("/uploads/{path:path}", include_in_schema=False, response_class=_h77m_FileResponse)
 async def _serve_upload(path: str, _user=_h77m_Depends(_h77m_get_current_user),
                         _h77m_db=_h77m_Depends(_h77m_get_db)):
     """Authenticated, traversal-safe upload server with attachment disposition.
@@ -762,7 +763,7 @@ app.include_router(markdown_images_router.router)
 
 
 
-@app.get("/", tags=["root"])
+@app.get("/", tags=["root"], response_model=RootInfo)
 async def root():
     """Root endpoint."""
     return {
@@ -804,7 +805,7 @@ def _resolve_build_info() -> dict:
 _BUILD_INFO = _resolve_build_info()
 
 
-@app.get("/health", tags=["health"])
+@app.get("/health", tags=["health"], response_model=Health)
 async def health_check():
     """Health check endpoint.
 

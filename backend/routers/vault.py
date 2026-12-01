@@ -42,6 +42,8 @@ from utils import storage_tx
 
 from schemas.user_ref import user_ref
 
+from schemas.facets import TypeFacets
+
 router = APIRouter(prefix="/vault", tags=["vault"])
 
 
@@ -103,7 +105,7 @@ def _build_metadata_response(
         ],
     )
 
-@router.get("/facets")
+@router.get("/facets", response_model=TypeFacets)
 async def get_vault_facets(
     engagement_id: str,
     db: AsyncSession = Depends(get_db),
@@ -496,7 +498,8 @@ async def delete_vault_item(
 
     return None
 
-@router.get("/download/{item_id}")
+@router.get("/download/{item_id}", response_class=Response,
+            responses={200: {"content": {"application/octet-stream": {}}, "description": "The stored file"}})
 async def download_vault_file(
     item_id: str,
     db: AsyncSession = Depends(get_db),

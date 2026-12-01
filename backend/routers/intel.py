@@ -40,12 +40,26 @@ from utils import storage_tx
 from utils.timeutil import to_naive_utc
 logger = logging.getLogger(__name__)
 
+from schemas.base import ResponseModel
+from schemas.page import Page
+
+
+class AttachmentUrl(ResponseModel):
+    url: str  # presigned, short-lived
+    filename: str
+
+
+class FeedRefresh(ResponseModel):
+    new_items: int
+    feeds_processed: int
+
+
 router = APIRouter(prefix="/intel", tags=["intelligence"])
 
 
 # ── Intel Items CRUD ─────────────────────────────────────────────
 
-@router.get("/items")
+@router.get("/items", response_model=Page[IntelItemResponse])
 async def list_intel_items(
     response: Response,
     item_type: Optional[List[str]] = Query(None),
@@ -450,7 +464,7 @@ async def upload_intel_attachments(
     return created
 
 
-@router.get("/items/{item_id}/attachments/{attachment_id}/download")
+@router.get("/items/{item_id}/attachments/{attachment_id}/download", response_model=AttachmentUrl)
 async def download_intel_attachment(
     item_id: str,
     attachment_id: str,
@@ -571,7 +585,7 @@ async def delete_feed(
 
 # ── Feed Refresh (RSS fetching) ──────────────────────────────────
 
-@router.post("/feeds/refresh")
+@router.post("/feeds/refresh", response_model=FeedRefresh)
 async def refresh_feeds(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -580,4 +594,4 @@ async def refresh_feeds(
     await require_global_permission(Permission.INTEL_MANAGE_FEEDS, current_user, db)
     from utils.intel_refresh import refresh_enabled_feeds
     total_new, processed = await refresh_enabled_feeds(db)
-    return {"status": "ok", "new_items": total_new, "feeds_processed": processed}
+    return {"new_items": total_new, "feeds_processed": processed}

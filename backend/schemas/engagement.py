@@ -13,6 +13,7 @@ from schemas._field_limits import (
     SHORT_LABEL,
     UUID_FIELD,
 )
+from schemas.base import ResponseModel
 
 
 # ── Phase Schemas ────────────────────────────────────────────────
@@ -112,3 +113,62 @@ class EngagementResponse(EngagementBase):
 
 # Import at bottom to avoid circular import
 from schemas.rbac import EngagementAssignmentResponse
+
+
+# ── Tab counts and link maps ────────────────────────────────────────────
+
+
+class EngagementCounts(ResponseModel):
+    """Tab-badge counts; a count the caller can't view is left out."""
+    assets: Optional[int] = None
+    testcases: Optional[int] = None
+    testcases_executed: Optional[int] = None
+    findings: Optional[int] = None
+    findings_critical: Optional[int] = None
+    attack_techniques: Optional[int] = None
+    notes: Optional[int] = None
+    vault: Optional[int] = None
+    attachments: Optional[int] = None
+    cleanup: Optional[int] = None
+    cleanup_pending: Optional[int] = None
+
+
+class TitledRef(ResponseModel):
+    id: str
+    title: str
+
+
+class NamedRef(ResponseModel):
+    id: str
+    name: str
+
+
+class NoteLinks(ResponseModel):
+    """Per resource type: resource id -> the notes linked to it."""
+    finding: dict[str, list[TitledRef]]
+    testcase: dict[str, list[TitledRef]]
+    asset: dict[str, list[TitledRef]]
+    vault: dict[str, list[TitledRef]]
+    cleanup: dict[str, list[TitledRef]]
+
+
+class AssetLinks(ResponseModel):
+    """Per resource type: asset id -> the records linked to it."""
+    finding: dict[str, list[TitledRef]]
+    testcase: dict[str, list[TitledRef]]
+
+
+class IntelLinks(ResponseModel):
+    finding: dict[str, list[TitledRef]]
+    testcase: dict[str, list[TitledRef]]
+
+
+class InfraLinks(ResponseModel):
+    finding: dict[str, list[NamedRef]]
+    testcase: dict[str, list[NamedRef]]
+
+
+class IntelInfraLinks(ResponseModel):
+    """Finding / test case id -> the intel items / infra items linked to it."""
+    intel: IntelLinks
+    infra: InfraLinks

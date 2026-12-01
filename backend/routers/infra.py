@@ -59,6 +59,8 @@ from utils import storage_tx
 
 from schemas.user_ref import user_ref
 
+from schemas.infra_vault import VaultAccessCheck
+
 router = APIRouter(prefix="/infra", tags=["infrastructure"])
 
 
@@ -681,7 +683,7 @@ async def grant_vault_access(
     await db.commit()
 
 
-@router.get("/items/{item_id}/vault/check-access")
+@router.get("/items/{item_id}/vault/check-access", response_model=VaultAccessCheck)
 async def check_vault_access(
     item_id: str,
     db: AsyncSession = Depends(get_db),
@@ -839,7 +841,8 @@ async def delete_infra_vault_item(
     await db.commit()
 
 
-@router.get("/items/{item_id}/vault/{vault_id}/download")
+@router.get("/items/{item_id}/vault/{vault_id}/download", response_class=StreamingResponse,
+            responses={200: {"content": {"application/octet-stream": {}}, "description": "The stored file"}})
 async def download_infra_vault_file(
     item_id: str,
     vault_id: str,

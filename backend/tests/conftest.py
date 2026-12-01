@@ -36,6 +36,9 @@ import uuid
 # Rate-limit counters stay in-process for tests: Redis-backed buckets would
 # carry over between runs and across tests sharing the fallback bucket.
 os.environ.setdefault("RATE_LIMIT_STORAGE_URI", "memory://")
+# Response models (schemas.base.ResponseModel) reject undeclared keys under
+# test, so a handler that drifts from its model fails here, not silently.
+os.environ.setdefault("REDWIRE_STRICT_RESPONSES", "1")
 from typing import Any, Callable, Optional
 
 import pytest

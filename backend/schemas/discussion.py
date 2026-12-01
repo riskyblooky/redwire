@@ -1,8 +1,9 @@
 from pydantic import BaseModel, Field
 from datetime import datetime
-from typing import Optional, List
+from typing import Literal, Optional, List
 from models.discussion import ResourceType
 from schemas._field_limits import TITLE, UUID_FIELD
+from schemas.base import ResponseModel
 from schemas.user_ref import UserRef
 
 # Anchor for peer-review "highlight" comments — points a thread at a span of text
@@ -88,3 +89,19 @@ class ActivityLogResponse(UserRef("actor")):
 
     class Config:
         from_attributes = True
+
+
+class FeedChange(ResponseModel):
+    field: str
+    label: str
+    old: Optional[str] = None
+    new: Optional[str] = None
+
+
+class FeedItem(ActivityLogResponse, ResponseModel):
+    """An activity-log entry with what changed: ``content_kind`` "diff"
+    (``changes``), "text" (``content``, a capped description) or "none"."""
+    action_category: str
+    content_kind: Literal["diff", "text", "none"]
+    content: Optional[str] = None
+    changes: list[FeedChange] = []

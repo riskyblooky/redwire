@@ -40,6 +40,16 @@ from utils.storage import storage_service
 from utils.uploads import sanitize_original_filename
 from rate_limit import limiter
 
+from schemas.base import ResponseModel
+
+
+class MarkdownImageOut(ResponseModel):
+    id: str
+    url: str  # embed this in the Markdown
+    content_type: str
+    size_bytes: int
+
+
 router = APIRouter(prefix="/markdown-images", tags=["markdown-images"])
 
 
@@ -80,7 +90,7 @@ async def _check_engagement_write(user: User, engagement_id: str, db: AsyncSessi
         )
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=MarkdownImageOut)
 @limiter.limit("60/minute")
 async def upload_markdown_image(
     request: Request,
@@ -144,7 +154,8 @@ async def upload_markdown_image(
     }
 
 
-@router.get("/{image_id}")
+@router.get("/{image_id}", response_class=StreamingResponse,
+            responses={200: {"content": {"image/*": {}}, "description": "The image"}})
 async def get_markdown_image(
     image_id: str,
     db: AsyncSession = Depends(get_db),

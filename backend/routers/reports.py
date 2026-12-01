@@ -97,6 +97,8 @@ from utils.reports import PDFReportGenerator, MarkdownReportGenerator, HTMLRepor
 from utils.storage import storage_service
 from utils.uploads import safe_content_type, content_disposition_attachment, read_upload_capped, sanitize_original_filename, MAX_EVIDENCE_BYTES
 
+from schemas.report import SavedReport
+
 router = APIRouter(prefix="/reports", tags=["reports"])
 
 
@@ -112,7 +114,9 @@ async def _render(generator):
     async with _RENDER_SLOTS:
         return await asyncio.to_thread(generator.generate)
 
-@router.post("/generate")
+@router.post("/generate", response_class=Response, responses={200: {"content": {
+    "application/pdf": {}, "text/markdown": {}, "text/html": {}, "application/zip": {}},
+    "description": "The report in the requested format (a zip for JSON layout exports)"}})
 async def generate_report(
     config: ReportConfiguration,
     db: AsyncSession = Depends(get_db),
@@ -717,7 +721,7 @@ async def _do_generate_report(
     )
 
 
-@router.post("/save-to-engagement", status_code=status.HTTP_201_CREATED)
+@router.post("/save-to-engagement", status_code=status.HTTP_201_CREATED, response_model=SavedReport)
 async def save_report_to_engagement(
     file: UploadFile = File(...),
     engagement_id: str = Form(...),

@@ -17,6 +17,8 @@ from auth.dependencies import get_current_user, require_global_perm, require_glo
 from auth.permissions import global_permission_set, group_permission_set, has_global_permission, manageable_user_ids
 from models.permission import Permission
 
+from schemas.system import AdminConfig, TemporaryPassword
+
 router = APIRouter(
     prefix="/admin",
     tags=["admin"]
@@ -68,7 +70,7 @@ class AdminUserCreate(BaseModel):
         return v.strip().lower()
 
 
-@router.get("/config")
+@router.get("/config", response_model=AdminConfig)
 async def get_admin_config(
     current_user: User = Depends(get_current_user)
 ):
@@ -295,7 +297,7 @@ async def delete_user(
                                 actor=current_user, details={"user_id": user_id})
     return None
 
-@router.post("/users/{user_id}/reset-password", dependencies=[Depends(require_global_perm(Permission.MANAGE_USERS))])
+@router.post("/users/{user_id}/reset-password", response_model=TemporaryPassword, dependencies=[Depends(require_global_perm(Permission.MANAGE_USERS))])
 async def reset_password(
     user_id: str,
     request: Request,

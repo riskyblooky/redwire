@@ -1,7 +1,8 @@
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import Any, Optional
 from datetime import datetime
 from schemas._field_limits import DESCRIPTION, ENUM_STR, NAME, SHORT_LABEL, UUID_FIELD
+from schemas.base import ResponseModel
 from schemas.user_ref import UserRef
 
 class EvidenceBase(BaseModel):
@@ -49,3 +50,23 @@ class EvidenceResponse(EvidenceBase, UserRef("created_by")):
 
     class Config:
         from_attributes = True
+
+
+# ── Responses ───────────────────────────────────────────────────────────
+
+
+class DownloadToken(ResponseModel):
+    """Single-use token for GET /evidence/{id}/download?token=… (an <img>
+    or link can't send the Authorization header)."""
+    token: str
+
+
+class ExifData(ResponseModel):
+    exif: dict[str, Any]  # tag name -> value (images only; {} otherwise)
+    has_exif: bool
+
+
+class ExifStripped(ResponseModel):
+    message: str
+    date_taken: Optional[str] = None  # kept: when the shot was taken
+    new_file_size: int

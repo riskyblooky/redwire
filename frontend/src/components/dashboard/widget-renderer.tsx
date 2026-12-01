@@ -1,4 +1,5 @@
 'use client';
+import { userRefName } from '@/lib/user-ref';
 
 /**
  * WidgetRenderer — universal widget renderer.
@@ -563,7 +564,7 @@ function ListWidget({ widget, stats, isEditing, onRemove }: {
                                         </div>
                                         <p className="text-[12px] font-medium text-slate-200 line-clamp-1">{a.title}</p>
                                         <div className="flex items-center gap-1.5 mt-0.5">
-                                            <span className="text-[9px] text-slate-500">{a.user}</span>
+                                            {a.actor && <span className="text-[9px] text-slate-500">{userRefName(a, 'actor')}</span>}
                                             {a.engagement_name && (
                                                 <span className="text-[9px] text-indigo-400/60 flex items-center gap-0.5 truncate">
                                                     · {a.engagement_name}

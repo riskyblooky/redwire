@@ -14,6 +14,8 @@ from auth.dependencies import get_current_user
 
 from schemas.user_ref import UserRef, user_ref
 
+from schemas.base import ResponseModel
+
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
 
@@ -33,6 +35,10 @@ class NotificationResponse(UserRef("actor")):
 
     class Config:
         from_attributes = True
+
+
+class UnreadCount(ResponseModel):
+    count: int
 
 
 class NotificationPreferenceResponse(BaseModel):
@@ -100,7 +106,7 @@ async def get_notifications(
     ], page)
 
 
-@router.get("/browse")
+@router.get("/browse", response_model=Page[NotificationResponse])
 async def browse_notifications(
     response: Response,
     read_status: Optional[str] = Query(None, pattern="^(read|unread)$"),
@@ -137,7 +143,7 @@ async def browse_notifications(
     return {"items": items, "total": total}
 
 
-@router.get("/unread-count")
+@router.get("/unread-count", response_model=UnreadCount)
 async def get_unread_count(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),

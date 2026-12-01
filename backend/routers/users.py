@@ -19,6 +19,8 @@ from utils.paths import ensure_within
 from utils.uploads import read_upload_capped
 
 logger = logging.getLogger(__name__)
+
+
 router = APIRouter(prefix="/users", tags=["users"])
 
 
@@ -57,7 +59,7 @@ async def get_current_user_info(
     """Get current user information."""
     return current_user
 
-@router.get("/me/permissions")
+@router.get("/me/permissions", response_model=list[str])
 async def get_my_global_permissions(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),

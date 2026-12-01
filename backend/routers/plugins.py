@@ -24,6 +24,8 @@ from models.user import User
 from models.plugin import PluginSetting, PluginState, upsert_plugin_setting
 from plugin_loader import plugin_registry
 
+import schemas.plugin as plugin_schemas
+
 router = APIRouter(prefix="/plugins", tags=["plugins"])
 
 
@@ -41,7 +43,7 @@ class PluginSettingsUpdate(BaseModel):
 
 # ── List all plugins ─────────────────────────────────────────────────
 
-@router.get("/", dependencies=[Depends(require_global_perm_read(Permission.MANAGE_PLUGINS))])
+@router.get("/", response_model=list[plugin_schemas.PluginInfo], dependencies=[Depends(require_global_perm_read(Permission.MANAGE_PLUGINS))])
 async def list_plugins(current_user: User = Depends(get_current_user)):
     """List all discovered plugins with their status.
 
@@ -55,7 +57,7 @@ async def list_plugins(current_user: User = Depends(get_current_user)):
     return [p.to_dict() for p in plugin_registry.plugins.values()]
 
 
-@router.get("/nav-items")
+@router.get("/nav-items", response_model=list[plugin_schemas.PluginNavItem])
 async def get_plugin_nav_items(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -69,13 +71,13 @@ async def get_plugin_nav_items(
     return await plugin_registry.get_all_nav_items(current_user, db)
 
 
-@router.get("/widgets")
+@router.get("/widgets", response_model=list[plugin_schemas.PluginWidget])
 async def get_plugin_widgets(current_user: User = Depends(get_current_user)):
     """Get dashboard widget definitions from all active plugins."""
     return plugin_registry.get_all_widgets()
 
 
-@router.get("/extensions/{slot}")
+@router.get("/extensions/{slot}", response_model=list[plugin_schemas.PluginExtension])
 async def get_plugin_extensions(
     slot: str,
     engagement_id: Optional[str] = Query(None, max_length=64, description="Engagement the slot renders in; permissions held on it count"),
@@ -99,7 +101,7 @@ async def get_plugin_extensions(
 
 # ── Plugin details ───────────────────────────────────────────────────
 
-@router.get("/{plugin_id}", dependencies=[Depends(require_global_perm_read(Permission.MANAGE_PLUGINS))])
+@router.get("/{plugin_id}", response_model=plugin_schemas.PluginInfo, dependencies=[Depends(require_global_perm_read(Permission.MANAGE_PLUGINS))])
 async def get_plugin(
     plugin_id: str,
     current_user: User = Depends(get_current_user),
@@ -118,7 +120,7 @@ async def get_plugin(
 
 # ── Enable / disable plugin ──────────────────────────────────────────
 
-@router.post("/{plugin_id}/enable")
+@router.post("/{plugin_id}/enable", response_model=plugin_schemas.PluginEnabled)
 async def enable_plugin(
     plugin_id: str,
     current_user: User = Depends(get_current_user),
@@ -128,7 +130,7 @@ async def enable_plugin(
     return await _set_plugin_enabled(plugin_id, True, current_user, db)
 
 
-@router.post("/{plugin_id}/disable")
+@router.post("/{plugin_id}/disable", response_model=plugin_schemas.PluginEnabled)
 async def disable_plugin(
     plugin_id: str,
     current_user: User = Depends(get_current_user),
@@ -171,7 +173,7 @@ async def _set_plugin_enabled(plugin_id: str, enabled: bool, current_user, db):
 
 # ── Plugin settings ──────────────────────────────────────────────────
 
-@router.get("/{plugin_id}/settings", dependencies=[Depends(require_global_perm_read(Permission.MANAGE_PLUGINS))])
+@router.get("/{plugin_id}/settings", response_model=plugin_schemas.PluginSettings, dependencies=[Depends(require_global_perm_read(Permission.MANAGE_PLUGINS))])
 async def get_plugin_settings(
     plugin_id: str,
     current_user: User = Depends(get_current_user),
@@ -183,7 +185,12 @@ async def get_plugin_settings(
     if not plugin:
         raise HTTPException(404, f"Plugin '{plugin_id}' not found")
 
-    # Get saved values
+    return await _settings_view(plugin, db)
+
+
+async def _settings_view(plugin, db: AsyncSession) -> dict:
+    """The manifest's settings with their saved values (secrets masked)."""
+    plugin_id = plugin.id
     result = await db.execute(
         select(PluginSetting).where(PluginSetting.plugin_id == plugin_id)
     )
@@ -211,7 +218,7 @@ async def get_plugin_settings(
     return {"plugin_id": plugin_id, "settings": settings}
 
 
-@router.put("/{plugin_id}/settings")
+@router.put("/{plugin_id}/settings", response_model=plugin_schemas.PluginSettings)
 async def update_plugin_settings(
     plugin_id: str,
     body: PluginSettingsUpdate,
@@ -241,4 +248,4 @@ async def update_plugin_settings(
         await upsert_plugin_setting(db, plugin_id, setting.key, setting.value, is_secret)
 
     await db.commit()
-    return {"status": "saved", "plugin_id": plugin_id}
+    return await _settings_view(plugin, db)

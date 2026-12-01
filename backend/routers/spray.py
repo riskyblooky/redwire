@@ -27,6 +27,14 @@ from utils.collaboration import create_activity_log
 
 logger = logging.getLogger(__name__)
 
+from schemas.base import ResponseModel
+
+
+class VaultedHits(ResponseModel):
+    vaulted: int  # new vault items created from the campaign's hits
+    message: str
+
+
 router = APIRouter(prefix="/spray", tags=["spray"])
 
 
@@ -378,7 +386,7 @@ async def delete_spray_campaign(
 
 # ── Auto-vault hits ──────────────────────────────────────────────
 
-@router.post("/campaigns/{campaign_id}/vault-hits")
+@router.post("/campaigns/{campaign_id}/vault-hits", response_model=VaultedHits)
 async def vault_spray_hits(
     campaign_id: str,
     db: AsyncSession = Depends(get_db),

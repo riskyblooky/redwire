@@ -189,9 +189,10 @@ def test_every_request_str_field_has_max_length():
     """Every str / Optional[str] field on a request body shape declares
     ``max_length``. Response-only shapes are excluded by name (see
     ``_RESPONSE_NAME_FRAGMENTS``)."""
+    from schemas.base import ResponseModel
     offenders: list[str] = []
     for module_name, model in _iter_request_models():
-        if _is_response_only(model.__name__):
+        if _is_response_only(model.__name__) or issubclass(model, ResponseModel):
             continue
         offenders.extend(
             f"{module_name}::{path}" for path in _str_field_paths(model)

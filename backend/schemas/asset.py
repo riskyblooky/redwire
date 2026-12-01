@@ -9,6 +9,7 @@ from schemas._field_limits import (
     TITLE,
     UUID_FIELD,
 )
+from schemas.base import ResponseModel
 from schemas.user_ref import UserRef
 
 
@@ -143,3 +144,14 @@ class AssetImportResult(BaseModel):
     skipped: int = 0
     ports_added: int = 0
     errors: List[str] = []
+
+
+class PortFilter(ResponseModel):
+    port_number: int
+    protocol: str
+
+
+class PortFilters(ResponseModel):
+    """The open ports and named services across an engagement's assets."""
+    ports: list[PortFilter]
+    services: list[str]

@@ -27,6 +27,8 @@ from utils.paths import ensure_within
 logger = logging.getLogger(__name__)
 from schemas.user_ref import UserRef, user_ref
 
+from schemas.base import ResponseModel
+
 router = APIRouter(prefix="/wordlist", tags=["wordlist"])
 
 UPLOAD_DIR = "uploads/wordlists"
@@ -60,6 +62,13 @@ class WordlistStatusItem(UserRef("uploaded_by")):
     status: str
     error_message: Optional[str] = None
     created_at: str
+
+class WordlistUploadAccepted(ResponseModel):
+    """Processing continues in the background; poll GET /wordlist/status."""
+    id: str
+    status: str
+    filename: str
+
 
 class WordlistStatusResponse(BaseModel):
     bloom_loaded: bool
@@ -202,7 +211,7 @@ def _copy_capped(src, dest_path: str, max_bytes: int, chunk: int = 1024 * 1024) 
         raise
 
 
-@router.post("/upload", status_code=status.HTTP_202_ACCEPTED)
+@router.post("/upload", status_code=status.HTTP_202_ACCEPTED, response_model=WordlistUploadAccepted)
 async def upload_wordlist(
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),

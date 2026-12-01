@@ -55,6 +55,8 @@ from models.vault import VaultItem
 from models.note import Note
 from models.discussion import Comment, Thread
 
+from schemas.search import SearchResults
+
 router = APIRouter(prefix="/search", tags=["search"])
 
 
@@ -661,7 +663,7 @@ async def _get_accessible_engagement_ids(user: User, db: AsyncSession) -> Option
 
 # ── endpoint ─────────────────────────────────────────────────────────────
 
-@router.get("")
+@router.get("", response_model=SearchResults)
 async def global_search(
     q: str = Query(..., min_length=1, description=(
         "Boolean search query. Supports: AND, OR, NOT, parentheses, "

@@ -7,6 +7,7 @@ from schemas._field_limits import (
     NAME,
     SHORT_LABEL,
 )
+from schemas.base import ResponseModel
 from schemas.user_ref import UserRef
 
 
@@ -70,3 +71,9 @@ class InfraVaultAccessGrant(BaseModel):
     """Body for POST /infra/items/{id}/vault/access."""
     user_id: str = Field(..., min_length=1, max_length=64)
     can_manage: bool = False
+
+
+class VaultAccessCheck(ResponseModel):
+    """The caller's standing on an infra item's vault."""
+    has_access: bool
+    can_manage: bool

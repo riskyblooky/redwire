@@ -64,7 +64,10 @@ export interface DashboardStats {
         id: string;
         type: string;
         title: string;
-        user: string | null;
+        actor: string | null;
+        actor_username: string | null;
+        actor_full_name: string | null;
+        actor_profile_photo: string | null;
         time: string;
         severity: string | null;
         action: string;

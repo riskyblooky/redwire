@@ -42,6 +42,10 @@ from utils.audit_links import log_link_change
 from schemas.version import VersionDetail, VersionRestored, VersionSummary
 from utils.versioning import get_version, list_versions, load_version
 
+from schemas.facets import CreatorFacets
+from schemas.page import Page
+from schemas.asset import PortFilters
+
 router = APIRouter(prefix="/assets", tags=["assets"])
 
 
@@ -57,7 +61,8 @@ ASSET_TYPES_HELP = "asset_type: one of the configured asset types (defaults: IP 
 PORTS_HELP = "Ports format: port/protocol (comma-separated). Example: 80/tcp,443/tcp,53/udp"
 
 
-@router.get("/templates/csv")
+@router.get("/templates/csv", response_class=StreamingResponse,
+            responses={200: {"content": {"text/csv": {}}, "description": "CSV import template"}})
 async def download_csv_template():
     """Download a CSV template for asset import."""
     output = io.StringIO()
@@ -78,7 +83,9 @@ async def download_csv_template():
     )
 
 
-@router.get("/templates/xlsx")
+@router.get("/templates/xlsx", response_class=StreamingResponse,
+            responses={200: {"content": {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}},
+                             "description": "XLSX import template"}})
 async def download_xlsx_template():
     """Download an XLSX template for asset import."""
     import openpyxl
@@ -585,7 +592,7 @@ async def delete_asset_port(
 # ─── Existing CRUD Endpoints ─────────────────────────────────────────────────
 
 
-@router.get("/port-filters")
+@router.get("/port-filters", response_model=PortFilters)
 async def get_port_filters(
     engagement_id: str = Query(..., description="Engagement to scope filters to"),
     db: AsyncSession = Depends(get_db),
@@ -672,7 +679,7 @@ def _asset_list_filters(current_user: User, engagement_id, term, port, service, 
     return filters
 
 
-@router.get("/facets")
+@router.get("/facets", response_model=CreatorFacets)
 async def get_asset_facets(
     engagement_id: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
@@ -698,7 +705,7 @@ async def get_asset_facets(
         for c in creators]}
 
 
-@router.get("")
+@router.get("", response_model=Page[AssetResponse])
 @hide_unviewable_links(AssetResponse)
 async def get_assets(
     response: Response,
@@ -771,9 +778,8 @@ async def get_assets(
     for asset, creator_username, creator_full_name, creator_profile_photo, unresolved_count in rows:
         asset_dict = AssetResponse.model_validate(asset).model_dump()
         asset_dict["unresolved_thread_count"] = unresolved_count or 0
-        asset_dict["created_by_username"] = creator_username
-        asset_dict["created_by_full_name"] = creator_full_name
-        asset_dict["created_by_profile_photo"] = creator_profile_photo
+        asset_dict.update(created_by_username=creator_username, created_by_full_name=creator_full_name,
+                          created_by_profile_photo=creator_profile_photo)
         assets_with_counts.append(asset_dict)
     
     return {"items": assets_with_counts, "total": total}

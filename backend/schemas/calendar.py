@@ -6,6 +6,7 @@ from schemas._field_limits import (
     ENUM_STR,
     NAME,
 )
+from schemas.base import ResponseModel, Timestamp
 
 class CalendarEventBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=NAME)
@@ -37,3 +38,75 @@ class CalendarEventResponse(CalendarEventBase):
 
     class Config:
         from_attributes = True
+
+
+# ── Feed / availability responses ──────────────────────────────────────
+
+
+
+class CalendarUser(ResponseModel):
+    id: str
+    username: str
+    full_name: Optional[str] = None
+    role: Optional[str] = None
+    profile_photo: Optional[str] = None
+
+
+class FeedEvent(ResponseModel):
+    """An engagement (or one of its phases: ``phase`` set, id
+    "<engagement>:<phase>") on the calendar feed."""
+    id: str
+    engagement_id: str
+    title: str
+    description: Optional[str] = None
+    start: Optional[Timestamp] = None
+    end: Optional[Timestamp] = None
+    type: str
+    color: str
+    status: Optional[str] = None
+    phase: Optional[str] = None
+    phase_sort_order: Optional[int] = None
+    engagement_start: Optional[Timestamp] = None
+    engagement_end: Optional[Timestamp] = None
+    assigned_users: list[CalendarUser]
+
+
+class BusyEngagement(ResponseModel):
+    id: str
+    name: str
+    client_name: Optional[str] = None
+    start_date: Optional[Timestamp] = None
+    end_date: Optional[Timestamp] = None
+    status: Optional[str] = None
+    engagement_type: Optional[str] = None
+
+
+class OooBlock(ResponseModel):
+    id: str
+    title: str
+    start_time: Timestamp
+    end_time: Timestamp
+
+
+class UserSkillLevel(ResponseModel):
+    skill_id: str
+    skill_name: str
+    category_id: Optional[str] = None
+    category_name: Optional[str] = None
+    level: Optional[int] = None
+
+
+class TeamMemberAvailability(ResponseModel):
+    user: CalendarUser
+    engagements: list[BusyEngagement]
+    engagement_count: int
+    ooo_events: list[OooBlock]
+    user_skills: list[UserSkillLevel]
+
+
+class AssignSuggestion(ResponseModel):
+    """Fewest overlapping engagements first; users out of office are left out."""
+    user: CalendarUser
+    overlapping_count: int
+    engagements: list[BusyEngagement]
+    ooo_events: list[OooBlock]

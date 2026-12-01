@@ -40,6 +40,9 @@ logger = logging.getLogger(__name__)
 from utils.audit_links import log_link_change
 
 from schemas.user_ref import UserRef, user_ref
+from schemas.base import ResponseModel
+from schemas.facets import CategoryFacets
+from schemas.finding import AssetRemediation, PresignedUrl, RemediationSummary
 from schemas.version import VersionDetail, VersionRestored, VersionSummary
 from utils.versioning import get_version, list_versions, load_version
 
@@ -183,7 +186,7 @@ async def get_findings(
     return listing.page(findings_with_counts, page)
 
 
-@router.get("/facets")
+@router.get("/facets", response_model=CategoryFacets)
 async def get_finding_facets(
     engagement_id: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
@@ -206,7 +209,7 @@ async def get_finding_facets(
 
 # ── Remediation Summary ───────────────────────────────────────────────
 
-@router.get("/remediation-summary")
+@router.get("/remediation-summary", response_model=RemediationSummary)
 async def get_remediation_summary(
     engagement_id: str = Query(...),
     db: AsyncSession = Depends(get_db),
@@ -261,12 +264,10 @@ async def get_remediation_summary(
         for e in entries:
             if e["remediated_by"]:
                 all_remediated_user_ids.add(e["remediated_by"])
-    username_map = {}
+    remediators = {}
     if all_remediated_user_ids:
-        user_result = await db.execute(
-            select(User.id, User.username).where(User.id.in_(all_remediated_user_ids))
-        )
-        username_map = {uid: uname for uid, uname in user_result.all()}
+        user_result = await db.execute(select(User).where(User.id.in_(all_remediated_user_ids)))
+        remediators = {u.id: u for u in user_result.scalars().all()}
 
     # Build per-finding data with remediation stats
     by_status = {}
@@ -315,8 +316,7 @@ async def get_remediation_summary(
                 "asset_type": a.asset_type if a else "",
                 "remediated": e["remediated"],
                 "remediated_at": e["remediated_at"],
-                "remediated_by": e["remediated_by"],
-                "remediated_by_username": username_map.get(e["remediated_by"]) if e["remediated_by"] else None,
+                **user_ref("remediated_by", remediators.get(e["remediated_by"]), e["remediated_by"]),
             })
 
         findings_data.append({
@@ -855,7 +855,7 @@ async def update_finding(
 
 # ── Per-Asset Remediation ─────────────────────────────────────────────
 
-@router.post("/{finding_id}/assets/{asset_id}/remediate")
+@router.post("/{finding_id}/assets/{asset_id}/remediate", response_model=AssetRemediation)
 async def remediate_finding_asset(
     finding_id: str,
     asset_id: str,
@@ -866,7 +866,7 @@ async def remediate_finding_asset(
     return await _set_asset_remediation(finding_id, asset_id, True, db, current_user)
 
 
-@router.post("/{finding_id}/assets/{asset_id}/reopen")
+@router.post("/{finding_id}/assets/{asset_id}/reopen", response_model=AssetRemediation)
 async def reopen_finding_asset(
     finding_id: str,
     asset_id: str,
@@ -914,7 +914,8 @@ async def _set_asset_remediation(finding_id: str, asset_id: str, remediated: boo
         "asset_id": asset_id,
         "remediated": fa.remediated,
         "remediated_at": fa.remediated_at.isoformat() if fa.remediated_at else None,
-        "remediated_by": fa.remediated_by,
+        **user_ref("remediated_by", current_user if fa.remediated_by == current_user.id
+                   else (await db.get(User, fa.remediated_by) if fa.remediated_by else None), fa.remediated_by),
     }
 
     # Log activity (non-fatal, will not crash the request)
@@ -1143,7 +1144,7 @@ async def upload_evidence(
 
     return new_evidence
 
-@router.get("/{finding_id}/evidence/{evidence_id}/url")
+@router.get("/{finding_id}/evidence/{evidence_id}/url", response_model=PresignedUrl)
 async def get_evidence_url(
     finding_id: str,
     evidence_id: str,
@@ -1332,6 +1333,20 @@ class FindingReviewResponse(UserRef("reviewer")):
         from_attributes = True
 
 
+class FindingReviews(ResponseModel):
+    """A finding's reviews plus the peer-review policy status. The author's
+    own review (shouldn't exist) never counts toward ``approvals``."""
+    reviews: list[FindingReviewResponse]
+    my_review: Optional[FindingReviewResponse] = None
+    approvals: int
+    changes_requested: int
+    required: bool
+    min_approvals: int
+    satisfied: bool
+    author_id: Optional[str] = None
+    is_author: bool
+
+
 async def _load_finding_for_review(finding_id: str, db: AsyncSession, current_user: User, *, write: bool):
     """Load a finding and enforce FINDING_VIEW (any engagement viewer can review).
     `write` uses the write role-bypass pair (no READ_ONLY_ADMIN) for submitting."""
@@ -1355,7 +1370,7 @@ async def _review_to_response(db: AsyncSession, review) -> FindingReviewResponse
     )
 
 
-@router.get("/{finding_id}/reviews")
+@router.get("/{finding_id}/reviews", response_model=FindingReviews)
 async def list_finding_reviews(
     finding_id: str,
     db: AsyncSession = Depends(get_db),

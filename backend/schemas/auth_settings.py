@@ -1,7 +1,8 @@
 """Pydantic schemas for LDAP and SAML SSO configuration."""
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
+from schemas.base import ResponseModel
 from schemas.user import _validate_password_bcrypt_safe
 
 from schemas._field_limits import (
@@ -125,3 +126,29 @@ class ResetPasswordRequest(BaseModel):
     # reset path set passwords without the guard.
     _v_new_password_bcrypt = field_validator("new_password")(_validate_password_bcrypt_safe)
 
+
+
+# ── Responses ───────────────────────────────────────────────────────────
+
+
+class TraceStep(ResponseModel):
+    step: str
+    ok: bool
+    message: str
+    elapsed_ms: Optional[float] = None
+
+
+class ConnectionTestResult(ResponseModel):
+    """``trace`` is present only when LDAP debug is on (ldap/test) or
+    always (ldap/test-login); smtp/test has none."""
+    success: bool
+    message: str
+    trace: Optional[list[TraceStep]] = None
+
+
+class LdapLoginTestResult(ConnectionTestResult):
+    user: Optional[dict[str, Any]] = None  # the attributes resolved for the user
+
+
+class SmtpSettingsResponse(ResponseModel):
+    smtp: SmtpSettings

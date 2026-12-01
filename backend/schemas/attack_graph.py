@@ -7,6 +7,8 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
+from schemas.base import ResponseModel, Timestamp
+from schemas.user_ref import UserRef
 from schemas._field_limits import DESCRIPTION, MAX_GRAPH_NODES, NAME, SHORT_LABEL, UUID_FIELD
 
 # node id ("testcase-<uuid>", "attacker-<uuid>", ...) -> {"x": .., "y": .., ...}
@@ -55,3 +57,48 @@ class AttackerUpdate(BaseModel):
 class AttackerEdgeCreate(BaseModel):
     target_node_id: str = Field(..., min_length=1, max_length=UUID_FIELD + SHORT_LABEL)
     target_node_type: str = Field("testcase", min_length=1, max_length=50)
+
+
+# ── Responses ───────────────────────────────────────────────────────────
+
+
+class GraphNode(ResponseModel):
+    id: str
+    type: str
+    data: dict[str, Any]  # label, subtitle, entityId + per-type fields
+
+
+class GraphEdge(ResponseModel):
+    id: str
+    source: str
+    target: str
+    label: Optional[str] = None
+    kind: Optional[str] = None
+
+
+class AttackGraph(ResponseModel):
+    nodes: list[GraphNode]
+    edges: list[GraphEdge]
+    pinned_positions: Optional[dict[str, Any]] = None  # the active layout's, node id -> {x, y}
+    pinned_by: Optional[str] = None
+    pinned_at: Optional[Timestamp] = None
+
+
+class LayoutSummary(UserRef("pinned_by"), ResponseModel):
+    id: str
+    name: str
+    is_active: bool
+    pinned_at: Optional[Timestamp] = None
+
+
+class AttackerNodeOut(ResponseModel):
+    id: str
+    name: str
+    point_of_presence: Optional[str] = None
+
+
+class AttackerEdgeOut(ResponseModel):
+    id: str
+    attacker_node_id: str
+    target_node_id: str
+    target_node_type: str

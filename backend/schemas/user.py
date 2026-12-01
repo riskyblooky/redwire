@@ -5,6 +5,7 @@ import re
 import unicodedata
 from models.user import UserRole
 from schemas.rbac import GroupResponse
+from schemas.base import ResponseModel
 
 # Username allowlist: 2-50 chars from [a-z0-9._-], must start AND end with
 # an alphanumeric. Applied AFTER NFKC + casefold so fullwidth/Cyrillic/etc.
@@ -229,6 +230,29 @@ class Token(BaseModel):
     refresh_token: str
     token_type: str = "bearer"
     requires_2fa: bool = False
+
+class LoginResponse(ResponseModel):
+    """/auth/login, /auth/verify-2fa, /auth/force-change-password. The
+    refresh token travels as an HttpOnly cookie; ``refresh_token`` is
+    always "". With ``requires_2fa`` the access token is a 5-minute
+    2FA-pending token for /auth/verify-2fa."""
+    access_token: str
+    refresh_token: str = ""
+    token_type: str = "bearer"
+    requires_2fa: bool = False
+    must_change_password: Optional[bool] = None
+    message: Optional[str] = None
+
+
+class AccessTokenResponse(ResponseModel):
+    access_token: str
+
+
+class SplashConfig(ResponseModel):
+    enabled: bool
+    title: str
+    message: str
+
 
 class TokenRefresh(BaseModel):
     # /auth/refresh has no @limiter decorator and the value is fed through

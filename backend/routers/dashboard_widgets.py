@@ -6,7 +6,7 @@ time-series bucketing, and multi-series support.
 
 import logging
 from utils.listing import contains_pattern
-from typing import Optional, List
+from typing import Optional, List, Union
 import enum
 from datetime import datetime, timedelta
 from pydantic import BaseModel, ValidationError, Field
@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, delete, func, and_, cast, Float, Integer, String as SAString, case, extract, text
 
 from database import get_db
+import schemas.dashboard as dash
 from models.user import User
 from models.dashboard_widget import DashboardWidget
 from models.permission import Permission
@@ -596,7 +597,7 @@ DEFAULT_LAYOUT = [
 
 # ── Endpoints ────────────────────────────────────────────────────────
 
-@router.get("/widgets")
+@router.get("/widgets", response_model=list[dash.Widget])
 async def list_widgets(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -643,7 +644,7 @@ async def _validate_widget_config(data_source: str, config: Optional[dict], db: 
             raise HTTPException(422, f"config {where}: {e.detail}")
 
 
-@router.post("/widgets", status_code=201)
+@router.post("/widgets", status_code=201, response_model=dash.Widget)
 async def create_widget(
     data: WidgetCreate,
     current_user: User = Depends(get_current_user),
@@ -671,7 +672,7 @@ async def create_widget(
     return _widget_to_dict(widget)
 
 
-@router.put("/widgets/{widget_id}")
+@router.put("/widgets/{widget_id}", response_model=dash.Widget)
 async def update_widget(
     widget_id: str,
     data: WidgetUpdate,
@@ -721,7 +722,7 @@ async def delete_widget(
 
 # ── User layout endpoints ────────────────────────────────────────────
 
-@router.get("/layout")
+@router.get("/layout", response_model=dash.DashboardLayout)
 async def get_layout(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -735,7 +736,7 @@ async def get_layout(
     return {"layout": layout, "is_default": current_user.dashboard_layout is None}
 
 
-@router.put("/layout")
+@router.put("/layout", response_model=dash.DashboardLayout)
 async def save_layout(
     data: LayoutUpdate,
     current_user: User = Depends(get_current_user),
@@ -745,10 +746,10 @@ async def save_layout(
     layout_dicts = [item.model_dump() for item in data.layout]
     current_user.dashboard_layout = layout_dicts
     await db.commit()
-    return {"status": "saved", "layout": layout_dicts}
+    return {"layout": layout_dicts, "is_default": False}
 
 
-@router.post("/layout/reset")
+@router.post("/layout/reset", response_model=dash.DashboardLayout)
 async def reset_layout(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -756,7 +757,7 @@ async def reset_layout(
     """Reset user's dashboard layout to default."""
     current_user.dashboard_layout = None
     await db.commit()
-    return {"status": "reset", "layout": DEFAULT_LAYOUT}
+    return {"layout": DEFAULT_LAYOUT, "is_default": True}
 
 
 # ── Custom Query Builder Endpoints ───────────────────────────────────
@@ -1277,7 +1278,7 @@ async def _run_single_query(
     return result
 
 
-@router.post("/widgets/query-preview")
+@router.post("/widgets/query-preview", response_model=dash.QueryResult)
 async def query_preview(
     req: QueryPreviewRequest,
     current_user: User = Depends(get_current_user),
@@ -1289,7 +1290,7 @@ async def query_preview(
     return await _run_single_query(req, current_user, db)
 
 
-@router.post("/widgets/query-preview-multi")
+@router.post("/widgets/query-preview-multi", response_model=dash.MultiQueryResult)
 async def query_preview_multi(
     req: MultiQueryPreviewRequest,
     current_user: User = Depends(get_current_user),
@@ -1309,7 +1310,7 @@ async def query_preview_multi(
     return {"results": results}
 
 
-@router.get("/widgets/{widget_id}/data")
+@router.get("/widgets/{widget_id}/data", response_model=Union[dash.QueryResult, dash.CompositeResult])
 async def get_widget_data(
     widget_id: str,
     context: str = Query("dashboard"),
@@ -1365,7 +1366,7 @@ async def get_widget_data(
     return await _run_single_query(req, current_user, db, **scope_kwargs)
 
 
-@router.get("/widgets/query-schema")
+@router.get("/widgets/query-schema", response_model=dash.QuerySchema)
 async def get_query_schema(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -1419,7 +1420,7 @@ async def get_query_schema(
     }
 
 
-@router.get("/widgets/computed-metrics")
+@router.get("/widgets/computed-metrics", response_model=dash.ComputedMetrics)
 async def get_computed_metrics(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),

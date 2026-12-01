@@ -12,9 +12,12 @@ from auth.rbac import apply_stats_scope, scope_to_assignments
 from datetime import datetime, timedelta
 from typing import Optional
 
+from schemas.analytics import DashboardStats
+from schemas.user_ref import user_ref
+
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
-@router.get("/dashboard-stats")
+@router.get("/dashboard-stats", response_model=DashboardStats)
 async def get_dashboard_stats(
     engagement_id: Optional[str] = Query(None, description="Scope stats to a specific engagement"),
     db: AsyncSession = Depends(get_db),
@@ -187,7 +190,7 @@ async def get_dashboard_stats(
 
     # Recent Activity
     activity_query = (
-        select(ActivityLog, User.full_name, User.username, Engagement.name)
+        select(ActivityLog, User, Engagement.name)
         .outerjoin(User, User.id == ActivityLog.user_id)
         .outerjoin(Engagement, Engagement.id == ActivityLog.engagement_id)
         .order_by(desc(ActivityLog.created_at), ActivityLog.id)
@@ -195,7 +198,7 @@ async def get_dashboard_stats(
     )
     activity_query = _eng_filter(activity_query, ActivityLog.engagement_id)
     activities = []
-    for log, full_name, username, eng_name in (await db.execute(activity_query)).all():
+    for log, actor, eng_name in (await db.execute(activity_query)).all():
         activities.append({
             "id": log.id,
             "type": log.resource_type,
@@ -204,9 +207,8 @@ async def get_dashboard_stats(
             # in global mode so the activity feed doesn't reveal what's
             # happening on other teams' engagements.
             "title": log.action if strip_identifiers else (log.details or log.action),
-            "user": None if strip_identifiers else (
-                (full_name or username) if log.user_id and username else "System"
-            ),
+            # actor: None for a system action, a deleted user, or global mode.
+            **(user_ref("actor", None) if strip_identifiers else user_ref("actor", actor, log.user_id)),
             "time": log.created_at.isoformat(),
             "severity": None,
             "action": log.action,

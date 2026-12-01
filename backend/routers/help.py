@@ -17,6 +17,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from auth.dependencies import get_current_user, reads_admin_settings
 from models.user import User
 
+from schemas.system import HelpDoc, HelpDocInfo
+
 router = APIRouter(prefix="/help", tags=["help"])
 
 HELP_DIR = Path(__file__).resolve().parent.parent / "help"
@@ -53,7 +55,7 @@ def _is_admin(user: User) -> bool:
     return reads_admin_settings(user)
 
 
-@router.get("/docs")
+@router.get("/docs", response_model=list[HelpDocInfo])
 async def list_help_docs(current_user: User = Depends(get_current_user)):
     """List the guides the caller may read (admin guides hidden from non-admins)."""
     admin = _is_admin(current_user)
@@ -69,7 +71,7 @@ async def list_help_docs(current_user: User = Depends(get_current_user)):
     ]
 
 
-@router.get("/docs/{slug}")
+@router.get("/docs/{slug}", response_model=HelpDoc)
 async def get_help_doc(slug: str, current_user: User = Depends(get_current_user)):
     """Return one guide's Markdown content, enforcing the admin gate."""
     doc = _BY_SLUG.get(slug)

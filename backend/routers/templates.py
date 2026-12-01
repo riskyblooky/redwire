@@ -22,6 +22,8 @@ from utils.template_workflow import enforce_approve_workflow
 from auth.dependencies import get_current_user
 
 
+from schemas.system import TemplateUsage
+
 router = APIRouter(prefix="/templates", tags=["templates"])
 
 
@@ -379,7 +381,7 @@ async def unpublish_template(
     return template
 
 
-@router.post("/{template_id}/use")
+@router.post("/{template_id}/use", response_model=TemplateUsage)
 async def mark_template_used(
     template_id: str,
     db: AsyncSession = Depends(get_db),

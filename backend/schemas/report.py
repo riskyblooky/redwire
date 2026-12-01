@@ -3,6 +3,7 @@ from typing import List, Optional
 from enum import Enum
 
 from schemas._field_limits import UUID_FIELD
+from schemas.base import ResponseModel
 
 
 class ReportFormat(str, Enum):
@@ -26,3 +27,11 @@ class ReportConfiguration(BaseModel):
     finding_ids: Optional[List[str]] = None      # None = all, [] = none, [...] = specific
     testcase_ids: Optional[List[str]] = None
     cleanup_ids: Optional[List[str]] = None
+
+
+class SavedReport(ResponseModel):
+    """The generated report, stored as an engagement attachment (evidence)."""
+    id: str
+    filename: str
+    file_size: int
+    message: str

@@ -13,6 +13,7 @@ from schemas.user import (
     TotpSetupResponse, TotpSetupRequest, TotpVerifyRequest,
     TotpVerifySetupResponse, TotpDisableRequest,
     TwoFactorVerifyRequest, RecoveryCodesRegenerateRequest, RecoveryCodesResponse,
+    LoginResponse, AccessTokenResponse, SplashConfig,
 )
 from schemas.auth_settings import AuthProvidersResponse, ForgotPasswordRequest, ResetPasswordRequest
 from auth import (
@@ -236,7 +237,7 @@ async def register(request: Request, user_data: UserCreate, db: AsyncSession = D
     
     return new_user
 
-@router.post("/login")
+@router.post("/login", response_model=LoginResponse)
 @limiter.limit("5/minute")
 async def login(request: Request, credentials: UserLogin, response: Response, db: AsyncSession = Depends(get_db)):
     """Authenticate user and return JWT tokens. Supports local, LDAP, and 2FA."""
@@ -475,6 +476,7 @@ async def login(request: Request, credentials: UserLogin, response: Response, db
 
 @router.post(
     "/verify-2fa",
+    response_model=LoginResponse,
     summary="Complete 2FA login",
     description="Accepts a 2FA-pending token (from /auth/login) and either a "
                 "6-digit TOTP code OR an 8-char alnum recovery code "
@@ -791,6 +793,7 @@ class ForceChangePasswordRequest(BaseModel):
 
 @router.post(
     "/force-change-password",
+    response_model=LoginResponse,
     summary="Force change password",
     description="Allows a user whose must_change_password flag is set to change their password. "
                 "Validates the current password, sets the new one, clears the flag, and returns fresh tokens.",
@@ -992,6 +995,7 @@ async def totp_verify_setup(
 
 @router.post(
     "/totp/disable",
+    response_model=AccessTokenResponse,
     summary="Disable 2FA",
     description="Turns off two-factor authentication. Requires the user's current password "
                 "and a valid TOTP code as confirmation.",
@@ -1202,6 +1206,8 @@ async def _saml_jit_username(db: AsyncSession, raw: str) -> str:
 
 @router.get(
     "/saml/login",
+    response_class=RedirectResponse,
+    status_code=302,
     summary="SAML SSO login redirect",
     description="Builds a SAML AuthnRequest and redirects (302) to the IdP SSO URL.",
 )
@@ -1258,6 +1264,8 @@ async def saml_login(request: Request, db: AsyncSession = Depends(get_db)):
 
 @router.post(
     "/saml/acs",
+    response_class=RedirectResponse,
+    status_code=302,
     summary="SAML ACS callback",
     description="Assertion Consumer Service — processes the IdP SAML response, "
                 "JIT-provisions the user if new, and redirects to the frontend with JWT tokens.",
@@ -1480,6 +1488,8 @@ async def saml_acs(request: Request, db: AsyncSession = Depends(get_db)):
 
 @router.get(
     "/saml/metadata",
+    response_class=Response,
+    responses={200: {"content": {"application/xml": {}}, "description": "SP metadata XML"}},
     summary="SP metadata XML",
     description="Returns SAML Service Provider metadata XML for configuring the Identity Provider.",
 )
@@ -1508,6 +1518,7 @@ async def saml_metadata(db: AsyncSession = Depends(get_db)):
 
 @router.get(
     "/splash",
+    response_model=SplashConfig,
     summary="Get login splash screen config",
     description="Public endpoint — returns the splash screen / DoD banner config for the login page.",
 )

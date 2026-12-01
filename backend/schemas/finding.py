@@ -17,6 +17,7 @@ from schemas._field_limits import (
     TITLE,
     UUID_FIELD,
 )
+from schemas.base import ResponseModel, Timestamp
 from schemas.user_ref import UserRef
 
 
@@ -184,3 +185,89 @@ class FindingTemplateResponse(FindingTemplateBase):
     class Config:
         from_attributes = True
 
+
+
+# ── Remediation responses ─────────────────────────────────────────────
+
+
+class AssetRemediation(UserRef("remediated_by"), ResponseModel):
+    finding_id: str
+    asset_id: str
+    remediated: bool
+    remediated_at: Optional[Timestamp] = None
+
+
+class RemediationAsset(UserRef("remediated_by"), ResponseModel):
+    id: str
+    name: str
+    identifier: str
+    asset_type: str
+    remediated: bool
+    remediated_at: Optional[Timestamp] = None
+
+
+class RemediationTag(ResponseModel):
+    id: str
+    name: str
+    color: Optional[str] = None
+
+
+class RemediationFinding(ResponseModel):
+    id: str
+    title: str
+    severity: str
+    status: str
+    cvss_score: Optional[float] = None
+    score_outcome: Optional[str] = None
+    category: Optional[str] = None
+    created_at: Timestamp
+    total_assets: int
+    remediated_assets: int
+    remediation_pct: float
+    assets: list[RemediationAsset]
+    tags: list[RemediationTag]
+    unresolved_thread_count: int
+
+
+class RemediationLinkedAsset(ResponseModel):
+    id: str
+    name: str
+    identifier: Optional[str] = None
+    asset_type: Optional[str] = None
+
+
+class RemediationCleanup(ResponseModel):
+    id: str
+    title: str
+    artifact_type: Optional[str] = None
+    status: str
+    location: Optional[str] = None
+    description: Optional[str] = None
+    cleanup_notes: Optional[str] = None
+    cleaned_at: Optional[Timestamp] = None
+    linked_assets: list[RemediationLinkedAsset]
+
+
+class EngagementName(ResponseModel):
+    id: str
+    name: str
+
+
+class RemediationTotals(ResponseModel):
+    total_findings: int
+    by_status: dict[str, int]
+    by_severity: dict[str, int]
+    total_assets: int
+    remediated_assets: int
+    overall_remediation_pct: float
+
+
+class RemediationSummary(ResponseModel):
+    engagement: EngagementName
+    summary: RemediationTotals
+    findings: list[RemediationFinding]
+    cleanup_artifacts: list[RemediationCleanup]
+
+
+class PresignedUrl(ResponseModel):
+    url: str

@@ -27,6 +27,8 @@ from models.permission import Permission
 
 logger = logging.getLogger(__name__)
 
+import schemas.ai as ai_schemas
+
 router = APIRouter(prefix="/ai", tags=["ai"])
 
 # MCP server URL — fixed to Docker service name, overridable via env var
@@ -266,7 +268,7 @@ async def _write_tools_enabled_setting(db: AsyncSession) -> bool:
     return settings.get("ai_write_tools_enabled", "false").lower() == "true"
 
 
-@router.get("/tool-registry")
+@router.get("/tool-registry", response_model=ai_schemas.ToolCatalog)
 async def tool_registry(current_user: User = Depends(get_current_user)):
     """The MCP server's tool catalog and how each tool calls the API
     (utils/ai_tool_registry.py). The MCP server reads it with the caller's
@@ -278,7 +280,7 @@ async def tool_registry(current_user: User = Depends(get_current_user)):
 
 # ── public: check if AI is enabled ────────────────────────────────────
 
-@router.get("/settings/status")
+@router.get("/settings/status", response_model=ai_schemas.AiStatus)
 async def ai_status(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -299,12 +301,15 @@ async def ai_status(
 
 # ── admin: full settings CRUD ─────────────────────────────────────────
 
-@router.get("/settings", dependencies=[Depends(require_global_perm_read(Permission.MANAGE_SITE_SETTINGS))])
+@router.get("/settings", response_model=ai_schemas.AiSettings, dependencies=[Depends(require_global_perm_read(Permission.MANAGE_SITE_SETTINGS))])
 async def get_ai_settings(
     db: AsyncSession = Depends(get_db),
 ):
     """Admin only: return all AI settings (API key masked)."""
-    settings = await _get_ai_settings(db)
+    return _settings_view(await _get_ai_settings(db))
+
+
+def _settings_view(settings: dict) -> dict:
     api_key = settings.get("ai_api_key", "")
     masked_key = ""
     if api_key:
@@ -334,7 +339,7 @@ async def get_ai_settings(
     }
 
 
-@router.put("/settings", dependencies=[Depends(require_global_perm(Permission.MANAGE_SITE_SETTINGS))])
+@router.put("/settings", response_model=ai_schemas.AiSettings, dependencies=[Depends(require_global_perm(Permission.MANAGE_SITE_SETTINGS))])
 async def update_ai_settings(
     data: AiSettingsUpdate,
     current_user: User = Depends(get_current_user),
@@ -363,12 +368,12 @@ async def update_ai_settings(
             )
             db.add(new_setting)
     await db.commit()
-    return {"status": "ok"}
+    return _settings_view(await _get_ai_settings(db))
 
 
 # ── admin: fetch models from the configured API ──────────────────────
 
-@router.post("/fetch-models", dependencies=[Depends(require_global_perm(Permission.MANAGE_SITE_SETTINGS))])
+@router.post("/fetch-models", response_model=ai_schemas.ModelList, dependencies=[Depends(require_global_perm(Permission.MANAGE_SITE_SETTINGS))])
 async def fetch_models(
     db: AsyncSession = Depends(get_db),
 ):
@@ -622,7 +627,8 @@ def _sse(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
 
 
-@router.post("/chat")
+@router.post("/chat", response_class=StreamingResponse,
+             responses={200: {"content": {"text/event-stream": {}}, "description": "Server-sent events"}})
 async def ai_chat(
     request: ChatRequest,
     current_user: User = Depends(get_current_user),
@@ -1155,7 +1161,7 @@ class ToolApprovalDecisionBody(BaseModel):
     decision: Literal["approve", "deny"]
 
 
-@router.post("/chat/tool-approval/{call_id}")
+@router.post("/chat/tool-approval/{call_id}", response_model=ai_schemas.ToolApproval)
 async def tool_approval(
     call_id: str,
     body: ToolApprovalDecisionBody,
@@ -1209,7 +1215,7 @@ def _get_mcp_url() -> str:
     return MCP_SERVER_URL
 
 
-@router.get("/mcp/health")
+@router.get("/mcp/health", response_model=ai_schemas.McpHealth)
 async def mcp_health(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -1229,7 +1235,7 @@ async def mcp_health(
 
 
 
-@router.get("/mcp/tools")
+@router.get("/mcp/tools", response_model=ai_schemas.McpToolList)
 async def list_mcp_tools(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -1254,7 +1260,7 @@ async def list_mcp_tools(
                       for t in TOOLS if t.mcp and (writes_on or not t.is_write)]}
 
 
-@router.post("/mcp/call-tool")
+@router.post("/mcp/call-tool", response_model=ai_schemas.McpToolResult)
 async def call_mcp_tool(
     request: McpCallToolRequest,
     current_user: User = Depends(get_current_user),

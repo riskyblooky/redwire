@@ -36,6 +36,8 @@ from utils import http_log_ingest
 from utils.security_events import record_security_event
 from utils.timeutil import to_naive_utc
 
+import schemas.security_center as sc
+
 router = APIRouter(prefix="/admin/security", tags=["security-center"])
 
 
@@ -107,7 +109,7 @@ async def _users(db: AsyncSession, ids) -> dict:
 
 # ── Sign-in & security events ───────────────────────────────────────────────
 
-@router.get("/events")
+@router.get("/events", response_model=sc.SecurityEventPage)
 async def list_events(
     response: Response,
     event_type: Optional[str] = None,
@@ -196,7 +198,7 @@ async def _signin_summary(db: AsyncSession, hours: int) -> dict:
     }
 
 
-@router.get("/events/summary")
+@router.get("/events/summary", response_model=sc.SigninSummary)
 async def events_summary(
     hours: int = Query(24, ge=1, le=24 * 90),
     _: User = Depends(_viewer),
@@ -260,7 +262,7 @@ async def _traffic_summary(db: AsyncSession, hours: int) -> dict:
     }
 
 
-@router.get("/traffic/summary")
+@router.get("/traffic/summary", response_model=sc.TrafficSummary)
 async def traffic_summary(
     hours: int = Query(24, ge=1, le=24 * 30),
     _: User = Depends(_viewer),
@@ -271,7 +273,7 @@ async def traffic_summary(
     return out
 
 
-@router.get("/traffic/requests")
+@router.get("/traffic/requests", response_model=sc.HttpRequestPage)
 async def traffic_requests(
     ip: Optional[str] = Query(None, max_length=64),
     path: Optional[str] = Query(None, max_length=500, description="Path contains"),
@@ -314,7 +316,7 @@ async def traffic_requests(
     } for r in rows]}
 
 
-@router.get("/traffic/history")
+@router.get("/traffic/history", response_model=list[sc.TrafficDay])
 async def traffic_history(
     days: int = Query(30, ge=1, le=366),
     _: User = Depends(_viewer),
@@ -341,7 +343,7 @@ STALE_TOKEN_DAYS = 30
 _PRIVILEGED = (UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD)
 
 
-@router.get("/accounts")
+@router.get("/accounts", response_model=sc.Accounts)
 async def accounts(actor: User = Depends(_viewer), db: AsyncSession = Depends(get_db)):
     now = datetime.utcnow()
     users = (await db.execute(select(User).order_by(User.username))).scalars().all()
@@ -489,7 +491,7 @@ SENSITIVE_ACTIONS = (
 )
 
 
-@router.get("/audit/activity")
+@router.get("/audit/activity", response_model=sc.SensitiveActivityPage)
 async def sensitive_activity(
     hours: int = Query(24 * 30, ge=1, le=24 * 400),
     limit: int = Query(100, ge=1, le=500),
@@ -719,7 +721,7 @@ async def _posture(db: AsyncSession, refresh: bool = False) -> dict:
     return data
 
 
-@router.get("/posture")
+@router.get("/posture", response_model=sc.Posture)
 async def posture(
     refresh: bool = False,
     _: User = Depends(_viewer),
@@ -733,7 +735,7 @@ async def posture(
 BRUTE_FORCE_THRESHOLD = 10  # failures from one IP in 24h
 
 
-@router.get("/overview")
+@router.get("/overview", response_model=sc.Overview)
 async def overview(_: User = Depends(_viewer), db: AsyncSession = Depends(get_db)):
     from version import VERSION
     signins = await _signin_summary(db, 24)
@@ -771,12 +773,12 @@ class RetentionUpdate(BaseModel):
     rollup_days: Optional[int] = Field(None, ge=30, le=3650)
 
 
-@router.get("/settings")
+@router.get("/settings", response_model=sc.SecuritySettings)
 async def get_settings(_: User = Depends(_viewer), db: AsyncSession = Depends(get_db)):
     return {"retention": await http_log_ingest.get_retention(db)}
 
 
-@router.put("/settings")
+@router.put("/settings", response_model=sc.SecuritySettings)
 async def update_settings(
     body: RetentionUpdate, request: Request,
     current_user: User = Depends(_manager), db: AsyncSession = Depends(get_db),

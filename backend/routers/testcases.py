@@ -31,6 +31,8 @@ from utils.audit_links import log_link_change
 from schemas.version import VersionDetail, VersionRestored, VersionSummary
 from utils.versioning import get_version, list_versions, load_version
 
+from schemas.facets import CategoryFacets
+
 router = APIRouter(prefix="/testcases", tags=["testcases"])
 
 def _testcase_list_filters(current_user: User, engagement_id, category, tag, executed, result,
@@ -186,7 +188,7 @@ async def get_testcases(
 
     return listing.page(testcases_with_counts, page)
 
-@router.get("/facets")
+@router.get("/facets", response_model=CategoryFacets)
 async def get_testcase_facets(
     engagement_id: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),

@@ -23,6 +23,8 @@ from models.loaders import load, options
 
 from schemas.user_ref import user_ref
 
+from schemas.facets import StatusFacets
+
 router = APIRouter(prefix="/cleanup-artifacts", tags=["cleanup-artifacts"])
 
 
@@ -46,7 +48,7 @@ async def _require_artifact_edit(
 
 # ============ CRUD ============
 
-@router.get("/facets")
+@router.get("/facets", response_model=StatusFacets)
 async def get_cleanup_facets(
     engagement_id: str,
     db: AsyncSession = Depends(get_db),

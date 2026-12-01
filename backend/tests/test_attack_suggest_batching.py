@@ -32,7 +32,8 @@ async def _setup(db_session, make_user, monkeypatch, n=3):
 
     async def fake(client, entity, *a, **kw):
         seen.append(entity.id)
-        return {"finding_id": entity.id, "techniques": [{"technique_id": "T1059"}]}
+        return {"entity_type": "finding", "entity_id": entity.id, "entity_title": entity.title,
+                "techniques": [{"technique_id": "T1059", "reasoning": "r"}]}
     monkeypatch.setattr(at, "_suggest_for_finding", fake)
     return eng, ids, seen
 
@@ -46,7 +47,7 @@ async def test_walks_in_batches_of_one(client, db_session, make_user, authentica
         assert r.status_code == 200, r.text
         body = r.json()
         assert body["total"] == 3 and len(body["suggestions"]) == 1
-        got += [s["finding_id"] for s in body["suggestions"]]
+        got += [s["entity_id"] for s in body["suggestions"]]
         offset = body["next_skip"]
     assert got == ids and seen == ids          # each once, in creation order
 

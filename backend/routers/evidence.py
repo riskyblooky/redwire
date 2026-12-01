@@ -26,6 +26,10 @@ from utils import storage_tx
 
 logger = logging.getLogger(__name__)
 
+from fastapi.responses import StreamingResponse
+from schemas.evidence import DownloadToken, ExifData, ExifStripped
+from schemas.finding import PresignedUrl
+
 router = APIRouter(prefix="/evidence", tags=["evidence"])
 
 async def get_evidence_engagement_id(evidence: Evidence, db: AsyncSession) -> Optional[str]:
@@ -411,7 +415,7 @@ async def replace_evidence_file(
 
     return evidence
 
-@router.get("/{evidence_id}/url")
+@router.get("/{evidence_id}/url", response_model=PresignedUrl)
 async def get_evidence_presigned_url(
     evidence_id: str,
     db: AsyncSession = Depends(get_db),
@@ -473,7 +477,7 @@ async def get_current_user_from_token(
 
     return user
 
-@router.post("/{evidence_id}/download-token")
+@router.post("/{evidence_id}/download-token", response_model=DownloadToken)
 async def create_evidence_download_token(
     evidence_id: str,
     db: AsyncSession = Depends(get_db),
@@ -514,7 +518,8 @@ async def create_evidence_download_token(
     return {"token": dl_token}
 
 
-@router.get("/{evidence_id}/download")
+@router.get("/{evidence_id}/download", response_class=StreamingResponse,
+            responses={200: {"content": {"application/octet-stream": {}}, "description": "The file (its own MIME type)"}})
 async def download_evidence(
     evidence_id: str,
     db: AsyncSession = Depends(get_db),
@@ -590,7 +595,7 @@ def _extract_exif_dict(image_bytes: bytes) -> dict:
         return {}
 
 
-@router.get("/{evidence_id}/exif")
+@router.get("/{evidence_id}/exif", response_model=ExifData)
 async def get_evidence_exif(
     evidence_id: str,
     db: AsyncSession = Depends(get_db),
@@ -665,7 +670,7 @@ def _strip_exif_bytes(image_bytes: bytes) -> bytes:
     return out.getvalue()
 
 
-@router.post("/{evidence_id}/strip-exif")
+@router.post("/{evidence_id}/strip-exif", response_model=ExifStripped)
 async def strip_evidence_exif(
     evidence_id: str,
     db: AsyncSession = Depends(get_db),

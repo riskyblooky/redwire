@@ -38,6 +38,9 @@ import pyzipper
 
 logger = logging.getLogger(__name__)
 
+from fastapi.responses import StreamingResponse
+from schemas.engagement_transfer import ExportPreview, ImportPreview, ImportResult
+
 router = APIRouter(prefix="/engagements", tags=["engagements"])
 
 
@@ -514,7 +517,7 @@ async def _require_export(current_user: User, engagement_id: str, db: AsyncSessi
         raise HTTPException(status_code=403, detail=f"Exporting an engagement needs every view permission on it; missing: {', '.join(missing)}")
 
 
-@router.get("/{engagement_id}/export/preview")
+@router.get("/{engagement_id}/export/preview", response_model=ExportPreview)
 async def export_engagement_preview(
     engagement_id: str,
     db: AsyncSession = Depends(get_db),
@@ -553,7 +556,8 @@ async def export_engagement_preview(
     }
 
 
-@router.get("/{engagement_id}/export")
+@router.get("/{engagement_id}/export", response_class=StreamingResponse,
+            responses={200: {"content": {"application/zip": {}}, "description": "The engagement archive"}})
 async def export_engagement(
     engagement_id: str,
     db: AsyncSession = Depends(get_db),
@@ -1207,7 +1211,7 @@ async def export_engagement(
 #  IMPORT PREVIEW — identify unmatched users before importing
 # ═════════════════════════════════════════════════════════════════════════
 
-@router.post("/import/preview")
+@router.post("/import/preview", response_model=ImportPreview)
 async def preview_import(
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
@@ -1353,7 +1357,7 @@ async def _free_engagement_name(db: AsyncSession, wanted: str) -> str:
         name, n = f"{wanted} ({n})", n + 1
     return name
 
-@router.post("/import", status_code=status.HTTP_201_CREATED)
+@router.post("/import", status_code=status.HTTP_201_CREATED, response_model=ImportResult)
 async def import_engagement(
     file: UploadFile = File(...),
     user_mapping: str = Form(default="{}"),

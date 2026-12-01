@@ -4,6 +4,7 @@ from sqlalchemy import select, func, and_, extract, case, literal_column, or_, d
 from datetime import datetime, timedelta
 from typing import List, Dict, Any, Optional
 from database import get_db
+import schemas.stats as stats_schemas
 from models.user import User
 from models.finding import Finding, Severity, FindingStatus
 from models.engagement import Engagement, EngagementStatus
@@ -45,7 +46,7 @@ def _numeric_cvss():
     return case((Finding.score_model.is_(None) | Finding.score_model.notin_(categorical), Finding.cvss_score))
 
 
-@router.get("/overview")
+@router.get("/overview", response_model=stats_schemas.OverviewStats)
 async def get_overview_stats(
     engagement_id: str = None,
     db: AsyncSession = Depends(get_db),
@@ -118,7 +119,7 @@ async def get_overview_stats(
     }
 
 
-@router.get("/findings-timeline")
+@router.get("/findings-timeline", response_model=stats_schemas.FindingsTimeline)
 async def get_findings_timeline(
     days: int = None,
     start_date: str = None,
@@ -168,7 +169,7 @@ async def get_findings_timeline(
     return {"timeline": timeline_data, "start_date": start.isoformat(), "end_date": end.isoformat()}
 
 
-@router.get("/severity-distribution")
+@router.get("/severity-distribution", response_model=stats_schemas.SeverityDistribution)
 async def get_severity_distribution(
     start_date: str = None,
     end_date: str = None,
@@ -206,7 +207,7 @@ async def get_severity_distribution(
     return {"distribution": distribution}
 
 
-@router.get("/user-activity")
+@router.get("/user-activity", response_model=stats_schemas.UserActivity)
 async def get_user_activity(
     start_date: str = None,
     end_date: str = None,
@@ -260,7 +261,7 @@ async def get_user_activity(
     return {"top_contributors": activity}
 
 
-@router.get("/engagement-status")
+@router.get("/engagement-status", response_model=stats_schemas.EngagementStatusDistribution)
 async def get_engagement_status(
     start_date: str = None,
     end_date: str = None,
@@ -302,7 +303,7 @@ async def get_engagement_status(
 # NEW STATS ENDPOINTS
 # ──────────────────────────────────────────────────────────────
 
-@router.get("/findings-by-category")
+@router.get("/findings-by-category", response_model=stats_schemas.FindingsByCategory)
 async def get_findings_by_category(
     start_date: str = None,
     end_date: str = None,
@@ -329,7 +330,7 @@ async def get_findings_by_category(
     return {"categories": [{"category": r.category, "count": r.count} for r in result.all()]}
 
 
-@router.get("/findings-by-status")
+@router.get("/findings-by-status", response_model=stats_schemas.FindingsByStatus)
 async def get_findings_by_status(
     start_date: str = None,
     end_date: str = None,
@@ -355,7 +356,7 @@ async def get_findings_by_status(
     return {"statuses": [{"status": r.status.value, "count": r.count} for r in result.all()]}
 
 
-@router.get("/engagement-types")
+@router.get("/engagement-types", response_model=stats_schemas.EngagementTypes)
 async def get_engagement_types(
     start_date: str = None,
     end_date: str = None,
@@ -381,7 +382,7 @@ async def get_engagement_types(
     return {"types": [{"type": r.engagement_type, "count": r.count} for r in result.all()]}
 
 
-@router.get("/engagement-metrics")
+@router.get("/engagement-metrics", response_model=stats_schemas.EngagementMetrics)
 async def get_engagement_metrics(
     start_date: str = None,
     end_date: str = None,
@@ -460,7 +461,7 @@ async def get_engagement_metrics(
     }
 
 
-@router.get("/operator-performance")
+@router.get("/operator-performance", response_model=stats_schemas.OperatorPerformance)
 async def get_operator_performance(
     start_date: str = None,
     end_date: str = None,
@@ -557,7 +558,7 @@ async def get_operator_performance(
     return {"operators": operators}
 
 
-@router.get("/testcase-stats")
+@router.get("/testcase-stats", response_model=stats_schemas.TestcaseStats)
 async def get_testcase_stats(
     start_date: str = None,
     end_date: str = None,
@@ -612,7 +613,7 @@ async def get_testcase_stats(
     }
 
 
-@router.get("/cleanup-stats")
+@router.get("/cleanup-stats", response_model=stats_schemas.CleanupStats)
 async def get_cleanup_stats(
     start_date: str = None,
     end_date: str = None,
@@ -649,7 +650,7 @@ async def get_cleanup_stats(
     }
 
 
-@router.get("/client-stats")
+@router.get("/client-stats", response_model=stats_schemas.ClientStatsList)
 async def get_client_stats(
     start_date: str = None,
     end_date: str = None,
@@ -749,7 +750,7 @@ async def get_client_stats(
     return {"clients": clients}
 
 
-@router.get("/time-on-task")
+@router.get("/time-on-task", response_model=stats_schemas.TimeOnTask)
 async def time_on_task(
     engagement_id: Optional[str] = None,
     days: int = 30,

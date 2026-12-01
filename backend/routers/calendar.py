@@ -23,6 +23,8 @@ from utils.timeutil import wall_clock
 from schemas.page import Page
 from utils import listing
 
+from schemas.calendar import AssignSuggestion, FeedEvent, TeamMemberAvailability
+
 router = APIRouter(prefix="/calendar", tags=["calendar"])
 
 @router.get("/events", response_model=Page[CalendarEventResponse])
@@ -171,7 +173,7 @@ async def delete_calendar_event(
     await db.commit()
     return None
 
-@router.get("/feed")
+@router.get("/feed", response_model=list[FeedEvent])
 async def get_calendar_feed(
     start: datetime = Query(...),
     end: datetime = Query(...),
@@ -331,7 +333,7 @@ async def get_calendar_feed(
     return feed
 
 
-@router.get("/team-availability")
+@router.get("/team-availability", response_model=list[TeamMemberAvailability])
 async def get_team_availability(
     start: datetime = Query(...),
     end: datetime = Query(...),
@@ -453,7 +455,7 @@ async def get_team_availability(
     return result
 
 
-@router.get("/auto-assign")
+@router.get("/auto-assign", response_model=list[AssignSuggestion])
 async def auto_assign_users(
     start: datetime = Query(...),
     end: datetime = Query(...),

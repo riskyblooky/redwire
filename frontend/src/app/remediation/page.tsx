@@ -1,3 +1,4 @@
+import { userRefName } from '@/lib/user-ref';
 /**
  * remediation/page.tsx — Remediation Dashboard
  *
@@ -726,9 +727,9 @@ export default function RemediationPage() {
                                                                                 </div>
                                                                                 <span className="text-[10px] text-slate-500 font-mono uppercase">{asset.identifier}</span>
                                                                             </div>
-                                                                            {asset.remediated && asset.remediated_by_username && (
+                                                                            {asset.remediated && asset.remediated_by && (
                                                                                 <span className="text-[10px] text-green-500/60 shrink-0">
-                                                                                    by {asset.remediated_by_username}
+                                                                                    by {userRefName(asset, 'remediated_by')}
                                                                                 </span>
                                                                             )}
                                                                             {asset.remediated && (

@@ -3,6 +3,7 @@ from typing import Optional, List, Dict
 from datetime import datetime
 from schemas.configurable_type import ConfigurableTypeResponse
 from schemas._field_limits import DESCRIPTION, EMAIL, LONG_TEXT, NAME, UUID_FIELD
+from schemas.base import ResponseModel, Timestamp
 
 
 # ============ Client Schemas ============
@@ -113,3 +114,13 @@ class EngagementCompareResponse(BaseModel):
     a: EngagementSummary
     b: EngagementSummary
     delta: Dict[str, object]  # finding_count, by_severity (dict), open_findings, closed_findings, mttr_days
+
+
+class ClientAccessEntry(ResponseModel):
+    """A user granted access to the client's engagements."""
+    user_id: str
+    username: str
+    full_name: Optional[str] = None
+    email: Optional[str] = None
+    profile_photo: Optional[str] = None
+    granted_at: Optional[Timestamp] = None

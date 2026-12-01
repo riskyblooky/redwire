@@ -17,6 +17,8 @@ from models.user import User
 from auth.dependencies import get_current_user
 from version import VERSION, _to_tuple
 
+from schemas.system import Changelog, UnseenChangelog
+
 router = APIRouter(prefix="/changelog", tags=["changelog"])
 
 CHANGELOG_PATH = Path(__file__).resolve().parent.parent / "CHANGELOG.md"
@@ -54,13 +56,13 @@ def _newer(a: str, b: str) -> bool:
     return _to_tuple(a) > _to_tuple(b)
 
 
-@router.get("")
+@router.get("", response_model=Changelog)
 async def get_changelog(current_user: User = Depends(get_current_user)):
     """Full release history."""
     return {"current_version": VERSION, "entries": _parse_changelog()}
 
 
-@router.get("/unseen")
+@router.get("/unseen", response_model=UnseenChangelog)
 async def get_unseen_changelog(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),

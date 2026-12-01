@@ -36,6 +36,9 @@ def _email_domain_allowlist() -> Optional[set[str]]:
         return None
     return {d.strip().lower() for d in raw.split(",") if d.strip()}
 
+from schemas.automation import AutomationRuleOut, TriggerTypes
+from schemas.page import Page
+
 router = APIRouter(prefix="/automations", tags=["automations"])
 
 
@@ -226,7 +229,7 @@ def _extract_personal_message(actions: List[ActionSchema]) -> Optional[str]:
 
 # ── endpoints ─────────────────────────────────────────────────────────
 
-@router.get("/trigger-types")
+@router.get("/trigger-types", response_model=TriggerTypes)
 async def get_trigger_types(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -245,7 +248,7 @@ async def get_trigger_types(
     }
 
 
-@router.get("")
+@router.get("", response_model=Page[AutomationRuleOut])
 async def list_rules(
     response: Response,
     scope: str = "org",
@@ -290,7 +293,7 @@ async def list_rules(
     return listing.page([_rule_to_dict(r[0]) for r in rows], page)
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=AutomationRuleOut)
 async def create_rule(
     data: AutomationCreate,
     db: AsyncSession = Depends(get_db),
@@ -413,7 +416,7 @@ async def _load_rule_for_action(
     return rule
 
 
-@router.get("/{rule_id}")
+@router.get("/{rule_id}", response_model=AutomationRuleOut)
 async def get_rule(
     rule_id: str,
     db: AsyncSession = Depends(get_db),
@@ -424,7 +427,7 @@ async def get_rule(
     return _rule_to_dict(rule)
 
 
-@router.put("/{rule_id}")
+@router.put("/{rule_id}", response_model=AutomationRuleOut)
 async def update_rule(
     rule_id: str,
     data: AutomationUpdate,
@@ -482,7 +485,7 @@ async def delete_rule(
     await db.commit()
 
 
-@router.post("/{rule_id}/enable")
+@router.post("/{rule_id}/enable", response_model=AutomationRuleOut)
 async def enable_rule(
     rule_id: str,
     db: AsyncSession = Depends(get_db),
@@ -492,7 +495,7 @@ async def enable_rule(
     return await _set_rule_enabled(rule_id, True, db, current_user)
 
 
-@router.post("/{rule_id}/disable")
+@router.post("/{rule_id}/disable", response_model=AutomationRuleOut)
 async def disable_rule(
     rule_id: str,
     db: AsyncSession = Depends(get_db),
@@ -513,7 +516,7 @@ async def _set_rule_enabled(rule_id: str, enabled: bool, db, current_user):
     return _rule_to_dict(rule)
 
 
-@router.post("/{rule_id}/run")
+@router.post("/{rule_id}/run", response_model=AutomationRuleOut)
 @limiter.limit("30/minute")
 async def run_rule(
     request: Request,

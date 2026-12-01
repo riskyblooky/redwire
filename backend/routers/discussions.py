@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 _logger = logging.getLogger(__name__)
 
 from schemas.user_ref import user_ref
+from schemas.discussion import FeedItem
 
 router = APIRouter(prefix="/discussions", tags=["discussions"])
 
@@ -761,7 +762,7 @@ _ACTIVITY_SORTS = {"created_at": ActivityLog.created_at, "action": ActivityLog.a
                    "resource_type": ActivityLog.resource_type}
 
 
-@router.get("/activity")
+@router.get("/activity", response_model=Page[ActivityLogResponse])
 async def get_activity_log(
     response: Response,
     engagement_id: str,
@@ -1145,7 +1146,7 @@ async def _enrich_feed_items(db: AsyncSession, items: List[dict]):
     # vault / cleanup_artifact / engagement: event line only (vault = secret safety).
 
 
-@router.get("/activity/feed")
+@router.get("/activity/feed", response_model=Page[FeedItem])
 async def get_activity_feed(
     response: Response,
     engagement_id: str,

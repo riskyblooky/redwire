@@ -16,6 +16,7 @@ from schemas.auth_settings import (
     LdapSettings, SamlSettings, AuthSettingsResponse,
     LdapTestRequest, AuthProvidersResponse,
     SmtpSettings, SmtpTestRequest,
+    ConnectionTestResult, LdapLoginTestResult, SmtpSettingsResponse,
 )
 from auth.dependencies import get_current_user, require_roles, ADMIN_ROLES, WRITE_ADMIN_ROLES
 from auth.ldap_auth import test_ldap_connection, authenticate_ldap_with_trace
@@ -196,6 +197,7 @@ async def update_saml_settings(
 
 @router.post(
     "/ldap/test",
+    response_model=ConnectionTestResult,
     summary="Test LDAP connection",
     description="Attempts to bind to the configured LDAP server with a test username and password.",
 )
@@ -228,6 +230,7 @@ async def test_ldap(
 
 @router.post(
     "/ldap/test-login",
+    response_model=LdapLoginTestResult,
     summary="Test an LDAP login end-to-end",
     description=(
         "Runs a full two-stage LDAP authentication (service bind → user "
@@ -292,6 +295,7 @@ class SplashSettings(BaseModel):
 
 @router.get(
     "/splash",
+    response_model=SplashSettings,
     summary="Get splash screen settings",
     description="Returns the login splash screen / DoD banner configuration.",
 )
@@ -310,6 +314,7 @@ async def get_splash_settings(
 
 @router.put(
     "/splash",
+    response_model=SplashSettings,
     summary="Update splash screen settings",
     description="Updates the login splash screen / DoD banner configuration.",
 )
@@ -337,7 +342,7 @@ async def update_splash_settings(
 
 # ── SMTP ────────────────────────────────────────────────────────────────────────
 
-@router.get("/smtp", dependencies=[Depends(require_roles(ADMIN_ROLES))])
+@router.get("/smtp", response_model=SmtpSettingsResponse, dependencies=[Depends(require_roles(ADMIN_ROLES))])
 async def get_smtp_settings(db: AsyncSession = Depends(get_db)):
     """Return current SMTP settings (password masked)."""
     from utils.email_service import smtp_port
@@ -356,7 +361,7 @@ async def get_smtp_settings(db: AsyncSession = Depends(get_db)):
     }
 
 
-@router.put("/smtp", dependencies=[Depends(require_roles(WRITE_ADMIN_ROLES))])
+@router.put("/smtp", response_model=SmtpSettingsResponse, dependencies=[Depends(require_roles(WRITE_ADMIN_ROLES))])
 async def update_smtp_settings(
     settings: SmtpSettings,
     db: AsyncSession = Depends(get_db),
@@ -383,7 +388,7 @@ async def update_smtp_settings(
     return await get_smtp_settings(db)
 
 
-@router.post("/smtp/test", dependencies=[Depends(require_roles(WRITE_ADMIN_ROLES))])
+@router.post("/smtp/test", response_model=ConnectionTestResult, dependencies=[Depends(require_roles(WRITE_ADMIN_ROLES))])
 async def test_smtp(
     req: SmtpTestRequest,
     db: AsyncSession = Depends(get_db),

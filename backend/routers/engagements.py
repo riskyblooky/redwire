@@ -50,6 +50,8 @@ from utils.timeutil import wall_clock
 
 logger = logging.getLogger(__name__)
 
+from schemas.engagement import AssetLinks, EngagementCounts, IntelInfraLinks, NoteLinks
+
 router = APIRouter(prefix="/engagements", tags=["engagements"])
 
 
@@ -436,7 +438,7 @@ async def get_engagement(
     return engagement
 
 
-@router.get("/{engagement_id}/counts")
+@router.get("/{engagement_id}/counts", response_model=EngagementCounts, response_model_exclude_none=True)
 async def get_engagement_counts(
     engagement_id: str,
     db: AsyncSession = Depends(get_db),
@@ -503,7 +505,7 @@ async def get_engagement_counts(
     return counts
 
 
-@router.get("/{engagement_id}/note-links")
+@router.get("/{engagement_id}/note-links", response_model=NoteLinks)
 async def get_engagement_note_links(
     engagement_id: str,
     db: AsyncSession = Depends(get_db),
@@ -550,7 +552,7 @@ async def get_engagement_note_links(
     return {k: (await _links(*src) if k in seen else {}) for k, src in sources.items()}
 
 
-@router.get("/{engagement_id}/asset-links")
+@router.get("/{engagement_id}/asset-links", response_model=AssetLinks)
 async def get_engagement_asset_links(
     engagement_id: str,
     db: AsyncSession = Depends(get_db),
@@ -591,7 +593,7 @@ async def get_engagement_asset_links(
     }
 
 
-@router.get("/{engagement_id}/intel-infra-links")
+@router.get("/{engagement_id}/intel-infra-links", response_model=IntelInfraLinks)
 async def get_engagement_intel_infra_links(
     engagement_id: str,
     db: AsyncSession = Depends(get_db),
