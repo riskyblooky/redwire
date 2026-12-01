@@ -30,7 +30,7 @@ async def _notify_infra_change():
         await manager.broadcast_to_resource("dashboard", "global", {"type": "infra_updated"})
     except Exception:
         logger.debug("Live-update broadcast failed", exc_info=True)
-from models.user import User
+from models.user import User, UserRole
 from models.permission import Permission
 from models.infra_item import InfraItem, InfraType, InfraStatus
 from models.infra_vault_item import InfraVaultItem
@@ -605,8 +605,10 @@ async def list_vault_access(
 ):
     """List users who have access to this infra item's vault."""
     # Reading the ACL is allowed for any vault-content viewer/manager —
-    # they need to see who else has access. It's NOT membership-manage.
-    await _check_vault_access(item_id, current_user, db, require_manage=True)
+    # they need to see who else has access. It's NOT membership-manage. The
+    # read-only admin (auditor) reads the list too; it holds no secrets.
+    if current_user.role != UserRole.READ_ONLY_ADMIN:
+        await _check_vault_access(item_id, current_user, db, require_manage=True)
 
     result = await db.execute(
         select(InfraVaultAccess).where(InfraVaultAccess.infra_item_id == item_id)

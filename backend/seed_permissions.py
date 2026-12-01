@@ -50,6 +50,8 @@ async def seed_default_groups_and_roles():
                     Permission.AUTOMATION_VIEW.value,
                     Permission.AUTOMATION_CREATE.value,
                     Permission.AUTOMATION_EDIT.value,
+                    Permission.AUTOMATION_DELETE.value,
+                    Permission.OVERRIDE_ENGAGEMENT_WORKFLOW.value,
                     Permission.INTEL_VIEW.value,
                     Permission.INTEL_CREATE.value,
                     Permission.INTEL_EDIT.value,
@@ -404,6 +406,16 @@ SEED_REVISIONS: list[dict] = [
                 Permission.VAULT_EDIT_ANY.value, Permission.VAULT_DELETE_ANY.value,
             ],
         },
+    },
+    {
+        # 1.9.8: team leads could edit automations but not delete them; the
+        # workflow bypass (COMPLETED lock, status matrix, two-person rule)
+        # moved from the team-lead role to a grantable permission.
+        "revision": 3,
+        "groups": {
+            "Team Leads": [Permission.AUTOMATION_DELETE.value, Permission.OVERRIDE_ENGAGEMENT_WORKFLOW.value],
+        },
+        "roles": {},
     },
 ]
 

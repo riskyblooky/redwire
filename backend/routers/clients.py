@@ -6,7 +6,7 @@ from sqlalchemy import select, func, update
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from database import get_db
-from models.user import User
+from models.user import User, UserRole
 from models.client import Client
 from models.engagement import Engagement
 from models.configurable_type import ConfigurableType
@@ -214,7 +214,7 @@ async def get_clients(
     the total is in X-Total-Count)."""
     # GHSA-fj3c-4c5j-cq87: confine non-admins to their granted clients.
     accessible_ids = None
-    if not sees_every_engagement(current_user):
+    if not await sees_every_client(current_user, db):
         accessible_ids = await get_accessible_client_ids(current_user.id, db)
         if not accessible_ids:
             listing.set_total(response, 0)
@@ -264,7 +264,7 @@ async def get_client_tree(
     """Get the full hierarchical client tree."""
     # GHSA-fj3c-4c5j-cq87: confine non-admins to their granted clients.
     accessible_ids = None
-    if not sees_every_engagement(current_user):
+    if not await sees_every_client(current_user, db):
         accessible_ids = await get_accessible_client_ids(current_user.id, db)
         if not accessible_ids:
             return []
@@ -588,6 +588,12 @@ async def get_descendant_client_ids(db: AsyncSession, client_ids: set[str]) -> s
     return all_ids
 
 
+async def sees_every_client(user: User, db: AsyncSession) -> bool:
+    """Whoever reads every engagement (the read-bypass roles, or a group's
+    view_all_engagements) reads every client."""
+    return sees_every_engagement(user) or await has_global_permission(user, Permission.VIEW_ALL_ENGAGEMENTS, db)
+
+
 async def get_accessible_client_ids(user_id: str, db: AsyncSession) -> set[str]:
     """Get all client IDs a user has read access to (direct grants + descendants)."""
     from models.associations import ClientUserAccess
@@ -607,7 +613,8 @@ async def get_client_access(
     current_user: User = Depends(get_current_user),
 ):
     """List users with direct access to this client."""
-    await require_manage_client_access(current_user, db)
+    if current_user.role != UserRole.READ_ONLY_ADMIN:  # the auditor reads every admin list
+        await require_manage_client_access(current_user, db)
 
     from models.associations import ClientUserAccess
     result = await db.execute(
@@ -711,7 +718,7 @@ async def _ensure_client_visible(client_id: str, current_user: User, db: AsyncSe
     exists = await db.execute(select(Client.id).where(Client.id == client_id))
     if exists.scalar_one_or_none() is None:
         raise HTTPException(status_code=404, detail="Client not found")
-    if sees_every_engagement(current_user):
+    if await sees_every_client(current_user, db):
         return
     accessible = await get_accessible_client_ids(current_user.id, db)
     if client_id not in accessible:

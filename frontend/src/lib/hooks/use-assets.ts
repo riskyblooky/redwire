@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import { useEngagementViewGate } from './use-permissions';
 import { fetchAllPages } from '../fetch-all';
 import { fetchPage } from '../fetch-page';
 
@@ -68,10 +69,11 @@ export interface AssetPageParams {
 }
 
 export function useAssetsPage(params: AssetPageParams, enabled: boolean = true) {
+    const allowed = useEngagementViewGate(params.engagement_id, 'asset_view');
     return useQuery({
         queryKey: ['assets', 'page', params],
         queryFn: () => fetchPage<Asset>('/assets', { ...params }),
-        enabled,
+        enabled: enabled && allowed,
         placeholderData: (prev) => prev,
         staleTime: 30_000,
     });
@@ -81,7 +83,9 @@ export interface AssetCreator { id: string; username: string; full_name?: string
 
 /** The unfiltered total in scope and who created assets there. */
 export function useAssetFacets(engagementId?: string) {
+    const allowed = useEngagementViewGate(engagementId, 'asset_view');
     return useQuery({
+        enabled: allowed,
         queryKey: ['assets', 'facets', engagementId ?? null],
         queryFn: async () => {
             const { data } = await api.get<{ total: number; creators: AssetCreator[] }>('/assets/facets', {
@@ -136,9 +140,10 @@ export function useAssets(engagementIdOrOptions?: string | UseAssetsOptions) {
         : (engagementIdOrOptions ?? {});
 
     const { engagementId, search, port, service, version, portState, sortBy, sortOrder, skip, limit, enabled } = options;
+    const allowed = useEngagementViewGate(engagementId, 'asset_view');
 
     const query = useQuery({
-        enabled: enabled ?? true,
+        enabled: (enabled ?? true) && allowed,
         queryKey: ['assets', engagementId ?? 'all', search ?? '', port ?? '', service ?? '', version ?? '', portState ?? '', sortBy ?? '', sortOrder ?? '', skip ?? 0, limit ?? 'all'],
         queryFn: async () => {
             const params: Record<string, string> = {};

@@ -25,6 +25,9 @@ class Permission(str, enum.Enum):
     # Export an engagement as an archive, vault plaintext included. Also needs
     # every view permission on that engagement (the archive is all of it).
     EXPORT_ENGAGEMENT = "export_engagement"
+    # Bypass the workflow rules on every engagement: the COMPLETED lock, the
+    # status transition matrix, and the finding two-person rule.
+    OVERRIDE_ENGAGEMENT_WORKFLOW = "override_engagement_workflow"
     
     # Templates
     MANAGE_FINDING_TEMPLATES = "manage_finding_templates"
@@ -233,6 +236,7 @@ PERMISSION_CATEGORIES = {
         Permission.VIEW_ALL_ENGAGEMENTS,
         Permission.CREATE_ENGAGEMENT,
         Permission.EXPORT_ENGAGEMENT,
+        Permission.OVERRIDE_ENGAGEMENT_WORKFLOW,
         Permission.ENGAGEMENT_VIEW,
         Permission.ENGAGEMENT_EDIT,
         Permission.ENGAGEMENT_DELETE,
@@ -389,6 +393,7 @@ GLOBAL_PERMISSIONS = [
     Permission.VIEW_ALL_ENGAGEMENTS,
     Permission.CREATE_ENGAGEMENT,
     Permission.EXPORT_ENGAGEMENT,
+    Permission.OVERRIDE_ENGAGEMENT_WORKFLOW,
     Permission.MANAGE_FINDING_TEMPLATES,
     Permission.MANAGE_TESTCASE_TEMPLATES,
     Permission.MANAGE_REPORT_LAYOUT_TEMPLATES,

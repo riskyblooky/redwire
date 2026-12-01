@@ -26,7 +26,6 @@ import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useAuthStore } from '@/stores/auth-store';
 import { canTransition, STATUS_PHASE_INDEX, ENGAGEMENT_STATUSES } from '@/lib/engagement-status';
 import { useEffectiveScoringPolicy } from '@/lib/hooks/use-scoring';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -53,7 +52,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { format, parseISO, differenceInDays, isAfter } from 'date-fns';
 import { useSkillCategories, useEngagementSkills, useSetEngagementSkills, SKILL_LEVELS } from '@/lib/hooks/use-skills';
-import { usePermission } from '@/lib/hooks/use-permissions';
+import { useGlobalPermission, usePermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { apiErrorMessage } from '@/lib/api';
@@ -153,10 +152,9 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
     const { data: siteScoringPolicy } = useEffectiveScoringPolicy(undefined);
     const siteScoringLocked = !!siteScoringPolicy?.locked;
     const siteScoringModels = siteScoringPolicy?.allowed ?? [];
-    // Users who write every engagement may make any status change (the
-    // backend's writes_every_engagement); others follow the workflow.
-    const authUser = useAuthStore((st) => st.user);
-    const bypassStatusRules = !!authUser?.writes_every_engagement;
+    // Holders of override_engagement_workflow may make any status change;
+    // others follow the workflow.
+    const bypassStatusRules = useGlobalPermission('override_engagement_workflow');
     const [isTeamDialogOpen, setIsTeamDialogOpen] = useState(false);
     const [editingPhases, setEditingPhases] = useState<Record<string, { start: string; end: string }>>({});
     const [phasesEdited, setPhasesEdited] = useState(false);

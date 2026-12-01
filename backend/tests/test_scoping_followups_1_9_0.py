@@ -94,7 +94,7 @@ async def test_finding_list_and_search_need_finding_view(client, db_session, mem
                                                          authenticate_as):
     user, eng, finding = member_without_finding_view
     authenticate_as(user)
-    assert (await client.get("/findings", params={"engagement_id": eng.id})).json() == []
+    assert (await client.get("/findings", params={"engagement_id": eng.id})).status_code == 403
     assert (await client.get("/findings")).json() == []
     body = (await client.get("/search", params={"q": "ZZsecretADCS"})).json()
     assert finding.id not in str(body)

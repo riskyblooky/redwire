@@ -118,6 +118,17 @@ export function useEngagementAccess(engagementId: string | undefined): { can: (p
 }
 
 /**
+ * Whether a list scoped to ``engagementId`` may be fetched: the API answers
+ * 403 (not an empty list) for an engagement whose ``permission`` the caller
+ * lacks. No engagement means the server-scoped global list, always allowed.
+ * False while the permissions load, so the request waits for them.
+ */
+export function useEngagementViewGate(engagementId: string | undefined, permission: string): boolean {
+    const { can, ready } = useEngagementAccess(engagementId);
+    return !engagementId || (ready && can(permission));
+}
+
+/**
  * Hook to check multiple permissions at once.
  * 
  * @param engagementId - The engagement ID to check permissions for

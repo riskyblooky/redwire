@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import { useEngagementViewGate } from './use-permissions';
 import { fetchAllPages } from '../fetch-all';
 import { fetchPage } from '../fetch-page';
 import { Asset, Evidence } from '../types';
@@ -119,13 +120,14 @@ export interface FindingTemplate {
 // MAX_LIST_LIMIT (its own sanctioned ceiling); request it explicitly so the
 // list doesn't silently truncate at 100 with no paging control to reveal the rest.
 export function useFindings(params?: { engagement_id?: string; severity?: string; status?: string }, enabled: boolean = true) {
+    const allowed = useEngagementViewGate(params?.engagement_id, 'finding_view');
     return useQuery({
         queryKey: ['findings', params],
         queryFn: async () => {
             // Every page: one request stopped at 500 findings.
             return fetchAllPages<Finding>('/findings', { ...params });
         },
-        enabled,
+        enabled: enabled && allowed,
         staleTime: 30_000,
     });
 }
@@ -149,10 +151,11 @@ export interface FindingPageParams {
 /** One page of findings plus the total matching the filters. Keeps the
  *  current page on screen while the next one loads. */
 export function useFindingsPage(params: FindingPageParams, enabled: boolean = true) {
+    const allowed = useEngagementViewGate(params.engagement_id, 'finding_view');
     return useQuery({
         queryKey: ['findings', 'page', params],
         queryFn: () => fetchPage<Finding>('/findings', { ...params }),
-        enabled,
+        enabled: enabled && allowed,
         placeholderData: (prev) => prev,
         staleTime: 30_000,
     });
@@ -161,7 +164,9 @@ export function useFindingsPage(params: FindingPageParams, enabled: boolean = tr
 /** The unfiltered total in scope and the categories in use, for a paged
  *  findings list's "N of M" and its category filter. */
 export function useFindingFacets(engagementId?: string) {
+    const allowed = useEngagementViewGate(engagementId, 'finding_view');
     return useQuery({
+        enabled: allowed,
         queryKey: ['findings', 'facets', engagementId ?? null],
         queryFn: async () => {
             const { data } = await api.get<{ total: number; categories: string[] }>('/findings/facets', {

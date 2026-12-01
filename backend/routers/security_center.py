@@ -461,6 +461,8 @@ async def revoke_api_token(
     token_id: str, request: Request,
     current_user: User = Depends(_manager), db: AsyncSession = Depends(get_db),
 ):
+    # Same permission as DELETE /admin/api-tokens/{id}: one action, one gate.
+    await require_global_permission(Permission.API_TOKEN_MANAGE, current_user, db)
     token = await db.get(ApiToken, token_id)
     if token is None:
         raise HTTPException(status_code=404, detail="Token not found")

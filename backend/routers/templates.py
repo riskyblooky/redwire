@@ -6,7 +6,7 @@ from typing import List, Optional
 from datetime import datetime
 from database import get_db
 
-from models.user import User
+from models.user import User, UserRole
 from models.permission import Permission
 from auth.permissions import has_global_permission
 from models.template_status import TemplateStatus
@@ -22,6 +22,12 @@ from auth.dependencies import get_current_user
 
 
 router = APIRouter(prefix="/templates", tags=["templates"])
+
+
+async def _can_review(user: User, db: AsyncSession) -> bool:
+    """Who reads SUBMITTED items: the curators, plus the read-only admin
+    (it reads everything an admin reads, and writes nothing)."""
+    return user.role == UserRole.READ_ONLY_ADMIN or await _can_manage(user, db)
 
 
 async def _can_manage(user: User, db: AsyncSession) -> bool:
@@ -57,7 +63,7 @@ async def get_templates(
             FindingTemplate.created_by == current_user.id,
         )
     )
-    if await _can_manage(current_user, db):
+    if await _can_review(current_user, db):
         visibility.append(FindingTemplate.status == TemplateStatus.SUBMITTED)
     else:
         visibility.append(
@@ -109,7 +115,7 @@ async def _get_visible_template(
         return template
     if template.created_by == current_user.id:
         return template
-    if template.status == TemplateStatus.SUBMITTED and await _can_manage(current_user, db):
+    if template.status == TemplateStatus.SUBMITTED and await _can_review(current_user, db):
         return template
     raise HTTPException(status_code=404, detail="Template not found")
 

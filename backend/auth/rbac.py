@@ -1,7 +1,7 @@
 from fastapi import HTTPException, status
 from models.user import UserRole
 from models.associations import EngagementAssignment
-from sqlalchemy import select
+from sqlalchemy import false, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional
 
@@ -280,6 +280,13 @@ def is_read_permission(permission) -> bool:
     return v.startswith("view_") or v.endswith("_view")
 
 
+def read_only_blocks(user, permission) -> bool:
+    """A user whose global role is READ_ONLY holds no write permission, on
+    any engagement or globally, whatever their groups or engagement roles say."""
+    from models.user import UserRole
+    return user.role == UserRole.READ_ONLY and not is_read_permission(permission)
+
+
 def role_bypasses(user, permission) -> bool:
     """True if the user's global role grants ``permission`` on every
     engagement without an assignment."""
@@ -310,12 +317,16 @@ def scope_filter(user, column, permission):
     """
     if role_bypasses(user, permission):
         return None
+    if read_only_blocks(user, permission):
+        return false()
     return column.in_(engagements_with_permission(user.id, _perm_value(permission)))
 
 
 async def has_engagement_perm(user, engagement_id: Optional[str], permission, db: AsyncSession) -> bool:
     """Role bypass, else the permission via the user's role on this
     engagement. No engagement → only the bypass roles pass."""
+    if read_only_blocks(user, permission):
+        return False
     if role_bypasses(user, permission):
         return True
     if not engagement_id:
@@ -331,6 +342,8 @@ async def engagement_permissions(user, engagement_id: str, db: AsyncSession) -> 
     if user.role in WRITE_BYPASS_ROLES:
         return {p.value for p in ENGAGEMENT_PERMISSIONS}
     perms = set(await _assigned_permissions(user.id, engagement_id, db))
+    if user.role == UserRole.READ_ONLY:
+        perms = {p for p in perms if is_read_permission(p)}
     if user.role in READ_BYPASS_ROLES:
         perms.update(p.value for p in ENGAGEMENT_PERMISSIONS if is_read_permission(p))
     elif await _has_view_all(user.id, db):

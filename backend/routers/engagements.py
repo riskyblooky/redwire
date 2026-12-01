@@ -269,12 +269,10 @@ async def get_engagements(
         or await has_global_permission(current_user, Permission.VIEW_ALL_ENGAGEMENTS, db)
     )
     if not can_view_all:
-        from routers.clients import get_accessible_client_ids
-        accessible_client_ids = await get_accessible_client_ids(current_user.id, db)
-        conditions = [Engagement.assigned_users.any(User.id == current_user.id)]
-        if accessible_client_ids:
-            conditions.append(Engagement.client_id.in_(accessible_client_ids))
-        base_filters.append(or_(*conditions))
+        # Assignment only. A client-access grant shows the client (and its
+        # engagement summaries) but doesn't open the engagements themselves,
+        # so listing them here produced rows whose GET answered 403.
+        base_filters.append(Engagement.assigned_users.any(User.id == current_user.id))
 
     # Text search — mirror client-side behavior (name / description / client_name,
     # case-insensitive substring, all three OR'd).
@@ -800,12 +798,13 @@ async def update_engagement(
         await require_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_EDIT, db,
                                       action="modify this engagement")
     is_admin = writes_every_engagement(current_user)
+    can_override = await has_global_permission(current_user, Permission.OVERRIDE_ENGAGEMENT_WORKFLOW, db)
 
     # GHSA-2gmw-jf4c-8q5g: COMPLETED is a terminal state. Once an engagement
-    # is signed off, only admins / team-leads may modify any field, including
+    # is signed off, only holders of override_engagement_workflow may modify any field, including
     # reopening the status — this blocks both post-signoff tampering and the
-    # one-shot reopen-edit-recomplete cover-up.
-    if engagement.status == EngagementStatus.COMPLETED and not is_admin:
+    # one-shot reopen-edit-recomplete cover-up. (override_engagement_workflow)
+    if engagement.status == EngagementStatus.COMPLETED and not can_override:
         logger.warning(
             "Blocked update on COMPLETED engagement %s by user %s",
             engagement.id, current_user.id,
@@ -818,8 +817,8 @@ async def update_engagement(
     update_data = engagement_data.model_dump(exclude_unset=True)
 
     # Status workflow: non-admins follow ALLOWED_TRANSITIONS (no skipping
-    # straight to COMPLETED, back only one stage); admins/team leads bypass.
-    if update_data.get("status") is not None and not is_admin:
+    # straight to COMPLETED, back only one stage); override_engagement_workflow bypasses.
+    if update_data.get("status") is not None and not can_override:
         from utils.engagement_status import ALLOWED_TRANSITIONS, transition_allowed
         if not transition_allowed(engagement.status, update_data["status"]):
             allowed = sorted(s.value for s in ALLOWED_TRANSITIONS.get(engagement.status, set()))
@@ -1271,6 +1270,8 @@ async def get_my_engagement_permissions(
 ):
     """Get the current user's permissions for a specific engagement."""
     from auth.rbac import engagement_permissions
+    if await db.get(Engagement, engagement_id) is None:
+        raise HTTPException(status_code=404, detail="Engagement not found")
     # Same answer has_engagement_perm gives one permission at a time (role
     # bypasses, the engagement role, the view-all tier), so the UI shows
     # exactly the actions the API will allow.

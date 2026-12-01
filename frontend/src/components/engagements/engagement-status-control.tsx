@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { getErrorMessage } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
 import { useUpdateEngagement, type Engagement } from '@/lib/hooks/use-engagements';
-import { useAuthStore } from '@/stores/auth-store';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
 
 
@@ -26,13 +26,13 @@ interface EngagementStatusControlProps {
 
 export function EngagementStatusControl({ engagement, canEdit }: EngagementStatusControlProps) {
     const updateEngagement = useUpdateEngagement();
-    const { user: currentUser } = useAuthStore();
+    const canOverrideWorkflow = useGlobalPermission('override_engagement_workflow');
     const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
     // Who may change the status is what the backend accepts: engagement_edit,
-    // except that a COMPLETED engagement is locked to users who write every
-    // engagement (GHSA-2gmw-jf4c-8q5g; the backend's writes_every_engagement).
-    const canChangeStatus = canEdit && (engagement.status !== 'COMPLETED' || !!currentUser?.writes_every_engagement);
+    // except that a COMPLETED engagement is locked to holders of
+    // override_engagement_workflow (GHSA-2gmw-jf4c-8q5g).
+    const canChangeStatus = canEdit && (engagement.status !== 'COMPLETED' || canOverrideWorkflow);
     // A PROPOSED engagement must show its own status (the Select rendered
     // blank for a value not in its list); it's only offered while current.
     const statusOptions = ENGAGEMENT_STATUSES.filter(

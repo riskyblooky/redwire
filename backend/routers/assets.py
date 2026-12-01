@@ -660,6 +660,10 @@ async def get_asset_facets(
 ):
     """The unfiltered total in scope (for "N of M") and the users who
     created assets there (the created-by filter's options)."""
+    # An explicit engagement the caller can't see is refused, not answered
+    # with an empty list the UI can't tell from "none yet".
+    if engagement_id:
+        await require_engagement_perm(current_user, engagement_id, Permission.ASSET_VIEW, db, action="view assets in this engagement")
     from sqlalchemy import func
     filters = _asset_list_filters(current_user, engagement_id, None, None, None, None, None,
                                   None, None, None, None, None, None)
@@ -699,6 +703,10 @@ async def get_assets(
     first. Sort by ``created_at`` (default, newest first), ``updated_at``,
     ``name``, ``identifier``, ``asset_type``, ``unresolved_thread_count``,
     ``created_by_username`` or ``cf:<custom field key>``."""
+    # An explicit engagement the caller can't see is refused, not answered
+    # with an empty list the UI can't tell from "none yet".
+    if engagement_id:
+        await require_engagement_perm(current_user, engagement_id, Permission.ASSET_VIEW, db, action="view assets in this engagement")
     from models.discussion import Thread
     from sqlalchemy import func
 

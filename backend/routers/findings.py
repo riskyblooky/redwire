@@ -25,6 +25,7 @@ from schemas.evidence import EvidenceResponse
 from utils.link_visibility import hide_unviewable_links
 from auth.dependencies import get_current_user
 from auth.rbac import check_engagement_permission, require_engagement_perm, require_owned_perm, role_bypasses, scope_filter, sees_every_engagement, writes_every_engagement
+from auth.permissions import has_global_permission
 from models.permission import Permission
 from utils.storage import storage_service
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
@@ -93,6 +94,10 @@ async def get_findings(
     first), ``updated_at``, ``title``, ``severity``, ``status``,
     ``category``, ``cvss_score``, ``unresolved_thread_count``,
     ``created_by_username`` or ``cf:<custom field key>``."""
+    # An explicit engagement the caller can't see is refused, not answered
+    # with an empty list the UI can't tell from "none yet".
+    if engagement_id:
+        await require_engagement_perm(current_user, engagement_id, Permission.FINDING_VIEW, db, action="view findings in this engagement")
     from models.discussion import Thread
 
     unresolved = func.count(Thread.id).filter(Thread.is_resolved == False)
@@ -180,6 +185,10 @@ async def get_finding_facets(
 ):
     """What a paged findings list needs besides the page: the unfiltered
     total in scope (for "N of M") and the categories in use (filter options)."""
+    # An explicit engagement the caller can't see is refused, not answered
+    # with an empty list the UI can't tell from "none yet".
+    if engagement_id:
+        await require_engagement_perm(current_user, engagement_id, Permission.FINDING_VIEW, db, action="view findings in this engagement")
     filters = _finding_list_filters(current_user, engagement_id, None, None, None, None, None, None, None)
     total = (await db.execute(select(func.count()).select_from(Finding).where(*filters))).scalar_one()
     categories = (await db.execute(
@@ -601,10 +610,11 @@ async def create_finding(
 
 async def _require_finding_edit(finding: Finding, current_user: User, db: AsyncSession) -> tuple[bool, bool]:
     """Owner -> FINDING_EDIT, otherwise FINDING_EDIT_ANY. Returns
-    (is_admin, is_owner) for the status-transition rules."""
+    (can_override_workflow, is_owner) for the status-transition rules."""
     await require_owned_perm(current_user, finding.engagement_id, finding.created_by,
                              Permission.FINDING_EDIT, Permission.FINDING_EDIT_ANY, db, action="modify this finding")
-    return writes_every_engagement(current_user), finding.created_by == current_user.id
+    can_override = await has_global_permission(current_user, Permission.OVERRIDE_ENGAGEMENT_WORKFLOW, db)
+    return can_override, finding.created_by == current_user.id
 
 
 async def _assert_status_change_allowed(
@@ -614,9 +624,8 @@ async def _assert_status_change_allowed(
     version restore)."""
     # Two-person rule: a finding's author cannot self-attest the terminal-state
     # transitions that downstream reports + dashboards treat as reviewed work.
-    # Admins and team-leads still can, matching the existing global bypass; a
-    # future configurable layer (see todo "Configurable chain-of-custody admin
-    # tab") will replace the role check with an engagement-scoped permission.
+    # Holders of override_engagement_workflow (admins; the Team Leads group by
+    # default) still can.
     if (
         is_owner
         and not is_admin

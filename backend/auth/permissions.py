@@ -53,6 +53,8 @@ async def has_global_permission(
         return True
     if user.role == UserRole.READ_ONLY_ADMIN and _is_read_permission(permission):
         return True
+    if user.role == UserRole.READ_ONLY and not _is_read_permission(permission):
+        return False  # the read-only role holds no write permission, whatever its groups grant
     
     # Verify this is actually a global permission
     if permission not in GLOBAL_PERMISSIONS:
@@ -175,7 +177,7 @@ async def require_global_permission(
     if not await has_global_permission(user, permission, db):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Insufficient permissions. Required: {permission.value}"
+            detail=f"Insufficient permissions. You need the '{permission.value}' permission to do this.",
         )
 
 

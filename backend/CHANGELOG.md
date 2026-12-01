@@ -4,6 +4,21 @@ All notable user-facing changes to RedWire. This file is the source for the
 in-app **What's New** modal and the `/changelog` page — each `## [version] — date`
 section becomes one release entry.
 
+## [1.9.8] — Unreleased
+
+### Changed
+- Bypassing the engagement workflow (changing a COMPLETED engagement, skipping status steps, an author closing or verifying their own finding) is now the grantable `override_engagement_workflow` permission instead of the team-lead role. Admins hold it, and existing installs add it to the Team Leads group on upgrade; grant it to any other group that should have it.
+- The **Read-only** global role is now read-only everywhere: a user with it can't create, edit or delete anything, whatever their groups or engagement roles grant. Before, the role changed nothing.
+- A client-access grant shows the client and its engagement summaries but no longer lists the client's engagements on the Engagements page; those engagements refused to open anyway. Engagement access comes from being on the team, or from `view_all_engagements`.
+
+### Fixed
+- Users given `view_all_engagements` through a group now see every client, as they already saw every engagement.
+- Read-only admins can see submitted finding templates, test case templates and runbooks, a client's access list, and an infrastructure item's vault access list, like the other admin lists.
+- Revoking an API token from the Security Center needs `api_token_manage`, the same permission as revoking it from API Tokens.
+- Team Leads get `automation_delete` on upgrade; they could create and edit automations but not delete them.
+- Asking for the findings, assets or test cases of an engagement you can't see is refused with a message naming the missing permission instead of returning an empty list; pickers and link dialogs no longer make those requests.
+- A missing-global-permission refusal names the permission in the same wording as every other refusal.
+
 ## [1.9.7] — 2026-11-30
 
 ### Fixed

@@ -108,6 +108,10 @@ async def test_facets_and_scope(client, db_session, make_user, authenticate_as, 
     await _assign(db_session, viewer, e, await _make_engagement_role(db_session, ["engagement_view"]))
     await db_session.commit()
     authenticate_as(viewer)  # a member whose role can't view findings
+    # Naming the engagement is refused (403), not answered with an empty list.
     r = await client.get("/findings", params={"engagement_id": e.id, "q": "domain"})
-    assert _titles(r) == [] and r.headers["X-Total-Count"] == "0"
-    assert (await client.get("/findings/facets", params={"engagement_id": e.id})).json() == {"total": 0, "categories": []}
+    assert r.status_code == 403 and "finding_view" in r.json()["detail"]
+    assert (await client.get("/findings/facets", params={"engagement_id": e.id})).status_code == 403
+    # Without engagement_id the list is scoped: nothing from e.
+    r = await client.get("/findings", params={"q": "domain"})
+    assert _titles(r) == []

@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import { useEngagementViewGate } from './use-permissions';
 import { fetchAllPages } from '../fetch-all';
 import { fetchPage } from '../fetch-page';
 
@@ -129,13 +130,14 @@ export function flattenTree(
 
 // Fetch all test cases
 export function useTestCases(engagementId?: string, enabled: boolean = true) {
+    const allowed = useEngagementViewGate(engagementId, 'testcase_view');
     return useQuery({
         queryKey: engagementId ? ['testcases', 'engagement', engagementId] : ['testcases'],
         queryFn: async () => {
             // Every page: one request stopped at 500 test cases.
             return fetchAllPages<TestCase>('/testcases', engagementId ? { engagement_id: engagementId } : {});
         },
-        enabled,
+        enabled: enabled && allowed,
         staleTime: 30_000,
     });
 }
@@ -160,10 +162,11 @@ export interface TestCasePageParams {
 }
 
 export function useTestCasesPage(params: TestCasePageParams, enabled: boolean = true) {
+    const allowed = useEngagementViewGate(params.engagement_id, 'testcase_view');
     return useQuery({
         queryKey: ['testcases', 'page', params],
         queryFn: () => fetchPage<TestCase>('/testcases', { ...params }),
-        enabled,
+        enabled: enabled && allowed,
         placeholderData: (prev) => prev,
         staleTime: 30_000,
     });
@@ -171,7 +174,9 @@ export function useTestCasesPage(params: TestCasePageParams, enabled: boolean = 
 
 /** The unfiltered total in scope and the categories in use. */
 export function useTestCaseFacets(engagementId?: string) {
+    const allowed = useEngagementViewGate(engagementId, 'testcase_view');
     return useQuery({
+        enabled: allowed,
         queryKey: ['testcases', 'facets', engagementId ?? null],
         queryFn: async () => {
             const { data } = await api.get<{ total: number; categories: string[] }>('/testcases/facets', {
