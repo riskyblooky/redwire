@@ -18,6 +18,7 @@ section becomes one release entry.
 - Team Leads get `automation_delete` on upgrade; they could create and edit automations but not delete them.
 - Asking for the findings, assets or test cases of an engagement you can't see is refused with a message naming the missing permission instead of returning an empty list; pickers and link dialogs no longer make those requests.
 - A missing-global-permission refusal names the permission in the same wording as every other refusal.
+- The comment box on a thread, the reply box on an anchored comment and the "Add comment" button on selected text only appear with `discussion_create`; without it they ended in a refusal. The command palette offers Admin Settings only to users who can open it.
 
 ## [1.9.7] — 2026-11-30
 

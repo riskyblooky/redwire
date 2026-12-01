@@ -1,5 +1,6 @@
 'use client';
 
+import { usePermission } from '@/lib/hooks/use-permissions';
 import { apiErrorMessage } from '@/lib/api';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
@@ -156,6 +157,8 @@ export const AnnotationSurface = forwardRef<AnnotationSurfaceHandle, AnnotationS
     }, [onRailDragMove, onRailDragEnd]);
 
     const { data: allThreads = [] } = useThreads({ engagement_id: engagementId, resource_type: resourceType, resource_id: resourceId });
+    // Starting a comment thread needs discussion_create (POST /threads).
+    const canStartThread = usePermission(engagementId, 'discussion_create');
     // Findings only: leaving an anchored comment records the commenter's own
     // peer review as "changes requested".
     const isFinding = resourceType === 'finding';
@@ -377,7 +380,7 @@ export const AnnotationSurface = forwardRef<AnnotationSurfaceHandle, AnnotationS
                 )}
             </div>
 
-            {selBtn && (
+            {selBtn && canStartThread && (
                 <button
                     type="button"
                     onMouseDown={(e) => { e.preventDefault(); openComposer(); }}

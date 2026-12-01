@@ -45,6 +45,8 @@ import {
     CommandShortcut,
 } from '@/components/ui/command';
 import { useEngagements } from '@/lib/hooks/use-engagements';
+import { useAuthStore } from '@/stores/auth-store';
+import { ADMIN_SURFACE_PERMISSIONS } from '@/lib/admin-tabs';
 import { useGlobalPermissions } from '@/lib/hooks/use-permissions';
 import {
     LayoutDashboard,
@@ -151,6 +153,9 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
     const { data: myPerms = [] } = useGlobalPermissions();
     const canCalendar = myPerms.includes('calendar_view');
     const canPlanning = myPerms.includes('planning_view');
+    // Admin: the sidebar's rule (admin-settings reader, or any admin-surface permission).
+    const readsAdmin = useAuthStore((st) => !!st.user?.reads_admin_settings);
+    const canSeeAdmin = readsAdmin || myPerms.some((p) => ADMIN_SURFACE_PERMISSIONS.includes(p));
 
     // Cmd/Ctrl+K toggle.
     useEffect(() => {
@@ -205,7 +210,7 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
             case 'ge': go('/engagements'); return true;
             case 'gh': go('/dashboard'); return true;
             case 'gi': go('/imports'); return true;
-            case 'ga': go('/admin'); return true;
+            case 'ga': if (!canSeeAdmin) return false; go('/admin'); return true;
             case 'gp': go('/profile'); return true;
             case 'gc': if (!canCalendar) return false; go('/calendar'); return true;
             case 'gl': if (!canPlanning) return false; go('/planning'); return true;
@@ -310,11 +315,13 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
                         <span>Import Scanner Output</span>
                         <CommandShortcut>G I</CommandShortcut>
                     </CommandItem>
-                    <CommandItem onSelect={() => go('/admin')}>
-                        <Settings />
-                        <span>Admin Settings</span>
-                        <CommandShortcut>G A</CommandShortcut>
-                    </CommandItem>
+                    {canSeeAdmin && (
+                        <CommandItem onSelect={() => go('/admin')}>
+                            <Settings />
+                            <span>Admin Settings</span>
+                            <CommandShortcut>G A</CommandShortcut>
+                        </CommandItem>
+                    )}
                     <CommandItem onSelect={() => go('/profile')}>
                         <User />
                         <span>Profile</span>

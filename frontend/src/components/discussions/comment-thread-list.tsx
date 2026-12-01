@@ -124,6 +124,7 @@ export function CommentThread({ thread, active, orphaned, showQuote = true, onAc
     const deleteComment = useDeleteComment();
     const canDeleteThread = useCanDelete(thread.engagement_id, 'discussion', thread.created_by);
     const canResolve = usePermission(thread.engagement_id, 'discussion_edit');
+    const canReply = usePermission(thread.engagement_id, 'discussion_create');  // POST /comments
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const [reply, setReply] = useState('');
     const [open, setOpen] = useState(false);
@@ -205,7 +206,7 @@ export function CommentThread({ thread, active, orphaned, showQuote = true, onAc
                             />
                         ))}
                     </div>
-                    <div className="flex items-start gap-1.5">
+                    {canReply && <div className="flex items-start gap-1.5">
                         <Textarea
                             value={reply}
                             onChange={(e) => setReply(e.target.value)}
@@ -217,7 +218,7 @@ export function CommentThread({ thread, active, orphaned, showQuote = true, onAc
                         <Button size="icon" className="h-7 w-7 shrink-0 bg-primary hover:bg-primary/90" onClick={submit} disabled={createComment.isPending || !reply.trim()}>
                             {createComment.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CornerDownRight className="h-3.5 w-3.5" />}
                         </Button>
-                    </div>
+                    </div>}
                     <div className="flex justify-end items-center gap-1">
                         {canDeleteThread && (
                             <Button

@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Send } from 'lucide-react';
 import { useCreateComment } from '@/lib/hooks/use-discussions';
+import { usePermission } from '@/lib/hooks/use-permissions';
 
 interface NewCommentFormProps {
     threadId: string;
@@ -18,6 +19,8 @@ interface NewCommentFormProps {
 export default function NewCommentForm({ threadId, engagementId, onSuccess }: NewCommentFormProps) {
     const [content, setContent] = useState('');
     const createComment = useCreateComment();
+    // Commenting needs discussion_create on the engagement (POST /comments).
+    const canComment = usePermission(engagementId, 'discussion_create');
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -37,6 +40,8 @@ export default function NewCommentForm({ threadId, engagementId, onSuccess }: Ne
             console.error('Failed to create comment:', error);
         }
     };
+
+    if (!canComment) return null;
 
     return (
         <form onSubmit={handleSubmit} className="space-y-3">
