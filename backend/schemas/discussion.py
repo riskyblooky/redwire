@@ -15,7 +15,7 @@ class ThreadAnchor(BaseModel):
     suffix: Optional[str] = Field(None, max_length=128)  # context after the quote
     occurrence: int = Field(0, ge=0)                # index among identical quotes
 
-class ThreadAnchorOut(ThreadAnchor):
+class ThreadAnchorResponse(ThreadAnchor):
     status: Optional[str] = None                    # "active" | "orphaned"
 
 # Thread Schemas
@@ -41,7 +41,7 @@ class ThreadResponse(BaseModel):
     created_at: datetime
     is_resolved: bool
     comment_count: Optional[int] = 0
-    anchor: Optional[ThreadAnchorOut] = None
+    anchor: Optional[ThreadAnchorResponse] = None
 
     class Config:
         from_attributes = True

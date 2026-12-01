@@ -128,10 +128,10 @@ async def get_cleanup_artifacts(
     return listing.page(items, page)
 
 
-@router.get("/{artifact_id}", response_model=CleanupArtifactResponse)
+@router.get("/{cleanup_artifact_id}", response_model=CleanupArtifactResponse)
 @hide_unviewable_links(CleanupArtifactResponse)
 async def get_cleanup_artifact(
-    artifact_id: str,
+    cleanup_artifact_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -145,7 +145,7 @@ async def get_cleanup_artifact(
             selectinload(CleanupArtifact.assets),
             selectinload(CleanupArtifact.cleaned_by_user),
         )
-        .where(CleanupArtifact.id == artifact_id)
+        .where(CleanupArtifact.id == cleanup_artifact_id)
     )
 
     row = result.first()
@@ -197,10 +197,10 @@ async def create_cleanup_artifact(
     return db_item
 
 
-@router.put("/{artifact_id}", response_model=CleanupArtifactResponse)
+@router.put("/{cleanup_artifact_id}", response_model=CleanupArtifactResponse)
 @hide_unviewable_links(CleanupArtifactResponse)
 async def update_cleanup_artifact(
-    artifact_id: str,
+    cleanup_artifact_id: str,
     data: CleanupArtifactUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -209,7 +209,7 @@ async def update_cleanup_artifact(
     result = await db.execute(
         select(CleanupArtifact)
         .options(selectinload(CleanupArtifact.findings), selectinload(CleanupArtifact.testcases), selectinload(CleanupArtifact.assets))
-        .where(CleanupArtifact.id == artifact_id)
+        .where(CleanupArtifact.id == cleanup_artifact_id)
     )
     artifact = result.scalar_one_or_none()
     if not artifact:
@@ -259,14 +259,14 @@ async def update_cleanup_artifact(
     return artifact
 
 
-@router.delete("/{artifact_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_cleanup_artifact(
-    artifact_id: str,
+    cleanup_artifact_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Delete a cleanup artifact."""
-    result = await db.execute(select(CleanupArtifact).where(CleanupArtifact.id == artifact_id))
+    result = await db.execute(select(CleanupArtifact).where(CleanupArtifact.id == cleanup_artifact_id))
     artifact = result.scalar_one_or_none()
     if not artifact:
         raise HTTPException(status_code=404, detail="Cleanup artifact not found")
@@ -296,16 +296,16 @@ async def delete_cleanup_artifact(
 
 # ============ Link / Unlink ============
 
-@router.post("/{artifact_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{cleanup_artifact_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_cleanup_to_finding(
-    artifact_id: str,
+    cleanup_artifact_id: str,
     finding_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Link a cleanup artifact to a finding."""
     result = await db.execute(
-        select(CleanupArtifact).options(selectinload(CleanupArtifact.findings)).where(CleanupArtifact.id == artifact_id)
+        select(CleanupArtifact).options(selectinload(CleanupArtifact.findings)).where(CleanupArtifact.id == cleanup_artifact_id)
     )
     artifact = result.scalar_one_or_none()
     if not artifact:
@@ -337,16 +337,16 @@ async def link_cleanup_to_finding(
     )
 
 
-@router.delete("/{artifact_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{cleanup_artifact_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_cleanup_from_finding(
-    artifact_id: str,
+    cleanup_artifact_id: str,
     finding_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Unlink a cleanup artifact from a finding."""
     result = await db.execute(
-        select(CleanupArtifact).options(selectinload(CleanupArtifact.findings)).where(CleanupArtifact.id == artifact_id)
+        select(CleanupArtifact).options(selectinload(CleanupArtifact.findings)).where(CleanupArtifact.id == cleanup_artifact_id)
     )
     artifact = result.scalar_one_or_none()
     if not artifact:
@@ -376,16 +376,16 @@ async def unlink_cleanup_from_finding(
     return None
 
 
-@router.post("/{artifact_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{cleanup_artifact_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_cleanup_to_testcase(
-    artifact_id: str,
+    cleanup_artifact_id: str,
     testcase_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Link a cleanup artifact to a test case."""
     result = await db.execute(
-        select(CleanupArtifact).options(selectinload(CleanupArtifact.testcases)).where(CleanupArtifact.id == artifact_id)
+        select(CleanupArtifact).options(selectinload(CleanupArtifact.testcases)).where(CleanupArtifact.id == cleanup_artifact_id)
     )
     artifact = result.scalar_one_or_none()
     if not artifact:
@@ -417,16 +417,16 @@ async def link_cleanup_to_testcase(
     )
 
 
-@router.delete("/{artifact_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{cleanup_artifact_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_cleanup_from_testcase(
-    artifact_id: str,
+    cleanup_artifact_id: str,
     testcase_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Unlink a cleanup artifact from a test case."""
     result = await db.execute(
-        select(CleanupArtifact).options(selectinload(CleanupArtifact.testcases)).where(CleanupArtifact.id == artifact_id)
+        select(CleanupArtifact).options(selectinload(CleanupArtifact.testcases)).where(CleanupArtifact.id == cleanup_artifact_id)
     )
     artifact = result.scalar_one_or_none()
     if not artifact:
@@ -456,16 +456,16 @@ async def unlink_cleanup_from_testcase(
     return None
 
 
-@router.post("/{artifact_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{cleanup_artifact_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_cleanup_to_asset(
-    artifact_id: str,
+    cleanup_artifact_id: str,
     asset_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Link a cleanup artifact to an asset."""
     result = await db.execute(
-        select(CleanupArtifact).options(selectinload(CleanupArtifact.assets)).where(CleanupArtifact.id == artifact_id)
+        select(CleanupArtifact).options(selectinload(CleanupArtifact.assets)).where(CleanupArtifact.id == cleanup_artifact_id)
     )
     artifact = result.scalar_one_or_none()
     if not artifact:
@@ -497,16 +497,16 @@ async def link_cleanup_to_asset(
     )
 
 
-@router.delete("/{artifact_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{cleanup_artifact_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_cleanup_from_asset(
-    artifact_id: str,
+    cleanup_artifact_id: str,
     asset_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Unlink a cleanup artifact from an asset."""
     result = await db.execute(
-        select(CleanupArtifact).options(selectinload(CleanupArtifact.assets)).where(CleanupArtifact.id == artifact_id)
+        select(CleanupArtifact).options(selectinload(CleanupArtifact.assets)).where(CleanupArtifact.id == cleanup_artifact_id)
     )
     artifact = result.scalar_one_or_none()
     if not artifact:

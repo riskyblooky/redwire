@@ -35,7 +35,7 @@ router = APIRouter(prefix="/stats-pages", tags=["stats-pages"])
 
 # ── Schemas ──────────────────────────────────────────────────────────
 
-class LayoutItem(BaseModel):
+class StatsPageLayoutItem(BaseModel):
     widget_id: str
     x: int = 0
     y: int = 0
@@ -57,16 +57,16 @@ class StatsPageUpdate(BaseModel):
 
 
 class StatsPageLayoutUpdate(BaseModel):
-    layout: List[LayoutItem]
+    layout: List[StatsPageLayoutItem]
 
 
-class ReorderItem(BaseModel):
+class PageReorderItem(BaseModel):
     id: str
     position: int = Field(..., ge=0)
 
 
-class ReorderRequest(BaseModel):
-    pages: List[ReorderItem] = Field(..., min_length=1)
+class PageReorderRequest(BaseModel):
+    pages: List[PageReorderItem] = Field(..., min_length=1)
 
 
 # ── Helpers ──────────────────────────────────────────────────────────
@@ -212,7 +212,7 @@ async def save_stats_page_layout(
 
 @router.post("/reorder", response_model=list[dash.StatsPage])
 async def reorder_stats_pages(
-    data: ReorderRequest,
+    data: PageReorderRequest,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):

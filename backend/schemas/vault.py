@@ -18,14 +18,14 @@ class LinkedFindingResponse(BaseModel):
     class Config:
         from_attributes = True
 
-class LinkedTestCaseResponse(BaseModel):
+class VaultLinkedTestCaseResponse(BaseModel):
     id: str
     title: str
 
     class Config:
         from_attributes = True
 
-class LinkedAssetResponse(BaseModel):
+class VaultLinkedAssetResponse(BaseModel):
     id: str
     name: str
     asset_type: str
@@ -85,8 +85,8 @@ class VaultItemResponse(UserRef("created_by")):
     updated_at: datetime
     updated_by: Optional[str] = None
     findings: List[LinkedFindingResponse] = []
-    testcases: List[LinkedTestCaseResponse] = []
-    assets: List[LinkedAssetResponse] = []
+    testcases: List[VaultLinkedTestCaseResponse] = []
+    assets: List[VaultLinkedAssetResponse] = []
 
     class Config:
         from_attributes = True

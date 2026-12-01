@@ -43,7 +43,7 @@ from rate_limit import limiter
 from schemas.base import ResponseModel
 
 
-class MarkdownImageOut(ResponseModel):
+class MarkdownImageResponse(ResponseModel):
     id: str
     url: str  # embed this in the Markdown
     content_type: str
@@ -90,7 +90,7 @@ async def _check_engagement_write(user: User, engagement_id: str, db: AsyncSessi
         )
 
 
-@router.post("", status_code=status.HTTP_201_CREATED, response_model=MarkdownImageOut)
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=MarkdownImageResponse)
 @limiter.limit("60/minute")
 async def upload_markdown_image(
     request: Request,

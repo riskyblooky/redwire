@@ -27,18 +27,18 @@ class _CappedPositions(BaseModel):
         return v
 
 
-class LayoutCreate(_CappedPositions):
+class GraphLayoutCreate(_CappedPositions):
     positions: Positions = Field(..., min_length=1)
     name: str = Field("Unnamed Layout", min_length=1, max_length=NAME)
     make_active: bool = True
 
 
-class LayoutUpdate(_CappedPositions):
+class GraphLayoutUpdate(_CappedPositions):
     name: Optional[str] = Field(None, min_length=1, max_length=NAME)
     positions: Optional[Positions] = None
 
 
-class LayoutPin(_CappedPositions):
+class GraphLayoutPin(_CappedPositions):
     positions: Positions = Field(..., min_length=1)
 
 
@@ -91,13 +91,13 @@ class LayoutSummary(UserRef("pinned_by"), ResponseModel):
     pinned_at: Optional[Timestamp] = None
 
 
-class AttackerNodeOut(ResponseModel):
+class AttackerNodeResponse(ResponseModel):
     id: str
     name: str
     point_of_presence: Optional[str] = None
 
 
-class AttackerEdgeOut(ResponseModel):
+class AttackerEdgeResponse(ResponseModel):
     id: str
     attacker_node_id: str
     target_node_id: str

@@ -5,7 +5,9 @@
 - an engagement-owned sub-resource hangs off ``/engagements/{engagement_id}``
   (never a singular ``/engagement/``);
 - a route ending ``/download`` streams the file; a JSON pointer to it is
-  ``/url``.
+  ``/url``;
+- a path parameter names its entity (``{vault_item_id}``, never a bare
+  ``{item_id}``) and a collection always uses the same name for it.
 """
 
 from __future__ import annotations
@@ -53,4 +55,29 @@ def test_download_streams_and_url_points():
             (r.responses or {}).get(200, {}).get("content"))
         if r.path.endswith("/download") and not streams:
             bad.append(f"{r.path}: /download answers JSON (name it /url)")
+    assert not bad, bad
+
+
+# Parameters that aren't an entity's id.
+_NOT_IDS = {"category", "entity_type", "entity", "slot", "slug", "field", "resource_type", "path"}
+_VAGUE = {"id", "item_id", "cat_id", "artifact_id", "vault_id"}
+
+
+def test_path_parameters_name_their_entity():
+    import collections
+    names = collections.defaultdict(set)
+    bad = []
+    for r in _routes():
+        segs = r.path.strip("/").split("/")
+        for i, s in enumerate(segs):
+            if not s.startswith("{"):
+                continue
+            name = s.strip("{}").split(":")[0]
+            if name in _NOT_IDS:
+                continue
+            if name in _VAGUE or not name.endswith("_id"):
+                bad.append(f"{r.path}: {{{name}}} doesn't name its entity")
+            if i and not segs[i - 1].startswith("{"):
+                names[(segs[0], segs[i - 1])].add(name)
+    bad += [f"/{root}/…/{coll}: {sorted(n)}" for (root, coll), n in names.items() if len(n) > 1]
     assert not bad, bad

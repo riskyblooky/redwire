@@ -40,7 +40,7 @@ from models.note import Note
 from models.associations import InfraItemFinding, InfraItemTestCase, InfraItemNote, InfraVaultAccess
 from schemas.infra import (
     InfraItemCreate, InfraItemUpdate, InfraItemResponse, InfraItemDetail,
-    InfraLinkRequest, LinkedEntitySummary,
+    InfraLinkRequest, InfraLinkedEntitySummary,
 )
 from schemas.infra_vault import (
     InfraVaultItemCreate, InfraVaultItemUpdate, InfraVaultItemResponse,
@@ -193,9 +193,9 @@ async def create_infra_item(
     return item
 
 
-@router.get("/items/{item_id}", response_model=InfraItemDetail)
+@router.get("/items/{infra_item_id}", response_model=InfraItemDetail)
 async def get_infra_item(
-    item_id: str,
+    infra_item_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -208,7 +208,7 @@ async def get_infra_item(
             selectinload(InfraItem.testcases),
             selectinload(InfraItem.notes_rel),
         )
-        .where(InfraItem.id == item_id)
+        .where(InfraItem.id == infra_item_id)
     )
     item = result.scalar_one_or_none()
     if not item:
@@ -231,31 +231,31 @@ async def get_infra_item(
 
     detail = InfraItemDetail.model_validate(item)
     detail.linked_findings = [
-        LinkedEntitySummary(id=f.id, title=f.title, type="finding")
+        InfraLinkedEntitySummary(id=f.id, title=f.title, type="finding")
         for f in await visible(item.findings, "finding")
     ]
     detail.linked_testcases = [
-        LinkedEntitySummary(id=tc.id, title=tc.title, type="testcase")
+        InfraLinkedEntitySummary(id=tc.id, title=tc.title, type="testcase")
         for tc in await visible(item.testcases, "testcase")
     ]
     detail.linked_notes = [
-        LinkedEntitySummary(id=n.id, title=n.title, type="note")
+        InfraLinkedEntitySummary(id=n.id, title=n.title, type="note")
         for n in await visible(item.notes_rel, "note")
     ]
     detail.linked_count = len(detail.linked_findings) + len(detail.linked_testcases) + len(detail.linked_notes)
     return detail
 
 
-@router.put("/items/{item_id}", response_model=InfraItemResponse)
+@router.put("/items/{infra_item_id}", response_model=InfraItemResponse)
 async def update_infra_item(
-    item_id: str,
+    infra_item_id: str,
     data: InfraItemUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Update an infra item."""
     await require_global_permission(Permission.INFRA_EDIT, current_user, db)
-    result = await db.execute(select(InfraItem).where(InfraItem.id == item_id))
+    result = await db.execute(select(InfraItem).where(InfraItem.id == infra_item_id))
     item = result.scalar_one_or_none()
     if not item:
         raise HTTPException(status_code=404, detail="Infra item not found")
@@ -269,9 +269,9 @@ async def update_infra_item(
     return item
 
 
-@router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/items/{infra_item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_infra_item(
-    item_id: str,
+    infra_item_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -286,7 +286,7 @@ async def delete_infra_item(
     fires (RDW-115, follow-up to GHSA-58q3-f33p-w84m).
     """
     await require_global_permission(Permission.INFRA_DELETE, current_user, db)
-    result = await db.execute(select(InfraItem).where(InfraItem.id == item_id))
+    result = await db.execute(select(InfraItem).where(InfraItem.id == infra_item_id))
     item = result.scalar_one_or_none()
     if not item:
         raise HTTPException(status_code=404, detail="Infra item not found")
@@ -296,7 +296,7 @@ async def delete_infra_item(
     # the delete — the DB rows are the source of truth.
     child_files = await db.execute(
         select(InfraVaultItem.file_path).where(
-            InfraVaultItem.infra_item_id == item_id,
+            InfraVaultItem.infra_item_id == infra_item_id,
             InfraVaultItem.file_path.isnot(None),
         )
     )
@@ -311,9 +311,9 @@ async def delete_infra_item(
 
 # ── Linking ──────────────────────────────────────────────────────
 
-@router.post("/items/{item_id}/links/{entity_type}/{entity_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/items/{infra_item_id}/links/{entity_type}/{entity_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_infra_item(
-    item_id: str,
+    infra_item_id: str,
     entity_type: Literal["finding", "testcase", "note"],
     entity_id: str,
     db: AsyncSession = Depends(get_db),
@@ -329,7 +329,7 @@ async def link_infra_item(
     await require_global_permission(Permission.INFRA_EDIT, current_user, db)
 
     # Verify item exists
-    result = await db.execute(select(InfraItem).where(InfraItem.id == item_id))
+    result = await db.execute(select(InfraItem).where(InfraItem.id == infra_item_id))
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Infra item not found")
 
@@ -354,19 +354,19 @@ async def link_infra_item(
         if not f:
             raise HTTPException(status_code=404, detail="Finding not found")
         await _require_view(f.engagement_id, Permission.FINDING_VIEW, "finding")
-        link = InfraItemFinding(infra_item_id=item_id, finding_id=data.entity_id)
+        link = InfraItemFinding(infra_item_id=infra_item_id, finding_id=data.entity_id)
     elif data.entity_type == "testcase":
         tc = (await db.execute(select(_TC).where(_TC.id == data.entity_id))).scalar_one_or_none()
         if not tc:
             raise HTTPException(status_code=404, detail="Test case not found")
         await _require_view(tc.engagement_id, Permission.TESTCASE_VIEW, "test case")
-        link = InfraItemTestCase(infra_item_id=item_id, testcase_id=data.entity_id)
+        link = InfraItemTestCase(infra_item_id=infra_item_id, testcase_id=data.entity_id)
     elif data.entity_type == "note":
         note = (await db.execute(select(_N).where(_N.id == data.entity_id))).scalar_one_or_none()
         if not note:
             raise HTTPException(status_code=404, detail="Note not found")
         await _require_view(note.engagement_id, Permission.NOTE_VIEW, "note")
-        link = InfraItemNote(infra_item_id=item_id, note_id=data.entity_id)
+        link = InfraItemNote(infra_item_id=infra_item_id, note_id=data.entity_id)
     else:
         raise HTTPException(status_code=400, detail="Invalid entity_type")
 
@@ -382,9 +382,9 @@ async def link_infra_item(
         raise HTTPException(status_code=409, detail="Already linked")
 
 
-@router.delete("/items/{item_id}/links/{entity_type}/{entity_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/items/{infra_item_id}/links/{entity_type}/{entity_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_infra_item(
-    item_id: str,
+    infra_item_id: str,
     entity_type: Literal["finding", "testcase", "note"],
     entity_id: str,
     db: AsyncSession = Depends(get_db),
@@ -397,21 +397,21 @@ async def unlink_infra_item(
     if data.entity_type == "finding":
         result = await db.execute(
             select(InfraItemFinding).where(
-                InfraItemFinding.infra_item_id == item_id,
+                InfraItemFinding.infra_item_id == infra_item_id,
                 InfraItemFinding.finding_id == data.entity_id,
             )
         )
     elif data.entity_type == "testcase":
         result = await db.execute(
             select(InfraItemTestCase).where(
-                InfraItemTestCase.infra_item_id == item_id,
+                InfraItemTestCase.infra_item_id == infra_item_id,
                 InfraItemTestCase.testcase_id == data.entity_id,
             )
         )
     elif data.entity_type == "note":
         result = await db.execute(
             select(InfraItemNote).where(
-                InfraItemNote.infra_item_id == item_id,
+                InfraItemNote.infra_item_id == infra_item_id,
                 InfraItemNote.note_id == data.entity_id,
             )
         )
@@ -484,9 +484,9 @@ def _vault_response(vi: InfraVaultItem, cls=InfraVaultItemResponse):
     return resp
 
 
-@router.get("/items/{item_id}/vault", response_model=List[InfraVaultItemResponse])
+@router.get("/items/{infra_item_id}/vault", response_model=List[InfraVaultItemResponse])
 async def list_infra_vault(
-    item_id: str,
+    infra_item_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -496,17 +496,17 @@ async def list_infra_vault(
     # return an empty list once the parent is deleted — but returning
     # 200 for a deleted/never-existed parent is misleading and out of
     # step with the rest of the router. Mirror the existence check used
-    # by every other /items/{item_id}/* handler.
-    if not await db.get(InfraItem, item_id):
+    # by every other /items/{infra_item_id}/* handler.
+    if not await db.get(InfraItem, infra_item_id):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Infrastructure item not found",
         )
-    await _check_vault_access(item_id, current_user, db)
+    await _check_vault_access(infra_item_id, current_user, db)
 
     result = await db.execute(
         select(InfraVaultItem)
-        .where(InfraVaultItem.infra_item_id == item_id)
+        .where(InfraVaultItem.infra_item_id == infra_item_id)
         .order_by(InfraVaultItem.created_at.desc())
     )
     items = result.scalars().all()
@@ -523,24 +523,24 @@ async def list_infra_vault(
     return responses
 
 
-@router.post("/items/{item_id}/vault", response_model=InfraVaultItemResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/items/{infra_item_id}/vault", response_model=InfraVaultItemResponse, status_code=status.HTTP_201_CREATED)
 async def create_infra_vault_item(
-    item_id: str,
+    infra_item_id: str,
     data: InfraVaultItemCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Create a new vault item (credential, key, note) for an infra item."""
-    await _check_vault_access(item_id, current_user, db, require_manage=True)
+    await _check_vault_access(infra_item_id, current_user, db, require_manage=True)
 
-    infra = await db.get(InfraItem, item_id)
+    infra = await db.get(InfraItem, infra_item_id)
     if not infra:
         raise HTTPException(status_code=404, detail="Infra item not found")
 
     # EncryptedText on the column types encrypts on bind, decrypts on
     # refresh — no per-router wrapping required.
     db_item = InfraVaultItem(
-        infra_item_id=item_id,
+        infra_item_id=infra_item_id,
         **data.model_dump(),
         created_by=current_user.id,
     )
@@ -550,11 +550,11 @@ async def create_infra_vault_item(
     return _vault_response(db_item)
 
 
-# ── Fixed-path routes MUST come before {vault_id} routes ─────────
+# ── Fixed-path routes MUST come before {infra_vault_item_id} routes ─────────
 
-@router.post("/items/{item_id}/vault/upload", response_model=InfraVaultItemResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/items/{infra_item_id}/vault/upload", response_model=InfraVaultItemResponse, status_code=status.HTTP_201_CREATED)
 async def upload_infra_vault_file(
-    item_id: str,
+    infra_item_id: str,
     name: str = Form(..., max_length=255),
     description: Optional[str] = Form(None, max_length=32768),
     file: UploadFile = File(...),
@@ -562,9 +562,9 @@ async def upload_infra_vault_file(
     current_user: User = Depends(get_current_user),
 ):
     """Upload a sensitive file to an infra item's vault."""
-    await _check_vault_access(item_id, current_user, db, require_manage=True)
+    await _check_vault_access(infra_item_id, current_user, db, require_manage=True)
 
-    infra = await db.get(InfraItem, item_id)
+    infra = await db.get(InfraItem, infra_item_id)
     if not infra:
         raise HTTPException(status_code=404, detail="Infra item not found")
 
@@ -585,7 +585,7 @@ async def upload_infra_vault_file(
     )
 
     db_item = InfraVaultItem(
-        infra_item_id=item_id,
+        infra_item_id=infra_item_id,
         name=name,
         item_type="FILE",
         filename=file.filename,
@@ -599,9 +599,9 @@ async def upload_infra_vault_file(
     return _vault_response(db_item)
 
 
-@router.get("/items/{item_id}/vault/access", response_model=List[InfraVaultAccessResponse])
+@router.get("/items/{infra_item_id}/vault/access", response_model=List[InfraVaultAccessResponse])
 async def list_vault_access(
-    item_id: str,
+    infra_item_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -610,10 +610,10 @@ async def list_vault_access(
     # they need to see who else has access. It's NOT membership-manage. The
     # read-only admin (auditor) reads the list too; it holds no secrets.
     if current_user.role != UserRole.READ_ONLY_ADMIN:
-        await _check_vault_access(item_id, current_user, db, require_manage=True)
+        await _check_vault_access(infra_item_id, current_user, db, require_manage=True)
 
     result = await db.execute(
-        select(InfraVaultAccess).where(InfraVaultAccess.infra_item_id == item_id)
+        select(InfraVaultAccess).where(InfraVaultAccess.infra_item_id == infra_item_id)
     )
     grants = result.scalars().all()
 
@@ -633,9 +633,9 @@ async def list_vault_access(
     return responses
 
 
-@router.post("/items/{item_id}/vault/access", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/items/{infra_item_id}/vault/access", status_code=status.HTTP_204_NO_CONTENT)
 async def grant_vault_access(
-    item_id: str,
+    infra_item_id: str,
     body: InfraVaultAccessGrant,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -648,7 +648,7 @@ async def grant_vault_access(
     a can_manage=True grantee can onboard view-only users but cannot
     delegate further management.
     """
-    await _check_vault_membership_manage(item_id, current_user, db)
+    await _check_vault_membership_manage(infra_item_id, current_user, db)
     user_id, can_manage = body.user_id, body.can_manage
 
     # Only manage_all_infra_vault holders can delegate ACL management
@@ -666,7 +666,7 @@ async def grant_vault_access(
 
     existing = await db.execute(
         select(InfraVaultAccess).where(
-            InfraVaultAccess.infra_item_id == item_id,
+            InfraVaultAccess.infra_item_id == infra_item_id,
             InfraVaultAccess.user_id == user_id,
         )
     )
@@ -674,7 +674,7 @@ async def grant_vault_access(
         raise HTTPException(status_code=409, detail="Access already granted")
 
     grant = InfraVaultAccess(
-        infra_item_id=item_id,
+        infra_item_id=infra_item_id,
         user_id=user_id,
         granted_by=current_user.id,
         can_manage=can_manage,
@@ -683,9 +683,9 @@ async def grant_vault_access(
     await db.commit()
 
 
-@router.get("/items/{item_id}/vault/check-access", response_model=VaultAccessCheck)
+@router.get("/items/{infra_item_id}/vault/check-access", response_model=VaultAccessCheck)
 async def check_vault_access(
-    item_id: str,
+    infra_item_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -699,7 +699,7 @@ async def check_vault_access(
 
     result = await db.execute(
         select(InfraVaultAccess).where(
-            InfraVaultAccess.infra_item_id == item_id,
+            InfraVaultAccess.infra_item_id == infra_item_id,
             InfraVaultAccess.user_id == current_user.id,
         )
     )
@@ -711,9 +711,9 @@ async def check_vault_access(
     return {"has_access": has_access, "can_manage": can_manage}
 
 
-@router.delete("/items/{item_id}/vault/access/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/items/{infra_item_id}/vault/access/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def revoke_vault_access(
-    item_id: str,
+    infra_item_id: str,
     user_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -723,11 +723,11 @@ async def revoke_vault_access(
     Membership-management gate (GHSA-58q3-f33p-w84m): only admins /
     team-leads, or grantees who hold can_manage=True on this item.
     """
-    await _check_vault_membership_manage(item_id, current_user, db)
+    await _check_vault_membership_manage(infra_item_id, current_user, db)
 
     result = await db.execute(
         select(InfraVaultAccess).where(
-            InfraVaultAccess.infra_item_id == item_id,
+            InfraVaultAccess.infra_item_id == infra_item_id,
             InfraVaultAccess.user_id == user_id,
         )
     )
@@ -748,7 +748,7 @@ async def revoke_vault_access(
     await db.commit()
 
 
-# ── Parameterized {vault_id} routes ──────────────────────────────
+# ── Parameterized {infra_vault_item_id} routes ──────────────────────────────
 
 async def _get_vault_item(db: AsyncSession, item_id: str, vault_id: str) -> Optional[InfraVaultItem]:
     return (await db.execute(
@@ -759,10 +759,10 @@ async def _get_vault_item(db: AsyncSession, item_id: str, vault_id: str) -> Opti
     )).scalar_one_or_none()
 
 
-@router.get("/items/{item_id}/vault/{vault_id}/reveal", response_model=InfraVaultItemRevealResponse)
+@router.get("/items/{infra_item_id}/vault/{infra_vault_item_id}/reveal", response_model=InfraVaultItemRevealResponse)
 async def reveal_infra_vault_item(
-    item_id: str,
-    vault_id: str,
+    infra_item_id: str,
+    infra_vault_item_id: str,
     request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -772,32 +772,32 @@ async def reveal_infra_vault_item(
     Center event (deduped per user+item over 5 minutes, like the engagement
     vault). Infra items have no engagement, so this isn't an activity-log
     row — those broadcast to every dashboard subscriber when unscoped."""
-    await _check_vault_access(item_id, current_user, db)
-    vi = await _get_vault_item(db, item_id, vault_id)
+    await _check_vault_access(infra_item_id, current_user, db)
+    vi = await _get_vault_item(db, infra_item_id, infra_vault_item_id)
     if not vi:
         raise HTTPException(status_code=404, detail="Vault item not found")
     if should_log_vault_access(current_user.id, vi.id):
         await record_security_event("infra_vault_accessed", request=request, actor=current_user,
-                                    user=current_user, details={"infra_item_id": item_id,
+                                    user=current_user, details={"infra_item_id": infra_item_id,
                                     "vault_item_id": vi.id, "name": vi.name, "via": "reveal"})
     return _vault_response(vi, InfraVaultItemRevealResponse)
 
 
-@router.put("/items/{item_id}/vault/{vault_id}", response_model=InfraVaultItemResponse)
+@router.put("/items/{infra_item_id}/vault/{infra_vault_item_id}", response_model=InfraVaultItemResponse)
 async def update_infra_vault_item(
-    item_id: str,
-    vault_id: str,
+    infra_item_id: str,
+    infra_vault_item_id: str,
     data: InfraVaultItemUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Update a vault item."""
-    await _check_vault_access(item_id, current_user, db, require_manage=True)
+    await _check_vault_access(infra_item_id, current_user, db, require_manage=True)
 
     result = await db.execute(
         select(InfraVaultItem).where(
-            InfraVaultItem.id == vault_id,
-            InfraVaultItem.infra_item_id == item_id,
+            InfraVaultItem.id == infra_vault_item_id,
+            InfraVaultItem.infra_item_id == infra_item_id,
         )
     )
     vi = result.scalar_one_or_none()
@@ -816,20 +816,20 @@ async def update_infra_vault_item(
     return _vault_response(vi)
 
 
-@router.delete("/items/{item_id}/vault/{vault_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/items/{infra_item_id}/vault/{infra_vault_item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_infra_vault_item(
-    item_id: str,
-    vault_id: str,
+    infra_item_id: str,
+    infra_vault_item_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Delete a vault item. Also removes file from MinIO if it's a file type."""
-    await _check_vault_access(item_id, current_user, db, require_manage=True)
+    await _check_vault_access(infra_item_id, current_user, db, require_manage=True)
 
     result = await db.execute(
         select(InfraVaultItem).where(
-            InfraVaultItem.id == vault_id,
-            InfraVaultItem.infra_item_id == item_id,
+            InfraVaultItem.id == infra_vault_item_id,
+            InfraVaultItem.infra_item_id == infra_item_id,
         )
     )
     vi = result.scalar_one_or_none()
@@ -841,22 +841,22 @@ async def delete_infra_vault_item(
     await db.commit()
 
 
-@router.get("/items/{item_id}/vault/{vault_id}/download", response_class=StreamingResponse,
+@router.get("/items/{infra_item_id}/vault/{infra_vault_item_id}/download", response_class=StreamingResponse,
             responses={200: {"content": {"application/octet-stream": {}}, "description": "The stored file"}})
 async def download_infra_vault_file(
-    item_id: str,
-    vault_id: str,
+    infra_item_id: str,
+    infra_vault_item_id: str,
     request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Download a file from the infra vault."""
-    await _check_vault_access(item_id, current_user, db)
+    await _check_vault_access(infra_item_id, current_user, db)
 
     result = await db.execute(
         select(InfraVaultItem).where(
-            InfraVaultItem.id == vault_id,
-            InfraVaultItem.infra_item_id == item_id,
+            InfraVaultItem.id == infra_vault_item_id,
+            InfraVaultItem.infra_item_id == infra_item_id,
         )
     )
     vi = result.scalar_one_or_none()
@@ -864,7 +864,7 @@ async def download_infra_vault_file(
         raise HTTPException(status_code=404, detail="File not found")
     if should_log_vault_access(current_user.id, vi.id):
         await record_security_event("infra_vault_accessed", request=request, actor=current_user,
-                                    user=current_user, details={"infra_item_id": item_id,
+                                    user=current_user, details={"infra_item_id": infra_item_id,
                                     "vault_item_id": vi.id, "name": vi.name, "via": "download"})
 
     # decrypt_bytes falls back to the raw payload if the stored blob

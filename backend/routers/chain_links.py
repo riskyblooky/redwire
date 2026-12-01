@@ -15,7 +15,7 @@ from models.chain_link import ChainLink, CHAIN_NODE_TYPES, CHAIN_RELATION_DEFAUL
 from models.associations import FindingTestCase, VaultItemFinding, VaultItemTestCase
 from schemas.chain_link import (
     ChainNodeRef, ChainLinkCreate, ChainLinkNoteUpdate,
-    ChainLinkOut, ChainNeighbor, ChainLinksForEntity,
+    ChainLinkResponse, ChainNeighbor, ChainLinksForEntity,
 )
 from auth.dependencies import get_current_user
 from auth.rbac import has_engagement_perm, viewable_types
@@ -173,7 +173,7 @@ async def _verify_engagement(engagement_id: str, db: AsyncSession):
 # Reads
 # ═══════════════════════════════════════════════════════════
 
-@router.get("/{engagement_id}/chain-links", response_model=list[ChainLinkOut])
+@router.get("/{engagement_id}/chain-links", response_model=list[ChainLinkResponse])
 async def list_chain_links(
     engagement_id: str,
     db: AsyncSession = Depends(get_db),
@@ -191,7 +191,7 @@ async def list_chain_links(
     # An edge with an endpoint the caller can't view is left out entirely.
     rows = [r for r in rows if r.source_type in seen and r.target_type in seen]
     return [
-        ChainLinkOut(
+        ChainLinkResponse(
             id=row.id, relation=row.relation, note=row.note,
             source=_resolve(maps, row.source_type, row.source_id),
             target=_resolve(maps, row.target_type, row.target_id),
@@ -310,7 +310,7 @@ def _node_name(entity) -> str:
     return getattr(entity, "title", None) or getattr(entity, "name", None) or "item"
 
 
-@router.post("/{engagement_id}/chain-links", response_model=ChainLinkOut, status_code=201)
+@router.post("/{engagement_id}/chain-links", response_model=ChainLinkResponse, status_code=201)
 async def create_chain_link(
     engagement_id: str,
     body: ChainLinkCreate,
@@ -407,7 +407,7 @@ async def create_chain_link(
 
     # src/tgt are already loaded — resolve the response directly instead of
     # re-scanning the whole engagement via _load_node_maps.
-    return ChainLinkOut(
+    return ChainLinkResponse(
         id=link.id, relation=link.relation, note=link.note,
         source=_ref_from_entity(body.source_type, src),
         target=_ref_from_entity(body.target_type, tgt),
@@ -429,7 +429,7 @@ async def _log_chain_change(db, engagement_id, current_user, source, target, act
     )
 
 
-@router.put("/{engagement_id}/chain-links/{link_id}", response_model=ChainLinkOut)
+@router.put("/{engagement_id}/chain-links/{link_id}", response_model=ChainLinkResponse)
 async def update_chain_link_note(
     engagement_id: str,
     link_id: str,
@@ -454,7 +454,7 @@ async def update_chain_link_note(
     # Resolve just the two endpoints rather than scanning the whole engagement.
     source = await _resolve_one(link.source_type, link.source_id, db)
     target = await _resolve_one(link.target_type, link.target_id, db)
-    out = ChainLinkOut(id=link.id, relation=link.relation, note=link.note, source=source, target=target)
+    out = ChainLinkResponse(id=link.id, relation=link.relation, note=link.note, source=source, target=target)
     # Built first: the log helper commits, which expires `link`.
     await _log_chain_change(db, engagement_id, current_user, source, target,
                             "updated_chain", "Edited the note on chain")

@@ -97,3 +97,13 @@ async def test_get_routes_answer_their_model(client, db_session, make_user, auth
             failures.append(f"{r.path}: {resp.status_code} {resp.text[:300]}")
     assert called > 50, called
     assert not failures, "\n".join(failures)
+
+
+def test_schema_names_are_unique_and_conventional():
+    """Two models with one name make OpenAPI fall back to module-qualified
+    names (``schemas__vault__LinkedAssetResponse``); responses are named
+    ``*Response``, not ``*Out``."""
+    names = app.openapi()["components"]["schemas"]
+    bad = [n for n in names if "__" in n and not n.startswith("Body_")]
+    bad += [n for n in names if n.endswith("Out")]
+    assert not bad, bad

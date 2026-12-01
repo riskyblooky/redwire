@@ -74,7 +74,7 @@ class GroupPermissionsUpdate(BaseModel):
     permissions: List[str]
 
 
-class GroupResponse(BaseModel):
+class GroupDetailResponse(BaseModel):
     """Group response with permission details."""
     id: str
     name: str
@@ -88,7 +88,7 @@ class GroupResponse(BaseModel):
         from_attributes = True
 
 
-async def _group_response(db: AsyncSession, group, permissions=None) -> "GroupResponse":
+async def _group_response(db: AsyncSession, group, permissions=None) -> "GroupDetailResponse":
     """A group's response with its real member count (create/update used
     to report 0 and drop is_system / is_default)."""
     from models.group import user_groups
@@ -101,7 +101,7 @@ async def _group_response(db: AsyncSession, group, permissions=None) -> "GroupRe
         permissions = (await db.execute(
             select(GroupPermissions.permissions).where(GroupPermissions.group_id == group.id)
         )).scalar_one_or_none() or []
-    return GroupResponse(
+    return GroupDetailResponse(
         id=group.id, name=group.name, description=group.description, permissions=permissions,
         member_count=count, is_system=bool(group.is_system), is_default=bool(group.is_default),
     )
@@ -128,7 +128,7 @@ class EngagementRolePermissionsUpdate(BaseModel):
     permissions: List[str]
 
 
-class EngagementRoleResponse(BaseModel):
+class EngagementRoleDetailResponse(BaseModel):
     """Role response with permission details."""
     id: str
     name: str
@@ -177,7 +177,7 @@ async def list_permissions(
 
 @router.get(
     "/groups",
-    response_model=List[GroupResponse],
+    response_model=List[GroupDetailResponse],
 )
 async def list_groups(
     current_user: User = Depends(get_current_user),
@@ -203,7 +203,7 @@ async def list_groups(
         if group.permission_set:
             perms = group.permission_set.permissions or []
         
-        response.append(GroupResponse(
+        response.append(GroupDetailResponse(
             id=group.id,
             name=group.name,
             description=group.description,
@@ -216,7 +216,7 @@ async def list_groups(
     return response
 
 
-@router.post("/groups", response_model=GroupResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/groups", response_model=GroupDetailResponse, status_code=status.HTTP_201_CREATED)
 async def create_group(
     group_data: GroupCreate,
     current_user: User = Depends(get_current_user),
@@ -253,7 +253,7 @@ async def create_group(
     return await _group_response(db, new_group, permissions=[])
 
 
-@router.put("/groups/{group_id}", response_model=GroupResponse)
+@router.put("/groups/{group_id}", response_model=GroupDetailResponse)
 async def update_group(
     group_id: str,
     group_data: GroupUpdate,
@@ -313,7 +313,7 @@ async def delete_group(
     await db.commit()
 
 
-@router.put("/groups/{group_id}/permissions", response_model=GroupResponse)
+@router.put("/groups/{group_id}/permissions", response_model=GroupDetailResponse)
 async def update_group_permissions(
     group_id: str,
     perm_data: GroupPermissionsUpdate,
@@ -386,7 +386,7 @@ async def update_group_permissions(
 
 @router.get(
     "/engagement-roles",
-    response_model=List[EngagementRoleResponse],
+    response_model=List[EngagementRoleDetailResponse],
 )
 async def list_engagement_roles(
     current_user: User = Depends(get_current_user),
@@ -409,7 +409,7 @@ async def list_engagement_roles(
         if role.permission_set:
             perms = role.permission_set.permissions or []
         
-        response.append(EngagementRoleResponse(
+        response.append(EngagementRoleDetailResponse(
             id=role.id,
             name=role.name,
             description=role.description,
@@ -419,7 +419,7 @@ async def list_engagement_roles(
     return response
 
 
-@router.post("/engagement-roles", response_model=EngagementRoleResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/engagement-roles", response_model=EngagementRoleDetailResponse, status_code=status.HTTP_201_CREATED)
 async def create_engagement_role(
     role_data: EngagementRoleCreate,
     current_user: User = Depends(get_current_user),
@@ -453,7 +453,7 @@ async def create_engagement_role(
     await db.commit()
     await db.refresh(new_role)
     
-    return EngagementRoleResponse(
+    return EngagementRoleDetailResponse(
         id=new_role.id,
         name=new_role.name,
         description=new_role.description,
@@ -461,7 +461,7 @@ async def create_engagement_role(
     )
 
 
-@router.put("/engagement-roles/{role_id}", response_model=EngagementRoleResponse)
+@router.put("/engagement-roles/{role_id}", response_model=EngagementRoleDetailResponse)
 async def update_engagement_role(
     role_id: str,
     role_data: EngagementRoleUpdate,
@@ -488,7 +488,7 @@ async def update_engagement_role(
     
     perms = role.permission_set.permissions if role.permission_set else []
     
-    return EngagementRoleResponse(
+    return EngagementRoleDetailResponse(
         id=role.id,
         name=role.name,
         description=role.description,
@@ -521,7 +521,7 @@ async def delete_engagement_role(
     await db.commit()
 
 
-@router.put("/engagement-roles/{role_id}/permissions", response_model=EngagementRoleResponse)
+@router.put("/engagement-roles/{role_id}/permissions", response_model=EngagementRoleDetailResponse)
 async def update_engagement_role_permissions(
     role_id: str,
     perm_data: EngagementRolePermissionsUpdate,
@@ -575,7 +575,7 @@ async def update_engagement_role_permissions(
     await db.commit()
     await db.refresh(role)
     
-    return EngagementRoleResponse(
+    return EngagementRoleDetailResponse(
         id=role.id,
         name=role.name,
         description=role.description,

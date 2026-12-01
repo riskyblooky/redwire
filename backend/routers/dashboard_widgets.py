@@ -98,15 +98,15 @@ class WidgetUpdate(BaseModel):
     config: Optional[dict] = None
     is_active: Optional[bool] = None
 
-class LayoutItem(BaseModel):
+class DashboardLayoutItem(BaseModel):
     widget_id: str
     x: int = 0
     y: int = 0
     w: int = 1
     h: int = 1
 
-class LayoutUpdate(BaseModel):
-    layout: List[LayoutItem]
+class DashboardLayoutUpdate(BaseModel):
+    layout: List[DashboardLayoutItem]
 
 class QueryFilter(BaseModel):
     column: str = Field(..., max_length=64)
@@ -738,7 +738,7 @@ async def get_layout(
 
 @router.put("/layout", response_model=dash.DashboardLayout)
 async def save_layout(
-    data: LayoutUpdate,
+    data: DashboardLayoutUpdate,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):

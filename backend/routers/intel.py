@@ -25,7 +25,7 @@ from models.associations import IntelItemFinding, IntelItemTestCase, IntelItemNo
 from schemas.intel import (
     IntelItemCreate, IntelItemUpdate, IntelItemResponse, IntelItemDetail,
     IntelFeedCreate, IntelFeedResponse,
-    IntelLinkRequest, LinkedEntitySummary, IntelAttachmentResponse,
+    IntelLinkRequest, IntelLinkedEntitySummary, IntelAttachmentResponse,
 )
 from utils.storage import storage_service
 from utils.uploads import (
@@ -134,9 +134,9 @@ async def _can_view_linked(current_user: User, eng_id: str, perm: Permission, db
     return await has_engagement_perm(current_user, eng_id, perm, db)
 
 
-@router.get("/items/{item_id}", response_model=IntelItemDetail)
+@router.get("/items/{intel_item_id}", response_model=IntelItemDetail)
 async def get_intel_item(
-    item_id: str,
+    intel_item_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -150,7 +150,7 @@ async def get_intel_item(
             selectinload(IntelItem.notes),
             selectinload(IntelItem.attachments),
         )
-        .where(IntelItem.id == item_id)
+        .where(IntelItem.id == intel_item_id)
     )
     item = result.scalar_one_or_none()
     if not item:
@@ -170,15 +170,15 @@ async def get_intel_item(
 
     detail = IntelItemDetail.model_validate(item)
     detail.linked_findings = [
-        LinkedEntitySummary(id=f.id, title=f.title, type="finding")
+        IntelLinkedEntitySummary(id=f.id, title=f.title, type="finding")
         for f in await visible(item.findings, Permission.FINDING_VIEW)
     ]
     detail.linked_testcases = [
-        LinkedEntitySummary(id=tc.id, title=tc.title, type="testcase")
+        IntelLinkedEntitySummary(id=tc.id, title=tc.title, type="testcase")
         for tc in await visible(item.testcases, Permission.TESTCASE_VIEW)
     ]
     detail.linked_notes = [
-        LinkedEntitySummary(id=n.id, title=n.title, type="note")
+        IntelLinkedEntitySummary(id=n.id, title=n.title, type="note")
         for n in await visible(item.notes, Permission.NOTE_VIEW)
     ]
     detail.linked_count = len(detail.linked_findings) + len(detail.linked_testcases) + len(detail.linked_notes)
@@ -188,16 +188,16 @@ async def get_intel_item(
     return detail
 
 
-@router.put("/items/{item_id}", response_model=IntelItemResponse)
+@router.put("/items/{intel_item_id}", response_model=IntelItemResponse)
 async def update_intel_item(
-    item_id: str,
+    intel_item_id: str,
     data: IntelItemUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Update an intel item."""
     await require_global_permission(Permission.INTEL_EDIT, current_user, db)
-    result = await db.execute(select(IntelItem).where(IntelItem.id == item_id))
+    result = await db.execute(select(IntelItem).where(IntelItem.id == intel_item_id))
     item = result.scalar_one_or_none()
     if not item:
         raise HTTPException(status_code=404, detail="Intel item not found")
@@ -221,15 +221,15 @@ async def _delete_attachment_objects_after_commit(db: AsyncSession, where) -> No
         storage_tx.delete_after_commit(db, key)
 
 
-@router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/items/{intel_item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_intel_item(
-    item_id: str,
+    intel_item_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Delete an intel item."""
     await require_global_permission(Permission.INTEL_DELETE, current_user, db)
-    result = await db.execute(select(IntelItem).where(IntelItem.id == item_id))
+    result = await db.execute(select(IntelItem).where(IntelItem.id == intel_item_id))
     item = result.scalar_one_or_none()
     if not item:
         raise HTTPException(status_code=404, detail="Intel item not found")
@@ -250,9 +250,9 @@ def _require_linked_view(current_user: User, db: AsyncSession):
     return _require_view
 
 
-@router.post("/items/{item_id}/links/{entity_type}/{entity_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/items/{intel_item_id}/links/{entity_type}/{entity_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_intel_item(
-    item_id: str,
+    intel_item_id: str,
     entity_type: Literal["finding", "testcase", "note"],
     entity_id: str,
     db: AsyncSession = Depends(get_db),
@@ -262,7 +262,7 @@ async def link_intel_item(
     data = IntelLinkRequest(entity_type=entity_type, entity_id=entity_id)
     await require_global_permission(Permission.INTEL_EDIT, current_user, db)
     # Verify item exists
-    result = await db.execute(select(IntelItem).where(IntelItem.id == item_id))
+    result = await db.execute(select(IntelItem).where(IntelItem.id == intel_item_id))
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Intel item not found")
 
@@ -277,13 +277,13 @@ async def link_intel_item(
         await _require_view(finding.engagement_id, Permission.FINDING_VIEW, "finding")
         existing = await db.execute(
             select(IntelItemFinding).where(
-                IntelItemFinding.intel_item_id == item_id,
+                IntelItemFinding.intel_item_id == intel_item_id,
                 IntelItemFinding.finding_id == data.entity_id,
             )
         )
         if existing.scalar_one_or_none():
             raise HTTPException(status_code=409, detail="Already linked")
-        db.add(IntelItemFinding(intel_item_id=item_id, finding_id=data.entity_id))
+        db.add(IntelItemFinding(intel_item_id=intel_item_id, finding_id=data.entity_id))
     elif data.entity_type == "testcase":
         tc = (await db.execute(select(TestCase).where(TestCase.id == data.entity_id))).scalar_one_or_none()
         if not tc:
@@ -291,13 +291,13 @@ async def link_intel_item(
         await _require_view(tc.engagement_id, Permission.TESTCASE_VIEW, "test case")
         existing = await db.execute(
             select(IntelItemTestCase).where(
-                IntelItemTestCase.intel_item_id == item_id,
+                IntelItemTestCase.intel_item_id == intel_item_id,
                 IntelItemTestCase.testcase_id == data.entity_id,
             )
         )
         if existing.scalar_one_or_none():
             raise HTTPException(status_code=409, detail="Already linked")
-        db.add(IntelItemTestCase(intel_item_id=item_id, testcase_id=data.entity_id))
+        db.add(IntelItemTestCase(intel_item_id=intel_item_id, testcase_id=data.entity_id))
     elif data.entity_type == "note":
         note = (await db.execute(select(Note).where(Note.id == data.entity_id))).scalar_one_or_none()
         if not note:
@@ -305,22 +305,22 @@ async def link_intel_item(
         await _require_view(note.engagement_id, Permission.NOTE_VIEW, "note")
         existing = await db.execute(
             select(IntelItemNote).where(
-                IntelItemNote.intel_item_id == item_id,
+                IntelItemNote.intel_item_id == intel_item_id,
                 IntelItemNote.note_id == data.entity_id,
             )
         )
         if existing.scalar_one_or_none():
             raise HTTPException(status_code=409, detail="Already linked")
-        db.add(IntelItemNote(intel_item_id=item_id, note_id=data.entity_id))
+        db.add(IntelItemNote(intel_item_id=intel_item_id, note_id=data.entity_id))
     else:
         raise HTTPException(status_code=400, detail="entity_type must be 'finding', 'testcase', or 'note'")
 
     await db.commit()
 
 
-@router.delete("/items/{item_id}/links/{entity_type}/{entity_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/items/{intel_item_id}/links/{entity_type}/{entity_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_intel_item(
-    item_id: str,
+    intel_item_id: str,
     entity_type: Literal["finding", "testcase", "note"],
     entity_id: str,
     db: AsyncSession = Depends(get_db),
@@ -343,7 +343,7 @@ async def unlink_intel_item(
     if data.entity_type == "finding":
         result = await db.execute(
             select(IntelItemFinding).where(
-                IntelItemFinding.intel_item_id == item_id,
+                IntelItemFinding.intel_item_id == intel_item_id,
                 IntelItemFinding.finding_id == data.entity_id,
             )
         )
@@ -351,7 +351,7 @@ async def unlink_intel_item(
     elif data.entity_type == "testcase":
         result = await db.execute(
             select(IntelItemTestCase).where(
-                IntelItemTestCase.intel_item_id == item_id,
+                IntelItemTestCase.intel_item_id == intel_item_id,
                 IntelItemTestCase.testcase_id == data.entity_id,
             )
         )
@@ -359,7 +359,7 @@ async def unlink_intel_item(
     elif data.entity_type == "note":
         result = await db.execute(
             select(IntelItemNote).where(
-                IntelItemNote.intel_item_id == item_id,
+                IntelItemNote.intel_item_id == intel_item_id,
                 IntelItemNote.note_id == data.entity_id,
             )
         )
@@ -415,9 +415,9 @@ async def get_intel_by_entity(
 
 # ── Attachments ──────────────────────────────────────────────────
 
-@router.post("/items/{item_id}/attachments", response_model=List[IntelAttachmentResponse], status_code=status.HTTP_201_CREATED)
+@router.post("/items/{intel_item_id}/attachments", response_model=List[IntelAttachmentResponse], status_code=status.HTTP_201_CREATED)
 async def upload_intel_attachments(
-    item_id: str,
+    intel_item_id: str,
     files: List[UploadFile] = FastAPIFile(...),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -426,7 +426,7 @@ async def upload_intel_attachments(
     await require_global_permission(Permission.INTEL_EDIT, current_user, db)
 
     # Verify item exists
-    result = await db.execute(select(IntelItem).where(IntelItem.id == item_id))
+    result = await db.execute(select(IntelItem).where(IntelItem.id == intel_item_id))
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Intel item not found")
 
@@ -441,13 +441,13 @@ async def upload_intel_attachments(
         # quotes, control characters); it lives in original_filename.
         ext = os.path.splitext(file.filename or "")[1]
         ext = ext if re.fullmatch(r"\.[A-Za-z0-9]{1,10}", ext) else ""
-        storage_key = f"intel/{item_id}/{_uuid.uuid4()}{ext}"
+        storage_key = f"intel/{intel_item_id}/{_uuid.uuid4()}{ext}"
         content_type = file.content_type or "application/octet-stream"
 
         await storage_tx.upload(db, content, storage_key, content_type)
 
         attachment = IntelAttachment(
-            intel_item_id=item_id,
+            intel_item_id=intel_item_id,
             filename=storage_key,
             original_filename=sanitize_original_filename(file.filename),
             file_size=len(content),
@@ -464,9 +464,9 @@ async def upload_intel_attachments(
     return created
 
 
-@router.get("/items/{item_id}/attachments/{attachment_id}/url", response_model=AttachmentUrl)
+@router.get("/items/{intel_item_id}/attachments/{attachment_id}/url", response_model=AttachmentUrl)
 async def download_intel_attachment(
-    item_id: str,
+    intel_item_id: str,
     attachment_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -477,7 +477,7 @@ async def download_intel_attachment(
     result = await db.execute(
         select(IntelAttachment).where(
             IntelAttachment.id == attachment_id,
-            IntelAttachment.intel_item_id == item_id,
+            IntelAttachment.intel_item_id == intel_item_id,
         )
     )
     attachment = result.scalar_one_or_none()
@@ -488,9 +488,9 @@ async def download_intel_attachment(
     return {"url": url, "filename": attachment.original_filename}
 
 
-@router.delete("/items/{item_id}/attachments/{attachment_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/items/{intel_item_id}/attachments/{attachment_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_intel_attachment(
-    item_id: str,
+    intel_item_id: str,
     attachment_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -501,7 +501,7 @@ async def delete_intel_attachment(
     result = await db.execute(
         select(IntelAttachment).where(
             IntelAttachment.id == attachment_id,
-            IntelAttachment.intel_item_id == item_id,
+            IntelAttachment.intel_item_id == intel_item_id,
         )
     )
     attachment = result.scalar_one_or_none()

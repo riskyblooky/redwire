@@ -22,7 +22,7 @@ from models.custom_field_definition import (
 )
 from schemas.custom_field import (
     CustomFieldDefinitionCreate, CustomFieldDefinitionUpdate,
-    CustomFieldDefinitionResponse, ReorderRequest,
+    CustomFieldDefinitionResponse, FieldReorderRequest,
 )
 from auth.dependencies import get_current_user, WRITE_ADMIN_ROLES, require_global_perm
 from models.permission import Permission
@@ -182,7 +182,7 @@ async def update_definition(
 )
 async def reorder_definitions(
     entity: str,
-    data: ReorderRequest,
+    data: FieldReorderRequest,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):

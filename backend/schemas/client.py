@@ -66,13 +66,13 @@ class ClientTreeNode(BaseModel):
 
 # ============ Reorder Schema ============
 
-class ReorderItem(BaseModel):
+class ClientReorderItem(BaseModel):
     id: str
     sort_order: int
     parent_id: Optional[str] = None
 
 class ClientReorderRequest(BaseModel):
-    items: List[ReorderItem]
+    items: List[ClientReorderItem]
 
 
 # ============ Stats / Comparison Schemas ============

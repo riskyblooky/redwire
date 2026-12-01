@@ -22,7 +22,7 @@ from schemas.user_ref import UserRef
 
 
 
-class TagResponse(BaseModel):
+class TagSummary(BaseModel):
     id: str
     name: str
     color: Optional[str] = None
@@ -30,7 +30,7 @@ class TagResponse(BaseModel):
     class Config:
         from_attributes = True
 
-class LinkedTestCaseResponse(BaseModel):
+class FindingLinkedTestCaseResponse(BaseModel):
     id: str
     title: str
 
@@ -54,7 +54,7 @@ class LinkedCleanupArtifactResponse(BaseModel):
     class Config:
         from_attributes = True
 
-class LinkedAssetResponse(AssetBase):
+class FindingLinkedAssetResponse(AssetBase):
     id: str
     remediated: bool = False
     remediated_at: Optional[str] = None
@@ -127,9 +127,9 @@ class FindingResponse(FindingBase, UserRef("created_by")):
     updated_at: datetime
     updated_by: Optional[str] = None
     evidence: list[EvidenceResponse] = []
-    assets: list[LinkedAssetResponse] = []
-    tags: list[TagResponse] = []
-    testcases: list[LinkedTestCaseResponse] = []
+    assets: list[FindingLinkedAssetResponse] = []
+    tags: list[TagSummary] = []
+    testcases: list[FindingLinkedTestCaseResponse] = []
     vault_items: list[LinkedVaultItemResponse] = []
     cleanup_artifacts: list[LinkedCleanupArtifactResponse] = []
     attack_technique_ids: list[str] = []

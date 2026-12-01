@@ -1,7 +1,6 @@
 from pydantic import BaseModel, ConfigDict, Field
 from typing import List, Optional
 from datetime import datetime
-from enum import Enum
 from schemas._field_limits import (
     DESCRIPTION,
     UUID_FIELD,
@@ -12,12 +11,8 @@ from schemas._field_limits import (
     TITLE,
 )
 
-
-class SectionType(str, Enum):
-    TEXT = "text"
-    FINDINGS = "findings"
-    TESTCASES = "testcases"
-    CLEANUP_ARTIFACTS = "cleanup_artifacts"
+# One definition, the model's: its values are what report layouts store.
+from models.report_layout import SectionType
 
 
 # ── Report Section schemas ──

@@ -76,7 +76,7 @@ class QuerySchema(ResponseModel):
     custom_field_labels: dict[str, str]  # "cf:<key>" -> label
 
 
-class Metric(ResponseModel):
+class ComputedMetric(ResponseModel):
     key: str
     label: str
     value: float
@@ -85,7 +85,7 @@ class Metric(ResponseModel):
 
 
 class ComputedMetrics(ResponseModel):
-    metrics: list[Metric]
+    metrics: list[ComputedMetric]
 
 
 class StatsPage(ResponseModel):

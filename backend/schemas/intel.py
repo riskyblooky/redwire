@@ -92,7 +92,7 @@ class IntelItemUpdate(BaseModel):
     _v_source_url = field_validator("source_url")(_validate_source_url)
 
 
-class LinkedEntitySummary(BaseModel):
+class IntelLinkedEntitySummary(BaseModel):
     id: str
     title: str
     type: str  # "finding", "testcase", "note"
@@ -129,9 +129,9 @@ class IntelAttachmentResponse(BaseModel):
         from_attributes = True
 
 class IntelItemDetail(IntelItemResponse):
-    linked_findings: List[LinkedEntitySummary] = []
-    linked_testcases: List[LinkedEntitySummary] = []
-    linked_notes: List[LinkedEntitySummary] = []
+    linked_findings: List[IntelLinkedEntitySummary] = []
+    linked_testcases: List[IntelLinkedEntitySummary] = []
+    linked_notes: List[IntelLinkedEntitySummary] = []
     attachments: List[IntelAttachmentResponse] = []
 
 

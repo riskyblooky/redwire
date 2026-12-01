@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field
 from typing import Optional, List
 from datetime import datetime
-from schemas.finding import TagResponse
+from schemas.finding import TagSummary
 from schemas.evidence import EvidenceResponse
 from schemas._field_limits import (
     ENUM_STR,
@@ -90,7 +90,7 @@ class TestCaseAssetPorts(BaseModel):
     port_ids: Optional[list[str]] = Field(None, max_length=1000)
 
 
-class LinkedAssetResponse(BaseModel):
+class TestCaseLinkedAssetResponse(BaseModel):
     id: str
     name: str
     asset_type: str
@@ -112,10 +112,10 @@ class TestCaseResponse(TestCaseBase, UserRef("created_by")):
     unresolved_thread_count: int = 0
     findings: list[LinkedFindingResponse] = []
     vault_items: list[LinkedVaultItemResponse] = []
-    assets: list[LinkedAssetResponse] = []
+    assets: list[TestCaseLinkedAssetResponse] = []
     cleanup_artifacts: list[LinkedCleanupArtifactResponse] = []
     evidence: list[EvidenceResponse] = []
-    tags: list[TagResponse] = []
+    tags: list[TagSummary] = []
     attack_technique_ids: list[str] = []
 
     class Config:

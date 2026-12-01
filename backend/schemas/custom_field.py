@@ -54,10 +54,10 @@ class CustomFieldDefinitionResponse(BaseModel):
         from_attributes = True
 
 
-class ReorderItem(BaseModel):
+class FieldReorderItem(BaseModel):
     id: str
     position: int = Field(..., ge=0)
 
 
-class ReorderRequest(BaseModel):
-    fields: List[ReorderItem] = Field(..., min_length=1)
+class FieldReorderRequest(BaseModel):
+    fields: List[FieldReorderItem] = Field(..., min_length=1)

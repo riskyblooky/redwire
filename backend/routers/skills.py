@@ -54,16 +54,16 @@ async def create_category(
     return cat
 
 
-@router.put("/categories/{cat_id}", response_model=SkillCategoryResponse)
+@router.put("/categories/{category_id}", response_model=SkillCategoryResponse)
 async def update_category(
-    cat_id: str,
+    category_id: str,
     data: SkillCategoryUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     await require_global_permission(Permission.SKILL_MANAGE_CATEGORIES, current_user, db)
     result = await db.execute(
-        select(SkillCategory).options(selectinload(SkillCategory.skills)).where(SkillCategory.id == cat_id)
+        select(SkillCategory).options(selectinload(SkillCategory.skills)).where(SkillCategory.id == category_id)
     )
     cat = result.scalar_one_or_none()
     if not cat:
@@ -81,14 +81,14 @@ async def update_category(
     return cat
 
 
-@router.delete("/categories/{cat_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/categories/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_category(
-    cat_id: str,
+    category_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     await require_global_permission(Permission.SKILL_MANAGE_CATEGORIES, current_user, db)
-    result = await db.execute(select(SkillCategory).where(SkillCategory.id == cat_id))
+    result = await db.execute(select(SkillCategory).where(SkillCategory.id == category_id))
     cat = result.scalar_one_or_none()
     if not cat:
         raise HTTPException(status_code=404, detail="Category not found")

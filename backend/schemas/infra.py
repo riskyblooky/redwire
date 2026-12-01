@@ -63,16 +63,16 @@ class InfraItemResponse(BaseModel):
         from_attributes = True
 
 
-class LinkedEntitySummary(BaseModel):
+class InfraLinkedEntitySummary(BaseModel):
     id: str
     title: str
     type: str  # 'finding', 'testcase', 'note'
 
 
 class InfraItemDetail(InfraItemResponse):
-    linked_findings: List[LinkedEntitySummary] = []
-    linked_testcases: List[LinkedEntitySummary] = []
-    linked_notes: List[LinkedEntitySummary] = []
+    linked_findings: List[InfraLinkedEntitySummary] = []
+    linked_testcases: List[InfraLinkedEntitySummary] = []
+    linked_notes: List[InfraLinkedEntitySummary] = []
     linked_count: int = 0
 
 

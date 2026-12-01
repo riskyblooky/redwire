@@ -22,7 +22,7 @@ class LinkedCleanupArtifactResponse(BaseModel):
     class Config:
         from_attributes = True
 
-class LinkedTestCaseResponse(BaseModel):
+class AssetLinkedTestCaseResponse(BaseModel):
     id: str
     title: str
     category: str
@@ -126,7 +126,7 @@ class AssetResponse(AssetBase, UserRef("created_by")):
     updated_by: Optional[str] = None
     unresolved_thread_count: int = 0
     cleanup_artifacts: List[LinkedCleanupArtifactResponse] = []
-    testcases: List[LinkedTestCaseResponse] = []
+    testcases: List[AssetLinkedTestCaseResponse] = []
     vault_items: List[LinkedVaultItemResponse] = []
     findings: List[LinkedFindingResponse] = []
     ports: List[AssetPortResponse] = []

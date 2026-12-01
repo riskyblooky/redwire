@@ -7,7 +7,7 @@ from typing import Any, Optional
 from schemas.base import ResponseModel, Timestamp
 
 
-class AutomationRuleOut(ResponseModel):
+class AutomationRuleResponse(ResponseModel):
     """``conditions`` / ``actions`` are the stored JSON (shaped like the
     request's ConditionSchema / ActionSchema; older rows may carry retired
     keys). ``is_personal``: owned by ``owner_user_id``, notifies only them."""

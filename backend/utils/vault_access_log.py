@@ -1,7 +1,7 @@
 """Per-(user, vault-item) reveal-log dedup window.
 
-GHSA-fp69-w2mg-4pqp follow-up. Every call to ``GET /vault/{item_id}/reveal``
-and ``GET /vault/{item_id}/download`` writes an ``accessed_vault_secret``
+GHSA-fp69-w2mg-4pqp follow-up. Every call to ``GET /vault/{vault_item_id}/reveal``
+and ``GET /vault/{vault_item_id}/download`` writes an ``accessed_vault_secret``
 ``activity_log`` row so an investigator can later see *which* specific
 credentials a departed operator pulled. Pure per-click logging would
 drown the signal: a chatty user can rack up dozens of rows per session

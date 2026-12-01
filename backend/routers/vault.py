@@ -54,7 +54,7 @@ def _build_metadata_response(
     """Build the metadata-only response shape from a VaultItem. The
     decrypted secret values are inspected to compute ``has_*`` flags
     and the hash-shape badge, but neither is returned in the
-    response — only ``GET /vault/{item_id}/reveal`` carries the
+    response — only ``GET /vault/{vault_item_id}/reveal`` carries the
     plaintext to callers (with an audit log row).
 
     GHSA-fp69-w2mg-4pqp follow-up. ``item.username`` / ``item.password``
@@ -271,10 +271,10 @@ async def upload_vault_file(
 
     return _build_metadata_response(db_item)
 
-@router.put("/{item_id}", response_model=VaultItemResponse)
+@router.put("/{vault_item_id}", response_model=VaultItemResponse)
 @hide_unviewable_links(VaultItemResponse)
 async def update_vault_item(
-    item_id: str,
+    vault_item_id: str,
     item_update: VaultItemUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
@@ -284,7 +284,7 @@ async def update_vault_item(
         result = await db.execute(
             select(VaultItem)
             .options(*options("VAULT_ITEM"))
-            .where(VaultItem.id == item_id)
+            .where(VaultItem.id == vault_item_id)
         )
         item = result.scalar_one_or_none()
         
@@ -347,7 +347,7 @@ async def update_vault_item(
                 selectinload(VaultItem.testcases),
                 selectinload(VaultItem.assets),
             )
-            .where(VaultItem.id == item_id)
+            .where(VaultItem.id == vault_item_id)
         )
         item = result.scalar_one_or_none()
 
@@ -366,20 +366,20 @@ async def update_vault_item(
         raise HTTPException(status_code=500, detail="Internal server error updating vault item.")
 
 
-@router.get("/{item_id}", response_model=VaultItemResponse)
+@router.get("/{vault_item_id}", response_model=VaultItemResponse)
 @hide_unviewable_links(VaultItemResponse)
 async def get_vault_item(
-    item_id: str,
+    vault_item_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get a single vault item (metadata only). Plaintext is never
-    returned by this endpoint — call ``GET /vault/{item_id}/reveal``
+    returned by this endpoint — call ``GET /vault/{vault_item_id}/reveal``
     to fetch decrypted credentials with audit logging."""
     result = await db.execute(
         select(VaultItem, User)
         .outerjoin(User, VaultItem.created_by == User.id)
-        .where(VaultItem.id == item_id)
+        .where(VaultItem.id == vault_item_id)
         .options(
             selectinload(VaultItem.findings),
             selectinload(VaultItem.testcases),
@@ -396,9 +396,9 @@ async def get_vault_item(
     return _build_metadata_response(item, creator)
 
 
-@router.get("/{item_id}/reveal", response_model=VaultItemRevealResponse)
+@router.get("/{vault_item_id}/reveal", response_model=VaultItemRevealResponse)
 async def reveal_vault_item(
-    item_id: str,
+    vault_item_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -416,7 +416,7 @@ async def reveal_vault_item(
     result = await db.execute(
         select(VaultItem, User)
         .outerjoin(User, VaultItem.created_by == User.id)
-        .where(VaultItem.id == item_id)
+        .where(VaultItem.id == vault_item_id)
         .options(
             selectinload(VaultItem.findings),
             selectinload(VaultItem.testcases),
@@ -454,14 +454,14 @@ async def reveal_vault_item(
 
     return response
 
-@router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{vault_item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_vault_item(
-    item_id: str,
+    vault_item_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Delete a vault item."""
-    result = await db.execute(select(VaultItem).where(VaultItem.id == item_id))
+    result = await db.execute(select(VaultItem).where(VaultItem.id == vault_item_id))
     item = result.scalar_one_or_none()
     
     if not item:
@@ -498,15 +498,15 @@ async def delete_vault_item(
 
     return None
 
-@router.get("/{item_id}/download", response_class=Response,
+@router.get("/{vault_item_id}/download", response_class=Response,
             responses={200: {"content": {"application/octet-stream": {}}, "description": "The stored file"}})
 async def download_vault_file(
-    item_id: str,
+    vault_item_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Securely download a vault file as an attachment."""
-    result = await db.execute(select(VaultItem).where(VaultItem.id == item_id))
+    result = await db.execute(select(VaultItem).where(VaultItem.id == vault_item_id))
     item = result.scalar_one_or_none()
     
     if not item or item.item_type != "FILE":
@@ -565,15 +565,15 @@ async def download_vault_file(
     )
 
 
-@router.post("/{item_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{vault_item_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_vault_to_finding(
-    item_id: str,
+    vault_item_id: str,
     finding_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Link a vault item to a finding."""
-    result = await db.execute(select(VaultItem).options(selectinload(VaultItem.findings)).where(VaultItem.id == item_id))
+    result = await db.execute(select(VaultItem).options(selectinload(VaultItem.findings)).where(VaultItem.id == vault_item_id))
     item = result.scalar_one_or_none()
     if not item:
         raise HTTPException(status_code=404, detail="Vault item not found")
@@ -610,15 +610,15 @@ async def link_vault_to_finding(
     )
 
 
-@router.delete("/{item_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{vault_item_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_vault_from_finding(
-    item_id: str,
+    vault_item_id: str,
     finding_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Unlink a vault item from a finding."""
-    result = await db.execute(select(VaultItem).options(selectinload(VaultItem.findings)).where(VaultItem.id == item_id))
+    result = await db.execute(select(VaultItem).options(selectinload(VaultItem.findings)).where(VaultItem.id == vault_item_id))
     item = result.scalar_one_or_none()
     if not item:
         raise HTTPException(status_code=404, detail="Vault item not found")
@@ -651,15 +651,15 @@ async def unlink_vault_from_finding(
     return None
 
 
-@router.post("/{item_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{vault_item_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_vault_to_testcase(
-    item_id: str,
+    vault_item_id: str,
     testcase_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Link a vault item to a test case."""
-    result = await db.execute(select(VaultItem).options(selectinload(VaultItem.testcases)).where(VaultItem.id == item_id))
+    result = await db.execute(select(VaultItem).options(selectinload(VaultItem.testcases)).where(VaultItem.id == vault_item_id))
     item = result.scalar_one_or_none()
     if not item:
         raise HTTPException(status_code=404, detail="Vault item not found")
@@ -696,15 +696,15 @@ async def link_vault_to_testcase(
     )
 
 
-@router.delete("/{item_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{vault_item_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_vault_from_testcase(
-    item_id: str,
+    vault_item_id: str,
     testcase_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Unlink a vault item from a test case."""
-    result = await db.execute(select(VaultItem).options(selectinload(VaultItem.testcases)).where(VaultItem.id == item_id))
+    result = await db.execute(select(VaultItem).options(selectinload(VaultItem.testcases)).where(VaultItem.id == vault_item_id))
     item = result.scalar_one_or_none()
     if not item:
         raise HTTPException(status_code=404, detail="Vault item not found")
@@ -737,16 +737,16 @@ async def unlink_vault_from_testcase(
     return None
 
 
-@router.post("/{item_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{vault_item_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_vault_to_asset(
-    item_id: str,
+    vault_item_id: str,
     asset_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Link a vault item to an asset."""
     from models.asset import Asset
-    result = await db.execute(select(VaultItem).options(selectinload(VaultItem.assets)).where(VaultItem.id == item_id))
+    result = await db.execute(select(VaultItem).options(selectinload(VaultItem.assets)).where(VaultItem.id == vault_item_id))
     item = result.scalar_one_or_none()
     if not item:
         raise HTTPException(status_code=404, detail="Vault item not found")
@@ -782,16 +782,16 @@ async def link_vault_to_asset(
     )
 
 
-@router.delete("/{item_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{vault_item_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_vault_from_asset(
-    item_id: str,
+    vault_item_id: str,
     asset_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Unlink a vault item from an asset."""
     from models.asset import Asset
-    result = await db.execute(select(VaultItem).options(selectinload(VaultItem.assets)).where(VaultItem.id == item_id))
+    result = await db.execute(select(VaultItem).options(selectinload(VaultItem.assets)).where(VaultItem.id == vault_item_id))
     item = result.scalar_one_or_none()
     if not item:
         raise HTTPException(status_code=404, detail="Vault item not found")

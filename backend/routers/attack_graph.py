@@ -30,7 +30,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 from schemas.attack_graph import (
-    AttackerCreate, AttackerEdgeCreate, AttackerUpdate, LayoutCreate, LayoutPin, LayoutUpdate,
+    AttackerCreate, AttackerEdgeCreate, AttackerUpdate, GraphLayoutCreate, GraphLayoutPin, GraphLayoutUpdate,
 )
 
 from schemas.user_ref import UserRef, user_ref
@@ -515,7 +515,7 @@ async def list_attack_graph_layouts(
 @router.post("/{engagement_id}/attack-graph/layouts", status_code=status.HTTP_201_CREATED, response_model=ag.LayoutSummary)
 async def create_attack_graph_layout(
     engagement_id: str,
-    body: LayoutCreate,
+    body: GraphLayoutCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -566,7 +566,7 @@ async def create_attack_graph_layout(
 async def update_attack_graph_layout(
     engagement_id: str,
     layout_id: str,
-    body: LayoutUpdate,
+    body: GraphLayoutUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -703,7 +703,7 @@ async def delete_attack_graph_layout_named(
 @router.put("/{engagement_id}/attack-graph/layout", response_model=ag.LayoutSummary)
 async def save_attack_graph_layout(
     engagement_id: str,
-    body: LayoutPin,
+    body: GraphLayoutPin,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -794,7 +794,7 @@ async def delete_attack_graph_layout(
 # Attacker Node CRUD
 # ═══════════════════════════════════════════════════════════
 
-@router.post("/{engagement_id}/attack-graph/attackers", status_code=status.HTTP_201_CREATED, response_model=ag.AttackerNodeOut)
+@router.post("/{engagement_id}/attack-graph/attackers", status_code=status.HTTP_201_CREATED, response_model=ag.AttackerNodeResponse)
 async def create_attacker_node(
     engagement_id: str,
     body: AttackerCreate,
@@ -825,7 +825,7 @@ async def create_attacker_node(
     return {"id": node.id, "name": node.name, "point_of_presence": node.point_of_presence}
 
 
-@router.put("/{engagement_id}/attack-graph/attackers/{attacker_id}", response_model=ag.AttackerNodeOut)
+@router.put("/{engagement_id}/attack-graph/attackers/{attacker_id}", response_model=ag.AttackerNodeResponse)
 async def update_attacker_node(
     engagement_id: str,
     attacker_id: str,
@@ -903,7 +903,7 @@ async def _require_attacker_in_engagement(db: AsyncSession, attacker_id: str, en
         raise HTTPException(status_code=404, detail="Attacker node not found")
 
 
-@router.post("/{engagement_id}/attack-graph/attackers/{attacker_id}/edges", status_code=status.HTTP_201_CREATED, response_model=ag.AttackerEdgeOut)
+@router.post("/{engagement_id}/attack-graph/attackers/{attacker_id}/edges", status_code=status.HTTP_201_CREATED, response_model=ag.AttackerEdgeResponse)
 async def create_attacker_edge(
     engagement_id: str,
     attacker_id: str,

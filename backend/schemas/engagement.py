@@ -5,7 +5,7 @@ from models.engagement import EngagementStatus
 from schemas.user import UserSummary
 from schemas.rbac import EngagementAssignmentCreate, EngagementAssignmentResponse
 from schemas.client import ClientResponse as ClientSchemaResponse
-from schemas.finding import TagResponse
+from schemas.finding import TagSummary
 from schemas._field_limits import (
     ENUM_STR,
     LONG_TEXT,
@@ -106,7 +106,7 @@ class EngagementResponse(EngagementBase):
     assignment_details: List["EngagementAssignmentResponse"] = []
     client: Optional[ClientSchemaResponse] = None
     phases: List[EngagementPhaseResponse] = []
-    tags: List[TagResponse] = []
+    tags: List[TagSummary] = []
 
     class Config:
         from_attributes = True

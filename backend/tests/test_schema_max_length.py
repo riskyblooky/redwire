@@ -85,10 +85,10 @@ _RESPONSE_NAME_FRAGMENTS = (
     "LinkedCleanupRef",
     "LinkedEntitySummary",
     # Attack-chain / anchored-thread / scoring-policy response shapes.
-    "ChainLinkOut",
+    "ChainLinkResponse",
     "ChainNeighbor",
     "ChainNodeRef",
-    "ThreadAnchorOut",
+    "ThreadAnchorResponse",
     "ScoringPolicyModelInfo",
 )
 
