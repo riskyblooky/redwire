@@ -96,7 +96,8 @@ export function TemplatePickerDialog({
 
     // Server-side search + infinite scroll (live). Only runs while the dialog is open.
     const query = useInfiniteQuery({
-        queryKey: ['template-picker', resource, { q: debouncedSearch, categories, includeNonPublished, sortPopular }],
+        // Under the template list's root, so template edits refresh the picker.
+        queryKey: [resource === 'finding' ? 'finding-templates' : 'testcase-templates', 'picker', { q: debouncedSearch, categories, includeNonPublished, sortPopular }],
         queryFn: async ({ pageParam }) => {
             // URLSearchParams so multi-category serializes as repeated ?category=A&category=B
             const params = new URLSearchParams();

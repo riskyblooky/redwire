@@ -61,7 +61,6 @@ export function useUpdateReportLayout() {
         },
         onSuccess: (_data, variables) => {
             queryClient.invalidateQueries({ queryKey: ['report-layouts', variables.engagementId] });
-            queryClient.invalidateQueries({ queryKey: ['report-layout', variables.engagementId, variables.layoutId] });
         },
     });
 }

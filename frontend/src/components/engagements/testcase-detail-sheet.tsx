@@ -1,5 +1,6 @@
 'use client';
 
+import { apiErrorMessage } from '@/lib/api';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -637,7 +638,7 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
                                                         className="h-6 w-6 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
                                                         onClick={async () => {
                                                             const confirmed = await confirm({ title: 'Unlink Finding', description: `Remove the link between this test case and "${f.title}"?` });
-                                                            if (confirmed) unlinkFinding.mutate({ testcaseId: testcase.id, findingId: f.id });
+                                                            if (confirmed) unlinkFinding.mutate({ testcaseId: testcase.id, findingId: f.id }, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not unlink the finding')) });
                                                         }}
                                                     >
                                                         <X className="h-3.5 w-3.5" />
@@ -663,7 +664,7 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
                                                             className="h-6 w-6 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
                                                             onClick={async () => {
                                                                 const confirmed = await confirm({ title: 'Unlink Asset', description: `Remove the link between this test case and "${asset.name}"?` });
-                                                                if (confirmed) unlinkAsset.mutate({ testcaseId: testcase.id, assetId: asset.id });
+                                                                if (confirmed) unlinkAsset.mutate({ testcaseId: testcase.id, assetId: asset.id }, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not unlink the asset')) });
                                                             }}
                                                         >
                                                             <X className="h-3.5 w-3.5" />

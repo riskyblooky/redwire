@@ -17,6 +17,7 @@
  */
 'use client';
 
+import { apiErrorMessage } from '@/lib/api';
 import { RecordUnavailable } from '@/components/ui/record-unavailable';
 import { useParams } from '@/lib/hooks/use-params';
 import { buildTestcaseContext } from '@/lib/ai-entity-context';
@@ -803,7 +804,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                                                                 description: `Remove the link between this test case and "${finding.title}"?`,
                                                             });
                                                             if (confirmed) {
-                                                                unlinkFinding.mutate({ testcaseId: id, findingId: finding.id });
+                                                                unlinkFinding.mutate({ testcaseId: id, findingId: finding.id }, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not unlink the finding')) });
                                                             }
                                                         }}
                                                     >
@@ -834,7 +835,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                                                                     description: `Remove the link between this test case and "${asset.name}"?`,
                                                                 });
                                                                 if (confirmed) {
-                                                                    unlinkAsset.mutate({ testcaseId: id, assetId: asset.id });
+                                                                    unlinkAsset.mutate({ testcaseId: id, assetId: asset.id }, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not unlink the asset')) });
                                                                 }
                                                             }}
                                                         >

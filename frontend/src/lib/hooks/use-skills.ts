@@ -169,7 +169,7 @@ export function useFocusFit(enabled: boolean = true) {
 
 export function useAverageSkills() {
     return useQuery<UserSkill[]>({
-        queryKey: ['average-skills'],
+        queryKey: ['user-skills', 'average'],  // under ['user-skills']: saving skills refreshes it
         queryFn: async () => (await api.get('/skills/users/average')).data,
     });
 }

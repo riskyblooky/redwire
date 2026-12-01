@@ -31,7 +31,6 @@ export function useUpdateProfile() {
             return response;
         },
         onSuccess: (data) => {
-            queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
             useAuthStore.getState().setUser(data);
         }
     });
@@ -61,7 +60,6 @@ export function useUploadProfilePhoto() {
             return response;
         },
         onSuccess: (data) => {
-            queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
             useAuthStore.getState().setUser(data);
         }
     });

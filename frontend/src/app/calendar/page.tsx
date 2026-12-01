@@ -108,9 +108,9 @@ export default function CalendarPage() {
         resourceType: 'dashboard', resourceId: 'global',
         onMessage: (data) => {
             if (data.type === 'activity_log') {
-                queryClient.invalidateQueries({ queryKey: ['calendar-feed'] });
+                queryClient.invalidateQueries({ queryKey: ['calendar', 'feed'] });
                 queryClient.invalidateQueries({ queryKey: ['engagements'] });
-                queryClient.invalidateQueries({ queryKey: ['team-availability'] });
+                queryClient.invalidateQueries({ queryKey: ['calendar', 'team-availability'] });
             }
         },
     });

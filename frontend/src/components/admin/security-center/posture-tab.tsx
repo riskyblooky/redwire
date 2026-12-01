@@ -1,5 +1,7 @@
 'use client';
 
+import { toast } from 'sonner';
+import { apiErrorMessage } from '@/lib/api';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CheckStatus, useRefreshPosture, useSecurityPosture } from '@/lib/hooks/use-security-center';
@@ -27,7 +29,7 @@ export function PostureTab() {
                 </div>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     Checked {ago(data.generated_at)}
-                    <Button size="sm" variant="outline" className="h-7" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
+                    <Button size="sm" variant="outline" className="h-7" onClick={() => refresh.mutate(undefined, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not refresh the posture checks')) })} disabled={refresh.isPending}>
                         <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${refresh.isPending ? 'animate-spin' : ''}`} /> Re-check
                     </Button>
                 </div>

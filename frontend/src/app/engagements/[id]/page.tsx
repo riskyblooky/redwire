@@ -130,9 +130,12 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                 queryClient.invalidateQueries({ queryKey: ['engagements', id, 'counts'] });
                 // Refresh activity log tab
                 queryClient.invalidateQueries({ queryKey: ['engagement-logs', id] });
-                queryClient.invalidateQueries({ queryKey: ['activity'] });
+                queryClient.invalidateQueries({ queryKey: ['engagement-recent-activity', id] });
                 // Refresh cleanup artifacts
-                if (rt === 'cleanup_artifact') queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
+                if (rt === 'cleanup_artifact') {
+                    queryClient.invalidateQueries({ queryKey: ['engagements', id, 'cleanup-artifacts'] });
+                    queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
+                }
             }
             if (data.type === 'discussion_update') {
                 queryClient.invalidateQueries({ queryKey: ['threads'] });

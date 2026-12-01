@@ -217,8 +217,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             email_muted: field === 'email_muted' && p.event_type === eventType ? !currentValue : p.email_muted,
         }));
         updateNotifPrefs.mutate(updated, {
-            onSuccess: () => toast.success('Notification preferences saved'),
-        });
+            onSuccess: () => toast.success('Notification preferences saved'), onError: (e) => toast.error(apiErrorMessage(e, 'Could not save notification preferences')) });
     };
 
     // Listen for user-level notifications via WebSocket
@@ -265,7 +264,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
     const handleNotificationClick = (notif: typeof notifications[0]) => {
         if (!notif.is_read) {
-            markRead.mutate(notif.id);
+            markRead.mutate(notif.id, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not mark the notification read')) });
         }
         if (notif.link) {
             router.push(notif.link);
@@ -578,7 +577,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                                             variant="ghost"
                                             size="sm"
                                             className="text-xs text-slate-400 hover:text-white h-7"
-                                            onClick={() => markAllRead.mutate()}
+                                            onClick={() => markAllRead.mutate(undefined, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not mark notifications read')) })}
                                         >
                                             <CheckCheck className="h-3 w-3 mr-1" />
                                             Mark all read
@@ -660,7 +659,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                                             onClick={async () => {
                                                 setNotifOpen(false);
                                                 if (!await confirm({ title: 'Clear All Notifications', description: 'Delete all your notifications? This cannot be undone.', confirmLabel: 'Clear' })) return;
-                                                clearAll.mutate();
+                                                clearAll.mutate(undefined, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not clear notifications')) });
                                             }}
                                         >
                                             Clear all

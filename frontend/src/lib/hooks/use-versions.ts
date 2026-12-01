@@ -73,7 +73,6 @@ export function useRestoreVersion(entityType: VersionedEntity, entityId: string)
         onSuccess: () => {
             // Refresh the entity (list + detail via partial match) and its history.
             qc.invalidateQueries({ queryKey: [basePath] });
-            qc.invalidateQueries({ queryKey: [entityType, entityId] });
             qc.invalidateQueries({ queryKey: ['versions', entityType, entityId] });
         },
     });

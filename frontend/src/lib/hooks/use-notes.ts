@@ -106,7 +106,6 @@ export function useUpdateNote() {
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['notes', data.engagement_id] });
-            queryClient.invalidateQueries({ queryKey: ['note', data.id] });
         },
     });
 }

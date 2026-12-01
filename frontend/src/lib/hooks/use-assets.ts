@@ -326,7 +326,7 @@ export function useUpdateAssetPort() {
 // Fetch distinct ports and services for filter dropdowns
 export function useAssetPortFilters(engagementId?: string) {
     return useQuery({
-        queryKey: ['asset-port-filters', engagementId ?? 'all'],
+        queryKey: ['assets', 'port-filters', engagementId ?? 'all'],  // under ['assets']: port edits refresh it
         queryFn: async () => {
             const params: Record<string, string> = {};
             if (engagementId) params.engagement_id = engagementId;

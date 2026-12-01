@@ -1519,8 +1519,7 @@ function NotificationSettingsCard() {
             email_muted: field === 'email_muted' && p.event_type === eventType ? !currentValue : p.email_muted,
         }));
         updatePrefs.mutate(updated, {
-            onSuccess: () => toast.success('Notification preferences saved'),
-        });
+            onSuccess: () => toast.success('Notification preferences saved'), onError: (e) => toast.error(apiErrorMessage(e, 'Could not save notification preferences')) });
     };
 
     return (

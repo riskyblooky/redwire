@@ -97,6 +97,7 @@ export function useCreateCleanupArtifact() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['engagements'] });
+            queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
         },
     });
 }
@@ -110,6 +111,7 @@ export function useUpdateCleanupArtifact() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['engagements'] });
+            queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
         },
     });
 }
@@ -122,6 +124,7 @@ export function useDeleteCleanupArtifact() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['engagements'] });
+            queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
         },
     });
 }
@@ -134,6 +137,7 @@ export function useLinkCleanupToFinding() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['engagements'] });
+            queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
             queryClient.invalidateQueries({ queryKey: ['findings'] });
         },
     });
@@ -147,6 +151,7 @@ export function useUnlinkCleanupFromFinding() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['engagements'] });
+            queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
             queryClient.invalidateQueries({ queryKey: ['findings'] });
         },
     });
@@ -160,6 +165,7 @@ export function useLinkCleanupToTestCase() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['engagements'] });
+            queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
             queryClient.invalidateQueries({ queryKey: ['testcases'] });
         },
     });
@@ -173,6 +179,7 @@ export function useUnlinkCleanupFromTestCase() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['engagements'] });
+            queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
             queryClient.invalidateQueries({ queryKey: ['testcases'] });
         },
     });
@@ -186,6 +193,7 @@ export function useLinkCleanupToAsset() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['engagements'] });
+            queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
             queryClient.invalidateQueries({ queryKey: ['assets'] });
         },
     });
@@ -199,6 +207,7 @@ export function useUnlinkCleanupFromAsset() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['engagements'] });
+            queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
             queryClient.invalidateQueries({ queryKey: ['assets'] });
         },
     });

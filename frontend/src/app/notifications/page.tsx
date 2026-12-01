@@ -1,5 +1,6 @@
 'use client';
 
+import { apiErrorMessage } from '@/lib/api';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';
@@ -76,7 +77,7 @@ export default function NotificationsPage() {
     const eventLabel = (et: string) => prefs.find((p) => p.event_type === et)?.label || et;
 
     const openNotif = (n: NotificationItem) => {
-        if (!n.is_read) markRead.mutate(n.id);
+        if (!n.is_read) markRead.mutate(n.id, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not mark the notification read')) });
         if (n.link) router.push(n.link);
     };
 
@@ -99,7 +100,7 @@ export default function NotificationsPage() {
                             variant="outline"
                             size="sm"
                             className="gap-1.5 border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white"
-                            onClick={() => markAllRead.mutate(undefined, { onSuccess: () => toast.success('All notifications marked read') })}
+                            onClick={() => markAllRead.mutate(undefined, { onSuccess: () => toast.success('All notifications marked read'), onError: (e) => toast.error(apiErrorMessage(e, 'Could not mark notifications read')) })}
                         >
                             <CheckCheck className="h-3.5 w-3.5" /> Mark all read
                         </Button>
@@ -109,7 +110,7 @@ export default function NotificationsPage() {
                             className="gap-1.5 border-red-500/30 bg-slate-900 text-red-400 hover:bg-red-500/10 hover:text-red-300"
                             onClick={async () => {
                                 if (!await confirm({ title: 'Clear All Notifications', description: 'Delete all your notifications? This cannot be undone.', confirmLabel: 'Clear' })) return;
-                                clearAll.mutate(undefined, { onSuccess: () => toast.success('Notifications cleared') });
+                                clearAll.mutate(undefined, { onSuccess: () => toast.success('Notifications cleared'), onError: (e) => toast.error(apiErrorMessage(e, 'Could not clear notifications')) });
                             }}
                         >
                             <Trash2 className="h-3.5 w-3.5" /> Clear all
@@ -224,7 +225,7 @@ export default function NotificationsPage() {
                                         <button
                                             type="button"
                                             title="Mark unread"
-                                            onClick={() => markUnread.mutate(n.id)}
+                                            onClick={() => markUnread.mutate(n.id, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not mark the notification unread')) })}
                                             className="rounded p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
                                         >
                                             <Mail className="h-3.5 w-3.5" />
@@ -233,7 +234,7 @@ export default function NotificationsPage() {
                                         <button
                                             type="button"
                                             title="Mark read"
-                                            onClick={() => markRead.mutate(n.id)}
+                                            onClick={() => markRead.mutate(n.id, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not mark the notification read')) })}
                                             className="rounded p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
                                         >
                                             <MailOpen className="h-3.5 w-3.5" />
@@ -242,7 +243,7 @@ export default function NotificationsPage() {
                                     <button
                                         type="button"
                                         title="Delete"
-                                        onClick={() => del.mutate(n.id)}
+                                        onClick={() => del.mutate(n.id, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not delete the notification')) })}
                                         className="rounded p-1.5 text-slate-400 hover:bg-red-500/10 hover:text-red-400"
                                     >
                                         <Trash2 className="h-3.5 w-3.5" />

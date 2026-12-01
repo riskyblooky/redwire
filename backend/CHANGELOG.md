@@ -19,6 +19,8 @@ section becomes one release entry.
 - Asking for the findings, assets or test cases of an engagement you can't see is refused with a message naming the missing permission instead of returning an empty list; pickers and link dialogs no longer make those requests.
 - A missing-global-permission refusal names the permission in the same wording as every other refusal.
 - The comment box on a thread, the reply box on an anchored comment and the "Add comment" button on selected text only appear with `discussion_create`; without it they ended in a refusal. The command palette offers Admin Settings only to users who can open it.
+- Lists that went stale until a reload now refresh: the calendar feed and team availability on live updates, the engagement Overview's recent activity, the Cleanup tab and an open cleanup item after a change, the port filters after editing a port, the average-skills chart after saving your skills, and the template picker after a template change.
+- Notification actions (mark read/unread, mark all read, clear, delete), notification preferences, unlinking a finding or asset from a test case, resolving a comment thread and the Security Center posture refresh now show an error when they fail; they used to fail silently.
 
 ## [1.9.7] — 2026-11-30
 

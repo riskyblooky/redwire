@@ -1,5 +1,7 @@
 'use client';
 
+import { toast } from 'sonner';
+import { apiErrorMessage } from '@/lib/api';
 import { useEffect, useState } from 'react';
 import { cn, parseUTCDate } from '@/lib/utils';
 import {
@@ -236,7 +238,7 @@ export function CommentThread({ thread, active, orphaned, showQuote = true, onAc
                                 size="sm"
                                 variant="ghost"
                                 className={cn('h-6 gap-1 text-[10px]', thread.is_resolved ? 'text-slate-400 hover:text-white' : 'text-emerald-400 hover:text-emerald-300')}
-                                onClick={() => resolveThread.mutate(thread.id)}
+                                onClick={() => resolveThread.mutate(thread.id, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not update the thread')) })}
                                 disabled={resolveThread.isPending}
                             >
                                 <Check className="h-3 w-3" /> {thread.is_resolved ? 'Reopen' : 'Resolve'}

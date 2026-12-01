@@ -13,7 +13,6 @@ function createLinkHook(entityPath: string, resourcePath: string) {
                 await api.post(`${entityPath}/${entityId}/${resourcePath}/${resourceId}`);
             },
             onSuccess: () => {
-                queryClient.invalidateQueries({ queryKey: [entityPath.replace('/', '')] });
                 queryClient.invalidateQueries({ queryKey: ['findings'] });
                 queryClient.invalidateQueries({ queryKey: ['testcases'] });
                 queryClient.invalidateQueries({ queryKey: ['assets'] });
@@ -34,7 +33,6 @@ function createUnlinkHook(entityPath: string, resourcePath: string) {
                 await api.delete(`${entityPath}/${entityId}/${resourcePath}/${resourceId}`);
             },
             onSuccess: () => {
-                queryClient.invalidateQueries({ queryKey: [entityPath.replace('/', '')] });
                 queryClient.invalidateQueries({ queryKey: ['findings'] });
                 queryClient.invalidateQueries({ queryKey: ['testcases'] });
                 queryClient.invalidateQueries({ queryKey: ['assets'] });
