@@ -30,3 +30,20 @@ class AuthSetting(Base):
 
     def __repr__(self):
         return f"<AuthSetting key={self.key}>"
+
+
+async def set_auth_setting(db, key: str, value, user_id=None, *, is_encrypted: bool = False) -> None:
+    """Insert or update one row atomically (``ON CONFLICT (key)``). A
+    select-then-insert raced across the workers: two saves of a fresh key
+    both inserted and the second failed on the primary key. ``value`` still
+    goes through EncryptedText. The caller commits."""
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+    stmt = pg_insert(AuthSetting).values(
+        key=key, value=value, is_encrypted=is_encrypted,
+        updated_by=user_id, updated_at=datetime.utcnow(),
+    )
+    await db.execute(stmt.on_conflict_do_update(
+        index_elements=[AuthSetting.key],
+        set_={"value": stmt.excluded.value, "is_encrypted": stmt.excluded.is_encrypted,
+              "updated_by": stmt.excluded.updated_by, "updated_at": stmt.excluded.updated_at},
+    ))

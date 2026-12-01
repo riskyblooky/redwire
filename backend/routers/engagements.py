@@ -982,10 +982,8 @@ async def update_engagement(
             for tid in [r[0] for r in tag_result.all()]:
                 db.add(EngagementTag(engagement_id=engagement_id, tag_id=tid))
 
-    await db.commit()
-    await db.refresh(engagement)
-
-    # Auto-create phases when promoting from PROPOSED (and no phases exist yet)
+    # Auto-create phases when promoting from PROPOSED (and no phases exist
+    # yet), in the same commit as the update.
     if (
         old_eng_status == EngagementStatus.PROPOSED
         and engagement.status != EngagementStatus.PROPOSED
@@ -995,7 +993,9 @@ async def update_engagement(
         )
         if not existing.scalars().first():
             await auto_create_default_phases(db, engagement)
-            await db.commit()
+
+    await db.commit()
+    await db.refresh(engagement)
     
     # Log activity
     await create_activity_log(
@@ -1016,52 +1016,55 @@ async def update_engagement(
             removed=old_assigned_user_ids - new_assigned_user_ids,
         )
 
-    # Notify team if engagement status changed
-    new_eng_status = engagement.status if engagement.status else None
-    if "status" in engagement_data.model_dump(exclude_unset=True) and old_eng_status != new_eng_status:
-        from utils.collaboration import notify_engagement_users
-        await notify_engagement_users(
-            db=db,
-            engagement_id=engagement.id,
-            event_type="engagement_status_changed",
-            title=f"Engagement status changed: {engagement.name}",
-            message=f"{current_user.full_name or current_user.username} changed status from {old_eng_status} to {new_eng_status}",
-            link=f"/engagements/{engagement.id}",
-            actor_id=current_user.id,
-        )
-        await db.commit()
-
-    # Notify newly added team members via persistent notifications
-    if team_changed:
-        from utils.collaboration import create_notification
-        truly_new = new_assigned_user_ids - old_assigned_user_ids - {current_user.id}
-        for uid in truly_new:
-            await create_notification(
+    # Notifications are best-effort: the update is saved, and a failed
+    # notification mustn't turn that into a 500.
+    try:
+        # Notify team if engagement status changed
+        new_eng_status = engagement.status if engagement.status else None
+        if "status" in engagement_data.model_dump(exclude_unset=True) and old_eng_status != new_eng_status:
+            from utils.collaboration import notify_engagement_users
+            await notify_engagement_users(
                 db=db,
-                user_id=uid,
-                event_type="engagement_assigned",
-                title=f"Added to {engagement.name}",
-                message=f"{current_user.full_name or current_user.username} added you to this engagement",
+                engagement_id=engagement.id,
+                event_type="engagement_status_changed",
+                title=f"Engagement status changed: {engagement.name}",
+                message=f"{current_user.full_name or current_user.username} changed status from {old_eng_status} to {new_eng_status}",
                 link=f"/engagements/{engagement.id}",
                 actor_id=current_user.id,
-                engagement_id=engagement.id,
             )
 
-        # Notify removed team members
-        removed = old_assigned_user_ids - new_assigned_user_ids - {current_user.id}
-        for uid in removed:
-            await create_notification(
-                db=db,
-                user_id=uid,
-                event_type="engagement_removed",
-                title=f"Removed from {engagement.name}",
-                message=f"{current_user.full_name or current_user.username} removed you from this engagement",
-                actor_id=current_user.id,
-                engagement_id=engagement.id,
-            )
+        # Notify newly added team members via persistent notifications
+        if team_changed:
+            from utils.collaboration import create_notification
+            truly_new = new_assigned_user_ids - old_assigned_user_ids - {current_user.id}
+            for uid in truly_new:
+                await create_notification(
+                    db=db,
+                    user_id=uid,
+                    event_type="engagement_assigned",
+                    title=f"Added to {engagement.name}",
+                    message=f"{current_user.full_name or current_user.username} added you to this engagement",
+                    link=f"/engagements/{engagement.id}",
+                    actor_id=current_user.id,
+                    engagement_id=engagement.id,
+                )
 
-        if truly_new or removed:
-            await db.commit()
+            # Notify removed team members
+            removed = old_assigned_user_ids - new_assigned_user_ids - {current_user.id}
+            for uid in removed:
+                await create_notification(
+                    db=db,
+                    user_id=uid,
+                    event_type="engagement_removed",
+                    title=f"Removed from {engagement.name}",
+                    message=f"{current_user.full_name or current_user.username} removed you from this engagement",
+                    actor_id=current_user.id,
+                    engagement_id=engagement.id,
+                )
+        await db.commit()
+    except Exception:
+        logger.warning("Engagement-update notifications failed for %s", engagement.id, exc_info=True)
+        await db.rollback()
 
     # Reload with relationships
     return await get_engagement(engagement_id, db, current_user)

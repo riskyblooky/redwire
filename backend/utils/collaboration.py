@@ -187,7 +187,8 @@ async def _dispatch_notification_email(
 
         abs_link = link
         if link and link.startswith("/"):
-            base = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
+            from utils.site_url import frontend_url
+            base = frontend_url()
             abs_link = f"{base}{link}"
 
         async with AsyncSessionLocal() as db:
@@ -637,7 +638,7 @@ async def create_activity_log(
             await manager.broadcast_to_resource("dashboard", "global", event_payload, db=db)
             await manager.broadcast_to_resource("dashboard", engagement_id, event_payload)
         except Exception as e:
-            print(f"[ActivityLog] Broadcast error (non-fatal): {e}")
+            logger.warning(f"[ActivityLog] Broadcast error (non-fatal): {e}")
 
     # ── 3. Plugin event bus ────────────────────────────────────────────
     try:
@@ -652,7 +653,7 @@ async def create_activity_log(
             "details": details,
         })
     except Exception as e:
-        print(f"[ActivityLog] EventBus emit error (non-fatal): {e}")
+        logger.warning(f"[ActivityLog] EventBus emit error (non-fatal): {e}")
 
     # ── 4. Automation engine ───────────────────────────────────────────
     context = {

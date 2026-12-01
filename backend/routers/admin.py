@@ -604,7 +604,7 @@ async def delete_engagement_type(
 # In global mode, identifying fields are stripped from the responses
 # so platform-wide counts don't leak engagement / client / user names.
 
-from models.auth_settings import AuthSetting
+from models.auth_settings import set_auth_setting
 from auth.rbac import _STATS_SCOPE_MODE_KEY, _STATS_SCOPE_MODE_VALID, get_stats_scope_mode
 
 
@@ -645,20 +645,7 @@ async def update_stats_scope_mode(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    result = await db.execute(
-        select(AuthSetting).where(AuthSetting.key == _STATS_SCOPE_MODE_KEY)
-    )
-    row = result.scalar_one_or_none()
-    if row:
-        row.value = payload.mode
-        row.updated_by = current_user.id
-    else:
-        db.add(AuthSetting(
-            key=_STATS_SCOPE_MODE_KEY,
-            value=payload.mode,
-            is_encrypted=False,
-            updated_by=current_user.id,
-        ))
+    await set_auth_setting(db, _STATS_SCOPE_MODE_KEY, payload.mode, current_user.id)
     await db.commit()
 
     from utils.collaboration import create_activity_log
@@ -709,13 +696,9 @@ async def update_peer_review_config(
 ):
     from utils.peer_review import REQUIRED_KEY, MIN_APPROVALS_KEY
 
+
     async def _set(key: str, value: str):
-        row = (await db.execute(select(AuthSetting).where(AuthSetting.key == key))).scalar_one_or_none()
-        if row:
-            row.value = value
-            row.updated_by = current_user.id
-        else:
-            db.add(AuthSetting(key=key, value=value, is_encrypted=False, updated_by=current_user.id))
+        await set_auth_setting(db, key, value, current_user.id)
 
     await _set(REQUIRED_KEY, "true" if payload.required else "false")
     await _set(MIN_APPROVALS_KEY, str(payload.min_approvals))

@@ -682,7 +682,8 @@ async def _posture(db: AsyncSession, refresh: bool = False) -> dict:
                          "Reachable." if redis_ok else "Unreachable — sign-out, revocation and rate limiting can't be enforced.",
                          "" if redis_ok else "Check the redis container and REDIS_URL.", "Platform"))
 
-    host = urlparse(os.getenv("FRONTEND_URL", "")).hostname or os.getenv("DOMAIN_NAME", "localhost")
+    from utils.site_url import frontend_url
+    host = urlparse(frontend_url()).hostname or "localhost"
     try:
         days, issuer, self_signed = await asyncio.to_thread(_tls_cert_days, host)
         st = "fail" if days < 14 else "warn" if (days < 30 or self_signed) else "pass"

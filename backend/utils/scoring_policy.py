@@ -61,16 +61,10 @@ async def get_site_policy(db: AsyncSession) -> Dict[str, Any]:
 
 
 async def set_site_policy(db: AsyncSession, *, enabled_models, default_model, locked_model, user_id: Optional[str]) -> None:
-    from models.auth_settings import AuthSetting
+    from models.auth_settings import set_auth_setting
 
     async def _set(key: str, value: str) -> None:
-        row = (await db.execute(select(AuthSetting).where(AuthSetting.key == key))).scalar_one_or_none()
-        if row is None:
-            row = AuthSetting(key=key, value=value, is_encrypted=False)
-            db.add(row)
-        else:
-            row.value = value
-        row.updated_by = user_id
+        await set_auth_setting(db, key, value, user_id)
 
     await _set(ENABLED_KEY, json.dumps(enabled_models) if enabled_models else "")
     await _set(DEFAULT_KEY, (default_model or "").strip())

@@ -238,14 +238,9 @@ async def get_retention(db) -> dict:
 
 
 async def set_retention(db, values: dict, user_id: str) -> dict:
-    from models.auth_settings import AuthSetting
+    from models.auth_settings import set_auth_setting
     for k, v in values.items():
-        key = _RETENTION_KEYS[k]
-        row = await db.get(AuthSetting, key)
-        if row is None:
-            db.add(AuthSetting(key=key, value=str(int(v)), updated_by=user_id))
-        else:
-            row.value, row.updated_by = str(int(v)), user_id
+        await set_auth_setting(db, _RETENTION_KEYS[k], str(int(v)), user_id)
     await db.commit()
     return await get_retention(db)
 

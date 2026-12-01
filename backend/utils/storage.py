@@ -6,6 +6,10 @@ from botocore.exceptions import ClientError, EndpointConnectionError, BotoCoreEr
 from typing import Optional
 import io
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 class StorageService:
     def __init__(self):
         self.endpoint = os.getenv("MINIO_ENDPOINT", "minio:9000")
@@ -69,7 +73,7 @@ class StorageService:
                 last_error = code
                 if code in ('404', 'NoSuchBucket', 'NotFound'):
                     try:
-                        print(f"🪣 Creating bucket: {self.bucket_name}")
+                        logger.info(f"Creating bucket: {self.bucket_name}")
                         self.s3.create_bucket(Bucket=self.bucket_name)
                         return
                     except ClientError as ce:
@@ -90,11 +94,11 @@ class StorageService:
                         f"(Do NOT run `docker compose down -v` — that removes "
                         f"the postgres volume too.)"
                     )
-                print(f"⏳ Bucket check failed (attempt {attempt}/{attempts}): "
+                logger.warning(f"Bucket check failed (attempt {attempt}/{attempts}): "
                       f"{code} — retrying in {delay}s")
             except (EndpointConnectionError, BotoCoreError) as e:
                 last_error = type(e).__name__
-                print(f"⏳ MinIO unreachable (attempt {attempt}/{attempts}): "
+                logger.warning(f"MinIO unreachable (attempt {attempt}/{attempts}): "
                       f"{last_error} — retrying in {delay}s")
             time.sleep(delay)
             delay = min(delay * 2, 15)
@@ -157,7 +161,7 @@ class StorageService:
             # "we can't verify" is the answer callers care about.
             return None
 
-    def get_presigned_url(self, filename: str, expires_in: int = 3600) -> str:
+    def get_presigned_url(self, filename: str, expires_in: int = 3600, download_name: str | None = None) -> str:
         """Generate a presigned URL for a file.
 
         GHSA-h77m-pjqc-5cm3: force ``Content-Disposition: attachment`` on
@@ -168,16 +172,24 @@ class StorageService:
         ``Content-Type`` is left intact for clients that explicitly want
         the bytes.
         """
-        # Use a safe basename in the Content-Disposition so the storage key
-        # itself can't smuggle quote characters or directory traversal.
+        # The download is named ``download_name`` when given (the user's
+        # original filename), else the key's basename; either way the
+        # quoted name is reduced to safe ASCII, and the full name goes in
+        # the RFC 5987 ``filename*`` form.
         import os as _os
-        safe_name = _os.path.basename(filename) or "download"
+        import re as _re
+        from urllib.parse import quote as _quote
+        name = _os.path.basename(download_name or filename) or "download"
+        ascii_name = _re.sub(r'[^A-Za-z0-9._ -]', "_", name)[:200] or "download"
+        disposition = f'attachment; filename="{ascii_name}"'
+        if ascii_name != name:
+            disposition += f"; filename*=UTF-8''{_quote(name[:200], safe='')}"
         url = self.s3.generate_presigned_url(
             'get_object',
             Params={
                 'Bucket': self.bucket_name,
                 'Key': filename,
-                'ResponseContentDisposition': f'attachment; filename="{safe_name}"',
+                'ResponseContentDisposition': disposition,
             },
             ExpiresIn=expires_in,
         )

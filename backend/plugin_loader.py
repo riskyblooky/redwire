@@ -24,6 +24,10 @@ from typing import Any
 import yaml
 from fastapi import Depends, FastAPI, HTTPException, status
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 @dataclass
 class PluginManifest:
@@ -239,9 +243,9 @@ class PluginRegistry:
                 plugin = LoadedPlugin(manifest=manifest)
                 discovered.append(plugin)
                 self.plugins[plugin.id] = plugin
-                print(f"  📦 Discovered plugin: {manifest.name} v{manifest.version}")
+                logger.info(f"Discovered plugin: {manifest.name} v{manifest.version}")
             except Exception as e:
-                print(f"  ❌ Error parsing {entry.name}/plugin.yaml: {e}")
+                logger.warning(f"Error parsing {entry.name}/plugin.yaml: {e}")
                 traceback.print_exc()
 
         return discovered
@@ -264,13 +268,13 @@ class PluginRegistry:
             states = {r.plugin_id: r.enabled for r in rows}
         except Exception as e:
             if not quiet:
-                print(f"  ⚠️  Could not load persisted plugin states: {e}")
+                logger.warning(f"Could not load persisted plugin states: {e}")
             return
         for plugin_id, plugin in self.plugins.items():
             if plugin_id in states:
                 plugin.manifest.enabled = states[plugin_id]
                 if not states[plugin_id] and not quiet:
-                    print(f"  ⏸️  Plugin '{plugin.manifest.name}' disabled by saved state")
+                    logger.info(f"Plugin '{plugin.manifest.name}' disabled by saved state")
 
     def load_all(self, app: FastAPI, event_bus, db_factory):
         """Import and initialize all discovered plugins.
@@ -288,7 +292,7 @@ class PluginRegistry:
 
         for plugin_id, plugin in self.plugins.items():
             if not plugin.manifest.enabled:
-                print(f"  ⏸️  Plugin '{plugin.manifest.name}' is disabled, skipping")
+                logger.info(f"Plugin '{plugin.manifest.name}' is disabled, skipping")
                 continue
 
             # Version gate
@@ -297,7 +301,7 @@ class PluginRegistry:
                     f"plugin requires RedWire >= {plugin.manifest.min_redwire_version} "
                     f"but this instance is {VERSION}"
                 )
-                print(f"  ❌ {plugin.manifest.name}: {plugin.error}")
+                logger.warning(f"{plugin.manifest.name}: {plugin.error}")
                 continue
 
             # Signature gate
@@ -305,16 +309,16 @@ class PluginRegistry:
             should_load, reason = gate_plugin_load(plugin_dir, plugin.id)
             if not should_load:
                 plugin.error = reason or "signature gate refused load"
-                print(f"  ❌ {plugin.manifest.name}: {plugin.error}")
+                logger.warning(f"{plugin.manifest.name}: {plugin.error}")
                 continue
 
             try:
                 self._load_plugin(plugin, app, event_bus, db_factory)
                 plugin.loaded = True
-                print(f"  ✅ Loaded plugin: {plugin.manifest.name}")
+                logger.info(f"Loaded plugin: {plugin.manifest.name}")
             except Exception as e:
                 plugin.error = str(e)
-                print(f"  ❌ Error loading plugin '{plugin.manifest.name}': {e}")
+                logger.warning(f"Error loading plugin '{plugin.manifest.name}': {e}")
                 traceback.print_exc()
 
     def mount_routes(self, app: FastAPI):
@@ -346,7 +350,7 @@ class PluginRegistry:
                     except ValueError:
                         continue  # reported per request by _make_permission_check
                     if perm not in GLOBAL_PERMISSIONS:
-                        print(f"  ⚠️  Plugin '{plugin.id}' requires '{perm.value}', which is an "
+                        logger.warning(f"Plugin '{plugin.id}' requires '{perm.value}', which is an "
                               f"engagement permission — only admins will reach its routes. "
                               f"Check it per engagement inside the route instead.")
                 prefix = f"/plugins/{plugin.slug}"
@@ -362,7 +366,7 @@ class PluginRegistry:
                         Depends(_make_permission_check(plugin)),
                     ],
                 )
-                print(f"  🔌 Mounted routes: {prefix}")
+                logger.info(f"Mounted routes: {prefix}")
 
     def get_all_widgets(self) -> list[dict]:
         """Collect widget definitions from all active plugins."""
@@ -570,9 +574,9 @@ class PluginRegistry:
                     with open(model_path, "r", encoding="utf-8") as fh:
                         model = ScoringModel.model_validate(_json.load(fh))
                     scoring_registry.register(model, source=f"plugin:{plugin.id}")
-                    print(f"  🧮 {plugin.manifest.name}: registered scoring model '{model.id}'")
+                    logger.info(f"{plugin.manifest.name}: registered scoring model '{model.id}'")
             except Exception as e:
-                print(f"  ❌ {plugin.manifest.name}: scoring_models load failed: {e}")
+                logger.warning(f"{plugin.manifest.name}: scoring_models load failed: {e}")
 
         # Import router.py if plugin provides routes
         if plugin.manifest.provides.get("routes", False):

@@ -270,8 +270,7 @@ async def update_evidence(
         resource_name=evidence.original_filename,
         details=change_details
     )
-    
-    await db.commit() # Commit the log
+
     
     return evidence
 
@@ -323,8 +322,7 @@ async def delete_evidence(
         resource_name=original_filename,
         details=f"Deleted evidence {original_filename}"
     )
-    
-    await db.commit() # Commit the log
+
     
     return {"message": "Evidence deleted successfully"}
 
@@ -553,7 +551,7 @@ async def download_evidence(
                 detail="File not found in storage. It may have been deleted or moved."
             )
             
-        print(f"Download error: {e}")
+        logger.warning(f"Download error: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to download file"
@@ -726,7 +724,6 @@ async def strip_evidence_exif(
         resource_name=evidence.original_filename,
         details=f"Stripped EXIF metadata from {evidence.original_filename}"
     )
-    await db.commit()
 
     stripped_count = len(old_exif)
     return {

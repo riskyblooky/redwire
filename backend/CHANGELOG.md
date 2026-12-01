@@ -23,6 +23,11 @@ section becomes one release entry.
 - Notification actions (mark read/unread, mark all read, clear, delete), notification preferences, unlinking a finding or asset from a test case, resolving a comment thread and the Security Center posture refresh now show an error when they fail; they used to fail silently.
 - The engagement activity log records links made or removed from a finding, asset, note or test case page (before, only the vault and cleanup pages logged them), comment edits, resolves and deletes, port changes on an asset, phase generation and date changes, and withdrawn peer reviews. A deleted thread is logged as a thread, not a comment.
 - Changes to clients, infrastructure, intel, automations, tags, dashboard widget definitions, the finding / test case template and runbook libraries, report themes and layout templates, and the skill catalogue now appear in the Security Center's admin audit.
+- Creating a finding, or changing a finding's or engagement's status, no longer returns an error after saving when the follow-up notification fails; the save stands and the failure is logged. Asset port selections on a finding, and the default phases created when an engagement leaves Proposed, now save in the same transaction as the change itself.
+- Saving the same site setting (LDAP / SAML / SMTP, stats scope, peer review, scoring policy, request-log retention) from two tabs at once no longer fails with a conflict.
+- Intel attachments are stored under a generated name instead of the uploader's filename, and download with their original name.
+- Password-reset mails, notification mails and SAML redirects use one web address: `FRONTEND_URL`, else `https://$DOMAIN_NAME`. Before, with `FRONTEND_URL` unset, each used a different localhost default.
+- Startup, plugin-loading and backfill messages go through the backend log (with its timestamp, level and `LOG_LEVEL` filter) instead of bare console output.
 
 ## [1.9.7] — 2026-11-30
 

@@ -63,6 +63,8 @@ import logging
 from rate_limit import limiter
 from utils.security_events import record_security_event, client_ip
 
+from utils.site_url import frontend_url as site_frontend_url
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -380,7 +382,7 @@ async def login(request: Request, credentials: UserLogin, response: Response, db
                               or (request.client.host if request.client else None)),
             })
         except Exception as _e:
-            print(f"[auth] failed-login event emit error (non-fatal): {_e}")
+            logger.warning(f"[auth] failed-login event emit error (non-fatal): {_e}")
         await record_security_event(
             "login", request=request, outcome="failure", reason="invalid_credentials",
             user_id=user.id if user else None, username=credentials.username,
@@ -455,7 +457,7 @@ async def login(request: Request, credentials: UserLogin, response: Response, db
                           or (request.client.host if request.client else None)),
         })
     except Exception as _e:
-        print(f"[auth] success-login event emit error (non-fatal): {_e}")
+        logger.warning(f"[auth] success-login event emit error (non-fatal): {_e}")
     await record_security_event(
         "login", request=request, outcome="success", user=user,
         details={"provider": user.auth_provider or "local", "mfa": bool(user.totp_enabled)},
@@ -633,7 +635,7 @@ async def verify_2fa(
             "client_ip": client_ip(request),
         })
     except Exception as _e:
-        print(f"[auth] success-login event emit error (non-fatal): {_e}")
+        logger.warning(f"[auth] success-login event emit error (non-fatal): {_e}")
     await record_security_event(
         "login", request=request, outcome="success", user=user,
         details={"provider": user.auth_provider or "local", "mfa": True,
@@ -1224,7 +1226,7 @@ async def saml_login(request: Request, db: AsyncSession = Depends(get_db)):
         "want_messages_signed": cfg.get("saml_want_messages_signed", "false"),
     }
 
-    frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
+    frontend_url = site_frontend_url()
     redirect_url, request_id = build_saml_request_url(
         saml_cfg, return_to=frontend_url + "/dashboard"
     )
@@ -1449,7 +1451,7 @@ async def saml_acs(request: Request, db: AsyncSession = Depends(get_db)):
     user.last_login = datetime.utcnow()
     await db.commit()
 
-    frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
+    frontend_url = site_frontend_url()
 
     # If user has 2FA enabled, issue a partial token and redirect to 2FA challenge
     if user.totp_enabled and user.totp_secret:
@@ -1594,7 +1596,7 @@ async def forgot_password(
             expires_delta=timedelta(minutes=30),
         )
 
-        frontend_url = os.getenv("FRONTEND_URL", "https://localhost:8443")
+        frontend_url = site_frontend_url()
         reset_url = f"{frontend_url}/reset-password?token={reset_token}"
 
         background_tasks.add_task(

@@ -144,7 +144,7 @@ class EventBus:
             )
             for r in results:
                 if isinstance(r, Exception):
-                    print(f"[EventBus] Handler error on '{event_type}': {r}")
+                    logger.warning(f"[EventBus] Handler error on '{event_type}': {r}")
 
     async def _run_plugin_handler(self, owner: str, handler: Callable, event_type: str, data: dict):
         try:

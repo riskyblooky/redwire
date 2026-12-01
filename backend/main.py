@@ -31,6 +31,8 @@ from routers import markdown_images as markdown_images_router
 from plugin_loader import plugin_registry
 from utils.event_bus import event_bus
 
+logger = logging.getLogger(__name__)
+
 # OpenAPI tag descriptions for /docs
 openapi_tags = [
     # ── Meta ──────────────────────────────────────────────────────────
@@ -119,7 +121,7 @@ async def _refresh_intel_feeds_background():
     from utils.intel_refresh import refresh_enabled_feeds
 
     interval = int(os.getenv("INTEL_REFRESH_INTERVAL", "7200"))  # Default: 2 hours
-    print(f"[Intel] Background feed refresh enabled (every {interval}s)")
+    logger.info(f"[Intel] Background feed refresh enabled (every {interval}s)")
 
     # Wait 30s on startup before first refresh
     await asyncio.sleep(30)
@@ -136,9 +138,9 @@ async def _refresh_intel_feeds_background():
         try:
             async with AsyncSessionLocal() as db:
                 total_new, processed = await refresh_enabled_feeds(db)
-                print(f"[Intel] Auto-refresh complete: {total_new} new items from {processed} feeds")
+                logger.info(f"[Intel] Auto-refresh complete: {total_new} new items from {processed} feeds")
         except Exception as e:
-            print(f"[Intel] Background refresh error: {e}")
+            logger.warning(f"[Intel] Background refresh error: {e}")
 
         await asyncio.sleep(interval)
 
@@ -168,7 +170,7 @@ async def _seed_admin_user(session_factory):
     admin_username = os.getenv("ADMIN_USERNAME", "admin")
 
     if not admin_email or not admin_password:
-        print("[Admin] ADMIN_EMAIL/ADMIN_PASSWORD not set, skipping admin seed")
+        logger.warning("[Admin] ADMIN_EMAIL/ADMIN_PASSWORD not set, skipping admin seed")
         return
 
     async with session_factory() as db:
@@ -180,7 +182,7 @@ async def _seed_admin_user(session_factory):
             select(User.id).where(User.role == UserRole.ADMIN).limit(1)
         )
         if any_admin.scalar_one_or_none():
-            print("[Admin] ✅ Existing administrator detected, skipping bootstrap seed")
+            logger.info("[Admin] Existing administrator detected, skipping bootstrap seed")
             return
 
         # No admin at all — refuse to create the bootstrap row if the
@@ -192,8 +194,8 @@ async def _seed_admin_user(session_factory):
         )
         existing = result.scalar_one_or_none()
         if existing:
-            print(
-                f"[Admin] ⚠ No administrator exists, but username "
+            logger.warning(
+                f"[Admin] No administrator exists, but username "
                 f"'{admin_username}' is taken by a non-admin user. Refusing "
                 f"to auto-promote — resolve manually and restart."
             )
@@ -211,7 +213,7 @@ async def _seed_admin_user(session_factory):
         )
         db.add(new_admin)
         await db.commit()
-        print(f"[Admin] ✅ Admin user '{admin_username}' created (no prior admin existed)")
+        logger.info(f"[Admin] Admin user '{admin_username}' created (no prior admin existed)")
 
 
 @asynccontextmanager
@@ -235,12 +237,12 @@ async def lifespan(app):
     async def _load_bloom():
         try:
             await bloom_service.load_from_db(AsyncSessionLocal)
-            print("[Bloom] Bloom filter loaded successfully")
+            logger.info("[Bloom] Bloom filter loaded successfully")
         except Exception as e:
-            print(f"[Bloom] ERROR loading bloom filter: {e}")
+            logger.warning(f"[Bloom] ERROR loading bloom filter: {e}")
 
     # ── Plugin Discovery ──
-    print("\n🔌 Discovering plugins...")
+    logger.info("Discovering plugins...")
     plugin_registry.discover("plugins")
     # Overlay persisted enable/disable state so an admin's toggle survives a
     # restart/rebuild (the manifest default would otherwise re-enable it).
@@ -255,7 +257,7 @@ async def lifespan(app):
     event_bus.set_plugin_enabled_check(_plugin_enabled)
     plugin_registry.load_all(app=app, event_bus=event_bus, db_factory=AsyncSessionLocal)
     plugin_registry.mount_routes(app)
-    print(f"🔌 {len(plugin_registry.plugins)} plugin(s) loaded\n")
+    logger.info(f"{len(plugin_registry.plugins)} plugin(s) loaded")
 
     # ── One-time startup work, one worker at a time (see utils/cluster) ──
     from utils.cluster import acquire_startup_lock, release_startup_lock
@@ -274,7 +276,7 @@ async def lifespan(app):
         await seed_all_defaults()
     except Exception as e:
         # Never block startup on a seed failure — log and continue.
-        print(f"[seed] WARN: seed_all_defaults failed: {e}")
+        logger.warning(f"[seed] WARN: seed_all_defaults failed: {e}")
 
     # ── One-shot vault-file at-rest encryption backfill ──
     # GHSA-3r7j-7h5r-gxgx Issue 3 follow-up. Walk any vault FILE rows
@@ -287,16 +289,16 @@ async def lifespan(app):
         async with AsyncSessionLocal() as _db:
             pending = await count_legacy_blobs(_db)
             if pending:
-                print(f"[vault-encryption] backfilling {pending} legacy vault file(s)...")
+                logger.info(f"[vault-encryption] backfilling {pending} legacy vault file(s)...")
                 stats = await backfill_legacy_vault_blobs(_db)
-                print(
+                logger.info(
                     f"[vault-encryption] done: checked={stats['checked']} "
                     f"already_encrypted={stats['already_encrypted']} "
                     f"encrypted_now={stats['encrypted_now']} "
                     f"skipped={stats['skipped']}"
                 )
     except Exception as e:
-        print(f"[vault-encryption] WARN: backfill failed: {e}")
+        logger.warning(f"[vault-encryption] WARN: backfill failed: {e}")
 
     # ── One-shot vault-COLUMN at-rest encryption backfill ──
     # GHSA-3r7j-7h5r-gxgx follow-up — prerequisite for flipping
@@ -320,7 +322,7 @@ async def lifespan(app):
             # helper no-ops on subsequent boots.
             unwrap_stats = await unwrap_double_encrypted_fields(_db)
             if unwrap_stats["unwrapped"]:
-                print(
+                logger.info(
                     f"[vault-fields] unwrapped {unwrap_stats['unwrapped']} "
                     f"double-encrypted field(s) across "
                     f"{unwrap_stats['rows_checked']} row(s)."
@@ -330,16 +332,16 @@ async def lifespan(app):
             # so the fail-closed decrypt_field flip is safe.
             pending = await count_legacy_field_rows(_db)
             if pending:
-                print(f"[vault-fields] backfilling {pending} row(s) with unencrypted secret columns...")
+                logger.info(f"[vault-fields] backfilling {pending} row(s) with unencrypted secret columns...")
                 stats = await backfill_legacy_vault_fields(_db)
-                print(
+                logger.info(
                     f"[vault-fields] done: rows_checked={stats['rows_checked']} "
                     f"already_encrypted={stats['fields_already_encrypted']} "
                     f"re_encrypted={stats['fields_re_encrypted']} "
                     f"skipped={stats['skipped']}"
                 )
     except Exception as e:
-        print(f"[vault-fields] WARN: backfill failed: {e}")
+        logger.warning(f"[vault-fields] WARN: backfill failed: {e}")
 
     # ── One-shot TOTP-secret at-rest encryption backfill ──
     # GHSA-rp23-74j3-mqmq follow-up (TOTP half) — prerequisite for
@@ -357,16 +359,16 @@ async def lifespan(app):
         async with AsyncSessionLocal() as _db:
             pending = await count_legacy_totp_rows(_db)
             if pending:
-                print(f"[totp-secrets] backfilling {pending} user(s) with unencrypted totp_secret...")
+                logger.info(f"[totp-secrets] backfilling {pending} user(s) with unencrypted totp_secret...")
                 stats = await backfill_legacy_totp_secrets(_db)
-                print(
+                logger.info(
                     f"[totp-secrets] done: rows_checked={stats['rows_checked']} "
                     f"already_encrypted={stats['fields_already_encrypted']} "
                     f"re_encrypted={stats['fields_re_encrypted']} "
                     f"skipped={stats['skipped']}"
                 )
     except Exception as e:
-        print(f"[totp-secrets] WARN: backfill failed: {e}")
+        logger.warning(f"[totp-secrets] WARN: backfill failed: {e}")
 
     # ── One-shot auth_settings at-rest encryption backfill ──
     # Companion to the AuthSetting.value → EncryptedText flip. Before
@@ -385,16 +387,16 @@ async def lifespan(app):
         async with AsyncSessionLocal() as _db:
             pending = await count_legacy_auth_settings_rows(_db)
             if pending:
-                print(f"[auth-settings] backfilling {pending} row(s) with unencrypted value...")
+                logger.info(f"[auth-settings] backfilling {pending} row(s) with unencrypted value...")
                 stats = await backfill_legacy_auth_settings(_db)
-                print(
+                logger.info(
                     f"[auth-settings] done: rows_checked={stats['rows_checked']} "
                     f"already_encrypted={stats['already_encrypted']} "
                     f"re_encrypted={stats['re_encrypted']} "
                     f"skipped={stats['skipped']}"
                 )
     except Exception as e:
-        print(f"[auth-settings] WARN: backfill failed: {e}")
+        logger.warning(f"[auth-settings] WARN: backfill failed: {e}")
 
     # ── One-shot plugin_settings.value at-rest encryption backfill ──
     # PluginSetting.value is now EncryptedText; re-encrypt rows written in
@@ -407,15 +409,15 @@ async def lifespan(app):
         async with AsyncSessionLocal() as _db:
             pending = await count_legacy_plugin_settings_rows(_db)
             if pending:
-                print(f"[plugin-settings] backfilling {pending} row(s) with unencrypted value...")
+                logger.info(f"[plugin-settings] backfilling {pending} row(s) with unencrypted value...")
                 stats = await backfill_legacy_plugin_settings(_db)
-                print(
+                logger.info(
                     f"[plugin-settings] done: rows_checked={stats['rows_checked']} "
                     f"already_encrypted={stats['already_encrypted']} "
                     f"re_encrypted={stats['re_encrypted']} skipped={stats['skipped']}"
                 )
     except Exception as e:
-        print(f"[plugin-settings] WARN: backfill failed: {e}")
+        logger.warning(f"[plugin-settings] WARN: backfill failed: {e}")
 
     await release_startup_lock(_startup_lock)
 
@@ -675,7 +677,7 @@ async def _serve_upload(path: str, _user=_h77m_Depends(_h77m_get_current_user),
 # Configure CORS
 origins_raw = os.getenv("CORS_ORIGINS", "")
 if not origins_raw:
-    print("[CORS] ⚠️  CORS_ORIGINS not set — defaulting to localhost only")
+    logger.warning("[CORS] CORS_ORIGINS not set — defaulting to localhost only")
     origins = ["http://localhost:3000", "https://localhost:8443"]
 else:
     origins = [o.strip() for o in origins_raw.split(",")]

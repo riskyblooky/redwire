@@ -554,10 +554,9 @@ async def create_finding(
         ]
 
     db.add(new_finding)
-    await db.commit()
-    await db.refresh(new_finding)
+    await db.flush()
 
-    # Update port_ids on join table rows if provided
+    # Port ids on the join rows, in the same commit as the finding.
     if asset_port_ids:
         for aid, pids in asset_port_ids.items():
             if pids:
@@ -566,7 +565,7 @@ async def create_finding(
                     .where(FindingAsset.finding_id == new_finding.id, FindingAsset.asset_id == aid)
                     .values(port_ids=json.dumps(pids))
                 )
-        await db.commit()
+    await db.commit()
 
     
     # Reload with evidence, assets and tags so we can pass tags to automation
@@ -595,18 +594,23 @@ async def create_finding(
         },
     )
 
-    # Notify engagement team about the new finding
+    # Notify engagement team about the new finding. Best-effort: the finding
+    # is saved; a failed notification mustn't turn that into a 500.
     from utils.collaboration import notify_engagement_users
-    await notify_engagement_users(
-        db=db,
-        engagement_id=finding_data.engagement_id,
-        event_type="finding_created",
-        title=f"New finding: {new_finding.title}",
-        message=f"{current_user.full_name or current_user.username} created a {new_finding.severity.value} finding",
-        link=f"/findings/{new_finding.id}?engagementId={finding_data.engagement_id}",
-        actor_id=current_user.id,
-    )
-    await db.commit()
+    try:
+        await notify_engagement_users(
+            db=db,
+            engagement_id=finding_data.engagement_id,
+            event_type="finding_created",
+            title=f"New finding: {new_finding.title}",
+            message=f"{current_user.full_name or current_user.username} created a {new_finding.severity.value} finding",
+            link=f"/findings/{new_finding.id}?engagementId={finding_data.engagement_id}",
+            actor_id=current_user.id,
+        )
+        await db.commit()
+    except Exception:
+        logger.warning("New-finding notification failed for %s", new_finding.id, exc_info=True)
+        await db.rollback()
 
     return new_finding
 
@@ -763,20 +767,19 @@ async def update_finding(
             FindingAttackTechnique(technique_id=tid) for tid in dict.fromkeys(finding_data.attack_technique_ids)
         ]
 
-    await db.commit()
-    # Re-read with what the response shows (a plain refresh would leave the
-    # relationships unloaded).
-    finding = await load(db, Finding, finding.id, selectinload(Finding.evidence))
-
-    # Update port_ids on join table rows if provided
+    # Port ids on the join rows, in the same commit as the finding.
     if finding_data.asset_port_ids:
+        await db.flush()
         for aid, pids in finding_data.asset_port_ids.items():
             await db.execute(
                 FindingAsset.__table__.update()
                 .where(FindingAsset.finding_id == finding.id, FindingAsset.asset_id == aid)
                 .values(port_ids=json.dumps(pids) if pids else None)
             )
-        await db.commit()
+    await db.commit()
+    # Re-read with what the response shows (a plain refresh would leave the
+    # relationships unloaded).
+    finding = await load(db, Finding, finding.id, selectinload(Finding.evidence))
     
     # Reload with tags for automation context
     tags_result = await db.execute(
@@ -808,17 +811,21 @@ async def update_finding(
     if "status" in update_data and old_status != new_status:
         from utils.collaboration import create_notification
         if finding.created_by and finding.created_by != current_user.id:
-            await create_notification(
-                db=db,
-                user_id=finding.created_by,
-                event_type="finding_status_changed",
-                title=f"Finding status updated: {finding.title}",
-                message=f"{current_user.full_name or current_user.username} changed status from {old_status} to {new_status}",
-                link=f"/findings/{finding.id}?engagementId={finding.engagement_id}",
-                actor_id=current_user.id,
-                engagement_id=finding.engagement_id,
-            )
-            await db.commit()
+            try:  # best-effort: the update is saved
+                await create_notification(
+                    db=db,
+                    user_id=finding.created_by,
+                    event_type="finding_status_changed",
+                    title=f"Finding status updated: {finding.title}",
+                    message=f"{current_user.full_name or current_user.username} changed status from {old_status} to {new_status}",
+                    link=f"/findings/{finding.id}?engagementId={finding.engagement_id}",
+                    actor_id=current_user.id,
+                    engagement_id=finding.engagement_id,
+                )
+                await db.commit()
+            except Exception:
+                logger.warning("Status-change notification failed for %s", finding.id, exc_info=True)
+                await db.rollback()
 
         # Lifecycle hook — plugins can subscribe for workflow automation
         # (e.g. push to Jira when a finding hits VERIFIED). finding.updated
@@ -837,7 +844,7 @@ async def update_finding(
                 "new_status": new_status,
             })
         except Exception as _e:
-            print(f"[findings] status_changed event emit error (non-fatal): {_e}")
+            logger.warning(f"[findings] status_changed event emit error (non-fatal): {_e}")
 
     return await _finding_detail(db, finding.id)
 

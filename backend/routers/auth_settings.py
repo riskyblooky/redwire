@@ -53,19 +53,8 @@ async def _get_all_settings(db: AsyncSession) -> Dict[str, str]:
 
 async def _set_setting(db: AsyncSession, key: str, value: str, user_id: str):
     """Upsert a single setting."""
-    result = await db.execute(select(AuthSetting).where(AuthSetting.key == key))
-    setting = result.scalar_one_or_none()
-    if setting:
-        setting.value = value
-        setting.updated_by = user_id
-    else:
-        setting = AuthSetting(
-            key=key,
-            value=value,
-            is_encrypted=key in ENCRYPTED_KEYS,
-            updated_by=user_id,
-        )
-        db.add(setting)
+    from models.auth_settings import set_auth_setting
+    await set_auth_setting(db, key, value, user_id, is_encrypted=key in ENCRYPTED_KEYS)
 
 
 def _mask(value: str) -> str:

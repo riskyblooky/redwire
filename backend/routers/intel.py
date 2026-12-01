@@ -1,3 +1,6 @@
+import os
+import re
+
 from fastapi import APIRouter, Depends, HTTPException, Response, status, Query, UploadFile, File as FastAPIFile
 from utils import listing
 from auth.rbac import has_engagement_perm
@@ -418,7 +421,11 @@ async def upload_intel_attachments(
             file, MAX_INTEL_ATTACHMENT_BYTES,
             detail=f"Intel attachment exceeds the {MAX_INTEL_ATTACHMENT_BYTES}-byte size limit.",
         )
-        storage_key = f"intel/{item_id}/{_uuid.uuid4()}_{file.filename}"
+        # The key never carries the uploader's filename (path separators,
+        # quotes, control characters); it lives in original_filename.
+        ext = os.path.splitext(file.filename or "")[1]
+        ext = ext if re.fullmatch(r"\.[A-Za-z0-9]{1,10}", ext) else ""
+        storage_key = f"intel/{item_id}/{_uuid.uuid4()}{ext}"
         content_type = file.content_type or "application/octet-stream"
 
         await storage_tx.upload(db, content, storage_key, content_type)
@@ -461,7 +468,7 @@ async def download_intel_attachment(
     if not attachment:
         raise HTTPException(status_code=404, detail="Attachment not found")
 
-    url = storage_service.get_presigned_url(attachment.filename)
+    url = storage_service.get_presigned_url(attachment.filename, download_name=attachment.original_filename)
     return {"url": url, "filename": attachment.original_filename}
 
 

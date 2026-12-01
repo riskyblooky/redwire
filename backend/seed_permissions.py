@@ -280,7 +280,7 @@ async def seed_default_groups_and_roles():
                     permissions=group_data["permissions"]
                 )
                 db.add(group_perms)
-                print(f"✅ Created group: {group_data['name']}")
+                logger.info(f"Created group: {group_data['name']}")
             else:
                 # GHSA-28f5-4wcg-9pwv: leave existing groups untouched on
                 # restart. The previous behaviour set-unioned the hard-coded
@@ -311,7 +311,7 @@ async def seed_default_groups_and_roles():
                         permissions=group_data["permissions"]
                     )
                     db.add(group_perms)
-                    print(f"🔄 Created missing permissions for group: {group_data['name']}")
+                    logger.info(f"Created missing permissions for group: {group_data['name']}")
         
         # ============ Seed Engagement Roles ============
         for role_data in default_engagement_roles:
@@ -340,7 +340,7 @@ async def seed_default_groups_and_roles():
                     permissions=role_data["permissions"]
                 )
                 db.add(role_perms)
-                print(f"✅ Created engagement role: {role_data['name']}")
+                logger.info(f"Created engagement role: {role_data['name']}")
             else:
                 # GHSA-28f5-4wcg-9pwv: same "no auto-merge into existing rows"
                 # rule as the groups path above. Only backfill a missing
@@ -360,14 +360,14 @@ async def seed_default_groups_and_roles():
                         permissions=role_data["permissions"]
                     )
                     db.add(role_perms)
-                    print(f"🔄 Created missing permissions for role: {role_data['name']}")
+                    logger.info(f"Created missing permissions for role: {role_data['name']}")
         
         await group_ledger.save()
         await role_ledger.save()
         await apply_seed_revisions(db)
 
         await db.commit()
-        print("✅ Default groups and roles seeded/verified")
+        logger.info("Default groups and roles seeded/verified")
 
 
 # ============ Seed revisions ============
@@ -448,7 +448,7 @@ async def apply_seed_revisions(db) -> int:
         added = [p for p in perms if p not in have]
         if added:
             pr.permissions = have + added  # reassign so the JSON column is flagged dirty
-            print(f"🔄 Seed revision: granted {', '.join(added)} to {name}")
+            logger.info(f"Seed revision: granted {', '.join(added)} to {name}")
 
     for rev in pending:
         for name, perms in rev.get("groups", {}).items():
@@ -579,7 +579,7 @@ async def seed_default_configurable_types():
 
         if added:
             await db.commit()
-            print(f"✅ Seeded {added} default configurable types")
+            logger.info(f"Seeded {added} default configurable types")
         else:
-            print("✅ Configurable types already present")
+            logger.info("Configurable types already present")
 
