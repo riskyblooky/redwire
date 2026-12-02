@@ -4,7 +4,7 @@ All notable user-facing changes to RedWire. This file is the source for the
 in-app **What's New** modal and the `/changelog` page — each `## [version] — date`
 section becomes one release entry.
 
-## [1.9.8] — Unreleased
+## [1.9.8] — 2026-12-01
 
 ### Changed
 - Bypassing the engagement workflow (changing a COMPLETED engagement, skipping status steps, an author closing or verifying their own finding) is now the grantable `override_engagement_workflow` permission instead of the team-lead role. Admins hold it, and existing installs add it to the Team Leads group on upgrade; grant it to any other group that should have it.
