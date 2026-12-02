@@ -1,4 +1,5 @@
 from pydantic import BaseModel, Field
+from schemas.base import read_fields
 from typing import Optional
 from datetime import datetime
 from schemas._field_limits import NAME, SHORT_TOKEN
@@ -23,7 +24,7 @@ class RegistrationCodeUpdate(BaseModel):
     expires_at: Optional[datetime] = None
     is_active: Optional[bool] = None
 
-class RegistrationCodeResponse(RegistrationCodeBase):
+class RegistrationCodeResponse(read_fields(RegistrationCodeBase)):
     id: str
     used_count: int
     created_at: datetime

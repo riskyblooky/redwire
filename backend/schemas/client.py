@@ -3,7 +3,7 @@ from typing import Optional, List, Dict
 from datetime import datetime
 from schemas.configurable_type import ConfigurableTypeResponse
 from schemas._field_limits import DESCRIPTION, EMAIL, LONG_TEXT, NAME, UUID_FIELD
-from schemas.base import ResponseModel, Timestamp
+from schemas.base import ResponseModel, Timestamp, read_fields
 
 
 # ============ Client Schemas ============
@@ -31,7 +31,7 @@ class ClientUpdate(BaseModel):
     notes: Optional[str] = Field(None, max_length=LONG_TEXT)
     custom_fields: Optional[dict] = None
 
-class ClientResponse(ClientBase):
+class ClientResponse(read_fields(ClientBase)):
     id: str
     sort_order: int
     client_type: Optional[ConfigurableTypeResponse] = None

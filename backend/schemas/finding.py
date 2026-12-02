@@ -17,7 +17,7 @@ from schemas._field_limits import (
     TITLE,
     UUID_FIELD,
 )
-from schemas.base import ResponseModel, Timestamp
+from schemas.base import ResponseModel, Timestamp, read_fields
 from schemas.user_ref import UserRef
 
 
@@ -54,7 +54,7 @@ class LinkedCleanupArtifactResponse(BaseModel):
     class Config:
         from_attributes = True
 
-class FindingLinkedAssetResponse(AssetBase):
+class FindingLinkedAssetResponse(read_fields(AssetBase)):
     id: str
     remediated: bool = False
     remediated_at: Optional[str] = None
@@ -116,7 +116,7 @@ class FindingUpdate(BaseModel):
     score_model: Optional[str] = Field(None, max_length=64)
     score_inputs: Optional[dict] = None
 
-class FindingResponse(FindingBase, UserRef("created_by")):
+class FindingResponse(read_fields(FindingBase), UserRef("created_by")):
     # created_by is nullable (the mixin's fields all are): the column is ON
     # DELETE SET NULL, so a finding whose creator was deleted must still
     # serialize (was a 500 before).
@@ -168,7 +168,7 @@ class FindingTemplateUpdate(BaseModel):
     references: Optional[str] = Field(None, max_length=DESCRIPTION)
     attack_technique_ids: Optional[list[str]] = None
 
-class FindingTemplateResponse(FindingTemplateBase):
+class FindingTemplateResponse(read_fields(FindingTemplateBase)):
     id: str
     usage_count: int = 0
     created_at: datetime

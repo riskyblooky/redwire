@@ -1,4 +1,5 @@
 from pydantic import BaseModel, Field
+from schemas.base import read_fields
 from typing import Optional
 from datetime import datetime
 from models.template_status import TemplateStatus
@@ -31,7 +32,7 @@ class TestCaseTemplateUpdate(BaseModel):
     attack_technique_ids: Optional[list[str]] = None
 
 
-class TestCaseTemplateResponse(TestCaseTemplateBase):
+class TestCaseTemplateResponse(read_fields(TestCaseTemplateBase)):
     id: str
     usage_count: int = 0
     created_at: datetime

@@ -1,4 +1,5 @@
 from pydantic import BaseModel, Field
+from schemas.base import read_fields
 from typing import Optional
 from schemas._field_limits import (
     DESCRIPTION,
@@ -22,7 +23,7 @@ class ConfigurableTypeUpdate(BaseModel):
     color: Optional[str] = Field(None, max_length=HEX_COLOR)
 
 
-class ConfigurableTypeResponse(ConfigurableTypeBase):
+class ConfigurableTypeResponse(read_fields(ConfigurableTypeBase)):
     id: str
     category: str
     is_system: bool

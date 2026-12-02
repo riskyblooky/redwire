@@ -13,7 +13,7 @@ from schemas._field_limits import (
     SHORT_LABEL,
     UUID_FIELD,
 )
-from schemas.base import ResponseModel
+from schemas.base import ResponseModel, read_fields
 
 
 # ── Phase Schemas ────────────────────────────────────────────────
@@ -95,7 +95,7 @@ class EngagementUpdate(BaseModel):
     allowed_score_models: Optional[List[Annotated[str, Field(max_length=64)]]] = Field(None, max_length=100)
     default_score_model: Optional[str] = Field(None, max_length=64)
 
-class EngagementResponse(EngagementBase):
+class EngagementResponse(read_fields(EngagementBase)):
     id: str
     status: EngagementStatus
     created_by: Optional[str] = None  # NULL once the user is deleted

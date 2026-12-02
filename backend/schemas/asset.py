@@ -9,7 +9,7 @@ from schemas._field_limits import (
     TITLE,
     UUID_FIELD,
 )
-from schemas.base import ResponseModel
+from schemas.base import ResponseModel, read_fields
 from schemas.user_ref import UserRef
 
 
@@ -115,7 +115,7 @@ class AssetUpdate(BaseModel):
         # before the length check, so all-blank is refused.
         return v.strip() if isinstance(v, str) else v
 
-class AssetResponse(AssetBase, UserRef("created_by")):
+class AssetResponse(read_fields(AssetBase), UserRef("created_by")):
     id: str
     engagement_id: str
     is_pwned: bool

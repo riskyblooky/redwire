@@ -31,3 +31,27 @@ class ResponseModel(BaseModel):
 # with .isoformat(): either passes through unchanged (a plain ``datetime``
 # field would re-render "+00:00" as "Z"), documented as an ISO date-time.
 Timestamp = Annotated[Union[datetime, str], WithJsonSchema({"type": "string", "format": "date-time"})]
+
+
+def read_fields(base: type[BaseModel]) -> type[BaseModel]:
+    """``base``'s fields without its input limits, for a response to inherit.
+
+    ``FooResponse(FooBase)`` would re-apply FooBase's max_length / ge / pattern
+    checks and validators to what the route returns, and FastAPI validates
+    the return value: a stored value outside today's input limit (a legacy
+    row, a column wider than the schema) would turn the read into a 500.
+    Types, defaults, aliases and descriptions carry over; limits don't."""
+    from pydantic import Field, create_model
+
+    fields = {}
+    for name, f in base.model_fields.items():
+        kw = {k: v for k, v in {"description": f.description, "alias": f.alias,
+                                 "validation_alias": f.validation_alias,
+                                 "serialization_alias": f.serialization_alias}.items() if v is not None}
+        # The default goes in as-is: None is a real default, not "unset".
+        if f.default_factory is not None:
+            kw["default_factory"] = f.default_factory
+        elif not f.is_required():
+            kw["default"] = f.default
+        fields[name] = (f.annotation, Field(**kw))
+    return create_model(f"{base.__name__}Read", **fields)

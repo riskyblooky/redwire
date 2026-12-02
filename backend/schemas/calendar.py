@@ -6,7 +6,7 @@ from schemas._field_limits import (
     ENUM_STR,
     NAME,
 )
-from schemas.base import ResponseModel, Timestamp
+from schemas.base import ResponseModel, Timestamp, read_fields
 
 class CalendarEventBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=NAME)
@@ -29,7 +29,7 @@ class CalendarEventUpdate(BaseModel):
     is_all_day: Optional[bool] = None
     event_type: Optional[str] = Field(None, max_length=ENUM_STR)
 
-class CalendarEventResponse(CalendarEventBase):
+class CalendarEventResponse(read_fields(CalendarEventBase)):
     id: str
     created_by: Optional[str] = None  # NULL once the user is deleted
     created_at: datetime

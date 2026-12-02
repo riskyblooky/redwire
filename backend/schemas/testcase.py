@@ -1,4 +1,5 @@
 from pydantic import BaseModel, Field
+from schemas.base import read_fields
 from typing import Optional, List
 from datetime import datetime
 from schemas.finding import TagSummary
@@ -102,7 +103,7 @@ class TestCaseLinkedAssetResponse(BaseModel):
         from_attributes = True
 
 
-class TestCaseResponse(TestCaseBase, UserRef("created_by")):
+class TestCaseResponse(read_fields(TestCaseBase), UserRef("created_by")):
     id: str
     engagement_id: str
     parent_id: Optional[str] = None

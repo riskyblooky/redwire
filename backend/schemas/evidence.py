@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field
 from typing import Any, Optional
 from datetime import datetime
 from schemas._field_limits import DESCRIPTION, ENUM_STR, NAME, SHORT_LABEL, UUID_FIELD
-from schemas.base import ResponseModel
+from schemas.base import ResponseModel, read_fields
 from schemas.user_ref import UserRef
 
 class EvidenceBase(BaseModel):
@@ -29,7 +29,7 @@ class EvidenceCreate(EvidenceBase):
     testcase_id: Optional[str] = Field(None, max_length=UUID_FIELD)
     engagement_id: Optional[str] = Field(None, max_length=UUID_FIELD)
 
-class EvidenceResponse(EvidenceBase, UserRef("created_by")):
+class EvidenceResponse(read_fields(EvidenceBase), UserRef("created_by")):
     id: str
     finding_id: Optional[str] = None
     testcase_id: Optional[str] = None

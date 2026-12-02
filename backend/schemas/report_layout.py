@@ -1,4 +1,5 @@
 from pydantic import BaseModel, ConfigDict, Field
+from schemas.base import read_fields
 from typing import List, Optional
 from datetime import datetime
 from schemas._field_limits import (
@@ -33,7 +34,7 @@ class ReportSectionCreate(ReportSectionBase):
     id: Optional[str] = Field(None, max_length=UUID_FIELD)
 
 
-class ReportSectionResponse(ReportSectionBase):
+class ReportSectionResponse(read_fields(ReportSectionBase)):
     id: str
 
     class Config:
@@ -92,7 +93,7 @@ class ReportLayoutTemplateSectionCreate(ReportLayoutTemplateSectionBase):
     pass
 
 
-class ReportLayoutTemplateSectionResponse(ReportLayoutTemplateSectionBase):
+class ReportLayoutTemplateSectionResponse(read_fields(ReportLayoutTemplateSectionBase)):
     model_config = ConfigDict(extra="ignore", from_attributes=True)
     id: str
 
