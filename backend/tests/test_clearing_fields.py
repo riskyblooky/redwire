@@ -94,3 +94,33 @@ async def test_runbook_type_can_be_cleared(client, db_session, make_user, authen
     r = await client.put(f"/runbooks/{rb_id}", json={"runbook_type": None})
     assert r.status_code == 200, r.text
     assert (await db_session.execute(select(Runbook.runbook_type).where(Runbook.id == rb_id))).scalar_one() is None
+
+
+async def test_skill_edit_clears_description_and_checks_the_category(client, db_session, make_user, authenticate_as):
+    from models.skill import Skill, SkillCategory
+    cat = SkillCategory(id=u(), name=f"cat-{u()[:6]}")
+    db_session.add(cat)
+    await db_session.flush()
+    skill = Skill(id=u(), category_id=cat.id, name="AD", description="Active Directory", sort_order=3)
+    db_session.add(skill)
+    await db_session.flush()
+    authenticate_as(await make_user(role="admin"))
+    r = await client.put(f"/skills/{skill.id}", json={"description": None})
+    assert r.status_code == 200 and r.json()["description"] is None and r.json()["sort_order"] == 3
+    assert (await client.put(f"/skills/{skill.id}", json={"name": None})).status_code == 400
+    r = await client.put(f"/skills/{skill.id}", json={"category_id": u()})
+    assert r.status_code == 404 and r.json()["detail"] == "Skill category not found"
+    assert (await client.post("/skills", json={"category_id": u(), "name": "x"})).status_code == 404
+
+
+async def test_intel_feed_edit_is_partial(client, db_session, make_user, authenticate_as):
+    from models.intel_feed import IntelFeed
+    feed = IntelFeed(id=u(), name="feed", url="https://example.com/rss", feed_type="RSS", enabled=True, verify_tls=True)
+    db_session.add(feed)
+    await db_session.flush()
+    authenticate_as(await make_user(role="admin"))
+    r = await client.put(f"/intel/feeds/{feed.id}", json={"enabled": False})
+    assert r.status_code == 200, r.text
+    assert r.json()["enabled"] is False and r.json()["name"] == "feed" and r.json()["url"] == "https://example.com/rss"
+    assert (await client.put(f"/intel/feeds/{feed.id}", json={"url": None})).status_code == 400
+    assert (await client.put(f"/intel/feeds/{feed.id}", json={"url": "http://127.0.0.1/x"})).status_code == 422

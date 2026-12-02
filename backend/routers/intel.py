@@ -25,7 +25,7 @@ from models.note import Note
 from models.associations import IntelItemFinding, IntelItemTestCase, IntelItemNote
 from schemas.intel import (
     IntelItemCreate, IntelItemUpdate, IntelItemResponse, IntelItemDetail,
-    IntelFeedCreate, IntelFeedResponse,
+    IntelFeedCreate, IntelFeedResponse, IntelFeedUpdate,
     IntelLinkRequest, IntelLinkedEntitySummary, IntelAttachmentResponse,
 )
 from utils.storage import storage_service
@@ -523,7 +523,7 @@ async def create_feed(
 @router.put("/feeds/{feed_id}", response_model=IntelFeedResponse)
 async def update_feed(
     feed_id: str,
-    data: IntelFeedCreate,
+    data: IntelFeedUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -535,7 +535,8 @@ async def update_feed(
     if not feed:
         raise HTTPException(status_code=404, detail="Feed not found")
 
-    for field, value in data.model_dump().items():
+    from utils.partial_update import sent_fields
+    for field, value in sent_fields(data, required=("name", "url", "feed_type", "enabled", "verify_tls")).items():
         setattr(feed, field, value)
     await db.commit()
     await db.refresh(feed)

@@ -35,6 +35,21 @@ class IntelFeedCreate(BaseModel):
             raise ValueError(str(e))
         return v
 
+
+class IntelFeedUpdate(BaseModel):
+    """Partial update: only the fields sent change."""
+    name: Optional[str] = Field(None, min_length=1, max_length=NAME)
+    url: Optional[str] = Field(None, min_length=1, max_length=URL)
+    feed_type: Optional[str] = Field(None, max_length=ENUM_STR)
+    enabled: Optional[bool] = None
+    verify_tls: Optional[bool] = None
+
+    @field_validator("url")
+    @classmethod
+    def _validate_url(cls, v: Optional[str]) -> Optional[str]:
+        return v if v is None else IntelFeedCreate._validate_url(v)
+
+
 class IntelFeedResponse(BaseModel):
     id: str
     name: str

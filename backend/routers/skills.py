@@ -108,6 +108,7 @@ async def create_skill(
     current_user: User = Depends(get_current_user),
 ):
     await require_global_permission(Permission.SKILL_CREATE, current_user, db)
+    await _require_category(db, data.category_id)
     skill = Skill(
         category_id=data.category_id,
         name=data.name,
@@ -118,6 +119,11 @@ async def create_skill(
     await db.commit()
     await db.refresh(skill)
     return skill
+
+
+async def _require_category(db: AsyncSession, category_id: str) -> None:
+    if (await db.execute(select(SkillCategory.id).where(SkillCategory.id == category_id))).scalar_one_or_none() is None:
+        raise HTTPException(status_code=404, detail="Skill category not found")
 
 
 @router.put("/{skill_id}", response_model=SkillResponse)
@@ -132,10 +138,14 @@ async def update_skill(
     skill = result.scalar_one_or_none()
     if not skill:
         raise HTTPException(status_code=404, detail="Skill not found")
-    for field in ["name", "description", "category_id", "sort_order"]:
-        val = getattr(data, field, None)
-        if val is not None:
-            setattr(skill, field, val)
+    # Sent fields apply; null clears the description, and is refused for
+    # the required ones.
+    from utils.partial_update import sent_fields
+    sent = sent_fields(data, required=("name", "category_id", "sort_order"))
+    if "category_id" in sent:
+        await _require_category(db, sent["category_id"])
+    for field, value in sent.items():
+        setattr(skill, field, value)
     await db.commit()
     await db.refresh(skill)
     return skill

@@ -7,6 +7,7 @@ section becomes one release entry.
 ## [1.9.9] — Unreleased
 
 ### Changed
+- Editing a skill or an intelligence feed changes only the fields sent, like the other edits: a skill's description can be cleared with `null`, a feed edit no longer needs every field, and a skill moved to a category that doesn't exist is a 404 rather than a server error.
 - Deleting someone else's spray campaign needs `vault_delete_any`; `vault_delete` covers your own, as for vault items.
 - The engagement activity log and activity feed refuse an engagement you have no permission on (403) instead of answering an empty list.
 - Linking or unlinking two records now also needs permission to view the record on the other side (a vault item, test case, cleanup artifact, asset or finding linked from another record's page, and the finding, test case or note an infrastructure or intelligence item is linked to). Without it the request answers that the record wasn't found, the same as for one that doesn't exist. Before, edit permission on one side was enough to link a record you couldn't see.
