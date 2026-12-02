@@ -145,3 +145,52 @@ async def test_list_envelope_rows_are_converted_and_stripped(monkeypatch):
 
     out = await endpoint(current_user=object(), db=object())
     assert out["total"] == 1 and isinstance(out["items"][0], Row) and out["items"][0].vault_items == []
+
+
+async def test_link_routes_need_view_of_the_far_record(client, db_session, make_user, authenticate_as, world):
+    """Linking or unlinking needs edit on the route's record and view of the
+    record on the other side; without view it's the other record's 404, the
+    same answer as for an id that doesn't exist."""
+    from models.asset import Asset
+    eng, finding, vault, tc, member, full = world
+    asset = Asset(id=str(uuid.uuid4()), engagement_id=eng.id, name="dc01", asset_type="Host", identifier="10.0.0.9")
+    db_session.add(asset)
+    editor = await make_user()
+    await _assign(db_session, editor, eng, await _make_engagement_role(
+        db_session, ["engagement_view", "asset_view", "asset_edit_any", "finding_view"]))
+    await db_session.commit()
+    authenticate_as(editor)
+    for path, other in ((f"/assets/{asset.id}/vault-items/{vault.id}", "Vault item"),
+                        (f"/assets/{asset.id}/testcases/{tc.id}", "Test case"),
+                        (f"/assets/{asset.id}/vault-items/{uuid.uuid4()}", "Vault item")):
+        r = await client.post(path)
+        assert r.status_code == 404 and r.json()["detail"] == f"{other} not found", (path, r.text)
+        assert (await client.delete(path)).status_code == 404
+    assert (await client.post(f"/assets/{asset.id}/findings/{finding.id}")).status_code == 204
+    assert (await client.delete(f"/assets/{asset.id}/findings/{finding.id}")).status_code == 204
+
+
+async def test_global_item_links_need_view_of_the_record(client, db_session, make_user, authenticate_as, world):
+    """Infra and intel items are global; linking one to (or unlinking it
+    from) a record needs view of that record: 404 otherwise."""
+    from models.infra_item import InfraItem
+    from models.intel_item import IntelItem
+    from tests.test_security_center import _grant
+    eng, finding, vault, tc, member, full = world
+    infra = InfraItem(id=str(uuid.uuid4()), name="redirector", infra_type="OTHER")
+    intel = IntelItem(id=str(uuid.uuid4()), title="CVE note")
+    db_session.add_all([infra, intel])
+    outsider = await make_user()
+    await _grant(db_session, outsider, "infra_view", "infra_edit", "intel_view", "intel_edit")
+    await _grant(db_session, member, "infra_view", "infra_edit", "intel_view", "intel_edit")
+    await db_session.commit()
+    for base in (f"/infra/items/{infra.id}/links", f"/intel/items/{intel.id}/links"):
+        authenticate_as(outsider)
+        for method in (client.post, client.delete):
+            r = await method(f"{base}/finding/{finding.id}")
+            assert r.status_code == 404 and r.json()["detail"] == "Finding not found", (base, r.text)
+        authenticate_as(member)
+        assert (await client.post(f"{base}/finding/{finding.id}")).status_code == 204
+        assert (await client.post(f"{base}/testcase/{tc.id}")).status_code == 404  # member lacks testcase_view
+        authenticate_as(outsider)
+        assert (await client.delete(f"{base}/finding/{finding.id}")).status_code == 404, "can't strip it either"

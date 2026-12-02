@@ -20,7 +20,13 @@ from typing import Any
 from pydantic import BaseModel
 from starlette.responses import Response
 
+from fastapi import Depends, Request
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from auth.dependencies import get_current_user
 from auth.rbac import viewable_types
+from database import get_db
+from models.user import User
 
 # Embedded field -> the record type it carries.
 LINK_FIELDS = {
@@ -122,3 +128,47 @@ async def can_view_record(user, db, record_type: str, record_id: str) -> bool:
     if engagement_id is None:
         return False
     return record_type in await viewable_types(user, engagement_id, db)
+
+
+# The far side of a link route (``/{subject_id}/<collection>/{other_id}``):
+# its path parameter -> (record type, model path, label).
+_LINK_TARGETS = {
+    "finding_id": ("finding", "models.finding.Finding", "Finding"),
+    "testcase_id": ("testcase", "models.testcase.TestCase", "Test case"),
+    "asset_id": ("asset", "models.asset.Asset", "Asset"),
+    "vault_item_id": ("vault", "models.vault.VaultItem", "Vault item"),
+    "cleanup_artifact_id": ("cleanup", "models.cleanup_artifact.CleanupArtifact", "Cleanup artifact"),
+}
+
+
+async def _require_linked_record_view(request, current_user, db) -> None:
+    """Route dependency for link / unlink routes: the record on the far side
+    must be one the caller may view (its type's *_view on its engagement),
+    as its own GET requires. Otherwise 404 with that record's usual "not
+    found", so a hidden record's existence doesn't show. A missing record is
+    left to the handler's own 404. The near side's edit check stays in the
+    handler."""
+    import importlib
+
+    from sqlalchemy import select
+    from fastapi import HTTPException
+
+    path = request.scope["route"].path
+    param = path.rsplit("{", 1)[-1].rstrip("}")
+    record_type, model_path, label = _LINK_TARGETS[param]
+    module, _, name = model_path.rpartition(".")
+    model = getattr(importlib.import_module(module), name)
+    engagement_id = (await db.execute(
+        select(model.engagement_id).where(model.id == request.path_params[param]))).scalar_one_or_none()
+    if engagement_id is None:
+        return
+    if record_type not in await viewable_types(current_user, engagement_id, db):
+        raise HTTPException(status_code=404, detail=f"{label} not found")
+
+
+
+async def linked_record_view(request: Request, current_user: User = Depends(get_current_user),
+                             db: AsyncSession = Depends(get_db)) -> None:
+    """Use as ``dependencies=[Depends(linked_record_view)]`` on a link or
+    unlink route."""
+    await _require_linked_record_view(request, current_user, db)

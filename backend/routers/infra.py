@@ -1,7 +1,7 @@
 import asyncio
+from utils.link_visibility import can_view_record
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status, Query, Form, File, UploadFile
 from utils import listing
-from auth.rbac import writes_every_engagement
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
@@ -311,6 +311,8 @@ async def delete_infra_item(
 
 # ── Linking ──────────────────────────────────────────────────────
 
+_LINK_LABEL = {"finding": "Finding", "testcase": "Test case", "note": "Note"}
+
 @router.post("/items/{infra_item_id}/links/{entity_type}/{entity_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def link_infra_item(
     infra_item_id: str,
@@ -321,7 +323,6 @@ async def link_infra_item(
 ):
     """Link an infra item to a finding, testcase, or note."""
     data = InfraLinkRequest(entity_type=entity_type, entity_id=entity_id)
-    from auth.rbac import check_engagement_permission
     from models.finding import Finding as _F
     from models.testcase import TestCase as _TC
     from models.note import Note as _N
@@ -333,39 +334,26 @@ async def link_infra_item(
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Infra item not found")
 
-    # InfraItem is global (no engagement_id), so per-link the caller must
-    # have at least view permission on the target entity's engagement.
-    # Admins bypass.
-    # Write bypass (admin / team lead) even for the view checks below:
-    # linking is a write, so read-only admins don't get it.
-    is_admin = writes_every_engagement(current_user)
-
-    async def _require_view(eng_id: str, perm: Permission, label: str):
-        if is_admin:
-            return
-        if not await check_engagement_permission(current_user.id, eng_id, perm.value, db):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Insufficient permissions on this {label}'s engagement.",
-            )
+    # InfraItem is global (no engagement_id): the record linked must be one
+    # the caller may view, as its own GET requires (404 otherwise, so a
+    # hidden record's existence doesn't show).
+    if not await can_view_record(current_user, db, entity_type, entity_id):
+        raise HTTPException(status_code=404, detail=_LINK_LABEL[entity_type] + " not found")
 
     if data.entity_type == "finding":
         f = (await db.execute(select(_F).where(_F.id == data.entity_id))).scalar_one_or_none()
         if not f:
             raise HTTPException(status_code=404, detail="Finding not found")
-        await _require_view(f.engagement_id, Permission.FINDING_VIEW, "finding")
         link = InfraItemFinding(infra_item_id=infra_item_id, finding_id=data.entity_id)
     elif data.entity_type == "testcase":
         tc = (await db.execute(select(_TC).where(_TC.id == data.entity_id))).scalar_one_or_none()
         if not tc:
             raise HTTPException(status_code=404, detail="Test case not found")
-        await _require_view(tc.engagement_id, Permission.TESTCASE_VIEW, "test case")
         link = InfraItemTestCase(infra_item_id=infra_item_id, testcase_id=data.entity_id)
     elif data.entity_type == "note":
         note = (await db.execute(select(_N).where(_N.id == data.entity_id))).scalar_one_or_none()
         if not note:
             raise HTTPException(status_code=404, detail="Note not found")
-        await _require_view(note.engagement_id, Permission.NOTE_VIEW, "note")
         link = InfraItemNote(infra_item_id=infra_item_id, note_id=data.entity_id)
     else:
         raise HTTPException(status_code=400, detail="Invalid entity_type")
@@ -393,6 +381,9 @@ async def unlink_infra_item(
     """Unlink an infra item from a finding, testcase, or note."""
     data = InfraLinkRequest(entity_type=entity_type, entity_id=entity_id)
     await require_global_permission(Permission.INFRA_EDIT, current_user, db)
+    # Same rule as linking: no stripping links off records you can't see.
+    if not await can_view_record(current_user, db, entity_type, entity_id):
+        raise HTTPException(status_code=404, detail=_LINK_LABEL[entity_type] + " not found")
 
     if data.entity_type == "finding":
         result = await db.execute(

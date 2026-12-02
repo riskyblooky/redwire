@@ -18,7 +18,10 @@ async def test_finding_edit_alone_cannot_relink_someone_elses_finding(kind, clie
     from models.vault import VaultItem
     author, other = await make_user(), await make_user()
     eng = await _make_engagement(db_session)
-    role = await _make_engagement_role(db_session, ["engagement_view", "finding_view", "finding_edit"])
+    # Viewing the record on the other side is its own requirement (404
+    # without it); this test is about the finding owner rule.
+    role = await _make_engagement_role(db_session, ["engagement_view", "finding_view", "finding_edit",
+                                                    "testcase_view", "vault_view", "cleanup_view"])
     await _assign(db_session, other, eng, role)
     theirs = await _make_finding(db_session, eng, created_by=author.id)
     mine = await _make_finding(db_session, eng, created_by=other.id)

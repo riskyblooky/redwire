@@ -58,7 +58,6 @@ def test_engagement_lead_seed_holds_every_engagement_permission():
 # require_engagement_perm / require_owned_perm.
 OLD_IDIOM_ALLOWED = {
     "routers/findings.py": 1,          # review submit: finding_view, write bypass
-    "routers/infra.py": 1,             # link: linked entity's view, write bypass
     "routers/attack_techniques.py": 1,  # AI suggest: finding_view, write bypass
     "routers/automations.py": 1,       # rule scope: engagement_view, write bypass
     "utils/collaboration.py": 1,       # mention filter, other users by id

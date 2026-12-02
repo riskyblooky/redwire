@@ -175,7 +175,7 @@ async def test_intel_detail_hides_and_unlink_guards_other_engagements(client, db
     detail = (await client.get(f"/intel/items/{item.id}")).json()
     assert [f["id"] for f in detail["linked_findings"]] == [visible.id]
     r = await client.delete(f"/intel/items/{item.id}/links/finding/{hidden.id}")
-    assert r.status_code == 403
+    assert r.status_code == 404  # a record you can't see answers as missing
 
 
 # ── #9 attack-graph attacker edges ───────────────────────────────────────

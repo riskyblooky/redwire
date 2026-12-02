@@ -11,7 +11,7 @@ from models.user import User
 from models.asset import Asset
 from models.asset_port import AssetPort, PortProtocol, PortState
 from schemas.asset import AssetCreate, AssetUpdate, AssetResponse, AssetPortCreate, AssetPortUpdate, AssetPortResponse, AssetImportResult
-from utils.link_visibility import hide_unviewable_links
+from utils.link_visibility import hide_unviewable_links, linked_record_view
 from auth.dependencies import get_current_user
 from auth.rbac import require_engagement_perm, require_owned_perm, scope_filter
 from models.permission import Permission
@@ -1092,7 +1092,7 @@ async def restore_asset_version(
     return {"restored_version": v.version}
 
 
-@router.post("/{asset_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{asset_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_asset_to_finding(asset_id: str, finding_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Link an asset to a finding (without remediation fields)."""
     from models.associations import FindingAsset
@@ -1111,7 +1111,7 @@ async def link_asset_to_finding(asset_id: str, finding_id: str, db: AsyncSession
     await log_link_change(db, current_user, asset, "asset", linked=True, other_type="finding", other_id=finding_id)
 
 
-@router.delete("/{asset_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{asset_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_asset_from_finding(asset_id: str, finding_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between an asset and a finding."""
     from models.associations import FindingAsset
@@ -1127,7 +1127,7 @@ async def unlink_asset_from_finding(asset_id: str, finding_id: str, db: AsyncSes
 
 # ── Asset ↔ TestCase ──
 
-@router.post("/{asset_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{asset_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_asset_to_testcase(asset_id: str, testcase_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Link an asset to a test case."""
     from models.associations import TestCaseAsset
@@ -1146,7 +1146,7 @@ async def link_asset_to_testcase(asset_id: str, testcase_id: str, db: AsyncSessi
     await log_link_change(db, current_user, asset, "asset", linked=True, other_type="testcase", other_id=testcase_id)
 
 
-@router.delete("/{asset_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{asset_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_asset_from_testcase(asset_id: str, testcase_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between an asset and a test case."""
     from models.associations import TestCaseAsset
@@ -1162,7 +1162,7 @@ async def unlink_asset_from_testcase(asset_id: str, testcase_id: str, db: AsyncS
 
 # ── Asset ↔ VaultItem ──
 
-@router.post("/{asset_id}/vault-items/{vault_item_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{asset_id}/vault-items/{vault_item_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_asset_to_vault_item(asset_id: str, vault_item_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Link an asset to a vault item."""
     from models.associations import VaultItemAsset
@@ -1181,7 +1181,7 @@ async def link_asset_to_vault_item(asset_id: str, vault_item_id: str, db: AsyncS
     await log_link_change(db, current_user, asset, "asset", linked=True, other_type="vault_item", other_id=vault_item_id)
 
 
-@router.delete("/{asset_id}/vault-items/{vault_item_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{asset_id}/vault-items/{vault_item_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_asset_from_vault_item(asset_id: str, vault_item_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between an asset and a vault item."""
     from models.associations import VaultItemAsset
@@ -1195,7 +1195,7 @@ async def unlink_asset_from_vault_item(asset_id: str, vault_item_id: str, db: As
     await log_link_change(db, current_user, asset, "asset", linked=False, other_type="vault_item", other_id=vault_item_id)
 
 
-@router.post("/{asset_id}/cleanup-artifacts/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{asset_id}/cleanup-artifacts/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_asset_to_cleanup_artifact(asset_id: str, cleanup_artifact_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Link an asset to a cleanup artifact."""
     from models.associations import CleanupArtifactAsset
@@ -1214,7 +1214,7 @@ async def link_asset_to_cleanup_artifact(asset_id: str, cleanup_artifact_id: str
     await log_link_change(db, current_user, asset, "asset", linked=True, other_type="cleanup_artifact", other_id=cleanup_artifact_id)
 
 
-@router.delete("/{asset_id}/cleanup-artifacts/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{asset_id}/cleanup-artifacts/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_asset_from_cleanup_artifact(asset_id: str, cleanup_artifact_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between an asset and a cleanup artifact."""
     from models.associations import CleanupArtifactAsset

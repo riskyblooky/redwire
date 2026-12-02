@@ -1,6 +1,7 @@
 import os
 import re
 
+from utils.link_visibility import can_view_record
 from fastapi import APIRouter, Depends, HTTPException, Response, status, Query, UploadFile, File as FastAPIFile
 from utils import listing
 from auth.rbac import has_engagement_perm
@@ -235,14 +236,7 @@ async def delete_intel_item(
 
 # ── Linking ──────────────────────────────────────────────────────
 
-def _require_linked_view(current_user: User, db: AsyncSession):
-    async def _require_view(eng_id: str, perm: Permission, label: str):
-        if not await _can_view_linked(current_user, eng_id, perm, db):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Insufficient permissions on this {label}'s engagement.",
-            )
-    return _require_view
+_LINK_LABEL = {"finding": "Finding", "testcase": "Test case", "note": "Note"}
 
 
 @router.post("/items/{intel_item_id}/links/{entity_type}/{entity_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -261,15 +255,15 @@ async def link_intel_item(
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Intel item not found")
 
-    # IntelItem is global (no engagement_id), so per-link the caller must have
-    # at least view permission on the target entity's engagement.
-    _require_view = _require_linked_view(current_user, db)
+    # IntelItem is global (no engagement_id): the record linked must be one
+    # the caller may view, as its own GET requires (404 otherwise).
+    if not await can_view_record(current_user, db, entity_type, entity_id):
+        raise HTTPException(status_code=404, detail=_LINK_LABEL[entity_type] + " not found")
 
     if data.entity_type == "finding":
         finding = (await db.execute(select(Finding).where(Finding.id == data.entity_id))).scalar_one_or_none()
         if not finding:
             raise HTTPException(status_code=404, detail="Finding not found")
-        await _require_view(finding.engagement_id, Permission.FINDING_VIEW, "finding")
         existing = await db.execute(
             select(IntelItemFinding).where(
                 IntelItemFinding.intel_item_id == intel_item_id,
@@ -283,7 +277,6 @@ async def link_intel_item(
         tc = (await db.execute(select(TestCase).where(TestCase.id == data.entity_id))).scalar_one_or_none()
         if not tc:
             raise HTTPException(status_code=404, detail="Test case not found")
-        await _require_view(tc.engagement_id, Permission.TESTCASE_VIEW, "test case")
         existing = await db.execute(
             select(IntelItemTestCase).where(
                 IntelItemTestCase.intel_item_id == intel_item_id,
@@ -297,7 +290,6 @@ async def link_intel_item(
         note = (await db.execute(select(Note).where(Note.id == data.entity_id))).scalar_one_or_none()
         if not note:
             raise HTTPException(status_code=404, detail="Note not found")
-        await _require_view(note.engagement_id, Permission.NOTE_VIEW, "note")
         existing = await db.execute(
             select(IntelItemNote).where(
                 IntelItemNote.intel_item_id == intel_item_id,
@@ -324,17 +316,9 @@ async def unlink_intel_item(
     """Unlink an intel item from a finding, testcase, or note."""
     data = IntelLinkRequest(entity_type=entity_type, entity_id=entity_id)
     await require_global_permission(Permission.INTEL_EDIT, current_user, db)
-    # Same engagement check as linking — otherwise anyone with intel_edit
-    # could strip links off findings in engagements they can't see.
-    model, perm, label = {
-        "finding": (Finding, Permission.FINDING_VIEW, "finding"),
-        "testcase": (TestCase, Permission.TESTCASE_VIEW, "test case"),
-        "note": (Note, Permission.NOTE_VIEW, "note"),
-    }.get(data.entity_type, (None, None, None))
-    if model is not None:
-        entity = await db.get(model, data.entity_id)
-        if entity is not None:
-            await _require_linked_view(current_user, db)(entity.engagement_id, perm, label)
+    # Same rule as linking: no stripping links off records you can't see.
+    if not await can_view_record(current_user, db, entity_type, entity_id):
+        raise HTTPException(status_code=404, detail=_LINK_LABEL[entity_type] + " not found")
     if data.entity_type == "finding":
         result = await db.execute(
             select(IntelItemFinding).where(

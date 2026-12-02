@@ -22,7 +22,7 @@ from schemas.vault import (
     VaultItemResponse,
     VaultItemRevealResponse,
 )
-from utils.link_visibility import hide_unviewable_links
+from utils.link_visibility import hide_unviewable_links, linked_record_view
 from auth.dependencies import get_current_user
 from auth.rbac import require_engagement_perm, require_owned_perm
 from models.permission import Permission
@@ -565,7 +565,7 @@ async def download_vault_file(
     )
 
 
-@router.post("/{vault_item_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{vault_item_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_vault_to_finding(
     vault_item_id: str,
     finding_id: str,
@@ -610,7 +610,7 @@ async def link_vault_to_finding(
     )
 
 
-@router.delete("/{vault_item_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{vault_item_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_vault_from_finding(
     vault_item_id: str,
     finding_id: str,
@@ -651,7 +651,7 @@ async def unlink_vault_from_finding(
     return None
 
 
-@router.post("/{vault_item_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{vault_item_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_vault_to_testcase(
     vault_item_id: str,
     testcase_id: str,
@@ -696,7 +696,7 @@ async def link_vault_to_testcase(
     )
 
 
-@router.delete("/{vault_item_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{vault_item_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_vault_from_testcase(
     vault_item_id: str,
     testcase_id: str,
@@ -737,7 +737,7 @@ async def unlink_vault_from_testcase(
     return None
 
 
-@router.post("/{vault_item_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{vault_item_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_vault_to_asset(
     vault_item_id: str,
     asset_id: str,
@@ -782,7 +782,7 @@ async def link_vault_to_asset(
     )
 
 
-@router.delete("/{vault_item_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{vault_item_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_vault_from_asset(
     vault_item_id: str,
     asset_id: str,

@@ -13,7 +13,7 @@ from models.finding import Finding
 from models.testcase import TestCase
 from models.asset import Asset
 from schemas.cleanup_artifact import CleanupArtifactCreate, CleanupArtifactUpdate, CleanupArtifactResponse
-from utils.link_visibility import hide_unviewable_links
+from utils.link_visibility import hide_unviewable_links, linked_record_view
 from auth.dependencies import get_current_user
 from auth.rbac import require_engagement_perm, require_owned_perm
 from models.permission import Permission
@@ -296,7 +296,7 @@ async def delete_cleanup_artifact(
 
 # ============ Link / Unlink ============
 
-@router.post("/{cleanup_artifact_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{cleanup_artifact_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_cleanup_to_finding(
     cleanup_artifact_id: str,
     finding_id: str,
@@ -337,7 +337,7 @@ async def link_cleanup_to_finding(
     )
 
 
-@router.delete("/{cleanup_artifact_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{cleanup_artifact_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_cleanup_from_finding(
     cleanup_artifact_id: str,
     finding_id: str,
@@ -376,7 +376,7 @@ async def unlink_cleanup_from_finding(
     return None
 
 
-@router.post("/{cleanup_artifact_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{cleanup_artifact_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_cleanup_to_testcase(
     cleanup_artifact_id: str,
     testcase_id: str,
@@ -417,7 +417,7 @@ async def link_cleanup_to_testcase(
     )
 
 
-@router.delete("/{cleanup_artifact_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{cleanup_artifact_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_cleanup_from_testcase(
     cleanup_artifact_id: str,
     testcase_id: str,
@@ -456,7 +456,7 @@ async def unlink_cleanup_from_testcase(
     return None
 
 
-@router.post("/{cleanup_artifact_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{cleanup_artifact_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_cleanup_to_asset(
     cleanup_artifact_id: str,
     asset_id: str,
@@ -497,7 +497,7 @@ async def link_cleanup_to_asset(
     )
 
 
-@router.delete("/{cleanup_artifact_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{cleanup_artifact_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_cleanup_from_asset(
     cleanup_artifact_id: str,
     asset_id: str,

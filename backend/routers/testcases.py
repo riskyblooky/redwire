@@ -13,7 +13,7 @@ from database import get_db
 from models.user import User
 from models.testcase import TestCase
 from schemas.testcase import TestCaseCreate, TestCaseUpdate, TestCaseResponse, TestCaseAssetPorts
-from utils.link_visibility import hide_unviewable_links
+from utils.link_visibility import hide_unviewable_links, linked_record_view
 from auth.dependencies import get_current_user
 from auth.rbac import has_engagement_perm, require_engagement_perm, require_owned_perm, scope_filter, writes_every_engagement
 from models.permission import Permission
@@ -664,7 +664,7 @@ async def delete_testcase(
 
     return None
 
-@router.post("/{testcase_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{testcase_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_finding_to_testcase(
     testcase_id: str,
     finding_id: str,
@@ -713,7 +713,7 @@ async def link_finding_to_testcase(
         details=f"Linked finding '{finding.title}' to test case '{testcase.title}'"
     )
 
-@router.delete("/{testcase_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{testcase_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_finding_from_testcase(
     testcase_id: str,
     finding_id: str,
@@ -755,7 +755,7 @@ async def unlink_finding_from_testcase(
             details=f"Unlinked finding '{finding.title}' from test case '{testcase.title}'"
         )
 
-@router.post("/{testcase_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{testcase_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_asset_to_testcase(
     testcase_id: str,
     asset_id: str,
@@ -839,7 +839,7 @@ async def set_testcase_asset_ports(
     )
 
 
-@router.delete("/{testcase_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{testcase_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_asset_from_testcase(
     testcase_id: str,
     asset_id: str,
@@ -943,7 +943,7 @@ async def _require_testcase(testcase_id: str, db: AsyncSession, current_user: Us
     return tc
 
 
-@router.post("/{testcase_id}/vault-items/{vault_item_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{testcase_id}/vault-items/{vault_item_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_testcase_to_vault_item(testcase_id: str, vault_item_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Link a test case to a vault item."""
     from models.associations import VaultItemTestCase
@@ -962,7 +962,7 @@ async def link_testcase_to_vault_item(testcase_id: str, vault_item_id: str, db: 
     await log_link_change(db, current_user, tc, "testcase", linked=True, other_type="vault_item", other_id=vault_item_id)
 
 
-@router.delete("/{testcase_id}/vault-items/{vault_item_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{testcase_id}/vault-items/{vault_item_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_testcase_from_vault_item(testcase_id: str, vault_item_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between a test case and a vault item."""
     from models.associations import VaultItemTestCase
@@ -976,7 +976,7 @@ async def unlink_testcase_from_vault_item(testcase_id: str, vault_item_id: str, 
     await log_link_change(db, current_user, testcase, "testcase", linked=False, other_type="vault_item", other_id=vault_item_id)
 
 
-@router.post("/{testcase_id}/cleanup-artifacts/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{testcase_id}/cleanup-artifacts/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_testcase_to_cleanup_artifact(testcase_id: str, cleanup_artifact_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Link a test case to a cleanup artifact."""
     from models.associations import CleanupArtifactTestCase
@@ -995,7 +995,7 @@ async def link_testcase_to_cleanup_artifact(testcase_id: str, cleanup_artifact_i
     await log_link_change(db, current_user, tc, "testcase", linked=True, other_type="cleanup_artifact", other_id=cleanup_artifact_id)
 
 
-@router.delete("/{testcase_id}/cleanup-artifacts/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{testcase_id}/cleanup-artifacts/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_testcase_from_cleanup_artifact(testcase_id: str, cleanup_artifact_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between a test case and a cleanup artifact."""
     from models.associations import CleanupArtifactTestCase
