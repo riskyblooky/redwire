@@ -3,7 +3,7 @@ from utils import listing
 from schemas.page import Page
 from schemas._field_limits import MAX_LIST_LIMIT
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, update, delete as sql_delete, or_, false as sa_false
+from sqlalchemy import select, func, update, delete as sql_delete, or_, and_, false as sa_false
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from database import get_db
@@ -19,14 +19,12 @@ from auth.rbac import permission_denied, require_engagement_perm, require_owned_
 from models.permission import Permission
 from models.associations import EngagementAssignment
 from datetime import datetime, timedelta
-from utils.collaboration import create_activity_log
-from utils.collaboration import manager
+from utils.collaboration import create_activity_log, broadcast_live
 import logging
 from utils.timeutil import parse_iso_utc, to_naive_utc
 
 logger = logging.getLogger(__name__)
 
-_logger = logging.getLogger(__name__)
 
 from schemas.user_ref import user_ref
 from schemas.discussion import FeedItem
@@ -36,14 +34,13 @@ router = APIRouter(prefix="/discussions", tags=["discussions"])
 
 async def _broadcast_discussion_update(engagement_id: str, thread_id: str, action: str):
     """Push a discussion_update event so clients can drop polling."""
-    try:
-        await manager.broadcast_to_resource("engagement", engagement_id, {
-            "type": "discussion_update",
-            "action": action,
-            "thread_id": thread_id,
-        })
-    except Exception as e:
-        _logger.warning(f"Failed to broadcast discussion_update: {e}")
+    await broadcast_live(
+        "engagement",
+        engagement_id,
+        "discussion_updated",
+        action=action,
+        thread_id=thread_id,
+    )
 
 
 # Legal anchor fields per resource type (peer-review highlight comments).
@@ -252,22 +249,15 @@ async def create_thread(
     response = await get_thread(new_thread.id, db, current_user)
 
     # Fire-and-forget: activity log (non-fatal)
-    try:
-        await create_activity_log(
-            db=db,
-            engagement_id=thread_data.engagement_id,
-            user_id=current_user.id,
-            action="created_thread",
-            resource_type=ResourceType.THREAD,
-            resource_id=new_thread.id,
-            resource_name=thread_data.title
-        )
-    except Exception:
-        logger.warning("Activity log write failed", exc_info=True)
-        try:
-            await db.rollback()
-        except Exception:
-            pass
+    await create_activity_log(
+        db=db,
+        engagement_id=thread_data.engagement_id,
+        user_id=current_user.id,
+        action="created_thread",
+        resource_type=ResourceType.THREAD,
+        resource_id=new_thread.id,
+        resource_name=thread_data.title
+    )
 
     await _broadcast_discussion_update(thread_data.engagement_id, new_thread.id, "created_thread")
     return response
@@ -319,23 +309,16 @@ async def update_thread(
 
     if not anchor_only:
         # Fire-and-forget: activity log
-        try:
-            await create_activity_log(
-                db,
-                engagement_id=thread.engagement_id,
-                user_id=current_user.id,
-                action="updated_thread",
-                resource_type=ResourceType.THREAD,
-                resource_id=thread.id,
-                resource_name=thread.title,
-                details=f"Updated thread: {thread.title}"
-            )
-        except Exception:
-            logger.warning("Activity log write failed", exc_info=True)
-            try:
-                await db.rollback()
-            except Exception:
-                pass
+        await create_activity_log(
+            db,
+            engagement_id=thread.engagement_id,
+            user_id=current_user.id,
+            action="updated_thread",
+            resource_type=ResourceType.THREAD,
+            resource_id=thread.id,
+            resource_name=thread.title,
+            details=f"Updated thread: {thread.title}"
+        )
 
         await _broadcast_discussion_update(thread.engagement_id, thread.id, "updated_thread")
     return response
@@ -383,24 +366,17 @@ async def _set_thread_resolved(thread_id: str, resolved: bool, db, current_user)
     response = await get_thread(thread_id, db, current_user)
 
     # Fire-and-forget: activity log
-    try:
-        action_word = "resolved" if thread.is_resolved else "reopened"
-        await create_activity_log(
-            db,
-            engagement_id=thread.engagement_id,
-            user_id=current_user.id,
-            action=f"{action_word}_thread",
-            resource_type=ResourceType.THREAD,
-            resource_id=thread.id,
-            resource_name=thread.title,
-            details=f"{action_word.capitalize()} thread: {thread.title}"
-        )
-    except Exception:
-        logger.warning("Activity log write failed", exc_info=True)
-        try:
-            await db.rollback()
-        except Exception:
-            pass
+    action_word = "resolved" if thread.is_resolved else "reopened"
+    await create_activity_log(
+        db,
+        engagement_id=thread.engagement_id,
+        user_id=current_user.id,
+        action=f"{action_word}_thread",
+        resource_type=ResourceType.THREAD,
+        resource_id=thread.id,
+        resource_name=thread.title,
+        details=f"{action_word.capitalize()} thread: {thread.title}"
+    )
     
     # The action matches the log's (a reopen was broadcast as "resolved").
     await _broadcast_discussion_update(thread.engagement_id, thread.id, f"{action_word}_thread")
@@ -532,22 +508,15 @@ async def create_comment(
     response = CommentResponse(**comment_dict)
 
     # Fire-and-forget: activity log + notifications (non-fatal)
-    try:
-        await create_activity_log(
-            db=db,
-            engagement_id=thread.engagement_id,
-            user_id=current_user.id,
-            action="commented",
-            resource_type=ResourceType.COMMENT,
-            resource_id=comment_data.thread_id,
-            resource_name=thread.title
-        )
-    except Exception:
-        logger.warning("Activity log write failed", exc_info=True)
-        try:
-            await db.rollback()
-        except Exception:
-            pass
+    await create_activity_log(
+        db=db,
+        engagement_id=thread.engagement_id,
+        user_id=current_user.id,
+        action="created_comment",
+        resource_type=ResourceType.COMMENT,
+        resource_id=comment_data.thread_id,
+        resource_name=thread.title
+    )
 
     try:
         from utils.collaboration import notify_mentions
@@ -846,11 +815,13 @@ async def _feed_visibility_clause(db: AsyncSession, user: User, engagement_id: s
 
 
 # Coarse action buckets → the action-string prefixes they cover.
+# Comments are checked first: their actions also start with "created".
 _FEED_ACTION_PREFIXES = {
+    "commented": ("created_comment", "created_thread"),
     "created": ("created", "uploaded", "imported"),
-    "updated": ("updated", "edited", "restored", "stripped", "resolved", "reopened", "linked", "unlinked"),
+    "updated": ("updated", "edited", "restored", "stripped", "resolved", "reopened", "linked", "unlinked",
+                "remediated", "unremediated"),
     "deleted": ("deleted",),
-    "commented": ("commented", "created_thread"),
 }
 
 _FEED_FIELD_LABELS = {
@@ -1177,9 +1148,18 @@ async def get_activity_feed(
     elif action_category:
         cats = [action_category]
     if cats:
-        prefixes = [p for c in cats for p in (_FEED_ACTION_PREFIXES.get(c) or [])]
-        if prefixes:
-            base_query = base_query.where(or_(*[ActivityLog.action.like(f"{p}%") for p in prefixes]))
+        clauses = []
+        for c in cats:
+            prefixes = _FEED_ACTION_PREFIXES.get(c)
+            if not prefixes:
+                continue
+            clause = or_(*[ActivityLog.action.like(f"{p}%") for p in prefixes])
+            if c != "commented":  # "created" must not also match comments
+                clause = and_(clause, ~or_(*[ActivityLog.action.like(f"{p}%")
+                                             for p in _FEED_ACTION_PREFIXES["commented"]]))
+            clauses.append(clause)
+        if clauses:
+            base_query = base_query.where(or_(*clauses))
 
     if user_ids:
         uids = [u.strip() for u in user_ids.split(",") if u.strip()]

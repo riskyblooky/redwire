@@ -52,7 +52,8 @@ async def test_infra_link_and_vault_writes_nudge_open_pages(client, db_session, 
 
     async def capture(resource, rid, payload, **kw):
         sent.append(payload.get("type"))
-    monkeypatch.setattr(infra.manager, "broadcast_to_resource", capture)
+    from utils.collaboration import manager
+    monkeypatch.setattr(manager, "broadcast_to_resource", capture)
     eng = await _make_engagement(db_session)
     finding = await _make_finding(db_session, eng)
     item = InfraItem(id=u(), name="redirector", infra_type="OTHER")

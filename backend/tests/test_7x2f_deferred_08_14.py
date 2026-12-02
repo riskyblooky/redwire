@@ -79,35 +79,18 @@ async def test_import_coerces_unknown_resource_types(client, db_session, make_us
 
 
 # ── #14: runbook apply survives an activity-log failure ──────────────
+# create_activity_log never raises (the insert runs in a savepoint); the
+# apply route relies on that instead of wrapping the call.
 
 
-async def test_runbook_apply_keeps_testcases_when_logging_fails(client, db_session, make_user, authenticate_as, monkeypatch):
-    from models.template_status import TemplateStatus
-    from models.testcase import TestCase
-    from models.testcase_template import TestCaseTemplate
+async def test_activity_log_failure_never_reaches_the_caller(db_session, monkeypatch):
     from utils import collaboration
-
-    admin = await make_user(role="admin")
-    authenticate_as(admin)
-    tmpl = TestCaseTemplate(id=str(uuid.uuid4()), title="Kerberoast", category="Exploitation",
-                            description="body", status=TemplateStatus.PUBLISHED, created_by=admin.id)
-    db_session.add(tmpl)
-    await db_session.flush()
-    rb = await client.post("/runbooks", json={"name": "AD", "items": [
-        {"temp_key": "a", "template_id": tmpl.id, "sort_order": 0}]})
-    assert rb.status_code == 201, rb.text
+    from tests.test_authz_boundaries import _make_engagement
     eng = await _make_engagement(db_session)
 
-    calls = []
-
-    async def _log_fails(*a, **k):
-        calls.append(k.get("action"))
+    def _insert_fails(*a, **k):
         raise RuntimeError("activity log down")
-    monkeypatch.setattr(collaboration, "create_activity_log", _log_fails)
-
-    r = await client.post(f"/runbooks/{rb.json()['id']}/apply/{eng.id}")
-
-    assert r.status_code == 204, r.text
-    titles = (await db_session.execute(select(TestCase.title).where(TestCase.engagement_id == eng.id))).scalars().all()
-    assert titles == ["Kerberoast"]
-    assert calls, "the apply path never reached the activity log"
+    monkeypatch.setattr(collaboration, "ActivityLog", _insert_fails)
+    await collaboration.create_activity_log(db_session, engagement_id=eng.id, user_id=None,
+                                            action="applied_runbook", resource_type="testcase",
+                                            resource_id="r1", resource_name="AD")

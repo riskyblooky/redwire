@@ -211,14 +211,9 @@ async def _announce_field_saved(resource_type: str, resource_id: str, field: str
     changed, so pages showing it but not in its live room refetch. The
     activity-log broadcast only fires once per live session, so it can't
     carry this. Best effort."""
-    try:
-        from utils.collaboration import manager
-        await manager.broadcast_to_resource(resource_type, resource_id, {
-            "type": "record_updated", "resource_type": resource_type,
-            "resource_id": resource_id, "field": field, "user_id": user_id,
-        })
-    except Exception as e:  # noqa: BLE001
-        logger.warning("collab field: record_updated broadcast failed: %s", e)
+    from utils.collaboration import broadcast_live
+    await broadcast_live(resource_type, resource_id, "record_updated", user_id,
+                         resource_type=resource_type, resource_id=resource_id, field=field)
 
 
 async def assert_no_other_live_editors(resource_type: str, resource_id: str, user_id: str,

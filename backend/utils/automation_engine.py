@@ -330,6 +330,7 @@ async def _recipient_can_see_engagement(db: AsyncSession, uid: str, engagement_i
         # Role bypass, the view-all tier, or engagement_view on the engagement.
         return await has_engagement_perm(user, engagement_id, Permission.ENGAGEMENT_VIEW, db)
     except Exception:
+        logger.warning("automation recipient check failed; skipping recipient", exc_info=True)
         return False  # fail closed
 
 
@@ -507,7 +508,6 @@ async def _execute_email(
     db: AsyncSession, action: dict, context: Dict[str, Any], rule_name: str
 ):
     """Fire an email using the SMTP service."""
-    import os
     from utils.email_service import send_email
 
     recipients = action.get("recipients", [])
@@ -523,9 +523,9 @@ async def _execute_email(
     # but the env var can tighten after a rule was saved — re-check here so
     # a previously-saved rule whose recipient now falls outside the list
     # gets filtered rather than delivered.
-    raw_allow = os.environ.get("AUTOMATION_EMAIL_DOMAIN_ALLOWLIST", "").strip()
-    if raw_allow:
-        allow = {d.strip().lower() for d in raw_allow.split(",") if d.strip()}
+    import config
+    allow = config.email_domain_allowlist()
+    if allow is not None:
         filtered = []
         for to_email in recipients:
             try:

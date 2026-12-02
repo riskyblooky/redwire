@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 from typing import Optional
 from jose import JWTError, jwt
 import os
+import config
 import redis
 import logging
 import time
@@ -28,7 +29,6 @@ def validate_secret() -> None:
         )
 
 # Redis connection for token blacklist
-REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 _redis_client: Optional[redis.Redis] = None
 _REDIS_TIMEOUT_S = float(os.getenv("REDIS_TIMEOUT_S", "1.5"))
 
@@ -50,7 +50,7 @@ def _get_redis() -> Optional[redis.Redis]:
         # Bounded timeouts: this runs on every authenticated request, and an
         # unbounded read against a hung Redis stalled the request forever.
         client = redis.from_url(
-            REDIS_URL, decode_responses=True,
+            config.redis_url(), decode_responses=True,
             socket_connect_timeout=_REDIS_TIMEOUT_S, socket_timeout=_REDIS_TIMEOUT_S,
             health_check_interval=30,
         )

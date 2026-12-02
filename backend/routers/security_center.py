@@ -12,6 +12,7 @@ retention — need MANAGE_SECURITY_CENTER. Gated on permissions, never role.
 
 import asyncio
 import os
+import config
 import time
 from utils.listing import contains_pattern
 from utils import listing
@@ -684,13 +685,13 @@ async def _posture(db: AsyncSession, refresh: bool = False) -> dict:
                                  "Enable verification.", "Identity"))
 
     # Platform
-    origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+    origins = config.cors_origins()
     bad = [o for o in origins if o == "*"]
     plain = [o for o in origins if o.startswith("http://") and not any(h in o for h in ("localhost", "127.0.0.1"))]
     checks.append(_check("cors", "CORS origins", "fail" if bad else "warn" if plain else "pass",
                          "Wildcard origin allowed with credentials." if bad else
                          f"Plain-HTTP origins allowed: {', '.join(plain)}." if plain else
-                         f"{len(origins) or 'Default'} origin(s), all HTTPS or local.",
+                         f"{len(origins) if config.cors_origins_configured() else 'Default'} origin(s), all HTTPS or local.",
                          "Restrict CORS_ORIGINS to the site's https:// URL." if (bad or plain) else "", "Platform"))
 
     redis_ok = await async_redis() is not None

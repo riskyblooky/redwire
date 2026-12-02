@@ -1,8 +1,9 @@
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase
 import os
+import config
 
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+asyncpg://redwire:changeme@localhost:5432/redwire")
+DATABASE_URL = config.database_url()
 SQL_ECHO = os.getenv("SQL_ECHO", "false").lower() == "true"
 
 # Create async engine

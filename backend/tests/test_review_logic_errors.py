@@ -131,7 +131,7 @@ async def test_content_edit_withdraws_peer_approvals(client, db_session, make_us
 async def test_comment_and_execution_triggers_fire(db_session, rule_triggers):
     from utils.collaboration import create_activity_log
     eng = await _make_engagement(db_session)
-    await create_activity_log(db_session, engagement_id=eng.id, user_id=None, action="commented",
+    await create_activity_log(db_session, engagement_id=eng.id, user_id=None, action="created_comment",
                               resource_type="comment", resource_id="c1", resource_name="x")
     await create_activity_log(db_session, engagement_id=eng.id, user_id=None, action="updated_testcase",
                               resource_type="testcase", resource_id="t1", resource_name="x",
@@ -144,18 +144,25 @@ async def test_comment_and_execution_triggers_fire(db_session, rule_triggers):
     assert rule_triggers.count("executed_testcase") == 1
 
 
-async def test_evidence_upload_fires_uploaded_evidence(db_session, rule_triggers):
-    """Finding and engagement uploads log "uploaded" on an evidence resource;
-    only test case uploads used the catalog's "uploaded_evidence"."""
-    from utils.collaboration import create_activity_log
-    eng = await _make_engagement(db_session)
-    for rid in ("e1", "e2"):
-        await create_activity_log(db_session, engagement_id=eng.id, user_id=None, action="uploaded",
-                                  resource_type="evidence", resource_id=rid, resource_name="shot.png")
-    # Same verb on something else is not an evidence upload.
-    await create_activity_log(db_session, engagement_id=eng.id, user_id=None, action="uploaded",
-                              resource_type="vault_item", resource_id="v1", resource_name="x")
-    assert rule_triggers.count("uploaded_evidence") == 2
+def test_audit_actions_are_verb_resource():
+    """Every logged action is ``<verb>_<resource>`` (``created_comment``,
+    ``uploaded_evidence``), so the automation catalog, the feed buckets and
+    the plugin events all read it the same way. Bare verbs (``uploaded``,
+    ``commented``, ``created``) and ``asset_un-remediated`` were the outliers."""
+    import pathlib
+    import re
+    root = pathlib.Path(__file__).resolve().parent.parent
+    bad = []
+    for path in [*root.glob("routers/*.py"), *root.glob("utils/*.py"), *root.glob("plugins/**/*.py")]:
+        text = path.read_text()
+        calls = [text[i:i + 1500] for i in (m.end() for m in re.finditer(r"create_activity_log\(", text))]
+        for m in (re.search(r'\baction=(f?)"([^"]+)"', c) for c in calls):
+            if m is None:
+                continue
+            value = re.sub(r"\{[^}]+\}", "x", m.group(2)) if m.group(1) else m.group(2)
+            if not re.fullmatch(r"[a-z]+_[a-z_]+", value):
+                bad.append(f"{path.name}: {m.group(2)}")
+    assert not bad, bad
 
 
 async def test_team_changes_fire_assigned_and_removed_user(client, db_session, make_user, authenticate_as, rule_triggers):
@@ -188,3 +195,23 @@ def test_every_catalog_trigger_has_an_emitter():
         if trigger == "manual" or trigger.endswith("_status_changed"):
             continue  # run-now button; status triggers are derived in collaboration.py
         assert re.search(rf'["\']{trigger}["\']', src), f"no code path emits trigger {trigger!r}"
+
+
+async def test_feed_buckets_keep_comments_out_of_created(client, db_session, make_user, authenticate_as):
+    import uuid
+    from models.discussion import ActivityLog
+    eng = await _make_engagement(db_session)
+    for action, rtype in (("created_comment", "comment"), ("created_thread", "thread"), ("created_finding", "finding")):
+        db_session.add(ActivityLog(engagement_id=eng.id, action=action, resource_type=rtype,
+                                   resource_id=str(uuid.uuid4()), resource_name="x"))
+    await db_session.commit()
+    authenticate_as(await make_user(role="admin"))
+
+    async def feed(category):
+        r = await client.get("/discussions/activity/feed", params={
+            "engagement_id": eng.id, "action_category": category, "resource_types": "comment,thread,finding"})
+        assert r.status_code == 200, r.text
+        return sorted((i["action"], i["action_category"]) for i in r.json()["items"])
+
+    assert await feed("created") == [("created_finding", "created")]
+    assert await feed("commented") == [("created_comment", "commented"), ("created_thread", "commented")]

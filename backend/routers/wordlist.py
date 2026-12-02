@@ -2,7 +2,6 @@ import asyncio
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, delete
-import threading
 import logging
 import os
 import re
@@ -27,6 +26,8 @@ from schemas.user_ref import user_ref
 
 
 router = APIRouter(prefix="/wordlist", tags=["wordlist"])
+
+from utils.tasks import spawn_thread
 
 UPLOAD_DIR = "uploads/wordlists"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
@@ -219,12 +220,7 @@ async def upload_wordlist(
     meta_id = meta.id
 
     # Process in background thread
-    thread = threading.Thread(
-        target=_process_wordlist_sync,
-        args=(file_path, meta_id),
-        daemon=True,
-    )
-    thread.start()
+    spawn_thread(_process_wordlist_sync, file_path, meta_id, name="wordlist-import")
 
     return {"id": meta_id, "status": "PROCESSING", "filename": safe_name}
 
@@ -255,11 +251,7 @@ async def delete_wordlist(
     await db.commit()
 
     # Rebuild Bloom filter in background
-    thread = threading.Thread(
-        target=_rebuild_bloom_sync,
-        daemon=True,
-    )
-    thread.start()
+    spawn_thread(_rebuild_bloom_sync, name="bloom-rebuild")
 
     return None
 
@@ -268,9 +260,8 @@ async def delete_wordlist(
 
 def _get_sync_database_url() -> str:
     """Convert async DB URL to sync for background threads."""
-    url = os.environ.get("DATABASE_URL", "postgresql+asyncpg://redwire:changeme@localhost:5432/redwire")
-    # Replace asyncpg driver with psycopg2
-    return url.replace("postgresql+asyncpg://", "postgresql://").replace("asyncpg://", "postgresql://")
+    import config
+    return config.sync_database_url()
 
 
 def _deleted_meanwhile(session, meta_id: str) -> bool:
@@ -363,7 +354,7 @@ def _process_wordlist_sync(file_path: str, meta_id: str):
                     meta.error_message = str(e)[:500]
                     session.commit()
         except Exception:
-            pass
+            logger.warning("could not mark wordlist import failed", exc_info=True)
     finally:
         if ensure_within(file_path, UPLOAD_DIR):
             try:

@@ -1,0 +1,98 @@
+"""Backend internals kept to one shape: live events, spawned tasks, config."""
+
+from __future__ import annotations
+
+import pathlib
+import re
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+async def test_live_events_carry_type_and_actor(monkeypatch):
+    from types import SimpleNamespace
+    from utils import collaboration
+    sent = []
+
+    async def capture(rtype, rid, payload, **kw):
+        sent.append((rtype, rid, payload))
+    monkeypatch.setattr(collaboration.manager, "broadcast_to_resource", capture)
+    await collaboration.broadcast_live("engagement", "e1", "note_created",
+                                       SimpleNamespace(id="u1", username="alice"), note_id="n1")
+    await collaboration.broadcast_live("dashboard", "global", "infra_updated")
+    assert sent == [
+        ("engagement", "e1", {"type": "note_created", "actor_id": "u1", "actor_username": "alice", "note_id": "n1"}),
+        ("dashboard", "global", {"type": "infra_updated", "actor_id": None, "actor_username": None}),
+    ]
+
+    async def boom(*a, **k):
+        raise RuntimeError("redis down")
+    monkeypatch.setattr(collaboration.manager, "broadcast_to_resource", boom)
+    await collaboration.broadcast_live("engagement", "e1", "note_deleted")  # never raises
+
+
+def test_routers_broadcast_through_broadcast_live():
+    """Live nudges go through utils.collaboration.broadcast_live, so every
+    event has one shape and a failed broadcast never fails the request. Only
+    the WebSocket router itself (presence, cursors) talks to the manager."""
+    bad = [p.name for p in [*ROOT.glob("routers/*.py"), *ROOT.glob("plugins/**/*.py")]
+           if p.name != "websocket.py" and "manager.broadcast_to_resource(" in p.read_text()]
+    assert not bad, bad
+    names = set()
+    for p in [*ROOT.glob("routers/*.py"), *ROOT.glob("utils/*.py")]:
+        names |= set(re.findall(r'broadcast_live\(\s*[^,]+,\s*[^,]+,\s*"([a-z_]+)"', p.read_text()))
+    assert names and all(re.fullmatch(r"[a-z_]+_(created|updated|deleted|changed|saved|pinned|unpinned|activated)", n)
+                         for n in names), names
+
+
+def test_totp_seed_goes_through_the_model():
+    """The seed is encrypted and decrypted by User.totp_secret_plain only;
+    ciphertext that won't decrypt reads as None while totp_secret stays set,
+    so a login path that checks ``totp_secret`` still refuses."""
+    from models.user import User
+    u = User()
+    u.totp_secret_plain = "JBSWY3DPEHPK3PXP"
+    assert u.totp_secret and u.totp_secret != "JBSWY3DPEHPK3PXP"
+    assert u.totp_secret_plain == "JBSWY3DPEHPK3PXP"
+    u.totp_secret = "gAAAAABnot-a-valid-token"
+    assert u.totp_secret and u.totp_secret_plain is None
+    u.totp_secret_plain = None
+    assert u.totp_secret is None
+
+    allowed = {"crypto.py", "user.py", "totp_field_migration.py", "rotate_encryption_keys.py"}
+    bad = [p.name for p in ROOT.rglob("*.py")
+           if "tests" not in p.parts and "alembic" not in p.parts and p.name not in allowed
+           and re.search(r"\b(en|de)crypt_totp_secret\(", p.read_text())]
+    assert not bad, bad
+
+
+def test_config_reads_at_call_time(monkeypatch):
+    import config
+    import rate_limit
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    monkeypatch.delenv("RATE_LIMIT_STORAGE_URI", raising=False)
+    assert config.redis_url() == "redis://localhost:6379/0" and rate_limit._storage_uri() == "memory://"
+    monkeypatch.setenv("REDIS_URL", "redis://r:6379/1")
+    assert config.redis_url() == rate_limit._storage_uri() == "redis://r:6379/1"
+    monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@h/db")
+    assert config.sync_database_url() == "postgresql://u:p@h/db"
+    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+    assert config.cors_origins() == ["http://localhost:3000", "https://localhost:8443"]
+    monkeypatch.setenv("CORS_ORIGINS", "https://a.example, https://b.example")
+    assert config.cors_origins() == ["https://a.example", "https://b.example"]
+    monkeypatch.setenv("AUTOMATION_EMAIL_DOMAIN_ALLOWLIST", ",")
+    assert config.email_domain_allowlist() == set()  # set but empty: nothing allowed
+    monkeypatch.setenv("AUTOMATION_EMAIL_DOMAIN_ALLOWLIST", " ")
+    assert config.email_domain_allowlist() is None
+
+
+def test_env_vars_with_shared_defaults_are_read_in_config():
+    names = ("REDIS_URL", "DATABASE_URL", "BACKEND_URL", "CORS_ORIGINS", "ADMIN_USERNAME",
+             "AUTOMATION_EMAIL_DOMAIN_ALLOWLIST")
+    bad = []
+    for p in ROOT.rglob("*.py"):
+        if "tests" in p.parts or "alembic" in p.parts or p.name in ("config.py", "rotate_encryption_keys.py"):
+            continue
+        for n in names:
+            if re.search(rf"(getenv|environ\.get|environ\[)\(?[\"']{n}[\"']", p.read_text()):
+                bad.append(f"{p.name}: {n}")
+    assert not bad, bad

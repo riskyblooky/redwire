@@ -50,7 +50,7 @@ membership.
 
 **What pushes today:** `create_activity_log` (the firehose → `engagement/{id}` +
 `dashboard/global` + `dashboard/{engagement_id}`), note create/update/delete,
-`discussion_update`, attack-graph events, per-user `notification`, and
+`discussion_updated`, attack-graph events, per-user `notification`, and
 `presence_update`/`cursor_update`. The frontend `useCollaboration` handles
 presence/cursor natively; everything else arrives via `onMessage` and pages use
 it as a **"something changed → refetch"** nudge (not deltas). Yjs note editing is

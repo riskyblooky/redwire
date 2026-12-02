@@ -1400,16 +1400,16 @@ export function AttackGraph({ engagementId, focusEntity, canEdit: canEditProp = 
         resourceId: engagementId,
         onMessage: useCallback((data: any) => {
             if (data.type === 'graph_layout_pinned') {
-                toast.info(`${data.username || 'A user'} pinned the graph layout`);
+                toast.info(`${data.actor_username || 'A user'} pinned the graph layout`);
                 refetch();
             } else if (data.type === 'graph_layout_unpinned') {
-                toast.info(`${data.username || 'A user'} reset the graph layout`);
+                toast.info(`${data.actor_username || 'A user'} reset the graph layout`);
                 refetch();
-            } else if (data.type === 'graph_attacker_changed') {
-                toast.info(`${data.username || 'A user'} modified the attack graph`);
+            } else if (data.type === 'graph_attacker_changed' || data.type === 'chain_links_changed') {
+                toast.info(`${data.actor_username || 'A user'} modified the attack graph`);
                 refetch();
             } else if (data.type === 'graph_layout_activated') {
-                toast.info(`${data.username || 'A user'} loaded layout "${data.layout_name || ''}"`);
+                toast.info(`${data.actor_username || 'A user'} loaded layout "${data.layout_name || ''}"`);
                 refetch();
                 refetchLayouts();
             } else if (data.type === 'graph_layout_saved' || data.type === 'graph_layout_deleted') {

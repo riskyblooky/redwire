@@ -111,6 +111,7 @@ async def _resolve_ping_engagement_id(db: AsyncSession, resource_type: str, reso
             return None
         return (await db.execute(select(m.engagement_id).where(m.id == resource_id))).scalar_one_or_none()
     except Exception:
+        logger.debug("engagement lookup for %s %s failed", resource_type, resource_id, exc_info=True)
         return None
 
 
@@ -197,13 +198,12 @@ async def update_current_user(
             )
         if current_user.totp_enabled and current_user.totp_secret:
             from auth.totp import verify_totp_code
-            from auth.crypto import decrypt_totp_secret
             if not user_data.totp_code:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Two-factor authentication code required.",
                 )
-            decrypted_secret = decrypt_totp_secret(current_user.totp_secret)
+            decrypted_secret = current_user.totp_secret_plain
             matched_step = verify_totp_code(
                 decrypted_secret, user_data.totp_code, current_user.totp_last_timestep
             )
@@ -286,7 +286,6 @@ async def change_password(
     revoked so the caller (and any other live session) must re-authenticate.
     """
     from auth.totp import verify_totp_code
-    from auth.crypto import decrypt_totp_secret
 
     if not await verify_password_async(password_data.old_password, current_user.hashed_password):
         raise HTTPException(
@@ -300,7 +299,7 @@ async def change_password(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Two-factor authentication code required",
             )
-        decrypted_secret = decrypt_totp_secret(current_user.totp_secret)
+        decrypted_secret = current_user.totp_secret_plain
         matched_step = verify_totp_code(
             decrypted_secret, password_data.totp_code, current_user.totp_last_timestep
         )

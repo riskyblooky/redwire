@@ -323,21 +323,17 @@ async def update_vault_item(
         await db.commit()
 
         # Log activity (non-fatal)
-        try:
-            await create_activity_log(
-                db,
-                engagement_id=item.engagement_id,
-                user_id=current_user.id,
-                action="updated_vault_item",
-                resource_type="vault",
-                resource_id=item.id,
-                resource_name=item.name,
-                details=change_details,
-                extra_context={"changes": changes},
-            )
-        except Exception as log_err:
-            logger.warning(f"Vault activity log failed: {log_err}")
-            await db.rollback()
+        await create_activity_log(
+            db,
+            engagement_id=item.engagement_id,
+            user_id=current_user.id,
+            action="updated_vault_item",
+            resource_type="vault",
+            resource_id=item.id,
+            resource_name=item.name,
+            details=change_details,
+            extra_context={"changes": changes},
+        )
 
         # Re-fetch with relationships for response serialization
         result = await db.execute(

@@ -38,6 +38,7 @@ from auth import (
 )
 from datetime import datetime, timedelta
 import os
+import config
 import uuid
 
 
@@ -56,9 +57,7 @@ _BASE_RESERVED_USERNAMES = frozenset({
 
 def _reserved_usernames() -> frozenset[str]:
     extra: set[str] = set()
-    configured = (os.environ.get("ADMIN_USERNAME") or "").strip().casefold()
-    if configured:
-        extra.add(configured)
+    extra.add(config.admin_username().casefold())
     return _BASE_RESERVED_USERNAMES | extra
 import logging
 from rate_limit import limiter
@@ -419,8 +418,7 @@ async def login(request: Request, credentials: UserLogin, response: Response, db
             }
         
         # Decrypt and verify the TOTP code
-        from auth.crypto import decrypt_totp_secret
-        decrypted_secret = decrypt_totp_secret(user.totp_secret)
+        decrypted_secret = user.totp_secret_plain
         matched_step = verify_totp_code(
             decrypted_secret, credentials.totp_code, user.totp_last_timestep
         )
@@ -593,8 +591,7 @@ async def verify_2fa(
             logger.warning("Activity log write failed", exc_info=True)  # audit best-effort; don't block login
     else:
         # ── TOTP path (unchanged) ─────────────────────────────────
-        from auth.crypto import decrypt_totp_secret
-        decrypted_secret = decrypt_totp_secret(user.totp_secret)
+        decrypted_secret = user.totp_secret_plain
         matched_step = verify_totp_code(
             decrypted_secret, body.code, user.totp_last_timestep
         )
@@ -753,7 +750,7 @@ async def logout(
                 await db.commit()
                 await record_security_event("logout", request=request, user=user)
     except Exception:
-        pass  # Don't fail logout if this errors
+        logger.warning("logout bookkeeping failed", exc_info=True)  # logout itself still succeeds
 
     # Blacklist the access token and the paired refresh token (read from
     # the HttpOnly cookie per GHSA-gv65-p25x-qrqj). A silent failure here
@@ -894,8 +891,7 @@ async def totp_setup(
     qr_code = generate_qr_base64(uri)
     
     # Encrypt and store secret (not yet enabled until verified)
-    from auth.crypto import encrypt_totp_secret
-    current_user.totp_secret = encrypt_totp_secret(secret)
+    current_user.totp_secret_plain = secret
     await db.commit()
     
     return TotpSetupResponse(secret=secret, qr_code=qr_code, otpauth_uri=uri)
@@ -931,8 +927,7 @@ async def totp_verify_setup(
             detail="Two-factor authentication is already enabled",
         )
 
-    from auth.crypto import decrypt_totp_secret
-    decrypted_secret = decrypt_totp_secret(current_user.totp_secret)
+    decrypted_secret = current_user.totp_secret_plain
     matched_step = verify_totp_code(
         decrypted_secret, body.code, current_user.totp_last_timestep
     )
@@ -1019,8 +1014,7 @@ async def totp_disable(
         )
     
     # Decrypt and verify TOTP code
-    from auth.crypto import decrypt_totp_secret
-    decrypted_secret = decrypt_totp_secret(current_user.totp_secret)
+    decrypted_secret = current_user.totp_secret_plain
     matched_step = verify_totp_code(
         decrypted_secret, body.code, current_user.totp_last_timestep
     )
@@ -1099,8 +1093,7 @@ async def regenerate_recovery_codes(
             detail="Incorrect password",
         )
 
-    from auth.crypto import decrypt_totp_secret
-    decrypted_secret = decrypt_totp_secret(current_user.totp_secret)
+    decrypted_secret = current_user.totp_secret_plain
     matched_step = verify_totp_code(
         decrypted_secret, body.code, current_user.totp_last_timestep
     )
@@ -1166,7 +1159,7 @@ async def get_auth_providers(db: AsyncSession = Depends(get_db)):
     ldap_on = cfg.get("ldap_enabled", "false").lower() == "true"
     saml_on = cfg.get("saml_enabled", "false").lower() == "true"
 
-    backend_url = os.getenv("BACKEND_URL", "http://localhost:8000")
+    backend_url = config.backend_url()
     saml_login = f"{backend_url}/auth/saml/login" if saml_on else None
 
     return AuthProvidersResponse(
@@ -1313,7 +1306,7 @@ async def saml_acs(request: Request, db: AsyncSession = Depends(get_db)):
 
     # Use the external URL (BACKEND_URL) for SAML response validation,
     # not request.url which reflects the internal proxy URL
-    backend_url = os.getenv("BACKEND_URL", "http://localhost:8000")
+    backend_url = config.backend_url()
     request_url = f"{backend_url}/auth/saml/acs"
     logger.info(f"SAML ACS: using request_url = {request_url}")
     # XML signature verification and the (sync Redis) replay claim block:

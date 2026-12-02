@@ -17,7 +17,7 @@ import io
 from database import get_db
 from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission, require_global_permission
-from utils.collaboration import manager
+from utils.collaboration import broadcast_live
 import logging
 
 logger = logging.getLogger(__name__)
@@ -27,10 +27,7 @@ async def _notify_infra_change():
     """Push a live 'infra changed' nudge so open Infrastructure pages refresh.
     Infra is global (no engagement), so this goes to dashboard/global with no
     engagement_id (delivered to every subscriber; best-effort)."""
-    try:
-        await manager.broadcast_to_resource("dashboard", "global", {"type": "infra_updated"})
-    except Exception:
-        logger.debug("Live-update broadcast failed", exc_info=True)
+    await broadcast_live("dashboard", "global", "infra_updated")
 from models.user import User, UserRole
 from models.permission import Permission
 from models.infra_item import InfraItem, InfraType, InfraStatus

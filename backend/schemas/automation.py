@@ -12,7 +12,6 @@ from pydantic import field_validator
 from typing import List
 from utils.ssrf import OutboundURLError
 from utils.ssrf import validate_outbound_url_sync
-import os
 import re
 
 
@@ -66,10 +65,8 @@ def _email_domain_allowlist() -> Optional[set[str]]:
     """Read AUTOMATION_EMAIL_DOMAIN_ALLOWLIST. Empty/unset = no restriction
     (preserves current behaviour). When set, only addresses whose
     lower-cased domain matches an entry are allowed."""
-    raw = os.environ.get("AUTOMATION_EMAIL_DOMAIN_ALLOWLIST", "").strip()
-    if not raw:
-        return None
-    return {d.strip().lower() for d in raw.split(",") if d.strip()}
+    import config
+    return config.email_domain_allowlist()
 
 
 class ConditionSchema(BaseModel):

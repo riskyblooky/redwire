@@ -8,6 +8,7 @@ from slowapi.errors import RateLimitExceeded
 from rate_limit import limiter
 import logging
 import os
+import config
 import re
 import asyncio
 from contextlib import asynccontextmanager
@@ -172,7 +173,7 @@ async def _seed_admin_user(session_factory):
 
     admin_email = os.getenv("ADMIN_EMAIL")
     admin_password = os.getenv("ADMIN_PASSWORD")
-    admin_username = os.getenv("ADMIN_USERNAME", "admin")
+    admin_username = config.admin_username()
 
     if not admin_email or not admin_password:
         logger.warning("[Admin] ADMIN_EMAIL/ADMIN_PASSWORD not set, skipping admin seed")
@@ -429,9 +430,9 @@ async def lifespan(app):
     bloom_task = asyncio.create_task(_load_bloom())
     # Fill NTLM hashes that OpenSSL 3 left empty on older imports (no-op once
     # done; resumable; one worker runs it via an advisory lock).
-    import threading
     from routers.wordlist import backfill_missing_ntlm_sync
-    threading.Thread(target=backfill_missing_ntlm_sync, name="ntlm-backfill", daemon=True).start()
+    from utils.tasks import spawn_thread
+    spawn_thread(backfill_missing_ntlm_sync, name="ntlm-backfill")
     intel_task = asyncio.create_task(_refresh_intel_feeds_background())
     # Cross-worker WebSocket fan-out (Redis pub/sub). Degrades to
     # single-process delivery if Redis is unreachable.
@@ -680,12 +681,9 @@ async def _serve_upload(path: str, _user=_h77m_Depends(_h77m_get_current_user),
     )
 
 # Configure CORS
-origins_raw = os.getenv("CORS_ORIGINS", "")
-if not origins_raw:
+origins = config.cors_origins()
+if not config.cors_origins_configured():
     logger.warning("[CORS] CORS_ORIGINS not set — defaulting to localhost only")
-    origins = ["http://localhost:3000", "https://localhost:8443"]
-else:
-    origins = [o.strip() for o in origins_raw.split(",")]
 
 app.add_middleware(
     CORSMiddleware,

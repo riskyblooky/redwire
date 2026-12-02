@@ -4,6 +4,7 @@ Rate limiter configuration.
 Separated into its own module to avoid circular imports between main.py and routers.
 """
 import os
+import config
 
 from slowapi import Limiter
 
@@ -36,7 +37,7 @@ def _storage_uri() -> str:
     client (in-memory storage gives each worker its own, multiplying the
     allowed rate by the worker count). RATE_LIMIT_STORAGE_URI overrides;
     the test suite sets it to memory://."""
-    return os.getenv("RATE_LIMIT_STORAGE_URI") or os.getenv("REDIS_URL") or "memory://"
+    return os.getenv("RATE_LIMIT_STORAGE_URI") or (config.redis_url() if config.redis_configured() else "memory://")
 
 
 # in_memory_fallback_enabled: if Redis goes away, limits keep applying per

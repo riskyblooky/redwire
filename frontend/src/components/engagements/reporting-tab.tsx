@@ -349,7 +349,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
         resourceType: 'engagement',
         resourceId: engagementId,
         onMessage: (data) => {
-            if (data.type === 'discussion_update') {
+            if (data.type === 'discussion_updated') {
                 queryClient.invalidateQueries({ queryKey: ['threads'] });
                 queryClient.invalidateQueries({ queryKey: ['comments'] });
             }

@@ -7,13 +7,12 @@ None when Redis is unreachable. Without Redis everything behaves as a single
 process: ``claim`` always succeeds.
 """
 import logging
-import os
+import config
 import time
 from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 _RETRY_AFTER = 30  # seconds before retrying an unreachable Redis
 
 _sync = None
@@ -31,7 +30,7 @@ def sync_redis():
         return None
     try:
         import redis
-        client = redis.from_url(REDIS_URL, socket_connect_timeout=2)
+        client = redis.from_url(config.redis_url(), socket_connect_timeout=2)
         client.ping()
         _sync = client
         return _sync
@@ -50,7 +49,7 @@ async def async_redis():
         return None
     try:
         import redis.asyncio as aioredis
-        client = aioredis.from_url(REDIS_URL, socket_connect_timeout=2)
+        client = aioredis.from_url(config.redis_url(), socket_connect_timeout=2)
         await client.ping()
         _async = client
         return _async
@@ -74,6 +73,7 @@ async def claim(name: str, ttl_seconds: int) -> bool:
     try:
         return bool(await r.set(f"rw:claim:{name}", b"1", nx=True, ex=max(1, int(ttl_seconds))))
     except Exception:
+        logger.warning("Redis claim %s failed; running here anyway", name, exc_info=True)
         return True
 
 

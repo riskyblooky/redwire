@@ -150,7 +150,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
 
     const handleWsMessage = useCallback((data: any) => {
         if (data.type === 'note_created' || data.type === 'note_updated' || data.type === 'note_deleted') {
-            if (data.user_id !== currentUser?.id) {
+            if (data.actor_id !== currentUser?.id) {
                 // Refresh the note list (sidebar) — content sync is handled by Y.js
                 queryClient.invalidateQueries({ queryKey: ['notes', engagementId] }).then(() => {
                     if (data.type === 'note_updated' && data.note_id === selectedNoteIdRef.current) {

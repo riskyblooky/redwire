@@ -1,4 +1,5 @@
 """PDF report — cover page, page header/footer, table of contents and section header bars."""
+import logging
 from reportlab.lib import colors
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch
@@ -9,6 +10,8 @@ from utils.reports.common import _escape_xml, _t
 from utils.reports.pdf.page import _decode_logo
 from utils.reports.pdf.text import _bold_font
 from utils.timeutil import utcnow
+
+logger = logging.getLogger(__name__)
 
 
 class CoverMixin:
@@ -102,7 +105,7 @@ class CoverMixin:
                                      preserveAspectRatio=False, mask='auto')
                     drew_image = True
                 except Exception:
-                    pass
+                    logger.warning("cover background image could not be drawn", exc_info=True)
         if not drew_image:
             canvas.setFillColor(colors.HexColor(cover_bg))
             canvas.rect(0, 0, W, H, fill=1, stroke=0)
@@ -187,7 +190,7 @@ class CoverMixin:
                     # the height to keep the top fixed.
                     img.drawOn(canvas, 54, logo_top_edge - target_h)
                 except Exception:
-                    pass
+                    logger.warning("cover logo could not be drawn", exc_info=True)
 
         # ── Report title ───────────────────────────────────────────
         cover_title = _t(self.theme, 'cover_title') or 'Red Team Assessment Report'

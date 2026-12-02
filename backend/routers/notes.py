@@ -20,7 +20,7 @@ from utils.link_visibility import hide_unviewable_links
 from auth.dependencies import get_current_user
 from auth.rbac import require_engagement_perm, require_owned_perm
 from models.permission import Permission
-from utils.collaboration import create_activity_log, manager
+from utils.collaboration import create_activity_log, broadcast_live
 import logging
 
 logger = logging.getLogger(__name__)
@@ -178,14 +178,7 @@ async def create_note(
         details=f"Created note: {db_note.title}"
     )
 
-    try:
-        await manager.broadcast_to_resource("engagement", engagement_id, {
-            "type": "note_created",
-            "note_id": db_note.id,
-            "user_id": current_user.id,
-        })
-    except Exception:
-        logger.debug("Live-update broadcast failed", exc_info=True)
+    await broadcast_live("engagement", engagement_id, "note_created", current_user, note_id=db_note.id)
 
     try:
         from utils.collaboration import notify_mentions
@@ -292,14 +285,7 @@ async def update_note(
     )
 
     # Broadcast WebSocket event
-    try:
-        await manager.broadcast_to_resource("engagement", note.engagement_id, {
-            "type": "note_updated",
-            "note_id": note.id,
-            "user_id": current_user.id,
-        })
-    except Exception:
-        logger.debug("Live-update broadcast failed", exc_info=True)
+    await broadcast_live("engagement", note.engagement_id, "note_updated", current_user, note_id=note.id)
 
     # Notify mentioned users if content was updated
     if "content" in sent and note_data.content:
@@ -357,14 +343,7 @@ async def delete_note(
     )
 
     # Broadcast WebSocket event
-    try:
-        await manager.broadcast_to_resource("engagement", engagement_id, {
-            "type": "note_deleted",
-            "note_id": note_id_val,
-            "user_id": current_user.id,
-        })
-    except Exception:
-        logger.debug("Live-update broadcast failed", exc_info=True)
+    await broadcast_live("engagement", engagement_id, "note_deleted", current_user, note_id=note_id_val)
 
 
 # ─── Note Link/Unlink endpoints ──────────────────────────────────────

@@ -660,25 +660,15 @@ async def apply_runbook_to_engagement(
 
     await db.commit()
 
-    try:
-        await create_activity_log(
-            db,
-            engagement_id=engagement_id,
-            user_id=current_user.id,
-            action="applied_runbook",
-            resource_type="testcase",
-            resource_id=runbook.id,
-            resource_name=runbook.name,
-            details=f"Applied runbook '{runbook.name}' — created {len(created_testcases)} test cases",
-        )
-    except Exception as log_err:
-        # create_activity_log is documented "never raises" but wrap it
-        # anyway — belt-and-suspenders so a future refactor of the
-        # helper can't accidentally propagate an exception here and
-        # undo the fix.
-        import logging as _logging
-        _logging.getLogger(__name__).warning(
-            "apply_runbook activity_log failed after successful commit: %s", log_err,
-        )
+    await create_activity_log(
+        db,
+        engagement_id=engagement_id,
+        user_id=current_user.id,
+        action="applied_runbook",
+        resource_type="testcase",
+        resource_id=runbook.id,
+        resource_name=runbook.name,
+        details=f"Applied runbook '{runbook.name}' — created {len(created_testcases)} test cases",
+    )
 
     return None

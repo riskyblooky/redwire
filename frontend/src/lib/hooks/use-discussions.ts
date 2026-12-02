@@ -97,7 +97,7 @@ export function useThreads(params?: { engagement_id?: string; resource_type?: Re
             return data.items;
         },
         enabled: !params?.engagement_id || (ready && can('discussion_view')),
-        // Driven by WS discussion_update events, no polling needed
+        // Driven by WS discussion_updated events, no polling needed
     });
 }
 
@@ -187,7 +187,7 @@ export function useComments(thread_id: string) {
             return data.items;
         },
         enabled: !!thread_id,
-        // Driven by WS discussion_update events, no polling needed
+        // Driven by WS discussion_updated events, no polling needed
     });
 }
 

@@ -24,6 +24,7 @@ import base64
 import json
 import logging
 import os
+import config
 import uuid
 from typing import Awaitable, Callable, Dict, List, Optional
 
@@ -78,7 +79,7 @@ class WsBus:
         try:
             import redis.asyncio as aioredis
             client = aioredis.from_url(
-                os.getenv("REDIS_URL", "redis://localhost:6379/0"), decode_responses=True,
+                config.redis_url(), decode_responses=True,
             )
             await client.ping()
             return client
@@ -300,6 +301,7 @@ class WsBus:
         try:
             return bool(await self._redis.set(f"rw:ws:claim:{key}", WORKER_ID, nx=True, ex=ttl_seconds))
         except Exception:
+            logger.warning("Redis claim %s failed; running here anyway", key, exc_info=True)
             return True
 
 

@@ -19,7 +19,7 @@ from schemas.chain_link import (
 )
 from auth.dependencies import get_current_user
 from auth.rbac import has_engagement_perm, viewable_types, permission_denied
-from utils.collaboration import create_activity_log, manager
+from utils.collaboration import create_activity_log, broadcast_live
 import logging
 
 logger = logging.getLogger(__name__)
@@ -398,12 +398,7 @@ async def create_chain_link(
         resource_name=_node_name(src),
         details=f"Chained '{_node_name(src)}' → '{_node_name(tgt)}'",
     )
-    try:
-        await manager.broadcast_to_resource("engagement", engagement_id, {
-            "type": "graph_attacker_changed", "username": current_user.username,
-        })
-    except Exception:
-        logger.debug("Live-update broadcast failed", exc_info=True)
+    await broadcast_live("engagement", engagement_id, "chain_links_changed", current_user)
 
     # src/tgt are already loaded — resolve the response directly instead of
     # re-scanning the whole engagement via _load_node_maps.
@@ -458,6 +453,7 @@ async def update_chain_link_note(
     # Built first: the log helper commits, which expires `link`.
     await _log_chain_change(db, engagement_id, current_user, source, target,
                             "updated_chain", "Edited the note on chain")
+    await broadcast_live("engagement", engagement_id, "chain_links_changed", current_user)
     return out
 
 
@@ -483,10 +479,5 @@ async def delete_chain_link(
     await db.commit()
     await _log_chain_change(db, engagement_id, current_user, source, target,
                             "unlinked_chain", "Removed chain")
-    try:
-        await manager.broadcast_to_resource("engagement", engagement_id, {
-            "type": "graph_attacker_changed", "username": current_user.username,
-        })
-    except Exception:
-        logger.debug("Live-update broadcast failed", exc_info=True)
+    await broadcast_live("engagement", engagement_id, "chain_links_changed", current_user)
     return None

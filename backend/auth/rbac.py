@@ -1,9 +1,12 @@
+import logging
 from fastapi import HTTPException, status
 from models.user import UserRole
 from models.associations import EngagementAssignment
 from sqlalchemy import false, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional
+
+logger = logging.getLogger(__name__)
 
 async def is_engagement_member(user_id: str, engagement_id: str, db: AsyncSession) -> bool:
     """GHSA-7x2f-ff7r-h388 #1 (CWE-863): does this user currently hold
@@ -214,7 +217,7 @@ async def apply_stats_scope(
             if await has_global_permission(current_user, Permission.VIEW_ALL_ENGAGEMENTS, db):
                 is_admin = True
         except Exception:
-            pass
+            logger.warning("view-all permission check failed; treating as not view-all", exc_info=True)
 
     if engagement_id and not is_admin:
         member = await db.execute(

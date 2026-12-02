@@ -5,12 +5,12 @@ and extract user attributes from SAML assertions.
 """
 from typing import Dict, Any, Optional, Tuple
 import logging
-import os
+import config
 
 logger = logging.getLogger(__name__)
 
 # Base URL for the application — used to construct SP URLs
-BASE_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
+BASE_URL = config.backend_url()
 
 
 def get_saml_settings(db_settings: Dict[str, str]) -> Dict[str, Any]:

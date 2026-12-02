@@ -592,6 +592,7 @@ def _extract_exif_dict(image_bytes: bytes) -> dict:
                 result[tag_name] = str(value)
         return result
     except Exception:
+        logger.debug("EXIF read failed", exc_info=True)
         return {}
 
 

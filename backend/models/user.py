@@ -7,6 +7,7 @@ from models.group import user_groups
 from datetime import datetime
 import uuid
 import enum
+from typing import Optional
 
 class UserRole(str, enum.Enum):
     ADMIN = "admin"
@@ -38,7 +39,10 @@ class User(Base):
     registration_code_id = Column(String, ForeignKey("registration_codes.id", ondelete="SET NULL"), nullable=True)
 
     # Two-Factor Authentication
-    # Fernet-encrypted by hand (auth/crypto.py), so tagged for the key-rotation map.
+    # Fernet ciphertext (auth/crypto.py), tagged for the key-rotation map.
+    # Read and write the seed through ``totp_secret_plain``; the column itself
+    # stays ciphertext, so ``user.totp_secret`` being set still means "has a
+    # seed" even when it can't be decrypted (callers then fail closed).
     totp_secret = Column(String(256), nullable=True, info={"encrypted": "totp"})
     totp_enabled = Column(Boolean, default=False, nullable=False)
     totp_verified_at = Column(DateTime, nullable=True)
@@ -108,4 +112,22 @@ class User(Base):
     client_access = relationship("ClientUserAccess", foreign_keys="ClientUserAccess.user_id",
                                  cascade="all, delete-orphan", passive_deletes=True)
     skills = relationship("UserSkill", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
+
+    @property
+    def totp_secret_plain(self) -> Optional[str]:
+        """The decrypted TOTP seed: None when unset, and also None when the
+        stored value doesn't decrypt under the current key, so a caller that
+        sees ``totp_secret`` set but this None must refuse, not skip, the check."""
+        if not self.totp_secret:
+            return None
+        from auth.crypto import decrypt_totp_secret
+        return decrypt_totp_secret(self.totp_secret)
+
+    @totp_secret_plain.setter
+    def totp_secret_plain(self, value: Optional[str]) -> None:
+        if not value:
+            self.totp_secret = None
+            return
+        from auth.crypto import encrypt_totp_secret
+        self.totp_secret = encrypt_totp_secret(value)
 

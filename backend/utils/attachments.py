@@ -56,15 +56,12 @@ async def save_bytes_as_evidence(
         db.add(ev)
         await db.commit()
         await db.refresh(ev)
-        try:
-            await create_activity_log(
-                db, engagement_id=engagement_id, user_id=user_id,
-                action="uploaded", resource_type="evidence", resource_id=ev.id,
-                resource_name=ev.original_filename,
-                details=f"Auto-saved import source file as attachment: {ev.original_filename}",
-            )
-        except Exception:
-            logger.warning("Activity log write failed", exc_info=True)
+        await create_activity_log(
+            db, engagement_id=engagement_id, user_id=user_id,
+            action="uploaded_evidence", resource_type="evidence", resource_id=ev.id,
+            resource_name=ev.original_filename,
+            details=f"Auto-saved import source file as attachment: {ev.original_filename}",
+        )
         return ev.id
     except Exception as e:
         logger.warning("Failed to auto-save import file as evidence: %s", e)
@@ -110,15 +107,12 @@ async def save_bytes_as_vault_file(
         db.add(item)
         await db.commit()
         await db.refresh(item)
-        try:
-            await create_activity_log(
-                db, engagement_id=engagement_id, user_id=user_id,
-                action="uploaded_vault_file", resource_type="vault", resource_id=item.id,
-                resource_name=item.name,
-                details=f"Auto-saved spray log to vault (encrypted): {item.filename}",
-            )
-        except Exception:
-            logger.warning("Activity log write failed", exc_info=True)
+        await create_activity_log(
+            db, engagement_id=engagement_id, user_id=user_id,
+            action="uploaded_vault_file", resource_type="vault", resource_id=item.id,
+            resource_name=item.name,
+            details=f"Auto-saved spray log to vault (encrypted): {item.filename}",
+        )
         return item.id
     except Exception as e:
         logger.warning("Failed to auto-save spray log as vault file: %s", e)

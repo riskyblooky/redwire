@@ -322,8 +322,8 @@ class BloomFilterService:
     def _kick_rebuild(self) -> None:
         try:
             from database import AsyncSessionLocal
-            loop = asyncio.get_running_loop()
-            loop.create_task(self.load_from_db(AsyncSessionLocal))
+            from utils.tasks import spawn
+            spawn(self.load_from_db(AsyncSessionLocal), name="bloom-rebuild")
         except RuntimeError:
             pass
 
@@ -340,6 +340,7 @@ class BloomFilterService:
                 return False, loading, 0
             return True, loading, meta.get("count", 0)
         except Exception:
+            logger.debug("bloom status: shared copy unreadable", exc_info=True)
             return self._loaded, self._loading, self._count
 
     def begin_loading(self) -> bool:
@@ -354,7 +355,7 @@ class BloomFilterService:
             if not r.set(_LOADING_KEY, b"1", nx=True, ex=_LOADING_TTL):
                 return False
         except Exception:
-            pass
+            logger.debug("bloom: loading flag not set in Redis", exc_info=True)
         self._loading = True
         return True
 
@@ -365,7 +366,7 @@ class BloomFilterService:
             try:
                 r.delete(_LOADING_KEY)
             except Exception:
-                pass
+                logger.debug("bloom: loading flag not cleared in Redis", exc_info=True)
 
     def install(self, bloom: BloomFilter, count: int) -> None:
         """Make ``bloom`` the live filter (shared copy, or local copy)."""
@@ -425,7 +426,7 @@ class BloomFilterService:
                     logger.info("Bloom filter: using shared copy (%s entries)", self._count)
                     return
             except Exception:
-                pass
+                logger.debug("bloom: shared copy unreadable; loading locally", exc_info=True)
         if not await asyncio.to_thread(self.begin_loading):
             return
 
@@ -472,7 +473,7 @@ class BloomFilterService:
                     cap = meta.get("capacity") or _capacity_from_bits(meta["bit_count"])
                     return meta.get("count", 0) > cap
             except Exception:
-                pass
+                logger.debug("bloom: shared copy unreadable for rebuild check", exc_info=True)
         return self._bloom is not None and self._count > self._bloom.capacity
 
     def rebuild_sync_add(self, passwords: list):

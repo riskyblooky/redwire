@@ -24,7 +24,7 @@ from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission
 from auth.rbac import require_engagement_perm, viewable_types
 from models.permission import Permission
-from utils.collaboration import manager
+from utils.collaboration import broadcast_live
 import logging
 
 logger = logging.getLogger(__name__)
@@ -548,16 +548,15 @@ async def create_attack_graph_layout(
     await db.commit()
     await db.refresh(layout)
 
-    try:
-        await manager.broadcast_to_resource("engagement", engagement_id, {
-            "type": "graph_layout_saved",
-            "layout_id": layout.id,
-            "layout_name": layout.name,
-            "is_active": layout.is_active,
-            "username": current_user.username,
-        })
-    except Exception:
-        logger.debug("Live-update broadcast failed", exc_info=True)
+    await broadcast_live(
+        "engagement",
+        engagement_id,
+        "graph_layout_saved",
+        current_user,
+        layout_id=layout.id,
+        layout_name=layout.name,
+        is_active=layout.is_active,
+    )
 
     return await _layout_out(db, layout)
 
@@ -596,15 +595,14 @@ async def update_attack_graph_layout(
 
     await db.commit()
 
-    try:
-        await manager.broadcast_to_resource("engagement", engagement_id, {
-            "type": "graph_layout_saved",
-            "layout_id": layout.id,
-            "layout_name": layout.name,
-            "username": current_user.username,
-        })
-    except Exception:
-        logger.debug("Live-update broadcast failed", exc_info=True)
+    await broadcast_live(
+        "engagement",
+        engagement_id,
+        "graph_layout_saved",
+        current_user,
+        layout_id=layout.id,
+        layout_name=layout.name,
+    )
 
     return await _layout_out(db, layout)
 
@@ -641,15 +639,14 @@ async def activate_attack_graph_layout(
     layout.is_active = True
     await db.commit()
 
-    try:
-        await manager.broadcast_to_resource("engagement", engagement_id, {
-            "type": "graph_layout_activated",
-            "layout_id": layout.id,
-            "layout_name": layout.name,
-            "username": current_user.username,
-        })
-    except Exception:
-        logger.debug("Live-update broadcast failed", exc_info=True)
+    await broadcast_live(
+        "engagement",
+        engagement_id,
+        "graph_layout_activated",
+        current_user,
+        layout_id=layout.id,
+        layout_name=layout.name,
+    )
 
     return await _layout_out(db, layout)
 
@@ -683,15 +680,14 @@ async def delete_attack_graph_layout_named(
     )
     await db.commit()
 
-    try:
-        await manager.broadcast_to_resource("engagement", engagement_id, {
-            "type": "graph_layout_deleted",
-            "layout_id": layout_id,
-            "was_active": was_active,
-            "username": current_user.username,
-        })
-    except Exception:
-        logger.debug("Live-update broadcast failed", exc_info=True)
+    await broadcast_live(
+        "engagement",
+        engagement_id,
+        "graph_layout_deleted",
+        current_user,
+        layout_id=layout_id,
+        was_active=was_active,
+    )
 
     return None
 
@@ -747,14 +743,13 @@ async def save_attack_graph_layout(
 
     await db.commit()
 
-    try:
-        await manager.broadcast_to_resource("engagement", engagement_id, {
-            "type": "graph_layout_pinned",
-            "pinned_by": current_user.id,
-            "username": current_user.username,
-        })
-    except Exception:
-        logger.debug("Live-update broadcast failed", exc_info=True)
+    await broadcast_live(
+        "engagement",
+        engagement_id,
+        "graph_layout_pinned",
+        current_user,
+        pinned_by=current_user.id,
+    )
 
     await db.refresh(layout)
     return await _layout_out(db, layout)
@@ -778,14 +773,13 @@ async def delete_attack_graph_layout(
     )
     await db.commit()
 
-    try:
-        await manager.broadcast_to_resource("engagement", engagement_id, {
-            "type": "graph_layout_unpinned",
-            "unpinned_by": current_user.id,
-            "username": current_user.username,
-        })
-    except Exception:
-        logger.debug("Live-update broadcast failed", exc_info=True)
+    await broadcast_live(
+        "engagement",
+        engagement_id,
+        "graph_layout_unpinned",
+        current_user,
+        unpinned_by=current_user.id,
+    )
 
     return None
 
@@ -814,13 +808,7 @@ async def create_attacker_node(
     await db.commit()
     await db.refresh(node)
 
-    try:
-        await manager.broadcast_to_resource("engagement", engagement_id, {
-            "type": "graph_attacker_changed",
-            "username": current_user.username,
-        })
-    except Exception:
-        logger.debug("Live-update broadcast failed", exc_info=True)
+    await broadcast_live("engagement", engagement_id, "graph_attacker_changed", current_user)
 
     return {"id": node.id, "name": node.name, "point_of_presence": node.point_of_presence}
 
@@ -850,13 +838,7 @@ async def update_attacker_node(
 
     await db.commit()
 
-    try:
-        await manager.broadcast_to_resource("engagement", engagement_id, {
-            "type": "graph_attacker_changed",
-            "username": current_user.username,
-        })
-    except Exception:
-        logger.debug("Live-update broadcast failed", exc_info=True)
+    await broadcast_live("engagement", engagement_id, "graph_attacker_changed", current_user)
 
     return {"id": node.id, "name": node.name, "point_of_presence": node.point_of_presence}
 
@@ -880,13 +862,7 @@ async def delete_attacker_node(
         raise HTTPException(status_code=404, detail="Attacker node not found")
     await db.commit()
 
-    try:
-        await manager.broadcast_to_resource("engagement", engagement_id, {
-            "type": "graph_attacker_changed",
-            "username": current_user.username,
-        })
-    except Exception:
-        logger.debug("Live-update broadcast failed", exc_info=True)
+    await broadcast_live("engagement", engagement_id, "graph_attacker_changed", current_user)
 
     return None
 
@@ -1005,13 +981,7 @@ async def create_attacker_edge(
     await db.commit()
     await db.refresh(edge)
 
-    try:
-        await manager.broadcast_to_resource("engagement", engagement_id, {
-            "type": "graph_attacker_changed",
-            "username": current_user.username,
-        })
-    except Exception:
-        logger.debug("Live-update broadcast failed", exc_info=True)
+    await broadcast_live("engagement", engagement_id, "graph_attacker_changed", current_user)
 
     return {"id": edge.id, "attacker_node_id": edge.attacker_node_id,
             "target_node_id": edge.target_node_id, "target_node_type": edge.target_node_type}
@@ -1037,12 +1007,6 @@ async def delete_attacker_edge(
     )
     await db.commit()
 
-    try:
-        await manager.broadcast_to_resource("engagement", engagement_id, {
-            "type": "graph_attacker_changed",
-            "username": current_user.username,
-        })
-    except Exception:
-        logger.debug("Live-update broadcast failed", exc_info=True)
+    await broadcast_live("engagement", engagement_id, "graph_attacker_changed", current_user)
 
     return None

@@ -1249,7 +1249,7 @@ async def upload_engagement_evidence(
         db,
         engagement_id=engagement_id,
         user_id=current_user.id,
-        action="uploaded",
+        action="uploaded_evidence",
         resource_type="evidence",
         resource_id=new_evidence.id,
         resource_name=new_evidence.original_filename,

@@ -42,16 +42,9 @@ async def _run_post_commit(make_coro) -> None:
         logger.warning("post-commit notification work failed: %s", e)
 
 
-# The event loop holds only weak references to tasks, so a fire-and-forget
-# task can be garbage-collected before it finishes. Keep each one here
-# until it's done.
-_background_tasks: set = set()
-
-
 def _spawn(loop, coro) -> None:
-    task = loop.create_task(coro)
-    _background_tasks.add(task)
-    task.add_done_callback(_background_tasks.discard)
+    from utils.tasks import spawn
+    spawn(coro, name="after-commit", loop=loop)
 
 
 @event.listens_for(Session, "after_commit")
@@ -299,6 +292,7 @@ async def notify_mentions(
                 ):
                     filtered.append((uid, uname))
             except Exception:
+                logger.warning("presence permission check failed for %s; dropping", uid, exc_info=True)
                 continue  # fail closed
         users = filtered
 
@@ -480,17 +474,9 @@ async def _evaluate_automations(db, action, resource_type, context, extra_contex
         # unchanged fields — gate on that instead.
         changes = (extra_context or {}).get("changes") or {}
 
-        # Catalog triggers that aren't an action name of their own. They
-        # were offered in the rule editor but never fired: comments are
-        # logged as "commented", execution is just a test case update, and
-        # evidence uploads are "uploaded".
+        # A catalog trigger that isn't an action name of its own: executing
+        # a test case is logged as a test case update.
         derived = []
-        if action == "commented":
-            derived.append("created_comment")
-        # Finding and engagement uploads are logged as "uploaded" on an
-        # evidence resource (test case uploads already use the catalog name).
-        if action == "uploaded" and resource_type == "evidence":
-            derived.append("uploaded_evidence")
         executed = changes.get("is_executed")
         if (resource_type == "testcase" and isinstance(executed, dict)
                 and executed.get("new") is True and not executed.get("old")):
@@ -675,9 +661,9 @@ async def create_activity_log(
         # their commit also committed whatever else the caller had pending.
         # The triggering change is already committed above (step 1), so a
         # fresh session sees it.
-        task = asyncio.create_task(_run_automations_background(action, resource_type, context, extra_context))
-        _automation_tasks.add(task)
-        task.add_done_callback(_automation_tasks.discard)
+        from utils.tasks import spawn
+        spawn(_run_automations_background(action, resource_type, context, extra_context),
+              name=f"automations:{action}", group=_automation_tasks)
 
 def _presence_free(resource_type: str, resource_id: str) -> bool:
     """Channels nobody shows presence for: ``dashboard:global`` (every signed-in
@@ -950,6 +936,24 @@ class ConnectionManager:
 manager = ConnectionManager()
 
 
+async def broadcast_live(resource_type: str, resource_id: str, event_type: str, actor=None, /, **fields) -> None:
+    """A live "something changed" nudge on a WebSocket channel. Best effort:
+    never raises, since the change it describes is already committed.
+
+    Every event is ``{"type": event_type, "actor_id", "actor_username",
+    **fields}``. ``event_type`` is ``<thing>_<past tense>`` (``note_created``,
+    ``discussion_updated``); ``actor`` is the acting ``User`` or its id (None
+    for the system), so a client can skip its own echo or name who did it."""
+    payload = {"type": event_type,
+               "actor_id": actor if isinstance(actor, str) else getattr(actor, "id", None),
+               "actor_username": getattr(actor, "username", None),
+               **fields}
+    try:
+        await manager.broadcast_to_resource(resource_type, resource_id, payload)
+    except Exception:  # noqa: BLE001
+        logger.warning("Live %s broadcast failed", event_type, exc_info=True)
+
+
 def _spawn_close(websocket) -> None:
     """Close a stalled socket in the background (the close frame can block
     on the same full buffer), bounded so the task can't linger."""
@@ -958,12 +962,8 @@ def _spawn_close(websocket) -> None:
             await asyncio.wait_for(websocket.close(code=1013), _SEND_TIMEOUT_S)
         except BaseException:
             pass
-    task = asyncio.get_running_loop().create_task(_close())
-    _background_closes.add(task)
-    task.add_done_callback(_background_closes.discard)
-
-
-_background_closes: set = set()
+    from utils.tasks import spawn
+    spawn(_close(), name="ws-close")
 
 
 async def _republish_local_presence() -> None:

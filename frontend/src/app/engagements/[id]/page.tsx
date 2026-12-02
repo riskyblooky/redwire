@@ -137,7 +137,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                     queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
                 }
             }
-            if (data.type === 'discussion_update') {
+            if (data.type === 'discussion_updated') {
                 queryClient.invalidateQueries({ queryKey: ['threads'] });
                 queryClient.invalidateQueries({ queryKey: ['comments'] });
             }

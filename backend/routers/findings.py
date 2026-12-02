@@ -922,16 +922,16 @@ async def _set_asset_remediation(finding_id: str, asset_id: str, remediated: boo
         asset_result = await db.execute(select(AssetModel).where(AssetModel.id == asset_id))
         asset_obj = asset_result.scalar_one_or_none()
         asset_name = asset_obj.name if asset_obj else asset_id
-        action_verb = "remediated" if new_val else "un-remediated"
+        action_verb = "remediated" if new_val else "unremediated"
         await create_activity_log(
             db,
             engagement_id=finding_obj.engagement_id,
             user_id=current_user.id,
-            action=f"asset_{action_verb}",
+            action=f"{action_verb}_asset",
             resource_type="finding",
             resource_id=finding_id,
             resource_name=finding_obj.title,
-            details=f"Marked asset '{asset_name}' as {action_verb} for finding '{finding_obj.title}'",
+            details=f"Marked asset '{asset_name}' as {'remediated' if new_val else 'not remediated'} for finding '{finding_obj.title}'",
         )
 
     return response
@@ -1130,7 +1130,7 @@ async def upload_evidence(
         db,
         engagement_id=finding.engagement_id,
         user_id=current_user.id,
-        action="uploaded",
+        action="uploaded_evidence",
         resource_type="evidence",
         resource_id=new_evidence.id,
         resource_name=new_evidence.original_filename,
@@ -1379,15 +1379,12 @@ async def submit_finding_review(
     await db.commit()
     await db.refresh(review)
 
-    try:
-        await create_activity_log(
-            db, engagement_id=finding.engagement_id, user_id=current_user.id,
-            action="reviewed_finding", resource_type="finding", resource_id=finding.id,
-            resource_name=finding.title,
-            details=f"Peer review: {status_val.replace('_', ' ').lower()} on '{finding.title}'",
-        )
-    except Exception:
-        logger.warning("Activity log write failed", exc_info=True)
+    await create_activity_log(
+        db, engagement_id=finding.engagement_id, user_id=current_user.id,
+        action="reviewed_finding", resource_type="finding", resource_id=finding.id,
+        resource_name=finding.title,
+        details=f"Peer review: {status_val.replace('_', ' ').lower()} on '{finding.title}'",
+    )
     return await _review_to_response(db, review)
 
 

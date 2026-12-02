@@ -35,7 +35,7 @@ import logging
 import os
 import uuid
 
-_log = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
 from schemas.user_ref import user_ref
@@ -169,7 +169,7 @@ async def preview_import(
         )
     except Exception:
         # A parser crash: its text can carry library internals, so it's logged.
-        _log.warning("Scanner import of %r failed to parse", filename, exc_info=True)
+        logger.warning("Scanner import of %r failed to parse", filename, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Couldn't parse the file as a supported scanner export (Nmap XML, Nessus, Burp, ...).",
@@ -234,7 +234,7 @@ async def commit_import(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception:
-        _log.warning("Scanner import of %r failed to parse", filename, exc_info=True)
+        logger.warning("Scanner import of %r failed to parse", filename, exc_info=True)
         raise HTTPException(status_code=422, detail="Couldn't parse the file as a supported scanner export (Nmap XML, Nessus, Burp, ...).")
 
     # Parse optional index filters
@@ -447,7 +447,7 @@ async def commit_import(
             details=f"Imported {source} scan: {', '.join(details_parts)}",
         )
     except Exception:  # Don't fail the import if activity logging fails
-        _log.exception("Activity log for a scan import failed")
+        logger.exception("Activity log for a scan import failed")
 
     # Persist a scan-import record so the command + scan metadata survive the
     # import and can be revisited in the scans menu. Best-effort — a failure
@@ -500,7 +500,7 @@ async def commit_import(
         await db.commit()
         result.scan_import_id = scan.id
     except Exception:
-        _log.exception("Saving the scan-import record failed (import itself succeeded)")
+        logger.exception("Saving the scan-import record failed (import itself succeeded)")
 
     # Retain the raw scan file as an engagement attachment (best-effort, excluded
     # from the report). The original file is preserved for the record alongside

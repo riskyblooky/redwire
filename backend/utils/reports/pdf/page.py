@@ -1,4 +1,5 @@
 """PDF page plumbing: page sizes, logo decoding, outline-aware doc template, numbered canvas."""
+import logging
 import base64
 import io
 from reportlab.lib import colors
@@ -6,6 +7,8 @@ from reportlab.lib.pagesizes import A4, letter
 from reportlab.pdfgen import canvas as pdfcanvas
 from reportlab.platypus import SimpleDocTemplate
 from typing import Optional
+
+logger = logging.getLogger(__name__)
 
 
 def _decode_logo(logo_base64: str) -> Optional[io.BytesIO]:
@@ -17,6 +20,7 @@ def _decode_logo(logo_base64: str) -> Optional[io.BytesIO]:
         data = base64.b64decode(logo_base64)
         return io.BytesIO(data)
     except Exception:
+        logger.warning("report logo is not valid base64 image data", exc_info=True)
         return None
 
 

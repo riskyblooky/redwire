@@ -416,7 +416,7 @@ async def _suggest_for_finding(
                         ai_err = body["error"]
                         err_msg = ai_err if isinstance(ai_err, str) else (ai_err.get("message") or err_msg)
                 except Exception:
-                    pass
+                    logger.debug("AI error body not JSON", exc_info=True)
                 return {
                     **base,
                     "techniques": [],

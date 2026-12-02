@@ -51,7 +51,7 @@ export default function DiscussionSection({
         resourceId: engagementId,
         enabled: !!engagementId,
         onMessage: (data) => {
-            if (data.type === 'discussion_update') {
+            if (data.type === 'discussion_updated') {
                 queryClient.invalidateQueries({ queryKey: ['threads'] });
                 queryClient.invalidateQueries({ queryKey: ['comments'] });
             }

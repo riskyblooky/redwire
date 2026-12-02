@@ -138,13 +138,12 @@ async def create_own_token(
             )
         if current_user.totp_enabled and current_user.totp_secret:
             from auth.totp import verify_totp_code
-            from auth.crypto import decrypt_totp_secret
             if not body.totp_code:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Two-factor authentication code required.",
                 )
-            decrypted_secret = decrypt_totp_secret(current_user.totp_secret)
+            decrypted_secret = current_user.totp_secret_plain
             matched_step = verify_totp_code(
                 decrypted_secret, body.totp_code, current_user.totp_last_timestep
             )

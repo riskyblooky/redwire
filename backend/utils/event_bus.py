@@ -27,6 +27,7 @@ import os
 import traceback
 from collections import defaultdict
 from typing import Any, Callable, Coroutine
+from utils.tasks import spawn
 
 logger = logging.getLogger(__name__)
 
@@ -132,9 +133,8 @@ class EventBus:
         # Each runs as its own task with a timeout; handlers open their own
         # DB sessions, so nothing here depends on the caller's.
         for owner, h in plugin:
-            task = asyncio.create_task(self._run_plugin_handler(owner, h, event_type, dict(data)))
-            self._pending.add(task)
-            task.add_done_callback(self._pending.discard)
+            spawn(self._run_plugin_handler(owner, h, event_type, dict(data)),
+                  name=f"plugin:{owner}:{event_type}", group=self._pending)
 
         # Core subscribers keep the inline contract (callers rely on them).
         if core:
