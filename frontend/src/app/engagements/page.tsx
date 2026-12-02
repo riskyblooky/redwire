@@ -7,11 +7,12 @@
  *  - Import from .zip with user-mapping dialog for unmatched users
  *  - Per-row action menu: view, edit, export, delete (permission-gated)
  *  - Real-time updates via WebSocket for engagement CRUD events
- *  - Sort preferences persisted to localStorage
+ *  - Search, filters, sort and page in the URL; the sort default is this
+ *    browser's last choice (localStorage)
  */
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -46,6 +47,9 @@ import { useEngagementsPage, useDeleteEngagement } from '@/lib/hooks/use-engagem
 import { useTags } from '@/lib/hooks/use-findings';
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { useDebounce } from '@/lib/hooks/use-debounce';
+import { useListParams } from '@/lib/hooks/use-list-params';
+import { type ParamSpec } from '@/lib/list-params';
+import { ListPagination } from '@/components/ui/list-pagination';
 import { useEngagementTypes } from '@/lib/hooks/use-engagement-types';
 import { useAuthStore } from '@/stores/auth-store';
 import { toast } from 'sonner';
@@ -203,9 +207,39 @@ const EngagementRow = ({ engagement, handleView, handleEdit, handleDelete, handl
     );
 };
 
+const SORT_FIELDS = ['name', 'engagement_type', 'status', 'start_date', 'end_date'] as const;
+
+/** URL keys of the engagements list; the sort default is this browser's
+ *  last choice. */
+function engagementsPageSpec() {
+    const stored = (k: string) => (typeof window !== 'undefined' ? localStorage.getItem(k) : null);
+    const field = stored('redwire_sort_engagements_field');
+    return {
+        q: { kind: 'string' },
+        status: { kind: 'string', default: 'all' },
+        type: { kind: 'string', default: 'all' },
+        tag: { kind: 'array' },
+        from: { kind: 'string' },
+        to: { kind: 'string' },
+        mine: { kind: 'enum', values: ['0', '1'], default: '0' },
+        sort: { kind: 'enum', values: SORT_FIELDS, default: field && (SORT_FIELDS as readonly string[]).includes(field) ? field : 'start_date' },
+        dir: { kind: 'enum', values: ['asc', 'desc'], default: stored('redwire_sort_engagements_order') === 'asc' ? 'asc' : 'desc' },
+        page: { kind: 'int', default: 1, min: 1 },
+        size: { kind: 'int', default: 25, min: 1, max: 500 },
+    } satisfies ParamSpec;
+}
+
+// useSearchParams (the list's URL state) needs a Suspense boundary for the
+// production build's prerender.
 export default function EngagementsPage() {
+    return <Suspense fallback={null}><EngagementsList /></Suspense>;
+}
+
+function EngagementsList() {
     const router = useRouter();
-    const [searchTerm, setSearchTerm] = useState('');
+    const spec = useMemo(() => engagementsPageSpec(), []);
+    const [p, setP] = useListParams(spec);
+    const [searchTerm, setSearchTerm] = useState(p.q);
     const queryClient = useQueryClient();
 
     // ── Live updates via WebSocket ───────────────────────────────
@@ -221,16 +255,20 @@ export default function EngagementsPage() {
         },
     });
 
-    const [statusFilter, setStatusFilter] = useState<string>('all');
-    const [typeFilter, setTypeFilter] = useState<string>('all');
-    const [tagFilter, setTagFilter] = useState<string[]>([]);
+    const statusFilter = p.status;
+    const setStatusFilter = (v: string) => setP({ status: v });
+    const typeFilter = p.type;
+    const setTypeFilter = (v: string) => setP({ type: v });
+    const tagFilter = p.tag;
+    const setTagFilter = (v: string[]) => setP({ tag: v });
     const { data: engagementTags = [] } = useTags('engagement');
-    const [dateFrom, setDateFrom] = useState<string>('');
-    const [dateTo, setDateTo] = useState<string>('');
+    const dateFrom = p.from;
+    const dateTo = p.to;
     // Filter row is collapsed by default so search is the primary control.
-    // The Filter button toggles it; auto-opens when a filter is already active
-    // (e.g. reload with a persisted status filter) so the state is visible.
-    const [showFilters, setShowFilters] = useState<boolean>(false);
+    // The Filter button toggles it; it starts open when the URL already
+    // carries a filter (reload, shared link) so the state is visible.
+    const [showFilters, setShowFilters] = useState<boolean>(
+        () => p.status !== 'all' || p.type !== 'all' || p.tag.length > 0 || !!p.from || !!p.to || p.mine === '1');
 
     // PROPOSED engagements normally live on the Planning page. Admins,
     // read-only admins, and team leads can opt to mix them in here too.
@@ -255,58 +293,28 @@ export default function EngagementsPage() {
             localStorage.setItem('redwire_engagements_show_proposed', showProposed ? '1' : '0');
         }
     }, [showProposed]);
-    const [sortField, setSortField] = useState<SortField>(() => {
-        if (typeof window !== 'undefined') {
-            const saved = localStorage.getItem('redwire_sort_engagements_field');
-            if (saved) return saved as SortField;
-        }
-        return 'start_date';
-    });
-    const [sortOrder, setSortOrder] = useState<SortOrder>(() => {
-        if (typeof window !== 'undefined') {
-            const saved = localStorage.getItem('redwire_sort_engagements_order');
-            if (saved) return saved as SortOrder;
-        }
-        return 'desc';
-    });
+    const sortField = p.sort as SortField;
+    const sortOrder = p.dir as SortOrder;
 
-    // Save preferences to localStorage when they change
-    useEffect(() => {
-        localStorage.setItem('redwire_sort_engagements_field', sortField);
-        localStorage.setItem('redwire_sort_engagements_order', sortOrder);
-    }, [sortField, sortOrder]);
-
-    // Server-side pagination. Search/status/type filters below still run
-    // against the current page only — see the page footer note. Page size is
-    // persisted so power users can bump it up when they want to search.
-    // Page size defaults to 25 on every load. Mid-session changes still
-    // apply until the next refresh — persistence was intentionally dropped
-    // so every fresh visit starts at 25 regardless of prior sessions.
-    const [pageSize, setPageSize] = useState<number>(25);
     // All-access users (admins / team leads) can narrow the list to just the
     // engagements they're assigned to.
-    const [showMine, setShowMine] = useState<boolean>(false);
+    const showMine = p.mine === '1';
     // Debounce the search so typing fires one request after a pause, not one
     // per keystroke. The input stays bound to searchTerm for instant feedback.
+    // Any change to the URL state other than the page itself goes back to
+    // page 1 (useListParams).
     const debouncedSearch = useDebounce(searchTerm, 300);
-    // Any filter/sort/search change resets to page 1 so the user isn't
-    // stranded on an empty tail page (e.g. was on page 8/10, applies a
-    // filter that leaves 2 pages of results). The page is stored with the
-    // filters it was picked under, so the reset happens in the same render;
-    // an effect calling setPage(1) first fetched the old page number with
-    // the new filters, then page 1.
-    const filterKey = JSON.stringify([showProposed, showMine, pageSize, debouncedSearch, statusFilter, typeFilter, dateFrom, dateTo, tagFilter, sortField, sortOrder]);
-    const [pageState, setPageState] = useState<{ key: string; page: number }>({ key: filterKey, page: 1 });
-    const page = pageState.key === filterKey ? pageState.page : 1;
-    const setPage = (next: number | ((p: number) => number)) =>
-        setPageState({ key: filterKey, page: typeof next === 'function' ? next(page) : next });
+    useEffect(() => { if (debouncedSearch !== p.q) setP({ q: debouncedSearch }); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => { setSearchTerm(p.q); }, [p.q]);
+    const page = p.page;
+    const pageSize = p.size;
 
     const engagementsQuery = useEngagementsPage({
         includeProposed: canSeeProposed && showProposed,
         mine: canSeeProposed && showMine,
         page,
         pageSize,
-        q: debouncedSearch,
+        q: p.q,
         status: statusFilter,
         type: typeFilter,
         startDateFrom: dateFrom,
@@ -317,7 +325,6 @@ export default function EngagementsPage() {
     });
     const engagements = engagementsQuery.data?.items ?? [];
     const totalEngagements = engagementsQuery.data?.total ?? 0;
-    const totalPages = Math.max(1, Math.ceil(totalEngagements / pageSize));
     const isLoading = engagementsQuery.isLoading;
     const error = engagementsQuery.error;
     const { data: engagementTypes = [] } = useEngagementTypes();
@@ -353,12 +360,10 @@ export default function EngagementsPage() {
     const markingProfilesById = new Map(markingProfiles.map((p) => [p.id, p]));
 
     const handleSort = (field: SortField) => {
-        if (sortField === field) {
-            setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-        } else {
-            setSortField(field);
-            setSortOrder('asc');
-        }
+        const dir: SortOrder = sortField === field ? (sortOrder === 'asc' ? 'desc' : 'asc') : 'asc';
+        setP({ sort: field, dir });
+        localStorage.setItem('redwire_sort_engagements_field', field);
+        localStorage.setItem('redwire_sort_engagements_order', dir);
     };
 
     const SortIcon = ({ field }: { field: SortField }) => {
@@ -574,66 +579,10 @@ export default function EngagementsPage() {
     // long list. Both instances read the same state, so page/size changes
     // stay in sync.
     const paginationBar = !isLoading && totalEngagements > 0 ? (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-slate-400">
-            <div>
-                Showing <span className="text-slate-200 font-medium">{(page - 1) * pageSize + 1}</span>
-                {' – '}
-                <span className="text-slate-200 font-medium">{Math.min(page * pageSize, totalEngagements)}</span>
-                {' of '}
-                <span className="text-slate-200 font-medium">{totalEngagements}</span>
-            </div>
-            <div className="flex items-center gap-2">
-                <label className="text-xs uppercase tracking-wider text-slate-500 mr-1">Rows</label>
-                <select
-                    value={pageSize}
-                    onChange={(e) => setPageSize(parseInt(e.target.value, 10))}
-                    className="h-8 rounded-md border border-slate-800 bg-slate-950 px-2 text-slate-200 focus:outline-none focus:ring-1 focus:ring-primary/50"
-                >
-                    {[25, 50, 100, 250].map((n) => (
-                        <option key={n} value={n}>{n}</option>
-                    ))}
-                </select>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPage(1)}
-                    disabled={page <= 1 || engagementsQuery.isFetching}
-                    className="h-8"
-                >
-                    « First
-                </Button>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    disabled={page <= 1 || engagementsQuery.isFetching}
-                    className="h-8"
-                >
-                    Prev
-                </Button>
-                <span className="text-slate-300 tabular-nums px-2">
-                    Page {page} of {totalPages}
-                </span>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={page >= totalPages || engagementsQuery.isFetching}
-                    className="h-8"
-                >
-                    Next
-                </Button>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPage(totalPages)}
-                    disabled={page >= totalPages || engagementsQuery.isFetching}
-                    className="h-8"
-                >
-                    Last »
-                </Button>
-            </div>
-        </div>
+        <ListPagination
+            page={page} pageSize={pageSize} total={totalEngagements} isFetching={engagementsQuery.isFetching}
+            onPageChange={(n) => setP({ page: n })} onPageSizeChange={(n) => setP({ size: n })}
+        />
     ) : null;
 
     return (
@@ -774,14 +723,14 @@ export default function EngagementsPage() {
                                     <input
                                         type="date"
                                         value={dateFrom}
-                                        onChange={e => setDateFrom(e.target.value)}
+                                        onChange={e => setP({ from: e.target.value })}
                                         className="h-9 px-2 rounded-md bg-slate-800/50 border border-slate-700 text-slate-300 text-sm [color-scheme:dark] focus:outline-none focus:ring-1 focus:ring-primary"
                                     />
                                     <span className="text-slate-500 text-xs">To</span>
                                     <input
                                         type="date"
                                         value={dateTo}
-                                        onChange={e => setDateTo(e.target.value)}
+                                        onChange={e => setP({ to: e.target.value })}
                                         className="h-9 px-2 rounded-md bg-slate-800/50 border border-slate-700 text-slate-300 text-sm [color-scheme:dark] focus:outline-none focus:ring-1 focus:ring-primary"
                                     />
                                 </div>
@@ -789,7 +738,7 @@ export default function EngagementsPage() {
                                 {canSeeProposed && (
                                     <button
                                         type="button"
-                                        onClick={() => setShowMine(v => !v)}
+                                        onClick={() => setP({ mine: showMine ? '0' : '1' })}
                                         className={cn(
                                             'h-9 px-3 rounded-md border text-xs font-medium flex items-center gap-1.5 transition-colors',
                                             showMine
@@ -806,7 +755,7 @@ export default function EngagementsPage() {
                                 {canSeeProposed && (
                                     <button
                                         type="button"
-                                        onClick={() => setShowProposed(v => !v)}
+                                        onClick={() => { setShowProposed(v => !v); setP({ page: 1 }); }}
                                         className={cn(
                                             'h-9 px-3 rounded-md border text-xs font-medium flex items-center gap-1.5 transition-colors',
                                             showProposed
@@ -845,7 +794,7 @@ export default function EngagementsPage() {
                                 )}
                                 {hasActiveFilters && (
                                     <button
-                                        onClick={() => { setStatusFilter('all'); setTypeFilter('all'); setSearchTerm(''); setDateFrom(''); setDateTo(''); setTagFilter([]); }}
+                                        onClick={() => { setSearchTerm(''); setP({ q: '', status: 'all', type: 'all', from: '', to: '', tag: [] }); }}
                                         className="text-xs text-slate-400 hover:text-white transition-colors ml-1 underline underline-offset-2"
                                     >
                                         Clear all

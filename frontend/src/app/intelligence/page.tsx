@@ -22,7 +22,7 @@
  */
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -62,7 +62,6 @@ import {
     Globe,
     Clock,
     ChevronRight,
-    ChevronLeft,
     Zap,
     BookOpen,
     Paperclip,
@@ -94,6 +93,10 @@ import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiErrorMessage } from '@/lib/api';
+import { useDebounce } from '@/lib/hooks/use-debounce';
+import { useListParams } from '@/lib/hooks/use-list-params';
+import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
+import { ListPagination } from '@/components/ui/list-pagination';
 
 // ── Constants ───────────────────────────────────────────────────
 
@@ -115,16 +118,35 @@ function formatTimeAgo(dateStr?: string): string {
 
 // ── Main Page ───────────────────────────────────────────────────
 
+/** The page's view state in the URL (tab, search, filters, page). */
+const SPEC = {
+    tab: { kind: 'enum', values: ['items', 'feeds'], default: 'items' },
+    q: { kind: 'string' },
+    type: { kind: 'string' },
+    severity: { kind: 'string' },
+    page: { kind: 'int', default: 1, min: 1 },
+    size: { kind: 'int', default: 50, min: 1, max: 500 },
+} satisfies ParamSpec;
+
+// useSearchParams (the list's URL state) needs a Suspense boundary for the
+// production build's prerender.
 export default function IntelligencePage() {
-    const [activeTab, setActiveTab] = useState<'items' | 'feeds'>('items');
-    const [search, setSearch] = useState('');
-    const [typeFilter, setTypeFilter] = useState<string>('');
-    const [severityFilter, setSeverityFilter] = useState<string>('');
+    return <Suspense fallback={null}><Intelligence /></Suspense>;
+}
+
+function Intelligence() {
+    const [p, setP] = useListParams(SPEC);
+    const activeTab = p.tab as 'items' | 'feeds';
+    const setActiveTab = (tab: 'items' | 'feeds') => setP({ tab, page: p.page });
+    const [search, setSearch] = useState(p.q);
+    const debouncedSearch = useDebounce(search, 300);
+    useEffect(() => { if (debouncedSearch !== p.q) setP({ q: debouncedSearch }); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => { setSearch(p.q); }, [p.q]);
+    const typeFilter = p.type;
+    const severityFilter = p.severity;
     const [createDialogOpen, setCreateDialogOpen] = useState(false);
     const [detailItem, setDetailItem] = useState<string | null>(null);
     const [addFeedOpen, setAddFeedOpen] = useState(false);
-    const [page, setPage] = useState(0);
-    const PAGE_SIZE = 50;
     const queryClient = useQueryClient();
 
     // ── Live updates via WebSocket ───────────────────────────────
@@ -144,16 +166,14 @@ export default function IntelligencePage() {
     const { data: intelTypes = [] } = useConfigurableTypes('intel');
 
     // Data
-    const { data: itemsData, isLoading: itemsLoading } = useIntelItems({
-        q: search || undefined,
+    const { data: itemsData, isLoading: itemsLoading, isFetching: itemsFetching } = useIntelItems({
+        q: p.q || undefined,
         item_type: typeFilter || undefined,
         severity: severityFilter || undefined,
-        limit: PAGE_SIZE,
-        skip: page * PAGE_SIZE,
+        ...toSkipLimit(p.page, p.size),
     });
     const items = itemsData?.items ?? [];
     const totalItems = itemsData?.total ?? 0;
-    const totalPages = Math.ceil(totalItems / PAGE_SIZE);
     const { data: feeds = [], isLoading: feedsLoading } = useIntelFeeds();
     const refreshFeeds = useRefreshFeeds();
     const createItem = useCreateIntelItem();
@@ -303,12 +323,12 @@ export default function IntelligencePage() {
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                                 <Input
                                     value={search}
-                                    onChange={e => { setSearch(e.target.value); setPage(0); }}
+                                    onChange={e => setSearch(e.target.value)}
                                     placeholder="Search intel items, CVEs..."
                                     className="pl-9 bg-slate-900/50 border-slate-800 text-white h-9"
                                 />
                             </div>
-                            <Select value={typeFilter} onValueChange={v => { setTypeFilter(v === 'ALL' ? '' : v); setPage(0); }}>
+                            <Select value={typeFilter} onValueChange={v => setP({ type: v === 'ALL' ? '' : v })}>
                                 <SelectTrigger className="w-36 bg-slate-900/50 border-slate-800 text-white h-9">
                                     <SelectValue placeholder="Type" />
                                 </SelectTrigger>
@@ -319,7 +339,7 @@ export default function IntelligencePage() {
                                     ))}
                                 </SelectContent>
                             </Select>
-                            <Select value={severityFilter} onValueChange={v => { setSeverityFilter(v === 'ALL' ? '' : v); setPage(0); }}>
+                            <Select value={severityFilter} onValueChange={v => setP({ severity: v === 'ALL' ? '' : v })}>
                                 <SelectTrigger className="w-36 bg-slate-900/50 border-slate-800 text-white h-9">
                                     <SelectValue placeholder="Severity" />
                                 </SelectTrigger>
@@ -371,37 +391,10 @@ export default function IntelligencePage() {
                             </div>
                         )}
 
-                        {/* Pagination */}
-                        {totalPages > 1 && (
-                            <div className="flex items-center justify-between pt-2">
-                                <p className="text-xs text-slate-500">
-                                    Showing {page * PAGE_SIZE + 1}&ndash;{Math.min((page + 1) * PAGE_SIZE, totalItems)} of {totalItems} items
-                                </p>
-                                <div className="flex items-center gap-2">
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={page === 0}
-                                        onClick={() => setPage(p => p - 1)}
-                                        className="border-slate-700 text-slate-300 hover:bg-slate-800 h-8 gap-1"
-                                    >
-                                        <ChevronLeft className="h-4 w-4" /> Previous
-                                    </Button>
-                                    <span className="text-xs text-slate-400 px-2">
-                                        Page {page + 1} of {totalPages}
-                                    </span>
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={page >= totalPages - 1}
-                                        onClick={() => setPage(p => p + 1)}
-                                        className="border-slate-700 text-slate-300 hover:bg-slate-800 h-8 gap-1"
-                                    >
-                                        Next <ChevronRight className="h-4 w-4" />
-                                    </Button>
-                                </div>
-                            </div>
-                        )}
+                        <ListPagination
+                            page={p.page} pageSize={p.size} total={totalItems} isFetching={itemsFetching}
+                            onPageChange={(n) => setP({ page: n })} onPageSizeChange={(n) => setP({ size: n })}
+                        />
                     </div>
                 )}
 

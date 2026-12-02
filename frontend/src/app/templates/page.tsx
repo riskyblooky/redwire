@@ -29,8 +29,11 @@
 'use client';
 
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
-import { useState, useMemo, useEffect } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState, useMemo, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useListParams } from '@/lib/hooks/use-list-params';
+import { type ParamSpec } from '@/lib/list-params';
+import { ListPagination } from '@/components/ui/list-pagination';
 import { useAuthStore } from '@/stores/auth-store';
 import { cn, parseUTCDate } from '@/lib/utils';
 import {
@@ -126,7 +129,6 @@ import {
     Shield,
     GitBranch,
     ChevronRight,
-    ChevronLeft,
     LayoutTemplate,
     Type,
     Palette,
@@ -211,37 +213,45 @@ function RunbookTreePreview({ items, depth = 0, categoryColors }: { items: (Runb
 // Main Templates Page
 // ═══════════════════════════════════════════════════════════════════
 // ─── Server-side paging controls ───
-function PaginationBar({ page, pageSize, total, count, onPrev, onNext, isFetching }: {
-    page: number; pageSize: number; total: number; count: number;
-    onPrev: () => void; onNext: () => void; isFetching?: boolean;
-}) {
-    const totalPages = Math.max(1, Math.ceil(total / pageSize));
-    // Only one page of results — nothing to page through.
-    if (total <= pageSize && page === 0) return null;
-    const start = total === 0 ? 0 : page * pageSize + 1;
-    const end = page * pageSize + count;
-    return (
-        <div className="flex items-center justify-between gap-4 pt-4 border-t border-slate-800">
-            <span className="text-xs text-slate-500 flex items-center gap-2">
-                {start}–{end} of {total}
-                {isFetching && <Loader2 className="h-3 w-3 animate-spin text-slate-500" />}
-            </span>
-            <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-500">Page {page + 1} of {totalPages}</span>
-                <Button variant="outline" size="sm" className="h-8 border-slate-700 bg-slate-800/50 text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-40" onClick={onPrev} disabled={page === 0}>
-                    <ChevronLeft className="h-4 w-4" /> Prev
-                </Button>
-                <Button variant="outline" size="sm" className="h-8 border-slate-700 bg-slate-800/50 text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-40" onClick={onNext} disabled={page + 1 >= totalPages}>
-                    Next <ChevronRight className="h-4 w-4" />
-                </Button>
-            </div>
-        </div>
-    );
+const TAB_SPEC = {
+    tab: { kind: 'enum', values: ['findings', 'testcases', 'runbooks', 'report-layouts', 'report-themes', 'marking-profiles'], default: 'findings' },
+} satisfies ParamSpec;
+const FT_SORTS = ['title', 'status', 'category', 'updated_at', 'usage_count'] as const;
+const RB_SORTS = ['name', 'status', 'runbook_type', 'updated_at', 'usage_count'] as const;
+const listSpec = <S extends readonly string[]>(sorts: S, catDefault: string) => ({
+    q: { kind: 'string' },
+    mine: { kind: 'enum', values: ['0', '1'], default: '0' },
+    status: { kind: 'enum', values: ['ALL', 'DRAFT', 'SUBMITTED', 'PUBLISHED'] satisfies ('ALL' | TemplateStatus)[], default: 'ALL' },
+    cat: { kind: 'string', default: catDefault },
+    sort: { kind: 'enum', values: sorts, default: sorts[0] },
+    dir: { kind: 'enum', values: ['asc', 'desc'], default: 'asc' },
+    page: { kind: 'int', default: 1, min: 1 },
+    size: { kind: 'int', default: 25, min: 1, max: 500 },
+}) satisfies ParamSpec;
+const FT_SPEC = listSpec(FT_SORTS, 'all');
+const TC_SPEC = listSpec(FT_SORTS, 'all');
+const RB_SPEC = listSpec(RB_SORTS, '');
+
+/** One library list's URL state plus its search box (typed locally, written
+ *  to the URL after a pause). */
+function useTemplateList<S extends ReturnType<typeof listSpec>>(prefix: string, spec: S) {
+    const [p, set] = useListParams(spec, prefix);
+    const [search, setSearch] = useState(p.q);
+    const debounced = useDebounce(search, 300);
+    useEffect(() => { if (debounced !== p.q) set({ q: debounced } as never); }, [debounced]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => { setSearch(p.q); }, [p.q]);
+    return { p, set, search: [search, setSearch] as const };
 }
 
+// useSearchParams (the lists' URL state) needs a Suspense boundary for the
+// production build's prerender.
 export default function TemplatesPage() {
+    return <Suspense fallback={null}><Templates /></Suspense>;
+}
+
+function Templates() {
     const router = useRouter();
-    const searchParams = useSearchParams();
+    const [tabState, setTabState] = useListParams(TAB_SPEC);
     const { user } = useAuthStore();
     // Each tab gates on the permission its endpoints check (assignable through
     // groups), not on the admin/team-lead role names.
@@ -313,28 +323,42 @@ export default function TemplatesPage() {
     const deleteRT = useDeleteReportTheme();
 
     // ── UI state ──
-    const [ftSearch, setFtSearch] = useState('');
-    const [ftMineOnly, setFtMineOnly] = useState(false);
-    const [ftFiltersOpen, setFtFiltersOpen] = useState(false);
-    const [ftStatusFilter, setFtStatusFilter] = useState<'ALL' | TemplateStatus>('ALL');
-    const [ftCategoryFilter, setFtCategoryFilter] = useState<string>('all');
-    const [ftSortBy, setFtSortBy] = useState<'title' | 'status' | 'category' | 'updated_at' | 'usage_count'>('title');
-    const [ftSortDir, setFtSortDir] = useState<'asc' | 'desc'>('asc');
-    const [tcSearch, setTcSearch] = useState('');
-    const [tcMineOnly, setTcMineOnly] = useState(false);
-    const [tcFiltersOpen, setTcFiltersOpen] = useState(false);
-    const [tcStatusFilter, setTcStatusFilter] = useState<'ALL' | TemplateStatus>('ALL');
-    const [tcCategoryFilter, setTcCategoryFilter] = useState<string>('all');
-    const [tcSortBy, setTcSortBy] = useState<'title' | 'status' | 'category' | 'updated_at' | 'usage_count'>('title');
-    const [tcSortDir, setTcSortDir] = useState<'asc' | 'desc'>('asc');
+    // Each library list keeps its search, filters, sort and page in the URL
+    // under its own prefix (ft_, tc_, rb_).
+    const ft = useTemplateList('ft_', FT_SPEC);
+    const [ftSearch, setFtSearch] = ft.search;
+    const ftMineOnly = ft.p.mine === '1';
+    const setFtMineOnly = (v: boolean) => ft.set({ mine: v ? '1' : '0' });
+    const [ftFiltersOpen, setFtFiltersOpen] = useState(() => ft.p.status !== 'ALL' || ft.p.cat !== 'all');
+    const ftStatusFilter = ft.p.status as 'ALL' | TemplateStatus;
+    const setFtStatusFilter = (v: 'ALL' | TemplateStatus) => ft.set({ status: v });
+    const ftCategoryFilter = ft.p.cat;
+    const setFtCategoryFilter = (v: string) => ft.set({ cat: v });
+    const ftSortBy = ft.p.sort as (typeof FT_SORTS)[number];
+    const ftSortDir = ft.p.dir as 'asc' | 'desc';
+    const tc = useTemplateList('tc_', TC_SPEC);
+    const [tcSearch, setTcSearch] = tc.search;
+    const tcMineOnly = tc.p.mine === '1';
+    const setTcMineOnly = (v: boolean) => tc.set({ mine: v ? '1' : '0' });
+    const [tcFiltersOpen, setTcFiltersOpen] = useState(() => tc.p.status !== 'ALL' || tc.p.cat !== 'all');
+    const tcStatusFilter = tc.p.status as 'ALL' | TemplateStatus;
+    const setTcStatusFilter = (v: 'ALL' | TemplateStatus) => tc.set({ status: v });
+    const tcCategoryFilter = tc.p.cat;
+    const setTcCategoryFilter = (v: string) => tc.set({ cat: v });
+    const tcSortBy = tc.p.sort as (typeof FT_SORTS)[number];
+    const tcSortDir = tc.p.dir as 'asc' | 'desc';
 
-    const [rbSearch, setRbSearch] = useState('');
-    const [rbMineOnly, setRbMineOnly] = useState(false);
-    const [rbFiltersOpen, setRbFiltersOpen] = useState(false);
-    const [rbStatusFilter, setRbStatusFilter] = useState<'ALL' | TemplateStatus>('ALL');
-    const [rbTypeFilter, setRbTypeFilter] = useState('');
-    const [rbSortBy, setRbSortBy] = useState<'name' | 'status' | 'runbook_type' | 'updated_at' | 'usage_count'>('name');
-    const [rbSortDir, setRbSortDir] = useState<'asc' | 'desc'>('asc');
+    const rb = useTemplateList('rb_', RB_SPEC);
+    const [rbSearch, setRbSearch] = rb.search;
+    const rbMineOnly = rb.p.mine === '1';
+    const setRbMineOnly = (v: boolean) => rb.set({ mine: v ? '1' : '0' });
+    const [rbFiltersOpen, setRbFiltersOpen] = useState(() => rb.p.status !== 'ALL' || !!rb.p.cat);
+    const rbStatusFilter = rb.p.status as 'ALL' | TemplateStatus;
+    const setRbStatusFilter = (v: 'ALL' | TemplateStatus) => rb.set({ status: v });
+    const rbTypeFilter = rb.p.cat;
+    const setRbTypeFilter = (v: string) => rb.set({ cat: v });
+    const rbSortBy = rb.p.sort as (typeof RB_SORTS)[number];
+    const rbSortDir = rb.p.dir as 'asc' | 'desc';
     const [rltSearch, setRltSearch] = useState('');
     const [rtSearch, setRtSearch] = useState('');
     const [viewingFT, setViewingFT] = useState<FindingTemplate | null>(null);
@@ -349,25 +373,24 @@ export default function TemplatesPage() {
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
     // ── Server-side paging + debounced search ──
-    const PAGE_SIZE = 20;
-    const [ftPage, setFtPage] = useState(0);
-    const [tcPage, setTcPage] = useState(0);
-    const [rbPage, setRbPage] = useState(0);
-    const ftQ = useDebounce(ftSearch, 300);
-    const tcQ = useDebounce(tcSearch, 300);
-    const rbQ = useDebounce(rbSearch, 300);
+    const ftPage = ft.p.page - 1;
+    const tcPage = tc.p.page - 1;
+    const rbPage = rb.p.page - 1;
+    const ftQ = ft.p.q;
+    const tcQ = tc.p.q;
+    const rbQ = rb.p.q;
 
-    const ftPaged = useFindingTemplatesPaged({ q: ftQ, category: ftCategoryFilter, status: ftStatusFilter, mine_only: ftMineOnly, sort_by: ftSortBy, sort_order: ftSortDir, page: ftPage, pageSize: PAGE_SIZE });
+    const ftPaged = useFindingTemplatesPaged({ q: ftQ, category: ftCategoryFilter, status: ftStatusFilter, mine_only: ftMineOnly, sort_by: ftSortBy, sort_order: ftSortDir, page: ftPage, pageSize: ft.p.size });
     const findingTemplates = ftPaged.data?.items ?? [];
     const ftTotal = ftPaged.data?.total ?? 0;
     const ftLoading = ftPaged.isLoading;
 
-    const tcPaged = useTestCaseTemplatesPaged({ q: tcQ, category: tcCategoryFilter, status: tcStatusFilter, mine_only: tcMineOnly, sort_by: tcSortBy, sort_order: tcSortDir, page: tcPage, pageSize: PAGE_SIZE });
+    const tcPaged = useTestCaseTemplatesPaged({ q: tcQ, category: tcCategoryFilter, status: tcStatusFilter, mine_only: tcMineOnly, sort_by: tcSortBy, sort_order: tcSortDir, page: tcPage, pageSize: tc.p.size });
     const tcTemplates = tcPaged.data?.items ?? [];
     const tcTotal = tcPaged.data?.total ?? 0;
     const tcLoading = tcPaged.isLoading;
 
-    const rbPaged = useRunbooksPaged({ q: rbQ, runbook_type: rbTypeFilter, status: rbStatusFilter, mine_only: rbMineOnly, sort_by: rbSortBy, sort_order: rbSortDir, page: rbPage, pageSize: PAGE_SIZE });
+    const rbPaged = useRunbooksPaged({ q: rbQ, runbook_type: rbTypeFilter, status: rbStatusFilter, mine_only: rbMineOnly, sort_by: rbSortBy, sort_order: rbSortDir, page: rbPage, pageSize: rb.p.size });
     const runbooks = rbPaged.data?.items ?? [];
     const rbTotal = rbPaged.data?.total ?? 0;
     const rbLoading = rbPaged.isLoading;
@@ -378,10 +401,6 @@ export default function TemplatesPage() {
     const tcGrandTotal = useTestCaseTemplatesPaged({ pageSize: 1 }).data?.total ?? 0;
     const rbGrandTotal = useRunbooksPaged({ pageSize: 1 }).data?.total ?? 0;
 
-    // Snap back to the first page whenever the query / filters / sort change.
-    useEffect(() => { setFtPage(0); }, [ftQ, ftCategoryFilter, ftStatusFilter, ftMineOnly, ftSortBy, ftSortDir]);
-    useEffect(() => { setTcPage(0); }, [tcQ, tcCategoryFilter, tcStatusFilter, tcMineOnly, tcSortBy, tcSortDir]);
-    useEffect(() => { setRbPage(0); }, [rbQ, rbTypeFilter, rbStatusFilter, rbMineOnly, rbSortBy, rbSortDir]);
 
     // ── Filtered lists ──
     // Category options come from the configurable types (full set), not the
@@ -398,18 +417,10 @@ export default function TemplatesPage() {
     const filteredFT = findingTemplates;
 
     const toggleFtSort = (col: 'title' | 'status' | 'category' | 'updated_at' | 'usage_count') => {
-        if (ftSortBy === col) {
-            setFtSortDir(d => (d === 'asc' ? 'desc' : 'asc'));
-        } else {
-            setFtSortBy(col);
-            setFtSortDir('asc');
-        }
+        ft.set({ sort: col, dir: ftSortBy === col && ftSortDir === 'asc' ? 'desc' : 'asc' });
     };
 
-    const clearFtFilters = () => {
-        setFtStatusFilter('ALL');
-        setFtCategoryFilter('all');
-    };
+    const clearFtFilters = () => ft.set({ status: 'ALL', cat: 'all' });
     // ── Test case template filtering / sorting ──
     const tcCategoryOptions = useMemo(
         () => testcaseCategoryTypes.map(t => t.name).sort(),
@@ -422,18 +433,10 @@ export default function TemplatesPage() {
     const filteredTC = tcTemplates;
 
     const toggleTcSort = (col: 'title' | 'status' | 'category' | 'updated_at' | 'usage_count') => {
-        if (tcSortBy === col) {
-            setTcSortDir(d => (d === 'asc' ? 'desc' : 'asc'));
-        } else {
-            setTcSortBy(col);
-            setTcSortDir('asc');
-        }
+        tc.set({ sort: col, dir: tcSortBy === col && tcSortDir === 'asc' ? 'desc' : 'asc' });
     };
 
-    const clearTcFilters = () => {
-        setTcStatusFilter('ALL');
-        setTcCategoryFilter('all');
-    };
+    const clearTcFilters = () => tc.set({ status: 'ALL', cat: 'all' });
 
     // ── Runbook filtering / sorting ──
     const rbActiveFilterCount =
@@ -442,18 +445,10 @@ export default function TemplatesPage() {
     const filteredRB = runbooks;
 
     const toggleRbSort = (col: 'name' | 'status' | 'runbook_type' | 'updated_at' | 'usage_count') => {
-        if (rbSortBy === col) {
-            setRbSortDir(d => (d === 'asc' ? 'desc' : 'asc'));
-        } else {
-            setRbSortBy(col);
-            setRbSortDir('asc');
-        }
+        rb.set({ sort: col, dir: rbSortBy === col && rbSortDir === 'asc' ? 'desc' : 'asc' });
     };
 
-    const clearRbFilters = () => {
-        setRbStatusFilter('ALL');
-        setRbTypeFilter('');
-    };
+    const clearRbFilters = () => rb.set({ status: 'ALL', cat: '' });
     const filteredRLT = reportLayoutTemplates.filter(t =>
         t.name.toLowerCase().includes(rltSearch.toLowerCase()) ||
         (t.description || '').toLowerCase().includes(rltSearch.toLowerCase())
@@ -782,7 +777,7 @@ export default function TemplatesPage() {
                 </div>
 
                 {/* Tabs */}
-                <Tabs defaultValue={searchParams?.get('tab') || 'findings'} className="space-y-4">
+                <Tabs value={tabState.tab} onValueChange={(tab) => setTabState({ tab })} className="space-y-4">
                     <TabsList className="bg-slate-800/50 border border-slate-700">
                         <TabsTrigger value="findings" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2">
                             <FileText className="h-4 w-4" />
@@ -1046,7 +1041,7 @@ export default function TemplatesPage() {
                                         </Table>
                                     </div>
                                 )}
-                                <PaginationBar page={ftPage} pageSize={PAGE_SIZE} total={ftTotal} count={filteredFT.length} onPrev={() => setFtPage(p => Math.max(0, p - 1))} onNext={() => setFtPage(p => p + 1)} isFetching={ftPaged.isFetching} />
+                                <ListPagination page={ft.p.page} pageSize={ft.p.size} total={ftTotal} isFetching={ftPaged.isFetching} onPageChange={(n) => ft.set({ page: n })} onPageSizeChange={(n) => ft.set({ size: n })} />
                             </CardContent>
                         </Card>
                     </TabsContent>
@@ -1279,7 +1274,7 @@ export default function TemplatesPage() {
                                         </Table>
                                     </div>
                                 )}
-                                <PaginationBar page={tcPage} pageSize={PAGE_SIZE} total={tcTotal} count={filteredTC.length} onPrev={() => setTcPage(p => Math.max(0, p - 1))} onNext={() => setTcPage(p => p + 1)} isFetching={tcPaged.isFetching} />
+                                <ListPagination page={tc.p.page} pageSize={tc.p.size} total={tcTotal} isFetching={tcPaged.isFetching} onPageChange={(n) => tc.set({ page: n })} onPageSizeChange={(n) => tc.set({ size: n })} />
                             </CardContent>
                         </Card>
                     </TabsContent>
@@ -1521,7 +1516,7 @@ export default function TemplatesPage() {
                                         </Table>
                                     </div>
                                 )}
-                                <PaginationBar page={rbPage} pageSize={PAGE_SIZE} total={rbTotal} count={filteredRB.length} onPrev={() => setRbPage(p => Math.max(0, p - 1))} onNext={() => setRbPage(p => p + 1)} isFetching={rbPaged.isFetching} />
+                                <ListPagination page={rb.p.page} pageSize={rb.p.size} total={rbTotal} isFetching={rbPaged.isFetching} onPageChange={(n) => rb.set({ page: n })} onPageSizeChange={(n) => rb.set({ size: n })} />
                             </CardContent>
                         </Card>
                     </TabsContent>

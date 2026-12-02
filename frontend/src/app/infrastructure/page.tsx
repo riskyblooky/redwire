@@ -18,7 +18,7 @@
  */
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import api, { apiErrorMessage } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -54,8 +54,6 @@ import {
     Wifi,
     Globe,
     Monitor,
-    ChevronLeft,
-    ChevronRight,
     Link2,
     Edit,
 } from 'lucide-react';
@@ -77,6 +75,10 @@ import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { useQueryClient } from '@tanstack/react-query';
+import { useDebounce } from '@/lib/hooks/use-debounce';
+import { useListParams } from '@/lib/hooks/use-list-params';
+import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
+import { ListPagination } from '@/components/ui/list-pagination';
 import { cn } from '@/lib/utils';
 import { copyText } from '@/lib/clipboard';
 
@@ -1005,12 +1007,29 @@ const emptyForm = {
     region: '', os: '', point_of_presence: '', notes: '',
 };
 
+/** The list's view state in the URL (search, filters, page). */
+const SPEC = {
+    q: { kind: 'string' },
+    type: { kind: 'string' },
+    status: { kind: 'string' },
+    page: { kind: 'int', default: 1, min: 1 },
+    size: { kind: 'int', default: 50, min: 1, max: 500 },
+} satisfies ParamSpec;
+
+// useSearchParams (the list's URL state) needs a Suspense boundary for the
+// production build's prerender.
 export default function InfrastructurePage() {
-    const [search, setSearch] = useState('');
-    const [typeFilter, setTypeFilter] = useState('');
-    const [statusFilter, setStatusFilter] = useState('');
-    const [page, setPage] = useState(0);
-    const limit = 50;
+    return <Suspense fallback={null}><Infrastructure /></Suspense>;
+}
+
+function Infrastructure() {
+    const [p, setP] = useListParams(SPEC);
+    const [search, setSearch] = useState(p.q);
+    const debouncedSearch = useDebounce(search, 300);
+    useEffect(() => { if (debouncedSearch !== p.q) setP({ q: debouncedSearch }); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => { setSearch(p.q); }, [p.q]);
+    const typeFilter = p.type;
+    const statusFilter = p.status;
 
     // Live updates: infra is a shared global resource — refresh when any user
     // creates/edits/deletes an item (broadcast to dashboard/global).
@@ -1027,16 +1046,14 @@ export default function InfrastructurePage() {
 
     const { data: infraTypes = [] } = useConfigurableTypes('infra');
 
-    const { data, isLoading } = useInfraItems({
-        q: search || undefined,
+    const { data, isLoading, isFetching } = useInfraItems({
+        q: p.q || undefined,
         infra_type: typeFilter || undefined,
         status: statusFilter || undefined,
-        limit,
-        skip: page * limit,
+        ...toSkipLimit(p.page, p.size),
     });
     const items = data?.items || [];
     const totalItems = data?.total || 0;
-    const totalPages = Math.ceil(totalItems / limit);
 
     const createItem = useCreateInfraItem();
     const updateItem = useUpdateInfraItem();
@@ -1129,12 +1146,12 @@ export default function InfrastructurePage() {
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                         <Input
                             value={search}
-                            onChange={e => { setSearch(e.target.value); setPage(0); }}
+                            onChange={e => setSearch(e.target.value)}
                             placeholder="Search name, IP, hostname..."
                             className="pl-9 bg-slate-900/50 border-slate-800 text-white"
                         />
                     </div>
-                    <Select value={typeFilter} onValueChange={v => { setTypeFilter(v === 'ALL' ? '' : v); setPage(0); }}>
+                    <Select value={typeFilter} onValueChange={v => setP({ type: v === 'ALL' ? '' : v })}>
                         <SelectTrigger className="w-40 bg-slate-900/50 border-slate-800 text-white">
                             <SelectValue placeholder="All Types" />
                         </SelectTrigger>
@@ -1145,7 +1162,7 @@ export default function InfrastructurePage() {
                             ))}
                         </SelectContent>
                     </Select>
-                    <Select value={statusFilter} onValueChange={v => { setStatusFilter(v === 'ALL' ? '' : v); setPage(0); }}>
+                    <Select value={statusFilter} onValueChange={v => setP({ status: v === 'ALL' ? '' : v })}>
                         <SelectTrigger className="w-44 bg-slate-900/50 border-slate-800 text-white">
                             <SelectValue placeholder="All Statuses" />
                         </SelectTrigger>
@@ -1201,18 +1218,10 @@ export default function InfrastructurePage() {
                     </div>
                 )}
 
-                {/* Pagination */}
-                {totalPages > 1 && (
-                    <div className="flex items-center justify-center gap-2">
-                        <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(p => p - 1)} className="border-slate-800 text-slate-400">
-                            <ChevronLeft className="h-4 w-4" />
-                        </Button>
-                        <span className="text-xs text-slate-500">Page {page + 1} of {totalPages}</span>
-                        <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)} className="border-slate-800 text-slate-400">
-                            <ChevronRight className="h-4 w-4" />
-                        </Button>
-                    </div>
-                )}
+                <ListPagination
+                    page={p.page} pageSize={p.size} total={totalItems} isFetching={isFetching}
+                    onPageChange={(n) => setP({ page: n })} onPageSizeChange={(n) => setP({ size: n })}
+                />
             </div>
 
             {/* ── Create Dialog ─────────────────────────────────── */}

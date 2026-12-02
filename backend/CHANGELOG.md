@@ -4,6 +4,11 @@ All notable user-facing changes to RedWire. This file is the source for the
 in-app **What's New** modal and the `/changelog` page — each `## [version] — date`
 section becomes one release entry.
 
+## [1.9.9] — Unreleased
+
+### Changed
+- The Engagements, Templates, Intelligence, Infrastructure and Notifications pages keep their search, filters, sort order, page and (on Templates and Intelligence) open tab in the address bar, like the Findings, Assets and Test Cases pages already did. Back and forward, a reload and a shared link all show the same view. These pages use the same pager as the others (25, 50 or 100 rows), and the Intelligence and Infrastructure searches wait for a pause in typing before searching.
+
 ## [1.9.8] — 2026-12-01
 
 ### Changed

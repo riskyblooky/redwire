@@ -2,13 +2,12 @@
 import { userRefName } from '@/lib/user-ref';
 
 import { apiErrorMessage } from '@/lib/api';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';
 import {
     Bell, Search, Filter, ArrowUp, ArrowDown, Mail, MailOpen, Trash2,
     ExternalLink, CheckCheck, X, Loader2, User as UserIcon,
-    ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import DashboardLayout from '@/components/layout/dashboard-layout';
@@ -18,6 +17,9 @@ import {
     type NotificationItem,
 } from '@/lib/hooks/use-notifications';
 import { useDebounce } from '@/lib/hooks/use-debounce';
+import { useListParams } from '@/lib/hooks/use-list-params';
+import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
+import { ListPagination } from '@/components/ui/list-pagination';
 import { cn, parseUTCDate } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -39,35 +41,45 @@ const EVENT_ICON: Record<string, string> = {
     automation: '⚙️',
 };
 
-const PAGE_SIZE = 25;
+/** The list's view state in the URL (search, filters, order, page). */
+const SPEC = {
+    q: { kind: 'string' },
+    status: { kind: 'enum', values: ['all', 'unread', 'read'], default: 'all' },
+    type: { kind: 'string', default: 'all' },
+    dir: { kind: 'enum', values: ['asc', 'desc'], default: 'desc' },
+    page: { kind: 'int', default: 1, min: 1 },
+    size: { kind: 'int', default: 25, min: 1, max: 100 },
+} satisfies ParamSpec;
 
+// useSearchParams (the list's URL state) needs a Suspense boundary for the
+// production build's prerender.
 export default function NotificationsPage() {
+    return <Suspense fallback={null}><NotificationsList /></Suspense>;
+}
+
+function NotificationsList() {
     const router = useRouter();
-    const [search, setSearch] = useState('');
+    const [p, setP] = useListParams(SPEC);
+    const [search, setSearch] = useState(p.q);
     const debouncedSearch = useDebounce(search, 400);
-    const [readStatus, setReadStatus] = useState<'all' | 'unread' | 'read'>('all');
-    const [eventType, setEventType] = useState('all');
-    const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
-    const [page, setPage] = useState(1);
+    useEffect(() => { if (debouncedSearch !== p.q) setP({ q: debouncedSearch }); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => { setSearch(p.q); }, [p.q]);
+    const readStatus = p.status as 'all' | 'unread' | 'read';
+    const eventType = p.type;
+    const sortOrder = p.dir as 'asc' | 'desc';
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
-    useEffect(() => {
-        setPage(1);
-    }, [debouncedSearch, readStatus, eventType, sortOrder]);
-
     const { data: prefs = [] } = useNotificationPreferences();
-    const { data, isLoading } = useNotificationsBrowse({
-        skip: (page - 1) * PAGE_SIZE,
-        limit: PAGE_SIZE,
+    const { data, isLoading, isFetching } = useNotificationsBrowse({
+        ...toSkipLimit(p.page, p.size),
         read_status: readStatus === 'all' ? '' : readStatus,
         event_type: eventType === 'all' ? '' : eventType,
-        q: debouncedSearch,
+        q: p.q,
         sort_order: sortOrder,
     });
 
     const items = data?.items ?? [];
     const total = data?.total ?? 0;
-    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
     const markRead = useMarkRead();
     const markUnread = useMarkUnread();
@@ -82,8 +94,8 @@ export default function NotificationsPage() {
         if (n.link) router.push(n.link);
     };
 
-    const hasFilters = !!debouncedSearch || readStatus !== 'all' || eventType !== 'all';
-    const clearFilters = () => { setSearch(''); setReadStatus('all'); setEventType('all'); };
+    const hasFilters = !!p.q || readStatus !== 'all' || eventType !== 'all';
+    const clearFilters = () => { setSearch(''); setP({ q: '', status: 'all', type: 'all' }); };
 
     return (
         <DashboardLayout>
@@ -131,7 +143,7 @@ export default function NotificationsPage() {
                         />
                     </div>
 
-                    <Select value={readStatus} onValueChange={(v) => setReadStatus(v as any)}>
+                    <Select value={readStatus} onValueChange={(v) => setP({ status: v })}>
                         <SelectTrigger className="h-8 w-[120px] border-slate-700 bg-slate-900 text-xs">
                             <SelectValue placeholder="Status" />
                         </SelectTrigger>
@@ -142,7 +154,7 @@ export default function NotificationsPage() {
                         </SelectContent>
                     </Select>
 
-                    <Select value={eventType} onValueChange={setEventType}>
+                    <Select value={eventType} onValueChange={(v) => setP({ type: v })}>
                         <SelectTrigger className="h-8 w-[180px] border-slate-700 bg-slate-900 text-xs">
                             <div className="flex items-center gap-2">
                                 <Filter className="h-3 w-3 text-slate-400" />
@@ -162,7 +174,7 @@ export default function NotificationsPage() {
                     <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => setSortOrder((p) => (p === 'asc' ? 'desc' : 'asc'))}
+                        onClick={() => setP({ dir: sortOrder === 'asc' ? 'desc' : 'asc' })}
                         className="h-8 gap-1 border-slate-700 bg-slate-900 text-xs text-slate-300 hover:bg-slate-800 hover:text-white"
                         title="Toggle sort order"
                     >
@@ -255,21 +267,10 @@ export default function NotificationsPage() {
                     </div>
                 )}
 
-                {/* Pagination */}
-                {total > 0 && (
-                    <div className="flex items-center justify-between border-t border-slate-800/50 pt-4">
-                        <p className="text-xs text-slate-500">
-                            Showing {((page - 1) * PAGE_SIZE) + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}
-                        </p>
-                        <div className="flex items-center gap-1">
-                            <Button variant="outline" size="icon" className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30" onClick={() => setPage(1)} disabled={page === 1}><ChevronsLeft className="h-3.5 w-3.5" /></Button>
-                            <Button variant="outline" size="icon" className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}><ChevronLeft className="h-3.5 w-3.5" /></Button>
-                            <span className="px-3 text-xs font-medium text-slate-400">Page {page} of {totalPages}</span>
-                            <Button variant="outline" size="icon" className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages}><ChevronRight className="h-3.5 w-3.5" /></Button>
-                            <Button variant="outline" size="icon" className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30" onClick={() => setPage(totalPages)} disabled={page === totalPages}><ChevronsRight className="h-3.5 w-3.5" /></Button>
-                        </div>
-                    </div>
-                )}
+                <ListPagination
+                    page={p.page} pageSize={p.size} total={total} isFetching={isFetching}
+                    onPageChange={(n) => setP({ page: n })} onPageSizeChange={(n) => setP({ size: n })}
+                />
             </div>
             <ConfirmDialog />
         </DashboardLayout>
