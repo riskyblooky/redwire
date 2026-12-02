@@ -1097,12 +1097,11 @@ async def tool_approval(
     # → 36 + 1 + 32 = 69 chars; cap at 128 for generous headroom and
     # to bound the Redis key length.
     if not call_id or len(call_id) > 128 or ":" not in call_id:
-        raise HTTPException(400, "Invalid call_id")
+        raise HTTPException(status_code=400, detail="Invalid call_id")
 
     owner_user_id, _suffix = call_id.split(":", 1)
     if owner_user_id != current_user.id:
-        raise HTTPException(
-            403, "This tool call belongs to a different user.",
+        raise HTTPException(status_code=403, detail="This tool call belongs to a different user.",
         )
 
     from utils.tool_approval import record_decision, ApprovalDecision
@@ -1118,7 +1117,7 @@ async def tool_approval(
         # side has its own fail-closed timeout, so even without this
         # signal the user wouldn't hang forever — but the explicit
         # 503 is better UX than a 5-min spinner.
-        raise HTTPException(503, "Approval substrate unavailable. Please retry.")
+        raise HTTPException(status_code=503, detail="Approval substrate unavailable. Please retry.")
     return {"call_id": call_id, "decision": body.decision}
 
 
@@ -1195,9 +1194,10 @@ async def call_mcp_tool(
         # enum) — a caller error, not a server fault. 400 so the message
         # reaches the client instead of being logged as a crash.
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        logger.error(f"MCP tool {tool_name} failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        # Unexpected: the details go to the log, not the client.
+        logger.exception("MCP tool %s failed", tool_name)
+        raise HTTPException(status_code=500, detail=f"The {tool_name} tool failed; the server log has the details.")
 
 
 @router.get("/field-examples", response_model=ai_schemas.FieldExamples)
@@ -1222,10 +1222,10 @@ async def field_examples(
     fname = field_name.strip().lower().replace(" ", "_")
     field_map = _EXAMPLE_FIELD_COLUMNS.get(rt)
     if not field_map:
-        raise HTTPException(400, f"Unknown resource_type {rt!r}. Valid: {', '.join(_EXAMPLE_FIELD_COLUMNS)}.")
+        raise HTTPException(status_code=400, detail=f"Unknown resource_type {rt!r}. Valid: {', '.join(_EXAMPLE_FIELD_COLUMNS)}.")
     column = field_map.get(fname)
     if not column:
-        raise HTTPException(400, f"Unknown field {fname!r} for {rt}. Valid fields: {', '.join(sorted(set(field_map)))}.")
+        raise HTTPException(status_code=400, detail=f"Unknown field {fname!r} for {rt}. Valid fields: {', '.join(sorted(set(field_map)))}.")
     Model, eid_col, perm = {
         "finding": (Finding, Finding.engagement_id, Permission.FINDING_VIEW),
         "testcase": (TestCase, TestCase.engagement_id, Permission.TESTCASE_VIEW),

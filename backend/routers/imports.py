@@ -16,7 +16,7 @@ from typing import Optional
 from database import get_db
 from models.user import User
 from models.permission import Permission
-from auth.rbac import has_engagement_perm, require_engagement_perm
+from auth.rbac import has_engagement_perm, require_engagement_perm, permission_denied
 from models.asset import Asset
 from utils.asset_types import canonical_name, configured_asset_types
 from models.asset_port import AssetPort, PortProtocol, PortState
@@ -167,10 +167,12 @@ async def preview_import(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
-    except Exception as e:
+    except Exception:
+        # A parser crash: its text can carry library internals, so it's logged.
+        _log.warning("Scanner import of %r failed to parse", filename, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Failed to parse file: {e}",
+            detail="Couldn't parse the file as a supported scanner export (Nmap XML, Nessus, Burp, ...).",
         )
 
     # Get existing identifiers/titles for dedup check
@@ -231,8 +233,9 @@ async def commit_import(
         parsed = detect_and_parse(content, filename)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=422, detail=f"Failed to parse file: {e}")
+    except Exception:
+        _log.warning("Scanner import of %r failed to parse", filename, exc_info=True)
+        raise HTTPException(status_code=422, detail="Couldn't parse the file as a supported scanner export (Nmap XML, Nessus, Burp, ...).")
 
     # Parse optional index filters
     selected_asset_idx: set[int] | None = None
@@ -531,7 +534,7 @@ async def list_scan_imports(
     ``source_tool``."""
     # A read: ASSET_VIEW (read-only admins included), not the import write gate.
     if not await has_engagement_perm(current_user, engagement_id, Permission.ASSET_VIEW, db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions for this engagement.")
+        raise permission_denied(Permission.ASSET_VIEW, "view this engagement's scan imports")
 
     filters = [ScanImport.engagement_id == engagement_id]
     cols = [ScanImport.filename, ScanImport.source_tool, ScanImport.scanner, ScanImport.command]

@@ -132,7 +132,7 @@ async def list_rules(
         filters = [AutomationRule.owner_user_id == current_user.id]
     else:
         if not await has_global_permission(current_user, Permission.AUTOMATION_VIEW, db):
-            raise HTTPException(403, "You don't have permission to view automations")
+            raise HTTPException(status_code=403, detail="You don't have permission to view automations")
         filters = [AutomationRule.owner_user_id.is_(None)]
     if trigger_type:
         filters.append(AutomationRule.trigger_type.in_(trigger_type))
@@ -160,7 +160,7 @@ async def create_rule(
 ):
     """Create a new automation rule."""
     if data.trigger_type not in TRIGGER_TYPES:
-        raise HTTPException(400, f"Unknown trigger type: {data.trigger_type}")
+        raise HTTPException(status_code=400, detail=f"Unknown trigger type: {data.trigger_type}")
 
     # ── Personal rule path ────────────────────────────────────────────
     # Personal rules ignore AUTOMATION_CREATE (any user may subscribe
@@ -169,9 +169,7 @@ async def create_rule(
     # actions under the "personal" banner.
     if data.is_personal:
         if data.engagement_id is not None:
-            raise HTTPException(
-                400,
-                "Personal rules must not set engagement_id; filter by "
+            raise HTTPException(status_code=400, detail="Personal rules must not set engagement_id; filter by "
                 "engagement via a condition instead.",
             )
 
@@ -202,7 +200,7 @@ async def create_rule(
 
     # ── Org rule path (existing semantics) ────────────────────────────
     if not await has_global_permission(current_user, Permission.AUTOMATION_CREATE, db):
-        raise HTTPException(403, "You don't have permission to create automations")
+        raise HTTPException(status_code=403, detail="You don't have permission to create automations")
 
     # GHSA-jvcx-44v2-gc9m: gate the rule's scope.
     is_admin = writes_every_engagement(current_user)
@@ -210,9 +208,7 @@ async def create_rule(
         # Global rule (fires on every engagement) — must be able to see all
         # engagements. Admin role passes via has_global_permission's bypass.
         if not await has_global_permission(current_user, Permission.VIEW_ALL_ENGAGEMENTS, db):
-            raise HTTPException(
-                403,
-                "Creating a global automation rule requires the 'view_all_engagements' permission.",
+            raise HTTPException(status_code=403, detail="Creating a global automation rule requires the 'view_all_engagements' permission.",
             )
     else:
         # Engagement-scoped rule — caller must be able to see the target.
@@ -220,9 +216,7 @@ async def create_rule(
         if not is_admin and not await check_engagement_permission(
             current_user.id, data.engagement_id, Permission.ENGAGEMENT_VIEW.value, db
         ):
-            raise HTTPException(
-                403,
-                "You do not have access to the engagement this rule would scope to.",
+            raise HTTPException(status_code=403, detail="You do not have access to the engagement this rule would scope to.",
             )
 
     await _assert_user_ids_exist(data.actions, db)
@@ -259,18 +253,17 @@ async def _load_rule_for_action(
     result = await db.execute(select(AutomationRule).where(AutomationRule.id == rule_id))
     rule = result.scalar_one_or_none()
     if not rule:
-        raise HTTPException(404, "Rule not found")
+        raise HTTPException(status_code=404, detail="Rule not found")
 
     if rule.owner_user_id is not None:
         if rule.owner_user_id != current_user.id:
             # Do not leak the personal rule's existence via a 403 that a 404
             # wouldn't also produce.
-            raise HTTPException(404, "Rule not found")
+            raise HTTPException(status_code=404, detail="Rule not found")
         return rule
 
     if not await has_global_permission(current_user, action_permission, db):
-        raise HTTPException(
-            403, f"You don't have permission for {action_permission.value} on automations"
+        raise HTTPException(status_code=403, detail=f"You don't have permission for {action_permission.value} on automations"
         )
     return rule
 
@@ -304,7 +297,7 @@ async def update_rule(
         rule.description = data.description
     if "trigger_type" in sent:
         if data.trigger_type not in TRIGGER_TYPES:
-            raise HTTPException(400, f"Unknown trigger type: {data.trigger_type}")
+            raise HTTPException(status_code=400, detail=f"Unknown trigger type: {data.trigger_type}")
         rule.trigger_type = data.trigger_type
     if "conditions" in sent:
         rule.conditions = [c.model_dump() for c in data.conditions]

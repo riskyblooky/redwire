@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from auth.rbac import permission_denied
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import List
@@ -22,7 +23,7 @@ async def _check_manage_permission(user: User, db: AsyncSession):
     permission (3-tier) rather than a hardcoded role, so it can be delegated via a
     group grant. ADMIN passes automatically; READ_ONLY_ADMIN no longer writes."""
     if not await has_global_permission(user, Permission.MANAGE_REPORT_THEMES, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions to manage report themes")
+        raise permission_denied(Permission.MANAGE_REPORT_THEMES, "manage report themes")
 
 
 def _check_default_flag_permission(user: User, is_default: bool):

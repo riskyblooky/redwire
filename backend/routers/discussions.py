@@ -15,7 +15,7 @@ from schemas.discussion import (
     ActivityLogResponse
 )
 from auth.dependencies import get_current_user
-from auth.rbac import _denied, require_engagement_perm, require_owned_perm, scope_filter, sees_every_engagement, writes_every_engagement
+from auth.rbac import permission_denied, require_engagement_perm, require_owned_perm, scope_filter, sees_every_engagement, writes_every_engagement
 from models.permission import Permission
 from models.associations import EngagementAssignment
 from datetime import datetime, timedelta
@@ -783,7 +783,7 @@ async def get_activity_log(
         if visible is None:
             # No permission at all on this engagement: refused, not an
             # empty list the UI can't tell from "nothing happened yet".
-            raise _denied(Permission.ENGAGEMENT_VIEW, "view this engagement's activity")
+            raise permission_denied(Permission.ENGAGEMENT_VIEW, "view this engagement's activity")
         base_query = base_query.where(visible)
     
     # Total before paging, in the body and X-Total-Count.
@@ -1201,7 +1201,7 @@ async def get_activity_feed(
         if visible is None:
             # No permission at all on this engagement: refused, not an
             # empty list the UI can't tell from "nothing happened yet".
-            raise _denied(Permission.ENGAGEMENT_VIEW, "view this engagement's activity")
+            raise permission_denied(Permission.ENGAGEMENT_VIEW, "view this engagement's activity")
         base_query = base_query.where(visible)
 
     total = (await db.execute(select(func.count()).select_from(base_query.subquery()))).scalar() or 0

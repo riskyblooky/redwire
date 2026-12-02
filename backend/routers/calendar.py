@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query
-from auth.rbac import sees_every_engagement
+from auth.rbac import sees_every_engagement, permission_denied
 from schemas._field_limits import MAX_LIST_LIMIT
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_, func, distinct
@@ -343,10 +343,7 @@ async def get_team_availability(
     """Get all active users with their engagement load for a date range."""
     has_perm = await has_global_permission(current_user, Permission.CALENDAR_VIEW, db)
     if not has_perm:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Insufficient permissions."
-        )
+        raise permission_denied(Permission.CALENDAR_VIEW, "view team availability")
 
     # Calendar times are wall-clock values with no zone (as entered); the
     # client sends ranges the same way. A zone, if sent, is dropped.
@@ -469,10 +466,7 @@ async def auto_assign_users(
     # hardcoded admin/team-lead role gate). Same roster/availability data class
     # as /team-availability, which is already CALENDAR_VIEW.
     if not await has_global_permission(current_user, Permission.CALENDAR_VIEW, db):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Insufficient permissions for auto-assign."
-        )
+        raise permission_denied(Permission.CALENDAR_VIEW, "get auto-assign suggestions")
 
     # Calendar times are wall-clock values with no zone (as entered); the
     # client sends ranges the same way. A zone, if sent, is dropped.

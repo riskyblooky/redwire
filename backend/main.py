@@ -81,6 +81,8 @@ openapi_tags = [
     # ── Intelligence & Search ────────────────────────────────────────
     {"name": "search", "description": "Global cross-resource search across engagements, findings, assets, and more"},
     {"name": "attack-graph", "description": "Attack path graph visualization data and MITRE ATT&CK mapping"},
+    {"name": "chain-links", "description": "Directed \"led to\" links between an engagement's test cases, findings and vault items that draw its attack chain"},
+    {"name": "scoring", "description": "Available finding scoring models, and server-side evaluation of one"},
     {"name": "attack", "description": "MITRE ATT&CK technique catalog lookup and enumeration"},
     {"name": "wordlist", "description": "Password and wordlist management for credential testing"},
     {"name": "spray", "description": "Password-spraying job orchestration and results tracking"},
@@ -95,7 +97,7 @@ openapi_tags = [
     {"name": "calendar", "description": "Engagement calendar and scheduling views"},
     {"name": "dashboard", "description": "Dashboard widget definitions and user layout customization"},
     {"name": "stats-pages", "description": "Global, shared, tabbed stats pages (admin/curator-managed)"},
-    {"name": "custom-fields", "description": "Admin-defined custom fields on assets, testcases, findings, and clients"},
+    {"name": "custom-field-definitions", "description": "Admin-defined custom fields on assets, testcases, findings, and clients"},
 
     # ── Automation & Notifications ───────────────────────────────────
     {"name": "automations", "description": "Automation rules and event-driven actions. Two scopes: org-wide rules (admin-curated) and per-user personal rules (owner-scoped, notify-self only)"},
@@ -109,6 +111,10 @@ openapi_tags = [
 
     # ── Plugins ──────────────────────────────────────────────────────
     {"name": "plugins", "description": "Plugin management, settings, and extension point discovery"},
+
+    # ── In-app docs ───────────────────────────────────────────────────
+    {"name": "changelog", "description": "In-app release notes and the per-user \"seen up to\" marker"},
+    {"name": "help", "description": "In-app Markdown help guides"},
 ]
 
 

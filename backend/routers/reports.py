@@ -775,11 +775,11 @@ async def save_report_to_engagement(
         await storage_tx.upload(db,
             content, storage_filename, content_type=safe_mime
         )
-    except Exception as e:
-        logger.error(f"Storage upload failed: {e}")
+    except Exception:
+        logger.exception("Report storage upload failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Storage failure: {str(e)}",
+            detail="Couldn't store the report file; the server log has the details.",
         )
 
     # 5. Create Evidence record (standalone engagement attachment)

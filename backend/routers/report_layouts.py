@@ -16,7 +16,7 @@ from schemas.report_layout import (
     ReportSectionCreate,
 )
 from auth.dependencies import get_current_user
-from auth.rbac import has_engagement_perm
+from auth.rbac import has_engagement_perm, permission_denied
 from models.permission import Permission
 from utils.timeutil import to_naive_utc
 
@@ -25,13 +25,13 @@ router = APIRouter(prefix="/engagements", tags=["report-layouts"])
 
 async def _check_report_read(user: User, engagement_id: str, db: AsyncSession):
     if not await has_engagement_perm(user, engagement_id, Permission.REPORT_VIEW, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
+        raise permission_denied(Permission.REPORT_VIEW, "view this engagement's report layouts")
 
 
 async def _check_report_write(user: User, engagement_id: str, db: AsyncSession):
     # Write gate: READ_ONLY_ADMIN views everything but only writes with an explicit grant.
     if not await has_engagement_perm(user, engagement_id, Permission.REPORT_GENERATE, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
+        raise permission_denied(Permission.REPORT_GENERATE, "change this engagement's report layouts")
 
 
 _naive = to_naive_utc  # updated_at is an instant

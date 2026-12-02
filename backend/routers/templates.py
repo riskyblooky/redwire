@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Response
+from auth.rbac import permission_denied
 from utils import listing
 from schemas.page import Page
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -129,6 +130,8 @@ async def get_template(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """One finding template, if the caller may see it (published, or their own / reviewable
+    draft)."""
     return await _get_visible_template(template_id, db, current_user)
 
 
@@ -179,7 +182,7 @@ async def update_template(
             raise HTTPException(status_code=403, detail="Only the creator can edit a draft")
     else:  # PUBLISHED
         if not await _can_manage(current_user, db):
-            raise HTTPException(status_code=403, detail="Insufficient permissions")
+            raise permission_denied(Permission.MANAGE_FINDING_TEMPLATES, "edit a published finding template")
 
     for field, value in template_data.model_dump(exclude_unset=True).items():
         setattr(template, field, value)
@@ -222,7 +225,7 @@ async def delete_template(
         raise HTTPException(
             status_code=403,
             detail="Only the creator can delete a draft" if template.status == TemplateStatus.DRAFT
-            else "Insufficient permissions",
+            else permission_denied(Permission.MANAGE_FINDING_TEMPLATES, "delete a published finding template").detail,
         )
 
     await db.delete(template)
@@ -295,7 +298,7 @@ async def approve_template(
     Manage roles can self-publish their own drafts (skip submit) by hitting this directly.
     """
     if not await _can_manage(current_user, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
+        raise permission_denied(Permission.MANAGE_FINDING_TEMPLATES, "publish finding templates")
 
     result = await db.execute(select(FindingTemplate).where(FindingTemplate.id == template_id))
     template = result.scalar_one_or_none()
@@ -325,7 +328,7 @@ async def reject_template(
 ):
     """Reject a submission with feedback (SUBMITTED → DRAFT). Manage roles only."""
     if not await _can_manage(current_user, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
+        raise permission_denied(Permission.MANAGE_FINDING_TEMPLATES, "reject finding template submissions")
 
     result = await db.execute(select(FindingTemplate).where(FindingTemplate.id == template_id))
     template = result.scalar_one_or_none()
@@ -352,7 +355,7 @@ async def unpublish_template(
 ):
     """Unpublish (PUBLISHED → DRAFT for the creator, else → SUBMITTED). Manage roles only."""
     if not await _can_manage(current_user, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
+        raise permission_denied(Permission.MANAGE_FINDING_TEMPLATES, "unpublish finding templates")
 
     result = await db.execute(select(FindingTemplate).where(FindingTemplate.id == template_id))
     template = result.scalar_one_or_none()

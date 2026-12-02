@@ -13,6 +13,7 @@ in dashboard_widgets.py is reused wholesale (see get_widget_data's
 import logging
 
 from fastapi import status, APIRouter, Depends, HTTPException
+from auth.rbac import permission_denied
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -57,17 +58,14 @@ def _page_to_dict(p: StatsPage) -> dict:
 
 async def _require_manage(current_user: User, db: AsyncSession) -> None:
     if not await has_global_permission(current_user, Permission.MANAGE_STATS_PAGES, db):
-        raise HTTPException(
-            status_code=403,
-            detail="Insufficient permissions. Required: manage_stats_pages",
-        )
+        raise permission_denied(Permission.MANAGE_STATS_PAGES, "manage stats pages")
 
 
 async def _get_page_or_404(page_id: str, db: AsyncSession) -> StatsPage:
     result = await db.execute(select(StatsPage).where(StatsPage.id == page_id))
     page = result.scalar_one_or_none()
     if not page:
-        raise HTTPException(404, "Stats page not found")
+        raise HTTPException(status_code=404, detail="Stats page not found")
     return page
 
 
@@ -218,7 +216,7 @@ async def delete_stats_page(
     await _require_manage(current_user, db)
     page = await _get_page_or_404(page_id, db)
     if page.is_system:
-        raise HTTPException(403, "Cannot delete system stats pages")
+        raise HTTPException(status_code=403, detail="Cannot delete system stats pages")
 
     name = page.name
     await db.delete(page)

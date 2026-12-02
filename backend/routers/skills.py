@@ -31,6 +31,7 @@ async def list_categories(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Skill categories with their skills, in display order."""
     await require_global_permission(Permission.SKILL_VIEW, current_user, db)
     result = await db.execute(
         select(SkillCategory)
@@ -46,6 +47,7 @@ async def create_category(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Create a skill category."""
     await require_global_permission(Permission.SKILL_MANAGE_CATEGORIES, current_user, db)
     cat = SkillCategory(name=data.name, color=data.color, sort_order=data.sort_order or 0)
     db.add(cat)
@@ -61,6 +63,7 @@ async def update_category(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Edit a skill category (sent fields only)."""
     await require_global_permission(Permission.SKILL_MANAGE_CATEGORIES, current_user, db)
     result = await db.execute(
         select(SkillCategory).options(selectinload(SkillCategory.skills)).where(SkillCategory.id == category_id)
@@ -87,6 +90,7 @@ async def delete_category(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Delete a skill category and its skills."""
     await require_global_permission(Permission.SKILL_MANAGE_CATEGORIES, current_user, db)
     result = await db.execute(select(SkillCategory).where(SkillCategory.id == category_id))
     cat = result.scalar_one_or_none()
@@ -107,6 +111,7 @@ async def create_skill(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Create a skill in an existing category."""
     await require_global_permission(Permission.SKILL_CREATE, current_user, db)
     await _require_category(db, data.category_id)
     skill = Skill(
@@ -133,6 +138,7 @@ async def update_skill(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Edit a skill (sent fields only; ``null`` clears the description)."""
     await require_global_permission(Permission.SKILL_EDIT, current_user, db)
     result = await db.execute(select(Skill).where(Skill.id == skill_id))
     skill = result.scalar_one_or_none()
@@ -157,6 +163,7 @@ async def delete_skill(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Delete a skill."""
     await require_global_permission(Permission.SKILL_DELETE, current_user, db)
     result = await db.execute(select(Skill).where(Skill.id == skill_id))
     skill = result.scalar_one_or_none()
@@ -309,6 +316,7 @@ async def get_user_skills(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """A user's skill profile. Your own always; anyone else's needs ``view_all_skill_profiles``."""
     # Self-view is always allowed. Cross-user reads expose private growth
     # targets, so they need view_all_skill_profiles, the permission that also
     # opens everyone's matches in /skills/focus-fit. The global SKILL_VIEW is
@@ -410,6 +418,7 @@ async def get_engagement_skills(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """The skills an engagement calls for, with their categories."""
     await require_global_permission(Permission.SKILL_VIEW, current_user, db)
     result = await db.execute(
         select(EngagementSkill)

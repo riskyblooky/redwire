@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from auth.rbac import permission_denied
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -25,7 +26,7 @@ async def _check_manage_permission(user: User, db: AsyncSession):
     MANAGE_REPORT_LAYOUT_TEMPLATES global permission (3-tier) rather than a
     hardcoded role. ADMIN passes automatically; READ_ONLY_ADMIN no longer writes."""
     if not await has_global_permission(user, Permission.MANAGE_REPORT_LAYOUT_TEMPLATES, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
+        raise permission_denied(Permission.MANAGE_REPORT_LAYOUT_TEMPLATES, "manage report layout templates")
 
 
 def _replace_template_sections(template: ReportLayoutTemplate, sections_data):

@@ -39,7 +39,7 @@ from models.spray import SprayCampaign, SprayResult
 from models.associations import EngagementAssignment
 from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission
-from auth.rbac import apply_stats_scope, engagements_with_permission, scope_to_assignments, sees_every_engagement
+from auth.rbac import apply_stats_scope, engagements_with_permission, scope_to_assignments, sees_every_engagement, permission_denied
 from utils.custom_fields import get_active_definitions
 
 logger = logging.getLogger(__name__)
@@ -567,9 +567,9 @@ async def _validate_widget_config(data_source: str, config: Optional[dict], db: 
     queries = cfg.get("queries")
     if queries is not None:
         if not isinstance(queries, list) or not queries:
-            raise HTTPException(422, "config.queries must be a non-empty list")
+            raise HTTPException(status_code=422, detail="config.queries must be a non-empty list")
         if len(queries) > 6:
-            raise HTTPException(422, "config.queries capped at 6 sub-queries")
+            raise HTTPException(status_code=422, detail="config.queries capped at 6 sub-queries")
         raw = queries
     elif cfg.get("query"):
         raw = [cfg["query"]]
@@ -578,14 +578,14 @@ async def _validate_widget_config(data_source: str, config: Optional[dict], db: 
     for n, q in enumerate(raw, 1):
         where = f"query {n}" if len(raw) > 1 else "query"
         if not isinstance(q, dict):
-            raise HTTPException(422, f"config {where} must be an object")
+            raise HTTPException(status_code=422, detail=f"config {where} must be an object")
         try:
             req = QueryPreviewRequest(**q)
             _build_query(req, await _cf_map_for_table(req.table, db))
         except ValidationError as e:
-            raise HTTPException(422, f"config {where}: {e.errors()[0].get('msg', 'invalid')}")
+            raise HTTPException(status_code=422, detail=f"config {where}: {e.errors()[0].get('msg', 'invalid')}")
         except HTTPException as e:
-            raise HTTPException(422, f"config {where}: {e.detail}")
+            raise HTTPException(status_code=422, detail=f"config {where}: {e.detail}")
 
 
 @router.post("/widgets", status_code=201, response_model=dash.Widget)
@@ -596,7 +596,7 @@ async def create_widget(
 ):
     """Create a custom widget definition (admin only)."""
     if not await has_global_permission(current_user, Permission.MANAGE_DASHBOARD_WIDGETS, db):
-        raise HTTPException(status_code=403, detail="Permission denied")
+        raise permission_denied(Permission.MANAGE_DASHBOARD_WIDGETS, "create dashboard widgets")
     await _validate_widget_config(data.data_source, data.config, db)
     widget = DashboardWidget(
         name=data.name,
@@ -625,7 +625,7 @@ async def update_widget(
 ):
     """Update a widget definition (admin only)."""
     if not await has_global_permission(current_user, Permission.MANAGE_DASHBOARD_WIDGETS, db):
-        raise HTTPException(status_code=403, detail="Permission denied")
+        raise permission_denied(Permission.MANAGE_DASHBOARD_WIDGETS, "edit dashboard widgets")
     result = await db.execute(select(DashboardWidget).where(DashboardWidget.id == widget_id))
     widget = result.scalar_one_or_none()
     if not widget:
@@ -651,7 +651,7 @@ async def delete_widget(
 ):
     """Delete a non-system widget (admin only)."""
     if not await has_global_permission(current_user, Permission.MANAGE_DASHBOARD_WIDGETS, db):
-        raise HTTPException(status_code=403, detail="Permission denied")
+        raise permission_denied(Permission.MANAGE_DASHBOARD_WIDGETS, "delete dashboard widgets")
     result = await db.execute(select(DashboardWidget).where(DashboardWidget.id == widget_id))
     widget = result.scalar_one_or_none()
     if not widget:
@@ -724,7 +724,7 @@ def _resolve_date_filter(req: QueryPreviewRequest, model):
         return None
     allowed = _ALLOWED_COLUMNS.get(req.table, {})
     if req.date_column not in allowed.get("date_columns", []):
-        raise HTTPException(400, f"Cannot use '{req.date_column}' as date column. Allowed: {allowed.get('date_columns', [])}")
+        raise HTTPException(status_code=400, detail=f"Cannot use '{req.date_column}' as date column. Allowed: {allowed.get('date_columns', [])}")
     date_col = getattr(model, req.date_column)
 
     if req.date_range == "custom":
@@ -747,7 +747,7 @@ def _resolve_date_filter(req: QueryPreviewRequest, model):
 
     range_fn = _DATE_RANGE_MAP.get(req.date_range)
     if not range_fn:
-        raise HTTPException(400, f"Unknown date_range '{req.date_range}'. Allowed: {', '.join(_DATE_RANGES)}")
+        raise HTTPException(status_code=400, detail=f"Unknown date_range '{req.date_range}'. Allowed: {', '.join(_DATE_RANGES)}")
     return date_col >= range_fn()
 
 
@@ -815,7 +815,7 @@ def _build_query(req: QueryPreviewRequest, cf_map: dict | None = None):
     A cf column passes the allowlist only if it's in this map."""
     cf_map = cf_map or {}
     if req.table not in _TABLE_MAP:
-        raise HTTPException(400, f"Table '{req.table}' is not allowed. Allowed: {list(_TABLE_MAP.keys())}")
+        raise HTTPException(status_code=400, detail=f"Table '{req.table}' is not allowed. Allowed: {list(_TABLE_MAP.keys())}")
     model = _TABLE_MAP[req.table]
     allowed = _ALLOWED_COLUMNS[req.table]
 
@@ -830,17 +830,17 @@ def _build_query(req: QueryPreviewRequest, cf_map: dict | None = None):
     # column must be in the table's group_by allowlist.
     group_by_cols = req.group_by if isinstance(req.group_by, list) else [req.group_by]
     if not group_by_cols:
-        raise HTTPException(400, "group_by requires at least one column")
+        raise HTTPException(status_code=400, detail="group_by requires at least one column")
     if len(group_by_cols) > 3:
-        raise HTTPException(400, "group_by supports up to 3 columns")
+        raise HTTPException(status_code=400, detail="group_by supports up to 3 columns")
     for col_name in group_by_cols:
         if not _ok(col_name, "group_by"):
-            raise HTTPException(400, f"Cannot group by '{col_name}'. Allowed: {allowed['group_by']}")
+            raise HTTPException(status_code=400, detail=f"Cannot group by '{col_name}'. Allowed: {allowed['group_by']}")
 
     if not _ok(req.value_column, "aggregate"):
-        raise HTTPException(400, f"Cannot aggregate '{req.value_column}'. Allowed: {allowed['aggregate']}")
+        raise HTTPException(status_code=400, detail=f"Cannot aggregate '{req.value_column}'. Allowed: {allowed['aggregate']}")
     if req.aggregation not in _AGG_FUNCS:
-        raise HTTPException(400, f"Unknown aggregation '{req.aggregation}'. Allowed: {list(_AGG_FUNCS.keys())}")
+        raise HTTPException(status_code=400, detail=f"Unknown aggregation '{req.aggregation}'. Allowed: {list(_AGG_FUNCS.keys())}")
 
     value_col = _col_expr(model, req.value_column, numeric=req.aggregation in _NUMERIC_AGGS)
     agg_fn = _AGG_FUNCS[req.aggregation]
@@ -848,14 +848,14 @@ def _build_query(req: QueryPreviewRequest, cf_map: dict | None = None):
     # Validate series_by
     if req.series_by:
         if not _ok(req.series_by, "series_by"):
-            raise HTTPException(400, f"Cannot split series by '{req.series_by}'. Allowed: {allowed.get('series_by', [])}")
+            raise HTTPException(status_code=400, detail=f"Cannot split series by '{req.series_by}'. Allowed: {allowed.get('series_by', [])}")
 
     # ── Time-series mode ──
     if req.time_bucket and req.date_column:
         if req.time_bucket not in ("day", "week", "month"):
-            raise HTTPException(400, "time_bucket must be 'day', 'week', or 'month'")
+            raise HTTPException(status_code=400, detail="time_bucket must be 'day', 'week', or 'month'")
         if req.date_column not in allowed.get("date_columns", []):
-            raise HTTPException(400, f"Cannot bucket by '{req.date_column}'")
+            raise HTTPException(status_code=400, detail=f"Cannot bucket by '{req.date_column}'")
 
         date_col = getattr(model, req.date_column)
         bucket = func.date_trunc(req.time_bucket, date_col).label("date")
@@ -897,11 +897,11 @@ def _build_query(req: QueryPreviewRequest, cf_map: dict | None = None):
         filter_allowed = allowed.get("filter_columns", allowed["group_by"])
         for f in req.filters:
             if not (_ok(f.column, "filter_columns") or _ok(f.column, "aggregate")):
-                raise HTTPException(400, f"Cannot filter by '{f.column}'. Allowed: {filter_allowed}")
+                raise HTTPException(status_code=400, detail=f"Cannot filter by '{f.column}'. Allowed: {filter_allowed}")
             col = _col_expr(model, f.column)
             op = _FILTER_OPS.get(f.operator)
             if not op:
-                raise HTTPException(400, f"Unknown filter operator '{f.operator}'")
+                raise HTTPException(status_code=400, detail=f"Unknown filter operator '{f.operator}'")
             conditions.append(op(col, f.value))
         query = query.where(and_(*conditions))
 
@@ -1243,7 +1243,7 @@ async def query_preview(
 ):
     """Preview results of a custom query definition. Admin only."""
     if not await has_global_permission(current_user, Permission.MANAGE_DASHBOARD_WIDGETS, db):
-        raise HTTPException(status_code=403, detail="Permission denied")
+        raise permission_denied(Permission.MANAGE_DASHBOARD_WIDGETS, "preview widget queries")
     return await _run_single_query(req, current_user, db)
 
 
@@ -1260,7 +1260,7 @@ async def query_preview_multi(
     caller-supplied order so the frontend can do the arithmetic without
     a second round trip."""
     if not await has_global_permission(current_user, Permission.MANAGE_DASHBOARD_WIDGETS, db):
-        raise HTTPException(status_code=403, detail="Permission denied")
+        raise permission_denied(Permission.MANAGE_DASHBOARD_WIDGETS, "preview widget queries")
     results = []
     for q in req.queries:
         results.append(await _run_single_query(q, current_user, db))
@@ -1297,18 +1297,18 @@ async def get_widget_data(
     result = await db.execute(select(DashboardWidget).where(DashboardWidget.id == widget_id))
     widget = result.scalar_one_or_none()
     if not widget:
-        raise HTTPException(404, "Widget not found")
+        raise HTTPException(status_code=404, detail="Widget not found")
     if widget.data_source != "custom_query":
-        raise HTTPException(400, "Widget does not use custom_query data source")
+        raise HTTPException(status_code=400, detail="Widget does not use custom_query data source")
 
     cfg = widget.config or {}
     # Composite path — carries N sub-queries.
     queries_config = cfg.get("queries")
     if queries_config:
         if not isinstance(queries_config, list) or not queries_config:
-            raise HTTPException(400, "config.queries must be a non-empty list")
+            raise HTTPException(status_code=400, detail="config.queries must be a non-empty list")
         if len(queries_config) > 6:
-            raise HTTPException(400, "config.queries capped at 6 sub-queries")
+            raise HTTPException(status_code=400, detail="config.queries capped at 6 sub-queries")
         results = []
         for q_cfg in queries_config:
             sub_req = QueryPreviewRequest(**q_cfg)

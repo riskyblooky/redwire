@@ -22,7 +22,7 @@ from models.finding import Finding
 from models.testcase import TestCase
 from models.associations import FindingAttackTechnique, TestCaseAttackTechnique
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, has_engagement_perm, writes_every_engagement
+from auth.rbac import check_engagement_permission, has_engagement_perm, writes_every_engagement, permission_denied
 from models.permission import Permission
 
 logger = logging.getLogger(__name__)
@@ -60,12 +60,12 @@ async def get_attack_coverage(
     )
     engagement = eng_result.scalar_one_or_none()
     if not engagement:
-        raise HTTPException(404, "Engagement not found")
+        raise HTTPException(status_code=404, detail="Engagement not found")
 
     # Gate the read on FINDING_VIEW (admins bypass) — this exposes finding/testcase
     # data, like suggest_techniques and attack_graph.get_attack_graph.
     if not await has_engagement_perm(current_user, engagement_id, Permission.FINDING_VIEW, db):
-        raise HTTPException(403, "Insufficient permissions for this engagement.")
+        raise permission_denied(Permission.FINDING_VIEW, "view this engagement's ATT&CK coverage")
 
     # Fetch all findings for this engagement with their techniques
     findings_result = await db.execute(
@@ -452,10 +452,7 @@ async def suggest_techniques(
         if not await check_engagement_permission(
             current_user.id, engagement_id, Permission.FINDING_VIEW.value, db
         ):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions for this engagement.",
-            )
+            raise permission_denied(Permission.FINDING_VIEW, "view this engagement's ATT&CK coverage")
 
     logger.debug(f"[ATT&CK Suggest] Called for engagement {engagement_id}, finding_ids={request.finding_ids}")
 
@@ -468,7 +465,7 @@ async def suggest_techniques(
 
     if ai_enabled.lower() != "true":
         logger.info("[ATT&CK Suggest] AI is disabled, returning 403")
-        raise HTTPException(403, "AI assistant is disabled")
+        raise HTTPException(status_code=403, detail="AI assistant is disabled")
 
     api_url = settings.get("ai_api_url", "https://api.openai.com/v1").rstrip("/")
     api_key = settings.get("ai_api_key", "")
@@ -478,7 +475,7 @@ async def suggest_techniques(
 
     if not api_key:
         logger.info("[ATT&CK Suggest] No API key, returning 400")
-        raise HTTPException(400, "AI API key not configured")
+        raise HTTPException(status_code=400, detail="AI API key not configured")
 
     # Resolve which entities to process — findings or test cases, honoring the
     # include_mapped toggle. Both are scoped to this engagement so caller-supplied
@@ -571,11 +568,11 @@ async def export_navigator_json(
     )
     engagement = eng_result.scalar_one_or_none()
     if not engagement:
-        raise HTTPException(404, "Engagement not found")
+        raise HTTPException(status_code=404, detail="Engagement not found")
 
     # Gate the read on FINDING_VIEW (admins bypass) — exports finding/technique data.
     if not await has_engagement_perm(current_user, engagement_id, Permission.FINDING_VIEW, db):
-        raise HTTPException(403, "Insufficient permissions for this engagement.")
+        raise permission_denied(Permission.FINDING_VIEW, "view this engagement's ATT&CK coverage")
 
     # Fetch coverage data
     findings_result = await db.execute(

@@ -108,7 +108,7 @@ async def get_plugin(
     """
     plugin = plugin_registry.plugins.get(plugin_id)
     if not plugin:
-        raise HTTPException(404, f"Plugin '{plugin_id}' not found")
+        raise HTTPException(status_code=404, detail=f"Plugin '{plugin_id}' not found")
     return plugin.to_dict()
 
 
@@ -139,7 +139,7 @@ async def _set_plugin_enabled(plugin_id: str, enabled: bool, current_user, db):
 
     plugin = plugin_registry.plugins.get(plugin_id)
     if not plugin:
-        raise HTTPException(404, f"Plugin '{plugin_id}' not found")
+        raise HTTPException(status_code=404, detail=f"Plugin '{plugin_id}' not found")
 
     # Persist state
     result = await db.execute(
@@ -177,7 +177,7 @@ async def get_plugin_settings(
     read them like the plugin list; saving needs manage_plugins."""
     plugin = plugin_registry.plugins.get(plugin_id)
     if not plugin:
-        raise HTTPException(404, f"Plugin '{plugin_id}' not found")
+        raise HTTPException(status_code=404, detail=f"Plugin '{plugin_id}' not found")
 
     return await _settings_view(plugin, db)
 
@@ -222,7 +222,7 @@ async def update_plugin_settings(
     """Update settings for a plugin. Requires manage_plugins."""
     plugin = plugin_registry.plugins.get(plugin_id)
     if not plugin:
-        raise HTTPException(404, f"Plugin '{plugin_id}' not found")
+        raise HTTPException(status_code=404, detail=f"Plugin '{plugin_id}' not found")
 
     await require_global_permission(Permission.MANAGE_PLUGINS, current_user, db)
 

@@ -1,5 +1,6 @@
 import logging
 from fastapi import APIRouter, Depends, HTTPException, Response, status, File, UploadFile, Query
+from auth.rbac import permission_denied
 from utils import listing
 from schemas.page import Page
 from schemas._field_limits import MAX_LIST_LIMIT
@@ -444,10 +445,7 @@ async def get_user(
     holding the assignable VIEW_ALL_USERS permission (ADMIN/READ_ONLY_ADMIN or a
     group grant)."""
     if current_user.id != user_id and not await has_global_permission(current_user, Permission.VIEW_ALL_USERS, db):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Insufficient permissions"
-        )
+        raise permission_denied(Permission.VIEW_ALL_USERS, "view other users' profiles")
     
     result = await db.execute(
         select(User)

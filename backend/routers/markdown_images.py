@@ -99,28 +99,28 @@ async def upload_markdown_image(
 ):
     """Upload an image embedded inline in a markdown editor."""
     if scope not in ("engagement", "library"):
-        raise HTTPException(400, "scope must be 'engagement' or 'library'")
+        raise HTTPException(status_code=400, detail="scope must be 'engagement' or 'library'")
     if scope == "library":
         if engagement_id:
-            raise HTTPException(400, "Library images can't belong to an engagement")
+            raise HTTPException(status_code=400, detail="Library images can't belong to an engagement")
     else:
         if not engagement_id:
-            raise HTTPException(400, "engagement_id is required for engagement images")
+            raise HTTPException(status_code=400, detail="engagement_id is required for engagement images")
         # Verify engagement exists and caller has view access
         eng_result = await db.execute(select(Engagement).where(Engagement.id == engagement_id))
         if eng_result.scalar_one_or_none() is None:
-            raise HTTPException(404, "Engagement not found")
+            raise HTTPException(status_code=404, detail="Engagement not found")
         await _check_engagement_write(current_user, engagement_id, db)
 
     content_type = (file.content_type or "").lower()
     if content_type not in _ALLOWED_TYPES:
-        raise HTTPException(400, f"Unsupported image type: {content_type or 'unknown'}")
+        raise HTTPException(status_code=400, detail=f"Unsupported image type: {content_type or 'unknown'}")
 
     # Capped read: stops at the limit instead of buffering the whole upload.
     body = await read_upload_capped(file, _MAX_SIZE_BYTES,
                                     detail=f"Image exceeds {_MAX_SIZE_BYTES // (1024 * 1024)} MB limit")
     if len(body) == 0:
-        raise HTTPException(400, "Empty file")
+        raise HTTPException(status_code=400, detail="Empty file")
 
     image_id = str(uuid.uuid4())
     ext = _EXT_FALLBACK.get(content_type, "")
@@ -162,7 +162,7 @@ async def get_markdown_image(
     result = await db.execute(select(MarkdownImage).where(MarkdownImage.id == image_id))
     row = result.scalar_one_or_none()
     if row is None:
-        raise HTTPException(404, "Image not found")
+        raise HTTPException(status_code=404, detail="Image not found")
 
     if row.scope != "library":
         await _check_engagement_view(current_user, row.engagement_id, db)

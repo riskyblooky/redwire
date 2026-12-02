@@ -31,13 +31,12 @@ from models.permission import Permission
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/custom-field-definitions", tags=["custom-fields"])
+router = APIRouter(prefix="/custom-field-definitions", tags=["custom-field-definitions"])
 
 
 def _validate_entity(entity: str) -> str:
     if entity not in ENTITY_VALUES:
-        raise HTTPException(
-            400, f"Invalid entity '{entity}'. Must be one of: {', '.join(ENTITY_VALUES)}"
+        raise HTTPException(status_code=400, detail=f"Invalid entity '{entity}'. Must be one of: {', '.join(ENTITY_VALUES)}"
         )
     return entity
 
@@ -60,7 +59,7 @@ async def _get_or_404(entity: str, field_id: str, db: AsyncSession) -> CustomFie
     )
     defn = result.scalar_one_or_none()
     if not defn:
-        raise HTTPException(404, "Custom field definition not found")
+        raise HTTPException(status_code=404, detail="Custom field definition not found")
     return defn
 
 
@@ -94,11 +93,13 @@ async def create_definition(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    """Define a custom field for an entity type (finding, asset, ...); the key is slugified from
+    ``field_key`` or the label and is unique per type."""
     _validate_entity(entity)
     if data.field_type not in FIELD_TYPE_VALUES:
-        raise HTTPException(400, f"Invalid field_type. Allowed: {', '.join(FIELD_TYPE_VALUES)}")
+        raise HTTPException(status_code=400, detail=f"Invalid field_type. Allowed: {', '.join(FIELD_TYPE_VALUES)}")
     if data.field_type in OPTION_TYPES and not (data.options or []):
-        raise HTTPException(400, f"'{data.field_type}' fields require at least one option.")
+        raise HTTPException(status_code=400, detail=f"'{data.field_type}' fields require at least one option.")
 
     field_key = _slugify_key(data.field_key or data.label)
 
@@ -110,7 +111,7 @@ async def create_definition(
         )
     )
     if existing.scalar_one_or_none():
-        raise HTTPException(409, f"A field with key '{field_key}' already exists for {entity}.")
+        raise HTTPException(status_code=409, detail=f"A field with key '{field_key}' already exists for {entity}.")
 
     position = data.position
     if position is None:
@@ -153,12 +154,14 @@ async def update_definition(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    """Edit a custom field definition (sent fields only). The key can't change: stored values
+    are keyed by it."""
     _validate_entity(entity)
     defn = await _get_or_404(entity, field_id, db)
 
     update_data = data.model_dump(exclude_unset=True)
     if "field_type" in update_data and update_data["field_type"] not in FIELD_TYPE_VALUES:
-        raise HTTPException(400, f"Invalid field_type. Allowed: {', '.join(FIELD_TYPE_VALUES)}")
+        raise HTTPException(status_code=400, detail=f"Invalid field_type. Allowed: {', '.join(FIELD_TYPE_VALUES)}")
     # The field key is immutable — stored values are keyed by it. (Not in the
     # update schema, but guard anyway.)
     update_data.pop("field_key", None)
@@ -167,7 +170,7 @@ async def update_definition(
 
     # If it's now an option type, it must have options.
     if defn.field_type in OPTION_TYPES and not (defn.options or []):
-        raise HTTPException(400, f"'{defn.field_type}' fields require at least one option.")
+        raise HTTPException(status_code=400, detail=f"'{defn.field_type}' fields require at least one option.")
 
     defn.updated_by = current_user.id
     await db.commit()
@@ -186,6 +189,7 @@ async def reorder_definitions(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    """Set the display order of an entity type's custom fields."""
     _validate_entity(entity)
     result = await db.execute(
         select(CustomFieldDefinition).where(CustomFieldDefinition.entity_type == entity)

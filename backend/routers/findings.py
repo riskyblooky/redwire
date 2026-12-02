@@ -23,7 +23,7 @@ from schemas.finding import FindingCreate, FindingUpdate, FindingResponse
 from schemas.evidence import EvidenceResponse
 from utils.link_visibility import hide_unviewable_links, linked_record_view
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, require_engagement_perm, require_owned_perm, scope_filter, sees_every_engagement, writes_every_engagement
+from auth.rbac import check_engagement_permission, require_engagement_perm, require_owned_perm, scope_filter, sees_every_engagement, writes_every_engagement, permission_denied
 from auth.permissions import has_global_permission
 from models.permission import Permission
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
@@ -1280,7 +1280,7 @@ async def _load_finding_for_review(finding_id: str, db: AsyncSession, current_us
     bypass = writes_every_engagement(current_user) if write else sees_every_engagement(current_user)
     if not bypass:
         if not await check_engagement_permission(current_user.id, finding.engagement_id, Permission.FINDING_VIEW.value, db):
-            raise HTTPException(status_code=403, detail="Insufficient permissions for this finding.")
+            raise permission_denied(Permission.FINDING_VIEW, "view this finding")
     return finding
 
 

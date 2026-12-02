@@ -484,6 +484,8 @@ from auth.rbac import _STATS_SCOPE_MODE_KEY, get_stats_scope_mode
 async def read_stats_scope_mode(
     db: AsyncSession = Depends(get_db),
 ):
+    """The site's stats scope mode: ``global`` (stats count every engagement) or ``scoped``
+    (only the caller's)."""
     return StatsScopeModeResponse(mode=await get_stats_scope_mode(db))
 
 
@@ -497,6 +499,7 @@ async def update_stats_scope_mode(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Set the stats scope mode (audit-logged)."""
     await set_auth_setting(db, _STATS_SCOPE_MODE_KEY, payload.mode, current_user.id)
     await db.commit()
 
@@ -521,6 +524,7 @@ async def update_stats_scope_mode(
     dependencies=[Depends(require_global_perm_read(Permission.MANAGE_SITE_SETTINGS))],
 )
 async def read_peer_review_config(db: AsyncSession = Depends(get_db)):
+    """Whether findings need peer review before they count as reviewed, and how many approvals."""
     from utils.peer_review import get_peer_review_config
     required, min_approvals = await get_peer_review_config(db)
     return PeerReviewConfigResponse(required=required, min_approvals=min_approvals)
@@ -536,6 +540,7 @@ async def update_peer_review_config(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Turn finding peer review on or off and set the approvals it needs."""
     from utils.peer_review import REQUIRED_KEY, MIN_APPROVALS_KEY
 
 
@@ -567,6 +572,8 @@ def _scoring_policy_response(site: dict) -> "ScoringPolicyResponse":
     dependencies=[Depends(require_global_perm_read(Permission.MANAGE_SITE_SETTINGS))],
 )
 async def read_scoring_policy(db: AsyncSession = Depends(get_db)):
+    """The site scoring policy: which scoring models engagements may use, the default, and a
+    locked model if one is forced."""
     from utils.scoring_policy import get_site_policy
     return _scoring_policy_response(await get_site_policy(db))
 
@@ -581,6 +588,7 @@ async def update_scoring_policy(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Set the site scoring policy (enabled models, default, locked model)."""
     from utils.scoring_policy import get_site_policy, set_site_policy
     await set_site_policy(
         db,

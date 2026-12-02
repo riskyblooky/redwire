@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Response
+from auth.rbac import permission_denied
 from utils import listing
 from schemas.page import Page
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -127,6 +128,8 @@ async def get_testcase_template(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """One test case template, if the caller may see it (published, or their own / reviewable
+    draft)."""
     return await _get_visible_template(template_id, db, current_user)
 
 
@@ -172,7 +175,7 @@ async def update_testcase_template(
             raise HTTPException(status_code=403, detail="Only the creator can edit a draft")
     else:  # PUBLISHED
         if not await _can_manage(current_user, db):
-            raise HTTPException(status_code=403, detail="Insufficient permissions")
+            raise permission_denied(Permission.MANAGE_TESTCASE_TEMPLATES, "edit a published test case template")
 
     for field, value in template_data.model_dump(exclude_unset=True).items():
         setattr(template, field, value)
@@ -210,7 +213,7 @@ async def delete_testcase_template(
         raise HTTPException(
             status_code=403,
             detail="Only the creator can delete a draft" if template.status == TemplateStatus.DRAFT
-            else "Insufficient permissions",
+            else permission_denied(Permission.MANAGE_TESTCASE_TEMPLATES, "delete a published test case template").detail,
         )
 
     # runbook_items.template_id cascades on delete, so deleting a template
@@ -295,7 +298,7 @@ async def approve_testcase_template(
 ):
     """Approve and publish (DRAFT or SUBMITTED → PUBLISHED). Manage roles only."""
     if not await _can_manage(current_user, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
+        raise permission_denied(Permission.MANAGE_TESTCASE_TEMPLATES, "publish test case templates")
 
     result = await db.execute(select(TestCaseTemplate).where(TestCaseTemplate.id == template_id))
     template = result.scalar_one_or_none()
@@ -325,7 +328,7 @@ async def reject_testcase_template(
 ):
     """Reject a submission with feedback (SUBMITTED → DRAFT). Manage roles only."""
     if not await _can_manage(current_user, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
+        raise permission_denied(Permission.MANAGE_TESTCASE_TEMPLATES, "reject test case template submissions")
 
     result = await db.execute(select(TestCaseTemplate).where(TestCaseTemplate.id == template_id))
     template = result.scalar_one_or_none()
@@ -352,7 +355,7 @@ async def unpublish_testcase_template(
 ):
     """Unpublish (PUBLISHED → DRAFT for the creator, else → SUBMITTED). Manage roles only."""
     if not await _can_manage(current_user, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
+        raise permission_denied(Permission.MANAGE_TESTCASE_TEMPLATES, "unpublish test case templates")
 
     result = await db.execute(select(TestCaseTemplate).where(TestCaseTemplate.id == template_id))
     template = result.scalar_one_or_none()

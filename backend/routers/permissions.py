@@ -24,7 +24,7 @@ from models.permission import (
     ENGAGEMENT_PERMISSIONS
 )
 
-router = APIRouter(prefix="/admin/permissions", tags=["admin", "permissions"])
+router = APIRouter(prefix="/admin/permissions", tags=["permissions"])
 
 
 def _assert_within_ceiling(changed: set, held: set, action: str) -> None:

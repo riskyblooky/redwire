@@ -203,6 +203,8 @@ async def events_summary(
     _: User = Depends(_viewer),
     db: AsyncSession = Depends(get_db),
 ):
+    """Sign-in activity over the last ``hours``: successes and failures by hour, and the top
+    users and IPs."""
     return await _signin_summary(db, hours)
 
 
@@ -267,6 +269,8 @@ async def traffic_summary(
     _: User = Depends(_viewer),
     db: AsyncSession = Depends(get_db),
 ):
+    """HTTP traffic over the last ``hours`` from the ingested nginx log, with the log ingest's
+    status."""
     out = await _traffic_summary(db, hours)
     out["ingest"] = await http_log_ingest.status(db)
     return out
@@ -285,6 +289,8 @@ async def traffic_requests(
     _: User = Depends(_viewer),
     db: AsyncSession = Depends(get_db),
 ):
+    """Individual logged HTTP requests, filterable by IP, path and status code (``4xx`` style
+    ranges allowed)."""
     conds = [HttpRequestLog.ts >= _since(hours)]
     if ip:
         conds.append(HttpRequestLog.ip == ip)
@@ -344,6 +350,8 @@ _PRIVILEGED = (UserRole.ADMIN, UserRole.READ_ONLY_ADMIN, UserRole.TEAM_LEAD)
 
 @router.get("/accounts", response_model=sc.Accounts)
 async def accounts(actor: User = Depends(_viewer), db: AsyncSession = Depends(get_db)):
+    """Every account with its security state: last sign-in and IP, MFA, active API tokens,
+    privileged / dormant flags, and whether the caller may manage it."""
     now = datetime.utcnow()
     users = (await db.execute(select(User).order_by(User.username))).scalars().all()
     # Most recent successful sign-in (IP) and failures in the last 24h, per user.
@@ -467,6 +475,7 @@ async def revoke_api_token(
     token_id: str, request: Request,
     current_user: User = Depends(_manager), db: AsyncSession = Depends(get_db),
 ):
+    """Revoke an API token (the same action and permission as DELETE /admin/api-tokens/{id})."""
     # Same permission as DELETE /admin/api-tokens/{id}: one action, one gate.
     await require_global_permission(Permission.API_TOKEN_MANAGE, current_user, db)
     token = await db.get(ApiToken, token_id)
@@ -726,6 +735,8 @@ async def posture(
     _: User = Depends(_viewer),
     db: AsyncSession = Depends(get_db),
 ):
+    """Configuration posture checks (pass / warn / fail); ``refresh`` re-runs the checks instead
+    of using the cache."""
     return await _posture(db, refresh=refresh)
 
 
@@ -736,6 +747,8 @@ BRUTE_FORCE_THRESHOLD = 10  # failures from one IP in 24h
 
 @router.get("/overview", response_model=sc.Overview)
 async def overview(_: User = Depends(_viewer), db: AsyncSession = Depends(get_db)):
+    """The Security Center landing summary: 24h sign-ins and traffic, and the posture checks
+    needing attention."""
     from version import VERSION
     signins = await _signin_summary(db, 24)
     traffic = await _traffic_summary(db, 24)
@@ -773,6 +786,7 @@ from schemas.security_center import (
 
 @router.get("/settings", response_model=sc.SecuritySettings)
 async def get_settings(_: User = Depends(_viewer), db: AsyncSession = Depends(get_db)):
+    """Security Center settings (log retention)."""
     return {"retention": await http_log_ingest.get_retention(db)}
 
 
@@ -781,6 +795,7 @@ async def update_settings(
     body: RetentionUpdate, request: Request,
     current_user: User = Depends(_manager), db: AsyncSession = Depends(get_db),
 ):
+    """Change Security Center settings (log retention); audit-logged as a security event."""
     from utils.partial_update import sent_fields
     values = sent_fields(body, required=tuple(type(body).model_fields))
     retention = await http_log_ingest.set_retention(db, values, current_user.id)

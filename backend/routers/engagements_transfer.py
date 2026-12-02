@@ -7,6 +7,7 @@ POST /engagements/import       →  ZIP upload → new engagement
 import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Header, Request, UploadFile, File, Form, status
+from auth.rbac import permission_denied
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
@@ -28,7 +29,6 @@ import io
 import json
 import logging
 import os
-import traceback
 import uuid
 import zipfile
 from datetime import datetime
@@ -1223,7 +1223,7 @@ async def preview_import(
     # assignable CREATE_ENGAGEMENT (ADMIN bypasses; the Team Leads group grants
     # it). READ_ONLY_ADMIN never passes — it is a write path.
     if not await has_global_permission(current_user, Permission.CREATE_ENGAGEMENT, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions to import an engagement")
+        raise permission_denied(Permission.CREATE_ENGAGEMENT, "import an engagement")
 
     if not file.filename or not file.filename.endswith(".zip"):
         raise HTTPException(status_code=400, detail="File must be a .zip archive")
@@ -1368,7 +1368,7 @@ async def import_engagement(
     """Import an engagement from a ZIP archive. Accepts optional user_mapping JSON."""
     # Import creates an engagement — gate on CREATE_ENGAGEMENT (see preview_import).
     if not await has_global_permission(current_user, Permission.CREATE_ENGAGEMENT, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions to import an engagement")
+        raise permission_denied(Permission.CREATE_ENGAGEMENT, "import an engagement")
 
     if not file.filename or not file.filename.endswith(".zip"):
         raise HTTPException(status_code=400, detail="File must be a .zip archive")
@@ -2199,8 +2199,8 @@ async def import_engagement(
                 logger.warning("engagement-import: could not remove orphaned object %s", key)
         if isinstance(e, HTTPException):
             raise
-        traceback.print_exc()
+        logger.exception("engagement-import failed")
         raise HTTPException(
             status_code=500,
-            detail=f"Import failed: {str(e)}"
+            detail="Import failed; the server log has the details.",
         )

@@ -17,7 +17,7 @@ from schemas.engagement import (
     EngagementPhaseResponse, EngagementPhaseUpdate,
 )
 from auth.dependencies import get_current_user
-from auth.rbac import has_engagement_perm, require_engagement_perm, sees_every_engagement, viewable_types, writes_every_engagement
+from auth.rbac import has_engagement_perm, require_engagement_perm, sees_every_engagement, viewable_types, writes_every_engagement, permission_denied
 
 from sqlalchemy.orm import selectinload
 from models.associations import EngagementAssignment
@@ -240,10 +240,7 @@ async def get_engagements(
     # Proposed-engagement visibility gates on the assignable VIEW_ALL_ENGAGEMENTS
     # (ADMIN/READ_ONLY_ADMIN bypass as a read; otherwise a group grant).
     if include_proposed and not await has_global_permission(current_user, Permission.VIEW_ALL_ENGAGEMENTS, db):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Insufficient permissions to include proposed engagements",
-        )
+        raise permission_denied(Permission.VIEW_ALL_ENGAGEMENTS, "include proposed engagements")
 
     if sort_by not in _SORTABLE:
         raise HTTPException(
@@ -386,10 +383,7 @@ async def get_proposed_engagements(
     """Get only PROPOSED engagements. Used by the Planning page."""
     # Gates on the assignable VIEW_ALL_ENGAGEMENTS (same as ?include_proposed above).
     if not await has_global_permission(current_user, Permission.VIEW_ALL_ENGAGEMENTS, db):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Insufficient permissions to view proposed engagements"
-        )
+        raise permission_denied(Permission.VIEW_ALL_ENGAGEMENTS, "view proposed engagements")
 
     query = (
         select(Engagement)
@@ -659,10 +653,7 @@ async def create_engagement(
     # role gate that made the group-grantable permission dead here.
     from auth.permissions import has_global_permission
     if not await has_global_permission(current_user, Permission.CREATE_ENGAGEMENT, db):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Insufficient permissions to create engagements"
-        )
+        raise permission_denied(Permission.CREATE_ENGAGEMENT, "create engagements")
 
     data = engagement_data.model_dump()
     await assert_engagement_policy_allowed(db, data.get("allowed_score_models"), data.get("default_score_model"))
@@ -1313,7 +1304,7 @@ async def get_engagement_phases(
     # Was ungated (any authenticated user could read any engagement's phases by
     # id). Gate on ENGAGEMENT_VIEW like the other engagement reads.
     if not await has_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_VIEW, db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions for this engagement.")
+        raise permission_denied(Permission.ENGAGEMENT_VIEW, "view this engagement's phases")
     result = await db.execute(
         select(EngagementPhase)
         .where(EngagementPhase.engagement_id == engagement_id)

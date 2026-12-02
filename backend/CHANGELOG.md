@@ -7,6 +7,9 @@ section becomes one release entry.
 ## [1.9.9] — Unreleased
 
 ### Changed
+- Every "you can't do that" answer names the permission it needs (about fifty said only "Insufficient permissions", "Permission denied" or "Access denied").
+- An unexpected failure in an AI tool, engagement import, report save or scanner-file parse no longer returns the raw exception text; the response says what failed and the details go to the server log.
+- API docs (/docs): every endpoint has a description, the chain links, scoring, changelog and help sections are described, and the permissions endpoints are listed once instead of twice. The custom field section is named `custom-field-definitions` after its URL.
 - The Resolve button on a comment shows only with `discussion_edit`, and "Add Finding" on a test case only with `finding_create`, matching what the server allows.
 - The template and runbook edit pages, and the admin area, wait for your permissions to load instead of flashing "no permission" first.
 - A dashboard widget's custom date range includes its whole end day when the end is a date, accepts `Z`/offset datetimes, and answers a malformed date with a 400 instead of a server error.

@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status, Query
+from auth.rbac import permission_denied
 from utils import listing
 from schemas.page import Page
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,7 +48,7 @@ async def create_tag(
 ):
     """Create a new tag. Requires manage_tags permission."""
     if not await has_global_permission(current_user, Permission.MANAGE_TAGS, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
+        raise permission_denied(Permission.MANAGE_TAGS, "create tags")
 
     # Uniqueness is per (name, entity_type) — the same name may exist for a
     # different scope (e.g. "critical" as both a finding and engagement tag).
@@ -73,7 +74,7 @@ async def update_tag(
 ):
     """Update a tag. Requires manage_tags permission."""
     if not await has_global_permission(current_user, Permission.MANAGE_TAGS, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
+        raise permission_denied(Permission.MANAGE_TAGS, "edit tags")
 
     result = await db.execute(select(Tag).where(Tag.id == tag_id))
     tag = result.scalar_one_or_none()
@@ -106,7 +107,7 @@ async def delete_tag(
 ):
     """Delete a tag. Requires manage_tags permission. Cascades removal from findings."""
     if not await has_global_permission(current_user, Permission.MANAGE_TAGS, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
+        raise permission_denied(Permission.MANAGE_TAGS, "delete tags")
 
     result = await db.execute(select(Tag).where(Tag.id == tag_id))
     tag = result.scalar_one_or_none()

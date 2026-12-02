@@ -18,7 +18,7 @@ from schemas.chain_link import (
     ChainLinkResponse, ChainNeighbor, ChainLinksForEntity,
 )
 from auth.dependencies import get_current_user
-from auth.rbac import has_engagement_perm, viewable_types
+from auth.rbac import has_engagement_perm, viewable_types, permission_denied
 from utils.collaboration import create_activity_log, manager
 import logging
 
@@ -32,12 +32,12 @@ _TYPE_MODEL = {"testcase": TestCase, "finding": Finding, "vault_item": VaultItem
 # ── permission helpers (mirror attack_graph.py) ──
 async def _require_view(current_user: User, engagement_id: str, db: AsyncSession):
     if not await has_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_VIEW, db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+        raise permission_denied(Permission.ENGAGEMENT_VIEW, "view this engagement's attack chain")
 
 
 async def _require_edit(current_user: User, engagement_id: str, db: AsyncSession):
     if not await has_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_EDIT, db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+        raise permission_denied(Permission.ENGAGEMENT_EDIT, "change this engagement's attack chain")
 
 
 def _tc_status(is_executed, is_successful) -> str:

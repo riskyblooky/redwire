@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Response
+from auth.rbac import permission_denied
 from utils import listing
 from schemas.page import Page
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -299,7 +300,7 @@ async def update_runbook(
             raise HTTPException(status_code=403, detail="Only the creator can edit a draft")
     else:  # PUBLISHED
         if not await _can_manage(current_user, db):
-            raise HTTPException(status_code=403, detail="Insufficient permissions")
+            raise permission_denied(Permission.RUNBOOK_EDIT, "edit a published runbook")
 
     from utils.partial_update import sent_fields
     sent = sent_fields(data, required=('name', 'items'))
@@ -380,7 +381,7 @@ async def delete_runbook(
         raise HTTPException(
             status_code=403,
             detail="Only the creator can delete a draft" if runbook.status == TemplateStatus.DRAFT
-            else "Insufficient permissions",
+            else permission_denied(Permission.RUNBOOK_DELETE, "delete a published runbook").detail,
         )
 
     await db.delete(runbook)
@@ -448,7 +449,7 @@ async def approve_runbook(
 ):
     """Approve and publish (DRAFT or SUBMITTED → PUBLISHED). Manage roles only."""
     if not await _can_manage(current_user, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
+        raise permission_denied(Permission.RUNBOOK_EDIT, "publish runbooks")
 
     runbook = await _load_runbook(runbook_id, db)
     if not runbook:
@@ -480,7 +481,7 @@ async def reject_runbook(
 ):
     """Reject a submission with feedback (SUBMITTED → DRAFT). Manage roles only."""
     if not await _can_manage(current_user, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
+        raise permission_denied(Permission.RUNBOOK_EDIT, "reject runbook submissions")
 
     result = await db.execute(select(Runbook).where(Runbook.id == runbook_id))
     runbook = result.scalar_one_or_none()
@@ -506,7 +507,7 @@ async def unpublish_runbook(
 ):
     """Move a published runbook back to draft (PUBLISHED → DRAFT). Manage roles only."""
     if not await _can_manage(current_user, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
+        raise permission_denied(Permission.RUNBOOK_EDIT, "unpublish runbooks")
 
     result = await db.execute(select(Runbook).where(Runbook.id == runbook_id))
     runbook = result.scalar_one_or_none()

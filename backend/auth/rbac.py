@@ -226,7 +226,7 @@ async def apply_stats_scope(
         if not member.scalar_one_or_none():
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions for this engagement.",
+                detail="You aren't assigned to this engagement, so its stats aren't available to you.",
             )
 
     allowed_eng_subq = (
@@ -378,7 +378,9 @@ async def viewable_types(user, engagement_id: str, db: AsyncSession) -> set:
     return {t for t, p in type_view_permissions().items() if p.value in held}
 
 
-def _denied(permission, action: str) -> HTTPException:
+def permission_denied(permission, action: str = "do this") -> HTTPException:
+    """The standard 403: names the permission and what it allows, so every
+    refusal tells the user what to ask for."""
     return HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
         detail=f"Insufficient permissions. You need the '{_perm_value(permission)}' permission to {action}.",
@@ -390,7 +392,7 @@ async def require_engagement_perm(user, engagement_id: Optional[str], permission
     """403 unless has_engagement_perm. ``action`` completes the message:
     "...need the 'finding_edit' permission to <action>."."""
     if not await has_engagement_perm(user, engagement_id, permission, db):
-        raise _denied(permission, action)
+        raise permission_denied(permission, action)
 
 
 def owned_perm(user, owner_id: Optional[str], own_permission, any_permission):

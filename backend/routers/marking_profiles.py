@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from auth.rbac import permission_denied
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import List
@@ -23,7 +24,7 @@ async def _check_manage_permission(user: User, db: AsyncSession):
     global permission (3-tier) rather than a hardcoded role. ADMIN passes
     automatically; READ_ONLY_ADMIN no longer writes."""
     if not await has_global_permission(user, Permission.MANAGE_MARKING_PROFILES, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions to manage marking profiles")
+        raise permission_denied(Permission.MANAGE_MARKING_PROFILES, "manage marking profiles")
 
 
 async def _unset_defaults(db: AsyncSession, exclude_id: str = None):
@@ -43,6 +44,8 @@ async def list_marking_profiles(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Every portion-marking profile (classification levels used by reports), built-ins
+    included."""
     result = await db.execute(select(MarkingProfile).order_by(MarkingProfile.name))
     return result.scalars().all()
 
@@ -53,6 +56,7 @@ async def get_marking_profile(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """One portion-marking profile."""
     result = await db.execute(select(MarkingProfile).where(MarkingProfile.id == profile_id))
     profile = result.scalar_one_or_none()
     if not profile:
@@ -66,6 +70,8 @@ async def create_marking_profile(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Create a portion-marking profile; ``is_default`` makes it the default and clears the old
+    one."""
     await _check_manage_permission(current_user, db)
 
     if data.is_default:
@@ -94,6 +100,8 @@ async def update_marking_profile(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Edit a portion-marking profile (sent fields only). Built-in profiles are read-only:
+    duplicate one to customise."""
     await _check_manage_permission(current_user, db)
 
     result = await db.execute(select(MarkingProfile).where(MarkingProfile.id == profile_id))
@@ -123,6 +131,7 @@ async def delete_marking_profile(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Delete a portion-marking profile. Built-in profiles can't be deleted."""
     await _check_manage_permission(current_user, db)
 
     result = await db.execute(select(MarkingProfile).where(MarkingProfile.id == profile_id))
