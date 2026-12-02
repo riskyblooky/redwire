@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy import select
 
 from models.security_event import HttpLogCursor, HttpRequestLog, HttpTrafficHourly, SecurityEvent
+from tests.factories import _grant
 
 
 async def _events(db, event_type=None):
@@ -234,17 +235,6 @@ async def test_read_only_admin_cannot_act(client, make_user, authenticate_as):
     assert (await client.post(f"/admin/security/users/{target.id}/revoke-sessions")).status_code == 403
     assert (await client.post(f"/admin/security/users/{target.id}/disable")).status_code == 403
     assert (await client.put("/admin/security/settings", json={"http_days": 7})).status_code == 403
-
-
-async def _grant(db, user, *perms):
-    from models.group import Group, user_groups
-    from models.permission import GroupPermissions
-    g = Group(id=str(uuid.uuid4()), name=f"sec_{uuid.uuid4().hex[:6]}")
-    db.add(g)
-    await db.flush()
-    db.add(GroupPermissions(group_id=g.id, permissions=list(perms)))
-    await db.execute(user_groups.insert().values(user_id=user.id, group_id=g.id))
-    await db.flush()
 
 
 async def test_delegated_manager_cannot_act_on_admin(client, db_session, make_user, authenticate_as, monkeypatch):

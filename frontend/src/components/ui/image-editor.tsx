@@ -26,6 +26,7 @@ import {
     Eraser,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Spinner } from '@/components/ui/spinner';
 
 // ─── Types ───────────────────────────────────────────────────────
 type Tool = 'rect' | 'filled-rect' | 'pen' | 'text' | 'eraser';
@@ -449,10 +450,10 @@ export default function ImageEditor({ open, onClose, imageUrl, onSave, filename 
 
                         {/* Undo / Redo */}
                         <div className="flex items-center gap-1">
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-white" onClick={handleUndo} disabled={annotations.length === 0}>
+                            <Button aria-label="Undo" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-white" onClick={handleUndo} disabled={annotations.length === 0}>
                                 <Undo2 className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-white" onClick={handleRedo} disabled={redoStack.length === 0}>
+                            <Button aria-label="Redo" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-white" onClick={handleRedo} disabled={redoStack.length === 0}>
                                 <Redo2 className="h-4 w-4" />
                             </Button>
                         </div>
@@ -468,7 +469,7 @@ export default function ImageEditor({ open, onClose, imageUrl, onSave, filename 
                             onClick={handleSave}
                             disabled={isSaving || annotations.length === 0}
                         >
-                            {isSaving ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Save className="h-4 w-4 mr-1" />}
+                            {isSaving ? <Spinner className="mr-1" /> : <Save className="h-4 w-4 mr-1" />}
                             Save Changes
                         </Button>
                     </div>

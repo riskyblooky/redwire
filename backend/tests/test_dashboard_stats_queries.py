@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 import pytest
 from sqlalchemy import event
 
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role
+from tests.factories import _assign, _make_engagement, _make_engagement_role
 
 
 def _u():

@@ -5,8 +5,8 @@ TEAM_LEAD holds every engagement permission."""
 
 from __future__ import annotations
 
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role
-from tests.test_user_manager_ceiling import _group, _join
+from tests.factories import _assign, _make_engagement, _make_engagement_role
+from tests.factories import _group, _join
 
 
 async def _group_manager(db, make_user, *extra):

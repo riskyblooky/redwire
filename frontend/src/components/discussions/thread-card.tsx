@@ -150,7 +150,7 @@ export default function ThreadCard({ thread, currentUserId, users, targetComment
                                     <Trash2 className="h-4 w-4" />
                                 </Button>
                             )}
-                            <Button
+                            <Button aria-label="Collapse"
                                 variant="ghost"
                                 size="icon"
                                 className="h-6 w-6 text-slate-400"

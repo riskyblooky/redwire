@@ -8,7 +8,7 @@ import uuid
 
 from sqlalchemy import select
 
-from tests.test_authz_boundaries import _make_engagement, _make_finding
+from tests.factories import _make_engagement, _make_finding
 
 
 async def _actions(db, resource_id):

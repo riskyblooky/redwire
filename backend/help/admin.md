@@ -311,7 +311,10 @@ The script:
 - Rebuilds the images.
 - Runs `python migrate.py upgrade heads` (all Alembic branches — core +
   every plugin).
-- Restarts the stack.
+- Restarts the stack and waits until the backend, frontend and MCP
+  server report healthy (`docker compose up -d --wait`); nginx is
+  recreated so changes to its config apply. If a service doesn't come
+  up, the script prints its state and logs and stops.
 
 Downtime during a normal upgrade is ~30–60 seconds while the containers
 restart. Postgres data + MinIO buckets are volume-mounted so they
@@ -535,6 +538,44 @@ Admin → Auth Settings → SMTP:
 
 ---
 
+## External MCP clients
+
+The MCP server (`mcp-server`, port 3001 inside the Docker network) is what
+the in-app AI chat uses. **Production doesn't expose it**: it has no
+published port and nginx has no route to it, so an external client such
+as Claude Desktop can't reach it on a default install. Development doesn't
+publish it either: a direct port would skip the authentication nginx does.
+
+To allow external clients, add these to the HTTPS `server` block of
+`nginx/conf.d/default.conf.template` and restart nginx. The SSE stream
+tells the client to POST back to `/messages/`, so both paths are needed:
+
+```nginx
+location = /mcp/sse {
+    set $mcp_url http://mcp-server:3001;
+    rewrite ^/mcp/sse$ /sse break;
+    proxy_pass $mcp_url;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header Authorization $http_authorization;
+    proxy_buffering off;            # SSE
+    proxy_read_timeout 1h;
+}
+location ^~ /messages/ {
+    set $mcp_url http://mcp-server:3001;
+    proxy_pass $mcp_url;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+}
+```
+
+Clients connect to `https://<your-domain>/mcp/sse` with
+`Authorization: Bearer <token>` (a RedWire API token is best); the session
+has exactly that token's permissions. Routing it publicly adds an
+internet-facing endpoint, so only do this if you need it.
+
+---
+
 ## Security Center
 
 **Admin → Security** is the one place to watch the instance itself:
@@ -594,16 +635,25 @@ For the full plugin author reference, see
   restart needed.
 - **Configure plugin settings:** Admin → Plugins → click the plugin.
 - **Install a new plugin:** drop the plugin dir into `backend/plugins/<slug>/`,
-  restart the backend (`docker compose restart backend`). If the plugin
-  ships frontend pages, rebuild the frontend image too:
+  then rebuild. The production images bake the code in (nothing is
+  bind-mounted), so a restart alone doesn't see the new directory:
   ```
-  docker compose build frontend
-  docker compose up -d frontend
+  docker compose build backend frontend
+  docker compose up -d backend frontend
   ```
-- **Uninstall:** `rm -rf backend/plugins/<slug>/` + restart. Any data the
-  plugin persisted stays until you drop its tables (they're on their
-  own Alembic branch — see `backend/migrate.py` for the multi-head
-  handling).
+  (The frontend rebuild is what picks up a plugin's React pages; skip it
+  if the plugin has none.) In development (`docker-compose.dev.yml`) the
+  backend is bind-mounted, so `docker compose -f docker-compose.dev.yml
+  restart backend` is enough there.
+
+  `scripts/deploy_server.sh` replaces everything in `backend/` (except
+  `uploads/`, `evidence/` and `.env*`) with the deploy package, so a
+  plugin added on the server by hand is removed by the next deploy. Put
+  it in the package (`backend/plugins/` of the release you deploy).
+- **Uninstall:** remove `backend/plugins/<slug>/` (and from the deploy
+  package), then rebuild as above. Any data the plugin persisted stays
+  until you drop its tables (they're on their own Alembic branch — see
+  `backend/migrate.py` for the multi-head handling).
 
 ---
 

@@ -37,6 +37,7 @@ import { useCustomWidgetData } from '@/lib/hooks/use-dashboard-widgets';
 import { severityHex } from '@/lib/severity';
 import { ACCENT_COLORS, TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
 import { ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_HEX } from '@/lib/engagement-status';
+import { CLEANUP_STATUS_HEX } from '@/lib/cleanup-status';
 
 // Selects the backend scoping model for custom_query widget data. The
 // dashboard leaves the default ('dashboard' → assignment-scoped); a shared
@@ -62,9 +63,6 @@ const ICON_MAP: Record<string, any> = {
 // The card doesn't clip its content, so clamping doesn't reintroduce clipping.
 
 const STATUS_COLORS = FINDING_STATUS_HEX;
-const CLEANUP_COLORS: Record<string, string> = {
-    PENDING: '#f97316', CLEANED: '#10b981', PARTIALLY_CLEANED: '#f59e0b', NOT_APPLICABLE: '#64748b',
-};
 
 // ── Number formatting ─────────────────────────────────────────────
 function formatValue(v: any): string {
@@ -678,7 +676,7 @@ function getColor(widget: DashboardWidgetDef, entry: any, index: number): string
         case 'severity_distribution': return severityHex(entry.severity) || ACCENT_COLORS[index % ACCENT_COLORS.length];
         case 'engagement_status': return ENGAGEMENT_STATUS_HEX[entry.status] || ACCENT_COLORS[index % ACCENT_COLORS.length];
         case 'findings_by_status': return STATUS_COLORS[entry.status] || ACCENT_COLORS[index % ACCENT_COLORS.length];
-        case 'cleanup_status': return CLEANUP_COLORS[entry.status] || ACCENT_COLORS[index % ACCENT_COLORS.length];
+        case 'cleanup_status': return CLEANUP_STATUS_HEX[entry.status] || ACCENT_COLORS[index % ACCENT_COLORS.length];
         default: return widget.config?.colors?.[entry[getDataKey(widget)]] || ACCENT_COLORS[index % ACCENT_COLORS.length];
     }
 }

@@ -20,7 +20,7 @@ import { ResultCount } from '@/components/ui/result-count';
 import { Badge } from '@/components/ui/badge';
 import { cn, parseUTCDate } from '@/lib/utils';
 import {
-    Plus, Trash2, FileText, Loader2, Search,
+    Plus, Trash2, FileText, Search,
     Clock, User as UserIcon, StickyNote, PenLine, ChevronLeft,
     Link as LinkIcon, X, Bug, Target, Server, Key, Trash, ExternalLink, Radar,
     ChevronRight, ChevronDown, Filter, CalendarDays, CornerDownRight,
@@ -41,6 +41,7 @@ import { useIntelByEntity, useUnlinkIntel } from '@/lib/hooks/use-intel';
 import { useInfraByEntity, useUnlinkInfra } from '@/lib/hooks/use-infra';
 import { IntelDetailDialog } from '@/components/intel/intel-detail-dialog';
 import { userRefName } from '@/lib/user-ref';
+import { Spinner } from '@/components/ui/spinner';
 
 interface NotesTabProps {
     engagementId: string;
@@ -408,7 +409,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
     if (isLoading) {
         return (
             <div className="flex items-center justify-center py-20">
-                <Loader2 className="h-8 w-8 animate-spin text-teal-500" />
+                <Spinner size="xl" className="text-teal-500" />
             </div>
         );
     }
@@ -589,7 +590,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                                     onClick={handleCreate}
                                     disabled={createNote.isPending}
                                 >
-                                    {createNote.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
+                                    {createNote.isPending ? <Spinner size="xs" /> : <Plus className="h-3 w-3" />}
                                 </Button>
                             </div>
                         </div>
@@ -673,7 +674,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
 
                                 {isTitleSaving && (
                                     <span className="flex items-center gap-1 text-xs text-slate-500">
-                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                        <Spinner size="xs" />
                                         Saving title...
                                     </span>
                                 )}

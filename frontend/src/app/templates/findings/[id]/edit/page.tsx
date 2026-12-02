@@ -39,7 +39,6 @@ import { toast } from 'sonner';
 import {
     ArrowLeft,
     Save,
-    Loader2,
     FileText,
 } from 'lucide-react';
 import { TechniquePicker } from '@/components/ui/technique-picker';
@@ -47,6 +46,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
+import { Spinner } from '@/components/ui/spinner';
 
 const FINDING_CATEGORIES = [
     { value: 'Web Application', label: 'Web Application' },
@@ -184,7 +184,7 @@ export default function FindingTemplateEditPage() {
         return (
             <DashboardLayout>
                 <div className="flex items-center justify-center min-h-[400px]">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <Spinner size="xl" className="text-primary" />
                 </div>
             </DashboardLayout>
         );
@@ -198,7 +198,7 @@ export default function FindingTemplateEditPage() {
                 {/* Header */}
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                        <Button
+                        <Button aria-label="Back"
                             variant="ghost"
                             size="icon"
                             onClick={() => navigateWithGuard(backPath)}
@@ -340,7 +340,7 @@ export default function FindingTemplateEditPage() {
                             Discard
                         </Button>
                         <Button onClick={handleSave} disabled={isPending} size="sm" className="gap-2 bg-blue-600 hover:bg-blue-500 text-white">
-                            {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                            {isPending ? <Spinner /> : <Save className="h-4 w-4" />}
                             {isNew ? 'Create Template' : 'Save Changes'}
                         </Button>
                     </div>

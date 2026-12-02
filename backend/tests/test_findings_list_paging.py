@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from models.finding import FindingStatus, Severity
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role, _make_finding
+from tests.factories import _assign, _make_engagement, _make_engagement_role, _make_finding
 
 
 def _titles(r):

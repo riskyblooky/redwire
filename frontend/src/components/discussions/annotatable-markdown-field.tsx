@@ -4,7 +4,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { Button } from '@/components/ui/button';
-import { Loader2, Pencil, MessageSquare } from 'lucide-react';
+import { Pencil, MessageSquare } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { EditorFieldContext } from '@/lib/types';
@@ -12,6 +12,7 @@ import { useThreads, type ResourceType } from '@/lib/hooks/use-discussions';
 import { useAnchoredComments } from './anchored-comments-context';
 import { AnnotationSurface, type AnnotationSurfaceHandle } from './annotation-surface';
 import type { EditorChangeMeta } from '@/components/ui/tiptap-editor';
+import { Spinner } from '@/components/ui/spinner';
 
 export interface AnnotatableMarkdownFieldProps {
     value: string;
@@ -194,7 +195,7 @@ export function AnnotatableMarkdownField({
                         select text to comment
                     </span>
                     <Button size="sm" className="h-7 bg-primary hover:bg-primary/90 text-white" onClick={done} disabled={saving}>
-                        {saving ? <><Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> Saving</> : liveCanEdit ? 'Done' : 'Close'}
+                        {saving ? <><Spinner size="sm" className="mr-1" /> Saving</> : liveCanEdit ? 'Done' : 'Close'}
                     </Button>
                 </div>
             ) : (
@@ -209,7 +210,7 @@ export function AnnotatableMarkdownField({
                         </Button>
                         {canEdit && (
                             <Button size="sm" className="h-7 bg-primary hover:bg-primary/90 text-white" onClick={save} disabled={saving}>
-                                {saving ? <><Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> Saving</> : 'Save'}
+                                {saving ? <><Spinner size="sm" className="mr-1" /> Saving</> : 'Save'}
                             </Button>
                         )}
                     </div>

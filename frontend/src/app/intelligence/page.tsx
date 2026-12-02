@@ -50,7 +50,6 @@ import {
     Search,
     ExternalLink,
     RefreshCw,
-    Loader2,
     Shield,
     AlertTriangle,
     Bug,
@@ -97,6 +96,7 @@ import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { timeAgo } from '@/lib/utils';
+import { Spinner } from '@/components/ui/spinner';
 
 // ── Constants ───────────────────────────────────────────────────
 
@@ -246,7 +246,7 @@ function Intelligence() {
                             className="border-slate-700 text-slate-300 hover:bg-slate-800 gap-1.5"
                         >
                             {refreshFeeds.isPending ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
+                                <Spinner />
                             ) : (
                                 <RefreshCw className="h-4 w-4" />
                             )}
@@ -331,7 +331,7 @@ function Intelligence() {
                         {/* Items Grid */}
                         {itemsLoading ? (
                             <div className="flex items-center justify-center py-20">
-                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                <Spinner size="xl" className="text-primary" />
                             </div>
                         ) : items.length === 0 ? (
                             <Card className="border-slate-800 bg-slate-900/30">
@@ -357,7 +357,7 @@ function Intelligence() {
                                             });
                                             if (!ok) return;
                                             await deleteItem.mutateAsync(item.id);
-                                            toast.success('Deleted');
+                                            toast.success('Intel item deleted');
                                         }}
                                         canDelete={canDelete}
                                     />
@@ -385,7 +385,7 @@ function Intelligence() {
 
                         {feedsLoading ? (
                             <div className="flex items-center justify-center py-20">
-                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                <Spinner size="xl" className="text-primary" />
                             </div>
                         ) : (
                             <div className="grid gap-3">
@@ -420,7 +420,7 @@ function Intelligence() {
                                                     </Badge>
                                                 )}
                                                 {canManageFeeds && (
-                                                <Button
+                                                <Button aria-label={feed.verify_tls ? 'TLS verification on — click to disable (insecure)' : 'TLS verification off — click to re-enable'}
                                                     variant="ghost"
                                                     size="icon"
                                                     className={`h-8 w-8 hover:bg-slate-800 ${feed.verify_tls ? 'text-slate-500 hover:text-amber-400' : 'text-amber-400 hover:text-emerald-400'}`}
@@ -441,7 +441,7 @@ function Intelligence() {
                                                 </Button>
                                                 )}
                                                 {canManageFeeds && (
-                                                <Button
+                                                <Button aria-label="Delete"
                                                     variant="ghost"
                                                     size="icon"
                                                     className="h-8 w-8 text-slate-500 hover:text-red-400 hover:bg-red-500/10"
@@ -576,7 +576,7 @@ function Intelligence() {
                         <div className="flex justify-end gap-2 pt-2">
                             <Button type="button" variant="outline" onClick={() => setCreateDialogOpen(false)} className="border-slate-700 text-slate-300 hover:bg-slate-800">Cancel</Button>
                             <Button type="submit" disabled={createItem.isPending} className="bg-primary hover:bg-primary/90 text-white">
-                                {createItem.isPending ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Creating...</> : 'Create'}
+                                {createItem.isPending ? <><Spinner className="mr-2" /> Creating...</> : 'Create'}
                             </Button>
                         </div>
                     </form>
@@ -640,7 +640,7 @@ function Intelligence() {
                         <div className="flex justify-end gap-2 pt-2">
                             <Button type="button" variant="outline" onClick={() => setAddFeedOpen(false)} className="border-slate-700 text-slate-300 hover:bg-slate-800">Cancel</Button>
                             <Button type="submit" disabled={createFeed.isPending} className="bg-primary hover:bg-primary/90 text-white">
-                                {createFeed.isPending ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Adding...</> : 'Add Feed'}
+                                {createFeed.isPending ? <><Spinner className="mr-2" /> Adding...</> : 'Add Feed'}
                             </Button>
                         </div>
                     </form>
@@ -714,7 +714,7 @@ function IntelCard({ item, onView, onDelete, canDelete = false }: { item: IntelI
                         {typeConf.label}
                     </Badge>
                     {item.source_url && /^https?:\/\//i.test(item.source_url) && (
-                        <Button
+                        <Button aria-label="Open in new tab"
                             variant="ghost"
                             size="icon"
                             className="h-7 w-7 text-slate-500 hover:text-cyan-400 opacity-0 group-hover:opacity-100 transition-opacity"
@@ -730,7 +730,7 @@ function IntelCard({ item, onView, onDelete, canDelete = false }: { item: IntelI
                         </Button>
                     )}
                     {canDelete && (
-                    <Button
+                    <Button aria-label="Delete"
                         variant="ghost"
                         size="icon"
                         className="h-7 w-7 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"

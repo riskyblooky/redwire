@@ -35,7 +35,6 @@ import {
     FileText,
     Bug,
     Target,
-    Loader2,
     Server,
     CheckSquare,
     Users,
@@ -78,6 +77,7 @@ import { ClientDetailModal } from '@/components/clients/client-detail-modal';
 import { useCanEdit, useCanDelete, useEngagementAccess, usePermission } from '@/lib/hooks/use-permissions';
 import { canSeeEngagementTab, resolveEngagementTab } from '@/lib/engagement-tabs';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
+import { Spinner } from '@/components/ui/spinner';
 
 
 
@@ -193,7 +193,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
         return (
             <DashboardLayout>
                 <div className="flex h-full items-center justify-center">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <Spinner size="xl" className="text-primary" />
                 </div>
             </DashboardLayout>
         );
@@ -237,7 +237,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                 {/* Header */}
                 <div className="flex items-center justify-between gap-4 flex-wrap">
                     <div className="flex items-center gap-4">
-                        <Button
+                        <Button aria-label="Back"
                             variant="ghost"
                             size="icon"
                             onClick={() => router.push('/engagements')}

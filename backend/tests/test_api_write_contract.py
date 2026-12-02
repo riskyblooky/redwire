@@ -16,7 +16,7 @@ from pathlib import Path
 
 from fastapi.routing import APIRoute
 
-from tests.test_authz_boundaries import _make_engagement, _make_finding
+from tests.factories import _make_engagement, _make_finding
 
 BACKEND = Path(__file__).resolve().parent.parent
 LINK_SEGMENTS = ("findings", "testcases", "assets", "vault-items", "cleanup-artifacts")

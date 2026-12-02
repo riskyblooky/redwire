@@ -12,7 +12,7 @@ from sqlalchemy import select
 from models.asset import Asset
 from models.associations import FindingAsset
 from models.finding import Finding, Severity
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 
 async def _link(db_session, remediated):

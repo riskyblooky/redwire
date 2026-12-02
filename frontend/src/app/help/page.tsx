@@ -8,6 +8,7 @@ import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { Card, CardContent } from '@/components/ui/card';
 import { BookOpen, Loader2, Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Spinner } from '@/components/ui/spinner';
 
 function HelpInner() {
     const searchParams = useSearchParams();
@@ -61,7 +62,7 @@ function HelpInner() {
                         <Card className="border-slate-800 bg-slate-900/50">
                             <CardContent className="p-6">
                                 {loadingDoc || !doc ? (
-                                    <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                                    <div className="flex justify-center py-16"><Spinner size="xl" className="text-primary" /></div>
                                 ) : (
                                     <MarkdownPreview value={doc.content} />
                                 )}

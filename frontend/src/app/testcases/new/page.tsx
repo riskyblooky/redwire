@@ -34,7 +34,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { TemplatePickerDialog } from '@/components/ui/template-picker-dialog';
-import { ArrowLeft, Save, Loader2, Plus, CornerDownRight, ChevronsUpDown, BookOpen, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Save, Plus, CornerDownRight, ChevronsUpDown, BookOpen, CheckCircle2 } from 'lucide-react';
 import { useCreateTestCase, useTestCases } from '@/lib/hooks/use-testcases';
 import { useEngagements } from '@/lib/hooks/use-engagements';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
@@ -49,6 +49,7 @@ import { CustomFieldsForm } from '@/components/custom-fields/custom-fields-form'
 import { apiErrorMessage } from '@/lib/api';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Spinner } from '@/components/ui/spinner';
 
 
 export default function NewTestCasePage() {
@@ -154,7 +155,7 @@ export default function NewTestCasePage() {
             <ConfirmDialog />
             <div className="p-6 space-y-6 w-full">
                 <div className="flex items-center gap-4">
-                    <Button variant="ghost" size="icon" onClick={() => {
+                    <Button aria-label="Back" variant="ghost" size="icon" onClick={() => {
                         const backPath = engagementIdParam
                             ? `/engagements/${engagementIdParam}?tab=testcases`
                             : '/testcases';
@@ -217,7 +218,7 @@ export default function NewTestCasePage() {
                                         </SelectTrigger>
                                         <SelectContent className="bg-slate-900 border-slate-800 text-white">
                                             {isLoadingEngagements ? (
-                                                <div className="p-2 flex justify-center"><Loader2 className="h-4 w-4 animate-spin" /></div>
+                                                <div className="p-2 flex justify-center"><Spinner /></div>
                                             ) : (
                                                 engagements.map((eng) => (
                                                     <SelectItem key={eng.id} value={eng.id}>{eng.name}</SelectItem>
@@ -297,7 +298,7 @@ export default function NewTestCasePage() {
                                         <span className="text-xs text-muted-foreground">You need testcase_create on this engagement.</span>
                                     )}
                                     <Button type="submit" disabled={cannotCreateHere || createTestCase.isPending} className="bg-primary hover:bg-primary/90 text-white">
-                                        {createTestCase.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                                        {createTestCase.isPending ? <Spinner className="mr-2" /> : <Save className="h-4 w-4 mr-2" />}
                                         Create Test Case
                                     </Button>
                                 </div>
@@ -323,7 +324,7 @@ export default function NewTestCasePage() {
                                 </div>
                                 <div className="grid grid-cols-1 gap-1.5 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
                                     {isLoadingTags ? (
-                                        <div className="py-4 text-center"><Loader2 className="h-4 w-4 animate-spin mx-auto text-slate-600" /></div>
+                                        <div className="py-4 text-center"><Spinner className="mx-auto text-slate-600" /></div>
                                     ) : tags.length === 0 ? (
                                         <p className="text-xs text-slate-500 text-center py-4">No tags created yet.</p>
                                     ) : (

@@ -24,7 +24,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import {
     ArrowDownRight, ArrowUpRight, Bug, Target, Key, Plus, X, Pencil,
-    Search, Loader2, Link2, CornerDownRight,
+    Search, Link2, CornerDownRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
@@ -36,6 +36,7 @@ import {
     useChainLinksFor, useCreateChainLink, useUpdateChainLinkNote, useDeleteChainLink,
     type ChainNodeType, type ChainNeighbor,
 } from '@/lib/hooks/use-chain-links';
+import { Spinner } from '@/components/ui/spinner';
 
 const NODE_META: Record<ChainNodeType, { icon: React.ElementType; color: string; label: string }> = {
     testcase:   { icon: Target, color: 'text-primary',     label: 'Test Case' },
@@ -164,7 +165,7 @@ export function ChainLinksSection({
 
             {isLoading ? (
                 <div className="flex items-center gap-2 text-xs text-slate-500 px-1">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading chain…
+                    <Spinner size="sm" /> Loading chain…
                 </div>
             ) : (
                 <div className="space-y-3">
@@ -224,7 +225,7 @@ export function ChainLinksSection({
                                                 </Badge>
                                             )}
                                             {busy ? (
-                                                <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-500 shrink-0" />
+                                                <Spinner size="sm" className="text-slate-500 shrink-0" />
                                             ) : (
                                                 <div className="flex items-center gap-1 shrink-0">
                                                     <button onClick={() => handlePromote(c, 'cause')}
@@ -426,7 +427,7 @@ function ChainPickerDialog({
                 <DialogFooter className="px-4 py-2 border-t border-slate-800/60">
                     <Button variant="outline" className="border-slate-700 text-slate-400 hover:text-white" onClick={() => onOpenChange(false)}>Cancel</Button>
                     <Button className="bg-primary hover:bg-primary/90 text-white" onClick={handleSubmit} disabled={saving || !selected}>
-                        {saving ? <><Loader2 className="h-4 w-4 animate-spin mr-1" /> Adding…</> : 'Add to chain'}
+                        {saving ? <><Spinner className="mr-1" /> Adding…</> : 'Add to chain'}
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -472,7 +473,7 @@ function ChainNoteDialog({ open, onOpenChange, engagementId, neighbor }: {
                 <DialogFooter>
                     <Button variant="outline" className="border-slate-700 text-slate-400 hover:text-white" onClick={() => onOpenChange(false)}>Cancel</Button>
                     <Button className="bg-primary hover:bg-primary/90 text-white" onClick={handleSave} disabled={saving}>
-                        {saving ? <><Loader2 className="h-4 w-4 animate-spin mr-1" /> Saving…</> : 'Save note'}
+                        {saving ? <><Spinner className="mr-1" /> Saving…</> : 'Save note'}
                     </Button>
                 </DialogFooter>
             </DialogContent>

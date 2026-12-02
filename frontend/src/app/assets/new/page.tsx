@@ -26,7 +26,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { ArrowLeft, Save, Loader2 } from 'lucide-react';
+import { ArrowLeft, Save } from 'lucide-react';
 import { useCreateAsset } from '@/lib/hooks/use-assets';
 import { useEngagements } from '@/lib/hooks/use-engagements';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
@@ -34,6 +34,7 @@ import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Spinner } from '@/components/ui/spinner';
 
 
 export default function NewAssetPage() {
@@ -94,7 +95,7 @@ export default function NewAssetPage() {
             <div className="p-6 space-y-6 w-full">
                 {/* Page Header */}
                 <div className="flex items-center gap-4">
-                    <Button
+                    <Button aria-label="Back"
                         variant="ghost"
                         size="icon"
                         onClick={() => {
@@ -137,7 +138,7 @@ export default function NewAssetPage() {
                                     <SelectContent className="bg-slate-900 border-slate-800 text-white">
                                         {isLoadingEngagements ? (
                                             <div className="p-2 flex justify-center">
-                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                                <Spinner />
                                             </div>
                                         ) : engagements.length === 0 ? (
                                             <div className="p-2 text-sm text-slate-400">No engagements found</div>
@@ -274,7 +275,7 @@ export default function NewAssetPage() {
                                 >
                                     {createAsset.isPending ? (
                                         <>
-                                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                            <Spinner className="mr-2" />
                                             Creating...
                                         </>
                                     ) : (

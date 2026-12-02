@@ -42,7 +42,6 @@ import { apiErrorMessage } from '@/lib/api';
 import {
     ArrowLeft,
     Save,
-    Loader2,
     GitBranch,
     Plus,
     Trash2,
@@ -57,6 +56,7 @@ import {
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useSnapshotDirty } from '@/lib/hooks/use-snapshot-dirty';
+import { Spinner } from '@/components/ui/spinner';
 
 // ─── Types ────────────────────────────────────────────────────────
 interface TreeNode {
@@ -479,7 +479,7 @@ export default function RunbookEditorPage() {
         return (
             <DashboardLayout>
                 <div className="flex items-center justify-center min-h-[400px]">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <Spinner size="xl" className="text-primary" />
                 </div>
             </DashboardLayout>
         );
@@ -504,7 +504,7 @@ export default function RunbookEditorPage() {
                 {/* Header */}
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                        <Button variant="ghost" size="icon" onClick={() => navigateWithGuard('/templates?tab=runbooks')} className="text-slate-400 hover:text-white">
+                        <Button aria-label="Back" variant="ghost" size="icon" onClick={() => navigateWithGuard('/templates?tab=runbooks')} className="text-slate-400 hover:text-white">
                             <ArrowLeft className="h-5 w-5" />
                         </Button>
                         <div>
@@ -524,7 +524,7 @@ export default function RunbookEditorPage() {
                         onClick={handleSave}
                         disabled={saving}
                     >
-                        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                        {saving ? <Spinner /> : <Save className="h-4 w-4" />}
                         {isNew ? 'Create Runbook' : 'Save Changes'}
                     </Button>
                 </div>
@@ -641,7 +641,7 @@ export default function RunbookEditorPage() {
                             <CardContent className="max-h-[60vh] overflow-y-auto space-y-1">
                                 {tmplLoading ? (
                                     <div className="flex items-center justify-center py-8">
-                                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                                        <Spinner size="lg" className="text-primary" />
                                     </div>
                                 ) : filteredTemplates.length === 0 ? (
                                     <p className="text-sm text-slate-500 text-center py-4">No templates found</p>
@@ -883,16 +883,16 @@ function DraggableTreeNode({
                 {/* Action buttons */}
                 <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                     {depth > 0 && (
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-500 hover:text-white" onClick={() => onOutdent(node.temp_key)} title="Outdent">
+                        <Button aria-label="Outdent" variant="ghost" size="icon" className="h-7 w-7 text-slate-500 hover:text-white" onClick={() => onOutdent(node.temp_key)} title="Outdent">
                             <ArrowLeftIcon className="h-3.5 w-3.5" />
                         </Button>
                     )}
                     {index > 0 && (
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-500 hover:text-white" onClick={() => onIndent(node.temp_key)} title="Indent (make child of above)">
+                        <Button aria-label="Indent (make child of above)" variant="ghost" size="icon" className="h-7 w-7 text-slate-500 hover:text-white" onClick={() => onIndent(node.temp_key)} title="Indent (make child of above)">
                             <ArrowRight className="h-3.5 w-3.5" />
                         </Button>
                     )}
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-500 hover:text-red-400" onClick={() => onRemove(node.temp_key)} title="Remove">
+                    <Button aria-label="Remove" variant="ghost" size="icon" className="h-7 w-7 text-slate-500 hover:text-red-400" onClick={() => onRemove(node.temp_key)} title="Remove">
                         <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                 </div>

@@ -28,7 +28,7 @@ import uuid
 
 import pytest
 
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 # Backend root, wherever the suite runs (/app in the container, backend/ in CI).
 _BACKEND = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

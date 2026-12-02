@@ -45,10 +45,10 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import {
-    Trash2, Plus, MoreVertical, Loader2, Search,
+    Trash2, Plus, MoreVertical, Search,
     Bug, CheckSquare, Link as LinkIcon, X, Pencil, Server,
     Key, FileText, UserCog, ShieldOff, Terminal, Package, HelpCircle,
-    CheckCircle2, CheckCircle, Clock, AlertTriangle, MinusCircle, MapPin,
+    CheckCircle2, CheckCircle, Clock, AlertTriangle, MapPin,
     ArrowUpDown, ArrowUp, ArrowDown,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -70,6 +70,8 @@ import DiscussionSection from '@/components/discussions/discussion-section';
 import { useAuthStore } from '@/stores/auth-store';
 import { LinkEntityDialog, LinkedIdMap, LinkResourceType } from '@/components/ui/link-entity-dialog';
 import { EntityClassificationField } from '@/components/marking/entity-classification-field';
+import { cleanupStatusStyle } from '@/lib/cleanup-status';
+import { Spinner } from '@/components/ui/spinner';
 
 interface CleanupTabProps {
     engagementId: string;
@@ -85,12 +87,6 @@ const ARTIFACT_TYPES = [
     { value: 'OTHER', label: 'Other', icon: HelpCircle, color: 'text-slate-400', bg: 'bg-slate-500/10', border: 'border-slate-500/30' },
 ];
 
-const STATUS_CONFIG: Record<string, { label: string; icon: any; color: string; bg: string; border: string }> = {
-    PENDING: { label: 'Pending', icon: Clock, color: 'text-yellow-400', bg: 'bg-yellow-500/10', border: 'border-yellow-500/30' },
-    CLEANED: { label: 'Cleaned', icon: CheckCircle2, color: 'text-emerald-400', bg: 'bg-emerald-500/10', border: 'border-emerald-500/30' },
-    PARTIALLY_CLEANED: { label: 'Partial', icon: AlertTriangle, color: 'text-orange-400', bg: 'bg-orange-500/10', border: 'border-orange-500/30' },
-    NOT_APPLICABLE: { label: 'N/A', icon: MinusCircle, color: 'text-slate-400', bg: 'bg-slate-500/10', border: 'border-slate-500/30' },
-};
 
 function getTypeConfig(type: string) {
     return ARTIFACT_TYPES.find(t => t.value === type) || ARTIFACT_TYPES[ARTIFACT_TYPES.length - 1];
@@ -250,7 +246,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
         if (!ok) return;
         try {
             await deleteMutation.mutateAsync(id);
-            toast.success('Deleted');
+            toast.success('Cleanup artifact deleted');
             refetch();
         } catch (e: any) {
             toast.error(getErrorMessage(e, 'Failed to delete'));
@@ -394,7 +390,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
                                 <DialogFooter>
                                     <Button variant="ghost" onClick={() => setIsAddOpen(false)} disabled={isSubmitting}>Cancel</Button>
                                     <Button className="bg-primary hover:bg-primary/90" onClick={handleCreate} disabled={isSubmitting}>
-                                        {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Create'}
+                                        {isSubmitting ? <Spinner /> : 'Create'}
                                     </Button>
                                 </DialogFooter>
                             </DialogContent>
@@ -405,7 +401,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
                 {/* Table */}
                 {isLoading ? (
                     <div className="flex justify-center py-20">
-                        <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
+                        <Spinner size="xl" className="text-indigo-500" />
                     </div>
                 ) : filtered.length === 0 ? (
                     <div className="text-center py-20 bg-slate-900/20 border border-dashed border-slate-800 rounded-3xl">
@@ -526,7 +522,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
                     <DialogFooter>
                         <Button variant="ghost" onClick={() => setIsEditOpen(false)} disabled={isSubmitting}>Cancel</Button>
                         <Button className="bg-primary hover:bg-primary/90" onClick={handleUpdate} disabled={isSubmitting}>
-                            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Update'}
+                            {isSubmitting ? <Spinner /> : 'Update'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -671,7 +667,7 @@ function ArtifactRow({
     const canEditCleanup = useCanEdit(engagementId, 'cleanup', artifact.created_by);
     const canDeleteCleanup = useCanDelete(engagementId, 'cleanup', artifact.created_by);
     const typeConfig = getTypeConfig(artifact.artifact_type);
-    const statusCfg = STATUS_CONFIG[artifact.status] || STATUS_CONFIG.PENDING;
+    const statusCfg = cleanupStatusStyle(artifact.status);
     const TypeIcon = typeConfig.icon;
     const StatusIcon = statusCfg.icon;
 
@@ -709,7 +705,7 @@ function ArtifactRow({
                     )}
                 >
                     <StatusIcon className="h-3 w-3" />
-                    {statusCfg.label}
+                    {statusCfg.short}
                 </button>
             </td>
             <td className="px-4 py-3">
@@ -786,7 +782,7 @@ function ArtifactRow({
             <td className="px-4 py-3 text-right">
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:text-white" onClick={(e) => e.stopPropagation()}>
+                        <Button aria-label="More actions" variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:text-white" onClick={(e) => e.stopPropagation()}>
                             <MoreVertical className="h-4 w-4" />
                         </Button>
                     </DropdownMenuTrigger>

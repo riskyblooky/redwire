@@ -504,8 +504,15 @@ async def handle_sse(request: Request):
 
 
 async def handle_health(request: Request):
-    """Health check endpoint."""
-    return JSONResponse({"status": "healthy", "service": "redwire-mcp"})
+    """Health check endpoint. The MCP server ships with the backend it fronts,
+    so it reports that backend's version (None while it's unreachable)."""
+    version = None
+    try:
+        async with httpx.AsyncClient(base_url=REDWIRE_API_URL, timeout=2) as client:
+            version = (await client.get("/health")).json().get("version")
+    except Exception:  # noqa: BLE001 — health stays up; the version is a nicety
+        logger.debug("backend /health unreachable for the version", exc_info=True)
+    return JSONResponse({"status": "healthy", "service": "redwire-mcp", "version": version})
 
 
 app = Starlette(

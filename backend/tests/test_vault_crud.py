@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 import pytest
 
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role
+from tests.factories import _assign, _make_engagement, _make_engagement_role
 
 SECRET = "Hunter2!-not-in-any-response"
 

@@ -19,13 +19,13 @@ import {
     CheckCircle2,
     XCircle,
     AlertTriangle,
-    Loader2,
     X,
     Network,
 } from 'lucide-react';
 import { useImportAssets, ImportResult } from '@/lib/hooks/use-assets';
 import { toast } from 'sonner';
 import { API_URL, apiErrorMessage } from '@/lib/api';
+import { Spinner } from '@/components/ui/spinner';
 
 interface AssetImportDialogProps {
     open: boolean;
@@ -288,7 +288,7 @@ export function AssetImportDialog({ open, onOpenChange, engagementId }: AssetImp
                                 >
                                     {importAssets.isPending ? (
                                         <>
-                                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                            <Spinner className="mr-2" />
                                             Importing...
                                         </>
                                     ) : (

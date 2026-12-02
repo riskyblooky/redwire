@@ -12,10 +12,11 @@
  */
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Loader2, Save, X } from 'lucide-react';
+import { Save, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import TiptapEditor from '@/components/ui/tiptap-editor';
+import { Spinner } from '@/components/ui/spinner';
 
 /** Text files we hand to the markdown editor. Deliberately narrow: prose/notes,
  *  not structured formats a markdown round-trip would corrupt. */
@@ -84,7 +85,7 @@ export default function TextFileEditor({ fileUrl, mimeType, engagementId, onSave
     return (
         <div className="flex h-full w-full flex-col self-stretch">
             {loading ? (
-                <div className="flex flex-1 items-center justify-center text-slate-500"><Loader2 className="h-6 w-6 animate-spin" /></div>
+                <div className="flex flex-1 items-center justify-center text-slate-500"><Spinner size="lg" /></div>
             ) : error ? (
                 <div className="flex flex-1 items-center justify-center text-slate-400 text-sm">{error}</div>
             ) : (
@@ -108,7 +109,7 @@ export default function TextFileEditor({ fileUrl, mimeType, engagementId, onSave
                         <X className="h-4 w-4 mr-2" /> Cancel
                     </Button>
                     <Button type="button" size="sm" onClick={handleSave} disabled={saving || loading || !!error || !isDirty} className="bg-primary/90 hover:bg-primary text-white">
-                        {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+                        {saving ? <Spinner className="mr-2" /> : <Save className="h-4 w-4 mr-2" />}
                         Save Changes
                     </Button>
                 </div>

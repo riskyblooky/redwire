@@ -90,7 +90,7 @@ const FindingRow = ({ finding, router, severityColors, statusColors, getSeverity
             <CustomFieldListCells entity="finding" value={finding.custom_fields} />
             <TableCell className="text-right pr-6">
                 <div className="flex justify-end gap-1">
-                    <Button
+                    <Button aria-label="View finding"
                         variant="ghost" size="icon"
                         onClick={() => router.push(`/findings/${finding.id}`)}
                         className="text-slate-400 hover:text-white"
@@ -98,7 +98,7 @@ const FindingRow = ({ finding, router, severityColors, statusColors, getSeverity
                         <Eye className="h-4 w-4" />
                     </Button>
                     {canEdit && (
-                        <Button
+                        <Button aria-label="Edit"
                             variant="ghost" size="icon"
                             onClick={() => router.push(`/findings/${finding.id}/edit`)}
                             className="text-slate-400 hover:text-white"
@@ -107,7 +107,7 @@ const FindingRow = ({ finding, router, severityColors, statusColors, getSeverity
                         </Button>
                     )}
                     {canDelete && (
-                        <Button
+                        <Button aria-label="Delete"
                             variant="ghost" size="icon"
                             onClick={() => handleDelete(finding.id)}
                             disabled={isDeleting}

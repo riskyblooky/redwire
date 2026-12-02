@@ -12,11 +12,12 @@ import { Separator } from '@/components/ui/separator';
 import {
     Key, FileText, UserCog, ShieldOff, Terminal, Package, HelpCircle,
     CheckCircle2, Clock, AlertTriangle, MinusCircle, MapPin,
-    Bug, CheckSquare, Server, Calendar, User, Loader2,
-} from 'lucide-react';
+    Bug, CheckSquare, Server, Calendar, User, } from 'lucide-react';
 import { cn, parseUTCDate } from '@/lib/utils';
 import { UserName } from '@/components/ui/user-name';
 import { userRefName } from '@/lib/user-ref';
+import { cleanupStatusStyle } from '@/lib/cleanup-status';
+import { Spinner } from '@/components/ui/spinner';
 
 const ARTIFACT_TYPES: Record<string, { label: string; icon: any; color: string; bg: string; border: string }> = {
     SSH_KEY: { label: 'SSH Key', icon: Key, color: 'text-amber-400', bg: 'bg-amber-500/10', border: 'border-amber-500/30' },
@@ -28,12 +29,6 @@ const ARTIFACT_TYPES: Record<string, { label: string; icon: any; color: string; 
     OTHER: { label: 'Other', icon: HelpCircle, color: 'text-slate-400', bg: 'bg-slate-500/10', border: 'border-slate-500/30' },
 };
 
-const STATUS_CONFIG: Record<string, { label: string; icon: any; color: string; bg: string; border: string }> = {
-    PENDING: { label: 'Pending', icon: Clock, color: 'text-yellow-400', bg: 'bg-yellow-500/10', border: 'border-yellow-500/30' },
-    CLEANED: { label: 'Cleaned', icon: CheckCircle2, color: 'text-emerald-400', bg: 'bg-emerald-500/10', border: 'border-emerald-500/30' },
-    PARTIALLY_CLEANED: { label: 'Partially Cleaned', icon: AlertTriangle, color: 'text-orange-400', bg: 'bg-orange-500/10', border: 'border-orange-500/30' },
-    NOT_APPLICABLE: { label: 'N/A', icon: MinusCircle, color: 'text-slate-400', bg: 'bg-slate-500/10', border: 'border-slate-500/30' },
-};
 
 interface CleanupDetailModalProps {
     artifact: Partial<CleanupArtifact> | null;
@@ -54,7 +49,7 @@ export function CleanupDetailModal({ artifact: partialArtifact, open, onOpenChan
     if (!partialArtifact) return null;
 
     const typeConfig = ARTIFACT_TYPES[artifact?.artifact_type] || ARTIFACT_TYPES.OTHER;
-    const statusConfig = STATUS_CONFIG[artifact?.status] || STATUS_CONFIG.PENDING;
+    const statusConfig = cleanupStatusStyle(artifact?.status);
     const TypeIcon = typeConfig.icon;
     const StatusIcon = statusConfig.icon;
 
@@ -72,7 +67,7 @@ export function CleanupDetailModal({ artifact: partialArtifact, open, onOpenChan
 
                 {isLoading ? (
                     <div className="flex justify-center py-8">
-                        <Loader2 className="h-6 w-6 animate-spin text-lime-400" />
+                        <Spinner size="lg" className="text-lime-400" />
                     </div>
                 ) : (
                     <div className="space-y-5 pt-2">

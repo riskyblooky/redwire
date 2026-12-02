@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import delete, select
 
-from tests.test_authz_boundaries import _make_engagement, _make_finding
+from tests.factories import _make_engagement, _make_finding
 
 URL = "/admin/settings/stats-scope-mode"
 

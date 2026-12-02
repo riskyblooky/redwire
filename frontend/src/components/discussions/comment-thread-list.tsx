@@ -22,8 +22,9 @@ import { UserAvatar } from '@/components/ui/user-avatar';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import {
-    MessageSquare, Check, CheckCircle2, CornerDownRight, Loader2, ChevronRight, Quote as QuoteIcon, Trash2,
+    MessageSquare, Check, CheckCircle2, CornerDownRight, ChevronRight, Quote as QuoteIcon, Trash2,
 } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 
 /** A user avatar with the same styled hover tooltip the presence indicator uses. */
 function AvatarWithName({ userId, name, photo, className }: {
@@ -218,8 +219,8 @@ export function CommentThread({ thread, active, orphaned, showQuote = true, onAc
                             className="text-xs bg-slate-950/60 border-slate-800 resize-none min-h-0 py-1.5"
                             onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); submit(); } }}
                         />
-                        <Button size="icon" className="h-7 w-7 shrink-0 bg-primary hover:bg-primary/90" onClick={submit} disabled={createComment.isPending || !reply.trim()}>
-                            {createComment.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CornerDownRight className="h-3.5 w-3.5" />}
+                        <Button aria-label="Reply" size="icon" className="h-7 w-7 shrink-0 bg-primary hover:bg-primary/90" onClick={submit} disabled={createComment.isPending || !reply.trim()}>
+                            {createComment.isPending ? <Spinner size="sm" /> : <CornerDownRight className="h-3.5 w-3.5" />}
                         </Button>
                     </div>}
                     <div className="flex justify-end items-center gap-1">

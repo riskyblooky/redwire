@@ -9,7 +9,7 @@ import uuid
 import pytest
 
 from models.testcase import TestCase
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 
 def _titles(r):

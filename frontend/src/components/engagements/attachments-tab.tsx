@@ -27,7 +27,6 @@ import { Button } from '@/components/ui/button';
 import {
     FileIcon,
     Plus,
-    Loader2,
     Download,
     Trash2,
     MessageSquare,
@@ -78,6 +77,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Spinner } from '@/components/ui/spinner';
 
 interface AttachmentsTabProps {
     engagementId: string;
@@ -192,7 +192,7 @@ const AttachmentRow = ({ item, engagementId, router, getFileIcon, formatSize, ha
                 </TooltipProvider>
             </TableCell>}
             {col('report') && <TableCell>
-                <Button
+                <Button aria-label={item.include_in_report ? "Included in Report" : "Excluded from Report"}
                     size="icon"
                     variant="ghost"
                     onClick={(e) => {
@@ -215,7 +215,7 @@ const AttachmentRow = ({ item, engagementId, router, getFileIcon, formatSize, ha
             <TableCell className="text-right">
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:text-white" onClick={(e) => e.stopPropagation()}>
+                        <Button aria-label="More actions" variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:text-white" onClick={(e) => e.stopPropagation()}>
                             <MoreVertical className="h-4 w-4" />
                         </Button>
                     </DropdownMenuTrigger>
@@ -329,7 +329,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
                 file: uploadFile,
                 description
             });
-            toast.success('File uploaded successfully');
+            toast.success('File uploaded');
             setIsUploadDialogOpen(false);
             setUploadFile(null);
             setDescription('');
@@ -410,7 +410,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
             <CardContent>
                 {isLoading ? (
                     <div className="flex justify-center py-8">
-                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                        <Spinner size="lg" className="text-primary" />
                     </div>
                 ) : evidence.length === 0 ? (
                     <div className="text-center py-12 border border-dashed border-slate-800 rounded-xl">
@@ -526,7 +526,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
                         >
                             {uploadEvidence.isPending ? (
                                 <>
-                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                    <Spinner className="mr-2" />
                                     Uploading...
                                 </>
                             ) : (

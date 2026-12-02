@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import uuid
 
-from tests.test_security_center import _grant
+from tests.factories import _grant
 
 
 async def _draft(db, owner):

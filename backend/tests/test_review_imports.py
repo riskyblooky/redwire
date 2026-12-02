@@ -8,7 +8,7 @@ import pytest
 
 from sqlalchemy import func, select
 
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 from tests.test_parsers_httpx_nxc import NXC_LOG
 
 

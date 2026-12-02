@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests.test_authz_boundaries import _make_engagement_role
+from tests.factories import _make_engagement_role
 
 
 @pytest.fixture
@@ -123,7 +123,7 @@ async def test_status_triggers_fire_only_on_a_transition(client, db_session, mak
     """Creating a finding, or editing it without touching status, must not
     fire finding_status_changed (it did once, matching "when Verified"
     rules on brand-new findings)."""
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
 
     authenticate_as(await make_user(role="admin"))
     eng = await _make_engagement(db_session)

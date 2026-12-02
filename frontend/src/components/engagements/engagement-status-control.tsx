@@ -5,7 +5,6 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getErrorMessage } from '@/components/ui/confirm-dialog';
@@ -13,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { useUpdateEngagement, type Engagement } from '@/lib/hooks/use-engagements';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
+import { Spinner } from '@/components/ui/spinner';
 
 
 
@@ -60,7 +60,7 @@ export function EngagementStatusControl({ engagement, canEdit }: EngagementStatu
                     ENGAGEMENT_STATUS_BADGE[engagement.status] || ENGAGEMENT_STATUS_BADGE_FALLBACK
                 )}>
                     {isUpdatingStatus ? (
-                        <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                        <Spinner size="xs" className="mr-1" />
                     ) : (
                         <SelectValue />
                     )}

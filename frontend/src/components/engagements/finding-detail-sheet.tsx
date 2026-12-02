@@ -15,7 +15,7 @@ import {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog';
 import {
-    Edit, Trash2, FileText, Loader2, Server, Bug,
+    Edit, Trash2, FileText, Server, Bug,
     Sparkles, Lock, CheckSquare, User, Clock, Radar, Layers, Plus,
     ExternalLink, AlertTriangle, ShieldAlert, Link as LinkIcon,
     Circle, Eye, CheckCircle2, Wrench, Target, Copy, Check,
@@ -71,6 +71,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { SEVERITY_SOLID as severityAccent, SEVERITY_BADGE as severityBadge } from '@/lib/severity';
+import { Spinner } from '@/components/ui/spinner';
 
 // ── colour maps ──────────────────────────────────────────────────────
 
@@ -1026,7 +1027,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                             Not Now
                         </Button>
                         <Button className="bg-green-600 hover:bg-green-500 text-white" onClick={() => markRemediated.mutate()} disabled={markRemediated.isPending}>
-                            {markRemediated.isPending ? (<><Loader2 className="h-4 w-4 animate-spin mr-2" /> Updating...</>) : 'Mark as Remediated'}
+                            {markRemediated.isPending ? (<><Spinner className="mr-2" /> Updating...</>) : 'Mark as Remediated'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -1049,7 +1050,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                             Cancel
                         </Button>
                         <Button className="bg-green-600 hover:bg-green-500 text-white" onClick={() => markAllAssetsAndRemediate.mutate()} disabled={markAllAssetsAndRemediate.isPending}>
-                            {markAllAssetsAndRemediate.isPending ? (<><Loader2 className="h-4 w-4 animate-spin mr-2" /> Remediating...</>) : 'Mark All & Remediate'}
+                            {markAllAssetsAndRemediate.isPending ? (<><Spinner className="mr-2" /> Remediating...</>) : 'Mark All & Remediate'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

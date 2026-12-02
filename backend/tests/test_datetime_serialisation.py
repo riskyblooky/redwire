@@ -35,7 +35,7 @@ def test_response_datetimes_are_instant_or_wall_clock():
 
 
 async def test_instants_carry_z_and_wall_clock_doesnt(client, db_session, make_user, authenticate_as):
-    from tests.test_authz_boundaries import _make_engagement, _make_finding
+    from tests.factories import _make_engagement, _make_finding
     eng = await _make_engagement(db_session)
     f = await _make_finding(db_session, eng)
     authenticate_as(await make_user(role="admin"))

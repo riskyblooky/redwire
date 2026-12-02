@@ -51,7 +51,7 @@ export function PermissionsManagement() {
                 name: formData.get('name') as string,
                 description: formData.get('description') as string || undefined,
             });
-            toast.success('Group created successfully');
+            toast.success('Group created');
             setCreateGroupOpen(false);
             (e.target as HTMLFormElement).reset();
         } catch (error: any) {
@@ -68,7 +68,7 @@ export function PermissionsManagement() {
                 name: formData.get('name') as string,
                 description: formData.get('description') as string || undefined,
             });
-            toast.success('Role created successfully');
+            toast.success('Role created');
             setCreateRoleOpen(false);
             (e.target as HTMLFormElement).reset();
         } catch (error: any) {
@@ -79,7 +79,7 @@ export function PermissionsManagement() {
     const handleDeleteGroup = async (groupId: string) => {
         try {
             await deleteGroup.mutateAsync(groupId);
-            toast.success('Group deleted successfully');
+            toast.success('Group deleted');
         } catch (error: any) {
             toast.error(apiErrorMessage(error, 'Failed to delete group'));
         }
@@ -88,7 +88,7 @@ export function PermissionsManagement() {
     const handleDeleteRole = async (roleId: string) => {
         try {
             await deleteRole.mutateAsync(roleId);
-            toast.success('Role deleted successfully');
+            toast.success('Role deleted');
         } catch (error: any) {
             toast.error(apiErrorMessage(error, 'Failed to delete role'));
         }
@@ -204,7 +204,7 @@ export function PermissionsManagement() {
                                             </Badge>
                                         </div>
                                         <div className="flex gap-2">
-                                            <Button
+                                            <Button aria-label="Edit"
                                                 size="icon"
                                                 variant="ghost"
                                                 onClick={() => setEditingGroup(group)}
@@ -215,7 +215,7 @@ export function PermissionsManagement() {
                                             {canManageGroups && !group.is_system && !group.is_default && (
                                                 <AlertDialog>
                                                     <AlertDialogTrigger asChild>
-                                                        <Button
+                                                        <Button aria-label="Delete"
                                                             size="icon"
                                                             variant="ghost"
                                                             className="text-slate-400 hover:text-red-400"
@@ -319,7 +319,7 @@ export function PermissionsManagement() {
                                             </CardDescription>
                                         </div>
                                         <div className="flex gap-2">
-                                            <Button
+                                            <Button aria-label="Edit"
                                                 size="icon"
                                                 variant="ghost"
                                                 onClick={() => setEditingRole(role)}
@@ -330,7 +330,7 @@ export function PermissionsManagement() {
                                             {canManageRoles && (
                                             <AlertDialog>
                                                 <AlertDialogTrigger asChild>
-                                                    <Button
+                                                    <Button aria-label="Delete"
                                                         size="icon"
                                                         variant="ghost"
                                                         className="text-slate-400 hover:text-red-400"

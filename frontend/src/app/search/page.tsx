@@ -25,11 +25,12 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import {
-    Search, Loader2, Briefcase, AlertTriangle, Monitor, ClipboardCheck,
+    Search, Briefcase, AlertTriangle, Monitor, ClipboardCheck,
     Building2, Lock, ArrowRight, FileQuestion, ExternalLink, ChevronDown, StickyNote, MessageSquare,
     BookOpen, Clock, X, Zap, SortAsc, SortDesc, Sparkles, HelpCircle, ChevronRight, Tag,
 } from 'lucide-react';
 import Link from 'next/link';
+import { Spinner } from '@/components/ui/spinner';
 
 // ── category metadata ────────────────────────────────────────────────────
 
@@ -536,7 +537,7 @@ function SearchInput({ value, onChange, onSubmit, isLoading }: {
                         </button>
                     )}
                     {isLoading ? (
-                        <Loader2 className="h-4 w-4 text-primary animate-spin" />
+                        <Spinner className="text-primary" />
                     ) : (
                         <Sparkles className="h-4 w-4 text-slate-700" />
                     )}
@@ -710,7 +711,7 @@ function SearchPageContent() {
                 {/* Loading */}
                 {isLoading && urlQuery && (
                     <div className="flex justify-center py-16">
-                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                        <Spinner size="xl" className="text-primary" />
                     </div>
                 )}
 
@@ -801,7 +802,7 @@ export default function SearchPage() {
         <Suspense fallback={
             <DashboardLayout>
                 <div className="flex items-center justify-center min-h-[400px]">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <Spinner size="xl" className="text-primary" />
                 </div>
             </DashboardLayout>
         }>

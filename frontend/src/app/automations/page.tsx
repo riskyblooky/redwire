@@ -162,7 +162,7 @@ const FIELD_LABELS: Record<string, string> = {
 
 // ── empty state ──────────────────────────────────────────────────────
 
-function EmptyState({ onCreateClick }: { onCreateClick?: () => void }) {
+function NoRulesYet({ onCreateClick }: { onCreateClick?: () => void }) {
     return (
         <div className="flex flex-col items-center justify-center py-20 text-center">
             <div className="relative mb-6">
@@ -922,7 +922,7 @@ export default function AutomationsPage() {
     const handleRun = async (rule: AutomationRule) => {
         try {
             await triggerRule.mutateAsync(rule.id);
-            toast.success(`"${rule.name}" executed successfully`);
+            toast.success(`"${rule.name}" executed`);
         } catch (error: any) {
             toast.error(getErrorMessage(error, 'Failed to run rule'));
         }
@@ -1004,7 +1004,7 @@ export default function AutomationsPage() {
                 {isLoading ? (
                     <div className="text-center py-20 text-slate-500">Loading rules...</div>
                 ) : (rules || []).length === 0 ? (
-                    <EmptyState onCreateClick={canCreate ? handleCreate : undefined} />
+                    <NoRulesYet onCreateClick={canCreate ? handleCreate : undefined} />
                 ) : filteredRules.length === 0 ? (
                     <div className="text-center py-20 text-slate-500">No rules match your search</div>
                 ) : (

@@ -30,7 +30,7 @@ import { canTransition, STATUS_PHASE_INDEX, ENGAGEMENT_STATUSES } from '@/lib/en
 import { useEffectiveScoringPolicy } from '@/lib/hooks/use-scoring';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
-    ArrowLeft, Save, Loader2, Users, Shield, AlertTriangle,
+    ArrowLeft, Save, Users, Shield, AlertTriangle,
     CheckCircle2, Plus, Radar, CalendarRange, FileText, Info,
 } from 'lucide-react';
 import {
@@ -57,6 +57,7 @@ import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { apiErrorMessage } from '@/lib/api';
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
+import { Spinner } from '@/components/ui/spinner';
 
 // ── Phase colors ────────────────────────────────────────────────────
 const PHASE_COLORS: Record<string, { bg: string; text: string; label: string }> = {
@@ -249,7 +250,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
         return (
             <DashboardLayout>
                 <div className="flex items-center justify-center min-h-[400px]">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <Spinner size="xl" className="text-primary" />
                 </div>
             </DashboardLayout>
         );
@@ -370,7 +371,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
             {/* ── Sticky: page header + tab list ONLY ── */}
             <div className="sticky top-0 z-20 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/50">
                 <div className="flex items-center gap-4 px-6 pt-5 pb-3 max-w-7xl">
-                    <Button
+                    <Button aria-label="Back"
                         variant="ghost" size="icon"
                         onClick={() => navigateWithGuard(returnUrl)}
                         className="text-slate-400 hover:text-white hover:bg-slate-800 shrink-0"
@@ -764,7 +765,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                                                 className="bg-teal-600 hover:bg-teal-500 text-white gap-2 mt-1" size="sm"
                                             >
                                                 {generatePhases.isPending
-                                                    ? <><Loader2 className="h-4 w-4 animate-spin" /> Generating...</>
+                                                    ? <><Spinner /> Generating...</>
                                                     : <><Plus className="h-4 w-4" /> Generate Phases</>}
                                             </Button>
                                         </div>
@@ -861,7 +862,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                         </Button>
                         <Button size="sm" onClick={handleSaveAll} disabled={isSaving}
                             className="bg-primary hover:bg-primary/90 text-white gap-2">
-                            {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                            {isSaving ? <Spinner /> : <Save className="h-4 w-4" />}
                             Save Changes
                         </Button>
                         <Button size="sm" onClick={handleSaveAndBack} disabled={isSaving}

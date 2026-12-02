@@ -17,7 +17,7 @@ from sqlalchemy import select
 from models.discussion import ActivityLog
 from models.evidence import Evidence
 from models.finding import FindingStatus
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role, _make_finding
+from tests.factories import _assign, _make_engagement, _make_engagement_role, _make_finding
 
 
 @pytest.fixture(autouse=True)
@@ -190,7 +190,7 @@ async def test_evidence_change_details_include_link(client, db_session, make_use
 # ── 9. chain-link edits and removals are audited ─────────────────────────
 
 async def test_chain_link_update_and_delete_logged(client, db_session, make_user, authenticate_as):
-    from tests.test_router_chain_links import _make_testcase
+    from tests.factories import _make_testcase
     authenticate_as(await make_user(role="admin"))
     eng = await _make_engagement(db_session)
     f = await _make_finding(db_session, eng)

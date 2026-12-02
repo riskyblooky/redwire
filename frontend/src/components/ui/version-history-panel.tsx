@@ -9,11 +9,12 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { GitCommitHorizontal, ChevronDown, Clock, User, ArrowRight, Loader2, History, X, RotateCcw } from 'lucide-react';
+import { GitCommitHorizontal, ChevronDown, Clock, User, ArrowRight, History, X, RotateCcw } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { cn, parseUTCDate, timeAgo } from '@/lib/utils';
 import { SEVERITY_BADGE as SEVERITY_COLORS } from '@/lib/severity';
 import { computeLineDiff } from '@/lib/line-diff';
+import { Spinner } from '@/components/ui/spinner';
 
 // Human-readable field labels
 const FIELD_LABELS: Record<string, string> = {
@@ -209,7 +210,7 @@ export function VersionHistoryPanel({ entityType, entityId, currentData, liveEdi
                     >
                         <History className="h-3.5 w-3.5 text-primary" />
                         {isLoading ? (
-                            <Loader2 className="h-3 w-3 animate-spin" />
+                            <Spinner size="xs" />
                         ) : latestVersion ? (
                             <>
                                 <span className="font-bold">v{latestVersion.version}</span>
@@ -309,7 +310,7 @@ export function VersionHistoryPanel({ entityType, entityId, currentData, liveEdi
 
                     {snapshotLoading ? (
                         <div className="flex items-center justify-center py-20">
-                            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                            <Spinner size="lg" className="text-primary" />
                         </div>
                     ) : selectedVersion ? (
                         <div className="px-6 py-4 space-y-6">
@@ -341,7 +342,7 @@ export function VersionHistoryPanel({ entityType, entityId, currentData, liveEdi
                                 className="bg-amber-600 hover:bg-amber-500 text-white gap-1.5 shrink-0"
                             >
                                 {restoreVersion.isPending
-                                    ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ? <Spinner size="sm" />
                                     : <RotateCcw className="h-3.5 w-3.5" />}
                                 Restore this version
                             </Button>

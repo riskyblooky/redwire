@@ -35,7 +35,7 @@ import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
 import { Badge } from '@/components/ui/badge';
 import {
-    ArrowLeft, Save, Loader2, Palette, Image as ImageIcon, X, Upload, Eye,
+    ArrowLeft, Save, Palette, Image as ImageIcon, X, Upload, Eye,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
@@ -48,6 +48,7 @@ import {
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useSnapshotDirty } from '@/lib/hooks/use-snapshot-dirty';
+import { Spinner } from '@/components/ui/spinner';
 
 // Professional coordinated palettes for the theme editor preset dropdown.
 // Each sets: primary/accent, secondary (dark bars), heading text, body text,
@@ -314,7 +315,7 @@ export default function ReportThemeEditPage() {
         return (
             <DashboardLayout>
                 <div className="flex items-center justify-center h-80">
-                    <Loader2 className="h-8 w-8 animate-spin text-slate-500" />
+                    <Spinner size="xl" className="text-slate-500" />
                 </div>
             </DashboardLayout>
         );
@@ -327,7 +328,7 @@ export default function ReportThemeEditPage() {
                 {/* Header */}
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <Button variant="ghost" size="icon" onClick={() => navigateWithGuard('/templates?tab=report-themes')}>
+                        <Button aria-label="Back" variant="ghost" size="icon" onClick={() => navigateWithGuard('/templates?tab=report-themes')}>
                             <ArrowLeft className="h-5 w-5 text-slate-400" />
                         </Button>
                         <div className="flex items-center gap-2">
@@ -345,7 +346,7 @@ export default function ReportThemeEditPage() {
                         disabled={saving || !name.trim()}
                         className="bg-primary hover:bg-primary/90 text-white gap-2"
                     >
-                        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                        {saving ? <Spinner /> : <Save className="h-4 w-4" />}
                         {isNew ? 'Create Theme' : 'Save Changes'}
                     </Button>
                 </div>
@@ -671,7 +672,7 @@ export default function ReportThemeEditPage() {
                                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                                 <img src={logoBase64} alt="Logo preview" className="object-contain" style={{ height: `${Math.max(20, 0.7 * logoScale)}px`, maxWidth: '100%' }} />
                                             </div>
-                                            <Button
+                                            <Button aria-label="Close"
                                                 variant="ghost"
                                                 size="icon"
                                                 className="absolute top-2 right-2 h-7 w-7 bg-slate-900/80 hover:bg-red-500/20 text-slate-400 hover:text-red-400"

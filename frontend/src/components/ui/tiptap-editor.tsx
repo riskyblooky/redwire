@@ -76,6 +76,7 @@ import { cn } from '@/lib/utils';
 import { EditorFieldContext } from '@/lib/types';
 import { ChatMarkdownStyles } from './chat-markdown';
 import { AiAssistantPanel } from './ai-assistant-panel';
+import { Spinner } from '@/components/ui/spinner';
 
 // Create lowlight instance with common languages
 const lowlight = createLowlight(common);
@@ -324,7 +325,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                 {/* Primary row — common controls (always visible) */}
                 <div className="flex flex-wrap items-center gap-1 p-2">
                 {/* History */}
-                <Button
+                <Button aria-label="Undo"
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -335,7 +336,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                 >
                     <Undo className="h-4 w-4" />
                 </Button>
-                <Button
+                <Button aria-label="Redo"
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -379,7 +380,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                     </DropdownMenuContent>
                 </DropdownMenu>
 
-                <Button
+                <Button aria-label="Bold (Ctrl+B)"
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -389,7 +390,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                 >
                     <Bold className="h-4 w-4" />
                 </Button>
-                <Button
+                <Button aria-label="Italic (Ctrl+I)"
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -399,7 +400,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                 >
                     <Italic className="h-4 w-4" />
                 </Button>
-                <Button
+                <Button aria-label="Inline code"
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -412,7 +413,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
 
                 <Separator orientation="vertical" className="h-6 bg-slate-700 mx-1" />
 
-                <Button
+                <Button aria-label="Bullet list"
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -422,7 +423,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                 >
                     <ListIcon className="h-4 w-4" />
                 </Button>
-                <Button
+                <Button aria-label="Numbered list"
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -435,7 +436,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
 
                 <Separator orientation="vertical" className="h-6 bg-slate-700 mx-1" />
 
-                <Button
+                <Button aria-label="Insert / edit link"
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -448,7 +449,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
 
                 <Separator orientation="vertical" className="h-6 bg-slate-700 mx-1" />
 
-                <Button
+                <Button aria-label="Code block"
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -459,7 +460,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                     <CodeXml className="h-4 w-4" />
                 </Button>
 
-                <Button
+                <Button aria-label="Insert image"
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -473,7 +474,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                 {timestamps && (
                     <>
                         <Separator orientation="vertical" className="h-6 bg-slate-700 mx-1" />
-                        <Button
+                        <Button aria-label="Insert current timestamp"
                             type="button"
                             variant="ghost"
                             size="icon"
@@ -483,7 +484,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                         >
                             <Clock className="h-4 w-4" />
                         </Button>
-                        <Button
+                        <Button aria-label={persistTimestamp ? 'Auto-timestamp each new line: ON (click to turn off)' : 'Auto-timestamp each new line'}
                             type="button"
                             variant="ghost"
                             size="icon"
@@ -514,7 +515,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                 {onToggleLineNumbers && (
                     <>
                         <Separator orientation="vertical" className="h-6 bg-slate-700 mx-1" />
-                        <Button
+                        <Button aria-label={showLineNumbers ? 'Hide line numbers' : 'Show line numbers'}
                             type="button"
                             variant="ghost"
                             size="icon"
@@ -531,7 +532,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                 {/* Secondary row — lesser-used controls (toggle with More) */}
                 {showMore && (
                 <div className="flex flex-wrap items-center gap-1 px-2 pb-2 border-t border-slate-800/60">
-                    <Button
+                    <Button aria-label="Underline (Ctrl+U)"
                         type="button"
                         variant="ghost"
                         size="icon"
@@ -541,7 +542,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                     >
                         <UnderlineIcon className="h-4 w-4" />
                     </Button>
-                    <Button
+                    <Button aria-label="Strikethrough"
                         type="button"
                         variant="ghost"
                         size="icon"
@@ -557,7 +558,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                     {/* Highlight + colour */}
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button
+                            <Button aria-label="Highlight"
                                 type="button"
                                 variant="ghost"
                                 size="icon"
@@ -591,7 +592,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                     </DropdownMenu>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button
+                            <Button aria-label="Text colour"
                                 type="button"
                                 variant="ghost"
                                 size="icon"
@@ -625,7 +626,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                     </DropdownMenu>
 
                     {/* Subscript / superscript */}
-                    <Button
+                    <Button aria-label="Subscript"
                         type="button"
                         variant="ghost"
                         size="icon"
@@ -635,7 +636,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                     >
                         <SubIcon className="h-4 w-4" />
                     </Button>
-                    <Button
+                    <Button aria-label="Superscript"
                         type="button"
                         variant="ghost"
                         size="icon"
@@ -649,7 +650,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                     <Separator orientation="vertical" className="h-6 bg-slate-700 mx-1" />
 
                     {/* Text alignment */}
-                    <Button
+                    <Button aria-label="Align left"
                         type="button"
                         variant="ghost"
                         size="icon"
@@ -659,7 +660,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                     >
                         <AlignLeft className="h-4 w-4" />
                     </Button>
-                    <Button
+                    <Button aria-label="Align center"
                         type="button"
                         variant="ghost"
                         size="icon"
@@ -669,7 +670,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                     >
                         <AlignCenter className="h-4 w-4" />
                     </Button>
-                    <Button
+                    <Button aria-label="Align right"
                         type="button"
                         variant="ghost"
                         size="icon"
@@ -679,7 +680,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                     >
                         <AlignRight className="h-4 w-4" />
                     </Button>
-                    <Button
+                    <Button aria-label="Justify"
                         type="button"
                         variant="ghost"
                         size="icon"
@@ -692,7 +693,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
 
                     <Separator orientation="vertical" className="h-6 bg-slate-700 mx-1" />
 
-                    <Button
+                    <Button aria-label="Task list"
                         type="button"
                         variant="ghost"
                         size="icon"
@@ -705,7 +706,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
 
                     <Separator orientation="vertical" className="h-6 bg-slate-700 mx-1" />
 
-                    <Button
+                    <Button aria-label="Blockquote"
                         type="button"
                         variant="ghost"
                         size="icon"
@@ -715,7 +716,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                     >
                         <Quote className="h-4 w-4" />
                     </Button>
-                    <Button
+                    <Button aria-label="Insert Mermaid diagram"
                         type="button"
                         variant="ghost"
                         size="icon"
@@ -731,7 +732,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                     {/* Tables */}
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button
+                            <Button aria-label="Table"
                                 type="button"
                                 variant="ghost"
                                 size="icon"
@@ -1349,7 +1350,7 @@ export default function TiptapEditor({ value, onChange, placeholder, disabled, m
                     )}
                     {(room.saveState === 'pending' || room.saveState === 'saving') && (
                         <span className="flex items-center gap-1 text-muted-foreground" title="Saving your edits">
-                            <Loader2 className="h-3 w-3 animate-spin" /> Saving…
+                            <Spinner size="xs" /> Saving…
                         </span>
                     )}
                     {room.saveState === 'saved' && (
@@ -1369,7 +1370,7 @@ export default function TiptapEditor({ value, onChange, placeholder, disabled, m
                     )}
                     {room.status === 'connecting' && (
                         <span className="flex items-center gap-1 text-amber-400" title="Connecting…">
-                            <Loader2 className="h-3 w-3 animate-spin" />
+                            <Spinner size="xs" />
                         </span>
                     )}
                     {room.status === 'disconnected' && !room.revoked && (
@@ -1393,7 +1394,7 @@ export default function TiptapEditor({ value, onChange, placeholder, disabled, m
                             <MarkdownPreview value={value} />
                         </div>
                         <div className="pointer-events-none absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-slate-800/80 px-2 py-0.5 text-[10px] text-slate-400">
-                            <Loader2 className="h-3 w-3 animate-spin" /> Syncing…
+                            <Spinner size="xs" /> Syncing…
                         </div>
                     </div>
                 ) : (

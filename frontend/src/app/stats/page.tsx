@@ -20,7 +20,7 @@ import { Label } from '@/components/ui/label';
 import {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from '@/components/ui/dialog';
-import { BarChart3, Plus, Loader2, LayoutDashboard } from 'lucide-react';
+import { BarChart3, Plus, LayoutDashboard } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -35,6 +35,7 @@ import {
 import AnalyticsOverview from '@/components/stats/analytics-overview';
 import StatsPageView from '@/components/stats/stats-page-view';
 import { loginUrlForCurrentPage } from '@/lib/login-redirect';
+import { Spinner } from '@/components/ui/spinner';
 
 const ANALYTICS_TAB = 'analytics';
 
@@ -214,7 +215,7 @@ export default function StatsPage() {
                         <Button variant="ghost" onClick={() => setDialogOpen(false)} disabled={dialogBusy}>Cancel</Button>
                         <Button onClick={submitDialog} disabled={!dialogName.trim() || dialogBusy}
                             className="bg-primary hover:bg-primary/90 text-primary-foreground">
-                            {dialogBusy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+                            {dialogBusy ? <Spinner className="mr-2" /> : null}
                             {dialogMode === 'create' ? 'Create' : 'Save'}
                         </Button>
                     </DialogFooter>

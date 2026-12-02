@@ -7,7 +7,7 @@ import uuid
 
 from sqlalchemy import select
 
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 
 async def test_delete_user_with_history_keeps_records(client, db_session, make_user, authenticate_as):
@@ -46,7 +46,7 @@ async def test_delete_user_keeps_org_rules_and_reviews(client, db_session, make_
     still go with their owner."""
     from models.automation import AutomationRule
     from models.finding_review import FindingReview
-    from tests.test_authz_boundaries import _make_finding
+    from tests.factories import _make_finding
     eng = await _make_engagement(db_session)
     finding = await _make_finding(db_session, eng)
     gone = await make_user()
@@ -75,7 +75,7 @@ async def test_delete_user_leaves_children_to_the_database(client, db_session, m
     engagements, events, assignments... — the FKs' ON DELETE does the work."""
     from sqlalchemy import event
     from models.finding import Finding
-    from tests.test_authz_boundaries import _make_finding
+    from tests.factories import _make_finding
     eng = await _make_engagement(db_session)
     gone = await make_user()
     ids = []

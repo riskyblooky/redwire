@@ -122,7 +122,6 @@ import {
     Search,
     Pencil,
     Trash2,
-    Loader2,
     FileText,
     ClipboardList,
     ShieldAlert,
@@ -144,6 +143,7 @@ import {
 } from 'lucide-react';
 import { MarkingProfilesManager } from '@/components/marking/marking-profiles-manager';
 import { useMarkingProfiles } from '@/lib/hooks/use-marking-profiles';
+import { Spinner } from '@/components/ui/spinner';
 
 
 // ─── Template status badge ───────────────────────────────────────
@@ -908,7 +908,7 @@ function Templates() {
                             <CardContent>
                                 {ftLoading ? (
                                     <div className="flex items-center justify-center py-16">
-                                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                        <Spinner size="xl" className="text-primary" />
                                     </div>
                                 ) : filteredFT.length === 0 ? (() => {
                                     const hasFilters = !!ftSearch || ftMineOnly || ftActiveFilterCount > 0;
@@ -998,37 +998,37 @@ function Templates() {
                                                             <TableCell className="text-right">
                                                                 <div className="flex items-center justify-end gap-1">
                                                                     {isDraft && isOwner && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary" title="Submit for review" onClick={(e) => { e.stopPropagation(); handleSubmitFT(template); }}>
+                                                                        <Button aria-label="Submit for review" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary" title="Submit for review" onClick={(e) => { e.stopPropagation(); handleSubmitFT(template); }}>
                                                                             <Send className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {isSubmitted && isOwner && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-white" title="Withdraw submission" onClick={(e) => { e.stopPropagation(); handleWithdrawFT(template); }}>
+                                                                        <Button aria-label="Withdraw submission" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-white" title="Withdraw submission" onClick={(e) => { e.stopPropagation(); handleWithdrawFT(template); }}>
                                                                             <Undo2 className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {canManageFT && (isSubmitted || (isDraft && isOwner)) && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-green-400" title="Publish" onClick={(e) => { e.stopPropagation(); handleApproveFT(template); }}>
+                                                                        <Button aria-label="Publish" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-green-400" title="Publish" onClick={(e) => { e.stopPropagation(); handleApproveFT(template); }}>
                                                                             <Check className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {canManageFT && isSubmitted && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-400" title="Reject" onClick={(e) => { e.stopPropagation(); openRejectFT(template); }}>
+                                                                        <Button aria-label="Reject" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-400" title="Reject" onClick={(e) => { e.stopPropagation(); openRejectFT(template); }}>
                                                                             <X className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {canManageFT && isPublished && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-yellow-400" title="Unpublish" onClick={(e) => { e.stopPropagation(); handleUnpublishFT(template); }}>
+                                                                        <Button aria-label="Unpublish" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-yellow-400" title="Unpublish" onClick={(e) => { e.stopPropagation(); handleUnpublishFT(template); }}>
                                                                             <Undo2 className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {canEditRow && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-white" title="Edit" onClick={(e) => { e.stopPropagation(); router.push(`/templates/findings/${template.id}/edit`); }}>
+                                                                        <Button aria-label="Edit" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-white" title="Edit" onClick={(e) => { e.stopPropagation(); router.push(`/templates/findings/${template.id}/edit`); }}>
                                                                             <Pencil className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {canDeleteRow && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-400" title="Delete" onClick={(e) => { e.stopPropagation(); handleDeleteFT(template); }}>
+                                                                        <Button aria-label="Delete" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-400" title="Delete" onClick={(e) => { e.stopPropagation(); handleDeleteFT(template); }}>
                                                                             <Trash2 className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
@@ -1143,7 +1143,7 @@ function Templates() {
                             <CardContent>
                                 {tcLoading ? (
                                     <div className="flex items-center justify-center py-16">
-                                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                        <Spinner size="xl" className="text-primary" />
                                     </div>
                                 ) : filteredTC.length === 0 ? (() => {
                                     const hasFilters = !!tcSearch || tcMineOnly || tcActiveFilterCount > 0;
@@ -1231,37 +1231,37 @@ function Templates() {
                                                             <TableCell className="text-right">
                                                                 <div className="flex items-center justify-end gap-1">
                                                                     {isDraft && isOwner && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary" title="Submit for review" onClick={(e) => { e.stopPropagation(); handleSubmitTC(template); }}>
+                                                                        <Button aria-label="Submit for review" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary" title="Submit for review" onClick={(e) => { e.stopPropagation(); handleSubmitTC(template); }}>
                                                                             <Send className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {isSubmitted && isOwner && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-white" title="Withdraw submission" onClick={(e) => { e.stopPropagation(); handleWithdrawTC(template); }}>
+                                                                        <Button aria-label="Withdraw submission" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-white" title="Withdraw submission" onClick={(e) => { e.stopPropagation(); handleWithdrawTC(template); }}>
                                                                             <Undo2 className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {canManageTCT && (isSubmitted || (isDraft && isOwner)) && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-green-400" title="Publish" onClick={(e) => { e.stopPropagation(); handleApproveTC(template); }}>
+                                                                        <Button aria-label="Publish" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-green-400" title="Publish" onClick={(e) => { e.stopPropagation(); handleApproveTC(template); }}>
                                                                             <Check className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {canManageTCT && isSubmitted && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-400" title="Reject" onClick={(e) => { e.stopPropagation(); openRejectTC(template); }}>
+                                                                        <Button aria-label="Reject" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-400" title="Reject" onClick={(e) => { e.stopPropagation(); openRejectTC(template); }}>
                                                                             <X className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {canManageTCT && isPublished && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-yellow-400" title="Unpublish" onClick={(e) => { e.stopPropagation(); handleUnpublishTC(template); }}>
+                                                                        <Button aria-label="Unpublish" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-yellow-400" title="Unpublish" onClick={(e) => { e.stopPropagation(); handleUnpublishTC(template); }}>
                                                                             <Undo2 className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {canEditRow && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-white" title="Edit" onClick={(e) => { e.stopPropagation(); router.push(`/templates/testcases/${template.id}/edit`); }}>
+                                                                        <Button aria-label="Edit" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-white" title="Edit" onClick={(e) => { e.stopPropagation(); router.push(`/templates/testcases/${template.id}/edit`); }}>
                                                                             <Pencil className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {canDeleteRow && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-400" title="Delete" onClick={(e) => { e.stopPropagation(); handleDeleteTC(template); }}>
+                                                                        <Button aria-label="Delete" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-400" title="Delete" onClick={(e) => { e.stopPropagation(); handleDeleteTC(template); }}>
                                                                             <Trash2 className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
@@ -1378,7 +1378,7 @@ function Templates() {
                             <CardContent>
                                 {rbLoading ? (
                                     <div className="flex items-center justify-center py-16">
-                                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                        <Spinner size="xl" className="text-primary" />
                                     </div>
                                 ) : filteredRB.length === 0 ? (() => {
                                     const hasFilters = !!rbSearch || rbMineOnly || rbActiveFilterCount > 0;
@@ -1473,37 +1473,37 @@ function Templates() {
                                                             <TableCell className="text-right">
                                                                 <div className="flex items-center justify-end gap-1">
                                                                     {isDraft && isOwner && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary" title="Submit for review" onClick={(e) => { e.stopPropagation(); handleSubmitRB(rb); }}>
+                                                                        <Button aria-label="Submit for review" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary" title="Submit for review" onClick={(e) => { e.stopPropagation(); handleSubmitRB(rb); }}>
                                                                             <Send className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {isSubmitted && isOwner && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-white" title="Withdraw submission" onClick={(e) => { e.stopPropagation(); handleWithdrawRB(rb); }}>
+                                                                        <Button aria-label="Withdraw submission" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-white" title="Withdraw submission" onClick={(e) => { e.stopPropagation(); handleWithdrawRB(rb); }}>
                                                                             <Undo2 className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {canManageRB && (isSubmitted || (isDraft && isOwner)) && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-green-400" title="Publish" onClick={(e) => { e.stopPropagation(); handleApproveRB(rb); }}>
+                                                                        <Button aria-label="Publish" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-green-400" title="Publish" onClick={(e) => { e.stopPropagation(); handleApproveRB(rb); }}>
                                                                             <Check className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {canManageRB && isSubmitted && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-400" title="Reject" onClick={(e) => { e.stopPropagation(); openRejectRB(rb); }}>
+                                                                        <Button aria-label="Reject" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-400" title="Reject" onClick={(e) => { e.stopPropagation(); openRejectRB(rb); }}>
                                                                             <X className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {canManageRB && isPublished && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-yellow-400" title="Unpublish" onClick={(e) => { e.stopPropagation(); handleUnpublishRB(rb); }}>
+                                                                        <Button aria-label="Unpublish" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-yellow-400" title="Unpublish" onClick={(e) => { e.stopPropagation(); handleUnpublishRB(rb); }}>
                                                                             <Undo2 className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {canEditRow && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-white" title="Edit" onClick={(e) => { e.stopPropagation(); router.push(`/templates/runbooks/${rb.id}/edit`); }}>
+                                                                        <Button aria-label="Edit" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-white" title="Edit" onClick={(e) => { e.stopPropagation(); router.push(`/templates/runbooks/${rb.id}/edit`); }}>
                                                                             <Pencil className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {canDeleteRow && (
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-400" title="Delete" onClick={(e) => { e.stopPropagation(); handleDeleteRB(rb); }}>
+                                                                        <Button aria-label="Delete" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-400" title="Delete" onClick={(e) => { e.stopPropagation(); handleDeleteRB(rb); }}>
                                                                             <Trash2 className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
@@ -1554,7 +1554,7 @@ function Templates() {
                             </CardHeader>
                             <CardContent>
                                 {rltLoading ? (
-                                    <div className="flex items-center justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-slate-500" /></div>
+                                    <div className="flex items-center justify-center py-12"><Spinner size="lg" className="text-slate-500" /></div>
                                 ) : filteredRLT.length === 0 ? (
                                     <div className="text-center py-12">
                                         <LayoutTemplate className="h-10 w-10 text-slate-700 mx-auto mb-3" />
@@ -1587,7 +1587,7 @@ function Templates() {
                                                             <div className="flex justify-end gap-2">
                                                                 {canManageRLT && (
                                                                     <>
-                                                                        <Button
+                                                                        <Button aria-label="Edit"
                                                                             variant="ghost"
                                                                             size="icon"
                                                                             className="h-8 w-8 text-slate-400 hover:text-white"
@@ -1595,7 +1595,7 @@ function Templates() {
                                                                         >
                                                                             <Pencil className="h-4 w-4" />
                                                                         </Button>
-                                                                        <Button
+                                                                        <Button aria-label="Delete"
                                                                             variant="ghost"
                                                                             size="icon"
                                                                             className="h-8 w-8 text-slate-400 hover:text-red-500"
@@ -1650,7 +1650,7 @@ function Templates() {
                             </CardHeader>
                             <CardContent>
                                 {rtLoading ? (
-                                    <div className="flex items-center justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-slate-500" /></div>
+                                    <div className="flex items-center justify-center py-12"><Spinner size="lg" className="text-slate-500" /></div>
                                 ) : filteredRT.length === 0 ? (
                                     <div className="text-center py-12">
                                         <Palette className="h-10 w-10 text-slate-700 mx-auto mb-3" />
@@ -1696,7 +1696,7 @@ function Templates() {
                                                             <div className="flex justify-end gap-2">
                                                                 {canManageTheme && (
                                                                     <>
-                                                                        <Button
+                                                                        <Button aria-label="Edit"
                                                                             variant="ghost"
                                                                             size="icon"
                                                                             className="h-8 w-8 text-slate-400 hover:text-white"
@@ -1704,7 +1704,7 @@ function Templates() {
                                                                         >
                                                                             <Pencil className="h-4 w-4" />
                                                                         </Button>
-                                                                        <Button
+                                                                        <Button aria-label="Delete"
                                                                             variant="ghost"
                                                                             size="icon"
                                                                             className="h-8 w-8 text-slate-400 hover:text-red-500"

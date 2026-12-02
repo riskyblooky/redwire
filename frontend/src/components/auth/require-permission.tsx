@@ -1,10 +1,10 @@
 'use client';
 
 import React, { ReactNode } from 'react';
-import { Loader2 } from 'lucide-react';
 import { AccessDenied } from '@/components/ui/access-denied';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { useGlobalPermissions } from '@/lib/hooks/use-permissions';
+import { Spinner } from '@/components/ui/spinner';
 
 interface RequirePermissionProps {
     /** Global permission the page needs (e.g. 'remediation_view'). */
@@ -29,7 +29,7 @@ export function RequirePermission({ permission, page, children }: RequirePermiss
         return (
             <DashboardLayout>
                 <div className="flex h-[60vh] items-center justify-center">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <Spinner size="xl" className="text-primary" />
                 </div>
             </DashboardLayout>
         );

@@ -32,7 +32,6 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import {
     ArrowLeft,
-    Loader2,
     FileIcon,
     Download,
     Trash2,
@@ -76,6 +75,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCollaboration, useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { EntityClassificationField } from '@/components/marking/entity-classification-field';
+import { Spinner } from '@/components/ui/spinner';
 
 export default function EvidenceDetailPage({ params }: { params: Promise<{ id: string; eid: string }> }) {
     const { id, eid } = useParams(params);
@@ -236,7 +236,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
         return (
             <DashboardLayout>
                 <div className="flex items-center justify-center min-h-[400px]">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <Spinner size="xl" className="text-primary" />
                 </div>
             </DashboardLayout>
         );
@@ -257,7 +257,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                 {/* Header */}
                 <div className="flex items-center justify-between gap-4">
                     <div className="flex items-center gap-4">
-                        <Button
+                        <Button aria-label="Back"
                             variant="ghost"
                             size="icon"
                             onClick={handleBack}
@@ -322,7 +322,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                 Download
                             </Button>
                             {canDelete && (
-                            <Button
+                            <Button aria-label="Delete"
                                 variant="ghost"
                                 size="icon"
                                 className="h-9 w-9 text-slate-500 hover:text-red-400 hover:bg-red-400/10"
@@ -368,13 +368,13 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                                     const url = await getEvidenceDownloadUrl(eid, true);
                                                     setFileUrl(url);
                                                     setIsCsvEditing(false);
-                                                    toast.success('File saved successfully');
+                                                    toast.success('File saved');
                                                 }}
                                                 onCancel={() => setIsCsvEditing(false)}
                                             />
                                         ) : textPreviewLoading ? (
                                             <div className="flex items-center justify-center w-full py-20 text-slate-600">
-                                                <Loader2 className="h-6 w-6 animate-spin" />
+                                                <Spinner size="lg" />
                                             </div>
                                         ) : textPreview !== null ? (
                                             <div className="w-full h-full max-h-[560px] overflow-auto self-start p-3">
@@ -410,13 +410,13 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                                     const url = await getEvidenceDownloadUrl(eid, true);
                                                     setFileUrl(url);
                                                     setIsTextEditing(false);
-                                                    toast.success('File saved successfully');
+                                                    toast.success('File saved');
                                                 }}
                                                 onCancel={() => setIsTextEditing(false)}
                                             />
                                         ) : textPreviewLoading ? (
                                             <div className="flex items-center justify-center w-full py-20 text-slate-600">
-                                                <Loader2 className="h-6 w-6 animate-spin" />
+                                                <Spinner size="lg" />
                                             </div>
                                         ) : textPreview !== null ? (
                                             <pre className="w-full h-full max-h-[560px] overflow-auto p-5 text-xs leading-relaxed text-slate-300 font-mono whitespace-pre-wrap break-words self-start">
@@ -450,7 +450,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                         </div>
                                     )
                                 ) : (
-                                    <Loader2 className="h-8 w-8 animate-spin text-slate-700" />
+                                    <Spinner size="xl" className="text-slate-700" />
                                 )}
                             </CardContent>
                         </Card>
@@ -644,14 +644,14 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                                         if (!await confirmDialog({ title: 'Strip EXIF Data', description: 'This will permanently remove all EXIF metadata except Date Taken. This cannot be undone.', confirmLabel: 'Strip', variant: 'warning' })) return;
                                                         try {
                                                             await stripExif.mutateAsync(eid);
-                                                            toast.success('EXIF data stripped successfully');
+                                                            toast.success('EXIF data stripped');
                                                             // The URL will auto-update if we add a cache buster, or we can just let it be since EXIF doesn't affect pixels
                                                         } catch (err) {
                                                             toast.error('Failed to strip EXIF data');
                                                         }
                                                     }}
                                                 >
-                                                    {stripExif.isPending ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <ImageOff className="h-3 w-3 mr-1" />}
+                                                    {stripExif.isPending ? <Spinner size="xs" className="mr-1" /> : <ImageOff className="h-3 w-3 mr-1" />}
                                                     Strip EXIF
                                                 </Button>
                                             )}
@@ -659,7 +659,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
 
                                         {exifOpen && (isLoadingExif ? (
                                             <div className="flex items-center gap-2 text-slate-500 text-sm">
-                                                <Loader2 className="h-3 w-3 animate-spin" />
+                                                <Spinner size="xs" />
                                                 Loading EXIF...
                                             </div>
                                         ) : exifData?.has_exif ? (
@@ -783,7 +783,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                             const url = await getEvidenceDownloadUrl(eid, true);
                             setFileUrl(url);
                             setIsEditorOpen(false);
-                            toast.success('Image saved successfully');
+                            toast.success('Image saved');
                         }}
                     />
                 )}

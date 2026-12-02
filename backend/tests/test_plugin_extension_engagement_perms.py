@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from plugin_loader import plugin_registry
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role
+from tests.factories import _assign, _make_engagement, _make_engagement_role
 
 
 @pytest.fixture

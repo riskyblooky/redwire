@@ -4,7 +4,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { useEffect, useRef, useState, KeyboardEvent } from 'react';
 import { MarkdownEditor, MarkdownPreview } from '@/components/ui/markdown-editor';
 import { Button } from '@/components/ui/button';
-import { Loader2, Pencil } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { EditorFieldContext } from '@/lib/types';
@@ -13,6 +13,7 @@ import type { ResourceType } from '@/lib/hooks/use-discussions';
 import type { EditorChangeMeta } from '@/components/ui/tiptap-editor';
 import { isLiveField } from '@/lib/collab-fields';
 import { collabFieldPath } from '@/components/discussions/annotation-surface';
+import { Spinner } from '@/components/ui/spinner';
 
 interface InlineMarkdownFieldProps {
     value: string;
@@ -181,7 +182,7 @@ function PlainInlineMarkdownField({
                             : 'Read-only — your edit access was removed; others’ edits appear live · Esc to close'}
                     </span>
                     <Button size="sm" className="h-7 bg-primary hover:bg-primary/90 text-white" onClick={done} disabled={saving}>
-                        {saving ? <><Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> Saving</> : roomCanEdit ? 'Done' : 'Close'}
+                        {saving ? <><Spinner size="sm" className="mr-1" /> Saving</> : roomCanEdit ? 'Done' : 'Close'}
                     </Button>
                 </div>
             </div>
@@ -208,7 +209,7 @@ function PlainInlineMarkdownField({
                     <div className="flex gap-2">
                         <Button variant="ghost" size="sm" className="h-7 text-slate-400 hover:text-white" onClick={cancel} disabled={saving}>Cancel</Button>
                         <Button size="sm" className="h-7 bg-primary hover:bg-primary/90 text-white" onClick={save} disabled={saving}>
-                            {saving ? <><Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> Saving</> : 'Save'}
+                            {saving ? <><Spinner size="sm" className="mr-1" /> Saving</> : 'Save'}
                         </Button>
                     </div>
                 </div>

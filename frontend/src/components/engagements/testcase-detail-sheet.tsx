@@ -627,7 +627,7 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
                                                     </Badge>
                                                 )}
                                                 {canEdit && (
-                                                    <Button
+                                                    <Button aria-label="Close"
                                                         variant="ghost" size="icon"
                                                         className="h-6 w-6 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
                                                         onClick={async () => {
@@ -653,7 +653,7 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
                                                     </Link>
                                                     {asset.identifier && <span className="text-[10px] text-slate-500 font-mono truncate ml-auto shrink-0">{asset.identifier}</span>}
                                                     {canEdit && (
-                                                        <Button
+                                                        <Button aria-label="Close"
                                                             variant="ghost" size="icon"
                                                             className="h-6 w-6 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
                                                             onClick={async () => {

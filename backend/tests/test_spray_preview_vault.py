@@ -6,7 +6,7 @@ from __future__ import annotations
 from sqlalchemy import func, select
 
 from models.vault import VaultItem
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 LOG = (b"SMB   10.0.0.5   445  DC01   [-] lab.local\\alice:Summer2025! STATUS_LOGON_FAILURE\n"
        b"SMB   10.0.0.5   445  DC01   [+] lab.local\\bob:Summer2025!\n")

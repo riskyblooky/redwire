@@ -326,12 +326,12 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                                     <div className="flex items-center gap-2"><Building2 className="h-4 w-4" />Client Information</div>
                                     <div className="flex items-center gap-1">
                                         {canEditEngagement && (
-                                            <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-500 hover:text-white" onClick={() => setClientPickerOpen(true)} title={engagement.client_name ? 'Edit client' : 'Assign client'}>
+                                            <Button aria-label={engagement.client_name ? 'Edit client' : 'Assign client'} variant="ghost" size="icon" className="h-6 w-6 text-slate-500 hover:text-white" onClick={() => setClientPickerOpen(true)} title={engagement.client_name ? 'Edit client' : 'Assign client'}>
                                                 <Edit className="h-3.5 w-3.5" />
                                             </Button>
                                         )}
                                         {(engagement as any).client && (
-                                            <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-500 hover:text-primary" onClick={() => onViewClientDetail?.()} title="View client">
+                                            <Button aria-label="View client" variant="ghost" size="icon" className="h-6 w-6 text-slate-500 hover:text-primary" onClick={() => onViewClientDetail?.()} title="View client">
                                                 <Eye className="h-3.5 w-3.5" />
                                             </Button>
                                         )}

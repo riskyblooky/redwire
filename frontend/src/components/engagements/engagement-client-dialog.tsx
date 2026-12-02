@@ -10,12 +10,13 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Building2, Check, Loader2 } from 'lucide-react';
+import { Building2, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { apiErrorMessage } from '@/lib/api';
 import { useClients } from '@/lib/hooks/use-clients';
 import { useUpdateEngagement } from '@/lib/hooks/use-engagements';
+import { Spinner } from '@/components/ui/spinner';
 
 /**
  * Set / change the client an engagement is linked to. The primary control is a
@@ -90,7 +91,7 @@ export function EngagementClientDialog({
                             <CommandList className="max-h-56">
                                 {isLoading ? (
                                     <div className="flex justify-center py-4">
-                                        <Loader2 className="h-4 w-4 animate-spin text-slate-500" />
+                                        <Spinner className="text-slate-500" />
                                     </div>
                                 ) : (
                                     <>
@@ -137,7 +138,7 @@ export function EngagementClientDialog({
                 <DialogFooter>
                     <Button variant="outline" className="border-slate-700 text-slate-400 hover:text-white" onClick={() => onOpenChange(false)}>Cancel</Button>
                     <Button className="bg-primary hover:bg-primary/90 text-white" onClick={handleSave} disabled={saving || !canSave}>
-                        {saving ? <><Loader2 className="h-4 w-4 animate-spin mr-1" /> Saving…</> : 'Save'}
+                        {saving ? <><Spinner className="mr-1" /> Saving…</> : 'Save'}
                     </Button>
                 </DialogFooter>
             </DialogContent>

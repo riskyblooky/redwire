@@ -5,11 +5,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, Download, ShieldAlert, KeyRound, ChevronDown, ChevronRight, Fingerprint, Copy, Check } from 'lucide-react';
+import { Download, ShieldAlert, KeyRound, ChevronDown, ChevronRight, Fingerprint, Copy, Check } from 'lucide-react';
 import api, { apiErrorMessage } from '@/lib/api';
 import { isAxiosError } from 'axios';
 import { toast } from 'sonner';
 import { downloadBlob, filenameFromDisposition } from '@/lib/download';
+import { Spinner } from '@/components/ui/spinner';
 
 const MIN_PW_LEN = 16;
 
@@ -79,7 +80,7 @@ export function EngagementExportModal({
                 resp.headers['content-disposition'] as string | undefined,
                 `${engagementName.replace(/\s+/g, '_')}_export.zip`,
             ));
-            toast.success(showPwSection && passphrase ? 'Encrypted export downloaded' : 'Engagement exported successfully');
+            toast.success(showPwSection && passphrase ? 'Encrypted export downloaded' : 'Engagement exported');
             const missing = Number(resp.headers['x-export-missing-files'] || 0);
             if (missing > 0) {
                 toast.warning(`${missing} file${missing === 1 ? '' : 's'} could not be read from storage and ${missing === 1 ? 'is' : 'are'} not in the archive`, {
@@ -137,7 +138,7 @@ export function EngagementExportModal({
                                 <code className="flex-1 font-mono text-xs text-slate-300 bg-slate-950 border border-slate-700 rounded px-2 py-1.5 break-all">
                                     {rootDigest}
                                 </code>
-                                <Button size="icon" variant="outline" onClick={copyDigest} title="Copy">
+                                <Button aria-label="Copy" size="icon" variant="outline" onClick={copyDigest} title="Copy">
                                     {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
                                 </Button>
                             </div>
@@ -151,7 +152,7 @@ export function EngagementExportModal({
                     </div>
                 ) : previewLoading ? (
                     <div className="py-8 flex items-center justify-center text-slate-400 text-sm gap-2">
-                        <Loader2 className="h-4 w-4 animate-spin" /> Checking archive contents…
+                        <Spinner /> Checking archive contents…
                     </div>
                 ) : (
                     <div className="space-y-4 py-2">
@@ -242,7 +243,7 @@ export function EngagementExportModal({
                         <>
                             <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
                             <Button onClick={handleExport} disabled={disabled}>
-                                {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Download className="h-4 w-4 mr-2" />}
+                                {busy ? <Spinner className="mr-2" /> : <Download className="h-4 w-4 mr-2" />}
                                 {showPwSection && passphrase ? 'Download encrypted archive' : 'Download archive'}
                             </Button>
                         </>

@@ -18,7 +18,7 @@ import zipfile
 
 from sqlalchemy import select
 
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 
 # ── #8: unknown resource_type on import ──────────────────────────────
@@ -85,7 +85,7 @@ async def test_import_coerces_unknown_resource_types(client, db_session, make_us
 
 async def test_activity_log_failure_never_reaches_the_caller(db_session, monkeypatch):
     from utils import collaboration
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     eng = await _make_engagement(db_session)
 
     def _insert_fails(*a, **k):

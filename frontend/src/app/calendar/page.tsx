@@ -345,7 +345,7 @@ export default function CalendarPage() {
 
                         {/* Range nav — label + step scales with view */}
                         <div className="flex bg-slate-900 border border-slate-800 rounded-lg overflow-hidden">
-                            <Button variant="ghost" size="icon" onClick={prevMonth} className="text-slate-400 hover:text-white border-r border-slate-800 rounded-none h-9 w-9">
+                            <Button aria-label="Previous" variant="ghost" size="icon" onClick={prevMonth} className="text-slate-400 hover:text-white border-r border-slate-800 rounded-none h-9 w-9">
                                 <ChevronLeft className="h-4 w-4" />
                             </Button>
                             <button
@@ -355,7 +355,7 @@ export default function CalendarPage() {
                             >
                                 {navLabel}
                             </button>
-                            <Button variant="ghost" size="icon" onClick={nextMonth} className="text-slate-400 hover:text-white border-l border-slate-800 rounded-none h-9 w-9">
+                            <Button aria-label="Next" variant="ghost" size="icon" onClick={nextMonth} className="text-slate-400 hover:text-white border-l border-slate-800 rounded-none h-9 w-9">
                                 <ChevronRight className="h-4 w-4" />
                             </Button>
                         </div>

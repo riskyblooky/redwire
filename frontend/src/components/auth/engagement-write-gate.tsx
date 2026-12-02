@@ -1,10 +1,10 @@
 'use client';
 
 import React, { ReactNode } from 'react';
-import { Loader2 } from 'lucide-react';
 import { AccessDenied } from '@/components/ui/access-denied';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { useEngagementAccess } from '@/lib/hooks/use-permissions';
+import { Spinner } from '@/components/ui/spinner';
 
 interface EngagementWriteGateProps {
     engagementId: string | undefined;
@@ -34,7 +34,7 @@ export function EngagementWriteGate({ engagementId, permission, action, backPath
         return (
             <DashboardLayout>
                 <div className="flex items-center justify-center min-h-[400px]">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <Spinner size="xl" className="text-primary" />
                 </div>
             </DashboardLayout>
         );

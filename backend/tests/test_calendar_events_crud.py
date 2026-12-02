@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from tests.test_security_center import _grant
+from tests.factories import _grant
 
 EVENT = {"title": "Kickoff", "start_time": "2026-12-01T09:00:00", "end_time": "2026-12-01T10:00:00",
          "event_type": "EVENT"}

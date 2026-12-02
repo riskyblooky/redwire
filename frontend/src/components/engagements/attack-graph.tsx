@@ -27,7 +27,7 @@ import api from '@/lib/api';
 import { parseUTCDate, cn } from '@/lib/utils';
 import {
     Monitor, AlertTriangle, ClipboardCheck, Sparkles,
-    Loader2, Maximize2, Minimize2, LayoutDashboard, X, Eye, EyeOff, RefreshCw,
+    Maximize2, Minimize2, LayoutDashboard, X, Eye, EyeOff, RefreshCw,
     Crosshair, Plus, Trash2, Link, Download, BookMarked, Pencil, Check, Server, Key
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -40,6 +40,7 @@ import { severityHex } from '@/lib/severity';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { userRefName } from '@/lib/user-ref';
 import { downloadText } from '@/lib/download';
+import { Spinner } from '@/components/ui/spinner';
 
 
 // ── Types ──
@@ -330,7 +331,7 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
 
     return (
         <div className="relative" ref={popoverRef}>
-            <Button
+            <Button aria-label="Manage saved layouts"
                 size="icon"
                 variant="outline"
                 className={`h-7 w-7 border-slate-700 bg-slate-900/90 backdrop-blur-xl relative ${
@@ -453,7 +454,7 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
                                     onKeyDown={e => { if (e.key === 'Enter') handleSave(); if (e.key === 'Escape') setShowSave(false); }}
                                 />
                                 <Button size="sm" className="h-7 text-xs bg-primary hover:bg-primary/90 text-white px-2" onClick={handleSave} disabled={saving}>
-                                    {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Save'}
+                                    {saving ? <Spinner size="xs" /> : 'Save'}
                                 </Button>
                                 <button onClick={() => setShowSave(false)} className="text-slate-500 hover:text-white"><X className="h-3.5 w-3.5" /></button>
                             </div>
@@ -1173,7 +1174,7 @@ ${edgeCells.join('\n')}
                 <Panel position="top-right">
                     <div className="flex items-center gap-1">
                         {/* Icon-only action buttons */}
-                        <Button
+                        <Button aria-label="Add attacker node"
                             size="icon"
                             variant="outline"
                             className="h-7 w-7 border-primary/50 bg-slate-900/90 text-primary hover:bg-primary/10 backdrop-blur-xl"
@@ -1194,7 +1195,7 @@ ${edgeCells.join('\n')}
                                 return positions;
                             }}
                         />
-                        <Button
+                        <Button aria-label={graphData.pinned_positions ? 'Update pinned layout' : 'Pin current layout for all users'}
                             size="icon"
                             variant="outline"
                             className={`h-7 w-7 border-slate-700 bg-slate-900/90 backdrop-blur-xl ${graphData.pinned_positions ? 'text-amber-400 border-amber-500/50' : 'text-slate-300 hover:bg-slate-800'}`}
@@ -1204,7 +1205,7 @@ ${edgeCells.join('\n')}
                         >
                             <span className="text-sm">📌</span>
                         </Button>
-                        <Button
+                        <Button aria-label={showUnlinked ? `Hide unlinked items (${unlinkedCountFromIds})` : `Show ${unlinkedCountFromIds} unlinked items`}
                             size="icon"
                             variant="outline"
                             className={`h-7 w-7 border-slate-700 bg-slate-900/90 backdrop-blur-xl ${showUnlinked ? 'text-cyan-400 border-cyan-500/50' : 'text-slate-300 hover:bg-slate-800'}`}
@@ -1213,7 +1214,7 @@ ${edgeCells.join('\n')}
                         >
                             {showUnlinked ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                         </Button>
-                        <Button
+                        <Button aria-label="Refresh graph data"
                             size="icon"
                             variant="outline"
                             className="h-7 w-7 border-slate-700 bg-slate-900/90 text-slate-300 hover:bg-slate-800 backdrop-blur-xl"
@@ -1223,7 +1224,7 @@ ${edgeCells.join('\n')}
                         >
                             <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
                         </Button>
-                        <Button
+                        <Button aria-label="Reset layout to auto-layout"
                             size="icon"
                             variant="outline"
                             className="h-7 w-7 border-slate-700 bg-slate-900/90 text-slate-300 hover:bg-slate-800 backdrop-blur-xl"
@@ -1233,7 +1234,7 @@ ${edgeCells.join('\n')}
                             <LayoutDashboard className="h-3.5 w-3.5" />
                         </Button>
 
-                        <Button
+                        <Button aria-label="Export to draw.io"
                             size="icon"
                             variant="outline"
                             className="h-7 w-7 border-slate-700 bg-slate-900/90 text-slate-300 hover:bg-slate-800 backdrop-blur-xl"
@@ -1265,7 +1266,7 @@ ${edgeCells.join('\n')}
                         )}
 
                         {/* Fullscreen */}
-                        <Button
+                        <Button aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
                             size="icon"
                             variant="outline"
                             className="h-7 w-7 border-slate-700 bg-slate-900/90 text-slate-300 hover:bg-slate-800 backdrop-blur-xl"
@@ -1417,7 +1418,7 @@ export function AttackGraph({ engagementId, focusEntity, canEdit: canEditProp = 
         return (
             <div className="flex items-center justify-center h-[500px] bg-slate-950/50 rounded-xl border border-slate-800">
                 <div className="text-center">
-                    <Loader2 className="h-8 w-8 animate-spin text-indigo-500 mx-auto mb-3" />
+                    <Spinner size="xl" className="text-indigo-500 mx-auto mb-3" />
                     <p className="text-sm text-slate-400">Building attack graph…</p>
                 </div>
             </div>

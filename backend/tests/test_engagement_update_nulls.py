@@ -7,7 +7,7 @@ from __future__ import annotations
 from sqlalchemy import select
 
 from models.engagement import Engagement
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 
 async def test_required_nulls_rejected_and_blank_client_unlinks(client, db_session, make_user, authenticate_as):

@@ -51,6 +51,7 @@ import {
     format, parseISO, differenceInDays,
     max as dateMax, min as dateMin,
 } from 'date-fns';
+import { Spinner } from '@/components/ui/spinner';
 
 // Percentage of the scheduling window a member's OoO covers (0–100). Uses
 // parseISO to stay consistent with getBarStyle's date handling. Overlapping
@@ -669,7 +670,7 @@ export function SchedulingAssistant({
                         </Select>
                         <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-500 text-white ml-auto gap-1.5"
                             onClick={handleAssignSelected} disabled={updateEngagement.isPending || !assignEngId}>
-                            {updateEngagement.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UserPlus className="h-3.5 w-3.5" />}
+                            {updateEngagement.isPending ? <Spinner size="sm" /> : <UserPlus className="h-3.5 w-3.5" />}
                             Assign
                         </Button>
                         <Button size="sm" variant="ghost" className="h-7 text-xs text-slate-400 hover:text-white"
@@ -948,7 +949,7 @@ export function SchedulingAssistant({
                                 disabled={updateEngagement.isPending}
                             >
                                 {updateEngagement.isPending ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    <Spinner size="sm" />
                                 ) : (
                                     <Save className="h-3.5 w-3.5" />
                                 )}

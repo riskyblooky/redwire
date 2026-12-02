@@ -81,7 +81,7 @@ async def test_operators_cannot_manage_the_dataset(client, db_session, make_user
         authenticate_as(await make_user(role=role))
         assert (await client.post("/wordlist/upload", files=files)).status_code == 403, role
         assert (await client.delete(f"/wordlist/{wordlist.id}")).status_code == 403, role
-    from tests.test_security_center import _grant
+    from tests.factories import _grant
     granted = await make_user()
     await _grant(db_session, granted, "wordlist_manage")
     await db_session.commit()

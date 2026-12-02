@@ -39,6 +39,7 @@ import {
     BookOpen,
     Loader2,
 } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 
 // ── Main component ────────────────────────────────────────────────
 
@@ -50,7 +51,7 @@ export function PluginManagement() {
     if (isLoading) {
         return (
             <div className="flex justify-center py-12">
-                <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
+                <Spinner size="xl" className="text-emerald-400" />
             </div>
         );
     }
@@ -354,7 +355,7 @@ function PluginSettingsForm({ pluginId, canManage }: { pluginId: string; canMana
                 size="sm"
             >
                 {saveSettings.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Spinner />
                 ) : (
                     <Save className="h-4 w-4" />
                 )}

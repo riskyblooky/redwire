@@ -7,7 +7,7 @@ import uuid
 
 from models.cleanup_artifact import CleanupArtifact, CleanupArtifactStatus
 from models.vault import VaultItem
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role
+from tests.factories import _assign, _make_engagement, _make_engagement_role
 
 
 async def _seed(db):

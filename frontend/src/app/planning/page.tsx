@@ -109,6 +109,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useFocusFit } from '@/lib/hooks/use-skills';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { STATUS_PHASE_INDEX, ENGAGEMENT_STATUS_BADGE } from '@/lib/engagement-status';
+import { Spinner } from '@/components/ui/spinner';
 
 // ── Phase colors (distinct from status colors) ─────────────────
 const PHASE_COLORS: Record<string, { bg: string; label: string; border: string }> = {
@@ -656,7 +657,7 @@ export default function PlanningPage() {
                     </div>
                     <div className="flex items-center gap-3">
                         <div className="flex bg-slate-900 border border-slate-800 rounded-lg overflow-hidden">
-                            <Button variant="ghost" size="icon" onClick={prevMonth} disabled={timelineView === 'gantt' && !!(customRange?.start && customRange?.end)} className="text-slate-400 hover:text-white border-r border-slate-800 rounded-none h-9 w-9 disabled:opacity-30">
+                            <Button aria-label="Previous" variant="ghost" size="icon" onClick={prevMonth} disabled={timelineView === 'gantt' && !!(customRange?.start && customRange?.end)} className="text-slate-400 hover:text-white border-r border-slate-800 rounded-none h-9 w-9 disabled:opacity-30">
                                 <ChevronLeft className="h-4 w-4" />
                             </Button>
                             <div className="px-4 flex items-center justify-center font-medium text-white min-w-[150px] text-sm">
@@ -664,7 +665,7 @@ export default function PlanningPage() {
                                     ? `${format(parseISO(customRange.start), 'MMM d')} – ${format(parseISO(customRange.end), 'MMM d, yyyy')}`
                                     : format(currentMonth, 'MMMM yyyy')}
                             </div>
-                            <Button variant="ghost" size="icon" onClick={nextMonth} disabled={timelineView === 'gantt' && !!(customRange?.start && customRange?.end)} className="text-slate-400 hover:text-white border-l border-slate-800 rounded-none h-9 w-9 disabled:opacity-30">
+                            <Button aria-label="Next" variant="ghost" size="icon" onClick={nextMonth} disabled={timelineView === 'gantt' && !!(customRange?.start && customRange?.end)} className="text-slate-400 hover:text-white border-l border-slate-800 rounded-none h-9 w-9 disabled:opacity-30">
                                 <ChevronRight className="h-4 w-4" />
                             </Button>
                         </div>
@@ -1273,7 +1274,7 @@ export default function PlanningPage() {
                                                         disabled={updateEngagement.isPending}
                                                     >
                                                         {updateEngagement.isPending ? (
-                                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                                            <Spinner />
                                                         ) : (
                                                             <Play className="h-4 w-4" />
                                                         )}
@@ -1296,7 +1297,7 @@ export default function PlanningPage() {
                                                     {selectedEngagement.status === 'PROPOSED' && (
                                                         <DropdownMenu>
                                                             <DropdownMenuTrigger asChild>
-                                                                <Button variant="outline" size="icon" className="border-slate-700 text-slate-400 hover:text-white">
+                                                                <Button aria-label="More actions" variant="outline" size="icon" className="border-slate-700 text-slate-400 hover:text-white">
                                                                     <MoreHorizontal className="h-4 w-4" />
                                                                 </Button>
                                                             </DropdownMenuTrigger>
@@ -1411,7 +1412,7 @@ export default function PlanningPage() {
                                 <Button type="button" variant="outline" onClick={() => setCreateDialogOpen(false)} className="border-slate-700">Cancel</Button>
                                 <Button type="submit" className="bg-primary hover:bg-primary/90" disabled={createEngagement.isPending}>
                                     {createEngagement.isPending
-                                        ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Creating...</>
+                                        ? <><Spinner className="mr-2" /> Creating...</>
                                         : <><Sparkles className="h-4 w-4 mr-2" /> Create Proposal</>}
                                 </Button>
                             </DialogFooter>

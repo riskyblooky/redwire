@@ -45,7 +45,7 @@ async def test_zip_export_keeps_same_named_evidence_apart(client, db_session, ma
     import io, json, uuid, zipfile
     from models.evidence import Evidence
     from models.report_layout import ReportLayout, ReportSection, SectionType
-    from tests.test_authz_boundaries import _make_engagement, _make_finding
+    from tests.factories import _make_engagement, _make_finding
     from utils.storage import storage_service
 
     async def _download(name):

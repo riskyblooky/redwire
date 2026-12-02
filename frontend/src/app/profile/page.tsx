@@ -43,7 +43,7 @@ import {
     useUpdatePassword,
     useUploadProfilePhoto
 } from '@/lib/hooks/use-profile';
-import { Loader2, Camera, Mail, User, Lock, CheckCircle2, AlertCircle, Shield, ShieldCheck, ShieldOff, Copy, Eye, EyeOff, AlertTriangle, BellRing, Radar, Save, Target, Palette, Check, RefreshCw, Download } from 'lucide-react';
+import { Camera, Mail, User, Lock, CheckCircle2, AlertCircle, Shield, ShieldCheck, ShieldOff, Copy, Eye, EyeOff, AlertTriangle, BellRing, Radar, Save, Target, Palette, Check, RefreshCw, Download } from 'lucide-react';
 import { useCheckPassword } from '@/lib/hooks/use-wordlist';
 import { cn } from '@/lib/utils';
 import api, { apiErrorMessage, establishSession } from '@/lib/api';
@@ -56,6 +56,7 @@ import { useSkillCategories, useUserSkills, useSetMySkills, useAverageSkills, SK
 import { SkillsRadarChart, buildCategoryRadarData } from '@/components/ui/skills-radar-chart';
 import { copyText } from '@/lib/clipboard';
 import { downloadText } from '@/lib/download';
+import { Spinner } from '@/components/ui/spinner';
 
 const TABS = [
     { id: 'profile', label: 'Profile', icon: User },
@@ -388,7 +389,7 @@ export default function ProfilePage() {
                                             className="absolute bottom-0 right-0 p-2 rounded-full bg-purple-600 text-white hover:bg-purple-700 transition-colors shadow-lg"
                                             disabled={uploadPhoto.isPending}
                                         >
-                                            {uploadPhoto.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+                                            {uploadPhoto.isPending ? <Spinner /> : <Camera className="h-4 w-4" />}
                                         </button>
                                         <input
                                             type="file"
@@ -503,7 +504,7 @@ export default function ProfilePage() {
                                                 (emailChanged && isLocalUser && !!user?.totp_enabled && emailChangeTotpCode.length !== 6)
                                             }
                                         >
-                                            {updateProfile.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                                            {updateProfile.isPending && <Spinner className="mr-2" />}
                                             Save Changes
                                         </Button>
                                     </form>
@@ -591,7 +592,7 @@ export default function ProfilePage() {
                                         )}
                                         {wordlistChecking && (
                                             <p className="text-xs text-slate-500 flex items-center gap-1">
-                                                <Loader2 className="h-3 w-3 animate-spin" /> Checking against wordlists…
+                                                <Spinner size="xs" /> Checking against wordlists…
                                             </p>
                                         )}
                                         {wordlistWarning && !wordlistChecking && (
@@ -608,7 +609,7 @@ export default function ProfilePage() {
                                             className="w-full bg-slate-800 hover:bg-slate-700 text-white border border-slate-700"
                                             disabled={updatePassword.isPending}
                                         >
-                                            {updatePassword.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                                            {updatePassword.isPending && <Spinner className="mr-2" />}
                                             Update Password
                                         </Button>
                                     </form>
@@ -675,7 +676,7 @@ export default function ProfilePage() {
                                                         disabled={totpLoading || disableCode.length !== 6 || !disablePassword}
                                                         className="flex-1"
                                                     >
-                                                        {totpLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                                                        {totpLoading && <Spinner className="mr-2" />}
                                                         Disable 2FA
                                                     </Button>
                                                     <Button
@@ -755,7 +756,7 @@ export default function ProfilePage() {
                                                             disabled={regenerateLoading || regenerateCode.length !== 6 || !regeneratePassword}
                                                             className="flex-1 bg-amber-600 hover:bg-amber-500 text-white"
                                                         >
-                                                            {regenerateLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                                                            {regenerateLoading && <Spinner className="mr-2" />}
                                                             Regenerate Codes
                                                         </Button>
                                                         <Button
@@ -837,7 +838,7 @@ export default function ProfilePage() {
                                                 disabled={totpLoading || totpCode.length !== 6}
                                                 className="flex-1 bg-emerald-600 hover:bg-emerald-700"
                                             >
-                                                {totpLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                                                {totpLoading && <Spinner className="mr-2" />}
                                                 Verify & Enable
                                             </Button>
                                             <Button
@@ -874,7 +875,7 @@ export default function ProfilePage() {
                                                 disabled={totpLoading || !setupPassword}
                                                 className="flex-1 bg-emerald-600 hover:bg-emerald-700"
                                             >
-                                                {totpLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                                                {totpLoading && <Spinner className="mr-2" />}
                                                 Continue
                                             </Button>
                                             <Button
@@ -897,7 +898,7 @@ export default function ProfilePage() {
                                             disabled={totpLoading}
                                             className="bg-emerald-600 hover:bg-emerald-700"
                                         >
-                                            {totpLoading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Shield className="h-4 w-4 mr-2" />}
+                                            {totpLoading ? <Spinner className="mr-2" /> : <Shield className="h-4 w-4 mr-2" />}
                                             Set Up Two-Factor Authentication
                                         </Button>
                                     </div>
@@ -1258,7 +1259,7 @@ function SkillsTab({ userId }: { userId: string | undefined }) {
         }));
         try {
             await setMySkills.mutateAsync(skills);
-            toast.success('Skills updated successfully');
+            toast.success('Skills updated');
             setHasChanges(false);
         } catch (error: any) {
             toast.error(apiErrorMessage(error, 'Failed to save skills'));
@@ -1281,7 +1282,7 @@ function SkillsTab({ userId }: { userId: string | undefined }) {
     if (isLoading) {
         return (
             <div className="flex items-center justify-center py-12">
-                <Loader2 className="h-8 w-8 animate-spin text-purple-400" />
+                <Spinner size="xl" className="text-purple-400" />
             </div>
         );
     }
@@ -1389,7 +1390,7 @@ function SkillsTab({ userId }: { userId: string | undefined }) {
                         size="sm"
                     >
                         {setMySkills.isPending ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
+                            <Spinner />
                         ) : (
                             <Save className="h-4 w-4" />
                         )}
@@ -1527,7 +1528,7 @@ function NotificationSettingsCard() {
             <CardContent>
                 {isLoading ? (
                     <div className="flex justify-center py-6">
-                        <Loader2 className="h-6 w-6 animate-spin text-slate-500" />
+                        <Spinner size="lg" className="text-slate-500" />
                     </div>
                 ) : (
                     <div className="space-y-1">

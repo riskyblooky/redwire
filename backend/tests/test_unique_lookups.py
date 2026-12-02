@@ -34,7 +34,7 @@ async def test_intel_store_skips_items_already_stored(db_session):
 
 async def test_engagement_names_unique_ignoring_case_and_spaces(client, db_session, make_user, authenticate_as):
     from models.engagement import Engagement
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     await _make_engagement(db_session, name="Op Nightfall")
     await db_session.flush()
     db_session.expunge_all()
@@ -49,7 +49,7 @@ async def test_engagement_names_unique_ignoring_case_and_spaces(client, db_sessi
 
 
 async def test_engagement_name_index_backstops_the_check(db_session):
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     await _make_engagement(db_session, name="Same")
     await db_session.flush()
     try:
@@ -102,7 +102,7 @@ async def test_switching_default_theme_keeps_one(client, db_session, make_user, 
 
 async def test_one_default_layout_per_engagement(client, db_session, make_user, authenticate_as):
     from models.report_layout import ReportLayout
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     eng = await _make_engagement(db_session)
     other = await _make_engagement(db_session)
     await db_session.flush()

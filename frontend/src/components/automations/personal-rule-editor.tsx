@@ -322,7 +322,7 @@ export function PersonalRuleEditor({
                                                     className="bg-slate-800 border-slate-700 text-white text-xs h-8 flex-1"
                                                 />
                                             )}
-                                            <Button size="icon" variant="ghost" onClick={() => removeCondition(idx)} className="h-7 w-7 text-slate-500 hover:text-red-400">
+                                            <Button aria-label="Close" size="icon" variant="ghost" onClick={() => removeCondition(idx)} className="h-7 w-7 text-slate-500 hover:text-red-400">
                                                 <X className="h-3.5 w-3.5" />
                                             </Button>
                                         </div>

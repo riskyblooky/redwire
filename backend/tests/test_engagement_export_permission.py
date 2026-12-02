@@ -10,8 +10,8 @@ import pytest
 
 from models.permission import ENGAGEMENT_PERMISSIONS
 from auth.rbac import is_read_permission
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role
-from tests.test_security_center import _grant
+from tests.factories import _assign, _make_engagement, _make_engagement_role
+from tests.factories import _grant
 
 VIEWS = [p.value for p in ENGAGEMENT_PERMISSIONS if is_read_permission(p)]
 

@@ -4,8 +4,8 @@ the page is offered, and the page-only reads refuse without it."""
 from __future__ import annotations
 
 from models.permission import GLOBAL_PERMISSIONS
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role
-from tests.test_security_center import _grant
+from tests.factories import _assign, _make_engagement, _make_engagement_role
+from tests.factories import _grant
 
 PAGE_PERMS = ["stats_view", "remediation_view", "template_view", "tag_view", "client_view", "planning_view"]
 

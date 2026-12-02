@@ -20,11 +20,12 @@ import {
 } from '@/components/ui/select';
 import { useUsers } from '@/lib/hooks/use-users';
 import { useUpdateEngagement, useAssignableRoles, Engagement } from '@/lib/hooks/use-engagements';
-import { UserPlus, Trash2, Shield, Loader2, User } from 'lucide-react';
+import { UserPlus, Trash2, Shield, User } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { UserAvatar } from '@/components/ui/user-avatar';
+import { Spinner } from '@/components/ui/spinner';
 
 interface TeamManagementDialogProps {
     engagement: Engagement;
@@ -84,7 +85,7 @@ export function TeamManagementDialog({ engagement, open, onOpenChange }: TeamMan
                 assignments: validAssignments
             });
 
-            toast.success("Team assignments updated successfully");
+            toast.success("Team assignments updated");
             onOpenChange(false);
         } catch (error) {
             console.error("Failed to update team:", error);
@@ -186,7 +187,7 @@ export function TeamManagementDialog({ engagement, open, onOpenChange }: TeamMan
                                             </div>
                                         </div>
 
-                                        <Button
+                                        <Button aria-label="Delete"
                                             variant="ghost"
                                             size="icon"
                                             onClick={() => handleRemoveUser(assignment.user_id)}
@@ -218,7 +219,7 @@ export function TeamManagementDialog({ engagement, open, onOpenChange }: TeamMan
                     >
                         {updateEngagement.isPending ? (
                             <>
-                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                <Spinner className="mr-2" />
                                 Saving Unit...
                             </>
                         ) : (

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from models.finding import Severity
-from tests.test_authz_boundaries import _make_engagement, _make_finding
+from tests.factories import _make_engagement, _make_finding
 
 PREVIEW = "/dashboard/widgets/query-preview"
 

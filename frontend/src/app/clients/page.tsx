@@ -82,7 +82,6 @@ import {
     GripVertical,
     Users,
     Briefcase,
-    Loader2,
     FolderTree,
     Mail,
     UserCircle,
@@ -109,6 +108,7 @@ import { CustomFieldsForm } from '@/components/custom-fields/custom-fields-form'
 import { ClientStatsPanel } from '@/components/clients/client-stats-panel';
 import { apiErrorMessage } from '@/lib/api';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { Spinner } from '@/components/ui/spinner';
 
 // ============ Client Tree Node Component ============
 
@@ -229,7 +229,7 @@ function TreeNode({ node, depth, expandedNodes, toggleNode, onEdit, onDelete, on
                 {/* Actions */}
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button
+                        <Button aria-label="More actions"
                             variant="ghost"
                             size="icon"
                             className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-white"
@@ -526,10 +526,10 @@ export default function ClientsPage() {
 
             if (editingClient) {
                 await updateClient.mutateAsync({ id: editingClient.id, ...payload });
-                toast.success('Client updated successfully');
+                toast.success('Client updated');
             } else {
                 await createClient.mutateAsync(payload);
-                toast.success('Client created successfully');
+                toast.success('Client created');
             }
             setIsCreateDialogOpen(false);
         } catch (error: any) {
@@ -773,7 +773,7 @@ export default function ClientsPage() {
                     <CardContent className="pt-0">
                         {treeLoading ? (
                             <div className="flex items-center justify-center py-12">
-                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                <Spinner size="xl" className="text-primary" />
                             </div>
                         ) : filteredTree.length === 0 ? (
                             <div className="flex flex-col items-center justify-center py-12 text-slate-500">
@@ -998,7 +998,7 @@ export default function ClientsPage() {
                             className="bg-primary hover:bg-primary/90 text-white"
                         >
                             {(createClient.isPending || updateClient.isPending) ? (
-                                <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Saving...</>
+                                <><Spinner className="mr-2" /> Saving...</>
                             ) : (
                                 editingClient ? 'Save Changes' : 'Create Client'
                             )}

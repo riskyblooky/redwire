@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import uuid
 
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 
 async def _tc(db, eng, parent=None):

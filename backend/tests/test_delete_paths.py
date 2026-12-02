@@ -11,7 +11,7 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role, _make_finding
+from tests.factories import _assign, _make_engagement, _make_engagement_role, _make_finding
 
 
 def _id():

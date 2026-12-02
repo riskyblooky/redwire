@@ -51,7 +51,7 @@ def test_no_call_site_logs_before_committing_its_writes():
 
 async def test_log_leaves_callers_pending_work_to_the_caller(db_session, monkeypatch):
     from models.discussion import ActivityLog
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     from utils.collaboration import create_activity_log
     eng = await _make_engagement(db_session)
     await db_session.commit()
@@ -89,7 +89,7 @@ async def test_log_leaves_callers_pending_work_to_the_caller(db_session, monkeyp
 
 async def test_failed_log_keeps_callers_pending_work(db_session):
     from models.engagement import Engagement
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     from utils.collaboration import create_activity_log
     eng = await _make_engagement(db_session)
     await db_session.commit()
@@ -105,7 +105,7 @@ async def test_failed_log_keeps_callers_pending_work(db_session):
 
 async def test_deleted_engagement_log_keeps_its_origin(client, db_session, make_user, authenticate_as):
     from models.discussion import ActivityLog
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     eng = await _make_engagement(db_session)
     eng_id = eng.id
     db_session.expunge_all()
@@ -119,7 +119,7 @@ async def test_deleted_engagement_log_keeps_its_origin(client, db_session, make_
 async def test_failed_delete_is_not_logged(client, db_session, make_user, authenticate_as, monkeypatch):
     """A delete that fails at commit leaves no 'deleted' audit entry."""
     from models.discussion import ActivityLog
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     from models.spray import SprayCampaign
     eng = await _make_engagement(db_session)
     camp = SprayCampaign(id=str(uuid.uuid4()), engagement_id=eng.id, name="c")

@@ -31,7 +31,7 @@ import { Badge } from '@/components/ui/badge';
 import { TagList } from '@/components/ui/tag-list';
 import { Separator } from '@/components/ui/separator';
 import { Label } from '@/components/ui/label';
-import { ArrowLeft, Edit, Trash2, CheckSquare, Loader2, Play, CheckCircle2, XCircle, MinusCircle, Save, Zap, Flag, Layout, Circle, ArrowUpCircle, Globe, Radar, Calendar, Bug, X, Lock, Key, Shield, Sparkles, StickyNote, FileText, Terminal, User, Clock, ClipboardCheck, Target, Server, Layers, Plus, ExternalLink, ChevronDown, ChevronRight, Share2 } from 'lucide-react';
+import { ArrowLeft, Edit, Trash2, CheckSquare, Play, CheckCircle2, XCircle, MinusCircle, Save, Zap, Flag, Layout, Circle, ArrowUpCircle, Globe, Radar, Calendar, Bug, X, Lock, Key, Shield, Sparkles, StickyNote, FileText, Terminal, User, Clock, ClipboardCheck, Target, Server, Layers, Plus, ExternalLink, ChevronDown, ChevronRight, Share2 } from 'lucide-react';
 import { EvidenceUpload } from '@/components/findings/evidence-upload';
 import { EvidenceCard } from '@/components/findings/evidence-card';
 import { useTestCase, useUpdateTestCase, useDeleteTestCase, useUnlinkFinding, useUnlinkAsset } from '@/lib/hooks/use-testcases';
@@ -76,6 +76,7 @@ import { AnchoredCommentsProvider } from '@/components/discussions/anchored-comm
 import { InlineComboboxField, InlineComboboxOption } from '@/components/ui/inline/inline-combobox-field';
 import { InlineTagsField } from '@/components/ui/inline/inline-tags-field';
 import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
+import { Spinner } from '@/components/ui/spinner';
 
 const categoryLabels: Record<string, string> = {
     RECONNAISSANCE: 'Reconnaissance',
@@ -242,7 +243,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
         return (
             <DashboardLayout>
                 <div className="flex items-center justify-center min-h-[400px]">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <Spinner size="xl" className="text-primary" />
                 </div>
             </DashboardLayout>
         );
@@ -262,7 +263,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                 {/* Header */}
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                        <Button
+                        <Button aria-label="Back"
                             variant="ghost"
                             size="icon"
                             onClick={() => {
@@ -787,7 +788,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                                                     </Badge>
                                                 </div>
                                                 {canEdit && (
-                                                    <Button
+                                                    <Button aria-label="Close"
                                                         variant="ghost"
                                                         size="icon"
                                                         className="h-6 w-6 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
@@ -818,7 +819,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                                                         </Link>
                                                     </div>
                                                     {canEdit && (
-                                                        <Button
+                                                        <Button aria-label="Close"
                                                             variant="ghost"
                                                             size="icon"
                                                             className="h-6 w-6 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"

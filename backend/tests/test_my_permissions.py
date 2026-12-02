@@ -5,8 +5,8 @@ write; team leads hold only group-granted global permissions."""
 
 from __future__ import annotations
 
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role
-from tests.test_user_manager_ceiling import _group, _join
+from tests.factories import _assign, _make_engagement, _make_engagement_role
+from tests.factories import _group, _join
 
 
 async def test_ro_admin_global_permissions_are_view_only(client, db_session, make_user, authenticate_as):

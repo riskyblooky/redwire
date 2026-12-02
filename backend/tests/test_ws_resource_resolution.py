@@ -8,7 +8,7 @@ import uuid
 
 import pytest
 
-from tests.test_authz_boundaries import _make_engagement, _make_finding
+from tests.factories import _make_engagement, _make_finding
 
 
 @pytest.fixture

@@ -49,7 +49,7 @@ def test_list_shaped_json_feed_parses():
 async def test_item_list_link_counts(client, db_session, make_user, authenticate_as):
     from models.associations import IntelItemFinding
     from models.finding import Finding, Severity
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     eng = await _make_engagement(db_session)
     tag = uuid.uuid4().hex
     a = IntelItem(id=str(uuid.uuid4()), title=f"A {tag}", item_type="OTHER")

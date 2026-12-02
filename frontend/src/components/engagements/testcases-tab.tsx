@@ -23,7 +23,7 @@ import { CustomFieldListHeads, CustomFieldListCells, useCustomFieldListDefs, cus
 import { ColumnToggle } from '@/components/ui/column-toggle';
 import { useRouter } from 'next/navigation';
 import {
-    Search, Plus, Bug, Loader2, ArrowUpDown, ArrowUp, ArrowDown,
+    Search, Plus, Bug, ArrowUpDown, ArrowUp, ArrowDown,
     Lock, Sparkles, Server, MoreVertical, Trash2, Edit, MessageSquare,
     StickyNote, Radar, Paperclip, CheckSquare, ChevronDown, ChevronRight,
     CornerDownRight, GripVertical, FolderTree, TreePine, Table2, Zap,
@@ -130,6 +130,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { apiErrorMessage } from '@/lib/api';
+import { Spinner } from '@/components/ui/spinner';
 
 // ── Constants ────────────────────────────────────────────────────────
 const testCaseCategoryStyles: Record<string, { color: string; icon: any }> = {
@@ -271,7 +272,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
             if (!confirmed) return;
             try {
                 await deleteTestCase.mutateAsync({ id: testcase.id });
-                toast.success('Test case deleted successfully');
+                toast.success('Test case deleted');
             } catch (error: any) {
                 console.error('Failed to delete test case:', error);
                 toast.error(getErrorMessage(error, 'Failed to delete test case'));
@@ -351,7 +352,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
                 <CustomFieldListCells entity="testcase" value={testcase.custom_fields} isVisible={col} />
                 <TableCell className="text-right">
                     <DropdownMenu>
-                        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:text-white" onClick={(e) => e.stopPropagation()}><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                        <DropdownMenuTrigger asChild><Button aria-label="More actions" variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:text-white" onClick={(e) => e.stopPropagation()}><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger>
                         <DropdownMenuContent className="bg-slate-900 border-slate-800 text-white" align="end">
                             {canAddSub && <DropdownMenuItem className="text-emerald-400 focus:bg-emerald-500/10 focus:text-emerald-400" onClick={(e) => { e.stopPropagation(); router.push(`/testcases/new?parentId=${testcase.id}&engagementId=${engagementId}`); }}><Plus className="h-4 w-4 mr-2" />Add Sub-Test Case</DropdownMenuItem>}
 
@@ -625,7 +626,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
         }
         if (isDescendant(draggedId, targetId)) { toast.error('Cannot move a test case into its own child'); return; }
         if (draggedTc.parent_id === targetId) return; // already a child of the target
-        try { await updateTestCase.mutateAsync({ id: draggedId, parent_id: targetId }); toast.success('Test case moved successfully'); } catch (error: any) { toast.error(getErrorMessage(error, 'Failed to move test case')); }
+        try { await updateTestCase.mutateAsync({ id: draggedId, parent_id: targetId }); toast.success('Test case moved'); } catch (error: any) { toast.error(getErrorMessage(error, 'Failed to move test case')); }
     }, [testcases, updateTestCase]);
 
     // Move dialog
@@ -636,7 +637,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
     const [moveTarget, setMoveTarget] = useState<{ id: string; title: string; parent_id: string | null } | null>(null);
     const handleOpenMove = (target: { id: string; title: string; parent_id: string | null }) => { setMoveTarget(target); setIsMoveDialogOpen(true); };
     const handleMove = async (testcaseId: string, newParentId: string | null) => {
-        try { await updateTestCase.mutateAsync({ id: testcaseId, parent_id: newParentId }); toast.success('Test case moved successfully'); setIsMoveDialogOpen(false); setMoveTarget(null); } catch (error: any) { toast.error(getErrorMessage(error, 'Failed to move test case')); }
+        try { await updateTestCase.mutateAsync({ id: testcaseId, parent_id: newParentId }); toast.success('Test case moved'); setIsMoveDialogOpen(false); setMoveTarget(null); } catch (error: any) { toast.error(getErrorMessage(error, 'Failed to move test case')); }
     };
 
     // Runbook import
@@ -691,7 +692,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                     <span className="w-36 shrink-0 flex justify-end overflow-hidden mr-1">
                         {!isLoading && !isTreeView && <ResultCount count={total} total={facets?.total} noun="test case" />}
                     </span>
-                    <Button
+                    <Button aria-label="Advanced Filters"
                         size="icon" variant="ghost"
                         className={cn("h-9 w-9", hasActiveFilters ? "text-primary bg-primary/10" : "text-slate-400 hover:text-white")}
                         title="Advanced Filters"
@@ -713,7 +714,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                     <ColumnToggle columns={testcaseColumns} visible={visibleCols} onToggle={toggleCol} />
                     <Popover>
                         <PopoverTrigger asChild>
-                            <Button size="icon" variant="ghost" className="h-9 w-9 text-slate-400 hover:text-white" title="View Settings">
+                            <Button aria-label="View Settings" size="icon" variant="ghost" className="h-9 w-9 text-slate-400 hover:text-white" title="View Settings">
                                 <Settings className="h-4 w-4" />
                             </Button>
                         </PopoverTrigger>
@@ -846,7 +847,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
 
             <CardContent>
                 {isLoading ? (
-                    <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+                    <div className="flex justify-center py-8"><Spinner size="lg" className="text-primary" /></div>
                 ) : displayTestCases.length === 0 ? (
                     <div className="text-center py-8 text-slate-400"><CheckSquare className="h-12 w-12 mx-auto mb-4 opacity-50" /><p>{search || hasActiveFilters ? 'No test cases match your search or filters' : 'No test cases defined'}</p></div>
                 ) : (
@@ -1006,7 +1007,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                                             }
                                         }}
                                     >
-                                        {importingRunbookId === previewRunbook.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <GitBranch className="h-4 w-4" />}
+                                        {importingRunbookId === previewRunbook.id ? <Spinner /> : <GitBranch className="h-4 w-4" />}
                                         Apply Runbook
                                     </Button>
                                 </div>

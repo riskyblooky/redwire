@@ -29,7 +29,7 @@ import {
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
-    ArrowLeft, Save, Loader2, Users, Radar, CalendarRange, FileText, Info,
+    ArrowLeft, Save, Users, Radar, CalendarRange, FileText, Info,
 } from 'lucide-react';
 import { useCreateEngagement } from '@/lib/hooks/use-engagements';
 import { useClients } from '@/lib/hooks/use-clients';
@@ -43,6 +43,7 @@ import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { apiErrorMessage } from '@/lib/api';
 import { ENGAGEMENT_STATUSES } from '@/lib/engagement-status';
+import { Spinner } from '@/components/ui/spinner';
 
 
 // A new engagement starts at Scoping or later.
@@ -126,7 +127,7 @@ export default function NewEngagementPage() {
             {/* ── Sticky page header + tab list ── */}
             <div className="sticky top-0 z-20 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/50">
                 <div className="flex items-center gap-4 px-6 pt-5 pb-3 max-w-7xl">
-                    <Button
+                    <Button aria-label="Back"
                         variant="ghost" size="icon"
                         onClick={() => navigateWithGuard('/engagements')}
                         className="text-slate-400 hover:text-white hover:bg-slate-800 shrink-0"
@@ -411,7 +412,7 @@ export default function NewEngagementPage() {
                         <Button size="sm" onClick={() => handleSubmit()} disabled={isCreating}
                             className="bg-primary hover:bg-primary/90 text-white gap-2">
                             {isCreating
-                                ? <><Loader2 className="h-4 w-4 animate-spin" /> Creating...</>
+                                ? <><Spinner /> Creating...</>
                                 : <><Save className="h-4 w-4" /> Create Engagement</>}
                         </Button>
                     </div>

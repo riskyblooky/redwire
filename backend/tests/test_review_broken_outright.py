@@ -6,7 +6,7 @@ from __future__ import annotations
 import uuid
 from types import SimpleNamespace
 
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 
 # ── Admin: stats scope mode saved, then 500'd (its tail was stranded) ──

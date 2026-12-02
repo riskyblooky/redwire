@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 
 from models.finding import FindingStatus
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role, _make_finding
+from tests.factories import _assign, _make_engagement, _make_engagement_role, _make_finding
 
 
 async def _grant(db, user, *perms):

@@ -9,9 +9,10 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Loader2, Save, X, Plus, Trash2 } from 'lucide-react';
+import { Save, X, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
+import { Spinner } from '@/components/ui/spinner';
 
 export function isCsv(mimeType?: string | null, filename?: string | null): boolean {
     const ext = (filename?.split('.').pop() || '').toLowerCase();
@@ -140,7 +141,7 @@ export default function CsvTableEditor({ fileUrl, mimeType, onSave, onCancel }: 
     return (
         <div className="flex h-full w-full flex-col self-stretch">
             {loading ? (
-                <div className="flex flex-1 items-center justify-center text-slate-500"><Loader2 className="h-6 w-6 animate-spin" /></div>
+                <div className="flex flex-1 items-center justify-center text-slate-500"><Spinner size="lg" /></div>
             ) : error ? (
                 <div className="flex flex-1 items-center justify-center text-slate-400 text-sm">{error}</div>
             ) : (
@@ -211,7 +212,7 @@ export default function CsvTableEditor({ fileUrl, mimeType, onSave, onCancel }: 
                     <X className="h-4 w-4 mr-2" /> Cancel
                 </Button>
                 <Button type="button" size="sm" onClick={handleSave} disabled={saving || loading || !!error || !isDirty} className="bg-primary/90 hover:bg-primary text-white">
-                    {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+                    {saving ? <Spinner className="mr-2" /> : <Save className="h-4 w-4 mr-2" />}
                     Save Changes
                 </Button>
             </div>

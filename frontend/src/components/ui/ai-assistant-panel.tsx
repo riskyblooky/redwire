@@ -1,13 +1,14 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Sparkles, Send, X, ClipboardPaste, Loader2, Database, TextSelect, ListChecks } from 'lucide-react';
+import { Sparkles, Send, X, ClipboardPaste, Database, TextSelect, ListChecks } from 'lucide-react';
 import api from '@/lib/api';
 import { streamAiChat } from '@/lib/ai-chat-stream';
 import { cn } from '@/lib/utils';
 import { EditorFieldContext } from '@/lib/types';
 import { ChatMarkdown, ChatMarkdownStyles } from './chat-markdown';
 import { useAiStatus } from '@/lib/hooks/use-ai';
+import { Spinner } from '@/components/ui/spinner';
 
 // Sentinel markers the backend wraps around untrusted tool output. They must
 // never reach the field, but a weaker model can echo them into its answer.
@@ -348,7 +349,7 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
                             disabled={aiStreaming || !aiInput.trim()}
                             className="p-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white disabled:opacity-30 disabled:hover:bg-violet-600 transition-colors"
                         >
-                            {aiStreaming ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                            {aiStreaming ? <Spinner size="sm" /> : <Send className="h-3.5 w-3.5" />}
                         </button>
                     </div>
                 </div>

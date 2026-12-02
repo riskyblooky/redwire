@@ -20,7 +20,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import {
-    Search, BookOpen, Loader2, FileText, ChevronLeft, ChevronRight,
+    Search, BookOpen, FileText, ChevronLeft, ChevronRight,
     Filter, Check, ChevronsUpDown, X, Eye, Shield, TrendingUp,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -30,6 +30,7 @@ import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { TECHNIQUE_MAP } from '@/lib/attack-data';
+import { Spinner } from '@/components/ui/spinner';
 
 const PAGE_SIZE = 25;
 
@@ -193,7 +194,7 @@ export function TemplatePickerDialog({
                                 autoFocus
                             />
                         </div>
-                        <Button
+                        <Button aria-label={activeFilterCount > 0 ? `Filters — ${activeFilterCount} applied` : 'Filters'}
                             size="icon"
                             variant="ghost"
                             onClick={() => setShowFilters(o => !o)}
@@ -207,7 +208,7 @@ export function TemplatePickerDialog({
                         >
                             <Filter className="h-4 w-4" />
                         </Button>
-                        <Button
+                        <Button aria-label={sortPopular ? 'Sorted by most used — click for A–Z' : 'Sort by most used'}
                             size="icon"
                             variant="ghost"
                             onClick={() => setSortPopular(v => !v)}
@@ -267,7 +268,7 @@ export function TemplatePickerDialog({
                                     </PopoverContent>
                                 </Popover>
                                 {categories.length > 0 && (
-                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-500 hover:text-white" onClick={() => setCategories([])} title="Clear categories">
+                                    <Button aria-label="Clear categories" variant="ghost" size="icon" className="h-7 w-7 text-slate-500 hover:text-white" onClick={() => setCategories([])} title="Clear categories">
                                         <X className="h-3.5 w-3.5" />
                                     </Button>
                                 )}
@@ -284,7 +285,7 @@ export function TemplatePickerDialog({
                 <div ref={scrollRef} className="flex-1 overflow-y-auto min-h-0 px-6">
                     {isLoading ? (
                         <div className="flex flex-col items-center justify-center py-16">
-                            <Loader2 className="h-6 w-6 animate-spin text-indigo-400 mb-2" />
+                            <Spinner size="lg" className="text-indigo-400 mb-2" />
                             <p className="text-slate-500 text-sm">Loading templates...</p>
                         </div>
                     ) : items.length === 0 ? (
@@ -366,7 +367,7 @@ export function TemplatePickerDialog({
                             <div ref={sentinelRef} />
                             {query.isFetchingNextPage && (
                                 <div className="flex items-center justify-center gap-2 py-3 text-xs text-slate-500">
-                                    <Loader2 className="h-4 w-4 animate-spin" /> Loading more…
+                                    <Spinner /> Loading more…
                                 </div>
                             )}
                         </div>
@@ -378,7 +379,7 @@ export function TemplatePickerDialog({
                     <div className="px-6 py-3 border-t border-slate-800/60 shrink-0 flex items-center justify-between">
                         <p className="text-[11px] text-slate-500 flex items-center gap-2">
                             {items.length} of {total} shown{(search || categories.length > 0) ? ' · filtered' : ''}
-                            {query.isFetching && !query.isFetchingNextPage && <Loader2 className="h-3 w-3 animate-spin" />}
+                            {query.isFetching && !query.isFetchingNextPage && <Spinner size="xs" />}
                         </p>
                     </div>
                 )}

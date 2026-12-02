@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import {
-    Search, Bug, Target, Server, Key, Trash2, Loader2, CheckCircle, Link as LinkIcon, Radar,
+    Search, Bug, Target, Server, Key, Trash2, CheckCircle, Link as LinkIcon, Radar,
 } from 'lucide-react';
 import { useFindings } from '@/lib/hooks/use-findings';
 import { useTestCases } from '@/lib/hooks/use-testcases';
@@ -28,6 +28,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { diffLinkSelection } from '@/lib/link-diff';
 import { useEngagementAccess, useGlobalPermissionsQuery } from '@/lib/hooks/use-permissions';
 import { useAuthStore } from '@/stores/auth-store';
+import { Spinner } from '@/components/ui/spinner';
 
 export type EntityType = 'finding' | 'testcase' | 'asset' | 'vault' | 'cleanup';
 export type LinkResourceType = 'findings' | 'testcases' | 'assets' | 'vault' | 'cleanup' | 'intel' | 'infra';
@@ -457,8 +458,8 @@ function LinkEntityDialogBody({
                     <div className="flex gap-2">
                         <Button variant="outline" className="border-slate-700 text-slate-400 hover:text-white" onClick={() => handleOpenChange(false)}>Cancel</Button>
                         <Button className="bg-primary hover:bg-primary/90 text-white" onClick={handleApply} disabled={isApplying || !linksReady}>
-                            {isApplying ? <><Loader2 className="h-4 w-4 animate-spin mr-1" /> Applying...</>
-                                : !linksReady ? <><Loader2 className="h-4 w-4 animate-spin mr-1" /> Loading links...</> : 'Apply All'}
+                            {isApplying ? <><Spinner className="mr-1" /> Applying...</>
+                                : !linksReady ? <><Spinner className="mr-1" /> Loading links...</> : 'Apply All'}
                         </Button>
                     </div>
                 </DialogFooter>

@@ -8,7 +8,7 @@ import type { EditorChangeMeta } from '@/components/ui/tiptap-editor';
 import { MarkdownEditor } from '@/components/ui/markdown-editor';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, MessageSquarePlus, MessageSquare, X, Eye, EyeOff } from 'lucide-react';
+import { MessageSquarePlus, MessageSquare, X, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { EditorFieldContext } from '@/lib/types';
@@ -24,6 +24,7 @@ import { CommentThreadList } from './comment-thread-list';
 import { CommentHoverCard } from './comment-hover-card';
 import { nextThreadTitle } from './field-labels';
 import { RightPaneCollapseButton, RightPaneExpandTab } from '@/components/ui/right-pane-collapse';
+import { Spinner } from '@/components/ui/spinner';
 
 export interface AnnotationSurfaceHandle {
     /** Persist any anchors that have drifted from their stored quote/context.
@@ -413,7 +414,7 @@ export const AnnotationSurface = forwardRef<AnnotationSurfaceHandle, AnnotationS
                     <div className="flex justify-end gap-2 mt-2">
                         <Button variant="ghost" size="sm" className="h-7 text-slate-400" onClick={() => { setComposer(null); setComposerText(''); }}>Cancel</Button>
                         <Button size="sm" className="h-7 bg-amber-600 hover:bg-amber-500 text-white" onClick={submitComposer} disabled={createThread.isPending || createComment.isPending}>
-                            {(createThread.isPending || createComment.isPending) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Comment'}
+                            {(createThread.isPending || createComment.isPending) ? <Spinner size="sm" /> : 'Comment'}
                         </Button>
                     </div>
                 </div>

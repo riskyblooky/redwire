@@ -41,7 +41,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import {
     Upload, FileUp, AlertTriangle, CheckCircle2, XCircle,
-    ArrowRight, ArrowLeft, Loader2, Server, Bug, Link2,
+    ArrowRight, ArrowLeft, Server, Bug, Link2,
     Layers, RefreshCw, ExternalLink, ChevronDown, Info,
     Shield, Search, Terminal, Copy, Clock, History,
 } from 'lucide-react';
@@ -51,6 +51,7 @@ import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { SEVERITY_BADGE as SEV_COLORS } from '@/lib/severity';
 import { copyText } from '@/lib/clipboard';
+import { Spinner } from '@/components/ui/spinner';
 
 /* ── Severity badge helper ──────────────────────────────────────── */
 
@@ -554,7 +555,7 @@ export default function ImportsPage() {
                                 {previewMutation.isPending ? (
                                     <>
                                         <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center">
-                                            <Loader2 className="h-8 w-8 text-primary animate-spin" />
+                                            <Spinner size="xl" className="text-primary" />
                                         </div>
                                         <p className="text-slate-300 font-medium">Parsing file...</p>
                                     </>
@@ -981,7 +982,7 @@ export default function ImportsPage() {
                                     className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20"
                                 >
                                     {commitMutation.isPending ? (
-                                        <><Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> Importing...</>
+                                        <><Spinner className="mr-1.5" /> Importing...</>
                                     ) : (
                                         <><Upload className="h-4 w-4 mr-1.5" /> Import {selectedAssets.size + selectedFindings.size} Items</>
                                     )}

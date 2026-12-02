@@ -44,6 +44,7 @@ import { copyText } from '@/lib/clipboard';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Spinner } from '@/components/ui/spinner';
 
 export function RegistrationCodeManagement() {
     const canManage = useGlobalPermission('manage_registration_codes');
@@ -186,7 +187,7 @@ export function RegistrationCodeManagement() {
                             {isLoading ? (
                                 <TableRow>
                                     <TableCell colSpan={canManage ? 7 : 6} className="text-center py-8">
-                                        <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
+                                        <Spinner size="lg" className="mx-auto text-primary" />
                                     </TableCell>
                                 </TableRow>
                             ) : codes.length === 0 ? (
@@ -203,7 +204,7 @@ export function RegistrationCodeManagement() {
                                             <TableCell className="font-mono text-sm">
                                                 <div className="flex items-center gap-2">
                                                     <span className="text-primary font-bold">{code.code}</span>
-                                                    <Button
+                                                    <Button aria-label="Copy"
                                                         variant="ghost"
                                                         size="icon"
                                                         className="h-6 w-6 text-slate-500 hover:text-white"
@@ -242,7 +243,7 @@ export function RegistrationCodeManagement() {
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 <div className="flex items-center justify-end gap-1">
-                                                    <Button
+                                                    <Button aria-label="View registered users"
                                                         variant="ghost"
                                                         size="icon"
                                                         onClick={() => {
@@ -255,7 +256,7 @@ export function RegistrationCodeManagement() {
                                                         <Users className="h-4 w-4" />
                                                     </Button>
                                                     {canManage && (
-                                                    <Button
+                                                    <Button aria-label="Delete"
                                                         variant="ghost"
                                                         size="icon"
                                                         onClick={async () => {
@@ -295,7 +296,7 @@ export function RegistrationCodeManagement() {
                     <div className="max-h-[300px] overflow-y-auto">
                         {isLoadingUsers ? (
                             <div className="flex justify-center py-8">
-                                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                                <Spinner size="lg" className="text-primary" />
                             </div>
                         ) : codeUsers.length === 0 ? (
                             <p className="text-center py-8 text-slate-500 text-sm">No users have registered with this code yet.</p>

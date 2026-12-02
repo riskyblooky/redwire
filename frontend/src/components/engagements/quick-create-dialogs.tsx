@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Key, Loader2, Lock, Shield, Sparkles } from 'lucide-react';
+import { Key, Lock, Shield, Sparkles } from 'lucide-react';
 import api from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,6 +21,7 @@ import {
     useCreateCleanupArtifact, useLinkCleanupToFinding, useLinkCleanupToTestCase, useLinkCleanupToAsset,
     type CleanupArtifact,
 } from '@/lib/hooks/use-cleanup-artifacts';
+import { Spinner } from '@/components/ui/spinner';
 
 /** The row the new item is linked to. */
 export interface QuickLinkTarget {
@@ -166,7 +167,7 @@ export function QuickCreateVaultDialog({ engagementId, target, open, onOpenChang
                         className="bg-amber-600 hover:bg-amber-500 text-white"
                     >
                         {isCreating ? (
-                            <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Creating...</>
+                            <><Spinner className="mr-2" /> Creating...</>
                         ) : (
                             <><Lock className="h-4 w-4 mr-2" /> Create & Link</>
                         )}
@@ -286,7 +287,7 @@ export function QuickCreateCleanupDialog({ engagementId, target, open, onOpenCha
                         onClick={handleCreate}
                         disabled={!item.title || isCreating}
                     >
-                        {isCreating ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Create & Link'}
+                        {isCreating ? <Spinner /> : 'Create & Link'}
                     </Button>
                 </DialogFooter>
             </DialogContent>

@@ -9,23 +9,7 @@ import uuid
 
 import pytest
 from fastapi import HTTPException
-
-
-async def _group(db, *perms):
-    from models.group import Group
-    from models.permission import GroupPermissions
-    g = Group(id=str(uuid.uuid4()), name=f"g_{uuid.uuid4().hex[:6]}")
-    db.add(g)
-    await db.flush()
-    db.add(GroupPermissions(group_id=g.id, permissions=list(perms)))
-    await db.flush()
-    return g
-
-
-async def _join(db, user, group):
-    from models.group import user_groups
-    await db.execute(user_groups.insert().values(user_id=user.id, group_id=group.id))
-    await db.flush()
+from tests.factories import _group, _join
 
 
 @pytest.fixture

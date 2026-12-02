@@ -7,7 +7,7 @@ import uuid
 
 from sqlalchemy import func, select, text
 
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 
 def _u():

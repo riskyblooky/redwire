@@ -106,7 +106,7 @@ export function EvidenceCard({ evidence, findingId }: EvidenceCardProps) {
 
                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                     {isImage && (
-                        <Button
+                        <Button aria-label="Preview Image"
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 text-slate-400 hover:text-pink-400"
@@ -121,7 +121,7 @@ export function EvidenceCard({ evidence, findingId }: EvidenceCardProps) {
                             <ZoomIn className="h-4 w-4" />
                         </Button>
                     )}
-                    <Button
+                    <Button aria-label="View Details"
                         variant="ghost"
                         size="icon"
                         className="h-8 w-8 text-slate-400 hover:text-white"
@@ -133,7 +133,7 @@ export function EvidenceCard({ evidence, findingId }: EvidenceCardProps) {
                     >
                         <Eye className="h-4 w-4" />
                     </Button>
-                    <Button
+                    <Button aria-label="Download Original"
                         variant="ghost"
                         size="icon"
                         onClick={handleDownload}
@@ -160,7 +160,7 @@ export function EvidenceCard({ evidence, findingId }: EvidenceCardProps) {
                                 </div>
                             </div>
                             <div className="flex items-center gap-0.5 shrink-0">
-                                <Button
+                                <Button aria-label="Zoom Out"
                                     variant="ghost"
                                     size="icon"
                                     className="h-7 w-7 text-slate-400 hover:text-white"
@@ -170,7 +170,7 @@ export function EvidenceCard({ evidence, findingId }: EvidenceCardProps) {
                                     <ZoomOut className="h-3.5 w-3.5" />
                                 </Button>
                                 <span className="text-[10px] text-slate-500 w-9 text-center font-mono tabular-nums">{Math.round(zoom * 100)}%</span>
-                                <Button
+                                <Button aria-label="Zoom In"
                                     variant="ghost"
                                     size="icon"
                                     className="h-7 w-7 text-slate-400 hover:text-white"
@@ -179,7 +179,7 @@ export function EvidenceCard({ evidence, findingId }: EvidenceCardProps) {
                                 >
                                     <ZoomIn className="h-3.5 w-3.5" />
                                 </Button>
-                                <Button
+                                <Button aria-label="Rotate"
                                     variant="ghost"
                                     size="icon"
                                     className="h-7 w-7 text-slate-400 hover:text-white"
@@ -189,7 +189,7 @@ export function EvidenceCard({ evidence, findingId }: EvidenceCardProps) {
                                     <RotateCw className="h-3.5 w-3.5" />
                                 </Button>
                                 <div className="w-px h-5 bg-slate-800 mx-1" />
-                                <Button
+                                <Button aria-label="Download"
                                     variant="ghost"
                                     size="icon"
                                     className="h-7 w-7 text-slate-400 hover:text-white"
@@ -198,7 +198,7 @@ export function EvidenceCard({ evidence, findingId }: EvidenceCardProps) {
                                 >
                                     <Download className="h-3.5 w-3.5" />
                                 </Button>
-                                <Button
+                                <Button aria-label="View Full Details"
                                     variant="ghost"
                                     size="icon"
                                     className="h-7 w-7 text-slate-400 hover:text-white"
@@ -208,7 +208,7 @@ export function EvidenceCard({ evidence, findingId }: EvidenceCardProps) {
                                     <ExternalLink className="h-3.5 w-3.5" />
                                 </Button>
                                 <div className="w-px h-5 bg-slate-800 mx-1" />
-                                <Button
+                                <Button aria-label="Close"
                                     variant="ghost"
                                     size="icon"
                                     className="h-7 w-7 text-slate-400 hover:text-white"

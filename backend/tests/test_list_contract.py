@@ -48,7 +48,7 @@ def test_the_core_lists_are_discovered():
 @pytest.fixture
 async def ids(db_session):
     from models.discussion import Thread
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     eng = await _make_engagement(db_session)
     thread = Thread(id=str(uuid.uuid4()), engagement_id=eng.id, resource_type="engagement",
                     resource_id=eng.id, title="t")

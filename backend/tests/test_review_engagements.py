@@ -6,7 +6,7 @@ import uuid
 
 from sqlalchemy import select
 
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 
 async def test_client_rename_reaches_its_engagements(client, db_session, make_user, authenticate_as):
@@ -30,7 +30,7 @@ async def test_client_rename_reaches_its_engagements(client, db_session, make_us
 
 async def test_compare_counts_findings_of_engagements_without_a_client(client, db_session, make_user,
                                                                         authenticate_as):
-    from tests.test_authz_boundaries import _make_finding
+    from tests.factories import _make_finding
     admin = await make_user(role="admin")
     a = await _make_engagement(db_session, client_id=None)
     b = await _make_engagement(db_session, client_id=None)

@@ -43,7 +43,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { TemplatePickerDialog } from '@/components/ui/template-picker-dialog';
 import {
-    ArrowLeft, Save, Loader2, Bug, Target, FileText, ListPlus,
+    ArrowLeft, Save, Bug, Target, FileText, ListPlus,
     Terminal, Shield, Layers, Plus, BookOpen, CheckCircle2, Edit, ChevronsUpDown,
     Calculator, Search, AlertTriangle,
 } from 'lucide-react';
@@ -71,6 +71,7 @@ import { CustomFieldsForm } from '@/components/custom-fields/custom-fields-form'
 import { useCustomFieldDefs } from '@/lib/hooks/use-custom-fields';
 import { apiErrorMessage } from '@/lib/api';
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
+import { Spinner } from '@/components/ui/spinner';
 
 const severities = [
     { value: 'CRITICAL', label: 'Critical', color: 'text-red-500 bg-red-500/10 border-red-500/20' },
@@ -413,7 +414,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
         } catch (error: any) {
             console.error('Failed to update finding:', error);
             const message = apiErrorMessage(error, 'Verification failed. Ensure all fields are valid.');
-            toast.error(`Update Failed: ${message}`);
+            toast.error(`Couldn't save the finding: ${message}`);
         }
     };
 
@@ -421,7 +422,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
         return (
             <DashboardLayout>
                 <div className="flex items-center justify-center min-h-[400px]">
-                    <Loader2 className="h-8 w-8 animate-spin text-red-500" />
+                    <Spinner size="xl" className="text-red-500" />
                 </div>
             </DashboardLayout>
         );
@@ -444,7 +445,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
             <div className="sticky top-0 z-20 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/50">
                 <div className="flex items-center justify-between px-6 pt-5 pb-4">
                     <div className="flex items-center gap-4">
-                        <Button
+                        <Button aria-label="Back"
                             variant="ghost"
                             size="icon"
                             onClick={() => navigateWithGuard(getBackPath())}
@@ -823,7 +824,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
                                     </Label>
                                     <div className="grid grid-cols-1 gap-1.5 max-h-[200px] overflow-y-auto pr-2 custom-scrollbar">
                                         {isLoadingTags ? (
-                                            <div className="py-4 text-center"><Loader2 className="h-4 w-4 animate-spin mx-auto text-slate-600" /></div>
+                                            <div className="py-4 text-center"><Spinner className="mx-auto text-slate-600" /></div>
                                         ) : (
                                             tags.map(tag => (
                                                 <div
@@ -902,7 +903,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
                             size="sm"
                             title={hasConcurrentEditor ? 'Another user is editing — saving will overwrite their work' : undefined}
                         >
-                            {updateFinding.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                            {updateFinding.isPending ? <Spinner /> : <Save className="h-4 w-4" />}
                             {hasConcurrentEditor ? 'Save anyway' : 'Save Changes'}
                         </Button>
                     </div>

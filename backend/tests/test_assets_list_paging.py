@@ -12,7 +12,7 @@ import pytest
 
 from models.asset import Asset
 from models.asset_port import AssetPort, PortProtocol, PortState
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 
 @pytest.fixture

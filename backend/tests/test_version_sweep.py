@@ -11,7 +11,7 @@ from models.asset import Asset
 from models.note import Note
 from models.testcase import TestCase
 from models.version_history import VersionHistory
-from tests.test_authz_boundaries import _make_engagement, _make_finding
+from tests.factories import _make_engagement, _make_finding
 
 
 def _u() -> str:

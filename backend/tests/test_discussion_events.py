@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from models.discussion import ActivityLog, Comment, Thread
 from routers import discussions
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 
 async def test_reopen_and_edit_broadcast(client, db_session, make_user, authenticate_as, monkeypatch):

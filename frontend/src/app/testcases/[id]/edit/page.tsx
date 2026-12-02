@@ -39,7 +39,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { TemplatePickerDialog } from '@/components/ui/template-picker-dialog';
-import { ArrowLeft, Save, Loader2, Plus, ChevronsUpDown, BookOpen, CheckCircle2, XCircle, FileText, ListChecks, ListPlus } from 'lucide-react';
+import { ArrowLeft, Save, Plus, ChevronsUpDown, BookOpen, CheckCircle2, XCircle, FileText, ListChecks, ListPlus } from 'lucide-react';
 import { useTestCase, useUpdateTestCase, useTestCases } from '@/lib/hooks/use-testcases';
 import { useEngagements } from '@/lib/hooks/use-engagements';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
@@ -62,6 +62,7 @@ import { EngagementWriteGate, ownedPermission } from '@/components/auth/engageme
 import { useAuthStore } from '@/stores/auth-store';
 import { apiErrorMessage } from '@/lib/api';
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
+import { Spinner } from '@/components/ui/spinner';
 
 
 export default function EditTestCasePage({ params }: { params: Promise<{ id: string }> }) {
@@ -226,7 +227,7 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
         return (
             <DashboardLayout>
                 <div className="flex items-center justify-center min-h-[400px]">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <Spinner size="xl" className="text-primary" />
                 </div>
             </DashboardLayout>
         );
@@ -249,7 +250,7 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
             <div className="sticky top-0 z-20 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/50">
                 <div className="flex items-center justify-between px-6 pt-5 pb-4">
                     <div className="flex items-center gap-4">
-                        <Button
+                        <Button aria-label="Back"
                             variant="ghost" size="icon"
                             onClick={() => navigateWithGuard(getBackPath())}
                             className="text-slate-400 hover:text-white hover:bg-slate-800"
@@ -317,7 +318,7 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
                                                 <Label className="text-slate-200">Engagement *</Label>
                                                 {isLoadingTC || isLoadingEngagements ? (
                                                     <div className="h-10 bg-slate-800/50 border border-slate-700 rounded-md flex items-center px-3">
-                                                        <Loader2 className="h-4 w-4 animate-spin text-slate-500" />
+                                                        <Spinner className="text-slate-500" />
                                                     </div>
                                                 ) : (
                                                     <div className="space-y-1">
@@ -465,7 +466,7 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
                                 </div>
                                 <div className="grid grid-cols-1 gap-1.5 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
                                     {isLoadingTags ? (
-                                        <div className="py-4 text-center"><Loader2 className="h-4 w-4 animate-spin mx-auto text-slate-600" /></div>
+                                        <div className="py-4 text-center"><Spinner className="mx-auto text-slate-600" /></div>
                                     ) : tags.length === 0 ? (
                                         <p className="text-xs text-slate-500 text-center py-4">No tags created yet.</p>
                                     ) : (
@@ -570,7 +571,7 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
                             )}
                             title={hasConcurrentEditor ? 'Another user is editing — saving will overwrite their work' : undefined}
                         >
-                            {updateTestCase.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                            {updateTestCase.isPending ? <Spinner /> : <Save className="h-4 w-4" />}
                             {hasConcurrentEditor ? 'Save anyway' : 'Save Changes'}
                         </Button>
                     </div>

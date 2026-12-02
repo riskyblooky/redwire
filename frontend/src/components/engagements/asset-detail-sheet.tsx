@@ -17,7 +17,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import {
-    Edit, Trash2, FileText, Loader2, Radar, Skull, EyeOff, CheckCircle,
+    Edit, Trash2, FileText, Radar, Skull, EyeOff, CheckCircle,
     CheckSquare, Sparkles, StickyNote, Server, Target, User, Clock,
     Lock, Key, Shield, Plus, X, ExternalLink, Link as LinkIcon, Globe, Copy,
 } from 'lucide-react';
@@ -52,6 +52,7 @@ import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { buildAssetContext } from '@/lib/ai-entity-context';
 import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { copyText } from '@/lib/clipboard';
+import { Spinner } from '@/components/ui/spinner';
 
 const assetTypeAccentColors: Record<string, string> = {
     IP_ADDRESS: 'bg-blue-500',
@@ -461,7 +462,7 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
                                                 disabled={!newPort.port_number || addPort.isPending}
                                                 onClick={handleAddPort}
                                             >
-                                                {addPort.isPending ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
+                                                {addPort.isPending ? <Spinner size="xs" className="mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
                                                 Add Port
                                             </Button>
                                         </div>
@@ -532,7 +533,7 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
                                         >
                                             {snowLoading ? (
                                                 <div className="flex items-center justify-center py-4">
-                                                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                                                    <Spinner className="text-primary" />
                                                 </div>
                                             ) : (
                                                 <div className="space-y-2">

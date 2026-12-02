@@ -33,87 +33,12 @@ Three families:
 
 from __future__ import annotations
 
-import uuid
 from types import SimpleNamespace
 
 import pytest
 
-from models.associations import EngagementAssignment
-from models.engagement import Engagement, EngagementStatus
-from models.engagement_role import EngagementRole
-from models.finding import Finding, Severity
-from models.permission import EngagementRolePermissions, Permission
-
-
-# ─────────────────────────────────────────────────────────────────────────
-# Local seeding helpers (engagement + role + assignment)
-# ─────────────────────────────────────────────────────────────────────────
-
-
-async def _make_engagement(db_session, **overrides) -> Engagement:
-    """Insert a minimal valid Engagement row (name/client_name/engagement_type
-    are the NOT NULL columns without a default; status defaults)."""
-    fields = dict(
-        id=str(uuid.uuid4()),
-        name=f"Eng {uuid.uuid4().hex[:8]}",
-        client_name="Acme Corp",
-        engagement_type="Red Team",
-        status=EngagementStatus.IN_PROGRESS,
-    )
-    fields.update(overrides)
-    eng = Engagement(**fields)
-    db_session.add(eng)
-    await db_session.flush()
-    return eng
-
-
-async def _make_engagement_role(db_session, permissions: list[str]) -> EngagementRole:
-    """Create an EngagementRole plus its EngagementRolePermissions row.
-
-    ``check_engagement_permission`` joins EngagementRolePermissions →
-    EngagementRole → EngagementAssignment on ``role_id`` and looks up the
-    required permission in the JSON ``permissions`` list, so a member is only
-    authorized when their assignment points at a role carrying the permission.
-    """
-    role = EngagementRole(
-        id=str(uuid.uuid4()),
-        name=f"role_{uuid.uuid4().hex[:8]}",
-        description="test engagement role",
-    )
-    db_session.add(role)
-    await db_session.flush()
-    db_session.add(
-        EngagementRolePermissions(role_id=role.id, permissions=list(permissions))
-    )
-    await db_session.flush()
-    return role
-
-
-async def _assign(db_session, user, engagement, role) -> EngagementAssignment:
-    """Make ``user`` a member of ``engagement`` with ``role``."""
-    assignment = EngagementAssignment(
-        user_id=user.id,
-        engagement_id=engagement.id,
-        role_id=role.id,
-    )
-    db_session.add(assignment)
-    await db_session.flush()
-    return assignment
-
-
-async def _make_finding(db_session, engagement, **overrides) -> Finding:
-    fields = dict(
-        id=str(uuid.uuid4()),
-        engagement_id=engagement.id,
-        title="Seeded finding",
-        description="A finding for the IDOR boundary test.",
-        severity=Severity.HIGH,
-    )
-    fields.update(overrides)
-    finding = Finding(**fields)
-    db_session.add(finding)
-    await db_session.flush()
-    return finding
+from models.permission import Permission
+from tests.factories import _assign, _make_engagement, _make_engagement_role, _make_finding
 
 
 # ─────────────────────────────────────────────────────────────────────────

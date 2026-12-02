@@ -28,7 +28,6 @@ import {
     Lock,
     Eye,
     EyeOff,
-    Loader2,
     Bell,
     ScrollText,
     Check,
@@ -71,6 +70,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Spinner } from '@/components/ui/spinner';
 
 interface NavItem {
     title: string;
@@ -173,7 +173,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             // Update user object in store
             const userResponse = await api.get('/auth/me');
             useAuthStore.getState().setUser(userResponse.data);
-            toast.success('Password changed successfully');
+            toast.success('Password changed');
         } catch (err: any) {
             setFpError(apiErrorMessage(err, 'Failed to change password'));
         } finally {
@@ -337,7 +337,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                             <img src="/redwire.png" alt="RedWire" className="h-8" />
                         </div>
                     )}
-                    <Button
+                    <Button aria-label="Previous"
                         variant="ghost"
                         size="icon"
                         onClick={() => setCollapsed(!collapsed)}
@@ -525,7 +525,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                         {/* Notification Bell */}
                         <Popover open={notifOpen} onOpenChange={setNotifOpen}>
                             <PopoverTrigger asChild>
-                                <Button
+                                <Button aria-label="Notifications"
                                     variant="ghost"
                                     size="icon"
                                     className="relative text-slate-400 hover:text-white hover:bg-slate-800"
@@ -734,7 +734,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                                     className="w-full bg-amber-600 hover:bg-amber-700 text-white"
                                 >
                                     {fpLoading ? (
-                                        <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Changing Password...</>
+                                        <><Spinner className="mr-2" /> Changing Password...</>
                                     ) : (
                                         'Change Password'
                                     )}

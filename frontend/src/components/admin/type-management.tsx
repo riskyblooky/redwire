@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Palette, Pencil, Trash2, Loader2, Server, FileText, Shield, Lock, Wrench, Target, FolderOpen, Radar, GitBranch } from 'lucide-react';
+import { Palette, Pencil, Trash2, Server, FileText, Shield, Lock, Wrench, Target, FolderOpen, Radar, GitBranch } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
@@ -35,6 +35,7 @@ import {
     useUpdateConfigurableType,
     useDeleteConfigurableType,
 } from '@/lib/hooks/use-configurable-types';
+import { Spinner } from '@/components/ui/spinner';
 
 // Reusable interface for both client and engagement types
 interface TypeItem {
@@ -96,7 +97,7 @@ function TypeManagerSection({ title, description, types, isLoading, onSave, onDe
         return (
             <Card className="border-slate-800 bg-slate-900/50">
                 <CardContent className="flex items-center justify-center py-10">
-                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                    <Spinner size="lg" className="text-primary" />
                 </CardContent>
             </Card>
         );
@@ -133,7 +134,7 @@ function TypeManagerSection({ title, description, types, isLoading, onSave, onDe
                             </div>
                             {canManage && (
                             <div className="flex items-center gap-1">
-                                <Button
+                                <Button aria-label="Edit"
                                     variant="ghost"
                                     size="icon"
                                     className="h-7 w-7 text-slate-400 hover:text-white"
@@ -145,7 +146,7 @@ function TypeManagerSection({ title, description, types, isLoading, onSave, onDe
                                     <Pencil className="h-3.5 w-3.5" />
                                 </Button>
                                 {!t.is_system && (
-                                    <Button
+                                    <Button aria-label="Delete"
                                         variant="ghost"
                                         size="icon"
                                         className="h-7 w-7 text-slate-400 hover:text-red-400"
@@ -209,7 +210,7 @@ function TypeManagerSection({ title, description, types, isLoading, onSave, onDe
                             className="bg-primary hover:bg-primary/90"
                         >
                             {isSaving ? (
-                                <><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Saving...</>
+                                <><Spinner size="sm" className="mr-1.5" /> Saving...</>
                             ) : (
                                 editingType ? 'Save' : 'Add Type'
                             )}

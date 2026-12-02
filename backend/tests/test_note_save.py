@@ -9,7 +9,7 @@ from datetime import datetime
 
 import pytest
 
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 
 @pytest.fixture

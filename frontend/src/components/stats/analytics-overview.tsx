@@ -29,7 +29,7 @@
  * Recharts: `BarChart`, `PieChart`, `AreaChart`, `RadialBarChart`.
  * Helpers: `StatCard`, `LoadingPlaceholder`, `EmptyState`.
  * Colour maps: `SEVERITY_COLORS`, `STATUS_COLORS`, `ENGAGEMENT_STATUS_HEX`,
- * `CLEANUP_COLORS`, `ACCENT_COLORS`.
+ * `CLEANUP_STATUS_HEX`, `ACCENT_COLORS`.
  */
 'use client';
 
@@ -71,14 +71,13 @@ import {
 import { AuthedImg } from '@/lib/hooks/use-authed-image';
 import { SEVERITY_HEX as SEVERITY_COLORS } from '@/lib/severity';
 import { ENGAGEMENT_STATUS_HEX } from '@/lib/engagement-status';
+import { CLEANUP_STATUS_HEX } from '@/lib/cleanup-status';
+import { EmptyState } from '@/components/ui/empty-state';
 
 type TimeRange = '7d' | '30d' | '90d' | '180d' | 'custom';
 
 // ─── Shared constants ───
 const STATUS_COLORS = FINDING_STATUS_HEX;
-const CLEANUP_COLORS: Record<string, string> = {
-    PENDING: '#f97316', CLEANED: '#10b981', PARTIALLY_CLEANED: '#f59e0b', NOT_APPLICABLE: '#64748b',
-};
 const ACCENT_COLORS = ['#818cf8', '#3b82f6', '#06b6d4', '#10b981', '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#8b5cf6', '#14b8a6'];
 
 const TOOLTIP_STYLE = {
@@ -107,9 +106,6 @@ function LoadingPlaceholder({ height = 300 }: { height?: number }) {
     return <div className={`flex items-center justify-center text-slate-500`} style={{ height }}><Activity className="h-5 w-5 animate-spin mr-2" /> Loading...</div>;
 }
 
-function EmptyState({ message = 'No data available' }: { message?: string }) {
-    return <div className="flex items-center justify-center text-slate-600 py-12">{message}</div>;
-}
 
 // ─── Stat card helper ───
 function StatCard({ title, value, subtitle, icon: Icon, color, bgColor }: {
@@ -422,7 +418,7 @@ export default function AnalyticsOverview() {
                                 <CardDescription>Top vulnerability categories</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                {catLoading ? <LoadingPlaceholder /> : (findingsByCategory?.categories?.length ?? 0) === 0 ? <EmptyState /> : (() => {
+                                {catLoading ? <LoadingPlaceholder /> : (findingsByCategory?.categories?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (() => {
                                     const rows = topN(findingsByCategory?.categories, 'count');
                                     return (
                                     <ResponsiveContainer width="100%" height={Math.min(700, Math.max(200, rows.length * 35))}>
@@ -446,7 +442,7 @@ export default function AnalyticsOverview() {
                                 <CardDescription>Average CVSS score and finding count per engagement</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                {metricsLoading ? <LoadingPlaceholder /> : (engMetrics?.per_engagement?.length ?? 0) === 0 ? <EmptyState /> : (
+                                {metricsLoading ? <LoadingPlaceholder /> : (engMetrics?.per_engagement?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (
                                     <ResponsiveContainer width="100%" height={300}>
                                         <BarChart data={topN(engMetrics?.per_engagement, 'findings_count')}>
                                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
@@ -532,7 +528,7 @@ export default function AnalyticsOverview() {
                                 {totLoading ? (
                                     <LoadingPlaceholder height={120} />
                                 ) : !timeOnTask || timeOnTask.by_resource_type.length === 0 ? (
-                                    <EmptyState message="No activity recorded yet for this period." />
+                                    <EmptyState title="No activity recorded yet for this period." />
                                 ) : (() => {
                                     const rows = [...timeOnTask.by_resource_type].sort((a, b) => b.total_minutes - a.total_minutes);
                                     const max = Math.max(...rows.map(r => r.total_minutes), 1);
@@ -569,7 +565,7 @@ export default function AnalyticsOverview() {
                                     <CardTitle className="text-white text-sm">Test Case Coverage by Category</CardTitle>
                                 </CardHeader>
                                 <CardContent>
-                                    {tcLoading ? <LoadingPlaceholder /> : (tcStats?.by_category?.length ?? 0) === 0 ? <EmptyState message="No test cases" /> : (
+                                    {tcLoading ? <LoadingPlaceholder /> : (tcStats?.by_category?.length ?? 0) === 0 ? <EmptyState title="No test cases" /> : (
                                         <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2">
                                             {tcStats?.by_category.map((cat) => {
                                                 const execPct = cat.total ? Math.round((cat.executed / cat.total) * 100) : 0;
@@ -596,14 +592,14 @@ export default function AnalyticsOverview() {
                                     <CardTitle className="text-white text-sm">Cleanup Status</CardTitle>
                                 </CardHeader>
                                 <CardContent>
-                                    {cleanupLoading ? <LoadingPlaceholder /> : (cleanupStats?.distribution?.length ?? 0) === 0 ? <EmptyState message="No cleanup artifacts" /> : (
+                                    {cleanupLoading ? <LoadingPlaceholder /> : (cleanupStats?.distribution?.length ?? 0) === 0 ? <EmptyState title="No cleanup artifacts" /> : (
                                         <ResponsiveContainer width="100%" height={250}>
                                             <PieChart>
                                                 <Pie data={cleanupStats?.distribution || []} cx="50%" cy="50%" innerRadius={50} outerRadius={90}
                                                     labelLine={false} label={({ status, percent }: any) => `${status}: ${(percent * 100).toFixed(0)}%`}
                                                     dataKey="count" paddingAngle={2}>
                                                     {cleanupStats?.distribution.map((e, i) => (
-                                                        <Cell key={i} fill={CLEANUP_COLORS[e.status] || '#64748b'} />
+                                                        <Cell key={i} fill={CLEANUP_STATUS_HEX[e.status] || '#64748b'} />
                                                     ))}
                                                 </Pie>
                                                 <Tooltip {...TOOLTIP_STYLE} />
@@ -620,7 +616,7 @@ export default function AnalyticsOverview() {
                                 <CardTitle className="text-white text-sm">Findings per Engagement</CardTitle>
                             </CardHeader>
                             <CardContent>
-                                {metricsLoading ? <LoadingPlaceholder /> : (engMetrics?.per_engagement?.length ?? 0) === 0 ? <EmptyState /> : (
+                                {metricsLoading ? <LoadingPlaceholder /> : (engMetrics?.per_engagement?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (
                                     <ResponsiveContainer width="100%" height={300}>
                                         <BarChart data={topN(engMetrics?.per_engagement, 'findings_count')}>
                                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
@@ -665,7 +661,7 @@ export default function AnalyticsOverview() {
                                 <CardDescription>Findings, severity breakdown, and CVSS by client</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                {clientsLoading ? <LoadingPlaceholder height={200} /> : (clientStats?.clients?.length ?? 0) === 0 ? <EmptyState /> : (() => {
+                                {clientsLoading ? <LoadingPlaceholder height={200} /> : (clientStats?.clients?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (() => {
                                     const shown = topN(clientStats?.clients, 'total_findings');
                                     const total = clientStats?.clients?.length ?? 0;
                                     return (
@@ -752,7 +748,7 @@ export default function AnalyticsOverview() {
                                 <CardDescription>Stacked vulnerability output per client</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                {clientsLoading ? <LoadingPlaceholder /> : (clientStats?.clients?.filter(c => c.total_findings > 0).length ?? 0) === 0 ? <EmptyState /> : (
+                                {clientsLoading ? <LoadingPlaceholder /> : (clientStats?.clients?.filter(c => c.total_findings > 0).length ?? 0) === 0 ? <EmptyState title="No data available" /> : (
                                     <ResponsiveContainer width="100%" height={300}>
                                         <BarChart data={topN((clientStats?.clients || []).filter(c => c.total_findings > 0), 'total_findings')}>
                                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
@@ -777,7 +773,7 @@ export default function AnalyticsOverview() {
                                 <CardDescription>Number of engagements per client</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                {clientsLoading ? <LoadingPlaceholder height={250} /> : (clientStats?.clients?.length ?? 0) === 0 ? <EmptyState /> : (
+                                {clientsLoading ? <LoadingPlaceholder height={250} /> : (clientStats?.clients?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (
                                     <ResponsiveContainer width="100%" height={250}>
                                         <BarChart data={topN(clientStats?.clients, 'engagement_count')} layout="vertical">
                                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
@@ -822,7 +818,7 @@ export default function AnalyticsOverview() {
                                 <CardDescription>Comprehensive per-operator breakdown</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                {opsLoading ? <LoadingPlaceholder height={200} /> : (operators?.operators?.length ?? 0) === 0 ? <EmptyState /> : (() => {
+                                {opsLoading ? <LoadingPlaceholder height={200} /> : (operators?.operators?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (() => {
                                     const shownOps = topN(operators?.operators, 'total_findings');
                                     const totalOps = operators?.operators?.length ?? 0;
                                     return (

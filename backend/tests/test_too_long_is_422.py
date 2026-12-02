@@ -7,7 +7,7 @@ import uuid
 
 from models.evidence import Evidence
 from models.finding import Finding, Severity
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 
 async def test_too_long_is_422(client, db_session, make_user, authenticate_as, monkeypatch):

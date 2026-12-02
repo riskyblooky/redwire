@@ -41,6 +41,7 @@ import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Spinner } from '@/components/ui/spinner';
 
 interface ClientDetailModalProps {
     client: Client | null;
@@ -344,7 +345,7 @@ export function ClientDetailModal({
                                         className="bg-primary hover:bg-primary/90 h-9 px-3"
                                     >
                                         {grantAccess.isPending ? (
-                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                            <Spinner />
                                         ) : (
                                             <UserPlus className="h-4 w-4" />
                                         )}
@@ -382,7 +383,7 @@ export function ClientDetailModal({
                                                         </p>
                                                     </div>
                                                 </div>
-                                                <Button
+                                                <Button aria-label="Close"
                                                     variant="ghost"
                                                     size="icon"
                                                     className="h-7 w-7 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"

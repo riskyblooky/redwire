@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import func, select
 
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 NMAP = b"""<?xml version="1.0"?>
 <nmaprun scanner="nmap" args="nmap -sV 10.9.9.9">

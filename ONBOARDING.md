@@ -140,7 +140,7 @@ Other app wiring:
 - Adding a new resource end-to-end? Follow the **`new-feature`** skill checklist.
 
 ### Migrations (see **`alembic`** skill)
-- `docker compose run --rm backend alembic revision --autogenerate -m "..."`, then **rename** the
+- `docker compose -f docker-compose.dev.yml run --rm backend alembic revision --autogenerate -m "..."`, then **rename** the
   file to `YYYY-MM-DD_<revid>_<desc>.py`, review, apply.
 - New column on a populated table → `nullable=True` or `server_default`.
 - Renaming an enum value → `ALTER TYPE ... RENAME VALUE` guarded by an existence check

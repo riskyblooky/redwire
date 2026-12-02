@@ -11,7 +11,7 @@ import uuid
 
 import pytest
 
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role, _make_finding
+from tests.factories import _assign, _make_engagement, _make_engagement_role, _make_finding
 
 SECRET_VAULT = "ZZvault-name"
 SECRET_TC = "ZZtestcase-title"
@@ -101,7 +101,7 @@ async def test_ai_engagement_stats_count_only_viewable_types(client, authenticat
 async def test_by_entity_needs_the_record(client, db_session, make_user, authenticate_as, world):
     from models.associations import IntelItemFinding
     from models.intel_item import IntelItem
-    from tests.test_security_center import _grant
+    from tests.factories import _grant
     eng, finding, vault, tc, member, full = world
     intel = IntelItem(id=str(uuid.uuid4()), title="Shared intel")
     db_session.add(intel)
@@ -175,7 +175,7 @@ async def test_global_item_links_need_view_of_the_record(client, db_session, mak
     from) a record needs view of that record: 404 otherwise."""
     from models.infra_item import InfraItem
     from models.intel_item import IntelItem
-    from tests.test_security_center import _grant
+    from tests.factories import _grant
     eng, finding, vault, tc, member, full = world
     infra = InfraItem(id=str(uuid.uuid4()), name="redirector", infra_type="OTHER")
     intel = IntelItem(id=str(uuid.uuid4()), title="CVE note")

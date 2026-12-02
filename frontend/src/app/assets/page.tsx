@@ -28,7 +28,7 @@ import {
 } from '@/components/ui/table';
 import { CustomFieldListHeads, CustomFieldListCells } from '@/components/custom-fields/custom-field-list-columns';
 import {
-    Plus, Search, Eye, Edit, Trash2, Server, Loader2, MessageSquare,
+    Plus, Search, Eye, Edit, Trash2, Server, MessageSquare,
     ArrowUpDown, ArrowUp, ArrowDown
 } from 'lucide-react';
 import { useAssetsPage, useDeleteAsset } from '@/lib/hooks/use-assets';
@@ -41,6 +41,7 @@ import { toast } from 'sonner';
 import { useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
+import { Spinner } from '@/components/ui/spinner';
 
 const assetTypeColors: Record<string, string> = {
     IP_ADDRESS: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
@@ -105,7 +106,7 @@ function AssetListRow({ asset, handleView, handleEdit, handleDelete, deleteAsset
             <CustomFieldListCells entity="asset" value={asset.custom_fields} />
             <TableCell className="text-right">
                 <div className="flex justify-end gap-2">
-                    <Button
+                    <Button aria-label="View asset"
                         variant="ghost"
                         size="icon"
                         onClick={() => handleView(asset.id)}
@@ -114,7 +115,7 @@ function AssetListRow({ asset, handleView, handleEdit, handleDelete, deleteAsset
                         <Eye className="h-4 w-4" />
                     </Button>
                     {canEdit && (
-                        <Button
+                        <Button aria-label="Edit"
                             variant="ghost"
                             size="icon"
                             onClick={() => handleEdit(asset.id)}
@@ -124,7 +125,7 @@ function AssetListRow({ asset, handleView, handleEdit, handleDelete, deleteAsset
                         </Button>
                     )}
                     {canDelete && (
-                        <Button
+                        <Button aria-label="Delete"
                             variant="ghost"
                             size="icon"
                             onClick={() => handleDelete(asset.id)}
@@ -132,7 +133,7 @@ function AssetListRow({ asset, handleView, handleEdit, handleDelete, deleteAsset
                             className="text-slate-400 hover:text-red-400 hover:bg-slate-800"
                         >
                             {deleteAsset.isPending ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
+                                <Spinner />
                             ) : (
                                 <Trash2 className="h-4 w-4" />
                             )}
@@ -211,7 +212,7 @@ function AssetsList() {
 
         try {
             await deleteAsset.mutateAsync(id);
-            toast.success('Asset deleted successfully!');
+            toast.success('Asset deleted');
             refetch();
         } catch (error: any) {
             console.error('Failed to delete asset:', error);
@@ -271,7 +272,7 @@ function AssetsList() {
                     <CardContent>
                         {isLoading ? (
                             <div className="flex items-center justify-center py-10">
-                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                <Spinner size="xl" className="text-primary" />
                             </div>
                         ) : error ? (
                             <div className="text-center py-10 text-red-400">

@@ -23,7 +23,6 @@ import {
     FileText,
     ExternalLink,
     Link2,
-    Loader2,
     Trash2,
     Paperclip,
     Download,
@@ -35,6 +34,7 @@ import { SEVERITY_BADGE } from '@/lib/severity';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { timeAgo } from '@/lib/utils';
+import { Spinner } from '@/components/ui/spinner';
 
 // ── Constants ───────────────────────────────────────────────────
 
@@ -80,7 +80,7 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
                         <DialogTitle className="sr-only">Loading intel item</DialogTitle>
                     </DialogHeader>
                     <div className="flex items-center justify-center py-12">
-                        <Loader2 className="h-8 w-8 animate-spin text-cyan-400" />
+                        <Spinner size="xl" className="text-cyan-400" />
                     </div>
                 </DialogContent>
             </Dialog>
@@ -174,7 +174,7 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
                                     <span className="text-xs text-slate-500">({item.attachments?.length || 0})</span>
                                 </h4>
                                 {uploadAttachment.isPending && (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />
+                                    <Spinner size="sm" className="text-slate-400" />
                                 )}
                             </div>
                             {item.attachments && item.attachments.length > 0 ? (
@@ -187,7 +187,7 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
                                                 <span className="text-[10px] text-slate-600 shrink-0">{formatFileSize(att.file_size)}</span>
                                             </div>
                                             <div className="flex items-center gap-1 shrink-0">
-                                                <Button
+                                                <Button aria-label="Download"
                                                     variant="ghost"
                                                     size="icon"
                                                     className="h-6 w-6 text-slate-500 hover:text-cyan-400"

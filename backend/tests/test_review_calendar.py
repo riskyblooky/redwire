@@ -8,7 +8,7 @@ from datetime import datetime
 import pytest
 from sqlalchemy import update
 
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role
+from tests.factories import _assign, _make_engagement, _make_engagement_role
 
 _RANGE = {"start_date": "2026-03-01T00:00:00", "end_date": "2026-03-31T00:00:00", "count": 20}
 

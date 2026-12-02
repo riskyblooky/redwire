@@ -26,15 +26,17 @@ import {
     DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 import {
-    Upload, Loader2, CheckCircle, XCircle, Lock, Shield, Crown,
+    Upload, CheckCircle, XCircle, Lock, Shield, Crown,
     Trash2, ArrowLeft, Search, Eye, EyeOff, ChevronRight,
     AlertTriangle, Server, Target, FileText, Vault, Plus, Filter, KeyRound,
+    Loader2,
 } from 'lucide-react';
 import { cn, parseUTCDate } from '@/lib/utils';
 import Link from 'next/link';
 import { usePermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { apiErrorMessage } from '@/lib/api';
+import { Spinner } from '@/components/ui/spinner';
 
 interface SprayTrackerProps {
     engagementId: string;
@@ -130,7 +132,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                 create_missing_assets: createMissingAssets,
                 results: importPreview.results,
             });
-            toast.success('Spray campaign imported successfully');
+            toast.success('Spray campaign imported');
             closeImportDialog();
         } catch (error: any) {
             toast.error(`Import failed: ${apiErrorMessage(error) || error.message}`);
@@ -217,7 +219,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                 {/* Campaign list */}
                 {isLoading ? (
                     <div className="flex items-center justify-center py-20">
-                        <Loader2 className="h-8 w-8 text-slate-500 animate-spin" />
+                        <Spinner size="xl" className="text-slate-500" />
                     </div>
                 ) : campaigns.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-20 text-center">
@@ -551,7 +553,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                                     disabled={commitSpray.isPending || !importName.trim()}
                                 >
                                     {commitSpray.isPending ? (
-                                        <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Saving...</>
+                                        <><Spinner className="mr-2" /> Saving...</>
                                     ) : (
                                         <><CheckCircle className="h-4 w-4 mr-2" /> Import Campaign</>
                                     )}
@@ -605,7 +607,7 @@ function CampaignDetail({
     if (isLoading || !campaign) {
         return (
             <div className="flex items-center justify-center py-20">
-                <Loader2 className="h-8 w-8 text-slate-500 animate-spin" />
+                <Spinner size="xl" className="text-slate-500" />
             </div>
         );
     }
@@ -615,7 +617,7 @@ function CampaignDetail({
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                    <Button variant="ghost" size="icon" onClick={onBack} className="h-8 w-8 text-slate-400 hover:text-white">
+                    <Button aria-label="Back" variant="ghost" size="icon" onClick={onBack} className="h-8 w-8 text-slate-400 hover:text-white">
                         <ArrowLeft className="h-4 w-4" />
                     </Button>
                     <div>
@@ -655,13 +657,13 @@ function CampaignDetail({
                             disabled={isVaulting}
                         >
                             {isVaulting ? (
-                                <><Loader2 className="h-3 w-3 mr-1 animate-spin" /> Vaulting...</>
+                                <><Spinner size="xs" className="mr-1" /> Vaulting...</>
                             ) : (
                                 <><KeyRound className="h-3 w-3 mr-1" /> Vault {unvaultedHits} Hit{unvaultedHits > 1 ? 's' : ''}</>
                             )}
                         </Button>
                     )}
-                    <Button
+                    <Button aria-label="Delete"
                         variant="ghost" size="icon"
                         className="h-8 w-8 text-red-400 hover:text-red-300 hover:bg-red-500/10"
                         onClick={() => onDelete(campaignId)}

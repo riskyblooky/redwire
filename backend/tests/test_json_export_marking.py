@@ -11,7 +11,7 @@ import zipfile
 from models.evidence import Evidence
 from models.marking_profile import MarkingProfile, MarkingScheme
 from models.report_layout import ReportLayout, ReportSection, SectionType
-from tests.test_authz_boundaries import _make_engagement, _make_finding
+from tests.factories import _make_engagement, _make_finding
 from tests.test_report_content import _LEVELS
 
 

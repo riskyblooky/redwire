@@ -59,6 +59,7 @@ import { useCustomFieldDefs } from '@/lib/hooks/use-custom-fields';
 import { apiErrorMessage } from '@/lib/api';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Spinner } from '@/components/ui/spinner';
 
 const severities = [
     { value: 'CRITICAL', label: 'Critical', color: 'text-red-500 bg-red-500/10 border-red-500/20' },
@@ -289,7 +290,7 @@ export default function NewFindingPage() {
         } catch (error: any) {
             console.error('Failed to create finding:', error);
             const message = apiErrorMessage(error, 'Verification failed. Ensure all fields are valid.');
-            toast.error(`Creation Failed: ${message}`);
+            toast.error(`Couldn't create the finding: ${message}`);
         }
     };
 
@@ -300,7 +301,7 @@ export default function NewFindingPage() {
                 {/* Header */}
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                        <Button variant="ghost" size="icon" onClick={() => {
+                        <Button aria-label="Back" variant="ghost" size="icon" onClick={() => {
                             const backPath = engagementIdParam
                                 ? `/engagements/${engagementIdParam}?tab=findings`
                                 : '/findings';
@@ -343,7 +344,7 @@ export default function NewFindingPage() {
                             disabled={cannotCreateHere || createFinding.isPending}
                             className="bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-900/20 px-6"
                         >
-                            {createFinding.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                            {createFinding.isPending ? <Spinner className="mr-2" /> : <Save className="h-4 w-4 mr-2" />}
                             Create Finding
                         </Button>
                     </div>
@@ -503,7 +504,7 @@ export default function NewFindingPage() {
                                         <CardContent>
                                             {isLoadingAssets ? (
                                                 <div className="flex flex-col items-center justify-center py-12">
-                                                    <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
+                                                    <Spinner size="xl" className="text-primary mb-2" />
                                                     <p className="text-slate-500 text-sm">Loading engagement assets...</p>
                                                 </div>
                                             ) : assets.length === 0 ? (
@@ -740,7 +741,7 @@ export default function NewFindingPage() {
                                     </Label>
                                     <div className="grid grid-cols-1 gap-1.5 max-h-[200px] overflow-y-auto pr-2 custom-scrollbar">
                                         {isLoadingTags ? (
-                                            <div className="py-4 text-center"><Loader2 className="h-4 w-4 animate-spin mx-auto text-slate-600" /></div>
+                                            <div className="py-4 text-center"><Spinner className="mx-auto text-slate-600" /></div>
                                         ) : (
                                             tags.map(tag => (
                                                 <div

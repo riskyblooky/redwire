@@ -11,9 +11,10 @@ import {
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { Search, Bug, CheckSquare, Loader2, Link as LinkIcon, CheckCircle } from 'lucide-react';
+import { Search, Bug, CheckSquare, Link as LinkIcon, CheckCircle } from 'lucide-react';
 import { useFindings } from '@/lib/hooks/use-findings';
 import { useTestCases } from '@/lib/hooks/use-testcases';
+import { Spinner } from '@/components/ui/spinner';
 
 type LinkKind = 'finding' | 'testcase';
 export interface EvidenceLinkSelection {
@@ -194,7 +195,7 @@ export function EvidenceLinkDialog({ open, onOpenChange, engagementId, evidence,
                     <div className="flex gap-2">
                         <Button variant="outline" className="border-slate-700 text-slate-400 hover:text-white" onClick={() => onOpenChange(false)}>Cancel</Button>
                         <Button className="bg-primary hover:bg-primary/90 text-white" onClick={handleApply} disabled={isApplying}>
-                            {isApplying ? <><Loader2 className="h-4 w-4 animate-spin mr-1" /> Saving...</> : 'Save'}
+                            {isApplying ? <><Spinner className="mr-1" /> Saving...</> : 'Save'}
                         </Button>
                     </div>
                 </DialogFooter>

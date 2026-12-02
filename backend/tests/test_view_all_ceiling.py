@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from auth.permissions import engagement_permission_ceiling
 from models.permission import VIEW_ALL_ENGAGEMENT_GRANTS
-from tests.test_security_center import _grant
+from tests.factories import _grant
 
 
 async def test_view_all_ceiling_matches_the_canonical_grants(db_session, make_user):

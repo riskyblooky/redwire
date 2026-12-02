@@ -16,9 +16,10 @@ import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import api from '@/lib/api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Info, GitCommit, Clock, Package, Copy, Check, Loader2, ScrollText, ChevronRight } from 'lucide-react';
+import { Info, GitCommit, Clock, Package, Copy, Check, ScrollText, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { Spinner } from '@/components/ui/spinner';
 
 interface HealthPayload {
     status: string;
@@ -53,7 +54,7 @@ export function AboutPanel() {
         return (
             <Card className="border-slate-800 bg-slate-900/50 max-w-2xl">
                 <CardContent className="flex items-center justify-center py-12">
-                    <Loader2 className="h-6 w-6 animate-spin text-slate-500" />
+                    <Spinner size="lg" className="text-slate-500" />
                 </CardContent>
             </Card>
         );

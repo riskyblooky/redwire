@@ -24,7 +24,7 @@ import { ColumnToggle } from '@/components/ui/column-toggle';
 import { ResultCount } from '@/components/ui/result-count';
 import { useRouter } from 'next/navigation';
 import {
-    Search, Plus, Server, Loader2, ArrowUpDown, ArrowUp, ArrowDown, User as UserIcon,
+    Search, Plus, Server, ArrowUpDown, ArrowUp, ArrowDown, User as UserIcon,
     Sparkles, MoreVertical, Trash2, Edit, MessageSquare, X,
     StickyNote, Bug, CheckSquare, Filter, Download, Upload,
     Target, Globe, LinkIcon, Box, Monitor, NetworkIcon, Radar,
@@ -102,6 +102,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
 
 // ── Constants ────────────────────────────────────────────────────────
 /** "IP Address" / "ip_address" → IP_ADDRESS: stored types are the configured
@@ -294,7 +295,7 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                 {col('status') && <TableCell>
                     <div className="flex items-center gap-2">
                         {canEdit && (
-                            <Button size="icon" variant="ghost" title={asset.is_scanned ? "Mark as Not Scanned" : "Mark as Port Scanned"}
+                            <Button aria-label={asset.is_scanned ? "Mark as Not Scanned" : "Mark as Port Scanned"} size="icon" variant="ghost" title={asset.is_scanned ? "Mark as Not Scanned" : "Mark as Port Scanned"}
                                 onClick={(e) => { e.stopPropagation(); handleToggleAssetStatus(asset, 'is_scanned'); }}
                                 className={cn("h-8 w-8 rounded-full transition-all", asset.is_scanned ? "bg-blue-500/20 text-blue-400 border border-blue-500/30 shadow-[0_0_10px_rgba(59,130,246,0.2)]" : "text-slate-600 hover:text-slate-400 hover:bg-slate-800")}
                             >
@@ -302,7 +303,7 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                             </Button>
                         )}
                         {canEdit && (
-                            <Button size="icon" variant="ghost" title={asset.is_pwned ? "Mark as Not Pwned" : "Mark as Pwned"}
+                            <Button aria-label={asset.is_pwned ? "Mark as Not Pwned" : "Mark as Pwned"} size="icon" variant="ghost" title={asset.is_pwned ? "Mark as Not Pwned" : "Mark as Pwned"}
                                 onClick={(e) => { e.stopPropagation(); handleToggleAssetStatus(asset, 'is_pwned'); }}
                                 className={cn("h-8 w-8 rounded-full transition-all", asset.is_pwned ? "bg-red-500/20 text-red-500 border border-red-500/30 shadow-[0_0_15px_rgba(239,68,68,0.3)]" : "text-slate-600 hover:text-slate-400 hover:bg-slate-800")}
                             >
@@ -310,7 +311,7 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                             </Button>
                         )}
                         {canEdit && (
-                            <Button size="icon" variant="ghost" title={asset.in_scope ? "Remove from Scope" : "Add to Scope"}
+                            <Button aria-label={asset.in_scope ? "Remove from Scope" : "Add to Scope"} size="icon" variant="ghost" title={asset.in_scope ? "Remove from Scope" : "Add to Scope"}
                                 onClick={(e) => { e.stopPropagation(); handleToggleAssetStatus(asset, 'in_scope'); }}
                                 className={cn("h-8 w-8 rounded-full transition-all", asset.in_scope ? "bg-green-500/20 text-green-500 border border-green-500/30" : "bg-slate-800/50 text-slate-500 border border-slate-700/50")}
                             >
@@ -367,7 +368,7 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                 <TableCell className="text-right">
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:text-white" onClick={(e) => e.stopPropagation()}>
+                            <Button aria-label="More actions" variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:text-white" onClick={(e) => e.stopPropagation()}>
                                 <MoreVertical className="h-4 w-4" />
                             </Button>
                         </DropdownMenuTrigger>
@@ -630,13 +631,13 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
                             )}
                         </div>
                     )}
-                    <Button size="icon" variant="ghost" className={cn("h-9 w-9", showAdvancedFilters || hasAssetFilters ? "text-primary bg-primary/10" : "text-slate-400 hover:text-white")} title="Advanced Filters" onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}>
+                    <Button aria-label="Advanced Filters" size="icon" variant="ghost" className={cn("h-9 w-9", showAdvancedFilters || hasAssetFilters ? "text-primary bg-primary/10" : "text-slate-400 hover:text-white")} title="Advanced Filters" onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}>
                         <Filter className="h-4 w-4" />
                     </Button>
                     <ColumnToggle columns={assetColumns} visible={visibleCols} onToggle={toggleCol} />
                     <Popover>
                         <PopoverTrigger asChild>
-                            <Button size="icon" variant="ghost" className="h-9 w-9 text-slate-400 hover:text-white" title="View Settings">
+                            <Button aria-label="View Settings" size="icon" variant="ghost" className="h-9 w-9 text-slate-400 hover:text-white" title="View Settings">
                                 <Settings className="h-4 w-4" />
                             </Button>
                         </PopoverTrigger>
@@ -719,7 +720,7 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
                             disabled={Object.values(exportColumns).filter(Boolean).length === 0 || isExporting}
                             className="bg-primary hover:bg-primary/90"
                         >
-                            {isExporting ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Exporting...</> : <><Download className="h-4 w-4 mr-2" />Export</>}
+                            {isExporting ? <><Spinner className="mr-2" />Exporting...</> : <><Download className="h-4 w-4 mr-2" />Export</>}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -857,7 +858,7 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
 
             <CardContent>
                 {isLoading ? (
-                    <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+                    <div className="flex justify-center py-8"><Spinner size="lg" className="text-primary" /></div>
                 ) : assets.length === 0 ? (
                     <div className="text-center py-8 text-slate-400"><Server className="h-12 w-12 mx-auto mb-4 opacity-50" /><p>{p.q || hasAssetFilters ? 'No assets match the current search or filters' : 'No assets defined'}</p></div>
                 ) : (

@@ -13,7 +13,8 @@ import { useTags } from '@/lib/hooks/use-tags';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import { CheckCircle2, Loader2, TagsIcon } from 'lucide-react';
+import { CheckCircle2, TagsIcon } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 
 interface TagPickerFieldProps {
     selected: string[];
@@ -41,7 +42,7 @@ export function TagPickerField({ selected, onChange }: TagPickerFieldProps) {
             </Label>
             {isLoading ? (
                 <div className="py-4 text-center">
-                    <Loader2 className="h-4 w-4 animate-spin mx-auto text-slate-600" />
+                    <Spinner className="mx-auto text-slate-600" />
                 </div>
             ) : tags.length === 0 ? (
                 <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/40 p-3 text-xs text-slate-500">

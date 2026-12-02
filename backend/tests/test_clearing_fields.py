@@ -21,7 +21,7 @@ def u():
 
 
 async def _finding_with_port(db):
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     eng = await _make_engagement(db)
     asset = Asset(id=u(), engagement_id=eng.id, name="dc01", asset_type="Server", identifier=f"10.0.0.{uuid.uuid4().int % 250}")
     db.add(asset)
@@ -64,7 +64,7 @@ async def test_null_for_a_required_field_is_422(client, db_session, make_user, a
 
 async def test_phase_dates_can_be_cleared(client, db_session, make_user, authenticate_as):
     from models.engagement_phase import EngagementPhase
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     eng = await _make_engagement(db_session)
     ph = EngagementPhase(id=u(), engagement_id=eng.id, phase_name="PLANNING",
                          planned_start=datetime(2026, 1, 1), planned_end=datetime(2026, 1, 9))

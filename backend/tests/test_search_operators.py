@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 
 from routers.search import AndNode, CategoryNode, FieldNode, OrNode, TextNode, parse_query
-from tests.test_authz_boundaries import _make_engagement, _make_finding
+from tests.factories import _make_engagement, _make_finding
 
 
 def test_lowercase_and_or_not_are_words():

@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import {
-    Search, Bug, Target, Server, Key, Trash2, Loader2, CheckCircle, StickyNote, Radar,
+    Search, Bug, Target, Server, Key, Trash2, CheckCircle, StickyNote, Radar,
 } from 'lucide-react';
 import { useFindings } from '@/lib/hooks/use-findings';
 import { useTestCases } from '@/lib/hooks/use-testcases';
@@ -26,6 +26,7 @@ import { useInfraItems, useLinkInfra, useUnlinkInfra, useInfraByEntity } from '@
 import type { Note } from '@/lib/hooks/use-notes';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
+import { Spinner } from '@/components/ui/spinner';
 
 type ResourceType = 'findings' | 'testcases' | 'assets' | 'vault' | 'cleanup' | 'intel' | 'infra';
 
@@ -362,7 +363,7 @@ export function LinkNoteDialog({
                     <div className="flex gap-2">
                         <Button variant="outline" className="border-slate-700 text-slate-400 hover:text-white" onClick={() => handleOpenChange(false)}>Cancel</Button>
                         <Button className="bg-primary hover:bg-primary/90 text-white" onClick={handleApply} disabled={isApplying}>
-                            {isApplying ? <><Loader2 className="h-4 w-4 animate-spin mr-1" /> Applying...</> : 'Apply All'}
+                            {isApplying ? <><Spinner className="mr-1" /> Applying...</> : 'Apply All'}
                         </Button>
                     </div>
                 </DialogFooter>

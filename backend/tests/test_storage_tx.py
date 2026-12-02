@@ -78,7 +78,7 @@ async def test_delete_waits_for_commit(db_session):
 
 async def test_evidence_delete_that_fails_keeps_the_file(client, db_session, make_user, authenticate_as, monkeypatch):
     from models.evidence import Evidence
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     eng = await _make_engagement(db_session)
     key = _key()
     await storage_service.upload_file(b"evidence", key)
@@ -136,7 +136,7 @@ async def test_evidence_replace_is_transactional(client, db_session, make_user, 
     """Replacing an evidence file writes a new object: a failed save keeps
     the original and leaves no orphan; a good one deletes the old object."""
     from models.evidence import Evidence
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     eng = await _make_engagement(db_session)
     key = f"{uuid.uuid4()}.txt"
     await storage_service.upload_file(b"original", key)

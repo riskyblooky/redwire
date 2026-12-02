@@ -33,7 +33,7 @@ import {
 } from '@/components/ui/table';
 import { CustomFieldListHeads, CustomFieldListCells } from '@/components/custom-fields/custom-field-list-columns';
 import {
-    Plus, Search, Eye, Edit, Trash2, CheckSquare, Loader2, MessageSquare,
+    Plus, Search, Eye, Edit, Trash2, CheckSquare, MessageSquare,
     ChevronRight, ChevronDown, CornerDownRight
 } from 'lucide-react';
 import { useTestCasesPage, useTestCaseFacets, useDeleteTestCase, buildTestCaseTree, flattenTree, TestCaseTreeNode } from '@/lib/hooks/use-testcases';
@@ -45,6 +45,7 @@ import { useEngagements } from '@/lib/hooks/use-engagements';
 import { toast } from 'sonner';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
+import { Spinner } from '@/components/ui/spinner';
 
 const categoryLabels: Record<string, string> = {
     RECONNAISSANCE: 'Reconnaissance',
@@ -305,7 +306,7 @@ function TestCasesList() {
                     <CardContent className="px-0 pt-0">
                         {isLoading ? (
                             <div className="flex items-center justify-center py-10">
-                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                <Spinner size="xl" className="text-primary" />
                             </div>
                         ) : error ? (
                             <div className="text-center py-10 text-red-400">
@@ -409,7 +410,7 @@ function TestCasesList() {
                                                         <CustomFieldListCells entity="testcase" value={tc.custom_fields} />
                                                         <TableCell className="text-right pr-6">
                                                             <div className="flex justify-end gap-1">
-                                                                <Button
+                                                                <Button aria-label="View"
                                                                     variant="ghost" size="icon"
                                                                     onClick={() => router.push(`/testcases/${tc.id}`)}
                                                                     className="text-slate-400 hover:text-white"

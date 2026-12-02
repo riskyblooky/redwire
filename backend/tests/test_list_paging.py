@@ -24,7 +24,7 @@ async def _walk(client, url, params, page=2, unwrap=lambda d: d["items"]):
 
 async def test_engagements_findings_assets_page_without_gaps(client, db_session, make_user, authenticate_as):
     from models.asset import Asset
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     same = datetime(2026, 3, 1)
     engs = [await _make_engagement(db_session, name=f"tie {uuid.uuid4().hex[:6]}", start_date=same) for _ in range(7)]
     eng = engs[0]
@@ -62,7 +62,7 @@ async def test_engagements_with_proposed_lists(client, db_session, make_user, au
     has_global_permission further down made the name local to the whole
     function (UnboundLocalError). The Planning chart uses this call."""
     from models.engagement import EngagementStatus
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     eng = await _make_engagement(db_session, status=EngagementStatus.PROPOSED)
     await db_session.flush()
     eng_id = eng.id

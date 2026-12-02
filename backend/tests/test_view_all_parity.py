@@ -18,8 +18,8 @@ import uuid
 
 from fastapi.routing import APIRoute
 
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role, _make_finding
-from tests.test_view_all_engagements import _view_all_user
+from tests.factories import _assign, _make_engagement, _make_engagement_role, _make_finding
+from tests.factories import _view_all_user
 
 # Responses that describe the caller, or a global admin view keyed by an
 # engagement id (gated on the global permission itself, not a read of it).

@@ -7,10 +7,11 @@ import { useThreads, ResourceType } from '@/lib/hooks/use-discussions';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, MessageSquare, ChevronRight, Eye, EyeOff } from 'lucide-react';
+import { MessageSquare, ChevronRight, Eye, EyeOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import ThreadCard from './thread-card';
 import NewThreadDialog from './new-thread-dialog';
+import { Spinner } from '@/components/ui/spinner';
 
 interface DiscussionSectionProps {
     engagementId: string;
@@ -154,7 +155,7 @@ export default function DiscussionSection({
                 <CardContent>
                     {isLoading ? (
                         <div className="flex items-center justify-center py-12">
-                            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                            <Spinner size="lg" className="text-primary" />
                         </div>
                     ) : visibleThreads.length > 0 ? (
                         <div className="space-y-3">

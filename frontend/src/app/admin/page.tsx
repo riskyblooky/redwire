@@ -48,7 +48,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Shield, Users, AlertTriangle, CheckCircle2, XCircle, MoreVertical, Trash2, Edit, UserMinus, UserCheck, Settings, Check, Key, Clock, Activity, Ticket, Layers, Lock, KeyRound, BookOpen, Brain, Radar, Plus, Loader2, LayoutGrid, Plug, Mail, History, Info, ListPlus, Filter, Search, X, SlidersHorizontal, ShieldAlert } from 'lucide-react';
+import { Shield, Users, AlertTriangle, CheckCircle2, XCircle, MoreVertical, Trash2, Edit, UserMinus, UserCheck, Settings, Check, Key, Clock, Activity, Ticket, Layers, Lock, KeyRound, BookOpen, Brain, Radar, Plus, LayoutGrid, Plug, Mail, History, Info, ListPlus, Filter, Search, X, SlidersHorizontal, ShieldAlert } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
     DropdownMenu,
@@ -103,6 +103,7 @@ import {
     TabsTrigger,
 } from '@/components/ui/tabs';
 import { copyText } from '@/lib/clipboard';
+import { Spinner } from '@/components/ui/spinner';
 
 // Platform-role badge styling. Covers every UserRole so the users table shows
 // the real role (Operator / Team Lead / …) instead of a generic "User".
@@ -186,7 +187,7 @@ export default function AdminPage() {
         }
         try {
             await createUser.mutateAsync(createForm);
-            toast.success(`User '${createForm.username}' created successfully`);
+            toast.success(`User '${createForm.username}' created`);
             setIsCreateDialogOpen(false);
             setCreateForm({ username: '', email: '', password: '', full_name: '', role: UserRole.OPERATOR });
         } catch (error: any) {
@@ -227,7 +228,7 @@ export default function AdminPage() {
                     group_ids: editForm.groupIds
                 } as any
             });
-            toast.success('User updated successfully');
+            toast.success('User updated');
             setIsEditDialogOpen(false);
         } catch (error) {
             toast.error('Failed to update user');
@@ -240,7 +241,7 @@ export default function AdminPage() {
                 userId: user.id,
                 data: { is_active: !user.is_active }
             });
-            toast.success(`User account ${!user.is_active ? 'enabled' : 'disabled'} successfully`);
+            toast.success(`User account ${!user.is_active ? 'enabled' : 'disabled'}`);
         } catch (error) {
             toast.error('Failed to update user status');
         }
@@ -255,7 +256,7 @@ export default function AdminPage() {
 
         try {
             await deleteUser.mutateAsync(userId);
-            toast.success('User deleted successfully');
+            toast.success('User deleted');
         } catch (error: any) {
             toast.error(getErrorMessage(error, 'Failed to delete user'));
         }
@@ -274,7 +275,7 @@ export default function AdminPage() {
             const result = await resetPassword.mutateAsync(userId);
             setTempPassword(result.temporary_password);
             setIsPasswordDialogOpen(true);
-            toast.success('Password reset successfully');
+            toast.success('Password reset');
         } catch (error: any) {
             toast.error(getErrorMessage(error, 'Failed to reset password'));
         }
@@ -631,7 +632,7 @@ export default function AdminPage() {
                                                     {canManageUsers && user.can_manage ? (
                                                     <DropdownMenu>
                                                         <DropdownMenuTrigger asChild>
-                                                            <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-slate-800 text-slate-400">
+                                                            <Button aria-label="More actions" variant="ghost" size="icon" className="h-8 w-8 hover:bg-slate-800 text-slate-400">
                                                                 <MoreVertical className="h-4 w-4" />
                                                             </Button>
                                                         </DropdownMenuTrigger>
@@ -897,7 +898,7 @@ export default function AdminPage() {
                                 <code className="text-xl font-mono text-amber-400 select-all">
                                     {tempPassword}
                                 </code>
-                                <Button
+                                <Button aria-label="Copy password"
                                     variant="ghost"
                                     size="icon"
                                     onClick={async () => {
@@ -1014,7 +1015,7 @@ export default function AdminPage() {
                                 disabled={createUser.isPending}
                                 className="bg-primary hover:bg-primary/90 gap-2"
                             >
-                                {createUser.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                                {createUser.isPending ? <Spinner /> : <Plus className="h-4 w-4" />}
                                 Create User
                             </Button>
                         </div>
@@ -1110,7 +1111,7 @@ function SkillsAdminPanel() {
     const handleSeed = async () => {
         try {
             await seedSkills.mutateAsync();
-            toast.success('Default skills seeded successfully!');
+            toast.success('Default skills seeded');
         } catch (error: any) {
             toast.error(apiErrorMessage(error, 'Failed to seed skills'));
         }
@@ -1119,7 +1120,7 @@ function SkillsAdminPanel() {
     if (isLoading) {
         return (
             <div className="flex justify-center py-12">
-                <Loader2 className="h-8 w-8 animate-spin text-pink-400" />
+                <Spinner size="xl" className="text-pink-400" />
             </div>
         );
     }
@@ -1143,7 +1144,7 @@ function SkillsAdminPanel() {
                         disabled={seedSkills.isPending}
                         className="bg-pink-600 hover:bg-pink-700 text-white gap-2"
                     >
-                        {seedSkills.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Radar className="h-4 w-4" />}
+                        {seedSkills.isPending ? <Spinner /> : <Radar className="h-4 w-4" />}
                         Seed Default Skills
                     </Button>
                 )}

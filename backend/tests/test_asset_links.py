@@ -8,7 +8,7 @@ import uuid
 from models.associations import FindingAsset, TestCaseAsset
 from models.asset import Asset
 from models.testcase import TestCase
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role, _make_finding
+from tests.factories import _assign, _make_engagement, _make_engagement_role, _make_finding
 
 
 async def _seed(db):

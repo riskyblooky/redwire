@@ -77,7 +77,7 @@ async def test_automation_enable_disable_is_idempotent(client, db_session, make_
 
 async def test_thread_resolve_reopen_is_idempotent(client, db_session, make_user, authenticate_as):
     from models.discussion import Thread
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     admin = await make_user(role="admin")
     authenticate_as(admin)
     eng = await _make_engagement(db_session)
@@ -90,7 +90,7 @@ async def test_thread_resolve_reopen_is_idempotent(client, db_session, make_user
 
 
 async def test_note_null_clears_content_but_not_title(client, db_session, make_user, authenticate_as):
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     authenticate_as(await make_user(role="admin"))
     eng = await _make_engagement(db_session)
     n = (await client.post(f"/engagements/{eng.id}/notes", json={"title": "t", "content": "body"})).json()

@@ -6,12 +6,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Loader2, Paperclip, UploadCloud } from 'lucide-react';
+import { Paperclip, UploadCloud } from 'lucide-react';
 import { useUploadEvidence } from '@/lib/hooks/use-evidence';
 import { FileDropzone, SelectedFileCard } from '@/components/ui/file-dropzone';
 import { MAX_EVIDENCE_BYTES } from '@/lib/upload-limits';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
+import { Spinner } from '@/components/ui/spinner';
 
 interface AttachmentQuickAddDialogProps {
     open: boolean;
@@ -125,7 +126,7 @@ export function AttachmentQuickAddDialog({
                         disabled={!file || upload.isPending}
                         className="bg-primary hover:bg-primary/90 text-primary-foreground"
                     >
-                        {upload.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <UploadCloud className="h-4 w-4 mr-2" />}
+                        {upload.isPending ? <Spinner className="mr-2" /> : <UploadCloud className="h-4 w-4 mr-2" />}
                         Upload
                     </Button>
                 </DialogFooter>

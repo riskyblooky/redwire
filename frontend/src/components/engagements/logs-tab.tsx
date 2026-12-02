@@ -32,7 +32,6 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import {
-    Loader2,
     Search,
     History,
     Filter,
@@ -65,6 +64,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { useEngagement } from '@/lib/hooks/use-engagements';
+import { Spinner } from '@/components/ui/spinner';
 
 interface LogsTabProps {
     engagementId: string;
@@ -249,7 +249,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
 
                 {isLoading ? (
                     <div className="flex justify-center py-12">
-                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                        <Spinner size="xl" className="text-primary" />
                     </div>
                 ) : logs.length === 0 ? (
                     <div className="text-center py-12 border border-dashed border-slate-800 rounded-xl">
@@ -365,7 +365,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                             Showing {((currentPage - 1) * PAGE_SIZE) + 1}–{Math.min(currentPage * PAGE_SIZE, totalLogs)} of {totalLogs} entries
                         </p>
                         <div className="flex items-center gap-1">
-                            <Button
+                            <Button aria-label="First page"
                                 variant="outline"
                                 size="icon"
                                 className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30"
@@ -374,7 +374,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                             >
                                 <ChevronsLeft className="h-3.5 w-3.5" />
                             </Button>
-                            <Button
+                            <Button aria-label="Previous"
                                 variant="outline"
                                 size="icon"
                                 className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30"
@@ -386,7 +386,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                             <span className="text-xs text-slate-400 px-3 font-medium">
                                 Page {currentPage} of {totalPages}
                             </span>
-                            <Button
+                            <Button aria-label="Next"
                                 variant="outline"
                                 size="icon"
                                 className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30"
@@ -395,7 +395,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                             >
                                 <ChevronRight className="h-3.5 w-3.5" />
                             </Button>
-                            <Button
+                            <Button aria-label="Last page"
                                 variant="outline"
                                 size="icon"
                                 className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30"

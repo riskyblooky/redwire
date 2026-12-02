@@ -165,7 +165,7 @@ function InfraCard({ item, onView, onEdit, onDelete, canEdit, canDelete }: {
                     </div>
                     <div className="flex items-center gap-0.5 shrink-0">
                         {canEdit && (
-                            <Button
+                            <Button aria-label="Edit"
                                 variant="ghost"
                                 size="icon"
                                 className="h-7 w-7 text-slate-700 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity"
@@ -176,7 +176,7 @@ function InfraCard({ item, onView, onEdit, onDelete, canEdit, canDelete }: {
                             </Button>
                         )}
                         {canDelete && (
-                            <Button
+                            <Button aria-label="Delete"
                                 variant="ghost"
                                 size="icon"
                                 className="h-7 w-7 text-slate-700 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
@@ -216,6 +216,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { usePasswordBreachWarning } from '@/lib/hooks/use-wordlist';
 import { downloadBlob } from '@/lib/download';
+import { Spinner } from '@/components/ui/spinner';
 
 // Bloom filter password warning component
 function PasswordWarning({ password }: { password: string }) {
@@ -335,7 +336,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
         if (!ok) return;
         try {
             await deleteVault.mutateAsync({ infraItemId: itemId, vaultId: vi.id });
-            toast.success('Deleted');
+            toast.success('Vault item deleted');
         } catch { toast.error('Failed to delete'); }
     };
 
@@ -380,7 +381,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                 <DialogContent className="bg-slate-900 border-slate-700 text-white">
                     <DialogHeader><DialogTitle className="sr-only">Loading</DialogTitle></DialogHeader>
                     <div className="flex items-center justify-center py-12">
-                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                        <Spinner size="xl" className="text-primary" />
                     </div>
                 </DialogContent>
             </Dialog>
@@ -585,7 +586,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                                             disabled={updateVault.isPending}
                                                                             onClick={handleSaveEdit}
                                                                         >
-                                                                            {updateVault.isPending ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Save className="h-3 w-3 mr-1" />}
+                                                                            {updateVault.isPending ? <Spinner size="xs" className="mr-1" /> : <Save className="h-3 w-3 mr-1" />}
                                                                             Save
                                                                         </Button>
                                                                     </div>
@@ -849,7 +850,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                                 disabled={createVault.isPending || uploadVaultFile.isPending}
                                                                 onClick={handleAddVault}
                                                             >
-                                                                {(createVault.isPending || uploadVaultFile.isPending) ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
+                                                                {(createVault.isPending || uploadVaultFile.isPending) ? <Spinner size="xs" className="mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
                                                                 Add
                                                             </Button>
                                                         </div>
@@ -1165,7 +1166,7 @@ function Infrastructure() {
                 {/* Items Grid */}
                 {isLoading ? (
                     <div className="flex items-center justify-center py-20">
-                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                        <Spinner size="xl" className="text-primary" />
                     </div>
                 ) : items.length === 0 ? (
                     <Card className="border-slate-800 bg-slate-900/30">
@@ -1193,7 +1194,7 @@ function Infrastructure() {
                                     });
                                     if (!ok) return;
                                     await deleteItem.mutateAsync(item.id);
-                                    toast.success('Deleted');
+                                    toast.success('Infrastructure item deleted');
                                 }}
                                 canDelete={canDelete}
                             />
@@ -1338,7 +1339,7 @@ function Infrastructure() {
                         <div className="flex justify-end gap-2 pt-2">
                             <Button type="button" variant="outline" onClick={closeDialog} className="border-slate-700 text-slate-300 hover:bg-slate-800">Cancel</Button>
                             <Button type="submit" disabled={createItem.isPending || updateItem.isPending} className="bg-primary hover:bg-primary/90 text-white">
-                                {(createItem.isPending || updateItem.isPending) ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> {editingId ? 'Saving...' : 'Creating...'}</> : (editingId ? 'Save Changes' : 'Create')}
+                                {(createItem.isPending || updateItem.isPending) ? <><Spinner className="mr-2" /> {editingId ? 'Saving...' : 'Creating...'}</> : (editingId ? 'Save Changes' : 'Create')}
                             </Button>
                         </div>
                     </form>

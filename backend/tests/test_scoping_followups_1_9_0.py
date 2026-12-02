@@ -7,7 +7,7 @@ import uuid
 
 import pytest
 
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role, _make_finding
+from tests.factories import _assign, _make_engagement, _make_engagement_role, _make_finding
 
 
 async def _artifact(db, engagement, created_by=None):
@@ -127,7 +127,7 @@ async def test_activity_feed_drops_types_without_view(client, db_session, member
 
 async def test_activity_log_view_all_and_non_member(client, db_session, make_user, authenticate_as):
     from models.discussion import ActivityLog
-    from tests.test_view_all_engagements import _view_all_user
+    from tests.factories import _view_all_user
     eng = await _make_engagement(db_session)
     for rtype in ("finding", "vault"):
         db_session.add(ActivityLog(engagement_id=eng.id, action=f"created_{rtype}", resource_type=rtype,

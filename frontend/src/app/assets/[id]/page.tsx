@@ -25,7 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { ArrowLeft, Edit, Trash2, Calendar, FileText, Loader2, Radar, Skull, EyeOff, CheckCircle, CheckSquare, Sparkles, StickyNote, Bug, Server, Target, User, Clock, Lock, Key, Shield, Network, Plus, X, Copy } from 'lucide-react';
+import { ArrowLeft, Edit, Trash2, Calendar, FileText, Radar, Skull, EyeOff, CheckCircle, CheckSquare, Sparkles, StickyNote, Bug, Server, Target, User, Clock, Lock, Key, Shield, Network, Plus, X, Copy } from 'lucide-react';
 import { useAsset, useDeleteAsset, useUpdateAsset, useAddAssetPort, useDeleteAssetPort } from '@/lib/hooks/use-assets';
 import { useEngagement } from '@/lib/hooks/use-engagements';
 import { toast } from 'sonner';
@@ -67,6 +67,7 @@ import { InlineComboboxField, InlineComboboxOption } from '@/components/ui/inlin
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { copyText } from '@/lib/clipboard';
+import { Spinner } from '@/components/ui/spinner';
 
 const assetTypeAccentColors: Record<string, string> = {
     IP_ADDRESS: 'bg-blue-500',
@@ -211,7 +212,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
         return (
             <DashboardLayout>
                 <div className="flex items-center justify-center min-h-[400px]">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <Spinner size="xl" className="text-primary" />
                 </div>
             </DashboardLayout>
         );
@@ -227,7 +228,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
                 {/* Header */}
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                        <Button
+                        <Button aria-label="Back"
                             variant="ghost"
                             size="icon"
                             onClick={() => {
@@ -309,7 +310,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
                                     className="border-red-500/20 text-red-400 hover:bg-red-500/10"
                                 >
                                     {deleteAsset.isPending ? (
-                                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                        <Spinner className="mr-2" />
                                     ) : (
                                         <Trash2 className="h-4 w-4 mr-2" />
                                     )}
@@ -455,7 +456,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
                                                     }
                                                 }}
                                             >
-                                                {addPort.isPending ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
+                                                {addPort.isPending ? <Spinner size="xs" className="mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
                                                 Add
                                             </Button>
                                         </div>

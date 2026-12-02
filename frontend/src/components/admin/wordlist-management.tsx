@@ -29,7 +29,6 @@ import {
     Upload,
     Trash2,
     Database,
-    Loader2,
     CheckCircle2,
     XCircle,
     Clock,
@@ -41,6 +40,7 @@ import {
 import { toast } from 'sonner';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { Spinner } from '@/components/ui/spinner';
 
 export function WordlistManagement() {
     const { data: status, isLoading } = useWordlistStatus();
@@ -105,7 +105,7 @@ export function WordlistManagement() {
             case 'PROCESSING':
                 return (
                     <Badge className="bg-amber-500/10 text-amber-400 border-amber-500/20 gap-1 text-[10px]">
-                        <Loader2 className="h-3 w-3 animate-spin" />
+                        <Spinner size="xs" />
                         PROCESSING
                     </Badge>
                 );
@@ -124,7 +124,7 @@ export function WordlistManagement() {
     if (isLoading) {
         return (
             <div className="flex items-center justify-center p-12">
-                <Loader2 className="h-6 w-6 text-indigo-400 animate-spin" />
+                <Spinner size="lg" className="text-indigo-400" />
             </div>
         );
     }
@@ -171,7 +171,7 @@ export function WordlistManagement() {
                                 <Badge className="bg-green-500/10 text-green-400 border-green-500/20 text-[10px]">ACTIVE</Badge>
                             ) : status?.bloom_loading ? (
                                 <Badge className="bg-amber-500/10 text-amber-400 border-amber-500/20 gap-1 text-[10px]">
-                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                    <Spinner size="xs" />
                                     LOADING
                                 </Badge>
                             ) : (
@@ -295,7 +295,7 @@ export function WordlistManagement() {
                                         </TableCell>
                                         <TableCell className="text-right">
                                             {canManage && (
-                                            <Button
+                                            <Button aria-label="Delete"
                                                 variant="ghost"
                                                 size="icon"
                                                 className="h-8 w-8 hover:bg-slate-800 text-red-400 hover:text-red-300"

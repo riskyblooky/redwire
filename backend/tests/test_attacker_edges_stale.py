@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from models.asset import Asset
 from models.attacker_node import AttackerNode, AttackerNodeEdge
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 
 async def test_stale_attacker_edge_dropped(client, db_session, make_user, authenticate_as):

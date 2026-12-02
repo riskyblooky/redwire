@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Comment } from '@/lib/hooks/use-discussions';
 import { Button } from '@/components/ui/button';
-import { CheckCircle, Trash2, Pencil, Loader2 } from 'lucide-react';
+import { CheckCircle, Trash2, Pencil } from 'lucide-react';
 import { useResolveComment, useDeleteComment, useUpdateComment } from '@/lib/hooks/use-discussions';
 import { useCanDelete, useCanEdit, usePermission } from '@/lib/hooks/use-permissions';
 import { formatDistanceToNow } from 'date-fns';
@@ -13,6 +13,7 @@ import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialo
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { toast } from 'sonner';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
+import { Spinner } from '@/components/ui/spinner';
 
 interface CommentItemProps {
     comment: Comment;
@@ -135,7 +136,7 @@ export default function CommentItem({ comment, engagementId, currentUserId, user
                                 <div className="flex items-center gap-2">
                                     <Button size="sm" className="h-7 text-xs bg-primary hover:bg-primary/90 text-white"
                                         onClick={handleSaveEdit} disabled={updateComment.isPending}>
-                                        {updateComment.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Save'}
+                                        {updateComment.isPending ? <Spinner size="sm" /> : 'Save'}
                                     </Button>
                                     <Button size="sm" variant="ghost" className="h-7 text-xs text-slate-400"
                                         onClick={() => { setIsEditing(false); setDraft(comment.content || ''); }}>

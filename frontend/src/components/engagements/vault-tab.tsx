@@ -36,7 +36,7 @@ import {
 } from '@/components/ui/select';
 import {
     Lock, Key, Shield, Eye, EyeOff, Copy, Trash2, Plus,
-    MoreVertical, Loader2, Download, Search, Check, CheckCircle, AlertCircle, User as UserIcon, FileKey, Bug, CheckSquare, Link as LinkIcon, X, XCircle, StickyNote, Zap, AlertTriangle, Hash,
+    MoreVertical, Download, Search, Check, CheckCircle, AlertCircle, User as UserIcon, FileKey, Bug, CheckSquare, Link as LinkIcon, X, XCircle, StickyNote, Zap, AlertTriangle, Hash,
     LayoutGrid, List, ArrowUpDown, Server, Target,
 } from 'lucide-react';
 import { apiErrorMessage } from '@/lib/api';
@@ -58,6 +58,7 @@ import { ChainLinksDialog } from '@/components/engagements/chain-links-section';
 import { GitBranch } from 'lucide-react';
 import { copyText } from '@/lib/clipboard';
 import { downloadBlob } from '@/lib/download';
+import { Spinner } from '@/components/ui/spinner';
 
 interface VaultTabProps {
     engagementId: string;
@@ -160,7 +161,7 @@ const VaultItemCard = ({
                     </div>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:text-white">
+                            <Button aria-label="More actions" variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:text-white">
                                 <MoreVertical className="h-4 w-4" />
                             </Button>
                         </DropdownMenuTrigger>
@@ -230,7 +231,7 @@ const VaultItemCard = ({
                                         {isRevealed ? (revealed?.username || '—') : (item.has_username ? '•••' : '—')}
                                     </span>
                                     {item.has_username && (
-                                        <Button
+                                        <Button aria-label="Copy"
                                             variant="ghost" size="icon" className="h-5 w-5 text-slate-500 p-0"
                                             onClick={() => handleCopyField('username', `${item.id}-usr`)}
                                         >
@@ -246,7 +247,7 @@ const VaultItemCard = ({
                                         {isRevealed ? (revealed?.password || '—') : (item.has_password ? '••••••••••••' : '—')}
                                     </span>
                                     <div className="flex items-center gap-1">
-                                        <Button
+                                        <Button aria-label="Show or hide"
                                             variant="ghost" size="icon" className="h-5 w-5 text-slate-500 p-0"
                                             onClick={() => togglePassword(item.id)}
                                             disabled={!item.has_password && !item.has_username && !item.has_note}
@@ -254,7 +255,7 @@ const VaultItemCard = ({
                                             {isRevealed ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                                         </Button>
                                         {item.has_password && (
-                                            <Button
+                                            <Button aria-label="Copy"
                                                 variant="ghost" size="icon" className="h-5 w-5 text-slate-500 p-0"
                                                 onClick={() => handleCopyField('password', `${item.id}-pwd`)}
                                             >
@@ -280,7 +281,7 @@ const VaultItemCard = ({
                                     )}
                                     {wordlistResult === 'checking' && (
                                         <Badge className="bg-slate-800 text-slate-400 border-slate-700 text-[10px] gap-1">
-                                            <Loader2 className="h-3 w-3 animate-spin" /> Checking…
+                                            <Spinner size="xs" /> Checking…
                                         </Badge>
                                     )}
                                     {wordlistResult === 'found' && (
@@ -307,7 +308,7 @@ const VaultItemCard = ({
                                     )}
                                     {crackResult.status === 'cracking' && (
                                         <Badge className="bg-slate-800 text-slate-400 border-slate-700 text-[10px] gap-1">
-                                            <Loader2 className="h-3 w-3 animate-spin" /> Cracking…
+                                            <Spinner size="xs" /> Cracking…
                                         </Badge>
                                     )}
                                     {crackResult.status === 'cracked' && (
@@ -316,7 +317,7 @@ const VaultItemCard = ({
                                                 <CheckCircle className="h-3 w-3" /> {crackResult.hashType?.toUpperCase()}
                                             </Badge>
                                             <span className="text-xs text-emerald-400 font-mono font-bold">{crackResult.password}</span>
-                                            <Button
+                                            <Button aria-label="Copy"
                                                 variant="ghost" size="icon" className="h-4 w-4 text-emerald-400 p-0"
                                                 onClick={() => copyToClipboard(crackResult.password!, `${item.id}-cracked`)}
                                             >
@@ -358,7 +359,7 @@ const VaultItemCard = ({
                             <div className="flex items-center justify-between">
                                 <span className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Content</span>
                                 <div className="flex items-center gap-1">
-                                    <Button
+                                    <Button aria-label="Show or hide"
                                         variant="ghost" size="icon" className="h-5 w-5 text-slate-500 p-0"
                                         onClick={() => togglePassword(item.id)}
                                         disabled={!item.has_note}
@@ -366,7 +367,7 @@ const VaultItemCard = ({
                                         {isRevealed ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                                     </Button>
                                     {item.has_note && (
-                                        <Button
+                                        <Button aria-label="Copy"
                                             variant="ghost" size="icon" className="h-5 w-5 text-slate-500 p-0"
                                             onClick={() => handleCopyField('note', item.id)}
                                         >
@@ -510,11 +511,11 @@ const VaultItemRow = ({
                     <span className="text-xs font-mono text-primary truncate max-w-[90px]">
                         {isRevealed ? (revealed?.password || '—') : (item.has_password ? '••••••••' : '—')}
                     </span>
-                    <Button variant="ghost" size="icon" className="h-5 w-5 text-slate-500 p-0 flex-shrink-0" onClick={() => togglePassword(item.id)}>
+                    <Button aria-label="Show or hide" variant="ghost" size="icon" className="h-5 w-5 text-slate-500 p-0 flex-shrink-0" onClick={() => togglePassword(item.id)}>
                         {isRevealed ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                     </Button>
                     {item.has_password && (
-                        <Button variant="ghost" size="icon" className="h-5 w-5 text-slate-500 p-0 flex-shrink-0" onClick={() => handleCopyField('password', `${item.id}-pwd`)}>
+                        <Button aria-label="Copy" variant="ghost" size="icon" className="h-5 w-5 text-slate-500 p-0 flex-shrink-0" onClick={() => handleCopyField('password', `${item.id}-pwd`)}>
                             {copiedId === `${item.id}-pwd` ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
                         </Button>
                     )}
@@ -585,7 +586,7 @@ const VaultItemRow = ({
             <div className="flex-shrink-0">
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-500 hover:text-white">
+                        <Button aria-label="More actions" variant="ghost" size="icon" className="h-7 w-7 text-slate-500 hover:text-white">
                             <MoreVertical className="h-3.5 w-3.5" />
                         </Button>
                     </DropdownMenuTrigger>
@@ -603,12 +604,12 @@ const VaultItemRow = ({
                         </DropdownMenuItem>
                         {item.item_type === 'CREDENTIAL' && item.has_password && (
                             <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={handleCheckWordlist} disabled={checking}>
-                                {checking ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Search className="h-4 w-4 mr-2" />} Check Wordlist
+                                {checking ? <Spinner className="mr-2" /> : <Search className="h-4 w-4 mr-2" />} Check Wordlist
                             </DropdownMenuItem>
                         )}
                         {item.password_looks_like_hash && (
                             <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={handleCrackHash} disabled={cracking}>
-                                {cracking ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Zap className="h-4 w-4 mr-2" />} Crack Hash
+                                {cracking ? <Spinner className="mr-2" /> : <Zap className="h-4 w-4 mr-2" />} Crack Hash
                             </DropdownMenuItem>
                         )}
                         {item.item_type === 'FILE' && (
@@ -1212,7 +1213,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                                 onClick={handleAddItem}
                                 disabled={isSubmitting || !newItem.name.trim()}
                             >
-                                {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save to Vault'}
+                                {isSubmitting ? <Spinner /> : 'Save to Vault'}
                             </Button>
                         </DialogFooter>
                     </DialogContent>
@@ -1286,7 +1287,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                                     Cancel
                                 </Button>
                                 <Button className="bg-primary hover:bg-primary/90" onClick={handleUpdateItem} disabled={isSubmitting}>
-                                    {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Update Item'}
+                                    {isSubmitting ? <Spinner /> : 'Update Item'}
                                 </Button>
                             </DialogFooter>
                         </DialogContent>
@@ -1295,7 +1296,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                 {/* Content List */}
                 {isLoading ? (
                     <div className="flex justify-center py-20">
-                        <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
+                        <Spinner size="xl" className="text-indigo-500" />
                     </div>
                 ) : processedItems.length === 0 ? (
                     <div className="text-center py-20 bg-slate-900/20 border border-dashed border-slate-800 rounded-3xl">

@@ -349,7 +349,7 @@ export function SelectedFileCard({
                     <p className="truncate text-sm font-medium text-foreground">{file.name}</p>
                     <p className="text-[11px] text-muted-foreground">{formatFileSize(file.size)}</p>
                 </div>
-                <Button
+                <Button aria-label="Close"
                     type="button"
                     variant="ghost"
                     size="icon"

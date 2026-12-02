@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 import routers.attack_techniques as at
 from models.ai_settings import AiSetting
 from models.finding import Finding, Severity
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 
 async def _setup(db_session, make_user, monkeypatch, n=3):

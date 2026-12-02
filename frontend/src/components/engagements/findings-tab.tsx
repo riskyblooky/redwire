@@ -22,7 +22,7 @@ import { CustomFieldListHeads, CustomFieldListCells, useCustomFieldListDefs, cus
 import { ColumnToggle } from '@/components/ui/column-toggle';
 import { useRouter } from 'next/navigation';
 import {
-    Search, Plus, Bug, Loader2, ArrowUpDown, ArrowUp, ArrowDown,
+    Search, Plus, Bug, ArrowUpDown, ArrowUp, ArrowDown,
     Lock, Sparkles, Server, MoreVertical, Trash2, Edit, MessageSquare,
     StickyNote, Radar, Settings, Filter, X, Link as LinkIcon, Paperclip, GitBranch, CheckSquare,
 } from 'lucide-react';
@@ -88,6 +88,7 @@ import { FindingDetailSheet } from '@/components/engagements/finding-detail-shee
 import { ChainLinksDialog } from '@/components/engagements/chain-links-section';
 import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { ScoreModelPolicyBadge } from '@/components/findings/score-model-policy-badge';
+import { Spinner } from '@/components/ui/spinner';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -169,7 +170,7 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
 
         try {
             await deleteFinding.mutateAsync(finding.id);
-            toast.success('Finding deleted successfully');
+            toast.success('Finding deleted');
         } catch (error: any) {
             console.error('Failed to delete finding:', error);
             toast.error(getErrorMessage(error, 'Failed to delete finding'));
@@ -257,7 +258,7 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
                 <TableCell className="text-right">
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:text-white" onClick={(e) => e.stopPropagation()}>
+                            <Button aria-label="More actions" variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:text-white" onClick={(e) => e.stopPropagation()}>
                                 <MoreVertical className="h-4 w-4" />
                             </Button>
                         </DropdownMenuTrigger>
@@ -523,7 +524,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
                     <span className="w-32 shrink-0 flex justify-end overflow-hidden mr-1">
                         {!isLoading && <ResultCount count={total} total={facets?.total} noun="finding" />}
                     </span>
-                    <Button
+                    <Button aria-label="Advanced Filters"
                         size="icon" variant="ghost"
                         className={cn("h-9 w-9", hasActiveFilters ? "text-primary bg-primary/10" : "text-slate-400 hover:text-white")}
                         title="Advanced Filters"
@@ -534,7 +535,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
                     <ColumnToggle columns={findingColumns} visible={visibleCols} onToggle={toggleCol} />
                     <Popover>
                         <PopoverTrigger asChild>
-                            <Button size="icon" variant="ghost" className="h-9 w-9 text-slate-400 hover:text-white" title="View Settings">
+                            <Button aria-label="View Settings" size="icon" variant="ghost" className="h-9 w-9 text-slate-400 hover:text-white" title="View Settings">
                                 <Settings className="h-4 w-4" />
                             </Button>
                         </PopoverTrigger>
@@ -672,7 +673,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
             <CardContent>
                 {isLoading ? (
                     <div className="flex justify-center py-8">
-                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                        <Spinner size="lg" className="text-primary" />
                     </div>
                 ) : total === 0 ? (
                     <div className="text-center py-8 text-slate-400">

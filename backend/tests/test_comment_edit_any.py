@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import uuid
 
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role
+from tests.factories import _assign, _make_engagement, _make_engagement_role
 
 
 async def test_comment_edit_owner_rule(client, db_session, make_user, authenticate_as):

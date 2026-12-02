@@ -6,7 +6,7 @@ from __future__ import annotations
 
 
 async def test_put_response_matches_get(client, db_session, make_user, authenticate_as):
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     admin = await make_user(role="admin")
     eng = await _make_engagement(db_session, created_by=admin.id)
     authenticate_as(admin)

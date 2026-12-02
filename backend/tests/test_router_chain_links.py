@@ -24,10 +24,10 @@ from sqlalchemy import select
 
 from models.engagement import Engagement
 from models.finding import Finding, Severity, FindingStatus
-from models.testcase import TestCase
 from models.vault import VaultItem
 from models.chain_link import ChainLink
 from models.associations import FindingTestCase
+from tests.factories import _make_testcase
 
 
 async def _make_engagement(db, name="Chain Eng") -> Engagement:
@@ -48,16 +48,6 @@ async def _make_finding(db, engagement_id, title="SQLi") -> Finding:
     db.add(f)
     await db.flush()
     return f
-
-
-async def _make_testcase(db, engagement_id, title="Exploit") -> TestCase:
-    tc = TestCase(
-        id=str(uuid.uuid4()), engagement_id=engagement_id, title=title,
-        category="web", description="d",
-    )
-    db.add(tc)
-    await db.flush()
-    return tc
 
 
 async def _make_vault(db, engagement_id, name="DC creds") -> VaultItem:

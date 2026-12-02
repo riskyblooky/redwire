@@ -42,7 +42,7 @@ import {
 import { CustomFieldListHeads, CustomFieldListCells } from '@/components/custom-fields/custom-field-list-columns';
 import { MarkingProfilePill } from '@/components/marking/marking-profile-pill';
 import { useMarkingProfiles, type MarkingProfile } from '@/lib/hooks/use-marking-profiles';
-import { Plus, Search, Eye, Edit, Trash2, Briefcase, Loader2, ArrowUpDown, ArrowUp, ArrowDown, Upload, Download, Users, ArrowRight, CheckCircle2, AlertCircle, MoreHorizontal, Filter, X, KeyRound, Tag as TagIcon } from 'lucide-react';
+import { Plus, Search, Eye, Edit, Trash2, Briefcase, ArrowUpDown, ArrowUp, ArrowDown, Upload, Download, Users, ArrowRight, CheckCircle2, AlertCircle, MoreHorizontal, Filter, X, KeyRound, Tag as TagIcon } from 'lucide-react';
 import { useEngagementsPage, useDeleteEngagement } from '@/lib/hooks/use-engagements';
 import { useTags } from '@/lib/hooks/use-findings';
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
@@ -59,6 +59,7 @@ import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialo
 import api, { apiErrorMessage } from '@/lib/api';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
+import { Spinner } from '@/components/ui/spinner';
 
 
 
@@ -145,7 +146,7 @@ const EngagementRow = ({ engagement, handleView, handleEdit, handleDelete, handl
             <TableCell className="text-right">
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button
+                        <Button aria-label="More actions"
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 text-slate-400 hover:text-white hover:bg-slate-800"
@@ -175,7 +176,7 @@ const EngagementRow = ({ engagement, handleView, handleEdit, handleDelete, handl
                                 disabled={isExporting === engagement.id}
                             >
                                 {isExporting === engagement.id ? (
-                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                    <Spinner className="mr-2" />
                                 ) : (
                                     <Download className="h-4 w-4 mr-2" />
                                 )}
@@ -191,7 +192,7 @@ const EngagementRow = ({ engagement, handleView, handleEdit, handleDelete, handl
                                     disabled={isDeleting}
                                 >
                                     {isDeleting ? (
-                                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                        <Spinner className="mr-2" />
                                     ) : (
                                         <Trash2 className="h-4 w-4 mr-2" />
                                     )}
@@ -601,7 +602,7 @@ function EngagementsList() {
                             className="border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800"
                         >
                             {isImporting ? (
-                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                <Spinner className="mr-2" />
                             ) : (
                                 <Upload className="h-4 w-4 mr-2" />
                             )}
@@ -804,7 +805,7 @@ function EngagementsList() {
 
                         {isLoading ? (
                             <div className="flex items-center justify-center py-10">
-                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                <Spinner size="xl" className="text-primary" />
                             </div>
                         ) : error ? (
                             <div className="text-center py-10 text-red-400">
@@ -1031,7 +1032,7 @@ function EngagementsList() {
                                 className="bg-primary hover:bg-primary/90 text-white"
                             >
                                 {isImporting ? (
-                                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Importing...</>
+                                    <><Spinner className="mr-2" /> Importing...</>
                                 ) : (
                                     <><Upload className="h-4 w-4 mr-2" /> Import Engagement</>
                                 )}

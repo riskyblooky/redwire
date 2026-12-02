@@ -83,7 +83,7 @@ _NO_DETAIL = {"tag", "calendar-event"}
 @pytest.mark.parametrize("name, create, body, listing, item", CASES, ids=[c[0] for c in CASES])
 async def test_deleted_item_leaves_the_list(name, create, body, listing, item,
                                             client, db_session, make_user, authenticate_as, monkeypatch):
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
 
     admin = await make_user(role="admin")
     eng = await _make_engagement(db_session, created_by=admin.id)

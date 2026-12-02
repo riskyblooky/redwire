@@ -17,10 +17,10 @@ import {
     CheckCircle2,
     MessageSquareWarning,
     ShieldCheck,
-    Loader2,
     Trash2,
     UserRound,
 } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 
 
 export function FindingPeerReview({ findingId }: { findingId: string }) {
@@ -36,7 +36,7 @@ export function FindingPeerReview({ findingId }: { findingId: string }) {
             <div className="space-y-3">
                 <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Peer Review</h4>
                 <div className="flex items-center gap-2 text-xs text-slate-500">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading…
+                    <Spinner size="sm" /> Loading…
                 </div>
             </div>
         );
@@ -148,7 +148,7 @@ export function FindingPeerReview({ findingId }: { findingId: string }) {
                             disabled={submit.isPending}
                             className="flex-1 h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs"
                         >
-                            {pending === 'APPROVED' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                            {pending === 'APPROVED' ? <Spinner size="sm" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
                             Approve
                         </Button>
                         <Button
@@ -158,7 +158,7 @@ export function FindingPeerReview({ findingId }: { findingId: string }) {
                             disabled={submit.isPending}
                             className="flex-1 h-8 gap-1.5 border-orange-500/30 text-orange-400 hover:bg-orange-500/10 text-xs"
                         >
-                            {pending === 'CHANGES_REQUESTED' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageSquareWarning className="h-3.5 w-3.5" />}
+                            {pending === 'CHANGES_REQUESTED' ? <Spinner size="sm" /> : <MessageSquareWarning className="h-3.5 w-3.5" />}
                             Changes
                         </Button>
                     </div>

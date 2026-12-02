@@ -10,7 +10,7 @@ import uuid
 
 async def test_org_list_matches_single_rule_access(client, db_session, make_user, authenticate_as):
     from models.automation import AutomationRule
-    from tests.test_user_manager_ceiling import _group, _join
+    from tests.factories import _group, _join
     viewer = await make_user()
     await _join(db_session, viewer, await _group(db_session, "automation_view"))
     other = await make_user()

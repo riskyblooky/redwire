@@ -6,26 +6,12 @@ vault access the API then refused."""
 
 from __future__ import annotations
 
-import uuid
 
-from models.permission import Permission
-
-
-async def _view_all_user(db_session, make_user):
-    from models.group import Group, user_groups
-    from models.permission import GroupPermissions
-    u = await make_user()
-    g = Group(id=str(uuid.uuid4()), name=f"view-all {uuid.uuid4().hex[:6]}")
-    db_session.add(g)
-    await db_session.flush()
-    db_session.add(GroupPermissions(group_id=g.id, permissions=[Permission.VIEW_ALL_ENGAGEMENTS.value]))
-    await db_session.execute(user_groups.insert().values(user_id=u.id, group_id=g.id))
-    await db_session.flush()
-    return u
+from tests.factories import _view_all_user
 
 
 async def test_view_all_reads_everything_but_the_vault(client, db_session, make_user, authenticate_as):
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     eng = await _make_engagement(db_session)
     u = await _view_all_user(db_session, make_user)
     eid = eng.id
@@ -45,7 +31,7 @@ async def test_view_all_reads_everything_but_the_vault(client, db_session, make_
 
 
 async def test_without_view_all_still_403(client, db_session, make_user, authenticate_as):
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     eng = await _make_engagement(db_session)
     u = await make_user()
     eid = eng.id

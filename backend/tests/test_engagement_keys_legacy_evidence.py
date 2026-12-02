@@ -8,7 +8,7 @@ import uuid
 from models.evidence import Evidence
 from models.finding import Finding, Severity
 from models.testcase import TestCase
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 from utils.storage_cleanup import engagement_object_keys
 
 

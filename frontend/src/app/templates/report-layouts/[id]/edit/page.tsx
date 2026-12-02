@@ -54,8 +54,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import {
-    ArrowLeft, Plus, GripVertical, Trash2, Save, Loader2,
-    LayoutTemplate, Type, Search, ClipboardList, ChevronDown, Sparkles,
+    ArrowLeft, Plus, GripVertical, Trash2, Save, LayoutTemplate, Type, Search, ClipboardList, ChevronDown, Sparkles,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -70,6 +69,7 @@ import dynamic from 'next/dynamic';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useSnapshotDirty } from '@/lib/hooks/use-snapshot-dirty';
+import { Spinner } from '@/components/ui/spinner';
 
 const TiptapEditor = dynamic(() => import('@/components/ui/tiptap-editor'), { ssr: false });
 
@@ -145,7 +145,7 @@ function SortableSectionCard({
             <Badge variant="outline" className={cn('text-[10px] gap-1 shrink-0', typeColor)}>
                 {typeIcon} {typeLabel}
             </Badge>
-            <Button
+            <Button aria-label="Delete"
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
@@ -284,7 +284,7 @@ export default function ReportLayoutTemplateEditPage() {
         return (
             <DashboardLayout>
                 <div className="flex items-center justify-center h-96">
-                    <Loader2 className="h-8 w-8 animate-spin text-slate-500" />
+                    <Spinner size="xl" className="text-slate-500" />
                 </div>
             </DashboardLayout>
         );
@@ -297,7 +297,7 @@ export default function ReportLayoutTemplateEditPage() {
                 {/* Header */}
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                        <Button
+                        <Button aria-label="Back"
                             variant="ghost"
                             size="icon"
                             className="text-slate-400 hover:text-white"
@@ -326,7 +326,7 @@ export default function ReportLayoutTemplateEditPage() {
                             disabled={isPending || !name.trim()}
                             className="bg-primary hover:bg-primary/90 text-white gap-2"
                         >
-                            {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                            {isPending ? <Spinner /> : <Save className="h-4 w-4" />}
                             {isNew ? 'Create' : 'Save'}
                         </Button>
                     </div>

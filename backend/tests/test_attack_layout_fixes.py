@@ -7,7 +7,7 @@ import uuid
 
 from models.attack_graph_layout import AttackGraphLayout
 from schemas._field_limits import MAX_GRAPH_NODES
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 
 async def test_legacy_put_capped_and_orphan_layout_listed(client, db_session, make_user, authenticate_as):

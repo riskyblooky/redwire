@@ -9,7 +9,7 @@ from datetime import datetime
 
 from models.evidence import Evidence
 from models.finding import Finding, Severity
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 
 async def test_stats_aggregates(client, db_session, make_user, authenticate_as):

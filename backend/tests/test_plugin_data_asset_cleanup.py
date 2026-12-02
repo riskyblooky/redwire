@@ -6,7 +6,7 @@ import uuid
 
 from sqlalchemy import select
 
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 
 async def _asset_with_blobs(db):

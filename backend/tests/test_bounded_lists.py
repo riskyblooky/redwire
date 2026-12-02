@@ -11,7 +11,7 @@ async def test_lists_page(client, db_session, make_user, authenticate_as):
     from models.calendar import CalendarEvent
     from models.discussion import Thread
     from models.note import Note
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     admin = await make_user(role="admin")
     eng = await _make_engagement(db_session, created_by=admin.id)
     t0 = datetime(2030, 1, 1)

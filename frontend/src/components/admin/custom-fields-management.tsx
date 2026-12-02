@@ -35,6 +35,7 @@ import {
     useDeleteCustomFieldDef, useReorderCustomFieldDefs,
     type CustomFieldEntity, type CustomFieldDef, type CustomFieldType,
 } from '@/lib/hooks/use-custom-fields';
+import { Spinner } from '@/components/ui/spinner';
 
 const ENTITIES: { key: CustomFieldEntity; label: string; icon: React.ElementType }[] = [
     { key: 'engagement', label: 'Engagements', icon: Briefcase },
@@ -240,11 +241,11 @@ export default function CustomFieldsManagement() {
                                         {d.show_in_report && <Badge className="text-[9px] bg-emerald-500/10 text-emerald-400 border-emerald-500/30">In report</Badge>}
                                     </div>
                                 </div>
-                                <Button size="icon" variant="ghost" className="h-8 w-8 text-slate-500 hover:text-white" onClick={() => openEdit(d)}>
+                                <Button aria-label="Edit" size="icon" variant="ghost" className="h-8 w-8 text-slate-500 hover:text-white" onClick={() => openEdit(d)}>
                                     <Pencil className="h-3.5 w-3.5" />
                                 </Button>
                                 {canManage && (
-                                <Button size="icon" variant="ghost" className="h-8 w-8 text-slate-500 hover:text-red-400" onClick={() => remove(d)}>
+                                <Button aria-label="Delete" size="icon" variant="ghost" className="h-8 w-8 text-slate-500 hover:text-red-400" onClick={() => remove(d)}>
                                     <Trash2 className="h-3.5 w-3.5" />
                                 </Button>
                                 )}
@@ -334,7 +335,7 @@ export default function CustomFieldsManagement() {
                         {canManage && (
                         <Button onClick={submit} disabled={!draft.label.trim() || busy}
                             className="bg-primary hover:bg-primary/90 text-primary-foreground">
-                            {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+                            {busy ? <Spinner className="mr-2" /> : null}
                             {draft.id ? 'Save' : 'Create'}
                         </Button>
                         )}

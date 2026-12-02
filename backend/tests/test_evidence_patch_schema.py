@@ -9,7 +9,7 @@ import uuid
 
 async def test_evidence_patch_is_typed(client, db_session, make_user, authenticate_as):
     from models.evidence import Evidence
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     admin = await make_user(role="admin")
     eng = await _make_engagement(db_session, created_by=admin.id)
     ev = Evidence(id=str(uuid.uuid4()), engagement_id=eng.id, filename="a.txt", original_filename="a.txt",

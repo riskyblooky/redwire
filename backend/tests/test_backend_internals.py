@@ -96,3 +96,32 @@ def test_env_vars_with_shared_defaults_are_read_in_config():
             if re.search(rf"(getenv|environ\.get|environ\[)\(?[\"']{n}[\"']", p.read_text()):
                 bad.append(f"{p.name}: {n}")
     assert not bad, bad
+
+
+def test_admin_guide_copies_match():
+    """backend/help/admin.md (served in-app) and docs/ADMIN_GUIDE.md are the
+    same document; they drifted apart once, so edit one and copy it."""
+    import pytest
+    guide = ROOT.parent / "docs" / "ADMIN_GUIDE.md"
+    if not guide.exists():  # the backend image ships without docs/
+        pytest.skip("docs/ not present")
+    assert (ROOT / "help" / "admin.md").read_text() == guide.read_text()
+
+
+def test_shared_factories_come_from_tests_factories():
+    """Model factories live in tests/factories.py; a test module must not import
+    one from another test module (that couples suites to each other's files)."""
+    import ast
+    from pathlib import Path
+
+    tests_dir = Path(__file__).parent
+    shared = {
+        n.name for n in ast.parse((tests_dir / "factories.py").read_text()).body
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    bad = []
+    for path in tests_dir.glob("test_*.py"):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("tests.test_"):
+                bad += [f"{path.name}: {a.name} from {node.module}" for a in node.names if a.name in shared]
+    assert not bad, bad

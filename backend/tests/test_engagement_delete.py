@@ -26,7 +26,7 @@ from models.note import Note
 from models.spray import SprayCampaign, SprayResult
 from models.testcase import TestCase as TestCaseModel
 from models.vault import VaultItem
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role, _make_finding
+from tests.factories import _assign, _make_engagement, _make_engagement_role, _make_finding
 
 
 @pytest.fixture

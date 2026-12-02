@@ -23,7 +23,7 @@ def captured(monkeypatch):
 async def _setup(client, db_session, make_user, authenticate_as):
     import uuid
     from models.report_layout import ReportLayout, ReportSection, SectionType
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     admin = await make_user(role="admin")
     eng = await _make_engagement(db_session, created_by=admin.id)
     layout = ReportLayout(id=str(uuid.uuid4()), engagement_id=eng.id, name="L")

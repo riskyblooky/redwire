@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Plus, Settings2, Save, X, Move, Maximize2, Loader2, MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Settings2, Save, X, Move, Maximize2, MoreVertical, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import WidgetRenderer, { WidgetDataContext } from '@/components/dashboard/widget-renderer';
@@ -24,6 +24,7 @@ import WidgetPicker from '@/components/dashboard/widget-picker';
 import { SIZE_SPANS, layoutToRGL, rglToLayout } from '@/lib/widget-layout';
 import type { DashboardWidgetDef, LayoutItem } from '@/lib/hooks/use-dashboard-widgets';
 import { useSaveStatsPageLayout, type StatsPage } from '@/lib/hooks/use-stats-pages';
+import { Spinner } from '@/components/ui/spinner';
 
 const DashboardGrid = dynamic(() => import('@/components/dashboard/dashboard-grid'), { ssr: false });
 
@@ -100,7 +101,7 @@ export default function StatsPageView({ page, widgets, canManage, onRename, onDe
                             </Button>
                             <Button size="sm" onClick={handleSave} disabled={saveLayout.isPending}
                                 className="bg-green-600 hover:bg-green-500 text-white h-8 text-xs gap-1.5">
-                                {saveLayout.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                                {saveLayout.isPending ? <Spinner size="sm" /> : <Save className="h-3.5 w-3.5" />}
                                 Save Layout
                             </Button>
                         </>
@@ -114,7 +115,7 @@ export default function StatsPageView({ page, widgets, canManage, onRename, onDe
                     {/* Page actions (rename / delete) collapsed into a menu */}
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button size="icon" variant="outline"
+                            <Button aria-label="More actions" size="icon" variant="outline"
                                 className="border-slate-700 text-slate-400 hover:bg-slate-800 h-8 w-8">
                                 <MoreVertical className="h-4 w-4" />
                             </Button>

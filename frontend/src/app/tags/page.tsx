@@ -58,13 +58,13 @@ import {
     Search,
     Pencil,
     Trash2,
-    Loader2,
     Bug,
     ShieldAlert,
     Palette,
     FlaskConical,
     Briefcase,
 } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 
 // ─── Color presets ───────────────────────────────────────────────
 const COLOR_PRESETS = [
@@ -255,7 +255,7 @@ export default function TagsPage() {
                             <CardContent>
                                 {isLoading ? (
                                     <div className="flex items-center justify-center py-12">
-                                        <Loader2 className="h-6 w-6 animate-spin text-slate-500" />
+                                        <Spinner size="lg" className="text-slate-500" />
                                     </div>
                                 ) : filteredTags.length === 0 ? (
                                     <div className="text-center py-12 text-slate-500">
@@ -301,7 +301,7 @@ export default function TagsPage() {
                                                         {canManage && (
                                                             <TableCell className="text-right">
                                                                 <div className="flex items-center justify-end gap-1">
-                                                                    <Button
+                                                                    <Button aria-label="Edit"
                                                                         size="icon"
                                                                         variant="ghost"
                                                                         className="h-8 w-8 text-slate-400 hover:text-white"
@@ -309,7 +309,7 @@ export default function TagsPage() {
                                                                     >
                                                                         <Pencil className="h-3.5 w-3.5" />
                                                                     </Button>
-                                                                    <Button
+                                                                    <Button aria-label="Delete"
                                                                         size="icon"
                                                                         variant="ghost"
                                                                         className="h-8 w-8 text-red-400 hover:text-red-300 hover:bg-red-500/10"
@@ -365,7 +365,7 @@ export default function TagsPage() {
                             <CardContent>
                                 {isLoading ? (
                                     <div className="flex items-center justify-center py-12">
-                                        <Loader2 className="h-6 w-6 animate-spin text-slate-500" />
+                                        <Spinner size="lg" className="text-slate-500" />
                                     </div>
                                 ) : filteredTags.length === 0 ? (
                                     <div className="text-center py-12 text-slate-500">
@@ -411,7 +411,7 @@ export default function TagsPage() {
                                                         {canManage && (
                                                             <TableCell className="text-right">
                                                                 <div className="flex items-center justify-end gap-1">
-                                                                    <Button
+                                                                    <Button aria-label="Edit"
                                                                         size="icon"
                                                                         variant="ghost"
                                                                         className="h-8 w-8 text-slate-400 hover:text-white"
@@ -419,7 +419,7 @@ export default function TagsPage() {
                                                                     >
                                                                         <Pencil className="h-3.5 w-3.5" />
                                                                     </Button>
-                                                                    <Button
+                                                                    <Button aria-label="Delete"
                                                                         size="icon"
                                                                         variant="ghost"
                                                                         className="h-8 w-8 text-red-400 hover:text-red-300 hover:bg-red-500/10"
@@ -475,7 +475,7 @@ export default function TagsPage() {
                             <CardContent>
                                 {isLoading ? (
                                     <div className="flex items-center justify-center py-12">
-                                        <Loader2 className="h-6 w-6 animate-spin text-slate-500" />
+                                        <Spinner size="lg" className="text-slate-500" />
                                     </div>
                                 ) : filteredTags.length === 0 ? (
                                     <div className="text-center py-12 text-slate-500">
@@ -521,7 +521,7 @@ export default function TagsPage() {
                                                         {canManage && (
                                                             <TableCell className="text-right">
                                                                 <div className="flex items-center justify-end gap-1">
-                                                                    <Button
+                                                                    <Button aria-label="Edit"
                                                                         size="icon"
                                                                         variant="ghost"
                                                                         className="h-8 w-8 text-slate-400 hover:text-white"
@@ -529,7 +529,7 @@ export default function TagsPage() {
                                                                     >
                                                                         <Pencil className="h-3.5 w-3.5" />
                                                                     </Button>
-                                                                    <Button
+                                                                    <Button aria-label="Delete"
                                                                         size="icon"
                                                                         variant="ghost"
                                                                         className="h-8 w-8 text-red-400 hover:text-red-300 hover:bg-red-500/10"
@@ -624,7 +624,7 @@ export default function TagsPage() {
                             disabled={!newName.trim() || createTag.isPending}
                             className="bg-primary hover:bg-primary/90 text-white"
                         >
-                            {createTag.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                            {createTag.isPending && <Spinner className="mr-2" />}
                             Create Tag
                         </Button>
                     </DialogFooter>
@@ -702,7 +702,7 @@ export default function TagsPage() {
                             disabled={!editName.trim() || updateTag.isPending}
                             className="bg-primary hover:bg-primary/90 text-white"
                         >
-                            {updateTag.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                            {updateTag.isPending && <Spinner className="mr-2" />}
                             Save Changes
                         </Button>
                     </DialogFooter>

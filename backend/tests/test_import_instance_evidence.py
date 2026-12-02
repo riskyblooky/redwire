@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from sqlalchemy import select
 
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 from tests.test_parsers import _BURP_XML, _b
 from tests.test_review_imports import _nuclei
 

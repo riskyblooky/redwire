@@ -105,7 +105,7 @@ async def test_importer_joins_team_and_new_sections_round_trip(client, db_sessio
     from models.permission import EngagementRolePermissions, Permission
     from models.scan_import import ScanImport
     from models.spray import SprayCampaign, SprayResult
-    from tests.test_authz_boundaries import _make_engagement_role
+    from tests.factories import _make_engagement_role
     from utils.storage import storage_service
 
     admin = await make_user(role="admin")
@@ -176,7 +176,7 @@ async def test_importer_joins_team_and_new_sections_round_trip(client, db_sessio
 
 async def test_export_flags_spray_secrets(client, db_session, make_user, authenticate_as):
     from models.spray import SprayCampaign
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     eng = await _make_engagement(db_session)
     db_session.add(SprayCampaign(id=str(uuid.uuid4()), engagement_id=eng.id, name="c", password_used="pw"))
     await db_session.flush()

@@ -45,6 +45,12 @@ section becomes one release entry.
 - Linking or unlinking two records now also needs permission to view the record on the other side (a vault item, test case, cleanup artifact, asset or finding linked from another record's page, and the finding, test case or note an infrastructure or intelligence item is linked to). Without it the request answers that the record wasn't found, the same as for one that doesn't exist. Before, edit permission on one side was enough to link a record you couldn't see.
 - The AI assistant's list tools page through long lists: they ask for 50 rows by default (the engagements list used to stop at 25), accept `skip`, `limit` and a search term, and the findings, assets and test cases tools can list across every engagement you can see when no engagement is given.
 - The Engagements, Templates, Intelligence, Infrastructure and Notifications pages keep their search, filters, sort order, page and (on Templates and Intelligence) open tab in the address bar, like the Findings, Assets and Test Cases pages already did. Back and forward, a reload and a shared link all show the same view. These pages use the same pager as the others (25, 50 or 100 rows), and the Intelligence and Infrastructure searches wait for a pause in typing before searching.
+- Icon-only buttons (delete, edit, close, copy, more actions, pagination, the editor toolbar and the rest) have an accessible name, so screen readers announce what they do. A test keeps new ones labelled.
+- Cleanup artifact statuses look the same everywhere: the cleanup tab, the artifact detail, the remediation page and the report preview use one set of colours and labels (Pending was yellow in some places and amber in others, Partially Cleaned orange, blue or yellow).
+- Success messages say what happened without "successfully" or "!", and a bare "Deleted" names what was deleted (vault item, infrastructure item, intel item, cleanup artifact, marking profile).
+- The MCP server's `/health` reports the RedWire version.
+- The admin guide in the in-app help and in `docs/` is one text again (they had drifted), and covers external MCP clients, hiding pages, the Security Center and installing plugins.
+- Unused frontend and backend dependencies are removed and the packages the code imports directly are declared.
 
 ## [1.9.8] — 2026-12-01
 

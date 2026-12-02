@@ -6,9 +6,10 @@ import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { Loader2, Mail, Send, CheckCircle2 } from 'lucide-react';
+import { Mail, Send, CheckCircle2 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
+import { Spinner } from '@/components/ui/spinner';
 
 interface SmtpConfig {
     enabled: boolean;
@@ -102,7 +103,7 @@ export default function EmailSettings() {
     if (loading) {
         return (
             <div className="flex items-center justify-center py-12">
-                <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+                <Spinner size="lg" className="text-slate-400" />
             </div>
         );
     }
@@ -231,7 +232,7 @@ export default function EmailSettings() {
                         className="w-full bg-primary hover:bg-primary/90 text-white"
                     >
                         {saving ? (
-                            <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Saving...</>
+                            <><Spinner className="mr-2" /> Saving...</>
                         ) : (
                             <><CheckCircle2 className="h-4 w-4 mr-2" /> Save Email Settings</>
                         )}
@@ -260,7 +261,7 @@ export default function EmailSettings() {
                             className="border-slate-700 hover:bg-slate-800"
                         >
                             {testing ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
+                                <Spinner />
                             ) : (
                                 <><Send className="h-4 w-4 mr-2" /> Send Test</>
                             )}

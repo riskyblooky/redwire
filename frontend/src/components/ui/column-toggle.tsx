@@ -28,7 +28,7 @@ export function ColumnToggle({ columns, visible, onToggle, className }: ColumnTo
     return (
         <Popover>
             <PopoverTrigger asChild>
-                <Button
+                <Button aria-label="Toggle columns"
                     size="icon"
                     variant="ghost"
                     className={cn('h-9 w-9 relative', hiddenCount > 0 ? 'text-primary' : 'text-slate-400 hover:text-white', className)}

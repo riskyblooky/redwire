@@ -13,7 +13,7 @@ async def test_unknown_client_type_is_422(client, db_session, make_user, authent
 
 
 async def test_unknown_marking_profile_is_422(client, db_session, make_user, authenticate_as):
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     admin = await make_user(role="admin")
     eng = await _make_engagement(db_session, created_by=admin.id)
     authenticate_as(admin)
@@ -22,7 +22,7 @@ async def test_unknown_marking_profile_is_422(client, db_session, make_user, aut
 
 
 async def test_duplicate_technique_ids_collapse(client, db_session, make_user, authenticate_as):
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     admin = await make_user(role="admin")
     eng = await _make_engagement(db_session, created_by=admin.id)
     authenticate_as(admin)

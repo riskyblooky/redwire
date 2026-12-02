@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from tests.test_security_center import _grant
+from tests.factories import _grant
 
 
 @pytest.fixture

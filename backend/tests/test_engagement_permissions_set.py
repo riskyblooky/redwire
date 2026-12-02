@@ -10,8 +10,8 @@ import pytest
 
 from models.permission import ENGAGEMENT_PERMISSIONS, Permission
 from auth.rbac import engagement_permissions, has_engagement_perm
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role
-from tests.test_view_all_engagements import _view_all_user
+from tests.factories import _assign, _make_engagement, _make_engagement_role
+from tests.factories import _view_all_user
 
 
 async def _expected(user, eid, db):

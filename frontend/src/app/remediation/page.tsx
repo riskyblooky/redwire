@@ -23,7 +23,7 @@
  * Live WebSocket updates invalidate remediation-summary, findings, and
  * cleanup-artifact queries on relevant activity_log events.
  *
- * Config maps: `severityConfig`, `statusConfig`, `cleanupStatusConfig`,
+ * Config maps: `severityConfig`, `statusConfig` (cleanup statuses: lib/cleanup-status),
  * `ARTIFACT_TYPE_CONFIG`, `CLEANUP_STATUS_ICON`.
  */
 'use client';
@@ -69,7 +69,7 @@ import {
 } from '@/components/ui/dialog';
 import {
     ClipboardCheck, Search, Target, Shield, Bug, CheckCircle2,
-    ChevronDown, ChevronRight, Loader2, AlertTriangle, TrendingUp,
+    ChevronDown, ChevronRight, AlertTriangle, TrendingUp,
     Trash2, FileText, ExternalLink, Server,
     Key, UserCog, ShieldOff, Terminal, Package, HelpCircle,
     Clock, MinusCircle, ArrowUpDown, ArrowUp, ArrowDown, Sparkles, MessageSquare,
@@ -88,6 +88,8 @@ import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { SEVERITY_BADGE } from '@/lib/severity';
 import { ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
 import { setAssetRemediation } from '@/lib/hooks/use-findings';
+import { cleanupStatusStyle, CLEANUP_STATUS_STYLE } from '@/lib/cleanup-status';
+import { Spinner } from '@/components/ui/spinner';
 
 // ── Config Maps ───────────────────────────────────────────────────
 
@@ -107,12 +109,6 @@ const statusConfig: Record<string, { color: string; bg: string }> = {
     CLOSED: { color: 'text-slate-400', bg: 'bg-slate-500/15' },
 };
 
-const cleanupStatusConfig: Record<string, { color: string; bg: string; label: string }> = {
-    PENDING: { color: 'text-amber-400', bg: 'bg-amber-500/15', label: 'Pending' },
-    CLEANED: { color: 'text-green-400', bg: 'bg-green-500/15', label: 'Cleaned' },
-    PARTIALLY_CLEANED: { color: 'text-blue-400', bg: 'bg-blue-500/15', label: 'Partial' },
-    NOT_APPLICABLE: { color: 'text-slate-400', bg: 'bg-slate-500/15', label: 'N/A' },
-};
 
 const ARTIFACT_TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string; label: string }> = {
     SSH_KEY: { icon: Key, label: 'SSH Key', color: 'text-amber-400', bg: 'bg-amber-500/10' },
@@ -326,7 +322,7 @@ export default function RemediationPage() {
                                     >
                                         {isLoadingEngagements ? (
                                             <span className="flex items-center gap-2 text-slate-400">
-                                                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading engagements…
+                                                <Spinner size="sm" /> Loading engagements…
                                             </span>
                                         ) : selectedEngagement ? (
                                             <span className="flex items-center gap-2 truncate">
@@ -399,7 +395,7 @@ export default function RemediationPage() {
                 {/* Loading */}
                 {selectedEngagementId && isLoadingSummary && (
                     <div className="flex items-center justify-center py-20">
-                        <Loader2 className="h-8 w-8 animate-spin text-green-500" />
+                        <Spinner size="xl" className="text-green-500" />
                     </div>
                 )}
 
@@ -574,7 +570,7 @@ export default function RemediationPage() {
                                             </SelectContent>
                                         </Select>
                                     )}
-                                    <Button
+                                    <Button aria-label="Move up"
                                         variant="outline"
                                         size="icon"
                                         className="border-slate-800 bg-slate-950/50 text-slate-400 hover:text-white h-10 w-10 shrink-0"
@@ -757,7 +753,7 @@ export default function RemediationPage() {
                                 ) : (
                                     <div className="space-y-3">
                                         {cleanupArtifacts.map((ca: any) => {
-                                            const csCfg = cleanupStatusConfig[ca.status] || cleanupStatusConfig.PENDING;
+                                            const csCfg = cleanupStatusStyle(ca.status);
                                             const typeCfg = ARTIFACT_TYPE_CONFIG[ca.artifact_type] || ARTIFACT_TYPE_CONFIG.OTHER;
                                             const TypeIcon = typeCfg.icon;
                                             const StatusIcon = CLEANUP_STATUS_ICON[ca.status] || Clock;
@@ -827,7 +823,7 @@ export default function RemediationPage() {
                                                                     <SelectValue />
                                                                 </SelectTrigger>
                                                                 <SelectContent className="bg-slate-900 border-slate-800 text-white">
-                                                                    {Object.entries(cleanupStatusConfig).map(([st, cfg]) => (
+                                                                    {Object.entries(CLEANUP_STATUS_STYLE).map(([st, cfg]) => (
                                                                         <SelectItem key={st} value={st}>
                                                                             <span className={cn("text-xs font-bold uppercase", cfg.color)}>
                                                                                 {st.replace(/_/g, ' ')}
@@ -887,7 +883,7 @@ export default function RemediationPage() {
                             disabled={updateFindingStatus.isPending}
                         >
                             {updateFindingStatus.isPending ? (
-                                <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Updating...</>
+                                <><Spinner className="mr-2" /> Updating...</>
                             ) : (
                                 'Mark as Remediated'
                             )}

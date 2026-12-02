@@ -45,7 +45,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import {
-    FileText, Download, Loader2, AlertTriangle, CheckCircle, Info,
+    FileText, Download, AlertTriangle, CheckCircle, Info,
     Plus, GripVertical, Trash2, Save, Import, Upload, Search,
     BookOpen, ClipboardList, Type, ChevronDown, LayoutTemplate, Palette, Sparkles, Package, Network,
     Maximize2, Minimize2,
@@ -85,11 +85,13 @@ import { useAuthStore } from '@/stores/auth-store';
 import { AnnotationSurface, type AnnotationSurfaceHandle } from '@/components/discussions/annotation-surface';
 import { ReportSectionThreads } from '@/components/engagements/report-section-threads';
 import { downloadBlob } from '@/lib/download';
+import { cleanupStatusStyle } from '@/lib/cleanup-status';
+import { Spinner } from '@/components/ui/spinner';
 
 const TiptapEditor = dynamic(() => import('@/components/ui/tiptap-editor'), { ssr: false });
 const AttackGraph = dynamic(
     () => import('@/components/engagements/attack-graph').then(m => ({ default: m.AttackGraph })),
-    { ssr: false, loading: () => <div className="h-[300px] flex items-center justify-center text-slate-500"><Loader2 className="h-6 w-6 animate-spin" /></div> }
+    { ssr: false, loading: () => <div className="h-[300px] flex items-center justify-center text-slate-500"><Spinner size="lg" /></div> }
 );
 
 function newLocalId() {
@@ -174,7 +176,7 @@ function ExpandedSectionCard({
                     </span>
                 )}
                 <Badge variant="outline" className={cn('text-[10px] gap-1 shrink-0', meta.color)}>{meta.icon} {meta.label}</Badge>
-                <Button
+                <Button aria-label="Delete"
                     variant="ghost" size="icon"
                     className="h-7 w-7 text-slate-500 hover:text-red-400 shrink-0"
                     onClick={onDelete} disabled={disabled}
@@ -248,7 +250,7 @@ function SortableSectionCard({
             <Badge variant="outline" className={cn('text-[10px] gap-1 shrink-0', typeColor)}>
                 {typeIcon} {typeLabel}
             </Badge>
-            <Button
+            <Button aria-label="Delete"
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
@@ -658,11 +660,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                     return <Badge className={cn('text-[9px] h-4 px-1.5 border-none', SEVERITY_BADGE[severity] || SEVERITY_BADGE.INFO)}>{severity}</Badge>;
                 };
                 const statusBadge = (status: string) => {
-                    const colors: Record<string, string> = {
-                        PENDING: 'bg-amber-500/20 text-amber-400', CLEANED: 'bg-emerald-500/20 text-emerald-400',
-                        PARTIALLY_CLEANED: 'bg-yellow-500/20 text-yellow-400', NOT_APPLICABLE: 'bg-slate-500/20 text-slate-400',
-                    };
-                    return <Badge className={cn('text-[9px] h-4 px-1.5 border-none', colors[status] || 'bg-slate-500/20 text-slate-400')}>{status.replace(/_/g, ' ')}</Badge>;
+                    return <Badge className={cn('text-[9px] h-4 px-1.5 border', cleanupStatusStyle(status).badge)}>{cleanupStatusStyle(status).label}</Badge>;
                 };
                 return (
                     <div className="rounded-lg border border-slate-700 bg-slate-900/50 overflow-hidden">
@@ -1222,13 +1220,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                             };
 
                                             const statusBadge = (status: string) => {
-                                                const colors: Record<string, string> = {
-                                                    PENDING: 'bg-amber-500/20 text-amber-400',
-                                                    CLEANED: 'bg-emerald-500/20 text-emerald-400',
-                                                    PARTIALLY_CLEANED: 'bg-yellow-500/20 text-yellow-400',
-                                                    NOT_APPLICABLE: 'bg-slate-500/20 text-slate-400',
-                                                };
-                                                return <Badge className={cn('text-[9px] h-4 px-1.5 border-none', colors[status] || 'bg-slate-500/20 text-slate-400')}>{status.replace(/_/g, ' ')}</Badge>;
+                                                return <Badge className={cn('text-[9px] h-4 px-1.5 border', cleanupStatusStyle(status).badge)}>{cleanupStatusStyle(status).label}</Badge>;
                                             };
 
                                             return (
@@ -1415,7 +1407,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                 )}
                             >
                                 {(updateLayout.isPending || createLayout.isPending) ? (
-                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                    <Spinner />
                                 ) : (
                                     <Save className="h-4 w-4" />
                                 )}
@@ -1572,7 +1564,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                 )}
                             >
                                 {isGenerating ? (
-                                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Generating...</>
+                                    <><Spinner className="mr-2" /> Generating...</>
                                 ) : (
                                     <><Eye className="h-4 w-4 mr-2" /> Generate &amp; Preview</>
                                 )}
@@ -1680,7 +1672,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                             disabled={!templateName.trim() || saveAsTemplate.isPending}
                             className="bg-primary hover:bg-primary/90"
                         >
-                            {saveAsTemplate.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                            {saveAsTemplate.isPending ? <Spinner className="mr-2" /> : <Save className="h-4 w-4 mr-2" />}
                             Save Template
                         </Button>
                     </DialogFooter>
@@ -1716,7 +1708,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                             disabled={!newLayoutName.trim() || createLayout.isPending}
                             className="bg-primary hover:bg-primary/90"
                         >
-                            {createLayout.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
+                            {createLayout.isPending ? <Spinner className="mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
                             Create
                         </Button>
                     </DialogFooter>
@@ -1797,7 +1789,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                             </div>
                         ) : (
                             <div className="flex items-center justify-center h-full min-h-[300px]">
-                                <Loader2 className="h-8 w-8 text-slate-500 animate-spin" />
+                                <Spinner size="xl" className="text-slate-500" />
                             </div>
                         )}
                     </div>
@@ -1819,7 +1811,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                 className="border-slate-700 text-slate-300 hover:bg-slate-800 gap-1.5"
                             >
                                 {isSaving ? (
-                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                    <Spinner />
                                 ) : (
                                     <Paperclip className="h-4 w-4" />
                                 )}
@@ -1857,7 +1849,7 @@ function MarkdownReportPreview({ blob }: { blob: Blob }) {
     if (!content) {
         return (
             <div className="flex items-center justify-center h-full min-h-[300px]">
-                <Loader2 className="h-8 w-8 text-slate-500 animate-spin" />
+                <Spinner size="xl" className="text-slate-500" />
             </div>
         );
     }

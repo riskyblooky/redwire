@@ -2,11 +2,11 @@
 
 import React, { ReactNode } from 'react';
 import { useAuthStore } from '@/stores/auth-store';
-import { Loader2 } from 'lucide-react';
 import { AccessDenied } from '@/components/ui/access-denied';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { useGlobalPermissions } from '@/lib/hooks/use-permissions';
 import { ADMIN_SURFACE_PERMISSIONS } from '@/lib/admin-tabs';
+import { Spinner } from '@/components/ui/spinner';
 
 interface AdminGuardProps {
     children: ReactNode;
@@ -25,7 +25,7 @@ export function AdminGuard({ children }: AdminGuardProps) {
         return (
             <DashboardLayout>
                 <div className="flex h-[60vh] items-center justify-center">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <Spinner size="xl" className="text-primary" />
                 </div>
             </DashboardLayout>
         );

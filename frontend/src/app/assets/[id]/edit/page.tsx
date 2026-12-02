@@ -28,7 +28,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { ArrowLeft, Save, Loader2, Plus, Trash2, Network, Pencil, Check, X } from 'lucide-react';
+import { ArrowLeft, Save, Plus, Trash2, Network, Pencil, Check, X } from 'lucide-react';
 import { useAsset, useUpdateAsset, useAddAssetPort, useDeleteAssetPort, useUpdateAssetPort } from '@/lib/hooks/use-assets';
 import { Badge } from '@/components/ui/badge';
 import { useEngagements } from '@/lib/hooks/use-engagements';
@@ -46,6 +46,7 @@ import { PresenceIndicator } from '@/components/collaboration/presence-indicator
 import { VersionHistoryPanel } from '@/components/ui/version-history-panel';
 import { EditLockBanner } from '@/components/collaboration/edit-lock-banner';
 import { collabFieldPath } from '@/components/discussions/annotation-surface';
+import { Spinner } from '@/components/ui/spinner';
 
 
 export default function EditAssetPage({ params }: { params: Promise<{ id: string }> }) {
@@ -232,7 +233,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
         return (
             <DashboardLayout>
                 <div className="flex items-center justify-center min-h-[400px]">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <Spinner size="xl" className="text-primary" />
                 </div>
             </DashboardLayout>
         );
@@ -254,7 +255,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
             {/* ── Sticky header ── */}
             <div className="sticky top-0 z-20 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/50">
                 <div className="flex items-center gap-4 px-6 pt-5 pb-4">
-                    <Button
+                    <Button aria-label="Back"
                         variant="ghost" size="icon"
                         onClick={() => navigateWithGuard(getBackPath())}
                         className="text-slate-400 hover:text-white hover:bg-slate-800"
@@ -289,7 +290,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
                                 </Label>
                                 {isLoadingAsset || isLoadingEngagements ? (
                                     <div className="h-10 bg-slate-800/50 border border-slate-700 rounded-md flex items-center px-3">
-                                        <Loader2 className="h-4 w-4 animate-spin text-slate-500" />
+                                        <Spinner className="text-slate-500" />
                                     </div>
                                 ) : (
                                     <div className="space-y-1">
@@ -492,7 +493,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
                                     </Button>
                                     <Button size="sm" onClick={handleAddPort} disabled={addPort.isPending}
                                         className="bg-cyan-600 hover:bg-cyan-500 text-white h-7 text-xs gap-1">
-                                        {addPort.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
+                                        {addPort.isPending ? <Spinner size="xs" /> : <Plus className="h-3 w-3" />}
                                         Add
                                     </Button>
                                 </div>
@@ -567,13 +568,13 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
                                                         </td>
                                                         <td className="px-1 py-1.5">
                                                             <div className="flex gap-0.5">
-                                                                <Button variant="ghost" size="icon"
+                                                                <Button aria-label="Save port" variant="ghost" size="icon"
                                                                     onClick={() => handleSaveEdit(port.id)}
                                                                     disabled={updatePort.isPending}
                                                                     className="h-6 w-6 text-green-400 hover:text-green-300 hover:bg-green-500/10">
-                                                                    {updatePort.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                                                                    {updatePort.isPending ? <Spinner size="xs" /> : <Check className="h-3.5 w-3.5" />}
                                                                 </Button>
-                                                                <Button variant="ghost" size="icon"
+                                                                <Button aria-label="Close" variant="ghost" size="icon"
                                                                     onClick={() => setEditingPortId(null)}
                                                                     className="h-6 w-6 text-slate-500 hover:text-white hover:bg-slate-700">
                                                                     <X className="h-3.5 w-3.5" />
@@ -607,12 +608,12 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
                                                         <td className="px-3 py-2 text-slate-400 text-xs">{port.version || <span className="text-slate-600">—</span>}</td>
                                                         <td className="px-1 py-2">
                                                             <div className="flex gap-0.5">
-                                                                <Button variant="ghost" size="icon"
+                                                                <Button aria-label="Edit" variant="ghost" size="icon"
                                                                     onClick={() => handleStartEdit(port)}
                                                                     className="h-6 w-6 text-slate-500 hover:text-cyan-400 hover:bg-cyan-500/10">
                                                                     <Pencil className="h-3 w-3" />
                                                                 </Button>
-                                                                <Button variant="ghost" size="icon"
+                                                                <Button aria-label="Delete" variant="ghost" size="icon"
                                                                     onClick={() => handleDeletePort(port.id, port.port_number, port.protocol)}
                                                                     className="h-6 w-6 text-slate-500 hover:text-red-400 hover:bg-red-500/10">
                                                                     <Trash2 className="h-3.5 w-3.5" />
@@ -665,7 +666,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
                             disabled={updateAsset.isPending}
                             className="bg-primary hover:bg-primary/90 text-white gap-2"
                         >
-                            {updateAsset.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                            {updateAsset.isPending ? <Spinner /> : <Save className="h-4 w-4" />}
                             Save Changes
                         </Button>
                     </div>

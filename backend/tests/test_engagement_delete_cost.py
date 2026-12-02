@@ -9,7 +9,7 @@ import uuid
 import pytest
 from sqlalchemy import event, func, select
 
-from tests.test_authz_boundaries import _make_engagement
+from tests.factories import _make_engagement
 
 N = 15
 

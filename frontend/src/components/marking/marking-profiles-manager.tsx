@@ -138,7 +138,7 @@ export function MarkingProfilesManager() {
             variant: 'destructive',
         });
         if (!ok) return;
-        try { await deleteMut.mutateAsync(p.id); toast.success('Deleted'); }
+        try { await deleteMut.mutateAsync(p.id); toast.success('Marking profile deleted'); }
         catch (e) { toast.error(getErrorMessage(e, 'Failed to delete')); }
     };
 

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNow } from 'date-fns';
 import {
-    Loader2, Search, Filter, ArrowUp, ArrowDown, User as UserIcon,
+    Search, Filter, ArrowUp, ArrowDown, User as UserIcon,
     History, X, ArrowRight, ChevronLeft, ChevronRight,
     ChevronsLeft, ChevronsRight,
 } from 'lucide-react';
@@ -27,6 +27,7 @@ import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { DateRangeFilter } from '@/components/ui/date-range-filter';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { useEngagement } from '@/lib/hooks/use-engagements';
+import { Spinner } from '@/components/ui/spinner';
 
 interface FeedChange { field: string; label: string; old: string | null; new: string | null }
 interface FeedItem {
@@ -377,7 +378,7 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
 
                 {/* Feed */}
                 {isLoading ? (
-                    <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                    <div className="flex justify-center py-12"><Spinner size="xl" className="text-primary" /></div>
                 ) : items.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-slate-800 py-12 text-center">
                         <History className="mx-auto mb-4 h-12 w-12 text-slate-600 opacity-20" />
@@ -396,11 +397,11 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
                             Showing {((page - 1) * PAGE_SIZE) + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}
                         </p>
                         <div className="flex items-center gap-1">
-                            <Button variant="outline" size="icon" className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30" onClick={() => setPage(1)} disabled={page === 1}><ChevronsLeft className="h-3.5 w-3.5" /></Button>
-                            <Button variant="outline" size="icon" className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}><ChevronLeft className="h-3.5 w-3.5" /></Button>
+                            <Button aria-label="First page" variant="outline" size="icon" className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30" onClick={() => setPage(1)} disabled={page === 1}><ChevronsLeft className="h-3.5 w-3.5" /></Button>
+                            <Button aria-label="Previous" variant="outline" size="icon" className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}><ChevronLeft className="h-3.5 w-3.5" /></Button>
                             <span className="px-3 text-xs font-medium text-slate-400">Page {page} of {totalPages}</span>
-                            <Button variant="outline" size="icon" className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages}><ChevronRight className="h-3.5 w-3.5" /></Button>
-                            <Button variant="outline" size="icon" className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30" onClick={() => setPage(totalPages)} disabled={page === totalPages}><ChevronsRight className="h-3.5 w-3.5" /></Button>
+                            <Button aria-label="Next" variant="outline" size="icon" className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages}><ChevronRight className="h-3.5 w-3.5" /></Button>
+                            <Button aria-label="Last page" variant="outline" size="icon" className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30" onClick={() => setPage(totalPages)} disabled={page === totalPages}><ChevronsRight className="h-3.5 w-3.5" /></Button>
                         </div>
                     </div>
                 )}

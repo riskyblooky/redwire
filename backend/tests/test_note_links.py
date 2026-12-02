@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import uuid
 
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role, _make_finding
+from tests.factories import _assign, _make_engagement, _make_engagement_role, _make_finding
 
 
 async def test_links_need_edit_any_on_someone_elses_note(client, db_session, make_user, authenticate_as):

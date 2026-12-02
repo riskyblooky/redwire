@@ -11,7 +11,7 @@ import pytest
 
 from models.client import Client
 from models.engagement import Engagement
-from tests.test_security_center import _grant
+from tests.factories import _grant
 
 
 @pytest.fixture

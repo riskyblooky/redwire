@@ -34,7 +34,6 @@ import {
     Download,
     Sparkles,
     Search,
-    Loader2,
     ExternalLink,
     BarChart3,
     Grid3X3,
@@ -72,6 +71,7 @@ import { CheckSquare } from 'lucide-react';
 import api, { apiErrorMessage } from '@/lib/api';
 import { SEVERITY_BADGE as severityColors, SEVERITY_CELL } from '@/lib/severity';
 import { useAiStatus } from '@/lib/hooks/use-ai';
+import { Spinner } from '@/components/ui/spinner';
 
 export type AttackTabSource = 'finding' | 'testcase';
 
@@ -253,7 +253,7 @@ export function AttackTab({ engagementId, source = 'finding' }: AttackTabProps) 
     if (isLoading) {
         return (
             <div className="flex h-64 items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <Spinner size="xl" className="text-primary" />
             </div>
         );
     }
@@ -412,7 +412,7 @@ export function AttackTab({ engagementId, source = 'finding' }: AttackTabProps) 
                     onClick={handleExport}
                     disabled={navigatorExport.isPending}
                 >
-                    {navigatorExport.isPending ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Download className="h-3.5 w-3.5 mr-1.5" />}
+                    {navigatorExport.isPending ? <Spinner size="sm" className="mr-1.5" /> : <Download className="h-3.5 w-3.5 mr-1.5" />}
                     Navigator Export
                 </Button>
                 {aiEnabled && (
@@ -433,7 +433,7 @@ export function AttackTab({ engagementId, source = 'finding' }: AttackTabProps) 
                             onClick={handleAiSuggest}
                             disabled={aiSuggest.isPending}
                         >
-                            {aiSuggest.isPending ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5 mr-1.5" />}
+                            {aiSuggest.isPending ? <Spinner size="sm" className="mr-1.5" /> : <Sparkles className="h-3.5 w-3.5 mr-1.5" />}
                             {aiSuggest.isPending
                                 ? `AI Analyzing${aiProgress ? ` ${aiProgress.done}/${aiProgress.total}` : ''}… ${Math.floor(aiElapsed / 60)}:${String(aiElapsed % 60).padStart(2, '0')}`
                                 : 'AI Auto-Suggest'}

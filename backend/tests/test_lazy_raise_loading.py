@@ -19,7 +19,7 @@ def u():
 
 
 async def test_testcase_update_replaces_techniques_and_tags(client, db_session, make_user, authenticate_as):
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     eng = await _make_engagement(db_session)
     tc = TestCase(id=u(), engagement_id=eng.id, title="tc", category="Web", description="d")
     db_session.add(tc)
@@ -37,7 +37,7 @@ async def test_testcase_update_replaces_techniques_and_tags(client, db_session, 
 
 
 async def test_create_returns_links_for_each_resource(client, db_session, make_user, authenticate_as):
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     eng = await _make_engagement(db_session)
     eid = eng.id
     db_session.expunge_all()
@@ -60,7 +60,7 @@ async def test_one_finding_does_not_pull_in_asset_ports(db_session):
     findings, test cases, vault items...) just to load one finding."""
     from models.loaders import options
     from models.associations import FindingAsset
-    from tests.test_authz_boundaries import _make_engagement
+    from tests.factories import _make_engagement
     eng = await _make_engagement(db_session)
     a = Asset(id=u(), engagement_id=eng.id, name="a", asset_type="Server", identifier="10.9.9.9")
     f = Finding(id=u(), engagement_id=eng.id, title="t", description="d", severity=Severity.HIGH)

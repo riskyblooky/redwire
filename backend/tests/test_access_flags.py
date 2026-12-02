@@ -14,7 +14,7 @@ from fastapi import HTTPException
 
 from auth.permissions import guard_user_admin_action, manageable_user_ids
 from models.user import UserRole
-from tests.test_security_center import _grant
+from tests.factories import _grant
 
 ROLES = [r.value for r in UserRole]
 
@@ -88,7 +88,7 @@ async def test_lists_say_which_rows_the_caller_can_manage(client, db_session, ma
 
 
 async def test_counts_only_what_the_caller_can_view(client, db_session, make_user, authenticate_as):
-    from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role
+    from tests.factories import _assign, _make_engagement, _make_engagement_role
     eng = await _make_engagement(db_session)
     member = await make_user(role="operator")
     await _assign(db_session, member, eng, await _make_engagement_role(db_session, ["engagement_view", "finding_view"]))

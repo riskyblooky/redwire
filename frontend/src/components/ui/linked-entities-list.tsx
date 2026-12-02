@@ -102,7 +102,7 @@ export function LinkedEntitiesList({
                                     </span>
                                 </div>
                                 {onUnlink && (
-                                    <Button
+                                    <Button aria-label="Unlink"
                                         variant="ghost"
                                         size="icon"
                                         className="h-6 w-6 text-slate-600 hover:text-red-400 shrink-0"

@@ -125,10 +125,10 @@ export function ApiTokenManagement() {
                             <code className="flex-1 bg-slate-900 text-emerald-400 px-3 py-2 rounded font-mono text-sm break-all">
                                 {showToken ? rawToken : '•'.repeat(rawToken.length)}
                             </code>
-                            <Button size="icon" variant="ghost" onClick={() => setShowToken(!showToken)} className="shrink-0">
+                            <Button aria-label="Show or hide" size="icon" variant="ghost" onClick={() => setShowToken(!showToken)} className="shrink-0">
                                 {showToken ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                             </Button>
-                            <Button size="icon" variant="ghost" onClick={copyToken} className="shrink-0">
+                            <Button aria-label="Copy" size="icon" variant="ghost" onClick={copyToken} className="shrink-0">
                                 {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
                             </Button>
                         </div>
@@ -257,7 +257,7 @@ export function ApiTokenManagement() {
                                             <td className="py-2 px-3 text-slate-500">{t.last_used_at ? parseUTCDate(t.last_used_at).toLocaleDateString() : '—'}</td>
                                             <td className="py-2 px-3 text-right">
                                                 {canManage && t.is_active && (
-                                                    <Button size="icon" variant="ghost" onClick={() => handleRevoke(t.id)} className="text-red-400 hover:text-red-300 h-8 w-8">
+                                                    <Button aria-label="Delete" size="icon" variant="ghost" onClick={() => handleRevoke(t.id)} className="text-red-400 hover:text-red-300 h-8 w-8">
                                                         <Trash2 className="h-4 w-4" />
                                                     </Button>
                                                 )}

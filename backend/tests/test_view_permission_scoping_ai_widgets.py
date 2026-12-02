@@ -9,8 +9,8 @@ from __future__ import annotations
 import uuid
 
 from models.finding import Severity
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role, _make_finding
-from tests.test_view_all_engagements import _view_all_user
+from tests.factories import _assign, _make_engagement, _make_engagement_role, _make_finding
+from tests.factories import _view_all_user
 
 
 async def _world(db_session, make_user):

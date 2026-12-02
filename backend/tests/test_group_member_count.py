@@ -5,7 +5,7 @@ from __future__ import annotations
 
 
 async def test_group_update_reports_members(client, db_session, make_user, authenticate_as):
-    from tests.test_user_manager_ceiling import _group, _join
+    from tests.factories import _group, _join
     admin = await make_user(role="admin")
     g = await _group(db_session)
     for _ in range(2):

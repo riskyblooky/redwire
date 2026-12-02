@@ -15,7 +15,7 @@ import pytest
 
 from models.asset import Asset
 from models.finding import Severity
-from tests.test_authz_boundaries import _assign, _make_engagement, _make_engagement_role, _make_finding
+from tests.factories import _assign, _make_engagement, _make_engagement_role, _make_finding
 from utils.ai_tool_registry import BY_NAME, TOOLS, plan_request, shape_result
 
 VIEW = ["engagement_view", "finding_view", "asset_view", "testcase_view", "note_view"]
@@ -164,7 +164,7 @@ async def test_list_tools_page_past_the_route_default(client, db_session, make_u
     """``/engagements`` answers 25 rows unless asked; the tool asks for its
     schema default (50), and the status filter reaches the route."""
     from models.engagement import EngagementStatus
-    from tests.test_view_all_engagements import _view_all_user
+    from tests.factories import _view_all_user
     for i in range(30):
         await _make_engagement(db_session, status=EngagementStatus.COMPLETED if i % 2 else EngagementStatus.IN_PROGRESS)
     viewer = await _view_all_user(db_session, make_user)

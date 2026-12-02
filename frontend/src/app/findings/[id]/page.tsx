@@ -47,7 +47,7 @@ import {
 import {
     ArrowLeft, Edit, Trash2, Bug, Calendar, User,
     ShieldAlert, AlertTriangle, AlertCircle, Info,
-    ExternalLink, CheckCircle2, XCircle, Clock, Loader2, Target,
+    ExternalLink, CheckCircle2, XCircle, Clock, Target,
     Terminal, FileText, Shield, Layers, BookOpen, Share2, Plus, Lock, Key, Sparkles, StickyNote, ClipboardCheck, Radar,
     ChevronDown, ChevronRight,
     Circle, Eye, Wrench, Copy, Check
@@ -108,6 +108,7 @@ import {
 } from '@/lib/hooks/use-entity-links';
 import { Link as LinkIcon } from 'lucide-react';
 import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
+import { Spinner } from '@/components/ui/spinner';
 
 
 const statusColors = FINDING_STATUS_BADGE;
@@ -376,7 +377,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
         return (
             <DashboardLayout>
                 <div className="flex items-center justify-center min-h-[400px]">
-                    <Loader2 className="h-8 w-8 animate-spin text-red-500" />
+                    <Spinner size="xl" className="text-red-500" />
                 </div>
             </DashboardLayout>
         );
@@ -392,7 +393,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
             <div className="p-6 space-y-6">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                        <Button
+                        <Button aria-label="Back"
                             variant="ghost"
                             size="icon"
                             onClick={() => {
@@ -1151,7 +1152,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                             disabled={markRemediated.isPending}
                         >
                             {markRemediated.isPending ? (
-                                <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Updating...</>
+                                <><Spinner className="mr-2" /> Updating...</>
                             ) : (
                                 'Mark as Remediated'
                             )}
@@ -1186,7 +1187,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                             disabled={markAllAssetsAndRemediate.isPending}
                         >
                             {markAllAssetsAndRemediate.isPending ? (
-                                <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Remediating...</>
+                                <><Spinner className="mr-2" /> Remediating...</>
                             ) : (
                                 'Mark All & Remediate'
                             )}

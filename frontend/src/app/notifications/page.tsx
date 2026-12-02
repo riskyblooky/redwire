@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';
 import {
     Bell, Search, Filter, ArrowUp, ArrowDown, Mail, MailOpen, Trash2,
-    ExternalLink, CheckCheck, X, Loader2, User as UserIcon,
+    ExternalLink, CheckCheck, X, User as UserIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import DashboardLayout from '@/components/layout/dashboard-layout';
@@ -29,6 +29,7 @@ import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
 
 const EVENT_ICON: Record<string, string> = {
     engagement_assigned: '👥',
@@ -191,7 +192,7 @@ function NotificationsList() {
 
                 {/* List */}
                 {isLoading ? (
-                    <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                    <div className="flex justify-center py-16"><Spinner size="xl" className="text-primary" /></div>
                 ) : items.length === 0 ? (
                     <Card className="border-slate-800 bg-slate-900/50">
                         <CardContent className="py-16 text-center">
