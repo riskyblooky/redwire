@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useClientPage } from '@/lib/client-page';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
-import type { ListEnvelope } from '@/lib/fetch-page';
+import {
+    useRegistrationCodes, useRegistrationCodeUsers, useCreateRegistrationCode,
+    useSetRegistrationCodeActive, useDeleteRegistrationCode,
+} from '@/lib/hooks/use-registration-codes';
 import { parseUTCDate } from '@/lib/utils';
 import { RegistrationCode } from '@/lib/types';
 import {
@@ -44,16 +45,7 @@ import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 
-interface CodeUser {
-    id: string;
-    username: string;
-    email: string;
-    full_name?: string;
-    created_at: string;
-}
-
 export function RegistrationCodeManagement() {
-    const queryClient = useQueryClient();
     const canManage = useGlobalPermission('manage_registration_codes');
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -65,31 +57,13 @@ export function RegistrationCodeManagement() {
     const [usersDialogCodeId, setUsersDialogCodeId] = useState<string | null>(null);
     const [usersDialogCodeLabel, setUsersDialogCodeLabel] = useState('');
 
-    const { data: codes = [], isLoading } = useQuery({
-        queryKey: ['registration-codes'],
-        queryFn: async () => {
-            const response = await api.get<ListEnvelope<RegistrationCode>>('/admin/registration-codes');
-            return response.data.items;
-        }
-    });
-
-    const { data: codeUsers = [], isLoading: isLoadingUsers } = useQuery({
-        queryKey: ['registration-code-users', usersDialogCodeId],
-        queryFn: async () => {
-            const response = await api.get<CodeUser[]>(`/admin/registration-codes/${usersDialogCodeId}/users`);
-            return response.data;
-        },
-        enabled: !!usersDialogCodeId,
-    });
+    const { data: codes = [], isLoading } = useRegistrationCodes();
+    const { data: codeUsers = [], isLoading: isLoadingUsers } = useRegistrationCodeUsers(usersDialogCodeId);
     const codePage = useClientPage(codes);
 
-    const createMutation = useMutation({
-        mutationFn: async (data: { label?: string; max_uses: number }) => {
-            const response = await api.post<RegistrationCode>('/admin/registration-codes', data);
-            return response.data;
-        },
-        onSuccess: (data) => {
-            queryClient.invalidateQueries({ queryKey: ['registration-codes'] });
+    const createMutation = useCreateRegistrationCode();
+    const onCreate = {
+        onSuccess: (data: RegistrationCode) => {
             setIsCreateOpen(false);
             setNewLabel('');
             setMaxUses(1);
@@ -98,37 +72,30 @@ export function RegistrationCodeManagement() {
         onError: () => {
             toast.error('Failed to create code.');
         }
-    });
+    };
 
-    const toggleMutation = useMutation({
-        mutationFn: async ({ id, is_active }: { id: string; is_active: boolean }) => {
-            const response = await api.put<RegistrationCode>(`/admin/registration-codes/${id}`, { is_active });
-            return response.data;
-        },
-        onSuccess: (data) => {
-            queryClient.invalidateQueries({ queryKey: ['registration-codes'] });
+    const toggleMutation = useSetRegistrationCodeActive();
+    const onToggle = {
+        onSuccess: (data: RegistrationCode) => {
             toast.success(data.is_active ? 'Code enabled' : 'Code disabled');
         },
         onError: () => {
             toast.error('Failed to update code');
         }
-    });
+    };
 
-    const deleteMutation = useMutation({
-        mutationFn: async (id: string) => {
-            await api.delete(`/admin/registration-codes/${id}`);
-        },
+    const deleteMutation = useDeleteRegistrationCode();
+    const onDelete = {
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['registration-codes'] });
             toast.success('Registration code deleted');
         },
         onError: () => {
             toast.error('Failed to delete code');
         }
-    });
+    };
 
     const handleCreate = () => {
-        createMutation.mutate({ label: newLabel || undefined, max_uses: maxUses });
+        createMutation.mutate({ label: newLabel || undefined, max_uses: maxUses }, onCreate);
     };
 
     const copyToClipboard = async (text: string, id: string) => {
@@ -265,7 +232,7 @@ export function RegistrationCodeManagement() {
                                             <TableCell>
                                                 <Switch
                                                     checked={code.is_active}
-                                                    onCheckedChange={(checked) => toggleMutation.mutate({ id: code.id, is_active: checked })}
+                                                    onCheckedChange={(checked) => toggleMutation.mutate({ id: code.id, is_active: checked }, onToggle)}
                                                     disabled={toggleMutation.isPending}
                                                 />
                                             </TableCell>
@@ -293,7 +260,7 @@ export function RegistrationCodeManagement() {
                                                         size="icon"
                                                         onClick={async () => {
                                                             if (!await confirm({ title: 'Delete Registration Code', description: `Delete registration code "${code.label || code.code}"? This cannot be undone.`, confirmLabel: 'Delete' })) return;
-                                                            deleteMutation.mutate(code.id);
+                                                            deleteMutation.mutate(code.id, onDelete);
                                                         }}
                                                         disabled={deleteMutation.isPending}
                                                         className="h-8 w-8 text-red-400 hover:text-red-300 hover:bg-red-900/20"

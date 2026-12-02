@@ -52,23 +52,10 @@ import {
 } from 'recharts';
 import { ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
+import type { ActivityLog as DiscussionActivityLog } from '@/lib/hooks/use-discussions';
 
 // Types
-interface ActivityLog {
-    id: string;
-    action: string;
-    resource_type: string;
-    resource_id: string;
-    resource_name?: string;
-    engagement_id: string;
-    actor: string | null;
-    actor_username: string | null;
-    actor_full_name: string | null;
-    actor_profile_photo: string | null;
-    details: string;
-    created_at: string;
-    finding_id?: string;
-}
+type ActivityLog = DiscussionActivityLog & { finding_id?: string };
 
 /** Icon and color mappings for activity log resource types. */
 const resourceTypeIcons: Record<string, any> = {
@@ -148,7 +135,8 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
         queryFn: async () => {
             const response = await api.get<{ items: ActivityLog[]; total: number }>(`/discussions/activity?engagement_id=${engagementId}&limit=5`);
             return response.data?.items ?? response.data ?? [];
-        }
+        },
+        enabled: !!engagementId,
     });
 
     // Stats

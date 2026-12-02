@@ -7,11 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Bug, CheckSquare, StickyNote, Trash2, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export interface LinkedEntity {
-    type: 'finding' | 'testcase' | 'note';
-    id: string;
-    title: string;
-}
+import type { LinkedEntity } from '@/lib/types';
+export type { LinkedEntity };
 
 const TYPE_ICON: Record<LinkedEntity['type'], React.ElementType> = {
     finding: Bug,

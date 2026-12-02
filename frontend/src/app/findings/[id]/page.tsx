@@ -59,7 +59,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { useFinding, useUpdateFinding, useDeleteFinding, useTags } from '@/lib/hooks/use-findings';
+import { useFinding, useUpdateFinding, useDeleteFinding, useTags, setAssetRemediation, type FindingUpdate } from '@/lib/hooks/use-findings';
 import { useScoreModelLabel } from '@/lib/hooks/use-scoring';
 import { useFindingReviews } from '@/lib/hooks/use-finding-reviews';
 import { FindingPeerReview } from '@/components/findings/finding-peer-review';
@@ -78,7 +78,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import Link from 'next/link';
 import { EvidenceUpload } from '@/components/findings/evidence-upload';
 import { EvidenceCard } from '@/components/findings/evidence-card';
-import { useCollaboration, useRecordUpdatedRefresh } from '@/lib/hooks/use-collaboration';
+import { useCollaboration, useRecordUpdatedRefresh, useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { cn, parseUTCDate } from '@/lib/utils';
 import { useRightPaneCollapsed, RightPaneCollapseButton, RightPaneExpandTab } from '@/components/ui/right-pane-collapse';
@@ -195,10 +195,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
 
     // Toggle asset remediation with optimistic updates
     const toggleRemediation = useMutation({
-        mutationFn: async ({ findingId, assetId, remediated }: { findingId: string; assetId: string; remediated: boolean }) => {
-            const { data } = await api.post(`/findings/${findingId}/assets/${assetId}/${remediated ? 'remediate' : 'reopen'}`);
-            return data;
-        },
+        mutationFn: setAssetRemediation,
         onMutate: async ({ assetId }) => {
             // Cancel any outgoing refetches so they don't overwrite our optimistic update
             await queryClient.cancelQueries({ queryKey: ['findings', id] });
@@ -260,7 +257,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
         mutationFn: async () => {
             const unremediated = (finding?.assets || []).filter((a: any) => !a.remediated);
             for (const asset of unremediated) {
-                await api.post(`/findings/${id}/assets/${asset.id}/remediate`);
+                await setAssetRemediation({ findingId: id, assetId: asset.id, remediated: true });
             }
             await updateFinding.mutateAsync({ id, status: 'REMEDIATED' });
         },
@@ -292,15 +289,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
     });
     // Live content updates: a teammate's edit to this finding (broadcast to the
     // engagement firehose on dashboard/global) refreshes the record in place.
-    useCollaboration({
-        resourceType: 'dashboard',
-        resourceId: 'global',
-        onMessage: (data) => {
-            if (data.type === 'activity_log' && (data.resource_type || '').toLowerCase() === 'finding' && data.resource_id === id) {
-                queryClient.invalidateQueries({ queryKey: ['findings', id] });
-            }
-        },
-    });
+    useLiveInvalidate({ types: ['finding'], id: id, keys: [['findings', id]] });
 
     // Check permissions for edit/delete
     const canEdit = useCanEdit(finding?.engagement_id, 'finding', finding?.created_by);
@@ -312,8 +301,8 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
 
     // Single-field patch through the existing update hook (PUT behaves as a
     // partial patch — only the fields we pass are touched).
-    const saveField = async (patch: Record<string, any>) => {
-        await updateFinding.mutateAsync({ id, ...patch } as any);
+    const saveField = async (patch: Omit<FindingUpdate, 'id'>) => {
+        await updateFinding.mutateAsync({ id, ...patch });
     };
 
     const SEVERITY_OPTIONS: InlineSelectOption[] = [

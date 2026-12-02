@@ -41,8 +41,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import Link from 'next/link';
 import DiscussionSection from '@/components/discussions/discussion-section';
 import { MarkdownEditor, MarkdownPreview } from '@/components/ui/markdown-editor';
-import { useCollaboration, useRecordUpdatedRefresh } from '@/lib/hooks/use-collaboration';
-import { useQueryClient } from '@tanstack/react-query';
+import { useCollaboration, useRecordUpdatedRefresh, useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { cn, parseUTCDate } from '@/lib/utils';
 import { useRightPaneCollapsed, RightPaneCollapseButton, RightPaneExpandTab } from '@/components/ui/right-pane-collapse';
@@ -110,7 +109,6 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
     const { data: testcase, isLoading: isLoadingTC, error, refetch } = useTestCase(id);
     const { data: engagement } = useEngagement(testcase?.engagement_id || '');
 
-    const queryClient = useQueryClient();
     const onRecordUpdated = useRecordUpdatedRefresh(['testcases', id]);
     const { activeUsers } = useCollaboration({
         resourceType: 'testcase',
@@ -119,15 +117,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
         enabled: !!testcase
     });
     // Live content updates: a teammate's edit to this test case refreshes it in place.
-    useCollaboration({
-        resourceType: 'dashboard',
-        resourceId: 'global',
-        onMessage: (data) => {
-            if (data.type === 'activity_log' && (data.resource_type || '').toLowerCase() === 'testcase' && data.resource_id === id) {
-                queryClient.invalidateQueries({ queryKey: ['testcases', id] });
-            }
-        },
-    });
+    useLiveInvalidate({ types: ['testcase'], id: id, keys: [['testcases', id]] });
     const updateTestCase = useUpdateTestCase();
     const deleteTestCase = useDeleteTestCase();
     const { confirm, ConfirmDialog } = useConfirmDialog();

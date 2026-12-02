@@ -21,11 +21,8 @@ export interface IntelItem {
     linked_count: number;
 }
 
-export interface LinkedEntity {
-    id: string;
-    title: string;
-    type: 'finding' | 'testcase' | 'note';
-}
+import type { LinkedEntity } from '@/lib/types';
+export type { LinkedEntity };
 
 export interface IntelAttachment {
     id: string;

@@ -239,10 +239,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                     duration: 6000,
                 });
             }
-            // Backward compat for team_member_added without notification system
-            if (data.type === 'team_member_added') {
-                queryClient.invalidateQueries({ queryKey: ['notifications'] });
-            }
         },
     });
 

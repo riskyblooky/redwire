@@ -214,7 +214,7 @@ export function useFindingsByStatus(params?: { startDate?: string; endDate?: str
     });
 }
 
-export function useEngagementTypes(params?: { startDate?: string; endDate?: string }, options?: { enabled?: boolean }) {
+export function useEngagementTypeStats(params?: { startDate?: string; endDate?: string }, options?: { enabled?: boolean }) {
     return useQuery<{ types: EngagementType[] }>({
         queryKey: ['stats', 'engagement-types', params],
         queryFn: async () => (await api.get(`/stats/engagement-types?${buildParams(params)}`)).data,

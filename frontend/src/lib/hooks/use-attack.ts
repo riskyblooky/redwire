@@ -7,6 +7,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import { downloadText } from '@/lib/download';
 
 // ── Types ───────────────────────────────────────────────────────────
 
@@ -138,15 +139,7 @@ export function useAttackNavigatorExport(engagementId: string) {
                 { responseType: 'json' }
             );
             // Trigger download
-            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `redwire_attack_navigator.json`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
+            downloadText(JSON.stringify(data, null, 2), 'redwire_attack_navigator.json', 'application/json');
             return data;
         },
     });

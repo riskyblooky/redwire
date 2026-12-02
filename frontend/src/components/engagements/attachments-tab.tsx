@@ -45,7 +45,7 @@ import {
     CheckSquare,
     Link2
 } from 'lucide-react';
-import { useEngagementEvidencePage, useUploadEvidence, useUpdateEvidence, useDeleteEvidence, getEvidenceUrl } from '@/lib/hooks/use-evidence';
+import { useEngagementEvidencePage, useUploadEvidence, useUpdateEvidence, useDeleteEvidence } from '@/lib/hooks/use-evidence';
 import { getEvidenceDownloadUrl } from '@/lib/evidence-download';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';

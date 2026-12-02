@@ -83,6 +83,7 @@ import {
     useLinkAssetToTestCase, useUnlinkAssetFromTestCase,
 } from '@/lib/hooks/use-entity-links';
 import { LinkEntityDialog, LinkedIdMap, LinkResourceType } from '@/components/ui/link-entity-dialog';
+import { downloadText } from '@/lib/download';
 import {
     Tooltip as RadixTooltip,
     TooltipContent as RadixTooltipContent,
@@ -704,18 +705,12 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
 
                                     if (isSingleCol) {
                                         const lines = allExportAssets.map((a: any) => a[fieldMap[colKey]] || '').join('\n');
-                                        const blob = new Blob([lines], { type: 'text/plain' });
-                                        const url = URL.createObjectURL(blob);
-                                        const anchor = document.createElement('a'); anchor.href = url; anchor.download = `assets_${colKey}.txt`; anchor.click();
-                                        URL.revokeObjectURL(url);
+                                        downloadText(lines, `assets_${colKey}.txt`);
                                     } else {
                                         const headers = selectedCols.map(c => c.charAt(0).toUpperCase() + c.slice(1));
                                         const rows = allExportAssets.map((a: any) => selectedCols.map(c => { const val = String(a[fieldMap[c]] || ''); return val.includes(',') || val.includes('"') ? `"${val.replace(/"/g, '""')}"` : val; }).join(','));
                                         const csv = [headers.join(','), ...rows].join('\n');
-                                        const blob = new Blob([csv], { type: 'text/csv' });
-                                        const url = URL.createObjectURL(blob);
-                                        const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'assets_export.csv'; anchor.click();
-                                        URL.revokeObjectURL(url);
+                                        downloadText(csv, 'assets_export.csv', 'text/csv');
                                     }
                                     setShowExportDialog(false);
                                     toast.success(`Exported ${allExportAssets.length} assets`);

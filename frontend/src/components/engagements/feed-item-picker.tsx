@@ -21,7 +21,7 @@ interface FeedItemPickerProps {
     onChange: (ids: string[]) => void;
 }
 
-interface Group {
+interface PickerGroup {
     key: string;
     label: string;
     icon: React.ElementType;
@@ -44,7 +44,7 @@ export function FeedItemPicker({ engagementId, selected, onChange }: FeedItemPic
     const { data: assets = [] } = useAssets({ engagementId, enabled: show.asset });
     const { data: notes = [] } = useNotes(engagementId, show.note);
 
-    const groups: Group[] = useMemo(() => [
+    const groups: PickerGroup[] = useMemo(() => [
         { key: 'finding', label: 'Findings', icon: Bug, color: 'text-red-400', items: findings.map((f: any) => ({ id: f.id, label: f.title })) },
         { key: 'testcase', label: 'Test Cases', icon: CheckSquare, color: 'text-emerald-400', items: testcases.map((t: any) => ({ id: t.id, label: t.title })) },
         { key: 'asset', label: 'Assets', icon: Server, color: 'text-blue-400', items: assets.map((a: any) => ({ id: a.id, label: a.name })) },

@@ -74,12 +74,13 @@ export interface FindingCreate {
 // Optional text the edit form can clear: send null to clear (undefined
 // means "leave unchanged" — the backend updates only fields that are sent).
 type ClearableFindingField = 'category' | 'impact' | 'technical_details' | 'steps_to_reproduce'
-    | 'mitigations' | 'references' | 'cvss_vector';
+    | 'mitigations' | 'references' | 'cvss_vector' | 'cvss_score';
 
 export interface FindingUpdate extends Omit<Partial<FindingCreate>, ClearableFindingField> {
     id: string;
     status?: string;
     category?: string | null;
+    cvss_score?: number | null;
     impact?: string | null;
     technical_details?: string | null;
     steps_to_reproduce?: string | null;
@@ -91,7 +92,8 @@ export interface FindingUpdate extends Omit<Partial<FindingCreate>, ClearableFin
     score_inputs?: Record<string, unknown>;
 }
 
-export type TemplateStatus = 'DRAFT' | 'SUBMITTED' | 'PUBLISHED';
+import type { TemplateStatus } from '@/lib/types';
+export type { TemplateStatus };
 
 export interface FindingTemplate {
     id: string;
@@ -378,3 +380,11 @@ export const useUnpublishFindingTemplate = templateAction('unpublish');
 
 // Tags live in use-tags.ts; re-exported for the existing importers.
 export { useTags } from './use-tags';
+
+/** Mark one of a finding's assets remediated, or reopen it. */
+export async function setAssetRemediation(
+    { findingId, assetId, remediated }: { findingId: string; assetId: string; remediated: boolean },
+) {
+    const { data } = await api.post(`/findings/${findingId}/assets/${assetId}/${remediated ? 'remediate' : 'reopen'}`);
+    return data;
+}

@@ -4,7 +4,8 @@ import type { ListEnvelope } from '@/lib/fetch-page';
 import { fetchAllPages } from '../fetch-all';
 
 export type TestCaseCategory = string;
-export type TemplateStatus = 'DRAFT' | 'SUBMITTED' | 'PUBLISHED';
+import type { TemplateStatus } from '@/lib/types';
+export type { TemplateStatus };
 
 export interface TestCaseTemplate {
     id: string;

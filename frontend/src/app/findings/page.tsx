@@ -43,7 +43,7 @@ import { useEngagements } from '@/lib/hooks/use-engagements';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
-import { useCollaboration } from '@/lib/hooks/use-collaboration';
+import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 
 const FindingRow = ({ finding, router, severityColors, statusColors, getSeverityIcon, handleDelete, isDeleting }: any) => {
     const canEdit = useCanEdit(finding.engagement_id, 'finding', finding.created_by);
@@ -173,17 +173,7 @@ function FindingsList() {
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
     // ── Live updates via WebSocket ───────────────────────────────
-    useCollaboration({
-        resourceType: 'dashboard', resourceId: 'global',
-        onMessage: (data) => {
-            if (data.type === 'activity_log') {
-                const rt = (data.resource_type || '').toLowerCase();
-                if (rt === 'finding') {
-                    queryClient.invalidateQueries({ queryKey: ['findings'] });
-                }
-            }
-        },
-    });
+    useLiveInvalidate({ types: ['finding'], keys: [['findings']] });
 
     // Note: For global findings list, we can't check engagement-specific permissions
     // since findings may belong to different engagements. Permission checks are done

@@ -42,8 +42,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import DiscussionSection from '@/components/discussions/discussion-section';
-import { useCollaboration, useRecordUpdatedRefresh } from '@/lib/hooks/use-collaboration';
-import { useQueryClient } from '@tanstack/react-query';
+import { useCollaboration, useRecordUpdatedRefresh, useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { VersionHistoryPanel } from '@/components/ui/version-history-panel';
 import { UserAvatar } from '@/components/ui/user-avatar';
@@ -102,7 +101,6 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
     const { data: engagement } = useEngagement(asset?.engagement_id || '');
     const { data: findings = [] } = useFindings({ engagement_id: asset?.engagement_id });
 
-    const queryClient = useQueryClient();
     const onRecordUpdated = useRecordUpdatedRefresh(['assets', id]);
     const { activeUsers } = useCollaboration({
         resourceType: 'asset',
@@ -111,15 +109,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
         enabled: !!asset
     });
     // Live content updates: a teammate's edit to this asset refreshes it in place.
-    useCollaboration({
-        resourceType: 'dashboard',
-        resourceId: 'global',
-        onMessage: (data) => {
-            if (data.type === 'activity_log' && (data.resource_type || '').toLowerCase() === 'asset' && data.resource_id === id) {
-                queryClient.invalidateQueries({ queryKey: ['assets', id] });
-            }
-        },
-    });
+    useLiveInvalidate({ types: ['asset'], id: id, keys: [['assets', id]] });
 
     const deleteAsset = useDeleteAsset();
     const updateAsset = useUpdateAsset();

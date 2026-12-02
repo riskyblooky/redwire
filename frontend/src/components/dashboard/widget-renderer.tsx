@@ -28,7 +28,7 @@ import { formatDistanceToNow, format } from 'date-fns';
 import { parseDateOnly, parseUTCDate } from '@/lib/utils';
 import {
     useOverviewStats, useSeverityDistribution, useEngagementStatus,
-    useFindingsByStatus, useFindingsTimeline, useEngagementTypes,
+    useFindingsByStatus, useFindingsTimeline, useEngagementTypeStats,
     useCleanupStats, useUserActivity, useTestCaseStats,
     useFindingsByCategory,
 } from '@/lib/hooks/use-stats';
@@ -631,7 +631,7 @@ function useWidgetChartData(dataSource: string): any[] | null {
     const { data: engStatus } = useEngagementStatus(stableParams, on('engagement_status'));
     const { data: findingStatus } = useFindingsByStatus(stableParams, on('findings_by_status'));
     const { data: timeline } = useFindingsTimeline(30, on('findings_timeline'));
-    const { data: engTypes } = useEngagementTypes(stableParams, on('engagement_types'));
+    const { data: engTypes } = useEngagementTypeStats(stableParams, on('engagement_types'));
     const { data: cleanup } = useCleanupStats(stableParams, on('cleanup_status'));
     const { data: activity } = useUserActivity(stableParams, on('top_contributors'));
     const { data: tcStats } = useTestCaseStats(stableParams, on('testcase_coverage'));

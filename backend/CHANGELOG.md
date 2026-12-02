@@ -7,6 +7,14 @@ section becomes one release entry.
 ## [1.9.9] — Unreleased
 
 ### Changed
+- **Frontend data layer:**
+  - Pages refresh from live changes through one `useLiveInvalidate` hook, replacing 15 hand-written listeners.
+  - Plugins, registration codes and AI status have their own hook files.
+  - Asset remediate/reopen is one call.
+  - Duplicate hooks and types are merged (`useEngagementTypes` versus the stats hook, `useCheckPassword`, `TemplateStatus`, `LinkedEntity`).
+  - File downloads go through `lib/download`, which revokes the object URL after the download starts instead of immediately.
+  - The WebSocket base URL is worked out in one place.
+  - Two engagement queries that were never refreshed now share `useEngagement`.
 - **Audit log:** every action is named `<verb>_<resource>`. Comments log as `created_comment` (was `commented`), finding and engagement uploads as `uploaded_evidence` (was `uploaded`), stats pages as `created_stats_page` / `updated_stats_page` / `deleted_stats_page`, and asset remediation as `remediated_asset` / `unremediated_asset`. A migration renames the existing rows. The activity feed's "Created" filter no longer includes comments and threads.
 - **Live updates:** every WebSocket nudge carries `type`, `actor_id` and `actor_username`. `discussion_update` is now `discussion_updated`. Chain-link changes send `chain_links_changed`, including note edits, which sent nothing before.
 - **Backend:** background tasks start through `utils/tasks.spawn` / `spawn_thread`, which hold the task and log a failure. Settings read in more than one place (`REDIS_URL`, `DATABASE_URL`, `BACKEND_URL`, `CORS_ORIGINS`, `ADMIN_USERNAME`, `AUTOMATION_EMAIL_DOMAIN_ALLOWLIST`) come from `config.py`. The TOTP seed is read and written through `User.totp_secret_plain`. Errors that were swallowed silently (fail-closed permission checks, Redis claims, logout bookkeeping, report logos) are now logged.

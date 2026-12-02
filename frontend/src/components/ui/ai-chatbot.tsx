@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PUBLIC_ROUTES } from '@/lib/login-redirect';
+import { useAiStatus } from '@/lib/hooks/use-ai';
 
 // Per-call tool execution state rendered inline with the chat
 // transcript. ``status`` drives the card UI:
@@ -331,22 +332,7 @@ export function AiChatbot() {
     const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
     const isPublicRoute = PUBLIC_ROUTES.includes(pathname || '');
 
-    const { data: aiStatus } = useQuery<{
-        enabled: boolean;
-        model: string;
-        chatbot_enabled: boolean;
-        mcp_enabled: boolean;
-        mcp_url: string;
-    }>({
-        queryKey: ['ai', 'status'],
-        queryFn: async () => {
-            const resp = await api.get('/ai/settings/status');
-            return resp.data;
-        },
-        staleTime: 60_000,
-        retry: false,
-        enabled: isAuthenticated && !isPublicRoute,
-    });
+    const { data: aiStatus } = useAiStatus(isAuthenticated && !isPublicRoute);
 
     // MCP health check — proxied through backend to avoid CORS/network issues
     const { data: mcpHealth } = useQuery<{ status: string }>({

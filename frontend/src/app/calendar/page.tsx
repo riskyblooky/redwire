@@ -87,9 +87,8 @@ const PHASE_STYLE: Record<string, { label: string; tile: string; sidebar: string
 };
 const ENGAGEMENT_DEFAULT_TILE = 'bg-purple-500/10 border-purple-500/20 text-purple-400 border-l-purple-500';
 import { UserAvatar } from '@/components/ui/user-avatar';
-import { useCollaboration } from '@/lib/hooks/use-collaboration';
+import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
-import { useQueryClient } from '@tanstack/react-query';
 
 export default function CalendarPage() {
     const router = useRouter();
@@ -101,19 +100,9 @@ export default function CalendarPage() {
     const canManageOoo = useGlobalPermission('calendar_manage_ooo');
     const canDeleteSelected = (ev: { type?: string; created_by?: string } | null) =>
         !!ev && (ev.type === 'ooo' ? (ev.created_by === currentUser?.id || canManageOoo) : canDeleteEvents);
-    const queryClient = useQueryClient();
 
     // ── Live updates via WebSocket ───────────────────────────────
-    useCollaboration({
-        resourceType: 'dashboard', resourceId: 'global',
-        onMessage: (data) => {
-            if (data.type === 'activity_log') {
-                queryClient.invalidateQueries({ queryKey: ['calendar', 'feed'] });
-                queryClient.invalidateQueries({ queryKey: ['engagements'] });
-                queryClient.invalidateQueries({ queryKey: ['calendar', 'team-availability'] });
-            }
-        },
-    });
+    useLiveInvalidate({ keys: [['calendar', 'feed'], ['engagements'], ['calendar', 'team-availability']] });
     // `currentMonth` is a legacy name kept for the metrics strip that
     // computes on a whole-month window regardless of the active view.
     // `currentDate` is the reference date used for the visible view.

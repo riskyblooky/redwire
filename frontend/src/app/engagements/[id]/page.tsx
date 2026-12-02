@@ -162,9 +162,9 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
     const handleOpenCleanupCreate = (target: QuickLinkTarget) => { setCleanupTarget(target); setCleanupDialogOpen(true); };
 
     // Permission checks for engagement operations
-    const canEditEngagement = useCanEdit(id, 'engagement' as any, engagement?.created_by);
+    const canEditEngagement = useCanEdit(id, 'engagement', engagement?.created_by);
     const canManageMembers = usePermission(id, 'engagement_manage_members');
-    const canDeleteEngagement = useCanDelete(id, 'engagement' as any, engagement?.created_by);
+    const canDeleteEngagement = useCanDelete(id, 'engagement', engagement?.created_by);
 
     const handleEdit = () => {
         router.push(`/engagements/${id}/edit`);

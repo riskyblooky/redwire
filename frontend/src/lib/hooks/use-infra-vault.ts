@@ -1,5 +1,4 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
 import api from '@/lib/api';
 
 // ── Types ───────────────────────────────────────────────────────
@@ -205,22 +204,4 @@ export function useRevokeInfraVaultAccess() {
  * typed prefix sat in the query cache (and devtools) for minutes, and with no
  * debounce each keystroke was a request. Results live only in this component.
  */
-export function useCheckPassword(password: string, debounceMs = 500) {
-    const [data, setData] = useState<{ found: boolean } | undefined>(undefined);
-    useEffect(() => {
-        setData(undefined);
-        if (!password || password.length < 3) return;
-        let cancelled = false;
-        const timer = setTimeout(async () => {
-            try {
-                const { data } = await api.post<{ found: boolean }>('/wordlist/check-password', { password });
-                if (!cancelled) setData(data);
-            } catch {
-                // Advisory only: no warning if the check fails.
-            }
-        }, debounceMs);
-        return () => { cancelled = true; clearTimeout(timer); };
-    }, [password, debounceMs]);
-    return { data };
-}
 

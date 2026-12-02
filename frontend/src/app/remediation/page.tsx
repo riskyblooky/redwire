@@ -84,9 +84,10 @@ import Link from 'next/link';
 import { CleanupDetailModal } from '@/components/engagements/cleanup-detail-modal';
 import DiscussionSection from '@/components/discussions/discussion-section';
 import { useAuthStore } from '@/stores/auth-store';
-import { useCollaboration } from '@/lib/hooks/use-collaboration';
+import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { SEVERITY_BADGE } from '@/lib/severity';
 import { ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
+import { setAssetRemediation } from '@/lib/hooks/use-findings';
 
 // ── Config Maps ───────────────────────────────────────────────────
 
@@ -152,18 +153,9 @@ export default function RemediationPage() {
     const { user } = useAuthStore();
 
     // ── Live updates via WebSocket ───────────────────────────────
-    useCollaboration({
-        resourceType: 'dashboard', resourceId: 'global',
-        onMessage: (data) => {
-            if (data.type === 'activity_log') {
-                const rt = (data.resource_type || '').toLowerCase();
-                if (rt === 'finding' || rt === 'asset' || rt === 'cleanup_artifact') {
-                    queryClient.invalidateQueries({ queryKey: ['remediation-summary'] });
-                    queryClient.invalidateQueries({ queryKey: ['findings'] });
-                    queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
-                }
-            }
-        },
+    useLiveInvalidate({
+        types: ['finding', 'asset', 'cleanup_artifact'],
+        keys: [['remediation-summary'], ['findings'], ['cleanup-artifacts']],
     });
 
     // Remediation prompt dialog
@@ -185,10 +177,7 @@ export default function RemediationPage() {
 
     // Toggle asset remediation
     const toggleRemediation = useMutation({
-        mutationFn: async ({ findingId, assetId, remediated }: { findingId: string; assetId: string; remediated: boolean }) => {
-            const { data } = await api.post(`/findings/${findingId}/assets/${assetId}/${remediated ? 'remediate' : 'reopen'}`);
-            return data;
-        },
+        mutationFn: setAssetRemediation,
         onSuccess: (data, variables) => {
             queryClient.invalidateQueries({ queryKey: ['remediation-summary', selectedEngagementId] });
             toast.success(data.remediated ? 'Asset marked as remediated' : 'Asset remediation reverted');

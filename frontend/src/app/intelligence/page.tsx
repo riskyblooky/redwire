@@ -90,8 +90,7 @@ import { IntelDetailDialog, INTEL_TYPE_CONFIG as TYPE_CONFIG, INTEL_SEVERITY_CON
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
-import { useCollaboration } from '@/lib/hooks/use-collaboration';
-import { useQueryClient } from '@tanstack/react-query';
+import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { apiErrorMessage } from '@/lib/api';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
@@ -134,21 +133,9 @@ function Intelligence() {
     const [createDialogOpen, setCreateDialogOpen] = useState(false);
     const [detailItem, setDetailItem] = useState<string | null>(null);
     const [addFeedOpen, setAddFeedOpen] = useState(false);
-    const queryClient = useQueryClient();
 
     // ── Live updates via WebSocket ───────────────────────────────
-    useCollaboration({
-        resourceType: 'dashboard', resourceId: 'global',
-        onMessage: (data) => {
-            if (data.type === 'activity_log') {
-                const rt = (data.resource_type || '').toLowerCase();
-                if (rt === 'intel_item' || rt === 'intel_feed') {
-                    queryClient.invalidateQueries({ queryKey: ['intel-items'] });
-                    queryClient.invalidateQueries({ queryKey: ['intel-feeds'] });
-                }
-            }
-        },
-    });
+    useLiveInvalidate({ types: ['intel_item', 'intel_feed'], keys: [['intel-items'], ['intel-feeds']] });
 
     const { data: intelTypes = [] } = useConfigurableTypes('intel');
 

@@ -234,3 +234,13 @@ export interface ReportLayoutTemplate {
     created_by?: string;
     updated_by?: string;
 }
+
+/** Library item review state (finding / test case templates, runbooks). */
+export type TemplateStatus = 'DRAFT' | 'SUBMITTED' | 'PUBLISHED';
+
+/** A record linked from infra / intel items. */
+export interface LinkedEntity {
+    id: string;
+    title: string;
+    type: 'finding' | 'testcase' | 'note';
+}

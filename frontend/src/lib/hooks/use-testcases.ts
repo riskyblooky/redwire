@@ -212,7 +212,6 @@ export function useCreateTestCase() {
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['testcases'] });
-            queryClient.invalidateQueries({ queryKey: ['testcases', 'engagement', data.engagement_id] });
             queryClient.invalidateQueries({ queryKey: ['engagements', data.engagement_id, 'counts'] });
         },
     });
@@ -230,7 +229,6 @@ export function useUpdateTestCase() {
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['testcases'] });
             queryClient.invalidateQueries({ queryKey: ['testcases', data.id] });
-            queryClient.invalidateQueries({ queryKey: ['testcases', 'engagement', data.engagement_id] });
             queryClient.invalidateQueries({ queryKey: ['versions', 'testcase', data.id] });
             // Status / result feed the engagement counts, stats and the attack graph.
             queryClient.invalidateQueries({ queryKey: ['engagements', data.engagement_id] });

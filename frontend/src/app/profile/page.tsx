@@ -55,6 +55,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useSkillCategories, useUserSkills, useSetMySkills, useAverageSkills, SKILL_LEVELS, MAX_GROWTH_FOCUSES } from '@/lib/hooks/use-skills';
 import { SkillsRadarChart, buildCategoryRadarData } from '@/components/ui/skills-radar-chart';
 import { copyText } from '@/lib/clipboard';
+import { downloadText } from '@/lib/download';
 
 const TABS = [
     { id: 'profile', label: 'Profile', icon: User },
@@ -306,15 +307,7 @@ export default function ProfilePage() {
             ``,
         ].join('\n');
         const body = recoveryCodes.join('\n') + '\n';
-        const blob = new Blob([header + body], { type: 'text/plain' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `redwire-recovery-codes-${user?.username || 'user'}.txt`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        downloadText(header + body, `redwire-recovery-codes-${user?.username || 'user'}.txt`);
     };
 
     const handleTotpDisable = async () => {

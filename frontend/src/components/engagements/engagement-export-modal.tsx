@@ -9,6 +9,7 @@ import { Loader2, Download, ShieldAlert, KeyRound, ChevronDown, ChevronRight, Fi
 import api, { apiErrorMessage } from '@/lib/api';
 import { isAxiosError } from 'axios';
 import { toast } from 'sonner';
+import { downloadBlob, filenameFromDisposition } from '@/lib/download';
 
 const MIN_PW_LEN = 16;
 
@@ -74,16 +75,10 @@ export function EngagementExportModal({
             }
             const digest = resp.headers['x-archive-root-digest'] as string | undefined;
             const blob = resp.data as Blob;
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            const disposition = resp.headers['content-disposition'] as string | undefined;
-            const match = disposition?.match(/filename="(.+)"/);
-            a.download = match?.[1] || `${engagementName.replace(/\s+/g, '_')}_export.zip`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            URL.revokeObjectURL(url);
+            downloadBlob(blob, filenameFromDisposition(
+                resp.headers['content-disposition'] as string | undefined,
+                `${engagementName.replace(/\s+/g, '_')}_export.zip`,
+            ));
             toast.success(showPwSection && passphrase ? 'Encrypted export downloaded' : 'Engagement exported successfully');
             const missing = Number(resp.headers['x-export-missing-files'] || 0);
             if (missing > 0) {

@@ -57,8 +57,7 @@ import { cn } from '@/lib/utils';
 import { useCanEdit, useCanDelete, useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import api, { apiErrorMessage } from '@/lib/api';
-import { useCollaboration } from '@/lib/hooks/use-collaboration';
-import { useQueryClient } from '@tanstack/react-query';
+import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
 
 
@@ -81,8 +80,8 @@ interface EngagementRowProps {
 }
 
 const EngagementRow = ({ engagement, handleView, handleEdit, handleDelete, handleExport, isDeleting, isExporting, typeLabels, markingProfile }: EngagementRowProps) => {
-    const canEdit = useCanEdit(engagement.id, 'engagement' as any, engagement.created_by);
-    const canDelete = useCanDelete(engagement.id, 'engagement' as any, engagement.created_by);
+    const canEdit = useCanEdit(engagement.id, 'engagement', engagement.created_by);
+    const canDelete = useCanDelete(engagement.id, 'engagement', engagement.created_by);
     // The backend also needs every view permission on the engagement.
     const canExport = useGlobalPermission('export_engagement');
 
@@ -240,20 +239,9 @@ function EngagementsList() {
     const spec = useMemo(() => engagementsPageSpec(), []);
     const [p, setP] = useListParams(spec);
     const [searchTerm, setSearchTerm] = useState(p.q);
-    const queryClient = useQueryClient();
 
     // ── Live updates via WebSocket ───────────────────────────────
-    useCollaboration({
-        resourceType: 'dashboard', resourceId: 'global',
-        onMessage: (data) => {
-            if (data.type === 'activity_log') {
-                const rt = (data.resource_type || '').toLowerCase();
-                if (rt === 'engagement') {
-                    queryClient.invalidateQueries({ queryKey: ['engagements'] });
-                }
-            }
-        },
-    });
+    useLiveInvalidate({ types: ['engagement'], keys: [['engagements']] });
 
     const statusFilter = p.status;
     const setStatusFilter = (v: string) => setP({ status: v });

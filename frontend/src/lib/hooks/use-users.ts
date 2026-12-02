@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchAllPages } from '../fetch-all';
 import type { Group } from './use-admin-permissions';
 
-export interface User {
+export interface UserWithGroups {
     id: string;
     username: string;
     email: string;
@@ -21,7 +21,7 @@ export function useUsers(enabled: boolean = true) {
         queryKey: ['users'],
         queryFn: async () => {
             // Every active user: a bare request returned the first 100.
-            return fetchAllPages<User>('/users');
+            return fetchAllPages<UserWithGroups>('/users');
         },
         enabled,
     });

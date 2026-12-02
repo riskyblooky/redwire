@@ -13,6 +13,19 @@ declare module 'axios' {
 // the env with its own fallback.
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
+/**
+ * Base URL for WebSocket paths (`${wsBaseUrl()}/ws/...`): NEXT_PUBLIC_API_URL
+ * as ws(s):// when the API is on another host, otherwise this page's host
+ * behind nginx's /api prefix. Empty during server rendering.
+ */
+export function wsBaseUrl(): string {
+    if (typeof window === 'undefined') return '';
+    const host = window.location.host;
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || '';
+    if (apiUrl && !apiUrl.includes(host)) return apiUrl.replace(/^http/, 'ws');
+    return `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${host}/api`;
+}
+
 export const api = axios.create({
     baseURL: API_URL,
     // Send the HttpOnly refresh-token cookie on /auth/refresh & /auth/logout.

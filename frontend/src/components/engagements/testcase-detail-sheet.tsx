@@ -36,8 +36,7 @@ import { EvidenceCard } from '@/components/findings/evidence-card';
 import DiscussionSection from '@/components/discussions/discussion-section';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { VersionHistoryPanel } from '@/components/ui/version-history-panel';
-import { useCollaboration, useRecordUpdatedRefresh } from '@/lib/hooks/use-collaboration';
-import { useQueryClient } from '@tanstack/react-query';
+import { useCollaboration, useRecordUpdatedRefresh, useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTags } from '@/lib/hooks/use-findings';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
@@ -89,7 +88,6 @@ interface TestCaseDetailSheetProps {
 export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChange, nonModal }: TestCaseDetailSheetProps) {
     const router = useRouter();
     const { user } = useAuthStore();
-    const queryClient = useQueryClient();
 
 
     const { data: testcase, isLoading, refetch } = useTestCase(testcaseId || '');
@@ -107,15 +105,11 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
         onMessage: onRecordUpdated,
         enabled: !!testcase && open,
     });
-    useCollaboration({
-        resourceType: 'dashboard',
-        resourceId: 'global',
+    useLiveInvalidate({
+        types: ['testcase'],
+        id: testcaseId,
+        keys: [['testcases', testcaseId]],
         enabled: !!testcase && open,
-        onMessage: (data) => {
-            if (data.type === 'activity_log' && (data.resource_type || '').toLowerCase() === 'testcase' && data.resource_id === testcaseId) {
-                queryClient.invalidateQueries({ queryKey: ['testcases', testcaseId] });
-            }
-        },
     });
 
     const deleteTestCase = useDeleteTestCase();

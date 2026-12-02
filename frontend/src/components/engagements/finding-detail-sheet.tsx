@@ -23,7 +23,7 @@ import {
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { useFinding, useDeleteFinding, useUpdateFinding, useTags } from '@/lib/hooks/use-findings';
+import { useFinding, useDeleteFinding, useUpdateFinding, useTags, setAssetRemediation } from '@/lib/hooks/use-findings';
 import { useScoreModelLabel } from '@/lib/hooks/use-scoring';
 import { useFindingReviews } from '@/lib/hooks/use-finding-reviews';
 import { FindingPeerReview } from '@/components/findings/finding-peer-review';
@@ -33,7 +33,7 @@ import { useIntelByEntity } from '@/lib/hooks/use-intel';
 import { useInfraByEntity } from '@/lib/hooks/use-infra';
 import { useEngagement } from '@/lib/hooks/use-engagements';
 import { useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
-import { useCollaboration, useRecordUpdatedRefresh } from '@/lib/hooks/use-collaboration';
+import { useCollaboration, useRecordUpdatedRefresh, useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { CustomFieldsDisplay } from '@/components/custom-fields/custom-fields-display';
@@ -133,15 +133,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
     // Live presence + content refresh when a teammate edits this finding.
     const onRecordUpdated = useRecordUpdatedRefresh(['findings', fid]);
     const { activeUsers } = useCollaboration({ resourceType: 'finding', resourceId: fid, enabled: !!finding, onMessage: onRecordUpdated });
-    useCollaboration({
-        resourceType: 'dashboard',
-        resourceId: 'global',
-        onMessage: (data) => {
-            if (data.type === 'activity_log' && (data.resource_type || '').toLowerCase() === 'finding' && data.resource_id === fid) {
-                queryClient.invalidateQueries({ queryKey: ['findings', fid] });
-            }
-        },
-    });
+    useLiveInvalidate({ types: ['finding'], id: fid, keys: [['findings', fid]] });
 
     const [intelDetailId, setIntelDetailId] = useState<string | null>(null);
     const [linkDialogOpen, setLinkDialogOpen] = useState(false);
@@ -178,10 +170,8 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
 
     // Toggle asset remediation with optimistic updates.
     const toggleRemediation = useMutation({
-        mutationFn: async ({ assetId, remediated }: { assetId: string; remediated: boolean }) => {
-            const { data } = await api.post(`/findings/${fid}/assets/${assetId}/${remediated ? 'remediate' : 'reopen'}`);
-            return data;
-        },
+        mutationFn: ({ assetId, remediated }: { assetId: string; remediated: boolean }) =>
+            setAssetRemediation({ findingId: fid, assetId, remediated }),
         onMutate: async ({ assetId }) => {
             await queryClient.cancelQueries({ queryKey: ['findings', fid] });
             const previousFinding = queryClient.getQueryData(['findings', fid]);

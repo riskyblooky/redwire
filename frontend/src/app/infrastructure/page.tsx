@@ -204,7 +204,6 @@ import {
     useDeleteInfraVaultItem,
     useGrantInfraVaultAccess,
     useRevokeInfraVaultAccess,
-    useCheckPassword,
     type InfraVaultItem as IVaultItem,
     type InfraVaultSecret,
     revealInfraVaultSecret,
@@ -215,10 +214,12 @@ import {
     AlertTriangle, Save, Pencil,
 } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
+import { usePasswordBreachWarning } from '@/lib/hooks/use-wordlist';
+import { downloadBlob } from '@/lib/download';
 
 // Bloom filter password warning component
 function PasswordWarning({ password }: { password: string }) {
-    const { data } = useCheckPassword(password);
+    const { data } = usePasswordBreachWarning(password);
     if (!data?.found) return null;
     return (
         <div className="flex items-center gap-1.5 mt-1 text-[10px] text-red-400 animate-in fade-in">
@@ -341,12 +342,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
     const handleDownload = async (vi: IVaultItem) => {
         try {
             const resp = await api.get(`/infra/items/${itemId}/vault/${vi.id}/download`, { responseType: 'blob' });
-            const url = URL.createObjectURL(resp.data);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = vi.filename || 'file';
-            a.click();
-            URL.revokeObjectURL(url);
+            downloadBlob(resp.data, vi.filename || 'file');
         } catch { toast.error('Download failed'); }
     };
 

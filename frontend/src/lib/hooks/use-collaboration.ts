@@ -1,8 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/auth-store';
-import { getFreshAccessToken } from '@/lib/api';
+import { getFreshAccessToken, wsBaseUrl } from '@/lib/api';
 import { createReconnectPolicy } from '@/lib/ws-reconnect';
+
+/**
+ * A WebSocket event. Server nudges (utils.collaboration.broadcast_live)
+ * always carry `type`, `actor_id` and `actor_username`; `activity_log`
+ * events carry the resource fields; the rest is per event type.
+ */
+export interface LiveMessage {
+    type: string;
+    actor_id?: string | null;
+    actor_username?: string | null;
+    resource_type?: string;
+    resource_id?: string;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    [field: string]: any;
+}
 
 export interface PresenceUser {
     id: string;
@@ -25,7 +40,7 @@ interface UseCollaborationOptions {
     resourceType: 'finding' | 'engagement' | 'report' | 'testcase' | 'asset' | 'evidence' | 'dashboard' | 'user' | 'note';
     resourceId: string;
     enabled?: boolean;
-    onMessage?: (data: any) => void;
+    onMessage?: (data: LiveMessage) => void;
     /** Tag this connection's intent. Defaults to 'view'. Edit pages
      *  pass 'edit' so others can detect concurrent edits. */
     mode?: 'edit' | 'view';
@@ -52,7 +67,7 @@ const EMPTY_STATE: ChannelState = { activeUsers: [], cursors: {}, isConnected: f
 
 interface Subscriber {
     mode: 'edit' | 'view';
-    onMessage: (data: any) => void;
+    onMessage: (data: LiveMessage) => void;
     onState: (state: ChannelState) => void;
 }
 
@@ -109,13 +124,7 @@ function channelUrl(resourceType: string, resourceId: string): string {
     // A bearer JWT in a query string leaks to every URL sink: browser
     // history, nginx access logs, Referer headers (CWE-598). And the URL is
     // not logged to the console (GHSA-7x2f-ff7r-h388 #3, CWE-532).
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = window.location.host;
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || '';
-    if (apiUrl && !apiUrl.includes(host)) {
-        return `${apiUrl.replace(/^http/, 'ws')}/ws/${resourceType}/${resourceId}`;
-    }
-    return `${protocol}//${host}/api/ws/${resourceType}/${resourceId}`;
+    return `${wsBaseUrl()}/ws/${resourceType}/${resourceId}`;
 }
 
 function handleMessage(ch: Channel, data: any) {
@@ -289,4 +298,29 @@ export function useRecordUpdatedRefresh(queryKey: readonly unknown[]) {
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => queryClient.invalidateQueries({ queryKey: keyRef.current }), 600);
     }, [queryClient]);
+}
+
+/**
+ * Refetch queries when a matching change lands on the activity firehose
+ * (dashboard/global `activity_log` events). `types` limits it to those
+ * resource types (lower-case), `id` to one record; with neither, any
+ * logged change refreshes `keys`.
+ */
+export function useLiveInvalidate({ types, id, keys, enabled = true }: {
+    types?: readonly string[];
+    id?: string | null;
+    keys: readonly QueryKey[];
+    enabled?: boolean;
+}) {
+    const queryClient = useQueryClient();
+    const rule = useRef({ types, id, keys });
+    rule.current = { types, id, keys };
+    const onMessage = useCallback((data: LiveMessage) => {
+        if (data?.type !== 'activity_log') return;
+        const { types: t, id: rid, keys: k } = rule.current;
+        if (t && !t.includes(String(data.resource_type || '').toLowerCase())) return;
+        if (rid && data.resource_id !== rid) return;
+        k.forEach(queryKey => queryClient.invalidateQueries({ queryKey }));
+    }, [queryClient]);
+    useCollaboration({ resourceType: 'dashboard', resourceId: 'global', enabled, onMessage });
 }

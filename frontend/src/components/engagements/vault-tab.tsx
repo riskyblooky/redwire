@@ -57,6 +57,7 @@ import { LinkEntityDialog, LinkedIdMap, LinkResourceType } from '@/components/ui
 import { ChainLinksDialog } from '@/components/engagements/chain-links-section';
 import { GitBranch } from 'lucide-react';
 import { copyText } from '@/lib/clipboard';
+import { downloadBlob } from '@/lib/download';
 
 interface VaultTabProps {
     engagementId: string;
@@ -935,14 +936,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
             // into HTML/SVG on the app's origin (the old extra window.open of
             // this URL could run a stored file's script), and the URL is
             // revoked once the click has started the download.
-            const url = window.URL.createObjectURL(new Blob([blob], { type: 'application/octet-stream' }));
-            const link = document.createElement('a');
-            link.href = url;
-            link.setAttribute('download', filename);
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            setTimeout(() => window.URL.revokeObjectURL(url), 1_000);
+            downloadBlob(new Blob([blob], { type: 'application/octet-stream' }), filename);
         } catch (error) {
             console.error('Download failed:', error);
             toast.error('Failed to download file securely');

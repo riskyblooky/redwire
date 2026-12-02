@@ -84,8 +84,8 @@ export function useUploadEvidence(ids: { findingId?: string; testcaseId?: string
                 queryClient.invalidateQueries({ queryKey: ['findings', data.finding_id] });
                 queryClient.invalidateQueries({ queryKey: ['findings'] });
             }
-            if ((data as any).testcase_id) {
-                queryClient.invalidateQueries({ queryKey: ['testcases', (data as any).testcase_id] });
+            if (data.testcase_id) {
+                queryClient.invalidateQueries({ queryKey: ['testcases', data.testcase_id] });
                 queryClient.invalidateQueries({ queryKey: ['testcases'] });
             }
             if (data.engagement_id) {
@@ -142,8 +142,8 @@ export function useDeleteEvidence() {
             if (evidence.finding_id) {
                 queryClient.invalidateQueries({ queryKey: ['findings', evidence.finding_id] });
             }
-            if ((evidence as any).testcase_id) {
-                queryClient.invalidateQueries({ queryKey: ['testcases', (evidence as any).testcase_id] });
+            if (evidence.testcase_id) {
+                queryClient.invalidateQueries({ queryKey: ['testcases', evidence.testcase_id] });
             }
             if (evidence.engagement_id) {
                 queryClient.invalidateQueries({ queryKey: ['engagements', evidence.engagement_id, 'evidence'] });
@@ -174,21 +174,14 @@ export function useReplaceEvidenceFile() {
             if (data.finding_id) {
                 queryClient.invalidateQueries({ queryKey: ['findings', data.finding_id] });
             }
-            if ((data as any).testcase_id) {
-                queryClient.invalidateQueries({ queryKey: ['testcases', (data as any).testcase_id] });
+            if (data.testcase_id) {
+                queryClient.invalidateQueries({ queryKey: ['testcases', data.testcase_id] });
             }
             if (data.engagement_id) {
                 queryClient.invalidateQueries({ queryKey: ['engagements', data.engagement_id, 'evidence'] });
             }
         },
     });
-}
-
-// Get presigned URL for evidence
-export async function getEvidenceUrl(evidenceId: string) {
-    // Note: We use the generic /evidence/{id}/url endpoint now
-    const { data } = await api.get<{ url: string }>(`/evidence/${evidenceId}/url`);
-    return data.url;
 }
 
 // Get EXIF data for an image evidence

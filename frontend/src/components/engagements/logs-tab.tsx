@@ -64,6 +64,7 @@ import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { useQueryClient } from '@tanstack/react-query';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
+import { useEngagement } from '@/lib/hooks/use-engagements';
 
 interface LogsTabProps {
     engagementId: string;
@@ -141,13 +142,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
     });
 
     // Fetch engagement details to get assigned users for filter
-    const { data: engagement } = useQuery({
-        queryKey: ['engagement', engagementId],
-        queryFn: async () => {
-            const response = await api.get(`/engagements/${engagementId}`);
-            return response.data;
-        }
-    });
+    const { data: engagement } = useEngagement(engagementId);
 
     const { data: logsData, isLoading } = useQuery({
         queryKey: ['engagement-logs', engagementId, debouncedSearch, resourceType, actionFilter, userFilter, sortOrder, currentPage],
@@ -165,7 +160,8 @@ export function LogsTab({ engagementId }: LogsTabProps) {
 
             const response = await api.get<{ items: ActivityLog[]; total: number }>(`/discussions/activity?engagement_id=${engagementId}&${params.toString()}`);
             return response.data;
-        }
+        },
+        enabled: !!engagementId,
     });
 
     const logs = logsData?.items ?? [];

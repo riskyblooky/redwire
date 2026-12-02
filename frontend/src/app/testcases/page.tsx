@@ -44,8 +44,7 @@ import { ListPagination } from '@/components/ui/list-pagination';
 import { useEngagements } from '@/lib/hooks/use-engagements';
 import { toast } from 'sonner';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
-import { useCollaboration } from '@/lib/hooks/use-collaboration';
-import { useQueryClient } from '@tanstack/react-query';
+import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 
 const categoryLabels: Record<string, string> = {
     RECONNAISSANCE: 'Reconnaissance',
@@ -149,20 +148,9 @@ function TestCasesList() {
     const { data: facets } = useTestCaseFacets();
     const deleteTestCase = useDeleteTestCase();
     const { confirm, ConfirmDialog } = useConfirmDialog();
-    const queryClient = useQueryClient();
 
     // ── Live updates via WebSocket ───────────────────────────────
-    useCollaboration({
-        resourceType: 'dashboard', resourceId: 'global',
-        onMessage: (data) => {
-            if (data.type === 'activity_log') {
-                const rt = (data.resource_type || '').toLowerCase();
-                if (rt === 'testcase') {
-                    queryClient.invalidateQueries({ queryKey: ['testcases'] });
-                }
-            }
-        },
-    });
+    useLiveInvalidate({ types: ['testcase'], keys: [['testcases']] });
 
     // Build tree from flat list
     const tree = useMemo(() => buildTestCaseTree(testcases), [testcases]);

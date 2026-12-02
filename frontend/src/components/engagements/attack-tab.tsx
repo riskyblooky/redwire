@@ -70,8 +70,8 @@ import { useUpdateFinding } from '@/lib/hooks/use-findings';
 import { useUpdateTestCase } from '@/lib/hooks/use-testcases';
 import { CheckSquare } from 'lucide-react';
 import api, { apiErrorMessage } from '@/lib/api';
-import { useQuery } from '@tanstack/react-query';
 import { SEVERITY_BADGE as severityColors, SEVERITY_CELL } from '@/lib/severity';
+import { useAiStatus } from '@/lib/hooks/use-ai';
 
 export type AttackTabSource = 'finding' | 'testcase';
 
@@ -121,12 +121,7 @@ export function AttackTab({ engagementId, source = 'finding' }: AttackTabProps) 
     const updateTestCase = useUpdateTestCase();
 
     // Only surface AI auto-suggest when AI is actually configured on the instance.
-    const { data: aiStatus } = useQuery<{ enabled: boolean }>({
-        queryKey: ['ai', 'status'],
-        queryFn: async () => (await api.get('/ai/settings/status')).data,
-        staleTime: 60_000,
-        retry: false,
-    });
+    const { data: aiStatus } = useAiStatus();
     const aiEnabled = !!aiStatus?.enabled;
 
     const isTestcaseSource = source === 'testcase';

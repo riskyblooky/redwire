@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import api from '../api';
 
 export interface WordlistMeta {
@@ -95,4 +96,23 @@ export function useDeleteWordlist() {
             queryClient.invalidateQueries({ queryKey: ['wordlist', 'status'] });
         },
     });
+}
+
+export function usePasswordBreachWarning(password: string, debounceMs = 500) {
+    const [data, setData] = useState<{ found: boolean } | undefined>(undefined);
+    useEffect(() => {
+        setData(undefined);
+        if (!password || password.length < 3) return;
+        let cancelled = false;
+        const timer = setTimeout(async () => {
+            try {
+                const { data } = await api.post<{ found: boolean }>('/wordlist/check-password', { password });
+                if (!cancelled) setData(data);
+            } catch {
+                // Advisory only: no warning if the check fails.
+            }
+        }, debounceMs);
+        return () => { cancelled = true; clearTimeout(timer); };
+    }, [password, debounceMs]);
+    return { data };
 }

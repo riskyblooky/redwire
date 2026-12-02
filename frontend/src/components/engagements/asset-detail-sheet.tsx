@@ -41,8 +41,7 @@ import Link from 'next/link';
 import api, { apiErrorMessage } from '@/lib/api';
 import { useEngagement } from '@/lib/hooks/use-engagements';
 import { useAuthStore } from '@/stores/auth-store';
-import { useCollaboration, useRecordUpdatedRefresh } from '@/lib/hooks/use-collaboration';
-import { useQueryClient } from '@tanstack/react-query';
+import { useCollaboration, useRecordUpdatedRefresh, useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import DiscussionSection from '@/components/discussions/discussion-section';
 import { CleanupDetailModal } from '@/components/engagements/cleanup-detail-modal';
@@ -94,7 +93,6 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
     const { data: engagement } = useEngagement(engagementId);
     const { data: assetTypes = [] } = useConfigurableTypes('asset');
     const { user } = useAuthStore();
-    const queryClient = useQueryClient();
 
     const updateAsset = useUpdateAsset();
     const deleteAsset = useDeleteAsset();
@@ -113,16 +111,7 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
         onMessage: onRecordUpdated,
         enabled: !!asset && open,
     });
-    useCollaboration({
-        resourceType: 'dashboard',
-        resourceId: 'global',
-        enabled: open,
-        onMessage: (data: any) => {
-            if (data.type === 'activity_log' && (data.resource_type || '').toLowerCase() === 'asset' && data.resource_id === assetId) {
-                queryClient.invalidateQueries({ queryKey: ['assets', assetId] });
-            }
-        },
-    });
+    useLiveInvalidate({ types: ['asset'], id: assetId, keys: [['assets', assetId]], enabled: open });
 
     const [viewCleanup, setViewCleanup] = useState<any>(null);
 

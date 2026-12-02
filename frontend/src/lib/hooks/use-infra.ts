@@ -25,11 +25,8 @@ export interface InfraItem {
     updated_at: string;
 }
 
-export interface LinkedEntity {
-    id: string;
-    title: string;
-    type: 'finding' | 'testcase' | 'note';
-}
+import type { LinkedEntity } from '@/lib/types';
+export type { LinkedEntity };
 
 export interface InfraItemDetail extends InfraItem {
     linked_findings: LinkedEntity[];

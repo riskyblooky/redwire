@@ -260,7 +260,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
     const handleStatusToggle = async (artifact: CleanupArtifact) => {
         const nextStatus = artifact.status === 'PENDING' ? 'CLEANED' : 'PENDING';
         try {
-            await updateMutation.mutateAsync({ id: artifact.id, status: nextStatus } as any);
+            await updateMutation.mutateAsync({ id: artifact.id, status: nextStatus });
             toast.success(`Marked as ${nextStatus === 'CLEANED' ? 'Cleaned' : 'Pending'}`);
             refetch();
         } catch { toast.error('Failed to update status'); }

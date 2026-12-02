@@ -25,7 +25,7 @@ import * as encoding from 'lib0/encoding';
 import * as decoding from 'lib0/decoding';
 import { fixedCursorPlugin } from '@/lib/fixed-cursor-plugin';
 import { useAuthStore } from '@/stores/auth-store';
-import { getFreshAccessToken } from '@/lib/api';
+import { getFreshAccessToken, wsBaseUrl } from '@/lib/api';
 import { createReconnectPolicy } from '@/lib/ws-reconnect';
 
 const MSG_SYNC = 0;
@@ -66,13 +66,8 @@ export function getCursorColor(userId: string): string {
 
 /** wss URL for a relay path such as `note/<id>` or `field/finding/<id>/impact`. */
 export function yjsSocketUrl(path: string): string {
-    if (typeof window === 'undefined') return '';
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || '';
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = window.location.host;
-    const base = apiUrl && !apiUrl.includes(host)
-        ? apiUrl.replace(/^http/, 'ws')
-        : `${protocol}//${host}/api`;
+    const base = wsBaseUrl();
+    if (!base) return '';
     // Token is intentionally NOT in the URL — it's sent as the first frame
     // after open. CWE-598 (bearer-in-URL).
     return `${base}/ws/yjs/${path}?tab=${encodeURIComponent(TAB_ID)}`;

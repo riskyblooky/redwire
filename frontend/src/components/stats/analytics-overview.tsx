@@ -49,7 +49,7 @@ import {
     useEngagementStatus,
     useFindingsByCategory,
     useFindingsByStatus,
-    useEngagementTypes,
+    useEngagementTypeStats,
     useEngagementMetrics,
     useOperatorPerformance,
     useTestCaseStats,
@@ -177,7 +177,7 @@ export default function AnalyticsOverview() {
     const { data: engagementStatus, isLoading: engStatusLoading } = useEngagementStatus(dateRangeParams);
     const { data: findingsByCategory, isLoading: catLoading } = useFindingsByCategory(dateRangeParams);
     const { data: findingsByStatus, isLoading: fStatusLoading } = useFindingsByStatus(dateRangeParams);
-    const { data: engTypes, isLoading: typesLoading } = useEngagementTypes(dateRangeParams);
+    const { data: engTypes, isLoading: typesLoading } = useEngagementTypeStats(dateRangeParams);
     const { data: engMetrics, isLoading: metricsLoading } = useEngagementMetrics(dateRangeParams);
     const { data: operators, isLoading: opsLoading } = useOperatorPerformance(dateRangeParams);
     const { data: tcStats, isLoading: tcLoading } = useTestCaseStats(dateRangeParams);

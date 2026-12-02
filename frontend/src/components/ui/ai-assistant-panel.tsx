@@ -1,13 +1,13 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Sparkles, Send, X, ClipboardPaste, Loader2, Database, TextSelect, ListChecks } from 'lucide-react';
 import api from '@/lib/api';
 import { streamAiChat } from '@/lib/ai-chat-stream';
 import { cn } from '@/lib/utils';
 import { EditorFieldContext } from '@/lib/types';
 import { ChatMarkdown, ChatMarkdownStyles } from './chat-markdown';
+import { useAiStatus } from '@/lib/hooks/use-ai';
 
 // Sentinel markers the backend wraps around untrusted tool output. They must
 // never reach the field, but a weaker model can echo them into its answer.
@@ -60,15 +60,7 @@ interface AiAssistantPanelProps {
  * fixed). Renders nothing unless AI is enabled and a fieldContext is given.
  */
 export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistantPanelProps) {
-    const { data: aiStatus } = useQuery<{ enabled: boolean; model: string; mcp_enabled: boolean; mcp_url: string }>({
-        queryKey: ['ai', 'status'],
-        queryFn: async () => {
-            const resp = await api.get('/ai/settings/status');
-            return resp.data;
-        },
-        staleTime: 60_000,
-        retry: false,
-    });
+    const { data: aiStatus } = useAiStatus();
     const aiEnabled = aiStatus?.enabled && !!fieldContext;
 
     const [aiOpen, setAiOpen] = useState(false);

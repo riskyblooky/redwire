@@ -52,7 +52,7 @@ import {
     Eye, Paperclip, ExternalLink, X, Archive, ShieldAlert, MessageSquare
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useGenerateReport, useSaveReportToEngagement, downloadBlob, type GenerateReportResult } from '@/lib/hooks/use-reports';
+import { useGenerateReport, useSaveReportToEngagement, type GenerateReportResult } from '@/lib/hooks/use-reports';
 import { usePermission } from '@/lib/hooks/use-permissions';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
@@ -84,6 +84,7 @@ import { useThreads, type Thread } from '@/lib/hooks/use-discussions';
 import { useAuthStore } from '@/stores/auth-store';
 import { AnnotationSurface, type AnnotationSurfaceHandle } from '@/components/discussions/annotation-surface';
 import { ReportSectionThreads } from '@/components/engagements/report-section-threads';
+import { downloadBlob } from '@/lib/download';
 
 const TiptapEditor = dynamic(() => import('@/components/ui/tiptap-editor'), { ssr: false });
 const AttackGraph = dynamic(

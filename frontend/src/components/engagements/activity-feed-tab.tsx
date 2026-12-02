@@ -26,6 +26,7 @@ import { FeedItemPicker } from './feed-item-picker';
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { DateRangeFilter } from '@/components/ui/date-range-filter';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
+import { useEngagement } from '@/lib/hooks/use-engagements';
 
 interface FeedChange { field: string; label: string; old: string | null; new: string | null }
 interface FeedItem {
@@ -257,10 +258,7 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
         },
     });
 
-    const { data: engagement } = useQuery({
-        queryKey: ['engagement', engagementId],
-        queryFn: async () => (await api.get(`/engagements/${engagementId}`)).data,
-    });
+    const { data: engagement } = useEngagement(engagementId);
 
     const { data, isLoading } = useQuery({
         queryKey: ['engagement-feed', engagementId, debouncedSearch, types, itemIds, actionCategories, userIds, dateFrom, dateTo, includeAll, sortOrder, page],
@@ -282,6 +280,7 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
             const res = await api.get<{ items: FeedItem[]; total: number }>(`/discussions/activity/feed?${params.toString()}`);
             return res.data;
         },
+        enabled: !!engagementId,
     });
 
     const items = data?.items ?? [];

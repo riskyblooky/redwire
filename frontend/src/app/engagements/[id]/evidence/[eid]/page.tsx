@@ -54,8 +54,8 @@ import {
     Camera,
     ChevronRight,
 } from 'lucide-react';
-import { useEvidence, getEvidenceUrl, useDeleteEvidence, useUpdateEvidence, useReplaceEvidenceFile, useEvidenceExif, useStripExif } from '@/lib/hooks/use-evidence';
-import { getEvidenceDownloadUrl } from '@/lib/evidence-download';
+import { useEvidence, useDeleteEvidence, useUpdateEvidence, useReplaceEvidenceFile, useEvidenceExif, useStripExif } from '@/lib/hooks/use-evidence';
+import { getEvidenceDownloadUrl, getEvidenceUrl } from '@/lib/evidence-download';
 import { useUsers } from '@/lib/hooks/use-users';
 import ImageEditor from '@/components/ui/image-editor';
 import TextFileEditor, { isTextEditable } from '@/components/ui/text-file-editor';
@@ -73,7 +73,7 @@ import { cn, parseUTCDate } from '@/lib/utils';
 import { Textarea } from '@/components/ui/textarea';
 import { Pencil, Save, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCollaboration } from '@/lib/hooks/use-collaboration';
+import { useCollaboration, useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { EntityClassificationField } from '@/components/marking/entity-classification-field';
 
@@ -103,15 +103,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
     const queryClient = useQueryClient();
 
     // Live content updates: a teammate's edit to this attachment refreshes it in place.
-    useCollaboration({
-        resourceType: 'dashboard',
-        resourceId: 'global',
-        onMessage: (data) => {
-            if (data.type === 'activity_log' && (data.resource_type || '').toLowerCase() === 'evidence' && data.resource_id === eid) {
-                queryClient.invalidateQueries({ queryKey: ['evidence', eid] });
-            }
-        },
-    });
+    useLiveInvalidate({ types: ['evidence'], id: eid, keys: [['evidence', eid]] });
 
     const { data: exifData, isLoading: isLoadingExif } = useEvidenceExif(eid, evidence?.mime_type);
 

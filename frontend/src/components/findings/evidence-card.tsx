@@ -9,7 +9,6 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { FileIcon, ExternalLink, Download, ImageIcon, FileText, FileCode, CheckCircle2, XCircle, Eye, X, ZoomIn, ZoomOut, RotateCw } from 'lucide-react';
-import { getEvidenceUrl } from '@/lib/hooks/use-evidence';
 import { getEvidenceDownloadUrl } from '@/lib/evidence-download';
 import { Evidence } from '@/lib/types';
 import { formatDistanceToNow } from 'date-fns';

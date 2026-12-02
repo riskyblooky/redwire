@@ -21,7 +21,8 @@ export interface RunbookItem {
     template: RunbookItemTemplate | null;
 }
 
-export type TemplateStatus = 'DRAFT' | 'SUBMITTED' | 'PUBLISHED';
+import type { TemplateStatus } from '@/lib/types';
+export type { TemplateStatus };
 
 export interface Runbook {
     id: string;

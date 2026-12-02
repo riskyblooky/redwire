@@ -40,8 +40,7 @@ import { useEngagements } from '@/lib/hooks/use-engagements';
 import { toast } from 'sonner';
 import { useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
-import { useCollaboration } from '@/lib/hooks/use-collaboration';
-import { useQueryClient } from '@tanstack/react-query';
+import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 
 const assetTypeColors: Record<string, string> = {
     IP_ADDRESS: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
@@ -182,20 +181,9 @@ function AssetsList() {
     const total = page?.total ?? 0;
     const deleteAsset = useDeleteAsset();
     const { confirm, ConfirmDialog } = useConfirmDialog();
-    const queryClient = useQueryClient();
 
     // ── Live updates via WebSocket ───────────────────────────────
-    useCollaboration({
-        resourceType: 'dashboard', resourceId: 'global',
-        onMessage: (data) => {
-            if (data.type === 'activity_log') {
-                const rt = (data.resource_type || '').toLowerCase();
-                if (rt === 'asset') {
-                    queryClient.invalidateQueries({ queryKey: ['assets'] });
-                }
-            }
-        },
-    });
+    useLiveInvalidate({ types: ['asset'], keys: [['assets']] });
 
     const handleSort = (field: SortField) => {
         const dir = sortField === field ? (sortOrder === 'asc' ? 'desc' : 'asc') : 'asc';

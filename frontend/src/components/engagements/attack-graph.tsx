@@ -39,6 +39,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { severityHex } from '@/lib/severity';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { userRefName } from '@/lib/user-ref';
+import { downloadText } from '@/lib/download';
 
 
 // ── Types ──
@@ -984,13 +985,7 @@ ${edgeCells.join('\n')}
   </diagram>
 </mxfile>`;
 
-        const blob = new Blob([xml], { type: 'application/xml' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'attack-graph.drawio';
-        a.click();
-        URL.revokeObjectURL(url);
+        downloadText(xml, 'attack-graph.drawio', 'application/xml');
         toast.success('Exported to draw.io format');
     }, [nodes, edges]);
 
