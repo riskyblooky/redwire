@@ -242,32 +242,10 @@ def _all_conditions_match(conditions: List[dict], context: Dict[str, Any]) -> bo
 
 # ── action executors ──────────────────────────────────────────────────
 
-_RESOURCE_LINK_MAP = {
-    "finding": "/findings/{resource_id}?engagementId={engagement_id}",
-    "testcase": "/testcases/{resource_id}",
-    "test_case": "/testcases/{resource_id}",
-    "asset": "/assets/{resource_id}",
-    "note": "/engagements/{engagement_id}?tab=notes",
-    "vault": "/engagements/{engagement_id}?tab=vault",
-    "cleanup_artifact": "/engagements/{engagement_id}?tab=cleanup",
-}
-
-
 def _build_resource_link(context: Dict[str, Any]) -> Optional[str]:
     """Build a deep link to the specific resource from automation context."""
-    resource_type = context.get("resource_type", "")
-    resource_id = context.get("resource_id", "")
-    engagement_id = context.get("engagement_id", "")
-
-    template = _RESOURCE_LINK_MAP.get(resource_type)
-    if template and resource_id:
-        return template.format(resource_id=resource_id, engagement_id=engagement_id)
-
-    # Fallback to engagement
-    if engagement_id:
-        return f"/engagements/{engagement_id}"
-
-    return None
+    from utils.deep_links import resource_link
+    return resource_link(context.get("resource_type"), context.get("resource_id"), context.get("engagement_id"))
 
 
 async def _execute_notify_users(

@@ -86,3 +86,25 @@ async def test_initial_team_is_notified_on_create(client, db_session, make_user,
         Notification.engagement_id == r.json()["id"], Notification.event_type == "engagement_assigned"))).scalars().all()
     assert [n.user_id for n in rows] == [teammate.id]
     assert rows[0].link == f"/engagements/{r.json()['id']}"
+
+
+def test_comment_and_automation_links_agree():
+    from types import SimpleNamespace
+    from routers.discussions import _comment_deep_link
+    from utils.automation_engine import _build_resource_link
+    cases = {
+        ("finding", "f1"): "/findings/f1?engagementId=e1",
+        ("testcase", "t1"): "/testcases/t1?engagementId=e1",
+        ("asset", "a1"): "/assets/a1?engagementId=e1",
+        ("note", "n1"): "/engagements/e1?tab=notes&noteId=n1",
+        ("vault", "v1"): "/engagements/e1?tab=vault",
+        ("cleanup_artifact", "c1"): "/engagements/e1?tab=cleanup",
+        ("report_section", "s1"): "/engagements/e1?tab=reporting&sectionId=s1",
+        ("evidence", "x1"): "/engagements/e1?tab=overview",
+    }
+    for (rt, rid), want in cases.items():
+        assert _build_resource_link({"resource_type": rt, "resource_id": rid, "engagement_id": "e1"}) == want, rt
+        thread = SimpleNamespace(resource_type=rt, resource_id=rid, engagement_id="e1")
+        assert _comment_deep_link(thread, "k") == want + ("&" if "?" in want else "?") + "commentId=k", rt
+    assert _build_resource_link({"resource_type": "engagement", "resource_id": "e1"}) == "/engagements/e1?tab=overview"
+    assert _build_resource_link({}) is None

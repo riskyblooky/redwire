@@ -1,0 +1,32 @@
+"""One place that turns a record into the frontend URL that opens it.
+
+Notifications (comments, automation rules) link here; detail pages exist
+for findings, test cases and assets, and the rest open their engagement tab
+(``noteId`` selects the note there)."""
+
+from __future__ import annotations
+
+from typing import Optional
+
+
+def resource_link(resource_type: Optional[str], resource_id: Optional[str],
+                  engagement_id: Optional[str]) -> Optional[str]:
+    """The URL for this record, else its engagement's overview, else None."""
+    rt = (resource_type or "").lower()
+    rid, eid = resource_id, engagement_id
+    if rid:
+        if rt in ("finding", "testcase", "asset"):
+            return f"/{rt}s/{rid}" + (f"?engagementId={eid}" if eid else "")
+        if rt == "engagement":
+            return f"/engagements/{rid}?tab=overview"
+    if eid:
+        if rt == "note":
+            return f"/engagements/{eid}?tab=notes" + (f"&noteId={rid}" if rid else "")
+        if rt in ("vault", "vault_item"):
+            return f"/engagements/{eid}?tab=vault"
+        if rt in ("cleanup", "cleanup_artifact"):
+            return f"/engagements/{eid}?tab=cleanup"
+        if rt == "report_section":
+            return f"/engagements/{eid}?tab=reporting" + (f"&sectionId={rid}" if rid else "")
+        return f"/engagements/{eid}?tab=overview"
+    return None

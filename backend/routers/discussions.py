@@ -487,21 +487,8 @@ def _comment_deep_link(thread, comment_id: str) -> str:
     """Build a URL that opens the thread's parent entity and jumps to the
     comment. The frontend reads ?commentId= to expand the thread, scroll to
     the comment, and highlight it."""
-    rt = (thread.resource_type or "").lower()
-    rid = thread.resource_id
-    eid = thread.engagement_id
-    if rt == "finding":
-        base = f"/findings/{rid}?engagementId={eid}"
-    elif rt == "testcase":
-        base = f"/testcases/{rid}?engagementId={eid}"
-    elif rt == "asset":
-        base = f"/assets/{rid}?engagementId={eid}"
-    elif rt == "engagement":
-        base = f"/engagements/{rid}?tab=overview"
-    elif rt == "report_section":
-        base = f"/engagements/{eid}?tab=reporting&sectionId={rid}"
-    else:
-        base = f"/engagements/{eid}?tab=overview"
+    from utils.deep_links import resource_link
+    base = resource_link(thread.resource_type, thread.resource_id, thread.engagement_id) or "/"
     sep = "&" if "?" in base else "?"
     return f"{base}{sep}commentId={comment_id}"
 
