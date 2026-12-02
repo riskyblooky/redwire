@@ -7,6 +7,8 @@ section becomes one release entry.
 ## [1.9.9] — Unreleased
 
 ### Changed
+- The Resolve button on a comment shows only with `discussion_edit`, and "Add Finding" on a test case only with `finding_create`, matching what the server allows.
+- The template and runbook edit pages, and the admin area, wait for your permissions to load instead of flashing "no permission" first.
 - A dashboard widget's custom date range includes its whole end day when the end is a date, accepts `Z`/offset datetimes, and answers a malformed date with a 400 instead of a server error.
 - Automation rule conditions suggest the real cleanup statuses (Partially Cleaned, Not Applicable) instead of "Skipped", which no cleanup artifact has.
 - Notification links from comments and automation rules go to the same place: a note opens on the Notes tab with that note selected, and test case and asset links carry their engagement.

@@ -12,7 +12,7 @@
 'use client';
 
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
-import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { useGlobalPermission, useGlobalPermissions } from '@/lib/hooks/use-permissions';
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth-store';
@@ -91,6 +91,10 @@ export default function FindingTemplateEditPage() {
     const allowedToEdit = isNew
         || (isDraft && (isOwner || canManage))
         || (isPublished && canManage);
+    // canManage reads false until the permissions load: wait for them (and
+    // the user, for isOwner) before deciding, or the refusal flashes.
+    const { isPending: permsPending } = useGlobalPermissions();
+    const permsReady = !!user && !permsPending;
 
     const [title, setTitle] = useState('');
     const [category, setCategory] = useState('');
@@ -164,7 +168,7 @@ export default function FindingTemplateEditPage() {
         }
     };
 
-    if (!isNew && !isLoading && !allowedToEdit) {
+    if (!isNew && !isLoading && permsReady && !allowedToEdit) {
         return (
             <DashboardLayout>
                 <div className="flex items-center justify-center min-h-[400px] text-slate-400 text-center px-4">
@@ -176,7 +180,7 @@ export default function FindingTemplateEditPage() {
         );
     }
 
-    if (!isNew && isLoading) {
+    if (!isNew && (isLoading || !permsReady)) {
         return (
             <DashboardLayout>
                 <div className="flex items-center justify-center min-h-[400px]">

@@ -22,7 +22,7 @@
  */
 'use client';
 
-import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { useGlobalPermission, useGlobalPermissions } from '@/lib/hooks/use-permissions';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
@@ -212,6 +212,10 @@ export default function RunbookEditorPage() {
     const allowedToEdit = isNew
         || (isDraft && (isOwner || canManage))
         || (isPublished && canManage);
+    // canManage reads false until the permissions load: wait for them (and
+    // the user, for isOwner) before deciding, or the refusal flashes.
+    const { isPending: permsPending } = useGlobalPermissions();
+    const permsReady = !!user && !permsPending;
     const { data: rawTemplates, isLoading: tmplLoading } = useTestCaseTemplates();
     const templates = rawTemplates ?? EMPTY_TEMPLATES;
     const createRunbook = useCreateRunbook();
@@ -471,7 +475,7 @@ export default function RunbookEditorPage() {
         return nodes.reduce((sum, n) => sum + 1 + countItems(n.children), 0);
     };
 
-    if (!isNew && rbLoading) {
+    if (!isNew && (rbLoading || !permsReady)) {
         return (
             <DashboardLayout>
                 <div className="flex items-center justify-center min-h-[400px]">
@@ -481,7 +485,7 @@ export default function RunbookEditorPage() {
         );
     }
 
-    if (!isNew && !rbLoading && !allowedToEdit) {
+    if (!isNew && !rbLoading && permsReady && !allowedToEdit) {
         return (
             <DashboardLayout>
                 <div className="flex items-center justify-center min-h-[400px] text-slate-400 text-center px-4">

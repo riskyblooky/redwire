@@ -5,7 +5,7 @@ import { Comment } from '@/lib/hooks/use-discussions';
 import { Button } from '@/components/ui/button';
 import { CheckCircle, Trash2, Pencil, Loader2 } from 'lucide-react';
 import { useResolveComment, useDeleteComment, useUpdateComment } from '@/lib/hooks/use-discussions';
-import { useCanDelete, useCanEdit } from '@/lib/hooks/use-permissions';
+import { useCanDelete, useCanEdit, usePermission } from '@/lib/hooks/use-permissions';
 import { formatDistanceToNow } from 'date-fns';
 import { parseUTCDate } from '@/lib/utils';
 import { UserAvatar } from '@/components/ui/user-avatar';
@@ -83,7 +83,9 @@ export default function CommentItem({ comment, engagementId, currentUserId, user
     };
 
     const canDelete = useCanDelete(engagementId, 'discussion', comment.created_by ?? undefined);
-    const canResolve = comment.is_resolvable && !comment.is_resolved;
+    // The resolve route needs discussion_edit, as thread resolve does.
+    const mayResolve = usePermission(engagementId, 'discussion_edit');
+    const canResolve = mayResolve && comment.is_resolvable && !comment.is_resolved;
 
     const user = users?.find((u: any) => u.id === comment.created_by) || userRefAvatar(comment, 'created_by');
 

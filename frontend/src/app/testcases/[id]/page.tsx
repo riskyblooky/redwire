@@ -49,7 +49,7 @@ import { useRightPaneCollapsed, RightPaneCollapseButton, RightPaneExpandTab } fr
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { UserName } from '@/components/ui/user-name';
 import { VersionHistoryPanel } from '@/components/ui/version-history-panel';
-import { useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
+import { useCanEdit, useCanDelete, usePermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { CleanupDetailModal } from '@/components/engagements/cleanup-detail-modal';
 import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
@@ -184,6 +184,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
     // Check permissions for edit/delete
     const canEdit = useCanEdit(testcase?.engagement_id, 'testcase', testcase?.created_by);
     const canDelete = useCanDelete(testcase?.engagement_id, 'testcase', testcase?.created_by);
+    const canCreateFinding = usePermission(testcase?.engagement_id, 'finding_create');
 
     // ── Inline editing (double-click a field to edit it in place) ──
     const { data: allTags = [] } = useTags('testcase');
@@ -344,16 +345,18 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                                     <Edit className="h-4 w-4 mr-2" /> Edit
                                 </Button>
                             )}
-                            <Button
-                                onClick={() => {
-                                    router.push(`/findings/new?engagementId=${testcase.engagement_id}&testCaseId=${id}`);
-                                }}
-                                variant="outline"
-                                className="border-primary/30 text-primary hover:bg-primary/10"
-                            >
-                                <Bug className="h-4 w-4 mr-2" />
-                                Add Finding
-                            </Button>
+                            {canCreateFinding && (
+                                <Button
+                                    onClick={() => {
+                                        router.push(`/findings/new?engagementId=${testcase.engagement_id}&testCaseId=${id}`);
+                                    }}
+                                    variant="outline"
+                                    className="border-primary/30 text-primary hover:bg-primary/10"
+                                >
+                                    <Bug className="h-4 w-4 mr-2" />
+                                    Add Finding
+                                </Button>
+                            )}
                             {canDelete && (
                                 <Button onClick={handleDelete} variant="outline" className="border-red-500/20 text-red-400 hover:bg-red-500/10">
                                     <Trash2 className="h-4 w-4 mr-2" /> Delete

@@ -17,7 +17,9 @@ export function AdminGuard({ children }: AdminGuardProps) {
     // Users who read every admin page enter; others may if they hold a
     // delegatable admin-surface permission (the page then shows only their tabs).
     const isAdminView = !!user?.reads_admin_settings;
-    const { data: myPerms = [], isLoading: permsLoading } = useGlobalPermissions();
+    // isPending, not isLoading: a query that hasn't started yet (no user)
+    // isn't loading, and would read as "no permissions" for a moment.
+    const { data: myPerms = [], isPending: permsLoading } = useGlobalPermissions();
 
     if (isLoading || (!isAdminView && permsLoading)) {
         return (
