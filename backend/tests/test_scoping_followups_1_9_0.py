@@ -137,7 +137,7 @@ async def test_activity_log_view_all_and_non_member(client, db_session, make_use
     log = (await client.get("/discussions/activity", params={"engagement_id": eng.id})).json()
     assert [i["resource_type"] for i in log["items"]] == ["finding"]
     authenticate_as(await make_user())
-    assert (await client.get("/discussions/activity", params={"engagement_id": eng.id})).json()["items"] == []
+    assert (await client.get("/discussions/activity", params={"engagement_id": eng.id})).status_code == 403
 
 
 async def test_engagement_evidence_list_needs_evidence_view(client, db_session, member_without_finding_view,

@@ -194,3 +194,13 @@ async def test_global_item_links_need_view_of_the_record(client, db_session, mak
         assert (await client.post(f"{base}/testcase/{tc.id}")).status_code == 404  # member lacks testcase_view
         authenticate_as(outsider)
         assert (await client.delete(f"{base}/finding/{finding.id}")).status_code == 404, "can't strip it either"
+
+
+async def test_activity_of_an_unseen_engagement_is_refused(client, make_user, authenticate_as, world):
+    eng, finding, vault, tc, member, full = world
+    authenticate_as(await make_user())
+    for path in ("/discussions/activity", "/discussions/activity/feed"):
+        r = await client.get(path, params={"engagement_id": eng.id})
+        assert r.status_code == 403 and "engagement_view" in r.json()["detail"], (path, r.text)
+    authenticate_as(member)
+    assert (await client.get("/discussions/activity/feed", params={"engagement_id": eng.id})).status_code == 200
