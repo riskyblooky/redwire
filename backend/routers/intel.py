@@ -371,7 +371,7 @@ async def unlink_intel_item(
 
 @router.get("/by-entity", response_model=List[IntelItemResponse])
 async def get_intel_by_entity(
-    entity_type: str = Query(..., regex="^(finding|testcase|note)$"),
+    entity_type: str = Query(..., pattern="^(finding|testcase|note)$"),
     entity_id: str = Query(...),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
