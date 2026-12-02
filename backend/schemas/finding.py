@@ -61,6 +61,11 @@ class FindingLinkedAssetResponse(read_fields(AssetBase)):
     remediated_by: Optional[str] = None
     port_ids: Optional[List[str]] = None
 
+    # Who, by name (filled in by utils.user_refs for any route returning this).
+    remediated_by_username: Optional[str] = None
+    remediated_by_full_name: Optional[str] = None
+    remediated_by_profile_photo: Optional[str] = None
+
     class Config:
         from_attributes = True
 
@@ -142,6 +147,11 @@ class FindingResponse(read_fields(FindingBase), UserRef("created_by")):
         None for numeric models, whose cvss_score is the real score."""
         return outcome_label(self.score_model, self.score_inputs)
 
+    # Who, by name (filled in by utils.user_refs for any route returning this).
+    updated_by_username: Optional[str] = None
+    updated_by_full_name: Optional[str] = None
+    updated_by_profile_photo: Optional[str] = None
+
     class Config:
         from_attributes = True
 
@@ -181,6 +191,17 @@ class FindingTemplateResponse(read_fields(FindingTemplateBase)):
     published_at: Optional[datetime] = None
     published_by: Optional[str] = None
     review_note: Optional[str] = None
+
+    # Who, by name (filled in by utils.user_refs for any route returning this).
+    created_by_username: Optional[str] = None
+    created_by_full_name: Optional[str] = None
+    created_by_profile_photo: Optional[str] = None
+    updated_by_username: Optional[str] = None
+    updated_by_full_name: Optional[str] = None
+    updated_by_profile_photo: Optional[str] = None
+    published_by_username: Optional[str] = None
+    published_by_full_name: Optional[str] = None
+    published_by_profile_photo: Optional[str] = None
 
     class Config:
         from_attributes = True

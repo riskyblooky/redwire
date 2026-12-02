@@ -135,6 +135,14 @@ class AssetResponse(read_fields(AssetBase), UserRef("created_by")):
     remediated_at: Optional[str] = None
     remediated_by: Optional[str] = None
 
+    # Who, by name (filled in by utils.user_refs for any route returning this).
+    updated_by_username: Optional[str] = None
+    updated_by_full_name: Optional[str] = None
+    updated_by_profile_photo: Optional[str] = None
+    remediated_by_username: Optional[str] = None
+    remediated_by_full_name: Optional[str] = None
+    remediated_by_profile_photo: Optional[str] = None
+
     class Config:
         from_attributes = True
 

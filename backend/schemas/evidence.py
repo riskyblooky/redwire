@@ -48,6 +48,11 @@ class EvidenceResponse(read_fields(EvidenceBase), UserRef("created_by")):
     # chain-of-custody lock (VERIFIED → immutable) will reject.
     finding_status: Optional[str] = None
 
+    # Who, by name (filled in by utils.user_refs for any route returning this).
+    updated_by_username: Optional[str] = None
+    updated_by_full_name: Optional[str] = None
+    updated_by_profile_photo: Optional[str] = None
+
     class Config:
         from_attributes = True
 

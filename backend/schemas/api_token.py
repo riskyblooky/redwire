@@ -38,6 +38,11 @@ class ApiTokenResponse(BaseModel):
     is_active: bool
     created_by: Optional[str] = None
 
+    # Who, by name (filled in by utils.user_refs for any route returning this).
+    created_by_username: Optional[str] = None
+    created_by_full_name: Optional[str] = None
+    created_by_profile_photo: Optional[str] = None
+
     class Config:
         from_attributes = True
 

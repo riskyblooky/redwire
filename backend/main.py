@@ -763,6 +763,11 @@ app.include_router(spray_router.router)
 app.include_router(attack_techniques_router.router)
 app.include_router(markdown_images_router.router)
 
+# Acting users' names (created_by_username, ...) on every response that
+# declares them, filled from one lookup per request (utils/user_refs.py).
+from utils.user_refs import install as _install_user_refs  # noqa: E402
+_install_user_refs(app)
+
 
 
 @app.get("/", tags=["root"], response_model=RootInfo)

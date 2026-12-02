@@ -138,3 +138,33 @@ def test_response_models_carry_no_input_limits():
                 if isinstance(base, type) and issubclass(base, BaseModel) and base.__name__.endswith(("Base", "Create")):
                     limited.add(f"{model.__name__}({base.__name__})")
     assert not limited, "inherit schemas.base.read_fields(Base) instead: " + ", ".join(sorted(limited))
+
+
+async def test_every_actor_comes_with_a_name(client, db_session, make_user, authenticate_as):
+    """utils.user_refs fills <role>_username / _full_name on any response
+    that declares the role, single records and lists alike."""
+    from models.engagement import Engagement
+    author = await make_user()
+    eng = await _make_engagement(db_session)
+    await db_session.execute(Engagement.__table__.update().where(Engagement.id == eng.id)
+                             .values(created_by=author.id, updated_by=author.id))
+    await db_session.flush()
+    authenticate_as(await make_user(role="admin"))
+    one = (await client.get(f"/engagements/{eng.id}")).json()
+    assert one["created_by_username"] == author.username and one["updated_by_username"] == author.username
+    listed = (await client.get("/engagements", params={"q": eng.name})).json()["items"]
+    assert [e["created_by_username"] for e in listed if e["id"] == eng.id] == [author.username]
+
+
+def test_actor_ids_never_ship_without_name_fields():
+    import main
+    from fastapi.routing import APIRoute
+    from utils.user_refs import _models_in
+    roles = {"created_by", "updated_by", "published_by", "remediated_by", "deleted_by", "pinned_by",
+             "granted_by", "resolved_by", "cleaned_by", "reviewed_by", "owner"}
+    bare = set()
+    for r in main.app.routes:
+        if isinstance(r, APIRoute) and r.response_model is not None:
+            for m in _models_in(r.response_model, set()):
+                bare |= {f"{m.__name__}.{n}" for n in m.model_fields if n in roles and f"{n}_username" not in m.model_fields}
+    assert not bare, sorted(bare)

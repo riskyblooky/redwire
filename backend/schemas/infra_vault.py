@@ -45,6 +45,11 @@ class InfraVaultItemResponse(UserRef("created_by")):
     created_at: datetime
     updated_at: datetime
 
+    # Who, by name (filled in by utils.user_refs for any route returning this).
+    updated_by_username: Optional[str] = None
+    updated_by_full_name: Optional[str] = None
+    updated_by_profile_photo: Optional[str] = None
+
     class Config:
         from_attributes = True
 
@@ -62,6 +67,11 @@ class InfraVaultAccessResponse(BaseModel):
     granted_by: Optional[str] = None
     granted_at: datetime
     can_manage: bool = False
+
+    # Who, by name (filled in by utils.user_refs for any route returning this).
+    granted_by_username: Optional[str] = None
+    granted_by_full_name: Optional[str] = None
+    granted_by_profile_photo: Optional[str] = None
 
     class Config:
         from_attributes = True

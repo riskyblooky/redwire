@@ -96,6 +96,10 @@ class DeletedEngagementLogGroupResponse(BaseModel):
     log_count: int
     first_at: _Opt[_dt] = None
     last_at: _Opt[_dt] = None
+    # Who, by name (filled in by utils.user_refs for any route returning this).
+    deleted_by_username: Optional[str] = None
+    deleted_by_full_name: Optional[str] = None
+    deleted_by_profile_photo: Optional[str] = None
 
 
 class DeletedEngagementLogEntryResponse(BaseModel):

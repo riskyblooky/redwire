@@ -7,6 +7,7 @@ section becomes one release entry.
 ## [1.9.9] — Unreleased
 
 ### Changed
+- **API:** every response that names a user (created, updated, published, remediated, deleted, pinned or granted by) also carries that user's username, full name and profile photo, as findings, assets and test cases already did for their creator.
 - A record holding a value outside today's input limits (an imported finding with an empty description, an over-long older text) opens normally; reading it returned a server error.
 - **API:** query parameter names line up across the API. `mine_only` is now `mine` (finding / test case templates, runbooks, as on engagements); a date window is `start_date` / `end_date` everywhere (the calendar's `start` / `end` and the activity feed's `date_from` / `date_to` are renamed); `GET /notifications` takes `read_status`, `event_type` and `q` and replaces `GET /notifications/browse`. The old `mine_only`, `unread_only`, `date_from` and `date_to` answer 422 naming the new parameter.
 - **API:** `/engagements` and `/calendar/events` take the same `skip` / `limit` / `q` / `sort_by` / `sort_order` parameters as the other lists (calendar events can now be sorted, and an unknown `sort_by` is a 422); `/infra/items` documents its `{items, total}` response and refuses an unknown status filter with 422.

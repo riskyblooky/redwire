@@ -82,6 +82,10 @@ class AttackGraph(ResponseModel):
     pinned_positions: Optional[dict[str, Any]] = None  # the active layout's, node id -> {x, y}
     pinned_by: Optional[str] = None
     pinned_at: Optional[Timestamp] = None
+    # Who, by name (filled in by utils.user_refs for any route returning this).
+    pinned_by_username: Optional[str] = None
+    pinned_by_full_name: Optional[str] = None
+    pinned_by_profile_photo: Optional[str] = None
 
 
 class LayoutSummary(UserRef("pinned_by"), ResponseModel):

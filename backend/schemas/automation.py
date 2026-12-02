@@ -35,6 +35,10 @@ class AutomationRuleResponse(ResponseModel):
     updated_at: Optional[Timestamp] = None
     last_triggered_at: Optional[Timestamp] = None
     trigger_count: int
+    # Who, by name (filled in by utils.user_refs for any route returning this).
+    created_by_username: Optional[str] = None
+    created_by_full_name: Optional[str] = None
+    created_by_profile_photo: Optional[str] = None
 
 
 class TriggerType(ResponseModel):
