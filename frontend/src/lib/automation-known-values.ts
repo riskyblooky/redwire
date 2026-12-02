@@ -21,7 +21,8 @@ export const AUTOMATION_KNOWN_VALUES: Record<string, { label: string; value: str
         { label: 'Closed', value: 'closed' },
         { label: 'Pending', value: 'pending' },
         { label: 'Cleaned', value: 'cleaned' },
-        { label: 'Skipped', value: 'skipped' },
+        { label: 'Partially Cleaned', value: 'partially_cleaned' },
+        { label: 'Not Applicable', value: 'not_applicable' },
     ],
     resource_type: [
         { label: 'Finding', value: 'finding' },

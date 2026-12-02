@@ -66,3 +66,26 @@ def test_system_delta_widget_has_no_fixed_dates():
     prior = w["config"]["queries"][1]
     assert prior["date_range"] == "prior_7d"
     assert "date_start" not in prior and "date_end" not in prior
+
+
+async def test_custom_range_bare_end_date_includes_that_day_and_bad_dates_are_400(
+        client, db_session, make_user, authenticate_as):
+    authenticate_as(await make_user(role="admin"))
+    await _findings_on_days(db_session, [0, 1], severity=Severity.LOW)
+    today = datetime.utcnow().date()
+
+    async def total(start, end):
+        r = await client.post(PREVIEW, json={"table": "findings", "group_by": "severity", "aggregation": "count",
+                                             "value_column": "id", "date_column": "created_at",
+                                             "date_range": "custom", "date_start": start, "date_end": end})
+        return r
+    both = await total((today - timedelta(days=1)).isoformat(), today.isoformat())
+    assert both.status_code == 200, both.text
+    low = sum(d["value"] for d in both.json()["data"] if d["label"] == "LOW")
+    yday = await total((today - timedelta(days=1)).isoformat(), (today - timedelta(days=1)).isoformat())
+    low_yday = sum(d["value"] for d in yday.json()["data"] if d["label"] == "LOW")
+    assert low - low_yday >= 1, (both.json(), yday.json())   # today's finding is inside "until today"
+    z = await total(f"{today.isoformat()}T00:00:00Z", None)
+    assert z.status_code == 200, z.text
+    bad = await total("yesterday", None)
+    assert bad.status_code == 400 and "date_start" in bad.json()["detail"]

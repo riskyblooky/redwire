@@ -7,6 +7,8 @@ section becomes one release entry.
 ## [1.9.9] — Unreleased
 
 ### Changed
+- A dashboard widget's custom date range includes its whole end day when the end is a date, accepts `Z`/offset datetimes, and answers a malformed date with a 400 instead of a server error.
+- Automation rule conditions suggest the real cleanup statuses (Partially Cleaned, Not Applicable) instead of "Skipped", which no cleanup artifact has.
 - Notification links from comments and automation rules go to the same place: a note opens on the Notes tab with that note selected, and test case and asset links carry their engagement.
 - Unlinking a vault item or cleanup artifact from a record it isn't linked to answers 404 "Link not found", as the other record types do (it answered 204 and did nothing).
 - A note title over 255 characters is refused with a validation error instead of failing to save.
