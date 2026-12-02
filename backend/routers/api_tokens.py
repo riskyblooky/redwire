@@ -133,7 +133,7 @@ async def create_own_token(
             )
         if not await verify_password_async(body.password, current_user.hashed_password):
             raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
+                status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Incorrect password",
             )
         if current_user.totp_enabled and current_user.totp_secret:
@@ -150,7 +150,7 @@ async def create_own_token(
             )
             if matched_step is None:
                 raise HTTPException(
-                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Invalid or already-used two-factor authentication code.",
                 )
             current_user.totp_last_timestep = matched_step

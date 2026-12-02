@@ -192,7 +192,7 @@ async def update_current_user(
             user_data.current_password, current_user.hashed_password
         ):
             raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
+                status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Current password required to change email.",
             )
         if current_user.totp_enabled and current_user.totp_secret:
@@ -209,7 +209,7 @@ async def update_current_user(
             )
             if matched_step is None:
                 raise HTTPException(
-                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Invalid or already-used two-factor authentication code.",
                 )
             current_user.totp_last_timestep = matched_step
@@ -306,7 +306,7 @@ async def change_password(
         )
         if matched_step is None:
             raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
+                status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Invalid or already-used two-factor authentication code",
             )
         current_user.totp_last_timestep = matched_step

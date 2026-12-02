@@ -1144,8 +1144,8 @@ async def get_activity_feed(
     action_categories: Optional[str] = None,   # CSV of the above (multi-select)
     user_id: Optional[str] = None,
     user_ids: Optional[str] = None,            # CSV of user ids (multi-select)
-    date_from: Optional[datetime] = None,
-    date_to: Optional[datetime] = None,
+    date_from: Optional[datetime] = Query(None, alias="start_date"),
+    date_to: Optional[datetime] = Query(None, alias="end_date"),
     include_all: bool = False,
     page: listing.ListParams = Depends(listing.list_params(default_limit=25)),
     db: AsyncSession = Depends(get_db),

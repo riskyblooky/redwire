@@ -27,7 +27,7 @@ async def test_lists_page(client, db_session, make_user, authenticate_as):
     assert len(notes) == 2
     assert len((await client.get(f"/engagements/{eng.id}/notes", params={"limit": 2, "skip": 2})).json()["items"]) == 1
     assert len((await client.get("/discussions/threads", params={"engagement_id": eng.id, "limit": 2})).json()["items"]) == 2
-    rng = {"start": "2030-01-01T00:00:00", "end": "2030-01-10T00:00:00"}
+    rng = {"start_date": "2030-01-01T00:00:00", "end_date": "2030-01-10T00:00:00"}
     ev = (await client.get("/calendar/events", params={**rng, "limit": 2, "skip": 1})).json()["items"]
     assert [e["title"] for e in ev] == ["e1", "e2"]
     assert (await client.get("/calendar/events", params={"limit": 100000})).status_code == 422

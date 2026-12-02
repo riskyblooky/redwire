@@ -49,70 +49,33 @@ async def _page_notifications(db, response: Response, page: listing.ListParams, 
 @router.get("", response_model=Page[NotificationResponse])
 async def get_notifications(
     response: Response,
-    unread_only: bool = Query(False),
+    read_status: Optional[str] = Query(None, pattern="^(read|unread)$"),
+    event_type: Optional[List[str]] = Query(None),
     page: listing.ListParams = Depends(listing.list_params(default_limit=50, max_limit=100)),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """List current user's notifications, newest first; the total is in
-    X-Total-Count."""
-    conds = [Notification.user_id == current_user.id]
-    if unread_only:
-        conds.append(Notification.is_read == False)  # noqa: E712
-    rows = await _page_notifications(db, response, page, conds)
-
-    return listing.page([
-        NotificationResponse(
-            id=n.id,
-            user_id=n.user_id,
-            event_type=n.event_type,
-            title=n.title,
-            message=n.message,
-            link=n.link,
-            is_read=n.is_read,
-            engagement_id=n.engagement_id,
-            created_at=n.created_at,
-            **user_ref("actor", actor, n.actor_id),
-        )
-        for n, actor in rows
-    ], page)
-
-
-@router.get("/browse", response_model=Page[NotificationResponse])
-async def browse_notifications(
-    response: Response,
-    read_status: Optional[str] = Query(None, pattern="^(read|unread)$"),
-    event_type: Optional[List[str]] = Query(None),
-    page: listing.ListParams = Depends(listing.list_params(default_limit=25, max_limit=100)),
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Paginated + filtered notifications for the full notifications page.
-
-    The bare collection endpoint (``GET /notifications``) stays a plain list for
-    the dropdown; this sibling adds filters, sort, and a ``total`` for paging.
-    """
+    """The caller's notifications, newest first. Filter by ``read_status``
+    (``read`` / ``unread``) and ``event_type`` (repeatable); ``q`` searches
+    title and message. The total is in the body and X-Total-Count."""
     conds = [Notification.user_id == current_user.id]
     if read_status == "unread":
-        conds.append(Notification.is_read == False)
+        conds.append(Notification.is_read == False)  # noqa: E712
     elif read_status == "read":
-        conds.append(Notification.is_read == True)
+        conds.append(Notification.is_read == True)  # noqa: E712
     if event_type:
         conds.append(Notification.event_type.in_(event_type))
     if page.q:
         conds.append(listing.search_clause(page.q, [Notification.title, Notification.message]))
     rows = await _page_notifications(db, response, page, conds)
-    total = page.total
-
-    items = [
+    return listing.page([
         NotificationResponse(
             id=n.id, user_id=n.user_id, event_type=n.event_type, title=n.title,
             message=n.message, link=n.link, is_read=n.is_read,
             engagement_id=n.engagement_id, created_at=n.created_at, **user_ref("actor", actor, n.actor_id),
-        ).model_dump()
+        )
         for n, actor in rows
-    ]
-    return {"items": items, "total": total}
+    ], page)
 
 
 @router.get("/unread-count", response_model=UnreadCount)

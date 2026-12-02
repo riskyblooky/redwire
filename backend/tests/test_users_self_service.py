@@ -70,8 +70,8 @@ async def test_email_change_needs_password_and_ends_tokens(client, db_session, m
     token = await _api_token(db_session, op)
     jwt = bearer(op)
     new = f"new-{uuid.uuid4().hex[:6]}@example.org"
-    assert (await client.put("/users/me", headers=jwt, json={"email": new})).status_code == 401
-    assert (await client.put("/users/me", headers=jwt, json={"email": new, "current_password": "wrong"})).status_code == 401
+    assert (await client.put("/users/me", headers=jwt, json={"email": new})).status_code == 400
+    assert (await client.put("/users/me", headers=jwt, json={"email": new, "current_password": "wrong"})).status_code == 400
     assert (await _reload(db_session, op)).email != new and await _token_active(db_session, token)
     db_session.expunge_all()
 

@@ -175,7 +175,7 @@ async def get_runbooks(
     current_user: User = Depends(get_current_user),
     runbook_type: Optional[str] = Query(None),
     status_filter: Optional[TemplateStatus] = Query(None, alias="status"),
-    mine_only: bool = Query(False),
+    mine: bool = Query(False, description="Only the caller's own"),
     page: listing.ListParams = Depends(listing.list_params(default_limit=100)),
 ):
     """List runbooks visible to the user (PUBLISHED to all; DRAFT/SUBMITTED scoped per workflow rules)."""
@@ -184,7 +184,7 @@ async def get_runbooks(
         base = base.where(Runbook.runbook_type == runbook_type)
     if status_filter:
         base = base.where(Runbook.status == status_filter)
-    if mine_only:
+    if mine:
         base = base.where(Runbook.created_by == current_user.id)
     if page.q:
         base = base.where(listing.search_clause(page.q, [Runbook.name, Runbook.runbook_type, Runbook.description]))

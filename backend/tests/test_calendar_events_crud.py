@@ -80,5 +80,5 @@ async def test_range_query_returns_overlapping_events(client, db_session, make_u
     authenticate_as(await make_user(role="admin"))
     eid = (await client.post("/calendar/events", json=EVENT)).json()["id"]
     got = {e["id"] for e in (await client.get("/calendar/events",
-                                              params={"start": window[0], "end": window[1]})).json()["items"]}
+                                              params={"start_date": window[0], "end_date": window[1]})).json()["items"]}
     assert (eid in got) is hit

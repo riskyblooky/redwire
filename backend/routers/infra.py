@@ -2,6 +2,7 @@ import asyncio
 from utils.link_visibility import can_view_record
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status, Query, Form, File, UploadFile
 from utils import listing
+from schemas.page import Page
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
@@ -143,11 +144,11 @@ async def _check_vault_membership_manage(
 
 # ── Infra Items ──────────────────────────────────────────────────
 
-@router.get("/items", response_model=dict)
+@router.get("/items", response_model=Page[InfraItemResponse])
 async def list_infra_items(
     response: Response,
     infra_type: Optional[List[str]] = Query(None),
-    status_filter: Optional[List[str]] = Query(None, alias="status"),
+    status_filter: Optional[List[InfraStatus]] = Query(None, alias="status"),
     page: listing.ListParams = Depends(listing.list_params(default_limit=50, max_limit=200)),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -162,7 +163,7 @@ async def list_infra_items(
     if infra_type:
         filters.append(InfraItem.infra_type.in_(infra_type))
     if status_filter:
-        filters.append(InfraItem.status.in_(status_filter))
+        filters.append(InfraItem.status.in_([s.value for s in status_filter]))
     sortable = {"created_at": InfraItem.created_at, "name": func.lower(InfraItem.name),
                 "infra_type": InfraItem.infra_type, "status": InfraItem.status,
                 "provider": func.lower(InfraItem.provider), "ip_address": InfraItem.ip_address}

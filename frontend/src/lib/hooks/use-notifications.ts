@@ -67,7 +67,7 @@ export function useNotificationsBrowse(params: NotificationBrowseParams) {
             if (params.event_type) sp.set('event_type', params.event_type);
             if (params.q) sp.set('q', params.q);
             sp.set('sort_order', params.sort_order ?? 'desc');
-            const { data } = await api.get(`/notifications/browse?${sp.toString()}`);
+            const { data } = await api.get(`/notifications?${sp.toString()}`);
             return data;
         },
     });

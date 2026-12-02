@@ -84,7 +84,7 @@ export function useRunbooksPaged(params: RunbookPageParams = {}) {
                     q: q?.trim() || undefined,
                     runbook_type: runbook_type || undefined,
                     status: status && status !== 'ALL' ? status : undefined,
-                    mine_only: mine_only || undefined,
+                    mine: mine_only || undefined,
                     sort_by, sort_order,
                     skip: page * pageSize,
                     limit: pageSize,

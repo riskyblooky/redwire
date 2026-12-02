@@ -128,8 +128,8 @@ export function useCalendarFeed(start: Date, end: Date, userIds?: string[]) {
         queryKey: ['calendar', 'feed', start.toISOString(), end.toISOString(), userIds],
         queryFn: async () => {
             const params: Record<string, string> = {
-                start: wallClock(start),
-                end: wallClock(end),
+                start_date: wallClock(start),
+                end_date: wallClock(end),
             };
             if (userIds && userIds.length > 0) {
                 params.user_ids = userIds.join(',');
@@ -147,8 +147,8 @@ export function useTeamAvailability(start: Date, end: Date, enabled = true) {
         queryFn: async () => {
             const { data } = await api.get<TeamMemberAvailability[]>('/calendar/team-availability', {
                 params: {
-                    start: wallClock(start),
-                    end: wallClock(end),
+                    start_date: wallClock(start),
+                    end_date: wallClock(end),
                 },
             });
             return data;

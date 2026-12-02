@@ -203,12 +203,9 @@ async def _validate_assignments(db: AsyncSession, assignments_data, user_ids) ->
 async def get_engagements(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    skip: int = Query(0, ge=0),
-    limit: int = Query(25, ge=1, le=MAX_LIST_LIMIT),
+    page: listing.ListParams = Depends(listing.list_params(default_limit=25)),
     include_proposed: bool = Query(False, description="Include PROPOSED engagements in results"),
     mine: bool = Query(False, description="Restrict to the caller's assigned engagements even if they can otherwise see all"),
-    q: Optional[str] = Query(None, max_length=200,
-                             description="Case-insensitive substring search over name, description, client_name"),
     engagement_status: Optional[str] = Query(None, alias="status",
                                              description="Exact match on EngagementStatus value"),
     engagement_type: Optional[str] = Query(None, alias="type", max_length=100,
@@ -216,8 +213,6 @@ async def get_engagements(
     start_date_from: Optional[str] = Query(None, description="Lower bound (inclusive) on start_date, ISO date"),
     start_date_to: Optional[str] = Query(None, description="Upper bound (inclusive) on start_date, ISO date"),
     tag_ids: Optional[str] = Query(None, description="CSV of tag ids — match engagements carrying any of them"),
-    sort_by: str = Query("start_date", description="Sort field — one of name|engagement_type|status|start_date|end_date|created_at"),
-    sort_order: str = Query("desc", pattern="^(asc|desc)$"),
     response: Response = Depends(_inject_response),
 ):
     """Get engagements. Admins/Team Leads see all, others see assigned ones.
@@ -242,6 +237,11 @@ async def get_engagements(
     if include_proposed and not await has_global_permission(current_user, Permission.VIEW_ALL_ENGAGEMENTS, db):
         raise permission_denied(Permission.VIEW_ALL_ENGAGEMENTS, "include proposed engagements")
 
+    # The shared list parameters (skip / limit / q / sort_by / sort_order);
+    # an unsent sort_order is newest-first for every column here.
+    skip, limit, q = page.skip, page.limit, page.q
+    sort_by = page.sort_by or "start_date"
+    sort_order = "asc" if page.descending is False else "desc"
     if sort_by not in _SORTABLE:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,

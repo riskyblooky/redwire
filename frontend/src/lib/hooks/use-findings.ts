@@ -273,7 +273,7 @@ export function useFindingTemplatesPaged(params: TemplatePageParams = {}) {
                     q: q?.trim() || undefined,
                     category: category && category !== 'all' ? category : undefined,
                     status: status && status !== 'ALL' ? status : undefined,
-                    mine_only: mine_only || undefined,
+                    mine: mine_only || undefined,
                     sort_by, sort_order,
                     skip: page * pageSize,
                     limit: pageSize,

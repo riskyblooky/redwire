@@ -39,7 +39,9 @@ MAX_QUERY_LENGTH = 200
 # Aliases accepted until 1.9.8. FastAPI ignores unknown query parameters, so
 # a caller still sending one would silently get page one, unfiltered or
 # unsorted; it gets a 422 naming the replacement instead.
-RETIRED_PARAMS = {"offset": "skip", "search": "q", "sort_dir": "sort_order"}
+RETIRED_PARAMS = {"offset": "skip", "search": "q", "sort_dir": "sort_order",
+                  "mine_only": "mine", "unread_only": "read_status=unread",
+                  "date_from": "start_date", "date_to": "end_date"}
 
 
 @dataclass

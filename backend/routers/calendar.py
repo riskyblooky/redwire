@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, status, Query, Response
 from auth.rbac import sees_every_engagement, permission_denied
 from schemas._field_limits import MAX_LIST_LIMIT
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,14 +29,16 @@ router = APIRouter(prefix="/calendar", tags=["calendar"])
 
 @router.get("/events", response_model=Page[CalendarEventResponse])
 async def get_calendar_events(
-    start: Optional[datetime] = Query(None),
-    end: Optional[datetime] = Query(None),
-    limit: int = Query(MAX_LIST_LIMIT, ge=1, le=MAX_LIST_LIMIT),
-    skip: int = Query(0, ge=0),
+    response: Response,
+    start: Optional[datetime] = Query(None, alias="start_date"),
+    end: Optional[datetime] = Query(None, alias="end_date"),
+    page: listing.ListParams = Depends(listing.list_params(default_limit=MAX_LIST_LIMIT)),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Get manual calendar events within a time range."""
+    """Manual calendar events overlapping ``start_date``..``end_date`` (wall-clock
+    times). Sort by ``start_time`` (default), ``end_time``, ``title`` or
+    ``created_at``."""
     # Check global calendar_view permission
     has_perm = await has_global_permission(current_user, Permission.CALENDAR_VIEW, db)
     if not has_perm:
@@ -58,9 +60,13 @@ async def get_calendar_events(
         )
 
     total = (await db.execute(select(func.count()).select_from(query.subquery()))).scalar_one()
-    query = query.order_by(CalendarEvent.start_time, CalendarEvent.id).offset(skip).limit(limit)
+    listing.set_total(response, total, page)
+    order = listing.order_keys(page, {"start_time": CalendarEvent.start_time, "end_time": CalendarEvent.end_time,
+                                      "title": CalendarEvent.title, "created_at": CalendarEvent.created_at},
+                               default="start_time", default_descending=False, pk=CalendarEvent.id)
+    query = query.order_by(*order).offset(page.skip).limit(page.limit)
     result = await db.execute(query)
-    return listing.page(result.scalars().all(), total)
+    return listing.page(result.scalars().all(), page)
 
 @router.post("/events", response_model=CalendarEventResponse, status_code=status.HTTP_201_CREATED)
 async def create_calendar_event(
@@ -175,8 +181,8 @@ async def delete_calendar_event(
 
 @router.get("/feed", response_model=list[FeedEvent])
 async def get_calendar_feed(
-    start: datetime = Query(...),
-    end: datetime = Query(...),
+    start: datetime = Query(..., alias="start_date"),
+    end: datetime = Query(..., alias="end_date"),
     user_ids: Optional[str] = Query(None, description="Comma-separated user IDs to filter by"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
@@ -335,8 +341,8 @@ async def get_calendar_feed(
 
 @router.get("/team-availability", response_model=list[TeamMemberAvailability])
 async def get_team_availability(
-    start: datetime = Query(...),
-    end: datetime = Query(...),
+    start: datetime = Query(..., alias="start_date"),
+    end: datetime = Query(..., alias="end_date"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -454,8 +460,8 @@ async def get_team_availability(
 
 @router.get("/auto-assign", response_model=list[AssignSuggestion])
 async def auto_assign_users(
-    start: datetime = Query(...),
-    end: datetime = Query(...),
+    start: datetime = Query(..., alias="start_date"),
+    end: datetime = Query(..., alias="end_date"),
     count: int = Query(3, ge=1, le=20),
     exclude_busy: bool = Query(False),
     db: AsyncSession = Depends(get_db),

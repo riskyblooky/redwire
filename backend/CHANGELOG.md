@@ -7,6 +7,9 @@ section becomes one release entry.
 ## [1.9.9] — Unreleased
 
 ### Changed
+- **API:** query parameter names line up across the API. `mine_only` is now `mine` (finding / test case templates, runbooks, as on engagements); a date window is `start_date` / `end_date` everywhere (the calendar's `start` / `end` and the activity feed's `date_from` / `date_to` are renamed); `GET /notifications` takes `read_status`, `event_type` and `q` and replaces `GET /notifications/browse`. The old `mine_only`, `unread_only`, `date_from` and `date_to` answer 422 naming the new parameter.
+- **API:** `/engagements` and `/calendar/events` take the same `skip` / `limit` / `q` / `sort_by` / `sort_order` parameters as the other lists (calendar events can now be sorted, and an unknown `sort_by` is a 422); `/infra/items` documents its `{items, total}` response and refuses an unknown status filter with 422.
+- **API:** a wrong current password or two-factor code when changing your email or password or creating an API token is a 400, as on the login and 2FA screens. It was a 401, which reads as "your session expired".
 - Every "you can't do that" answer names the permission it needs (about fifty said only "Insufficient permissions", "Permission denied" or "Access denied").
 - An unexpected failure in an AI tool, engagement import, report save or scanner-file parse no longer returns the raw exception text; the response says what failed and the details go to the server log.
 - API docs (/docs): every endpoint has a description, the chain links, scoring, changelog and help sections are described, and the permissions endpoints are listed once instead of twice. The custom field section is named `custom-field-definitions` after its URL.

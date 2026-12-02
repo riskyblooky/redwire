@@ -273,8 +273,8 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
             if (itemIds.length) params.append('resource_ids', itemIds.join(','));
             if (actionCategories.length) params.append('action_categories', actionCategories.join(','));
             if (userIds.length) params.append('user_ids', userIds.join(','));
-            if (dateFrom) params.append('date_from', `${dateFrom}T00:00:00`);
-            if (dateTo) params.append('date_to', `${dateTo}T23:59:59`);
+            if (dateFrom) params.append('start_date', `${dateFrom}T00:00:00`);
+            if (dateTo) params.append('end_date', `${dateTo}T23:59:59`);
             if (includeAll) params.append('include_all', 'true');
             params.append('sort_order', sortOrder);
             params.append('limit', String(PAGE_SIZE));

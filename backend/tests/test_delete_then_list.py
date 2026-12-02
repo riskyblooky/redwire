@@ -71,7 +71,7 @@ CASES = [
      "/automations?scope=org", "/automations/{id}"),
     ("calendar-event", "/calendar/events", lambda eid: {"title": _name("ev"), "start_time": "2026-03-02T09:00:00",
                                                         "end_time": "2026-03-02T10:00:00"},
-     "/calendar/events?start=2026-03-01T00:00:00&end=2026-03-05T00:00:00", "/calendar/events/{id}"),
+     "/calendar/events?start_date=2026-03-01T00:00:00&end_date=2026-03-05T00:00:00", "/calendar/events/{id}"),
     ("infra", "/infra/items", lambda eid: {"name": _name("inf")}, "/infra/items", "/infra/items/{id}"),
     ("intel", "/intel/items", lambda eid: {"title": _name("in")}, "/intel/items", "/intel/items/{id}"),
 ]

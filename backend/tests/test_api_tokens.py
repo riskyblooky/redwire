@@ -37,7 +37,7 @@ async def _mint(client, headers, **body):
 async def test_mint_needs_the_password(client, make_user, bearer):
     jwt = bearer(await make_user())
     assert (await _mint(client, jwt, password=None)).status_code in (400, 422)
-    assert (await _mint(client, jwt, password="wrong")).status_code in (401, 403)
+    assert (await _mint(client, jwt, password="wrong")).status_code == 400  # a wrong password on a signed-in request is a 400: a 401 reads as "session expired"
     r = await _mint(client, jwt)
     assert r.status_code == 201, r.text
 
