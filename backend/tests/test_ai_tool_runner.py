@@ -158,3 +158,30 @@ def test_mcp_server_copies_match():
     theirs = _defs(server)
     assert set(mine) == set(_SHARED)
     assert mine == theirs, "mcp-server/server.py's call helpers differ from utils/ai_tool_registry.py"
+
+
+async def test_list_tools_page_past_the_route_default(client, db_session, make_user, authenticate_as):
+    """``/engagements`` answers 25 rows unless asked; the tool asks for its
+    schema default (50), and the status filter reaches the route."""
+    from models.engagement import EngagementStatus
+    from tests.test_view_all_engagements import _view_all_user
+    for i in range(30):
+        await _make_engagement(db_session, status=EngagementStatus.COMPLETED if i % 2 else EngagementStatus.IN_PROGRESS)
+    viewer = await _view_all_user(db_session, make_user)
+    await db_session.commit()
+    authenticate_as(viewer)
+    res = (await _call(client, "list_engagements", {})).json()["result"]
+    assert res["total"] >= 30 and len(res["items"]) == min(res["total"], 50)
+    done = (await _call(client, "list_engagements", {"status": "COMPLETED", "limit": 500})).json()["result"]
+    assert done["total"] >= 15 and {e["status"] for e in done["items"]} == {"COMPLETED"}
+    page2 = (await _call(client, "list_engagements", {"skip": 1, "limit": 1})).json()["result"]
+    assert len(page2["items"]) == 1 and page2["items"][0]["id"] != res["items"][0]["id"]
+
+
+async def test_lists_across_engagements_without_an_id(client, authenticate_as, world):
+    eng, other, finding, member, _ = world
+    authenticate_as(member)
+    r = await _call(client, "list_findings", {})
+    assert r.status_code == 200, r.text
+    titles = {f["title"] for f in r.json()["result"]["items"]}
+    assert "Weak domain policy" in titles and "Elsewhere" not in titles

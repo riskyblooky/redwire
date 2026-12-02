@@ -78,6 +78,20 @@ class ToolSpec:
         return self.name.startswith(WRITE_PREFIXES)
 
 
+# Paging and search for the list tools. ``limit`` has a default so a model
+# that leaves it out still gets a useful page (plan_request fills schema
+# defaults), and the result's ``total`` tells it whether there is more.
+_PAGE_PROPS = {
+    'q': {'type': 'string', 'description': 'Optional text search.'},
+    'skip': {'type': 'integer', 'minimum': 0, 'description': 'Rows to skip, for the next page (default 0).'},
+    'limit': {'type': 'integer', 'minimum': 1, 'maximum': 500, 'default': 50,
+              'description': 'Page size (default 50, max 500). The result has items and total.'},
+}
+_PAGE_ARGS = ('q', 'skip', 'limit')
+_OPTIONAL_ENGAGEMENT = {'type': 'string',
+                        'description': 'The engagement UUID. Omit to list across every engagement you can see.'}
+
+
 TOOLS: list[ToolSpec] = [
     ToolSpec(
         name='get_field_examples',
@@ -113,10 +127,11 @@ TOOLS: list[ToolSpec] = [
                                                          'IN_PROGRESS',
                                                          'REPORTING',
                                                          'COMPLETED',
-                                                         'ON_HOLD']}}},
+                                                         'ON_HOLD']},
+                                     **_PAGE_PROPS}},
         method='GET',
         path='/engagements',
-        query=('status',),
+        query=('status', *_PAGE_ARGS),
         fields=('id', 'name', 'status', 'client_name', 'start_date', 'end_date'),
         in_app=True,
     ),
@@ -132,13 +147,12 @@ TOOLS: list[ToolSpec] = [
     ),
     ToolSpec(
         name='list_findings',
-        description='List vulnerability findings for a specific engagement. Returns title, severity, status, and category.',
+        description='List vulnerability findings, for one engagement or across every engagement you can see. Returns title, severity, status, and category.',
         input_schema={'type': 'object',
-                      'properties': {'engagement_id': {'type': 'string', 'description': 'The engagement UUID'}},
-                      'required': ['engagement_id']},
+                      'properties': {'engagement_id': _OPTIONAL_ENGAGEMENT, **_PAGE_PROPS}},
         method='GET',
         path='/findings',
-        query=('engagement_id',),
+        query=('engagement_id', *_PAGE_ARGS),
         fields=('id', 'title', 'severity', 'status', 'category'),
         in_app=True,
     ),
@@ -241,13 +255,12 @@ TOOLS: list[ToolSpec] = [
     ),
     ToolSpec(
         name='list_assets',
-        description='List target assets for a specific engagement. Returns hostname/IP, type, and status.',
+        description='List target assets, for one engagement or across every engagement you can see. Returns hostname/IP, type, and status.',
         input_schema={'type': 'object',
-                      'properties': {'engagement_id': {'type': 'string', 'description': 'The engagement UUID'}},
-                      'required': ['engagement_id']},
+                      'properties': {'engagement_id': _OPTIONAL_ENGAGEMENT, **_PAGE_PROPS}},
         method='GET',
         path='/assets',
-        query=('engagement_id',),
+        query=('engagement_id', *_PAGE_ARGS),
         fields=('id', 'name', 'asset_type', 'identifier', 'in_scope', 'is_pwned'),
         in_app=True,
     ),
@@ -313,13 +326,12 @@ TOOLS: list[ToolSpec] = [
     ),
     ToolSpec(
         name='list_testcases',
-        description='List test cases for a specific engagement. Returns title, category, status, and result.',
+        description='List test cases, for one engagement or across every engagement you can see. Returns title, category, status, and result.',
         input_schema={'type': 'object',
-                      'properties': {'engagement_id': {'type': 'string', 'description': 'The engagement UUID'}},
-                      'required': ['engagement_id']},
+                      'properties': {'engagement_id': _OPTIONAL_ENGAGEMENT, **_PAGE_PROPS}},
         method='GET',
         path='/testcases',
-        query=('engagement_id',),
+        query=('engagement_id', *_PAGE_ARGS),
         fields=('id', 'title', 'category', 'is_executed', 'is_successful', 'actual_result'),
         in_app=True,
     ),
@@ -377,10 +389,11 @@ TOOLS: list[ToolSpec] = [
         name='list_notes',
         description='List notes for a specific engagement.',
         input_schema={'type': 'object',
-                      'properties': {'engagement_id': {'type': 'string', 'description': 'The engagement UUID'}},
+                      'properties': {'engagement_id': {'type': 'string', 'description': 'The engagement UUID'}, **_PAGE_PROPS},
                       'required': ['engagement_id']},
         method='GET',
         path='/engagements/{engagement_id}/notes',
+        query=_PAGE_ARGS,
         fields=('id', 'title', 'parent_id', 'content', 'updated_at'),
         truncate={'content': 500},
         in_app=True,
@@ -420,11 +433,11 @@ TOOLS: list[ToolSpec] = [
         name='list_vault_items',
         description='List vault items (credentials, keys, secrets) for a specific engagement.',
         input_schema={'type': 'object',
-                      'properties': {'engagement_id': {'type': 'string', 'description': 'The engagement UUID'}},
+                      'properties': {'engagement_id': {'type': 'string', 'description': 'The engagement UUID'}, **_PAGE_PROPS},
                       'required': ['engagement_id']},
         method='GET',
         path='/vault',
-        query=('engagement_id',),
+        query=('engagement_id', *_PAGE_ARGS),
         redact_vault_secrets=True,
     ),
     ToolSpec(
@@ -465,11 +478,11 @@ TOOLS: list[ToolSpec] = [
         name='list_cleanup_artifacts',
         description='List cleanup artifacts (files, accounts, backdoors to remove) for an engagement.',
         input_schema={'type': 'object',
-                      'properties': {'engagement_id': {'type': 'string', 'description': 'The engagement UUID'}},
+                      'properties': {'engagement_id': {'type': 'string', 'description': 'The engagement UUID'}, **_PAGE_PROPS},
                       'required': ['engagement_id']},
         method='GET',
         path='/cleanup-artifacts',
-        query=('engagement_id',),
+        query=('engagement_id', *_PAGE_ARGS),
     ),
     ToolSpec(
         name='get_cleanup_artifact',
@@ -904,6 +917,9 @@ def plan_request(spec: dict, args: dict) -> tuple[str, str, dict, Optional[dict]
     query_args = set(props) if spec.get("query") == "*" else set(spec.get("query") or ())
     rename = spec.get("query_rename") or {}
     params = {rename.get(a, a): args[a] for a in query_args if args.get(a) is not None}
+    for a in query_args:  # a schema default stands in for an argument left out
+        if args.get(a) is None and "default" in (props.get(a) or {}):
+            params[rename.get(a, a)] = props[a]["default"]
     if method in ("GET", "DELETE"):
         return method, path, params, None
     skip = (path_args | query_args | set(spec.get("scope_args") or ())) - set(spec.get("body_keeps") or ())

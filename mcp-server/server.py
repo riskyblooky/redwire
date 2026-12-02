@@ -319,6 +319,9 @@ def plan_request(spec: dict, args: dict) -> tuple[str, str, dict, Optional[dict]
     query_args = set(props) if spec.get("query") == "*" else set(spec.get("query") or ())
     rename = spec.get("query_rename") or {}
     params = {rename.get(a, a): args[a] for a in query_args if args.get(a) is not None}
+    for a in query_args:  # a schema default stands in for an argument left out
+        if args.get(a) is None and "default" in (props.get(a) or {}):
+            params[rename.get(a, a)] = props[a]["default"]
     if method in ("GET", "DELETE"):
         return method, path, params, None
     skip = (path_args | query_args | set(spec.get("scope_args") or ())) - set(spec.get("body_keeps") or ())
