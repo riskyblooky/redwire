@@ -632,21 +632,22 @@ async def unlink_vault_from_finding(
     if not finding:
         raise HTTPException(status_code=404, detail="Finding not found")
 
-    if finding in item.findings:
-        item.findings.remove(finding)
-        await db.commit()
+    if finding not in item.findings:
+        raise HTTPException(status_code=404, detail="Link not found")
+    item.findings.remove(finding)
+    await db.commit()
 
-        # Log activity
-        await create_activity_log(
-            db,
-            engagement_id=item.engagement_id,
-            user_id=current_user.id,
-            action="unlinked_vault_item",
-            resource_type="vault",
-            resource_id=item.id,
-            resource_name=item.name,
-            details=f"Unlinked vault item '{item.name}' from finding '{finding.title}'"
-        )
+    # Log activity
+    await create_activity_log(
+        db,
+        engagement_id=item.engagement_id,
+        user_id=current_user.id,
+        action="unlinked_vault_item",
+        resource_type="vault",
+        resource_id=item.id,
+        resource_name=item.name,
+        details=f"Unlinked vault item '{item.name}' from finding '{finding.title}'"
+    )
 
     return None
 
@@ -718,21 +719,22 @@ async def unlink_vault_from_testcase(
     if not testcase:
         raise HTTPException(status_code=404, detail="Test case not found")
 
-    if testcase in item.testcases:
-        item.testcases.remove(testcase)
-        await db.commit()
+    if testcase not in item.testcases:
+        raise HTTPException(status_code=404, detail="Link not found")
+    item.testcases.remove(testcase)
+    await db.commit()
 
-        # Log activity
-        await create_activity_log(
-            db,
-            engagement_id=item.engagement_id,
-            user_id=current_user.id,
-            action="unlinked_vault_item",
-            resource_type="vault",
-            resource_id=item.id,
-            resource_name=item.name,
-            details=f"Unlinked vault item '{item.name}' from test case '{testcase.title}'"
-        )
+    # Log activity
+    await create_activity_log(
+        db,
+        engagement_id=item.engagement_id,
+        user_id=current_user.id,
+        action="unlinked_vault_item",
+        resource_type="vault",
+        resource_id=item.id,
+        resource_name=item.name,
+        details=f"Unlinked vault item '{item.name}' from test case '{testcase.title}'"
+    )
 
     return None
 
@@ -805,19 +807,20 @@ async def unlink_vault_from_asset(
     if not asset:
         raise HTTPException(status_code=404, detail="Asset not found")
 
-    if asset in item.assets:
-        item.assets.remove(asset)
-        await db.commit()
+    if asset not in item.assets:
+        raise HTTPException(status_code=404, detail="Link not found")
+    item.assets.remove(asset)
+    await db.commit()
 
-        await create_activity_log(
-            db,
-            engagement_id=item.engagement_id,
-            user_id=current_user.id,
-            action="unlinked_vault_item",
-            resource_type="vault",
-            resource_id=item.id,
-            resource_name=item.name,
-            details=f"Unlinked vault item '{item.name}' from asset '{asset.name}'"
-        )
+    await create_activity_log(
+        db,
+        engagement_id=item.engagement_id,
+        user_id=current_user.id,
+        action="unlinked_vault_item",
+        resource_type="vault",
+        resource_id=item.id,
+        resource_name=item.name,
+        details=f"Unlinked vault item '{item.name}' from asset '{asset.name}'"
+    )
 
     return None

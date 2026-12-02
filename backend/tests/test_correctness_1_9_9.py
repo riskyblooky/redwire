@@ -1,0 +1,88 @@
+"""Correctness leftovers from the 1.9.9 review: unlinking a link that isn't
+there, the note title cap matching its column, and the side effects (live
+refresh, notifications) the sibling routes already had."""
+
+from __future__ import annotations
+
+import uuid
+
+from tests.test_authz_boundaries import _make_engagement, _make_finding
+
+
+def u():
+    return str(uuid.uuid4())
+
+
+async def test_unlinking_a_missing_link_is_404_everywhere(client, db_session, make_user, authenticate_as):
+    from models.asset import Asset
+    from models.cleanup_artifact import CleanupArtifact
+    from models.testcase import TestCase
+    from models.vault import VaultItem
+    eng = await _make_engagement(db_session)
+    finding = await _make_finding(db_session, eng)
+    vault = VaultItem(id=u(), engagement_id=eng.id, name="v", item_type="CREDENTIAL")
+    cleanup = CleanupArtifact(id=u(), engagement_id=eng.id, title="c", artifact_type="FILE")
+    tc = TestCase(id=u(), engagement_id=eng.id, title="t", category="Recon", description="d")
+    asset = Asset(id=u(), engagement_id=eng.id, name="dc01", asset_type="Host", identifier="10.0.0.1")
+    db_session.add_all([vault, cleanup, tc, asset])
+    await db_session.flush()
+    authenticate_as(await make_user(role="admin"))
+    for base in (f"/vault/{vault.id}", f"/cleanup-artifacts/{cleanup.id}"):
+        for other in (f"findings/{finding.id}", f"testcases/{tc.id}", f"assets/{asset.id}"):
+            r = await client.delete(f"{base}/{other}")
+            assert r.status_code == 404 and r.json()["detail"] == "Link not found", (base, other, r.text)
+            assert (await client.post(f"{base}/{other}")).status_code == 204
+            assert (await client.delete(f"{base}/{other}")).status_code == 204
+
+
+async def test_note_title_cap_matches_the_column(client, db_session, make_user, authenticate_as):
+    eng = await _make_engagement(db_session)
+    authenticate_as(await make_user(role="admin"))
+    r = await client.post(f"/engagements/{eng.id}/notes", json={"title": "x" * 256})
+    assert r.status_code == 422, r.text
+    r = await client.post(f"/engagements/{eng.id}/notes", json={"title": "x" * 255})
+    assert r.status_code == 201, r.text
+    assert (await client.put(f"/notes/{r.json()['id']}", json={"title": "y" * 256})).status_code == 422
+
+
+async def test_infra_link_and_vault_writes_nudge_open_pages(client, db_session, make_user, authenticate_as, monkeypatch):
+    import routers.infra as infra
+    from models.infra_item import InfraItem
+    sent = []
+
+    async def capture(resource, rid, payload, **kw):
+        sent.append(payload.get("type"))
+    monkeypatch.setattr(infra.manager, "broadcast_to_resource", capture)
+    eng = await _make_engagement(db_session)
+    finding = await _make_finding(db_session, eng)
+    item = InfraItem(id=u(), name="redirector", infra_type="OTHER")
+    db_session.add(item)
+    await db_session.flush()
+    authenticate_as(await make_user(role="admin"))
+
+    async def nudged(call):
+        sent.clear()
+        r = await call
+        assert r.status_code < 300, r.text
+        assert sent == ["infra_updated"], sent
+        return r
+    await nudged(client.post(f"/infra/items/{item.id}/links/finding/{finding.id}"))
+    await nudged(client.delete(f"/infra/items/{item.id}/links/finding/{finding.id}"))
+    vi = (await nudged(client.post(f"/infra/items/{item.id}/vault",
+                                   json={"name": "ssh key", "item_type": "NOTE", "content": "x"}))).json()
+    await nudged(client.put(f"/infra/items/{item.id}/vault/{vi['id']}", json={"name": "ssh key 2"}))
+    await nudged(client.delete(f"/infra/items/{item.id}/vault/{vi['id']}"))
+
+
+async def test_initial_team_is_notified_on_create(client, db_session, make_user, authenticate_as):
+    from sqlalchemy import select
+    from models.notification import Notification
+    admin, teammate = await make_user(role="admin"), await make_user()
+    authenticate_as(admin)
+    r = await client.post("/engagements", json={"name": f"Op {u()[:8]}", "client_name": "ACME", "engagement_type": "PENTEST",
+                                               "start_date": "2026-12-01T00:00:00", "assigned_user_ids": [teammate.id, admin.id]})
+    assert r.status_code == 201, r.text
+    rows = (await db_session.execute(select(Notification).where(
+        Notification.engagement_id == r.json()["id"], Notification.event_type == "engagement_assigned"))).scalars().all()
+    assert [n.user_id for n in rows] == [teammate.id]
+    assert rows[0].link == f"/engagements/{r.json()['id']}"

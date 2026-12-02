@@ -358,20 +358,21 @@ async def unlink_cleanup_from_finding(
     if not finding:
         raise HTTPException(status_code=404, detail="Finding not found")
 
-    if finding in artifact.findings:
-        artifact.findings.remove(finding)
-        await db.commit()
+    if finding not in artifact.findings:
+        raise HTTPException(status_code=404, detail="Link not found")
+    artifact.findings.remove(finding)
+    await db.commit()
 
-        await create_activity_log(
-            db,
-            engagement_id=artifact.engagement_id,
-            user_id=current_user.id,
-            action="unlinked_cleanup_artifact",
-            resource_type="cleanup_artifact",
-            resource_id=artifact.id,
-            resource_name=artifact.title,
-            details=f"Unlinked cleanup artifact '{artifact.title}' from finding '{finding.title}'",
-        )
+    await create_activity_log(
+        db,
+        engagement_id=artifact.engagement_id,
+        user_id=current_user.id,
+        action="unlinked_cleanup_artifact",
+        resource_type="cleanup_artifact",
+        resource_id=artifact.id,
+        resource_name=artifact.title,
+        details=f"Unlinked cleanup artifact '{artifact.title}' from finding '{finding.title}'",
+    )
 
     return None
 
@@ -438,20 +439,21 @@ async def unlink_cleanup_from_testcase(
     if not testcase:
         raise HTTPException(status_code=404, detail="Test case not found")
 
-    if testcase in artifact.testcases:
-        artifact.testcases.remove(testcase)
-        await db.commit()
+    if testcase not in artifact.testcases:
+        raise HTTPException(status_code=404, detail="Link not found")
+    artifact.testcases.remove(testcase)
+    await db.commit()
 
-        await create_activity_log(
-            db,
-            engagement_id=artifact.engagement_id,
-            user_id=current_user.id,
-            action="unlinked_cleanup_artifact",
-            resource_type="cleanup_artifact",
-            resource_id=artifact.id,
-            resource_name=artifact.title,
-            details=f"Unlinked cleanup artifact '{artifact.title}' from test case '{testcase.title}'",
-        )
+    await create_activity_log(
+        db,
+        engagement_id=artifact.engagement_id,
+        user_id=current_user.id,
+        action="unlinked_cleanup_artifact",
+        resource_type="cleanup_artifact",
+        resource_id=artifact.id,
+        resource_name=artifact.title,
+        details=f"Unlinked cleanup artifact '{artifact.title}' from test case '{testcase.title}'",
+    )
 
     return None
 
@@ -518,20 +520,21 @@ async def unlink_cleanup_from_asset(
     if not asset:
         raise HTTPException(status_code=404, detail="Asset not found")
 
-    if asset in artifact.assets:
-        artifact.assets.remove(asset)
-        await db.commit()
+    if asset not in artifact.assets:
+        raise HTTPException(status_code=404, detail="Link not found")
+    artifact.assets.remove(asset)
+    await db.commit()
 
-        await create_activity_log(
-            db,
-            engagement_id=artifact.engagement_id,
-            user_id=current_user.id,
-            action="unlinked_cleanup_artifact",
-            resource_type="cleanup_artifact",
-            resource_id=artifact.id,
-            resource_name=artifact.title,
-            details=f"Unlinked cleanup artifact '{artifact.title}' from asset '{asset.name}'",
-        )
+    await create_activity_log(
+        db,
+        engagement_id=artifact.engagement_id,
+        user_id=current_user.id,
+        action="unlinked_cleanup_artifact",
+        resource_type="cleanup_artifact",
+        resource_id=artifact.id,
+        resource_name=artifact.title,
+        details=f"Unlinked cleanup artifact '{artifact.title}' from asset '{asset.name}'",
+    )
 
     return None
 

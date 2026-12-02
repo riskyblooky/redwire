@@ -9,7 +9,7 @@ from typing import Optional
 
 
 class NoteCreate(BaseModel):
-    title: str = Field(..., max_length=500)
+    title: str = Field(..., max_length=255)
     # GHSA-82jh-8f6p-vgx9: cap body length at the schema layer. The note
     # body flows into notify_mentions which runs a regex with O(n)
     # materialized output; without a cap, a single oversized note could
@@ -19,7 +19,7 @@ class NoteCreate(BaseModel):
 
 
 class NoteUpdate(BaseModel):
-    title: Optional[str] = Field(None, max_length=500)
+    title: Optional[str] = Field(None, max_length=255)
     content: Optional[str] = Field(None, max_length=32768)
     parent_id: Optional[str] = Field(None, max_length=64)
 

@@ -769,6 +769,25 @@ async def create_engagement(
     )
     initial_ids = {a["user_id"] for a in assignments_data} if assignments_data else set(user_ids or [])
     await _log_team_changes(db, new_engagement, current_user.id, added=initial_ids, removed=set())
+    # The initial team hears about it as a later addition would (best-effort,
+    # like the update route's notifications).
+    try:
+        from utils.collaboration import create_notification
+        for uid in initial_ids - {current_user.id}:
+            await create_notification(
+                db=db,
+                user_id=uid,
+                event_type="engagement_assigned",
+                title=f"Added to {new_engagement.name}",
+                message=f"{current_user.full_name or current_user.username} added you to this engagement",
+                link=f"/engagements/{new_engagement.id}",
+                actor_id=current_user.id,
+                engagement_id=new_engagement.id,
+            )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        logger.warning("Initial-team notifications failed for engagement %s", new_engagement.id, exc_info=True)
 
     # Reload with relationships
     return await get_engagement(new_engagement.id, db, current_user)

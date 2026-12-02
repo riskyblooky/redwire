@@ -368,6 +368,8 @@ async def link_infra_item(
         if "duplicate key" not in str(e.orig):
             raise
         raise HTTPException(status_code=409, detail="Already linked")
+    else:
+        await _notify_infra_change()
 
 
 @router.delete("/items/{infra_item_id}/links/{entity_type}/{entity_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -415,6 +417,7 @@ async def unlink_infra_item(
 
     await db.delete(link)
     await db.commit()
+    await _notify_infra_change()
 
 
 # ── By Entity ────────────────────────────────────────────────────
@@ -538,6 +541,7 @@ async def create_infra_vault_item(
     db.add(db_item)
     await db.commit()
     await db.refresh(db_item)
+    await _notify_infra_change()
     return _vault_response(db_item)
 
 
@@ -587,6 +591,7 @@ async def upload_infra_vault_file(
     db.add(db_item)
     await db.commit()
     await db.refresh(db_item)
+    await _notify_infra_change()
     return _vault_response(db_item)
 
 
@@ -672,6 +677,7 @@ async def grant_vault_access(
     )
     db.add(grant)
     await db.commit()
+    await _notify_infra_change()
 
 
 @router.get("/items/{infra_item_id}/vault/check-access", response_model=VaultAccessCheck)
@@ -737,6 +743,7 @@ async def revoke_vault_access(
 
     await db.delete(grant)
     await db.commit()
+    await _notify_infra_change()
 
 
 # ── Parameterized {infra_vault_item_id} routes ──────────────────────────────
@@ -804,6 +811,7 @@ async def update_infra_vault_item(
     vi.updated_at = datetime.utcnow()
     await db.commit()
     await db.refresh(vi)
+    await _notify_infra_change()
     return _vault_response(vi)
 
 
@@ -830,6 +838,7 @@ async def delete_infra_vault_item(
     storage_tx.delete_after_commit(db, vi.file_path)  # once the row is gone
     await db.delete(vi)
     await db.commit()
+    await _notify_infra_change()
 
 
 @router.get("/items/{infra_item_id}/vault/{infra_vault_item_id}/download", response_class=StreamingResponse,

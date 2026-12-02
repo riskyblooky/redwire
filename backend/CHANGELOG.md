@@ -7,6 +7,10 @@ section becomes one release entry.
 ## [1.9.9] — Unreleased
 
 ### Changed
+- Unlinking a vault item or cleanup artifact from a record it isn't linked to answers 404 "Link not found", as the other record types do (it answered 204 and did nothing).
+- A note title over 255 characters is refused with a validation error instead of failing to save.
+- Linking an infrastructure item, and adding, editing, deleting or sharing its vault items, refreshes other people's open Infrastructure pages, as item edits already did.
+- People added to an engagement when it's created get the "added to engagement" notification, as people added later do.
 - Editing a skill or an intelligence feed changes only the fields sent, like the other edits: a skill's description can be cleared with `null`, a feed edit no longer needs every field, and a skill moved to a category that doesn't exist is a 404 rather than a server error.
 - Deleting someone else's spray campaign needs `vault_delete_any`; `vault_delete` covers your own, as for vault items.
 - The engagement activity log and activity feed refuse an engagement you have no permission on (403) instead of answering an empty list.
