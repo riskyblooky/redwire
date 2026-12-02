@@ -40,3 +40,21 @@ async def test_finding_edit_alone_cannot_relink_someone_elses_finding(kind, clie
     assert (await client.post(f"/findings/{theirs.id}/{kind}/{target.id}")).status_code == 403
     assert (await client.post(f"/findings/{mine.id}/{kind}/{target.id}")).status_code == 204
     assert (await client.delete(f"/findings/{theirs.id}/{kind}/{target.id}")).status_code == 403
+
+
+async def test_spray_campaign_delete_follows_the_owner_rule(client, db_session, make_user, authenticate_as):
+    """vault_delete removes your own spray campaigns; someone else's needs
+    vault_delete_any, as for vault items."""
+    from models.spray import SprayCampaign
+    author, other = await make_user(), await make_user()
+    eng = await _make_engagement(db_session)
+    await _assign(db_session, other, eng, await _make_engagement_role(
+        db_session, ["engagement_view", "vault_view", "vault_delete"]))
+    theirs = SprayCampaign(id=str(uuid.uuid4()), engagement_id=eng.id, name="theirs", created_by=author.id)
+    mine = SprayCampaign(id=str(uuid.uuid4()), engagement_id=eng.id, name="mine", created_by=other.id)
+    db_session.add_all([theirs, mine])
+    await db_session.flush()
+    authenticate_as(other)
+    r = await client.delete(f"/spray/campaigns/{theirs.id}")
+    assert r.status_code == 403 and "vault_delete_any" in r.json()["detail"]
+    assert (await client.delete(f"/spray/campaigns/{mine.id}")).status_code == 204

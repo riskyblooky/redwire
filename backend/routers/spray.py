@@ -18,7 +18,7 @@ from schemas.spray import (
     SprayCampaignResponse, SprayCampaignDetailResponse,
 )
 from auth.dependencies import get_current_user
-from auth.rbac import require_engagement_perm
+from auth.rbac import require_engagement_perm, require_owned_perm
 from models.permission import Permission
 # SprayCampaign.password_used and SprayResult.username/password are
 # EncryptedText columns — encrypt-on-write happens at the ORM type
@@ -364,7 +364,11 @@ async def delete_spray_campaign(
     if not campaign:
         raise HTTPException(status_code=404, detail="Spray campaign not found")
 
-    await require_engagement_perm(current_user, campaign.engagement_id, Permission.VAULT_DELETE, db)
+    # Same owner rule as vault items: your own campaigns on vault_delete,
+    # anyone's on vault_delete_any.
+    await require_owned_perm(current_user, campaign.engagement_id, campaign.created_by,
+                             Permission.VAULT_DELETE, Permission.VAULT_DELETE_ANY, db,
+                             action="delete this spray campaign")
 
     await db.delete(campaign)
     await db.commit()

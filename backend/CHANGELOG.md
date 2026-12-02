@@ -7,6 +7,7 @@ section becomes one release entry.
 ## [1.9.9] — Unreleased
 
 ### Changed
+- Deleting someone else's spray campaign needs `vault_delete_any`; `vault_delete` covers your own, as for vault items.
 - The engagement activity log and activity feed refuse an engagement you have no permission on (403) instead of answering an empty list.
 - Linking or unlinking two records now also needs permission to view the record on the other side (a vault item, test case, cleanup artifact, asset or finding linked from another record's page, and the finding, test case or note an infrastructure or intelligence item is linked to). Without it the request answers that the record wasn't found, the same as for one that doesn't exist. Before, edit permission on one side was enough to link a record you couldn't see.
 - The AI assistant's list tools page through long lists: they ask for 50 rows by default (the engagements list used to stop at 25), accept `skip`, `limit` and a search term, and the findings, assets and test cases tools can list across every engagement you can see when no engagement is given.
