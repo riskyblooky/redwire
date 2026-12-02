@@ -97,24 +97,11 @@ import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
+import { timeAgo } from '@/lib/utils';
 
 // ── Constants ───────────────────────────────────────────────────
 
 
-function formatTimeAgo(dateStr?: string): string {
-    if (!dateStr) return '';
-    const date = new Date(dateStr);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    if (diffMins < 1) return 'just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    const diffHours = Math.floor(diffMins / 60);
-    if (diffHours < 24) return `${diffHours}h ago`;
-    const diffDays = Math.floor(diffHours / 24);
-    if (diffDays < 30) return `${diffDays}d ago`;
-    return date.toLocaleDateString();
-}
 
 // ── Main Page ───────────────────────────────────────────────────
 
@@ -434,7 +421,7 @@ function Intelligence() {
                                                 {feed.last_fetched_at && (
                                                     <span className="text-xs text-slate-500 flex items-center gap-1">
                                                         <Clock className="h-3 w-3" />
-                                                        {formatTimeAgo(feed.last_fetched_at)}
+                                                        {timeAgo(feed.last_fetched_at)}
                                                     </span>
                                                 )}
                                                 <Badge className="text-[10px] bg-slate-800 text-slate-400 border-slate-700">
@@ -718,7 +705,7 @@ function IntelCard({ item, onView, onDelete, canDelete = false }: { item: IntelI
                             {(item.published_at || item.created_at) && (
                                 <span className="flex items-center gap-1">
                                     <Clock className="h-3 w-3" />
-                                    {formatTimeAgo(item.published_at || item.created_at)}
+                                    {timeAgo(item.published_at || item.created_at)}
                                 </span>
                             )}
                             {item.linked_count > 0 && (

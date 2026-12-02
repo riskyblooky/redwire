@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from pydantic import BaseModel, Field
+from schemas.base import Instant
 from schemas.user_ref import UserRef
 from typing import Optional
 
@@ -56,8 +57,8 @@ class NoteResponse(UserRef("created_by"), UserRef("updated_by")):
     parent_id: Optional[str] = None
     title: str
     content: Optional[str] = ""
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
     linked_findings: list[LinkedResourceRef] = []
     linked_testcases: list[LinkedResourceRef] = []
     linked_assets: list[LinkedResourceRef] = []

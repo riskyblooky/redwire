@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from schemas.base import read_fields
+from schemas.base import Instant, read_fields
 from typing import Optional
 from datetime import datetime
 from schemas._field_limits import NAME, SHORT_TOKEN
@@ -8,7 +8,7 @@ class RegistrationCodeBase(BaseModel):
     code: str = Field(..., max_length=SHORT_TOKEN)
     label: Optional[str] = Field(None, max_length=NAME)
     max_uses: int = 1
-    expires_at: Optional[datetime] = None
+    expires_at: Optional[Instant] = None
     is_active: bool = True
 
 class RegistrationCodeCreate(RegistrationCodeBase):
@@ -21,13 +21,13 @@ class RegistrationCodeCreate(RegistrationCodeBase):
 class RegistrationCodeUpdate(BaseModel):
     label: Optional[str] = Field(None, max_length=NAME)
     max_uses: Optional[int] = None
-    expires_at: Optional[datetime] = None
+    expires_at: Optional[Instant] = None
     is_active: Optional[bool] = None
 
 class RegistrationCodeResponse(read_fields(RegistrationCodeBase)):
     id: str
     used_count: int
-    created_at: datetime
+    created_at: Instant
     created_by: Optional[str] = None  # NULL once the user is deleted
 
     # Who, by name (filled in by utils.user_refs for any route returning this).
@@ -43,7 +43,7 @@ class RegistrationCodeUserResponse(BaseModel):
     username: str
     email: str
     full_name: Optional[str] = None
-    created_at: datetime
+    created_at: Instant
 
     class Config:
         from_attributes = True

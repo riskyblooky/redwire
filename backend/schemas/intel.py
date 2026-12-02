@@ -12,7 +12,7 @@ from schemas._field_limits import (
     TITLE,
     URL,
 )
-from schemas.base import ResponseModel
+from schemas.base import Instant, ResponseModel
 
 
 # ── Intel Feed Schemas ───────────────────────────────────────────
@@ -57,8 +57,8 @@ class IntelFeedResponse(BaseModel):
     feed_type: str
     enabled: bool
     verify_tls: bool = True
-    last_fetched_at: Optional[datetime] = None
-    created_at: datetime
+    last_fetched_at: Optional[Instant] = None
+    created_at: Instant
 
     class Config:
         from_attributes = True
@@ -91,7 +91,7 @@ class IntelItemCreate(BaseModel):
     item_type: IntelItemType = IntelItemType.OTHER
     severity: Optional[IntelSeverity] = None
     cve_id: Optional[str] = Field(None, max_length=SHORT_LABEL)
-    published_at: Optional[datetime] = None
+    published_at: Optional[Instant] = None
 
     _v_source_url = field_validator("source_url")(_validate_source_url)
 
@@ -122,11 +122,11 @@ class IntelItemResponse(BaseModel):
     item_type: IntelItemType
     severity: Optional[IntelSeverity] = None
     cve_id: Optional[str] = None
-    published_at: Optional[datetime] = None
+    published_at: Optional[Instant] = None
     feed_id: Optional[str] = None
     created_by: Optional[str] = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
     linked_count: int = 0
 
     # Who, by name (filled in by utils.user_refs for any route returning this).
@@ -144,7 +144,7 @@ class IntelAttachmentResponse(BaseModel):
     file_size: int
     mime_type: Optional[str] = None
     created_by: Optional[str] = None
-    created_at: datetime
+    created_at: Instant
 
     # Who, by name (filled in by utils.user_refs for any route returning this).
     created_by_username: Optional[str] = None

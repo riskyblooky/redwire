@@ -1,5 +1,6 @@
 """Pydantic schemas for API token endpoints."""
 from pydantic import BaseModel, Field
+from schemas.base import Instant
 from typing import Optional
 from datetime import datetime
 from schemas.user_ref import UserRef
@@ -15,7 +16,7 @@ class ApiTokenCreate(BaseModel):
     """
     name: str = Field(..., min_length=1, max_length=100)
     permission: str = Field("ro", pattern="^(ro|rw)$")
-    expires_at: Optional[datetime] = None
+    expires_at: Optional[Instant] = None
     password: Optional[str] = Field(None, max_length=256)
     totp_code: Optional[str] = Field(None, min_length=6, max_length=6)
 
@@ -32,9 +33,9 @@ class ApiTokenResponse(BaseModel):
     token_prefix: str
     permission: str
     user_id: str
-    created_at: datetime
-    last_used_at: Optional[datetime] = None
-    expires_at: Optional[datetime] = None
+    created_at: Instant
+    last_used_at: Optional[Instant] = None
+    expires_at: Optional[Instant] = None
     is_active: bool
     created_by: Optional[str] = None
 

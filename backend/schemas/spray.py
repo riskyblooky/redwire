@@ -9,7 +9,7 @@ from schemas._field_limits import (
     SHORT_LABEL,
     UUID_FIELD,
 )
-from schemas.base import ResponseModel
+from schemas.base import Instant, ResponseModel
 
 
 # ── Spray Result schemas ─────────────────────────────────────────
@@ -40,7 +40,7 @@ class SprayResultResponse(BaseModel):
     target_port: Optional[int] = None
     vault_item_id: Optional[str] = None
     asset_id: Optional[str] = None
-    created_at: datetime
+    created_at: Instant
 
     class Config:
         from_attributes = True
@@ -104,8 +104,8 @@ class SprayCampaignResponse(BaseModel):
     status: Optional[str] = None
     notes: Optional[str] = None
     imported_from: Optional[str] = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
     created_by: Optional[str] = None
 
     # Who, by name (filled in by utils.user_refs for any route returning this).

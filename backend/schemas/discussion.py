@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Literal, Optional, List
 from models.discussion import ResourceType
 from schemas._field_limits import TITLE, UUID_FIELD
-from schemas.base import ResponseModel
+from schemas.base import Instant, ResponseModel
 from schemas.user_ref import UserRef
 
 # Anchor for peer-review "highlight" comments — points a thread at a span of text
@@ -38,7 +38,7 @@ class ThreadResponse(BaseModel):
     resource_id: Optional[str]
     title: str
     created_by: Optional[str] = None  # NULL once the user is deleted
-    created_at: datetime
+    created_at: Instant
     is_resolved: bool
     comment_count: Optional[int] = 0
     anchor: Optional[ThreadAnchorResponse] = None
@@ -69,10 +69,10 @@ class CommentResponse(UserRef("created_by"), UserRef("resolved_by")):
     id: str
     thread_id: str
     content: str
-    created_at: datetime
+    created_at: Instant
     is_resolvable: bool
     is_resolved: bool
-    resolved_at: Optional[datetime]
+    resolved_at: Optional[Instant]
 
     class Config:
         from_attributes = True
@@ -90,7 +90,7 @@ class ActivityLogResponse(UserRef("actor")):
     resource_id: str
     resource_name: Optional[str]
     details: Optional[str]
-    created_at: datetime
+    created_at: Instant
 
     class Config:
         from_attributes = True

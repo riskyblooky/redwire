@@ -7,7 +7,7 @@ from schemas._field_limits import (
     NAME,
     SHORT_LABEL,
 )
-from schemas.base import ResponseModel
+from schemas.base import Instant, ResponseModel
 from schemas.user_ref import UserRef
 
 
@@ -42,8 +42,8 @@ class InfraVaultItemResponse(UserRef("created_by")):
     filename: Optional[str] = None
     description: Optional[str] = None
     updated_by: Optional[str] = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
 
     # Who, by name (filled in by utils.user_refs for any route returning this).
     updated_by_username: Optional[str] = None
@@ -65,7 +65,7 @@ class InfraVaultAccessResponse(BaseModel):
     display_name: Optional[str] = None
     profile_photo: Optional[str] = None
     granted_by: Optional[str] = None
-    granted_at: datetime
+    granted_at: Instant
     can_manage: bool = False
 
     # Who, by name (filled in by utils.user_refs for any route returning this).

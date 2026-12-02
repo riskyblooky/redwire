@@ -1,4 +1,5 @@
 from pydantic import BaseModel, Field, field_validator
+from schemas.base import Instant
 from typing import List, Optional
 from datetime import datetime
 
@@ -91,8 +92,8 @@ class MarkingProfileResponse(BaseModel):
     static_heading_marks: Optional[str] = None
     is_default: bool
     is_builtin: bool
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
     created_by: Optional[str] = None
     updated_by: Optional[str] = None
 

@@ -36,7 +36,7 @@
 import { FINDING_STATUS_HEX } from '@/lib/finding-status';
 import { useState, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { parseUTCDate } from '@/lib/utils';
+import { parseUTCDate, parseDateOnly } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -306,9 +306,9 @@ export default function AnalyticsOverview() {
                                             </defs>
                                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                                             <XAxis dataKey="date" stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }}
-                                                tickFormatter={v => new Date(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} />
+                                                tickFormatter={v => parseDateOnly(String(v).slice(0, 10)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} />
                                             <YAxis stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }} allowDecimals={false} />
-                                            <Tooltip {...TOOLTIP_STYLE} labelFormatter={v => new Date(v).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} />
+                                            <Tooltip {...TOOLTIP_STYLE} labelFormatter={v => parseDateOnly(String(v).slice(0, 10)).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} />
                                             <Area type="monotone" dataKey="count" stroke="#818cf8" strokeWidth={2} fill="url(#colorCount)" dot={{ fill: '#818cf8', r: 3 }} activeDot={{ r: 5 }} />
                                         </AreaChart>
                                     </ResponsiveContainer>

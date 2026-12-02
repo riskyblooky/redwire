@@ -1,4 +1,5 @@
 from pydantic import BaseModel, Field
+from schemas.base import Instant
 from typing import Optional, List
 from datetime import datetime
 from schemas._field_limits import (
@@ -81,8 +82,8 @@ class VaultItemResponse(UserRef("created_by")):
     password_looks_like_hash: bool = False
     filename: Optional[str] = None
     file_path: Optional[str] = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
     updated_by: Optional[str] = None
     findings: List[LinkedFindingResponse] = []
     testcases: List[VaultLinkedTestCaseResponse] = []

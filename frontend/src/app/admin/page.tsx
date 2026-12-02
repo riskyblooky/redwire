@@ -148,7 +148,7 @@ export default function AdminPage() {
     const [onlineOnly, setOnlineOnly] = useState(false);
     const [groupFilter, setGroupFilter] = useState<string>('all');       // group id or 'all'
 
-    const isOnline = (u: any) => !!u.last_active && new Date(u.last_active).getTime() > Date.now() - 5 * 60 * 1000;
+    const isOnline = (u: any) => !!u.last_active && parseUTCDate(u.last_active).getTime() > Date.now() - 5 * 60 * 1000;
     const filteredUsers = (users || []).filter((u) => {
         if (userSearch.trim()) {
             const q = userSearch.trim().toLowerCase();
@@ -408,7 +408,7 @@ export default function AdminPage() {
                                 </CardHeader>
                                 <CardContent>
                                     <div className="text-2xl font-bold text-white">
-                                        {users?.filter(u => u.last_active && new Date(u.last_active).getTime() > Date.now() - 5 * 60 * 1000).length || 0}
+                                        {users?.filter(isOnline).length || 0}
                                     </div>
                                 </CardContent>
                             </Card>
@@ -540,7 +540,7 @@ export default function AdminPage() {
                                                                 user={user}
                                                                 className="h-10 w-10"
                                                             />
-                                                            {user.last_active && new Date(user.last_active).getTime() > Date.now() - 5 * 60 * 1000 && (
+                                                            {isOnline(user) && (
                                                                 <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 rounded-full border-2 border-slate-900" title="Active now" />
                                                             )}
                                                         </div>
@@ -571,7 +571,7 @@ export default function AdminPage() {
                                                 </TableCell>
                                                 <TableCell>
                                                     {(() => {
-                                                        const lastActive = user.last_active ? new Date(user.last_active) : null;
+                                                        const lastActive = user.last_active ? parseUTCDate(user.last_active) : null;
                                                         const minutesAgo = lastActive ? (Date.now() - lastActive.getTime()) / (1000 * 60) : null;
                                                         const isOnline = minutesAgo !== null && minutesAgo < 5;
                                                         const isAway = minutesAgo !== null && minutesAgo >= 5 && minutesAgo < sessionTimeoutMinutes;
@@ -623,7 +623,7 @@ export default function AdminPage() {
                                                     <div className="flex flex-col gap-0.5">
                                                         <span>{format(parseUTCDate(user.created_at), 'MMM d, yyyy')}</span>
                                                         <span className="text-[10px] text-slate-500 italic">
-                                                            Login: {user.last_login ? format(new Date(user.last_login), 'HH:mm') : 'Never'}
+                                                            Login: {user.last_login ? format(parseUTCDate(user.last_login), 'HH:mm') : 'Never'}
                                                         </span>
                                                     </div>
                                                 </TableCell>

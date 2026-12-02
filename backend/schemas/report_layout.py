@@ -1,5 +1,5 @@
 from pydantic import BaseModel, ConfigDict, Field
-from schemas.base import read_fields
+from schemas.base import Instant, read_fields
 from typing import List, Optional
 from datetime import datetime
 from schemas._field_limits import (
@@ -57,7 +57,7 @@ class ReportLayoutUpdate(BaseModel):
     # ``sections`` is sent: replacing the section list from a stale copy
     # would overwrite co-editors' text and delete the sections they added
     # (with their review threads), so a mismatch is refused with 409.
-    expected_updated_at: Optional[datetime] = None
+    expected_updated_at: Optional[Instant] = None
 
 
 class ReportLayoutResponse(BaseModel):
@@ -66,8 +66,8 @@ class ReportLayoutResponse(BaseModel):
     engagement_id: str
     is_default: bool
     sections: List[ReportSectionResponse] = []
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
     created_by: Optional[str] = None
     updated_by: Optional[str] = None
 
@@ -123,8 +123,8 @@ class ReportLayoutTemplateResponse(BaseModel):
     name: str
     description: Optional[str] = None
     sections: List[ReportLayoutTemplateSectionResponse] = []
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
     created_by: Optional[str] = None
     updated_by: Optional[str] = None
 

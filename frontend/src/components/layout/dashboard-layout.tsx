@@ -56,7 +56,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
-import { cn, parseUTCDate } from '@/lib/utils';
+import { cn, parseUTCDate, timeAgo } from '@/lib/utils';
 import { useAuthedImageUrl } from '@/lib/hooks/use-authed-image';
 import EngagementSelector from '@/components/engagement-selector';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
@@ -246,21 +246,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         },
     });
 
-    const formatTimeAgo = (dateStr: string) => {
-        // Backend timestamps are UTC but may lack a Z suffix; parseUTCDate forces
-        // UTC so the diff isn't skewed by the viewer's offset (was always "just now").
-        const date = parseUTCDate(dateStr);
-        const now = new Date();
-        const diffMs = now.getTime() - date.getTime();
-        const diffMins = Math.floor(diffMs / 60000);
-        if (diffMins < 1) return 'just now';
-        if (diffMins < 60) return `${diffMins}m ago`;
-        const diffHours = Math.floor(diffMins / 60);
-        if (diffHours < 24) return `${diffHours}h ago`;
-        const diffDays = Math.floor(diffHours / 24);
-        if (diffDays < 7) return `${diffDays}d ago`;
-        return date.toLocaleDateString();
-    };
 
     const handleNotificationClick = (notif: typeof notifications[0]) => {
         if (!notif.is_read) {
@@ -622,7 +607,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                                                             </p>
                                                         )}
                                                         <p className="text-xs text-slate-600 mt-1">
-                                                            {formatTimeAgo(notif.created_at)}
+                                                            {timeAgo(notif.created_at, 7)}
                                                         </p>
                                                     </div>
                                                     {notif.link && (

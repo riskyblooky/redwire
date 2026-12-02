@@ -9,7 +9,7 @@ from schemas._field_limits import (
     TITLE,
     UUID_FIELD,
 )
-from schemas.base import ResponseModel, read_fields
+from schemas.base import Instant, ResponseModel, Timestamp, read_fields
 from schemas.user_ref import UserRef
 
 
@@ -121,8 +121,8 @@ class AssetResponse(read_fields(AssetBase), UserRef("created_by")):
     is_pwned: bool
     is_scanned: bool
     in_scope: bool
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
     updated_by: Optional[str] = None
     unresolved_thread_count: int = 0
     cleanup_artifacts: List[LinkedCleanupArtifactResponse] = []
@@ -132,7 +132,7 @@ class AssetResponse(read_fields(AssetBase), UserRef("created_by")):
     ports: List[AssetPortResponse] = []
     port_ids: Optional[List[str]] = None  # Populated when asset is linked via join table
     remediated: bool = False
-    remediated_at: Optional[str] = None
+    remediated_at: Optional[Timestamp] = None
     remediated_by: Optional[str] = None
 
     # Who, by name (filled in by utils.user_refs for any route returning this).

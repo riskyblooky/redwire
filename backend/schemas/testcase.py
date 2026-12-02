@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from schemas.base import read_fields
+from schemas.base import Instant, read_fields
 from typing import Optional, List
 from datetime import datetime
 from schemas.finding import TagSummary
@@ -107,8 +107,8 @@ class TestCaseResponse(read_fields(TestCaseBase), UserRef("created_by")):
     id: str
     engagement_id: str
     parent_id: Optional[str] = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
     updated_by: Optional[str] = None
     unresolved_thread_count: int = 0
     findings: list[LinkedFindingResponse] = []

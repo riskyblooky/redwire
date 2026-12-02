@@ -5,6 +5,7 @@ from __future__ import annotations
 from auth.rbac import _STATS_SCOPE_MODE_VALID
 from datetime import datetime as _dt
 from models.user import UserRole
+from schemas.base import Instant
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from schemas.user import _validate_password_bcrypt_safe, normalize_username
 from typing import Annotated, List, Optional, Optional as _Opt
@@ -91,11 +92,11 @@ class ScoringPolicyUpdate(BaseModel):
 class DeletedEngagementLogGroupResponse(BaseModel):
     engagement_id: str
     engagement_name: _Opt[str] = None
-    deleted_at: _Opt[_dt] = None
+    deleted_at: _Opt[Instant] = None
     deleted_by: _Opt[str] = None
     log_count: int
-    first_at: _Opt[_dt] = None
-    last_at: _Opt[_dt] = None
+    first_at: _Opt[Instant] = None
+    last_at: _Opt[Instant] = None
     # Who, by name (filled in by utils.user_refs for any route returning this).
     deleted_by_username: Optional[str] = None
     deleted_by_full_name: Optional[str] = None
@@ -104,7 +105,7 @@ class DeletedEngagementLogGroupResponse(BaseModel):
 
 class DeletedEngagementLogEntryResponse(BaseModel):
     id: str
-    created_at: _dt
+    created_at: Instant
     username: _Opt[str] = None
     action: str
     resource_type: str

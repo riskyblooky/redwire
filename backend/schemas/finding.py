@@ -17,7 +17,7 @@ from schemas._field_limits import (
     TITLE,
     UUID_FIELD,
 )
-from schemas.base import ResponseModel, Timestamp, read_fields
+from schemas.base import Instant, ResponseModel, Timestamp, read_fields
 from schemas.user_ref import UserRef
 
 
@@ -57,7 +57,7 @@ class LinkedCleanupArtifactResponse(BaseModel):
 class FindingLinkedAssetResponse(read_fields(AssetBase)):
     id: str
     remediated: bool = False
-    remediated_at: Optional[str] = None
+    remediated_at: Optional[Timestamp] = None
     remediated_by: Optional[str] = None
     port_ids: Optional[List[str]] = None
 
@@ -128,8 +128,8 @@ class FindingResponse(read_fields(FindingBase), UserRef("created_by")):
     id: str
     engagement_id: str
     status: FindingStatus
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
     updated_by: Optional[str] = None
     evidence: list[EvidenceResponse] = []
     assets: list[FindingLinkedAssetResponse] = []
@@ -181,14 +181,14 @@ class FindingTemplateUpdate(BaseModel):
 class FindingTemplateResponse(read_fields(FindingTemplateBase)):
     id: str
     usage_count: int = 0
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
     # Nullable for the same reason as FindingResponse.created_by above.
     created_by: Optional[str] = None
     updated_by: Optional[str] = None
     status: TemplateStatus
-    submitted_at: Optional[datetime] = None
-    published_at: Optional[datetime] = None
+    submitted_at: Optional[Instant] = None
+    published_at: Optional[Instant] = None
     published_by: Optional[str] = None
     review_note: Optional[str] = None
 
@@ -304,8 +304,8 @@ class FindingReviewResponse(UserRef("reviewer")):
     id: str
     finding_id: str
     status: str
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
 
     class Config:
         from_attributes = True

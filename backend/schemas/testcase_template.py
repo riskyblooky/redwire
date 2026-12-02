@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from schemas.base import read_fields
+from schemas.base import Instant, read_fields
 from typing import Optional
 from datetime import datetime
 from models.template_status import TemplateStatus
@@ -35,13 +35,13 @@ class TestCaseTemplateUpdate(BaseModel):
 class TestCaseTemplateResponse(read_fields(TestCaseTemplateBase)):
     id: str
     usage_count: int = 0
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
     created_by: Optional[str] = None  # SET NULL when the creator is deleted
     updated_by: Optional[str] = None
     status: TemplateStatus
-    submitted_at: Optional[datetime] = None
-    published_at: Optional[datetime] = None
+    submitted_at: Optional[Instant] = None
+    published_at: Optional[Instant] = None
     published_by: Optional[str] = None
     review_note: Optional[str] = None
 

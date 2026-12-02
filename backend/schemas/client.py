@@ -3,7 +3,7 @@ from typing import Optional, List, Dict
 from datetime import datetime
 from schemas.configurable_type import ConfigurableTypeResponse
 from schemas._field_limits import DESCRIPTION, EMAIL, LONG_TEXT, NAME, UUID_FIELD
-from schemas.base import ResponseModel, Timestamp, read_fields
+from schemas.base import Instant, ResponseModel, Timestamp, WallClock, read_fields
 
 
 # ============ Client Schemas ============
@@ -35,8 +35,8 @@ class ClientResponse(read_fields(ClientBase)):
     id: str
     sort_order: int
     client_type: Optional[ConfigurableTypeResponse] = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
     created_by: Optional[str] = None
     engagement_count: int = 0
 
@@ -60,8 +60,8 @@ class ClientTreeNode(BaseModel):
     contact_email: Optional[str] = None
     notes: Optional[str] = None
     custom_fields: Optional[dict] = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
     engagement_count: int = 0
     children: List["ClientTreeNode"] = []
 
@@ -90,8 +90,8 @@ class EngagementSummary(BaseModel):
     engagement_type: Optional[str] = None
     client_id: Optional[str] = None
     client_name: Optional[str] = None
-    start_date: Optional[datetime] = None
-    end_date: Optional[datetime] = None
+    start_date: Optional[WallClock] = None
+    end_date: Optional[WallClock] = None
     finding_count: int = 0
     findings_by_severity: Dict[str, int] = Field(default_factory=dict)
     findings_by_status: Dict[str, int] = Field(default_factory=dict)
@@ -111,8 +111,8 @@ class ClientStatsResponse(BaseModel):
     open_findings: int = 0
     closed_findings: int = 0
     mttr_days: Optional[float] = None
-    first_engagement_at: Optional[datetime] = None
-    last_engagement_at: Optional[datetime] = None
+    first_engagement_at: Optional[WallClock] = None
+    last_engagement_at: Optional[WallClock] = None
 
 
 class EngagementCompareResponse(BaseModel):

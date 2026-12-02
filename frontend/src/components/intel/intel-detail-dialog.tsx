@@ -34,6 +34,7 @@ import api from '@/lib/api';
 import { SEVERITY_BADGE } from '@/lib/severity';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
+import { timeAgo } from '@/lib/utils';
 
 // ── Constants ───────────────────────────────────────────────────
 
@@ -54,20 +55,6 @@ export const INTEL_SEVERITY_CONFIG: Record<string, { label: string; color: strin
     INFO: { label: 'Info', color: SEVERITY_BADGE.INFO },
 };
 
-function formatTimeAgo(dateStr?: string): string {
-    if (!dateStr) return '';
-    const date = new Date(dateStr);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    if (diffMins < 1) return 'just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    const diffHours = Math.floor(diffMins / 60);
-    if (diffHours < 24) return `${diffHours}h ago`;
-    const diffDays = Math.floor(diffHours / 24);
-    if (diffDays < 30) return `${diffDays}d ago`;
-    return date.toLocaleDateString();
-}
 
 // ── Component ───────────────────────────────────────────────────
 
@@ -263,8 +250,8 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
 
                     {/* Meta */}
                     <div className="flex items-center gap-4 text-xs text-slate-500 border-t border-slate-800 pt-3">
-                        <span>Created {formatTimeAgo(item.created_at)}</span>
-                        {item.published_at && <span>Published {formatTimeAgo(item.published_at)}</span>}
+                        <span>Created {timeAgo(item.created_at)}</span>
+                        {item.published_at && <span>Published {timeAgo(item.published_at)}</span>}
                     </div>
                 </div>
                 </div>

@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from schemas.base import read_fields
+from schemas.base import Instant, read_fields
 from typing import Optional, List
 from datetime import datetime
 from models.cleanup_artifact import CleanupArtifactStatus
@@ -68,9 +68,9 @@ class CleanupArtifactUpdate(BaseModel):
 class CleanupArtifactResponse(read_fields(CleanupArtifactBase), UserRef("created_by"), UserRef("cleaned_by")):
     id: str
     engagement_id: str
-    cleaned_at: Optional[datetime] = None
-    created_at: datetime
-    updated_at: datetime
+    cleaned_at: Optional[Instant] = None
+    created_at: Instant
+    updated_at: Instant
     updated_by: Optional[str] = None
     findings: List[LinkedFindingSummary] = []
     testcases: List[LinkedTestCaseSummary] = []

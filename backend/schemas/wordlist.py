@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pydantic import BaseModel, Field
-from schemas.base import ResponseModel
+from schemas.base import ResponseModel, Timestamp
 from schemas.user_ref import UserRef
 from typing import Optional
 
@@ -36,7 +36,7 @@ class WordlistStatusItem(UserRef("uploaded_by")):
     entry_count: int
     status: str
     error_message: Optional[str] = None
-    created_at: str
+    created_at: Timestamp
 
 
 class WordlistUploadAccepted(ResponseModel):

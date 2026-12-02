@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from pydantic import BaseModel, Field
-from schemas.base import ResponseModel
+from schemas.base import Instant, ResponseModel
 from schemas.user_ref import UserRef
 from typing import Optional
 
@@ -19,7 +19,7 @@ class NotificationResponse(UserRef("actor")):
     link: Optional[str] = None
     is_read: bool
     engagement_id: Optional[str] = None
-    created_at: datetime
+    created_at: Instant
 
     class Config:
         from_attributes = True

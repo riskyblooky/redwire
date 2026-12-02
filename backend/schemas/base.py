@@ -15,10 +15,10 @@ that lags its handler into silent data loss. So:
 from __future__ import annotations
 
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Annotated, Union
 
-from pydantic import BaseModel, ConfigDict, WithJsonSchema
+from pydantic import BaseModel, ConfigDict, PlainSerializer, WithJsonSchema
 
 STRICT = os.environ.get("REDWIRE_STRICT_RESPONSES") == "1"
 
@@ -27,10 +27,41 @@ class ResponseModel(BaseModel):
     model_config = ConfigDict(extra="forbid" if STRICT else "allow", from_attributes=True)
 
 
-# A timestamp the handler returns either as a datetime or already formatted
-# with .isoformat(): either passes through unchanged (a plain ``datetime``
-# field would re-render "+00:00" as "Z"), documented as an ISO date-time.
-Timestamp = Annotated[Union[datetime, str], WithJsonSchema({"type": "string", "format": "date-time"})]
+# ── datetimes ───────────────────────────────────────────────────────────
+# Columns hold naive UTC instants (utcnow()), except the wall-clock values a
+# user types: calendar event times and engagement / phase dates, which have
+# no zone by design. A response says which it is:
+#   Instant   -> JSON "2026-12-01T09:30:00Z" (UTC, always with Z)
+#   WallClock -> JSON "2026-12-01T09:30:00"  (as entered, never shifted)
+# A plain ``datetime`` in a response model is refused by
+# tests/test_datetime_serialisation.py, so every field picks one.
+
+def _instant_json(value):
+    """UTC ISO with ``Z``. Naive values are UTC (the column convention); an
+    aware one is converted; a string from .isoformat() is treated the same."""
+    if isinstance(value, str):
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return value
+        if "T" not in value and " " not in value:
+            return value  # a bare date
+        value = parsed
+    if value.tzinfo is not None:
+        value = value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value.isoformat() + "Z"
+
+
+_DATE_TIME = WithJsonSchema({"type": "string", "format": "date-time"})
+Instant = Annotated[datetime, PlainSerializer(_instant_json, return_type=str, when_used="json")]
+WallClock = Annotated[datetime, PlainSerializer(lambda v: v.isoformat(), return_type=str, when_used="json")]
+
+# A handler may hand back either a datetime or an .isoformat() string.
+Timestamp = Annotated[Union[datetime, str], PlainSerializer(_instant_json, return_type=str, when_used="json"),
+                      _DATE_TIME]
+WallClockTimestamp = Annotated[Union[datetime, str],
+                               PlainSerializer(lambda v: v if isinstance(v, str) else v.isoformat(),
+                                               return_type=str, when_used="json"), _DATE_TIME]
 
 
 def read_fields(base: type[BaseModel]) -> type[BaseModel]:
@@ -53,5 +84,8 @@ def read_fields(base: type[BaseModel]) -> type[BaseModel]:
             kw["default_factory"] = f.default_factory
         elif not f.is_required():
             kw["default"] = f.default
-        fields[name] = (f.annotation, Field(**kw))
+        # Serializers (Instant / WallClock) stay; only the limits go.
+        keep = [m for m in f.metadata if isinstance(m, (PlainSerializer, WithJsonSchema))]
+        annotation = Annotated[(f.annotation, *keep)] if keep else f.annotation
+        fields[name] = (annotation, Field(**kw))
     return create_model(f"{base.__name__}Read", **fields)

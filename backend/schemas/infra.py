@@ -1,4 +1,5 @@
 from pydantic import BaseModel, Field
+from schemas.base import Instant
 from typing import Optional, List
 from datetime import datetime
 from schemas._field_limits import (
@@ -56,8 +57,8 @@ class InfraItemResponse(BaseModel):
     point_of_presence: Optional[str] = None
     notes: Optional[str] = None
     created_by: Optional[str] = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
 
     # Who, by name (filled in by utils.user_refs for any route returning this).
     created_by_username: Optional[str] = None

@@ -3,6 +3,7 @@ schemas/imports.py — Pydantic models for the import preview/commit flow.
 """
 
 from pydantic import BaseModel, Field
+from schemas.base import Instant, Timestamp
 from typing import Optional
 from datetime import datetime
 from schemas._field_limits import (
@@ -86,8 +87,8 @@ class ScanImportResponse(UserRef("created_by")):
     command: Optional[str] = None
     scanner: Optional[str] = None
     scanner_version: Optional[str] = None
-    started_at: Optional[str] = None
-    finished_at: Optional[str] = None
+    started_at: Optional[Timestamp] = None
+    finished_at: Optional[Timestamp] = None
     elapsed_seconds: Optional[float] = None
     summary: Optional[str] = None
     hosts_total: Optional[int] = None
@@ -97,7 +98,7 @@ class ScanImportResponse(UserRef("created_by")):
     assets_merged: int = 0
     findings_created: int = 0
     ports_added: int = 0
-    created_at: Optional[datetime] = None
+    created_at: Optional[Instant] = None
 
     class Config:
         from_attributes = True

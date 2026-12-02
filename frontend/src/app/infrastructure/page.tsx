@@ -79,7 +79,7 @@ import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
-import { cn } from '@/lib/utils';
+import { cn, timeAgo } from '@/lib/utils';
 import { copyText } from '@/lib/clipboard';
 
 // ── Constants ───────────────────────────────────────────────────
@@ -105,18 +105,6 @@ const STATUS_OPTIONS: { value: InfraStatus; label: string; color: string; dot: s
 const getTypeColor = (t: string) => typeColorMap[t] || defaultTypeColor;
 const getStatusConfig = (s: string) => STATUS_OPTIONS.find(x => x.value === s) || STATUS_OPTIONS[0];
 
-const formatTimeAgo = (dateStr: string) => {
-    const date = new Date(dateStr);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    if (diffMins < 1) return 'just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    const diffHours = Math.floor(diffMins / 60);
-    if (diffHours < 24) return `${diffHours}h ago`;
-    const diffDays = Math.floor(diffHours / 24);
-    return `${diffDays}d ago`;
-};
 
 // ── Infra Card ──────────────────────────────────────────────────
 
@@ -989,8 +977,8 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
 
                     {/* Meta */}
                     <div className="flex items-center gap-4 text-xs text-slate-500 border-t border-slate-800 pt-3">
-                        <span>Created {formatTimeAgo(item.created_at)}</span>
-                        <span>Updated {formatTimeAgo(item.updated_at)}</span>
+                        <span>Created {timeAgo(item.created_at)}</span>
+                        <span>Updated {timeAgo(item.updated_at)}</span>
                     </div>
                 </div>
             </DialogContent>

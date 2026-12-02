@@ -10,7 +10,7 @@ import {
 } from '@/lib/hooks/use-finding-reviews';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { cn } from '@/lib/utils';
+import { cn, timeAgo } from '@/lib/utils';
 import { toast } from 'sonner';
 import { getErrorMessage, useConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
@@ -22,16 +22,6 @@ import {
     UserRound,
 } from 'lucide-react';
 
-function timeAgo(iso: string): string {
-    const then = new Date(iso + (iso.endsWith('Z') ? '' : 'Z')).getTime();
-    const s = Math.max(0, Math.floor((Date.now() - then) / 1000));
-    if (s < 60) return 'just now';
-    const m = Math.floor(s / 60);
-    if (m < 60) return `${m}m ago`;
-    const h = Math.floor(m / 60);
-    if (h < 24) return `${h}h ago`;
-    return `${Math.floor(h / 24)}d ago`;
-}
 
 export function FindingPeerReview({ findingId }: { findingId: string }) {
     const { data, isLoading } = useFindingReviews(findingId);

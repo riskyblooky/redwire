@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import Optional
 
 from pydantic import BaseModel, Field
+from schemas.base import Instant
 
 
 class TemplateRejectRequest(BaseModel):
@@ -22,4 +23,4 @@ class TemplateApproveRequest(BaseModel):
     GHSA-9cvp-w26m-49j9.
     """
 
-    expected_updated_at: Optional[datetime] = None
+    expected_updated_at: Optional[Instant] = None

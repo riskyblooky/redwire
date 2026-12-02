@@ -1,4 +1,5 @@
 from pydantic import BaseModel, Field
+from schemas.base import Instant
 from typing import Optional, Literal
 from datetime import datetime
 
@@ -21,7 +22,7 @@ class TagResponse(BaseModel):
     name: str
     color: Optional[str] = None
     entity_type: str = "finding"
-    created_at: datetime
+    created_at: Instant
 
     class Config:
         from_attributes = True

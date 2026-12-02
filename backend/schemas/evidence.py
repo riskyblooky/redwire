@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field
 from typing import Any, Optional
 from datetime import datetime
 from schemas._field_limits import DESCRIPTION, ENUM_STR, NAME, SHORT_LABEL, UUID_FIELD
-from schemas.base import ResponseModel, read_fields
+from schemas.base import Instant, ResponseModel, read_fields
 from schemas.user_ref import UserRef
 
 class EvidenceBase(BaseModel):
@@ -38,8 +38,8 @@ class EvidenceResponse(read_fields(EvidenceBase), UserRef("created_by")):
     file_path: str
     file_size: int
     mime_type: Optional[str]
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
     updated_by: Optional[str] = None
     unresolved_thread_count: Optional[int] = 0
     finding_title: Optional[str] = None

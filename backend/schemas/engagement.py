@@ -13,7 +13,7 @@ from schemas._field_limits import (
     SHORT_LABEL,
     UUID_FIELD,
 )
-from schemas.base import ResponseModel, read_fields
+from schemas.base import Instant, ResponseModel, WallClock, read_fields
 
 
 # ── Phase Schemas ────────────────────────────────────────────────
@@ -23,16 +23,16 @@ class EngagementPhaseResponse(BaseModel):
     engagement_id: str
     phase_name: str
     sort_order: int
-    planned_start: Optional[datetime] = None
-    planned_end: Optional[datetime] = None
+    planned_start: Optional[WallClock] = None
+    planned_end: Optional[WallClock] = None
 
     class Config:
         from_attributes = True
 
 class EngagementPhaseUpdate(BaseModel):
     id: str = Field(..., max_length=UUID_FIELD)
-    planned_start: Optional[datetime] = None
-    planned_end: Optional[datetime] = None
+    planned_start: Optional[WallClock] = None
+    planned_end: Optional[WallClock] = None
 
 
 # ── Engagement Schemas ───────────────────────────────────────────
@@ -46,8 +46,8 @@ class EngagementBase(BaseModel):
     description: Optional[str] = Field(None, max_length=LONG_TEXT)
     scope: Optional[str] = Field(None, max_length=LONG_TEXT)
     objectives: Optional[str] = Field(None, max_length=LONG_TEXT)
-    start_date: Optional[datetime] = None
-    end_date: Optional[datetime] = None
+    start_date: Optional[WallClock] = None
+    end_date: Optional[WallClock] = None
     # Portion marking
     marking_profile_id: Optional[str] = Field(None, max_length=UUID_FIELD)
     default_classification_level: Optional[str] = Field(None, max_length=ENUM_STR)
@@ -64,7 +64,7 @@ class EngagementCreate(EngagementBase):
     # older creates) — the DB column stays nullable so we don't have
     # to backfill — but every NEW engagement must anchor to a start
     # date so calendar/phase math has a real value to work with.
-    start_date: datetime
+    start_date: WallClock
     assigned_user_ids: Optional[List[str]] = []
     assignments: Optional[List[EngagementAssignmentCreate]] = []
     # Optional tag ids at create time — same shape as findings/testcases.
@@ -81,8 +81,8 @@ class EngagementUpdate(BaseModel):
     description: Optional[str] = Field(None, max_length=LONG_TEXT)
     scope: Optional[str] = Field(None, max_length=LONG_TEXT)
     objectives: Optional[str] = Field(None, max_length=LONG_TEXT)
-    start_date: Optional[datetime] = None
-    end_date: Optional[datetime] = None
+    start_date: Optional[WallClock] = None
+    end_date: Optional[WallClock] = None
     marking_profile_id: Optional[str] = Field(None, max_length=UUID_FIELD)
     default_classification_level: Optional[str] = Field(None, max_length=ENUM_STR)
     default_classification_suffix: Optional[str] = Field(None, max_length=SHORT_LABEL)
@@ -99,8 +99,8 @@ class EngagementResponse(read_fields(EngagementBase)):
     id: str
     status: EngagementStatus
     created_by: Optional[str] = None  # NULL once the user is deleted
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
     updated_by: Optional[str] = None
     assigned_users: List[UserSummary] = []
     assignment_details: List["EngagementAssignmentResponse"] = []

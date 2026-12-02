@@ -11,7 +11,7 @@ import { Separator } from '@/components/ui/separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { GitCommitHorizontal, ChevronDown, Clock, User, ArrowRight, Loader2, History, X, RotateCcw } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/user-avatar';
-import { cn, parseUTCDate } from '@/lib/utils';
+import { cn, parseUTCDate, timeAgo } from '@/lib/utils';
 import { SEVERITY_BADGE as SEVERITY_COLORS } from '@/lib/severity';
 import { computeLineDiff } from '@/lib/line-diff';
 
@@ -46,19 +46,6 @@ const FIELD_LABELS: Record<string, string> = {
 
 // Severity / status badge colors
 
-function timeAgo(dateStr: string) {
-    // Naive UTC timestamps from the API: new Date() read them as local time,
-    // skewing "x ago" by the viewer's UTC offset.
-    const diff = Date.now() - parseUTCDate(dateStr).getTime();
-    const mins = Math.floor(diff / 60000);
-    if (mins < 1) return 'just now';
-    if (mins < 60) return `${mins}m ago`;
-    const hrs = Math.floor(mins / 60);
-    if (hrs < 24) return `${hrs}h ago`;
-    const days = Math.floor(hrs / 24);
-    if (days < 30) return `${days}d ago`;
-    return parseUTCDate(dateStr).toLocaleDateString();
-}
 
 interface DiffFieldProps {
     field: string;

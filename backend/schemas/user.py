@@ -5,7 +5,7 @@ import re
 import unicodedata
 from models.user import UserRole
 from schemas.rbac import GroupResponse
-from schemas.base import ResponseModel
+from schemas.base import Instant, ResponseModel
 
 # Username allowlist: 2-50 chars from [a-z0-9._-], must start AND end with
 # an alphanumeric. Applied AFTER NFKC + casefold so fullwidth/Cyrillic/etc.
@@ -144,9 +144,9 @@ class UserResponse(BaseModel):
     recovery_codes_remaining: int = 0
     auth_provider: str = "local"
     must_change_password: bool = False
-    created_at: datetime
-    last_login: Optional[datetime] = None
-    last_active: Optional[datetime] = None
+    created_at: Instant
+    last_login: Optional[Instant] = None
+    last_active: Optional[Instant] = None
     groups: List[GroupResponse] = []
     theme_preference: str = "purple"
     theme_palette: str = "aurora"

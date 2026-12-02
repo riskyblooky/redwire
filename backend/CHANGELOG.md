@@ -7,6 +7,8 @@ section becomes one release entry.
 ## [1.9.9] — Unreleased
 
 ### Changed
+- **API:** timestamps are sent in UTC with a `Z` suffix (`2026-12-01T09:30:00Z`); they had no offset, so a client parsing them with `new Date()` read them as local time. Calendar event times and engagement and phase dates stay as entered, without a zone.
+- "x ago" times are worked out the same way everywhere. On the Infrastructure and Intelligence pages and in the admin user list's online status they used to be off by the viewer's UTC offset. Chart dates no longer show the previous day for viewers west of UTC, and follow the browser's locale instead of US English.
 - Automation rule events (and the webhook payloads built from them) carry finding severity and status, asset type and cleanup status exactly as stored (`CRITICAL`, `OPEN`, `CLEANED`, ...) instead of lowercased. Rule conditions compare without case, so existing rules match as before.
 - The AI assistant's search tool takes `q`, like the list tools.
 - **API:** every response that names a user (created, updated, published, remediated, deleted, pinned or granted by) also carries that user's username, full name and profile photo, as findings, assets and test cases already did for their creator.

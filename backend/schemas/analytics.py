@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from schemas.base import ResponseModel, Timestamp
+from schemas.base import ResponseModel, Timestamp, WallClockTimestamp
 from schemas.user_ref import UserRef
 
 
@@ -52,8 +52,8 @@ class MyEngagement(ResponseModel):
     client_name: Optional[str] = None
     status: str
     engagement_type: Optional[str] = None
-    start_date: Optional[Timestamp] = None
-    end_date: Optional[Timestamp] = None
+    start_date: Optional[WallClockTimestamp] = None
+    end_date: Optional[WallClockTimestamp] = None
     finding_count: int
     testcase_count: int
     user_role: Optional[str] = None
@@ -64,8 +64,8 @@ class UpcomingEngagement(ResponseModel):
     name: Optional[str] = None
     client_name: Optional[str] = None
     status: str
-    start_date: Optional[Timestamp] = None
-    end_date: Optional[Timestamp] = None
+    start_date: Optional[WallClockTimestamp] = None
+    end_date: Optional[WallClockTimestamp] = None
 
 
 class TeamUtilization(ResponseModel):

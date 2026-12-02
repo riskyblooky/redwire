@@ -360,13 +360,13 @@ function AreaChartWidget({ widget, isEditing, onRemove }: {
                             <XAxis dataKey={xKey} stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }}
                                 tickFormatter={v => {
                                     if (!v) return '';
-                                    try { return new Date(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); } catch { return v; }
+                                    try { return parseDateOnly(String(v).slice(0, 10)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } catch { return v; }
                                 }} />
                             <YAxis stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }} allowDecimals={false}
                                 tickFormatter={(v: number) => formatValue(v)} />
                             <Tooltip {...TOOLTIP_STYLE}
                                 labelFormatter={v => {
-                                    try { return new Date(v).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }); } catch { return v; }
+                                    try { return parseDateOnly(String(v).slice(0, 10)).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }); } catch { return v; }
                                 }} />
                             {seriesKeys && seriesKeys.length > 0 ? (
                                 <>

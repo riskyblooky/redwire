@@ -28,3 +28,20 @@ export function parseUTCDate(dateStr: string): Date {
     // Otherwise append Z to force UTC interpretation
     return new Date(dateStr + 'Z');
 }
+
+/**
+ * "just now" / "5m ago" / "3h ago" / "4d ago" for a backend instant, then
+ * the local date once it's `absoluteAfterDays` old. Empty for no value.
+ */
+export function timeAgo(value?: string | Date | null, absoluteAfterDays = 30): string {
+    if (!value) return '';
+    const date = value instanceof Date ? value : parseUTCDate(value);
+    const mins = Math.floor(Math.max(0, Date.now() - date.getTime()) / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return `${mins}m ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    if (days < absoluteAfterDays) return `${days}d ago`;
+    return date.toLocaleDateString();
+}

@@ -1,4 +1,5 @@
 from pydantic import BaseModel, Field
+from schemas.base import Instant
 from typing import Literal, Optional
 from datetime import datetime
 from schemas._field_limits import (
@@ -154,8 +155,8 @@ class ReportThemeResponse(BaseModel):
     show_finding_severity_bar: Optional[bool] = None
     show_section_title_background: Optional[bool] = None
     is_default: bool
-    created_at: datetime
-    updated_at: datetime
+    created_at: Instant
+    updated_at: Instant
     created_by: Optional[str] = None
     updated_by: Optional[str] = None
 
