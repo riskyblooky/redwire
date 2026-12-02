@@ -74,7 +74,7 @@ class InfraLinkedEntitySummary(BaseModel):
     type: str  # 'finding', 'testcase', 'note'
 
 
-class InfraItemDetail(InfraItemResponse):
+class InfraItemDetailResponse(InfraItemResponse):
     linked_findings: List[InfraLinkedEntitySummary] = []
     linked_testcases: List[InfraLinkedEntitySummary] = []
     linked_notes: List[InfraLinkedEntitySummary] = []

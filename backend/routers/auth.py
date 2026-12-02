@@ -9,7 +9,7 @@ from database import AsyncSessionLocal, get_db
 from models.user import User, UserRole
 from models.auth_settings import AuthSetting
 from schemas.user import (
-    UserLogin, Token, UserCreate, UserResponse,
+    UserLogin, TokenResponse, UserCreate, UserResponse,
     TotpSetupResponse, TotpSetupRequest, TotpVerifyRequest,
     TotpVerifySetupResponse, TotpDisableRequest,
     TwoFactorVerifyRequest, RecoveryCodesRegenerateRequest, RecoveryCodesResponse,
@@ -651,7 +651,7 @@ async def verify_2fa(
         "must_change_password": user.must_change_password,
     }
 
-@router.post("/refresh", response_model=Token)
+@router.post("/refresh", response_model=TokenResponse)
 async def refresh_token_endpoint(
     refresh_token: Optional[str] = Cookie(default=None),
     db: AsyncSession = Depends(get_db),

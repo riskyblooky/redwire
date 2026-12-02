@@ -47,7 +47,7 @@ def _args(name, eng, finding):
             "list_findings": {"engagement_id": eng.id},
             "get_finding": {"finding_id": finding.id, "engagement_id": eng.id},
             "list_assets": {"engagement_id": eng.id}, "list_testcases": {"engagement_id": eng.id},
-            "list_notes": {"engagement_id": eng.id}, "search": {"query": "domain"}}[name]
+            "list_notes": {"engagement_id": eng.id}, "search": {"q": "domain"}}[name]
 
 
 ROUTE_TOOLS = [t.name for t in TOOLS if t.in_app and t.method and t.name != "get_field_examples"]

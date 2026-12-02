@@ -154,7 +154,7 @@ class IntelAttachmentResponse(BaseModel):
     class Config:
         from_attributes = True
 
-class IntelItemDetail(IntelItemResponse):
+class IntelItemDetailResponse(IntelItemResponse):
     linked_findings: List[IntelLinkedEntitySummary] = []
     linked_testcases: List[IntelLinkedEntitySummary] = []
     linked_notes: List[IntelLinkedEntitySummary] = []

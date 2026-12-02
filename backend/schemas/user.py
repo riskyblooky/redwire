@@ -225,12 +225,6 @@ class UserLogin(BaseModel):
         # registration path or by an admin-side create.
         return canonicalize_username(v)
 
-class Token(BaseModel):
-    access_token: str
-    refresh_token: str
-    token_type: str = "bearer"
-    requires_2fa: bool = False
-
 class LoginResponse(ResponseModel):
     """/auth/login, /auth/verify-2fa, /auth/force-change-password. The
     refresh token travels as an HttpOnly cookie; ``refresh_token`` is
@@ -246,6 +240,14 @@ class LoginResponse(ResponseModel):
 
 class AccessTokenResponse(ResponseModel):
     access_token: str
+
+
+class TokenResponse(ResponseModel):
+    """/auth/refresh: a new access token. The refresh token stays in its
+    HttpOnly cookie, so ``refresh_token`` is always ""."""
+    access_token: str
+    refresh_token: str = ""
+    token_type: str = "bearer"
 
 
 class SplashConfig(ResponseModel):

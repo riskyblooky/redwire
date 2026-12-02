@@ -11,6 +11,7 @@ from models.user import User
 from models.asset import Asset
 from models.asset_port import AssetPort, PortProtocol, PortState
 from schemas.asset import AssetCreate, AssetUpdate, AssetResponse, AssetPortCreate, AssetPortUpdate, AssetPortResponse, AssetImportResult
+from utils.uploads import content_disposition_attachment
 from utils.link_visibility import hide_unviewable_links, linked_record_view
 from auth.dependencies import get_current_user
 from auth.rbac import require_engagement_perm, require_owned_perm, scope_filter
@@ -79,7 +80,7 @@ async def download_csv_template():
     return StreamingResponse(
         iter([output.getvalue()]),
         media_type="text/csv",
-        headers={"Content-Disposition": "attachment; filename=asset_import_template.csv"},
+        headers={"Content-Disposition": content_disposition_attachment("asset_import_template.csv")},
     )
 
 
@@ -160,7 +161,7 @@ async def download_xlsx_template():
     return StreamingResponse(
         output,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": "attachment; filename=asset_import_template.xlsx"},
+        headers={"Content-Disposition": content_disposition_attachment("asset_import_template.xlsx")},
     )
 
 
@@ -878,7 +879,7 @@ async def create_asset(
         resource_name=db_asset.name,
         details=f"Created asset: {db_asset.name} ({db_asset.asset_type})",
         extra_context={
-            "asset_type": str(db_asset.asset_type).lower() if db_asset.asset_type else None,
+            "asset_type": db_asset.asset_type or None,
         },
     )
 
@@ -947,7 +948,7 @@ async def update_asset(
         resource_name=db_asset.name,
         details=change_details,
         extra_context={
-            "asset_type": str(db_asset.asset_type).lower() if db_asset.asset_type else None,
+            "asset_type": db_asset.asset_type or None,
             "changes": changes,
         },
     )

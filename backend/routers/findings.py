@@ -587,8 +587,8 @@ async def create_finding(
         resource_name=new_finding.title,
         details=f"Created finding: {new_finding.title}",
         extra_context={
-            "severity": new_finding.severity.value.lower() if new_finding.severity else None,
-            "status": new_finding.status.value.lower() if new_finding.status else None,
+            "severity": new_finding.severity.value if new_finding.severity else None,
+            "status": new_finding.status.value if new_finding.status else None,
             "cvss_score": float(new_finding.cvss_score) if new_finding.cvss_score is not None else None,
             "tags": [t.name.lower() for t in (new_finding.tags or [])],
         },
@@ -798,8 +798,8 @@ async def update_finding(
         resource_name=finding.title,
         details=change_details,
         extra_context={
-            "severity": finding.severity.value.lower() if finding.severity else None,
-            "status": finding.status.value.lower() if finding.status else None,
+            "severity": finding.severity.value if finding.severity else None,
+            "status": finding.status.value if finding.status else None,
             "cvss_score": float(finding.cvss_score) if finding.cvss_score is not None else None,
             "tags": [t.name.lower() for t in (finding_with_tags.tags or [])],
             "changes": changes,

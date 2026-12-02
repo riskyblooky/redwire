@@ -24,7 +24,7 @@ from models.testcase import TestCase
 from models.note import Note
 from models.associations import IntelItemFinding, IntelItemTestCase, IntelItemNote
 from schemas.intel import (
-    IntelItemCreate, IntelItemUpdate, IntelItemResponse, IntelItemDetail,
+    IntelItemCreate, IntelItemUpdate, IntelItemResponse, IntelItemDetailResponse,
     IntelFeedCreate, IntelFeedResponse, IntelFeedUpdate,
     IntelLinkRequest, IntelLinkedEntitySummary, IntelAttachmentResponse,
 )
@@ -130,7 +130,7 @@ async def _can_view_linked(current_user: User, eng_id: str, perm: Permission, db
     return await has_engagement_perm(current_user, eng_id, perm, db)
 
 
-@router.get("/items/{intel_item_id}", response_model=IntelItemDetail)
+@router.get("/items/{intel_item_id}", response_model=IntelItemDetailResponse)
 async def get_intel_item(
     intel_item_id: str,
     db: AsyncSession = Depends(get_db),
@@ -164,7 +164,7 @@ async def get_intel_item(
                 out.append(e)
         return out
 
-    detail = IntelItemDetail.model_validate(item)
+    detail = IntelItemDetailResponse.model_validate(item)
     detail.linked_findings = [
         IntelLinkedEntitySummary(id=f.id, title=f.title, type="finding")
         for f in await visible(item.findings, Permission.FINDING_VIEW)

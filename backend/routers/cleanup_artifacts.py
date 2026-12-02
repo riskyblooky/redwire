@@ -251,7 +251,7 @@ async def update_cleanup_artifact(
         resource_name=artifact.title,
         details=change_details,
         extra_context={
-            "status": artifact.status.value.lower() if artifact.status else None,
+            "status": artifact.status.value if artifact.status else None,
             "changes": changes,
         },
     )

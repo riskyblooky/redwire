@@ -40,7 +40,7 @@ from models.testcase import TestCase
 from models.note import Note
 from models.associations import InfraItemFinding, InfraItemTestCase, InfraItemNote, InfraVaultAccess
 from schemas.infra import (
-    InfraItemCreate, InfraItemUpdate, InfraItemResponse, InfraItemDetail,
+    InfraItemCreate, InfraItemUpdate, InfraItemResponse, InfraItemDetailResponse,
     InfraLinkRequest, InfraLinkedEntitySummary,
 )
 from schemas.infra_vault import (
@@ -194,7 +194,7 @@ async def create_infra_item(
     return item
 
 
-@router.get("/items/{infra_item_id}", response_model=InfraItemDetail)
+@router.get("/items/{infra_item_id}", response_model=InfraItemDetailResponse)
 async def get_infra_item(
     infra_item_id: str,
     db: AsyncSession = Depends(get_db),
@@ -230,7 +230,7 @@ async def get_infra_item(
                 out.append(e)
         return out
 
-    detail = InfraItemDetail.model_validate(item)
+    detail = InfraItemDetailResponse.model_validate(item)
     detail.linked_findings = [
         InfraLinkedEntitySummary(id=f.id, title=f.title, type="finding")
         for f in await visible(item.findings, "finding")

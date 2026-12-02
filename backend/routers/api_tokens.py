@@ -22,7 +22,7 @@ from models.user import User, UserRole
 from models.api_token import ApiToken
 from schemas.api_token import (
     ApiTokenCreate, ApiTokenAdminCreate,
-    ApiTokenResponse, ApiTokenCreated, ApiTokenAdminResponse,
+    ApiTokenResponse, ApiTokenCreatedResponse, ApiTokenAdminResponse,
 )
 from auth.dependencies import get_current_user
 from auth.permissions import guard_user_admin_action, require_global_permission, require_global_permission_or_auditor
@@ -89,7 +89,7 @@ async def list_own_tokens(
 
 @router.post(
     "/api-tokens",
-    response_model=ApiTokenCreated,
+    response_model=ApiTokenCreatedResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create API token",
     description="Generates a new API token. The raw token is returned once in the response — store it securely.",
@@ -181,7 +181,7 @@ async def create_own_token(
                                 details={"token_prefix": token_prefix, "permission": token.permission,
                                          "expires_at": expires.isoformat() if expires else None})
 
-    return ApiTokenCreated(
+    return ApiTokenCreatedResponse(
         id=token.id,
         name=token.name,
         token_prefix=token.token_prefix,
@@ -275,7 +275,7 @@ async def admin_list_tokens(
 
 @router.post(
     "/admin/api-tokens",
-    response_model=ApiTokenCreated,
+    response_model=ApiTokenCreatedResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create service token (admin)",
     description="Generates an API token for any user. Useful for creating service account tokens.",
@@ -336,7 +336,7 @@ async def admin_create_token(
                                 details={"token_prefix": token_prefix, "permission": token.permission,
                                          "expires_at": token.expires_at.isoformat() if token.expires_at else None})
 
-    return ApiTokenCreated(
+    return ApiTokenCreatedResponse(
         id=token.id,
         name=token.name,
         token_prefix=token.token_prefix,

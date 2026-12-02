@@ -47,7 +47,7 @@ class ApiTokenResponse(BaseModel):
         from_attributes = True
 
 
-class ApiTokenCreated(ApiTokenResponse):
+class ApiTokenCreatedResponse(ApiTokenResponse):
     """Response after token creation — includes the raw token (shown once)."""
     raw_token: str
 
