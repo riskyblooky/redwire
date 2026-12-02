@@ -15,6 +15,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { UserName } from '@/components/ui/user-name';
 import { cn, parseUTCDate } from '@/lib/utils';
+import { TYPE_FALLBACK_HEX } from '@/lib/type-style';
 
 /**
  * Radix Dialog locks body scroll even with modal={false}. While a non-modal
@@ -47,13 +48,15 @@ interface DetailSheetShellProps<T> {
     spinnerClassName?: string;
     /** Background class of the bar across the top (severity, type, category). */
     accent?: (record: T) => string | undefined;
+    /** Colour of that bar instead (a configured type's hex colour). */
+    accentColor?: (record: T) => string | undefined;
     /** Renders the loaded record (name the parameter after the record so the
      *  body reads the narrowed, non-null value). */
     children: (record: T) => ReactNode;
 }
 
 export function DetailSheetShell<T>({
-    open, onOpenChange, nonModal, record, isLoading, loadingTitle, spinnerClassName, accent, children,
+    open, onOpenChange, nonModal, record, isLoading, loadingTitle, spinnerClassName, accent, accentColor, children,
 }: DetailSheetShellProps<T>) {
     useNonModalScrollUnlock(nonModal, open);
     return (
@@ -70,7 +73,7 @@ export function DetailSheetShell<T>({
                     </div>
                 ) : (
                     <div className="flex flex-col h-full">
-                        <div className={cn('h-1.5 w-full shrink-0', accent?.(record) || 'bg-slate-500')} />
+                        <div className={cn('h-1.5 w-full shrink-0', !accentColor && (accent?.(record) || 'bg-slate-500'))} style={accentColor ? { backgroundColor: accentColor(record) || TYPE_FALLBACK_HEX } : undefined} />
                         {children(record)}
                     </div>
                 )}

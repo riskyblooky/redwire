@@ -109,6 +109,7 @@ import { ClientStatsPanel } from '@/components/clients/client-stats-panel';
 import { apiErrorMessage } from '@/lib/api';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { Spinner } from '@/components/ui/spinner';
+import { submitOnEnter } from '@/lib/submit-on-enter';
 
 // ============ Client Tree Node Component ============
 
@@ -832,7 +833,7 @@ export default function ClientsPage() {
 
             {/* ============ Create/Edit Client Dialog ============ */}
             <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-                <DialogContent className="sm:max-w-lg bg-slate-900 border-slate-800">
+                <DialogContent onKeyDown={submitOnEnter(handleSaveClient, !formData.name.trim() || createClient.isPending || updateClient.isPending)} className="sm:max-w-lg bg-slate-900 border-slate-800">
                     <DialogHeader>
                         <DialogTitle className="text-white">
                             {editingClient ? 'Edit Client' : 'Create New Client'}

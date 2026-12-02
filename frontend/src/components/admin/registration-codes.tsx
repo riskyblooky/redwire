@@ -45,6 +45,7 @@ import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { submitOnEnter } from '@/lib/submit-on-enter';
 
 export function RegistrationCodeManagement() {
     const canManage = useGlobalPermission('manage_registration_codes');
@@ -127,7 +128,7 @@ export function RegistrationCodeManagement() {
                             Generate Code
                         </Button>
                     </DialogTrigger>
-                    <DialogContent className="bg-slate-900 border-slate-800">
+                    <DialogContent onKeyDown={submitOnEnter(handleCreate, createMutation.isPending)} className="bg-slate-900 border-slate-800">
                         <DialogHeader>
                             <DialogTitle>Create Registration Code</DialogTitle>
                             <DialogDescription>

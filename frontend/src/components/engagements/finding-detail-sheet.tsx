@@ -27,7 +27,7 @@ import { useFinding, useDeleteFinding, useUpdateFinding, useTags, setAssetRemedi
 import { useScoreModelLabel } from '@/lib/hooks/use-scoring';
 import { useFindingReviews } from '@/lib/hooks/use-finding-reviews';
 import { FindingPeerReview } from '@/components/findings/finding-peer-review';
-import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
+import { useConfigurableTypes, useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
 import { useIntelByEntity } from '@/lib/hooks/use-intel';
 import { useInfraByEntity } from '@/lib/hooks/use-infra';
@@ -72,6 +72,7 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { SEVERITY_SOLID as severityAccent, SEVERITY_BADGE as severityBadge } from '@/lib/severity';
 import { Spinner } from '@/components/ui/spinner';
+import { TYPE_FALLBACK_HEX } from '@/lib/type-style';
 
 // ── colour maps ──────────────────────────────────────────────────────
 
@@ -79,13 +80,6 @@ import { Spinner } from '@/components/ui/spinner';
 
 const statusBadge = FINDING_STATUS_BADGE;
 
-const assetTypeColors: Record<string, string> = {
-    IP_ADDRESS: 'text-blue-400',
-    DOMAIN: 'text-emerald-400',
-    URL: 'text-purple-400',
-    CLOUD_RESOURCE: 'text-sky-400',
-    OTHER: 'text-slate-400',
-};
 
 const statusOptions: { value: string; label: string; Icon: React.ComponentType<{ className?: string }>; iconClass: string }[] = [
     { value: 'OPEN', label: 'Open', Icon: Circle, iconClass: 'text-primary' },
@@ -122,6 +116,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
     const { data: reviewSummary } = useFindingReviews(fid);
     const { data: allTags = [] } = useTags('finding');
     const { data: findingTypes = [] } = useConfigurableTypes('finding');
+    const assetTypeColor = useTypeColor('asset');
     const { user } = useAuthStore();
 
     const deleteFinding = useDeleteFinding();
@@ -673,8 +668,8 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                                                                         'text-xs font-bold truncate group-hover:text-primary transition-colors',
                                                                         asset.remediated ? 'text-green-300 line-through opacity-70' : 'text-white'
                                                                     )} title={asset.name}>{asset.name}</span>
-                                                                    <Badge variant="outline" className={cn('text-[8px] px-1 py-0 h-4 border-none uppercase shrink-0', assetTypeColors[asset.asset_type] || 'text-slate-400')}>
-                                                                        {asset.asset_type?.split('_')[0]}
+                                                                    <Badge variant="outline" className="text-[8px] px-1 py-0 h-4 border-none uppercase shrink-0" style={{ color: assetTypeColor(asset.asset_type) || TYPE_FALLBACK_HEX }}>
+                                                                        {asset.asset_type}
                                                                     </Badge>
                                                                 </div>
                                                                 {asset.identifier && <span className="text-[9px] text-slate-500 font-mono mt-0.5 block truncate">{asset.identifier}</span>}

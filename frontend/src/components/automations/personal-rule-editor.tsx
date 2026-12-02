@@ -33,6 +33,7 @@ import {
     TriggerType,
 } from '@/lib/hooks/use-automations';
 import { AUTOMATION_KNOWN_VALUES } from '@/lib/automation-known-values';
+import { submitOnEnter } from '@/lib/submit-on-enter';
 
 // Personal rules only make sense for triggers where "I did the thing" is a
 // natural filter. Excluded triggers are the ones that fire on foreign
@@ -152,7 +153,7 @@ export function PersonalRuleEditor({
 
     return (
         <Dialog open={open} onOpenChange={v => !v && onClose()}>
-            <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto bg-slate-900 border-slate-700">
+            <DialogContent onKeyDown={submitOnEnter(handleSave, createRule.isPending || updateRule.isPending)} className="max-w-2xl max-h-[85vh] overflow-y-auto bg-slate-900 border-slate-700">
                 <DialogHeader>
                     <DialogTitle className="text-white flex items-center gap-2">
                         <User className="h-5 w-5 text-primary" />

@@ -19,49 +19,26 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
+    Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 import { CustomFieldListHeads, CustomFieldListCells } from '@/components/custom-fields/custom-field-list-columns';
 import {
-    Plus, Search, Eye, Edit, Trash2, Server, MessageSquare,
-    ArrowUpDown, ArrowUp, ArrowDown
+    Plus, Search, Eye, Edit, Trash2, Server, MessageSquare, ArrowUpDown, ArrowUp, ArrowDown,
 } from 'lucide-react';
 import { useAssetsPage, useDeleteAsset } from '@/lib/hooks/use-assets';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { ListPagination } from '@/components/ui/list-pagination';
-import { useEngagements } from '@/lib/hooks/use-engagements';
 import { toast } from 'sonner';
 import { useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { Spinner } from '@/components/ui/spinner';
+import { typeBadgeStyle } from '@/lib/type-style';
+import { useTypeColor } from '@/lib/hooks/use-configurable-types';
 
-const assetTypeColors: Record<string, string> = {
-    IP_ADDRESS: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-    DOMAIN: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
-    URL: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
-    APPLICATION: 'bg-green-500/10 text-green-400 border-green-500/20',
-    SERVER: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-    NETWORK: 'bg-pink-500/10 text-pink-400 border-pink-500/20',
-    OTHER: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
-};
 
-const assetTypeLabels: Record<string, string> = {
-    IP_ADDRESS: 'IP Address',
-    DOMAIN: 'Domain',
-    URL: 'URL',
-    APPLICATION: 'Application',
-    SERVER: 'Server',
-    NETWORK: 'Network',
-    OTHER: 'Other',
-};
 
 type SortField = 'name' | 'asset_type' | 'identifier';
 type SortOrder = 'asc' | 'desc';
@@ -76,6 +53,7 @@ function AssetListRow({ asset, handleView, handleEdit, handleDelete, deleteAsset
 }) {
     const canEdit = useCanEdit(asset.engagement_id, 'asset', asset.created_by);
     const canDelete = useCanDelete(asset.engagement_id, 'asset', asset.created_by);
+    const typeColor = useTypeColor('asset');
 
     return (
         <TableRow key={asset.id} className="border-slate-800 hover:bg-slate-800/50">
@@ -83,8 +61,8 @@ function AssetListRow({ asset, handleView, handleEdit, handleDelete, deleteAsset
                 {asset.name}
             </TableCell>
             <TableCell>
-                <Badge className={assetTypeColors[asset.asset_type] || assetTypeColors.OTHER}>
-                    {assetTypeLabels[asset.asset_type] || asset.asset_type}
+                <Badge variant="outline" style={typeBadgeStyle(typeColor(asset.asset_type))}>
+                    {asset.asset_type}
                 </Badge>
             </TableCell>
             <TableCell className="text-slate-300 font-mono text-sm">

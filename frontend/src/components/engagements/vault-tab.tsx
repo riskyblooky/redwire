@@ -59,6 +59,7 @@ import { GitBranch } from 'lucide-react';
 import { copyText } from '@/lib/clipboard';
 import { downloadBlob } from '@/lib/download';
 import { Spinner } from '@/components/ui/spinner';
+import { submitOnEnter } from '@/lib/submit-on-enter';
 
 interface VaultTabProps {
     engagementId: string;
@@ -1085,7 +1086,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
 
                 {/* Add Item Dialog */}
                 <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-                    <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-[500px]">
+                    <DialogContent onKeyDown={submitOnEnter(handleAddItem, isSubmitting || !newItem.name.trim())} className="bg-slate-900 border-slate-800 text-white sm:max-w-[500px]">
                         <DialogHeader>
                             <DialogTitle>Add Vault Item</DialogTitle>
                             <DialogDescription className="text-slate-400">
@@ -1221,7 +1222,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
 
                 {/* Edit Dialog */}
                     <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-                        <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-[500px]">
+                        <DialogContent onKeyDown={submitOnEnter(handleUpdateItem, isSubmitting)} className="bg-slate-900 border-slate-800 text-white sm:max-w-[500px]">
                             <DialogHeader>
                                 <DialogTitle>Edit Vault Item</DialogTitle>
                                 <DialogDescription className="text-slate-400">

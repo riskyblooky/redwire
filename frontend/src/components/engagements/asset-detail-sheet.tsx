@@ -48,31 +48,12 @@ import { CleanupDetailModal } from '@/components/engagements/cleanup-detail-moda
 import { InlineTextField } from '@/components/ui/inline/inline-text-field';
 import { InlineMarkdownField } from '@/components/ui/inline/inline-markdown-field';
 import { InlineComboboxField, InlineComboboxOption } from '@/components/ui/inline/inline-combobox-field';
-import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
+import { useConfigurableTypes, useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { buildAssetContext } from '@/lib/ai-entity-context';
 import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { copyText } from '@/lib/clipboard';
 import { Spinner } from '@/components/ui/spinner';
 
-const assetTypeAccentColors: Record<string, string> = {
-    IP_ADDRESS: 'bg-blue-500',
-    DOMAIN: 'bg-primary',
-    URL: 'bg-cyan-500',
-    APPLICATION: 'bg-green-500',
-    SERVER: 'bg-amber-500',
-    NETWORK: 'bg-pink-500',
-    OTHER: 'bg-slate-500',
-};
-
-const assetTypeLabels: Record<string, string> = {
-    IP_ADDRESS: 'IP Address',
-    DOMAIN: 'Domain',
-    URL: 'URL',
-    APPLICATION: 'Application',
-    SERVER: 'Server',
-    NETWORK: 'Network',
-    OTHER: 'Other',
-};
 
 
 interface AssetDetailSheetProps {
@@ -185,12 +166,9 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
         await updateAsset.mutateAsync({ id: asset.id, ...patch } as any);
     };
 
-    // asset_type is a fixed enum; options carry the friendly label + configurable-type colour
-    const assetTypeOptions: InlineComboboxOption[] = Object.keys(assetTypeLabels).map((key) => {
-        const label = assetTypeLabels[key];
-        const ct = (assetTypes as any[]).find((t) => t.name === label);
-        return { value: key, label, color: ct?.color };
-    });
+    // Asset types are configurable; a record stores the type's name.
+    const assetTypeOptions: InlineComboboxOption[] = assetTypes.map((t) => ({ value: t.name, label: t.name, color: t.color }));
+    const typeColor = useTypeColor('asset');
 
     const handleToggleStatus = async (field: 'is_scanned' | 'is_pwned' | 'in_scope') => {
         if (!asset) return;
@@ -245,7 +223,7 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
                 isLoading={isLoading}
                 loadingTitle="Loading asset details"
                 spinnerClassName="text-primary"
-                accent={(asset) => assetTypeAccentColors[asset.asset_type]}
+                accentColor={(asset) => typeColor(asset.asset_type)}
             >
                 {(asset) => (
                     <>

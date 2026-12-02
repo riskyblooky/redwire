@@ -29,41 +29,26 @@ import { buildFindingContext } from '@/lib/ai-entity-context';
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { TagList } from '@/components/ui/tag-list';
 import { Separator } from '@/components/ui/separator';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Progress } from '@/components/ui/progress';
 import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogDescription,
-    DialogFooter,
+    Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog';
 import {
-    ArrowLeft, Edit, Trash2, Bug, Calendar, User,
-    ShieldAlert, AlertTriangle, AlertCircle, Info,
-    ExternalLink, CheckCircle2, XCircle, Clock, Target,
-    Terminal, FileText, Shield, Layers, BookOpen, Share2, Plus, Lock, Key, Sparkles, StickyNote, ClipboardCheck, Radar,
-    ChevronDown, ChevronRight,
-    Circle, Eye, Wrench, Copy, Check
+    ArrowLeft, Edit, Trash2, Bug, User, ShieldAlert, AlertTriangle, ExternalLink, CheckCircle2, Clock, Target, Terminal, FileText, Shield, Layers, Share2, Plus, Lock, Key, Sparkles, StickyNote, ClipboardCheck, Radar, ChevronDown, ChevronRight, Circle, Eye, Wrench, Copy, Check,
 } from 'lucide-react';
 import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
+    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { useFinding, useUpdateFinding, useDeleteFinding, useTags, setAssetRemediation, type FindingUpdate } from '@/lib/hooks/use-findings';
 import { useScoreModelLabel } from '@/lib/hooks/use-scoring';
 import { useFindingReviews } from '@/lib/hooks/use-finding-reviews';
 import { FindingPeerReview } from '@/components/findings/finding-peer-review';
-import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
+import { useConfigurableTypes, useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { InlineMarkdownField } from '@/components/ui/inline/inline-markdown-field';
 import { InlineSelectField, InlineSelectOption } from '@/components/ui/inline/inline-select-field';
 import { InlineComboboxField, InlineComboboxOption } from '@/components/ui/inline/inline-combobox-field';
@@ -72,7 +57,6 @@ import { InlineTextField } from '@/components/ui/inline/inline-text-field';
 import { InlineCvssField } from '@/components/ui/inline/inline-cvss-field';
 import { ScoreModelPolicyBadge } from '@/components/findings/score-model-policy-badge';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import api from '@/lib/api';
 import { useEngagement } from '@/lib/hooks/use-engagements';
 import { useAuthStore } from '@/stores/auth-store';
 import Link from 'next/link';
@@ -94,21 +78,19 @@ import { CleanupDetailModal } from '@/components/engagements/cleanup-detail-moda
 import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
 import { useIntelByEntity } from '@/lib/hooks/use-intel';
 import { IntelDetailDialog } from '@/components/intel/intel-detail-dialog';
-import { LinkEntityDialog, LinkedIdMap } from '@/components/ui/link-entity-dialog';
+import { LinkEntityDialog } from '@/components/ui/link-entity-dialog';
 import { TechniquePicker } from '@/components/ui/technique-picker';
 import { CustomFieldsDisplay } from '@/components/custom-fields/custom-fields-display';
 import { ChainLinksSection } from '@/components/engagements/chain-links-section';
 import { AttackGraph } from '@/components/engagements/attack-graph';
 import { TECHNIQUE_MAP } from '@/lib/attack-data';
 import {
-    useLinkFindingToTestCase, useUnlinkFindingFromTestCase,
-    useLinkFindingToVaultItem, useUnlinkFindingFromVaultItem,
-    useLinkFindingToCleanup, useUnlinkFindingFromCleanup,
-    useLinkAssetToFinding, useUnlinkAssetFromFinding,
+    useLinkFindingToTestCase, useUnlinkFindingFromTestCase, useLinkFindingToVaultItem, useUnlinkFindingFromVaultItem, useLinkFindingToCleanup, useUnlinkFindingFromCleanup, useLinkAssetToFinding, useUnlinkAssetFromFinding,
 } from '@/lib/hooks/use-entity-links';
 import { Link as LinkIcon } from 'lucide-react';
 import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { Spinner } from '@/components/ui/spinner';
+import { TYPE_FALLBACK_HEX } from '@/lib/type-style';
 
 
 const statusColors = FINDING_STATUS_BADGE;
@@ -121,13 +103,6 @@ const statusOptions: { value: string; label: string; Icon: React.ComponentType<{
     { value: 'CLOSED', label: 'Closed', Icon: Lock, iconClass: 'text-slate-400' },
 ];
 
-const assetTypeColors: Record<string, string> = {
-    IP_ADDRESS: 'text-blue-400 border-blue-500/30 bg-blue-500/10',
-    DOMAIN: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10',
-    URL: 'text-purple-400 border-purple-500/30 bg-purple-500/10',
-    CLOUD_RESOURCE: 'text-sky-400 border-sky-500/30 bg-sky-500/10',
-    OTHER: 'text-slate-400 border-slate-500/30 bg-slate-500/10',
-};
 
 export default function FindingDetailPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = useParams(params);
@@ -299,6 +274,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
     // ── Inline editing (double-click a field to edit it in place) ──
     const { data: allTags = [] } = useTags('finding');
     const { data: findingTypes = [] } = useConfigurableTypes('finding');
+    const assetTypeColor = useTypeColor('asset');
 
     // Single-field patch through the existing update hook (PUT behaves as a
     // partial patch — only the fields we pass are touched).
@@ -854,8 +830,8 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                                                                             "text-xs font-bold truncate group-hover:text-primary transition-colors",
                                                                             asset.remediated ? "text-green-300 line-through opacity-70" : "text-white"
                                                                         )} title={asset.name}>{asset.name}</span>
-                                                                        <Badge variant="outline" className={cn("text-[8px] px-1 py-0 h-4 border-none uppercase", assetTypeColors[asset.asset_type] || 'text-slate-400')}>
-                                                                            {asset.asset_type?.split('_')[0]}
+                                                                        <Badge variant="outline" className="text-[8px] px-1 py-0 h-4 border-none uppercase" style={{ color: assetTypeColor(asset.asset_type) || TYPE_FALLBACK_HEX }}>
+                                                                            {asset.asset_type}
                                                                         </Badge>
                                                                     </div>
                                                                     <span className="text-[9px] text-slate-500 font-mono mt-0.5 block">{asset.identifier}</span>

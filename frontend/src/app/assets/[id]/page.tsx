@@ -25,7 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { ArrowLeft, Edit, Trash2, Calendar, FileText, Radar, Skull, EyeOff, CheckCircle, CheckSquare, Sparkles, StickyNote, Bug, Server, Target, User, Clock, Lock, Key, Shield, Network, Plus, X, Copy } from 'lucide-react';
+import { ArrowLeft, Edit, Trash2, FileText, Radar, Skull, EyeOff, CheckCircle, CheckSquare, Sparkles, StickyNote, Server, Target, User, Clock, Lock, Key, Shield, Network, Plus, X, Copy } from 'lucide-react';
 import { useAsset, useDeleteAsset, useUpdateAsset, useAddAssetPort, useDeleteAssetPort } from '@/lib/hooks/use-assets';
 import { useEngagement } from '@/lib/hooks/use-engagements';
 import { toast } from 'sonner';
@@ -35,11 +35,7 @@ import Link from 'next/link';
 import { cn, parseUTCDate } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
+    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import DiscussionSection from '@/components/discussions/discussion-section';
 import { useCollaboration, useRecordUpdatedRefresh, useLiveInvalidate } from '@/lib/hooks/use-collaboration';
@@ -54,40 +50,19 @@ import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
 import { CustomFieldsDisplay } from '@/components/custom-fields/custom-fields-display';
 import { LinkEntityDialog } from '@/components/ui/link-entity-dialog';
 import {
-    useLinkAssetToFinding, useUnlinkAssetFromFinding,
-    useLinkAssetToTestCase, useUnlinkAssetFromTestCase,
-    useLinkAssetToCleanup, useUnlinkAssetFromCleanup,
-    useLinkAssetToVaultItem, useUnlinkAssetFromVaultItem,
+    useLinkAssetToFinding, useUnlinkAssetFromFinding, useLinkAssetToTestCase, useUnlinkAssetFromTestCase, useLinkAssetToCleanup, useUnlinkAssetFromCleanup, useLinkAssetToVaultItem, useUnlinkAssetFromVaultItem,
 } from '@/lib/hooks/use-entity-links';
 import { Link as LinkIcon } from 'lucide-react';
 import { apiErrorMessage } from '@/lib/api';
 import { InlineTextField } from '@/components/ui/inline/inline-text-field';
 import { InlineMarkdownField } from '@/components/ui/inline/inline-markdown-field';
 import { InlineComboboxField, InlineComboboxOption } from '@/components/ui/inline/inline-combobox-field';
-import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
+import { useConfigurableTypes, useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { copyText } from '@/lib/clipboard';
 import { Spinner } from '@/components/ui/spinner';
+import { TYPE_FALLBACK_HEX } from '@/lib/type-style';
 
-const assetTypeAccentColors: Record<string, string> = {
-    IP_ADDRESS: 'bg-blue-500',
-    DOMAIN: 'bg-primary',
-    URL: 'bg-cyan-500',
-    APPLICATION: 'bg-green-500',
-    SERVER: 'bg-amber-500',
-    NETWORK: 'bg-pink-500',
-    OTHER: 'bg-slate-500',
-};
-
-const assetTypeLabels: Record<string, string> = {
-    IP_ADDRESS: 'IP Address',
-    DOMAIN: 'Domain',
-    URL: 'URL',
-    APPLICATION: 'Application',
-    SERVER: 'Server',
-    NETWORK: 'Network',
-    OTHER: 'Other',
-};
 
 
 export default function AssetDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -175,14 +150,9 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
         await updateAsset.mutateAsync({ id, ...patch } as any);
     };
 
-    // asset_type is a fixed enum (IP_ADDRESS…), while the configurable types are
-    // friendly-named ("IP Address"). Options keep the enum as the saved value +
-    // the friendly label, and borrow the configurable-type colour by label.
-    const assetTypeOptions: InlineComboboxOption[] = Object.keys(assetTypeLabels).map((key) => {
-        const label = assetTypeLabels[key];
-        const ct = (assetTypes as any[]).find((t) => t.name === label);
-        return { value: key, label, color: ct?.color };
-    });
+    // Asset types are configurable; a record stores the type's name.
+    const assetTypeOptions: InlineComboboxOption[] = assetTypes.map((t) => ({ value: t.name, label: t.name, color: t.color }));
+    const typeColor = useTypeColor('asset');
 
     const handleEdit = () => {
         const query = returnEngagementId ? `?engagementId=${returnEngagementId}&tab=${returnTab}` : '';
@@ -326,7 +296,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
                     {/* Main Content - 3 cols */}
                     <div className="lg:col-span-3 space-y-6">
                         <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs overflow-hidden">
-                            <div className={cn("h-1.5 w-full", assetTypeAccentColors[asset.asset_type] || 'bg-slate-500')} />
+                            <div className="h-1.5 w-full" style={{ backgroundColor: typeColor(asset.asset_type) || TYPE_FALLBACK_HEX }} />
                             <CardContent className="p-0">
                                 <div className="p-8 space-y-10">
                                     {/* Description Section */}

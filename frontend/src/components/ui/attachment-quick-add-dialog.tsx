@@ -13,6 +13,7 @@ import { MAX_EVIDENCE_BYTES } from '@/lib/upload-limits';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { Spinner } from '@/components/ui/spinner';
+import { submitOnEnter } from '@/lib/submit-on-enter';
 
 interface AttachmentQuickAddDialogProps {
     open: boolean;
@@ -63,7 +64,7 @@ export function AttachmentQuickAddDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-[480px]">
+            <DialogContent onKeyDown={submitOnEnter(handleSubmit, !file || upload.isPending)} className="bg-slate-900 border-slate-800 text-white sm:max-w-[480px]">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <Paperclip className="h-5 w-5 text-primary" />

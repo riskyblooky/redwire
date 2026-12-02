@@ -51,7 +51,9 @@ section becomes one release entry.
 - The MCP server's `/health` reports the RedWire version.
 - The admin guide in the in-app help and in `docs/` is one text again (they had drifted), and covers external MCP clients, hiding pages, the Security Center and installing plugins.
 - Unused frontend and backend dependencies are removed and the packages the code imports directly are declared.
-
+- Asset type and test case category badges take the colour configured for the type in Admin (they were all grey, because the pages looked colours up by the old fixed names), and a custom type gets its own colour instead of "Other". The type dropdown on the asset page and asset panel lists the configured types and shows the current one.
+- Template, test case template and runbook status badges use the same colours on the Templates page and in the template picker.
+- Pressing Enter in a text field submits the dialog it's in (new or edited client, custom field, registration code, dashboard widget, personal automation rule, engagement client, quick-created vault item or cleanup artifact, vault item, report template name, marking profile, attachment), unless the save button is disabled.
 ## [1.9.8] — 2026-12-01
 
 ### Changed

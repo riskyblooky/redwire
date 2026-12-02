@@ -24,18 +24,13 @@ import { ColumnToggle } from '@/components/ui/column-toggle';
 import { ResultCount } from '@/components/ui/result-count';
 import { useRouter } from 'next/navigation';
 import {
-    Search, Plus, Server, ArrowUpDown, ArrowUp, ArrowDown, User as UserIcon,
-    Sparkles, MoreVertical, Trash2, Edit, MessageSquare, X,
-    StickyNote, Bug, CheckSquare, Filter, Download, Upload,
-    Target, Globe, LinkIcon, Box, Monitor, NetworkIcon, Radar,
-    Skull, CheckCircle, EyeOff, Lock,
-    Settings,
+    Search, Plus, Server, ArrowUpDown, ArrowUp, ArrowDown, User as UserIcon, Sparkles, MoreVertical, Trash2, Edit, MessageSquare, X, StickyNote, Bug, CheckSquare, Filter, Download, Upload, LinkIcon, Radar, Skull, CheckCircle, EyeOff, Lock, Settings,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useAssetsPage, useAssetFacets, useEngagementAssetLinks, useUpdateAsset, useDeleteAsset, useAssetPortFilters } from '@/lib/hooks/use-assets';
 import { useListParams } from '@/lib/hooks/use-list-params';
-import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
+import { useConfigurableTypes, useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
@@ -50,7 +45,6 @@ import { AssetImportDialog } from '@/components/engagements/asset-import-dialog'
 import { AssetDetailSheet } from '@/components/engagements/asset-detail-sheet';
 import { formatDistanceToNow } from 'date-fns';
 import { parseUTCDate } from '@/lib/utils';
-import api from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -58,57 +52,31 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
+    Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuSub,
-    DropdownMenuSubTrigger,
-    DropdownMenuSubContent,
-    DropdownMenuPortal,
-    DropdownMenuTrigger,
+    DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent, DropdownMenuPortal, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
-    useLinkAssetToVaultItem, useUnlinkAssetFromVaultItem,
-    useLinkAssetToCleanup, useUnlinkAssetFromCleanup,
-    useLinkAssetToFinding, useUnlinkAssetFromFinding,
-    useLinkAssetToTestCase, useUnlinkAssetFromTestCase,
+    useLinkAssetToVaultItem, useUnlinkAssetFromVaultItem, useLinkAssetToCleanup, useUnlinkAssetFromCleanup, useLinkAssetToFinding, useUnlinkAssetFromFinding, useLinkAssetToTestCase, useUnlinkAssetFromTestCase,
 } from '@/lib/hooks/use-entity-links';
 import { LinkEntityDialog, LinkedIdMap, LinkResourceType } from '@/components/ui/link-entity-dialog';
 import { downloadText } from '@/lib/download';
 import {
-    Tooltip as RadixTooltip,
-    TooltipContent as RadixTooltipContent,
-    TooltipProvider as RadixTooltipProvider,
-    TooltipTrigger as RadixTooltipTrigger,
+    Tooltip as RadixTooltip, TooltipContent as RadixTooltipContent, TooltipProvider as RadixTooltipProvider, TooltipTrigger as RadixTooltipTrigger,
 } from '@/components/ui/tooltip';
 import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
+    Popover, PopoverContent, PopoverTrigger,
 } from '@/components/ui/popover';
 import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
+    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { assetTypeIcon, typeBadgeStyle } from '@/lib/type-style';
 
 // ── Constants ────────────────────────────────────────────────────────
 /** "IP Address" / "ip_address" → IP_ADDRESS: stored types are the configured
  *  display names; the label and style maps are keyed by the constant. */
-const assetTypeKey = (t: string) => (t || '').trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_');
-
 /** URL keys of the asset list (prefixed a_ on the engagement page). */
 function assetListSpec() {
     const stored = (k: string) => (typeof window !== 'undefined' ? localStorage.getItem(k) : null);
@@ -130,20 +98,7 @@ function assetListSpec() {
 /** ?asset=<id> opens the detail sheet. */
 const SHEET_SPEC = { asset: { kind: 'string' } } satisfies ParamSpec;
 
-const assetTypeLabels: Record<string, string> = {
-    IP_ADDRESS: 'IP', DOMAIN: 'Domain', URL: 'URL',
-    APPLICATION: 'App', SERVER: 'Server', NETWORK: 'Network', OTHER: 'Other',
-};
 
-const assetTypeStyles: Record<string, { color: string; icon: any }> = {
-    IP_ADDRESS: { color: 'bg-blue-500/10 text-blue-400 border-blue-500/20', icon: Target },
-    DOMAIN: { color: 'bg-green-500/10 text-green-400 border-green-500/20', icon: Globe },
-    URL: { color: 'bg-purple-500/10 text-purple-400 border-purple-500/20', icon: LinkIcon },
-    APPLICATION: { color: 'bg-pink-500/10 text-pink-400 border-pink-500/20', icon: Box },
-    SERVER: { color: 'bg-orange-500/10 text-orange-400 border-orange-500/20', icon: Monitor },
-    NETWORK: { color: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20', icon: NetworkIcon },
-    OTHER: { color: 'bg-slate-500/10 text-slate-400 border-slate-500/20', icon: Server },
-};
 
 /**
  * Parses smart search syntax from the search input.
@@ -181,8 +136,8 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
     const quick = { vault: can('vault_create'), cleanup: can('cleanup_create') };
     const deleteAsset = useDeleteAsset();
     const { confirm, ConfirmDialog } = useConfirmDialog();
-    const style = assetTypeStyles[assetTypeKey(asset.asset_type)] || assetTypeStyles.OTHER;
-    const TypeIcon = style.icon;
+    const typeColor = useTypeColor('asset');
+    const TypeIcon = assetTypeIcon(asset.asset_type);
     const [linkDialogOpen, setLinkDialogOpen] = useState(false);
 
     // Unified link/unlink wiring (vault + cleanup only for assets)
@@ -287,9 +242,9 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                     </div>
                 </TableCell>
                 {col('type') && <TableCell>
-                    <Badge className={cn("gap-1.5 py-1 px-2.5 font-bold text-[10px] uppercase tracking-wider border", style.color)}>
+                    <Badge className="gap-1.5 py-1 px-2.5 font-bold text-[10px] uppercase tracking-wider border" style={typeBadgeStyle(typeColor(asset.asset_type))}>
                         <TypeIcon className="h-3 w-3" />
-                        {assetTypeLabels[assetTypeKey(asset.asset_type)] ?? asset.asset_type}
+                        {asset.asset_type}
                     </Badge>
                 </TableCell>}
                 {col('status') && <TableCell>
@@ -549,10 +504,7 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
 
     // Type options (colour-coded badge + icon) + created-by options (with avatars).
     const { data: assetTypes = [] } = useConfigurableTypes('asset');
-    const typeFilterOptions = assetTypes.map((t: any) => {
-        const key = assetTypeKey(t.name);
-        return { value: t.name, label: t.name, icon: assetTypeStyles[key]?.icon, badgeClass: assetTypeStyles[key]?.color };
-    });
+    const typeFilterOptions = assetTypes.map((t) => ({ value: t.name, label: t.name, color: t.color }));
     const createdByOptions = useMemo(() => (facets?.creators ?? []).map((c) => ({
         value: c.username,
         label: c.full_name || c.username,

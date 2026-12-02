@@ -87,6 +87,7 @@ import { ReportSectionThreads } from '@/components/engagements/report-section-th
 import { downloadBlob } from '@/lib/download';
 import { cleanupStatusStyle } from '@/lib/cleanup-status';
 import { Spinner } from '@/components/ui/spinner';
+import { submitOnEnter } from '@/lib/submit-on-enter';
 
 const TiptapEditor = dynamic(() => import('@/components/ui/tiptap-editor'), { ssr: false });
 const AttackGraph = dynamic(
@@ -1636,7 +1637,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
 
             {/* ─── Save as Template Dialog ─── */}
             <Dialog open={saveTemplateDialogOpen} onOpenChange={setSaveTemplateDialogOpen}>
-                <DialogContent className="max-w-md">
+                <DialogContent onKeyDown={submitOnEnter(handleSaveAsTemplate, !templateName.trim() || saveAsTemplate.isPending)} className="max-w-md">
                     <DialogHeader>
                         <DialogTitle className="text-white flex items-center gap-2">
                             <Upload className="h-5 w-5 text-indigo-400" /> Save as Template

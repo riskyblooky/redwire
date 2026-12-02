@@ -31,10 +31,12 @@ import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { TECHNIQUE_MAP } from '@/lib/attack-data';
 import { Spinner } from '@/components/ui/spinner';
+import { TEMPLATE_STATUS } from '@/lib/template-status';
+import type { TemplateStatus } from '@/lib/types';
 
 const PAGE_SIZE = 25;
 
-export type PickerTemplateStatus = 'DRAFT' | 'SUBMITTED' | 'PUBLISHED';
+export type PickerTemplateStatus = TemplateStatus;
 
 /** The picker fetches full template rows; onSelect hands the caller the whole object. */
 export interface PickerTemplate {
@@ -48,11 +50,6 @@ export interface PickerTemplate {
 // Back-compat alias for existing imports.
 export type TemplateItem = PickerTemplate;
 
-const STATUS_PILL: Record<PickerTemplateStatus, { label: string; cls: string }> = {
-    DRAFT:     { label: 'Draft',     cls: 'bg-slate-500/15 text-slate-300 border-slate-500/30' },
-    SUBMITTED: { label: 'Submitted', cls: 'bg-yellow-500/10 text-yellow-300 border-yellow-500/30' },
-    PUBLISHED: { label: 'Published', cls: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30' },
-};
 
 interface TemplatePickerDialogProps {
     open: boolean;
@@ -314,8 +311,8 @@ export function TemplatePickerDialog({
                                                 <div className="flex items-center gap-1.5 flex-wrap">
                                                     <h4 className="text-sm font-semibold text-slate-200 group-hover:text-white truncate">{t.title}</h4>
                                                     {t.status && t.status !== 'PUBLISHED' && (
-                                                        <Badge variant="outline" className={cn('text-[9px] h-4 px-1.5 uppercase tracking-wider shrink-0', STATUS_PILL[t.status].cls)}>
-                                                            {STATUS_PILL[t.status].label}
+                                                        <Badge variant="outline" className={cn('text-[9px] h-4 px-1.5 uppercase tracking-wider shrink-0', TEMPLATE_STATUS[t.status].badge)}>
+                                                            {TEMPLATE_STATUS[t.status].label}
                                                         </Badge>
                                                     )}
                                                     {(t.usage_count ?? 0) > 0 && (
@@ -396,8 +393,8 @@ export function TemplatePickerDialog({
                                 <FileText className="h-5 w-5 text-indigo-400 shrink-0" />
                                 <span className="min-w-0 truncate">{previewing.title}</span>
                                 {previewing.status && previewing.status !== 'PUBLISHED' && (
-                                    <Badge variant="outline" className={cn('text-[9px] h-4 px-1.5 uppercase tracking-wider shrink-0', STATUS_PILL[previewing.status].cls)}>
-                                        {STATUS_PILL[previewing.status].label}
+                                    <Badge variant="outline" className={cn('text-[9px] h-4 px-1.5 uppercase tracking-wider shrink-0', TEMPLATE_STATUS[previewing.status].badge)}>
+                                        {TEMPLATE_STATUS[previewing.status].label}
                                     </Badge>
                                 )}
                             </DialogTitle>

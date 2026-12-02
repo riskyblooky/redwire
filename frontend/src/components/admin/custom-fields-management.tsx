@@ -36,6 +36,7 @@ import {
     type CustomFieldEntity, type CustomFieldDef, type CustomFieldType,
 } from '@/lib/hooks/use-custom-fields';
 import { Spinner } from '@/components/ui/spinner';
+import { submitOnEnter } from '@/lib/submit-on-enter';
 
 const ENTITIES: { key: CustomFieldEntity; label: string; icon: React.ElementType }[] = [
     { key: 'engagement', label: 'Engagements', icon: Briefcase },
@@ -257,7 +258,7 @@ export default function CustomFieldsManagement() {
 
             {/* Create / edit dialog */}
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-[520px] max-h-[85vh] overflow-y-auto">
+                <DialogContent onKeyDown={submitOnEnter(submit, !draft.label.trim() || busy)} className="bg-slate-900 border-slate-800 text-white sm:max-w-[520px] max-h-[85vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>{draft.id ? (canManage ? 'Edit Custom Field' : 'Custom Field') : 'New Custom Field'}</DialogTitle>
                         <DialogDescription className="text-slate-400">

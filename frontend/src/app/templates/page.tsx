@@ -144,19 +144,15 @@ import {
 import { MarkingProfilesManager } from '@/components/marking/marking-profiles-manager';
 import { useMarkingProfiles } from '@/lib/hooks/use-marking-profiles';
 import { Spinner } from '@/components/ui/spinner';
+import { TEMPLATE_STATUS } from '@/lib/template-status';
 
 
 // ─── Template status badge ───────────────────────────────────────
-const TEMPLATE_STATUS_STYLES: Record<TemplateStatus, { bg: string; fg: string; border: string; label: string }> = {
-    DRAFT:     { bg: 'rgba(148,163,184,0.10)', fg: '#94a3b8', border: 'rgba(148,163,184,0.30)', label: 'Draft' },
-    SUBMITTED: { bg: 'rgba(234,179,8,0.10)',   fg: '#eab308', border: 'rgba(234,179,8,0.30)',   label: 'Submitted' },
-    PUBLISHED: { bg: 'rgba(34,197,94,0.10)',   fg: '#22c55e', border: 'rgba(34,197,94,0.30)',   label: 'Published' },
-};
 
 function TemplateStatusBadge({ status }: { status: TemplateStatus }) {
-    const s = TEMPLATE_STATUS_STYLES[status];
+    const s = TEMPLATE_STATUS[status];
     return (
-        <Badge variant="outline" className="text-[10px] uppercase tracking-wider" style={{ backgroundColor: s.bg, color: s.fg, borderColor: s.border }}>
+        <Badge variant="outline" className={cn('text-[10px] uppercase tracking-wider', s.badge)}>
             {s.label}
         </Badge>
     );
@@ -863,7 +859,7 @@ function Templates() {
                                                 {(['ALL', 'DRAFT', 'SUBMITTED', 'PUBLISHED'] as const).map(s => {
                                                     const active = ftStatusFilter === s;
                                                     const count: number | null = null;
-                                                    const label = s === 'ALL' ? 'All' : TEMPLATE_STATUS_STYLES[s].label;
+                                                    const label = s === 'ALL' ? 'All' : TEMPLATE_STATUS[s].label;
                                                     return (
                                                         <button
                                                             key={s}
@@ -1098,7 +1094,7 @@ function Templates() {
                                                 {(['ALL', 'DRAFT', 'SUBMITTED', 'PUBLISHED'] as const).map(s => {
                                                     const active = tcStatusFilter === s;
                                                     const count: number | null = null;
-                                                    const label = s === 'ALL' ? 'All' : TEMPLATE_STATUS_STYLES[s].label;
+                                                    const label = s === 'ALL' ? 'All' : TEMPLATE_STATUS[s].label;
                                                     return (
                                                         <button
                                                             key={s}
@@ -1331,7 +1327,7 @@ function Templates() {
                                                 {(['ALL', 'DRAFT', 'SUBMITTED', 'PUBLISHED'] as const).map(s => {
                                                     const active = rbStatusFilter === s;
                                                     const count: number | null = null;
-                                                    const label = s === 'ALL' ? 'All' : TEMPLATE_STATUS_STYLES[s].label;
+                                                    const label = s === 'ALL' ? 'All' : TEMPLATE_STATUS[s].label;
                                                     return (
                                                         <button
                                                             key={s}

@@ -42,6 +42,7 @@ import {
 } from 'recharts';
 import { ACCENT_COLORS, TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
 import { parseDateOnly } from '@/lib/utils';
+import { submitOnEnter } from '@/lib/submit-on-enter';
 
 // ── Constants ──────────────────────────────────────────────────────
 
@@ -600,7 +601,7 @@ export function WidgetManagement() {
                 CREATE / EDIT DIALOG
             ══════════════════════════════════════════════════════════════ */}
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                <DialogContent className="bg-slate-950 border-slate-800 max-w-3xl max-h-[90vh] overflow-y-auto">
+                <DialogContent onKeyDown={submitOnEnter(handleSave, !form.name || createWidget.isPending || updateWidget.isPending)} className="bg-slate-950 border-slate-800 max-w-3xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle className="text-white flex items-center gap-2">
                             <Database className="h-5 w-5 text-primary" />

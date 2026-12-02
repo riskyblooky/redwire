@@ -10,11 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import {
-    Edit, Trash2, FileText, Server, StickyNote, Bug,
-    Sparkles, Lock, Key, User, Clock, Radar, Terminal,
-    ExternalLink, CheckCircle, XCircle, MinusCircle, Circle, X,
-    Globe, Zap, Flag, ArrowUpCircle, Layout, Play, Save, Plus, Layers,
-    ClipboardCheck, Link as LinkIcon,
+    Edit, Trash2, FileText, Server, StickyNote, Bug, Sparkles, Lock, Key, User, Clock, Radar, Terminal, ExternalLink, CheckCircle, XCircle, MinusCircle, X, Play, Save, Plus, Layers, ClipboardCheck, Link as LinkIcon,
 } from 'lucide-react';
 import { useTestCase, useDeleteTestCase, useUpdateTestCase, useUnlinkFinding, useUnlinkAsset } from '@/lib/hooks/use-testcases';
 import { useEngagement } from '@/lib/hooks/use-engagements';
@@ -39,7 +35,7 @@ import { VersionHistoryPanel } from '@/components/ui/version-history-panel';
 import { useCollaboration, useRecordUpdatedRefresh, useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTags } from '@/lib/hooks/use-findings';
-import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
+import { useConfigurableTypes, useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { buildTestcaseContext } from '@/lib/ai-entity-context';
 import { InlineTextField } from '@/components/ui/inline/inline-text-field';
 import { InlineMarkdownField } from '@/components/ui/inline/inline-markdown-field';
@@ -50,27 +46,15 @@ import { CollapsibleSection } from '@/components/ui/collapsible-section';
 import { TECHNIQUE_MAP } from '@/lib/attack-data';
 import { Shield } from 'lucide-react';
 import {
-    useLinkTestCaseToFinding, useUnlinkTestCaseFromFinding,
-    useLinkTestCaseToAsset, useUnlinkTestCaseFromAsset,
-    useLinkTestCaseToVaultItem, useUnlinkTestCaseFromVaultItem,
-    useLinkTestCaseToCleanup, useUnlinkTestCaseFromCleanup,
+    useLinkTestCaseToFinding, useUnlinkTestCaseFromFinding, useLinkTestCaseToAsset, useUnlinkTestCaseFromAsset, useLinkTestCaseToVaultItem, useUnlinkTestCaseFromVaultItem, useLinkTestCaseToCleanup, useUnlinkTestCaseFromCleanup,
 } from '@/lib/hooks/use-entity-links';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { SEVERITY_BADGE as severityBadge } from '@/lib/severity';
+import { testcaseCategoryIcon, typeBadgeStyle } from '@/lib/type-style';
 
 // ── colour maps ──────────────────────────────────────────────────────
-
-const categoryStyles: Record<string, { color: string; accent: string; icon: any }> = {
-    RECONNAISSANCE:      { color: 'bg-blue-500/10 text-blue-400 border-blue-500/20',          accent: 'bg-blue-500',   icon: Globe },
-    SCANNING:            { color: 'bg-purple-500/10 text-purple-400 border-purple-500/20',     accent: 'bg-primary', icon: Radar },
-    EXPLOITATION:        { color: 'bg-red-500/10 text-red-400 border-red-500/20',              accent: 'bg-red-500',    icon: Zap },
-    POST_EXPLOITATION:   { color: 'bg-orange-500/10 text-orange-400 border-orange-500/20',     accent: 'bg-orange-500', icon: Flag },
-    PRIVILEGE_ESCALATION:{ color: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20',    accent: 'bg-yellow-500', icon: ArrowUpCircle },
-    WEB_APPLICATION:     { color: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',           accent: 'bg-cyan-500',   icon: Layout },
-    OTHER:               { color: 'bg-slate-500/10 text-slate-400 border-slate-500/20',        accent: 'bg-slate-500',  icon: Circle },
-};
 
 
 // ── props ────────────────────────────────────────────────────────────
@@ -172,8 +156,8 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
         ? (noteLinks?.testcase[testcase.id] ?? [])
         : [];
 
-    const catStyle = testcase ? (categoryStyles[testcase.category] || categoryStyles.OTHER) : categoryStyles.OTHER;
-    const CatIcon = catStyle.icon;
+    const typeColor = useTypeColor('testcase');
+    const CatIcon = testcaseCategoryIcon(testcase?.category);
 
     // Single-field patch through the update hook (PUT is a partial patch).
     const saveField = async (patch: Record<string, any>) => {
@@ -237,7 +221,7 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
                 isLoading={isLoading}
                 loadingTitle="Loading test case details"
                 spinnerClassName="text-emerald-400"
-                accent={() => catStyle.accent}
+                accentColor={(tc) => typeColor(tc.category)}
             >
                 {(testcase) => (
                     <>
@@ -265,9 +249,9 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
                                                     emptyLabel="no category"
                                                 />
                                             ) : (
-                                                <Badge className={cn('gap-1.5 px-2 py-0.5 text-[10px] font-bold uppercase border', catStyle.color)}>
+                                                <Badge className="gap-1.5 px-2 py-0.5 text-[10px] font-bold uppercase border" style={typeBadgeStyle(typeColor(testcase.category))}>
                                                     <CatIcon className="h-3 w-3" />
-                                                    {testcase.category?.replace('_', ' ')}
+                                                    {testcase.category}
                                                 </Badge>
                                             )}
                                             {/* Execution status */}

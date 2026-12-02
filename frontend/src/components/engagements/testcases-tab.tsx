@@ -23,28 +23,19 @@ import { CustomFieldListHeads, CustomFieldListCells, useCustomFieldListDefs, cus
 import { ColumnToggle } from '@/components/ui/column-toggle';
 import { useRouter } from 'next/navigation';
 import {
-    Search, Plus, Bug, ArrowUpDown, ArrowUp, ArrowDown,
-    Lock, Sparkles, Server, MoreVertical, Trash2, Edit, MessageSquare,
-    StickyNote, Radar, Paperclip, CheckSquare, ChevronDown, ChevronRight,
-    CornerDownRight, GripVertical, FolderTree, TreePine, Table2, Zap,
-    Flag, Layout, Circle, ArrowUpCircle, GitBranch, Globe, Settings, Filter, X,
+    Search, Plus, Bug, ArrowUpDown, ArrowUp, ArrowDown, Lock, Sparkles, Server, MoreVertical, Trash2, Edit, MessageSquare, StickyNote, Radar, Paperclip, CheckSquare, ChevronDown, ChevronRight, CornerDownRight, GripVertical, FolderTree, TreePine, Table2, ArrowUpCircle, GitBranch, Settings, Filter, X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { ResultCount } from '@/components/ui/result-count';
 import {
-    useTestCases, useTestCasesPage, useTestCaseFacets, useDeleteTestCase, useUpdateTestCase,
-    buildTestCaseTree, flattenTree, TestCaseTreeNode,
-    useUnlinkFinding, useUnlinkAsset,
+    useTestCases, useTestCasesPage, useTestCaseFacets, useDeleteTestCase, useUpdateTestCase, buildTestCaseTree, flattenTree, TestCaseTreeNode,
 } from '@/lib/hooks/use-testcases';
 import { useTags } from '@/lib/hooks/use-findings';
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { Tag as TagIcon } from 'lucide-react';
 import {
-    useLinkTestCaseToFinding, useUnlinkTestCaseFromFinding,
-    useLinkTestCaseToAsset, useUnlinkTestCaseFromAsset,
-    useLinkTestCaseToVaultItem, useUnlinkTestCaseFromVaultItem,
-    useLinkTestCaseToCleanup, useUnlinkTestCaseFromCleanup,
+    useLinkTestCaseToFinding, useUnlinkTestCaseFromFinding, useLinkTestCaseToAsset, useUnlinkTestCaseFromAsset, useLinkTestCaseToVaultItem, useUnlinkTestCaseFromVaultItem, useLinkTestCaseToCleanup, useUnlinkTestCaseFromCleanup,
 } from '@/lib/hooks/use-entity-links';
 import { LinkEntityDialog, LinkedIdMap, LinkResourceType } from '@/components/ui/link-entity-dialog';
 import { AttachmentQuickAddDialog } from '@/components/ui/attachment-quick-add-dialog';
@@ -53,7 +44,7 @@ import { usePermission, useCanEdit, useCanDelete, useEngagementAccess } from '@/
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useEngagementIntelInfraLinks } from '@/lib/hooks/use-intel';
 import { useRunbooks, useApplyRunbook, Runbook, RunbookItem } from '@/lib/hooks/use-runbooks';
-import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
+import { useConfigurableTypes, useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { IntelDetailDialog } from '@/components/intel/intel-detail-dialog';
 import { MoveTestCaseDialog } from '@/components/ui/move-testcase-dialog';
 import { LinkTooltip } from '@/components/ui/link-tooltip';
@@ -68,42 +59,20 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
+    Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuSub,
-    DropdownMenuSubContent,
-    DropdownMenuSubTrigger,
-    DropdownMenuPortal,
-    DropdownMenuTrigger,
+    DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuPortal, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Link as LinkIcon } from 'lucide-react';
 import {
-    Tooltip as RadixTooltip,
-    TooltipContent as RadixTooltipContent,
-    TooltipProvider as RadixTooltipProvider,
-    TooltipTrigger as RadixTooltipTrigger,
+    Tooltip as RadixTooltip, TooltipContent as RadixTooltipContent, TooltipProvider as RadixTooltipProvider, TooltipTrigger as RadixTooltipTrigger,
 } from '@/components/ui/tooltip';
 import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
+    Popover, PopoverContent, PopoverTrigger,
 } from '@/components/ui/popover';
 import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
+    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { TestCaseDetailSheet } from '@/components/engagements/testcase-detail-sheet';
@@ -113,35 +82,17 @@ import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { ListPagination } from '@/components/ui/list-pagination';
 import {
-    DndContext,
-    closestCenter,
-    DragOverlay,
-    DragStartEvent,
-    DragEndEvent,
-    PointerSensor,
-    useSensor,
-    useSensors,
-    useDroppable,
+    DndContext, closestCenter, DragOverlay, DragStartEvent, DragEndEvent, PointerSensor, useSensor, useSensors, useDroppable,
 } from '@dnd-kit/core';
 import {
-    SortableContext,
-    useSortable,
-    verticalListSortingStrategy,
+    SortableContext, useSortable, verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { apiErrorMessage } from '@/lib/api';
 import { Spinner } from '@/components/ui/spinner';
+import { testcaseCategoryIcon, typeBadgeStyle } from '@/lib/type-style';
 
 // ── Constants ────────────────────────────────────────────────────────
-const testCaseCategoryStyles: Record<string, { color: string; icon: any }> = {
-    RECONNAISSANCE: { color: 'bg-blue-500/10 text-blue-400 border-blue-500/20', icon: Globe },
-    SCANNING: { color: 'bg-purple-500/10 text-purple-400 border-purple-500/20', icon: Radar },
-    EXPLOITATION: { color: 'bg-red-500/10 text-red-400 border-red-500/20', icon: Zap },
-    POST_EXPLOITATION: { color: 'bg-orange-500/10 text-orange-400 border-orange-500/20', icon: Flag },
-    PRIVILEGE_ESCALATION: { color: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20', icon: ArrowUpCircle },
-    WEB_APPLICATION: { color: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20', icon: Layout },
-    OTHER: { color: 'bg-slate-500/10 text-slate-400 border-slate-500/20', icon: Circle },
-};
 
 const SortIcon = ({ field, currentField, order }: { field: string; currentField: string; order: 'asc' | 'desc' }) => {
     if (currentField !== field) return <ArrowUpDown className="h-3 w-3 ml-1 opacity-50" />;
@@ -174,6 +125,7 @@ const RootDropZone = () => {
 const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, isExpanded = false, onToggleExpand, onAddVaultItem, onAddCleanup, onMove, noteItems = [], isDraggable = false, col = () => true, onViewDetail }: any) => {
     const router = useRouter();
     const canEdit = useCanEdit(engagementId, 'testcase', testcase.created_by);
+    const categoryColor = useTypeColor('testcase');
     const canDelete = useCanDelete(engagementId, 'testcase', testcase.created_by);
     // Each row action shows only with what its endpoint checks: links follow
     // the owner rule (canEdit), chain links need engagement_edit, quick-adds
@@ -308,7 +260,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
                         <span className="truncate max-w-[200px] md:max-w-[300px] lg:max-w-[420px] xl:max-w-[560px] 2xl:max-w-[760px]" title={testcase.title}>{testcase.title}</span>
                     </div>
                 </TableCell>
-                {col('category') && (() => { const style = testCaseCategoryStyles[testcase.category] || testCaseCategoryStyles.OTHER; const Icon = style.icon; return (<TableCell><Badge className={cn("gap-1.5 py-1 px-2.5 font-bold text-[10px] uppercase tracking-wider border", style.color)}><Icon className="h-3 w-3" />{testcase.category.replace('_', ' ')}</Badge></TableCell>); })()}
+                {col('category') && (() => { const Icon = testcaseCategoryIcon(testcase.category); return (<TableCell><Badge className="gap-1.5 py-1 px-2.5 font-bold text-[10px] uppercase tracking-wider border" style={typeBadgeStyle(categoryColor(testcase.category))}><Icon className="h-3 w-3" />{testcase.category}</Badge></TableCell>); })()}
                 {col('status') && <TableCell>{testcase.is_executed ? <Badge className="bg-blue-500/20 text-blue-400">Executed</Badge> : <Badge className="bg-slate-500/20 text-slate-400">Pending</Badge>}</TableCell>}
                 {col('result') && <TableCell>{testcase.is_executed ? (testcase.is_successful === true ? <Badge className="bg-green-500/20 text-green-400">Passed</Badge> : testcase.is_successful === false ? <Badge className="bg-red-500/20 text-red-400">Failed</Badge> : <Badge className="bg-slate-500/20 text-slate-300">No verdict</Badge>) : <span className="text-slate-500">-</span>}</TableCell>}
                 {col('discussions') && <TableCell>
@@ -560,13 +512,11 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
 
     const [showFilters, setShowFilters] = useState(false);
     const { data: allTags = [] } = useTags('testcase');
-    const { data: testcaseTypes = [] } = useConfigurableTypes('testcase');
     // Category options are the categories in use (free-form), colour-matched
     // to configurable types by name where available.
-    const categoryColor: Record<string, string> = {};
-    testcaseTypes.forEach((t: any) => { if (t.color) categoryColor[t.name.toLowerCase()] = t.color; });
+    const categoryColor = useTypeColor('testcase');
     const categoryOptions = (facets?.categories ?? [])
-        .map((c) => ({ value: c, label: c, color: categoryColor[c.toLowerCase()] || null }));
+        .map((c) => ({ value: c, label: c, color: categoryColor(c) || null }));
 
     // Tree view
     const testCaseTree = useMemo(() => buildTestCaseTree(testcases), [testcases]);

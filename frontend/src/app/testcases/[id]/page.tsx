@@ -31,7 +31,7 @@ import { Badge } from '@/components/ui/badge';
 import { TagList } from '@/components/ui/tag-list';
 import { Separator } from '@/components/ui/separator';
 import { Label } from '@/components/ui/label';
-import { ArrowLeft, Edit, Trash2, CheckSquare, Play, CheckCircle2, XCircle, MinusCircle, Save, Zap, Flag, Layout, Circle, ArrowUpCircle, Globe, Radar, Calendar, Bug, X, Lock, Key, Shield, Sparkles, StickyNote, FileText, Terminal, User, Clock, ClipboardCheck, Target, Server, Layers, Plus, ExternalLink, ChevronDown, ChevronRight, Share2 } from 'lucide-react';
+import { ArrowLeft, Edit, Trash2, CheckSquare, Play, CheckCircle2, XCircle, MinusCircle, Save, Radar, Bug, X, Lock, Key, Shield, Sparkles, StickyNote, FileText, Terminal, User, Clock, ClipboardCheck, Server, Layers, Plus, ExternalLink, ChevronDown, ChevronRight, Share2 } from 'lucide-react';
 import { EvidenceUpload } from '@/components/findings/evidence-upload';
 import { EvidenceCard } from '@/components/findings/evidence-card';
 import { useTestCase, useUpdateTestCase, useDeleteTestCase, useUnlinkFinding, useUnlinkAsset } from '@/lib/hooks/use-testcases';
@@ -54,22 +54,19 @@ import { CleanupDetailModal } from '@/components/engagements/cleanup-detail-moda
 import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
 import { useIntelByEntity } from '@/lib/hooks/use-intel';
 import { IntelDetailDialog } from '@/components/intel/intel-detail-dialog';
-import { LinkEntityDialog, LinkedIdMap } from '@/components/ui/link-entity-dialog';
+import { LinkEntityDialog } from '@/components/ui/link-entity-dialog';
 import { TechniquePicker } from '@/components/ui/technique-picker';
 import { CustomFieldsDisplay } from '@/components/custom-fields/custom-fields-display';
 import { ChainLinksSection } from '@/components/engagements/chain-links-section';
 import { AttackGraph } from '@/components/engagements/attack-graph';
 import { TECHNIQUE_MAP } from '@/lib/attack-data';
 import {
-    useLinkTestCaseToFinding, useUnlinkTestCaseFromFinding,
-    useLinkTestCaseToAsset, useUnlinkTestCaseFromAsset,
-    useLinkTestCaseToVaultItem, useUnlinkTestCaseFromVaultItem,
-    useLinkTestCaseToCleanup, useUnlinkTestCaseFromCleanup,
+    useLinkTestCaseToFinding, useUnlinkTestCaseFromFinding, useLinkTestCaseToAsset, useUnlinkTestCaseFromAsset, useLinkTestCaseToVaultItem, useUnlinkTestCaseFromVaultItem, useLinkTestCaseToCleanup, useUnlinkTestCaseFromCleanup,
 } from '@/lib/hooks/use-entity-links';
 import { Link as LinkIcon } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTags } from '@/lib/hooks/use-findings';
-import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
+import { useConfigurableTypes, useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { InlineTextField } from '@/components/ui/inline/inline-text-field';
 import { InlineMarkdownField } from '@/components/ui/inline/inline-markdown-field';
 import { AnchoredCommentsProvider } from '@/components/discussions/anchored-comments-context';
@@ -77,26 +74,7 @@ import { InlineComboboxField, InlineComboboxOption } from '@/components/ui/inlin
 import { InlineTagsField } from '@/components/ui/inline/inline-tags-field';
 import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { Spinner } from '@/components/ui/spinner';
-
-const categoryLabels: Record<string, string> = {
-    RECONNAISSANCE: 'Reconnaissance',
-    SCANNING: 'Scanning',
-    EXPLOITATION: 'Exploitation',
-    POST_EXPLOITATION: 'Post Exploitation',
-    PRIVILEGE_ESCALATION: 'Privilege Escalation',
-    WEB_APPLICATION: 'Web App',
-    OTHER: 'Other',
-};
-
-const testCaseCategoryStyles: Record<string, { color: string; icon: any; accent: string }> = {
-    RECONNAISSANCE: { color: 'bg-blue-500/10 text-blue-400 border-blue-500/20', icon: Globe, accent: 'bg-blue-500' },
-    SCANNING: { color: 'bg-purple-500/10 text-purple-400 border-purple-500/20', icon: Radar, accent: 'bg-primary' },
-    EXPLOITATION: { color: 'bg-red-500/10 text-red-400 border-red-500/20', icon: Zap, accent: 'bg-red-500' },
-    POST_EXPLOITATION: { color: 'bg-orange-500/10 text-orange-400 border-orange-500/20', icon: Flag, accent: 'bg-orange-500' },
-    PRIVILEGE_ESCALATION: { color: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20', icon: ArrowUpCircle, accent: 'bg-yellow-500' },
-    WEB_APPLICATION: { color: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20', icon: Layout, accent: 'bg-cyan-500' },
-    OTHER: { color: 'bg-slate-500/10 text-slate-400 border-slate-500/20', icon: Circle, accent: 'bg-slate-500' },
-};
+import { TYPE_FALLBACK_HEX } from '@/lib/type-style';
 
 
 export default function TestCaseDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -180,6 +158,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
     // ── Inline editing (double-click a field to edit it in place) ──
     const { data: allTags = [] } = useTags('testcase');
     const { data: testcaseTypes = [] } = useConfigurableTypes('testcase');
+    const typeColor = useTypeColor('testcase');
 
     // Single-field patch through the existing update hook (PUT behaves as a
     // partial patch — only the fields we pass are touched).
@@ -253,8 +232,6 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
         return <RecordUnavailable error={error} noun="Test case" backPath="/testcases" />;
     }
 
-    const categoryStyle = testCaseCategoryStyles[testcase.category] || testCaseCategoryStyles.OTHER;
-    const CategoryIcon = categoryStyle.icon;
 
     return (
         <DashboardLayout>
@@ -362,7 +339,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                     {/* Main Content */}
                     <div className={cn("space-y-6", !rightCollapsed && "lg:col-span-3")}>
                         <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs overflow-hidden">
-                            <div className={cn("h-1.5 w-full", categoryStyle.accent)} />
+                            <div className="h-1.5 w-full" style={{ backgroundColor: typeColor(testcase.category) || TYPE_FALLBACK_HEX }} />
                             <CardContent className="p-0">
                                 <div className="p-5 space-y-4">
                                     {/* Description Section */}

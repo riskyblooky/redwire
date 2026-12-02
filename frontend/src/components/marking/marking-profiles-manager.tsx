@@ -26,6 +26,7 @@ import {
     useMarkingProfiles, useCreateMarkingProfile, useUpdateMarkingProfile, useDeleteMarkingProfile,
     MarkingProfile, MarkingProfileCreate, MarkingLevel, MarkAnchor, MARK_ANCHORS,
 } from '@/lib/hooks/use-marking-profiles';
+import { submitOnEnter } from '@/lib/submit-on-enter';
 
 const SCHEMES = [
     { value: 'TLP_2_0', label: 'TLP 2.0 (header banner, TLP: tokens)' },
@@ -207,7 +208,7 @@ export function MarkingProfilesManager() {
             </div>
 
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="bg-slate-900 border-slate-800 text-white max-w-2xl max-h-[88vh] overflow-y-auto">
+                <DialogContent onKeyDown={submitOnEnter(save, createMut.isPending || updateMut.isPending)} className="bg-slate-900 border-slate-800 text-white max-w-2xl max-h-[88vh] overflow-y-auto">
                     <DialogHeader><DialogTitle>{editing ? 'Edit' : 'New'} Marking Profile</DialogTitle></DialogHeader>
                     <div className="space-y-4">
                         <div className="grid grid-cols-2 gap-3">

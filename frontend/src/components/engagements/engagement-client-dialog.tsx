@@ -17,6 +17,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { useClients } from '@/lib/hooks/use-clients';
 import { useUpdateEngagement } from '@/lib/hooks/use-engagements';
 import { Spinner } from '@/components/ui/spinner';
+import { submitOnEnter } from '@/lib/submit-on-enter';
 
 /**
  * Set / change the client an engagement is linked to. The primary control is a
@@ -76,7 +77,7 @@ export function EngagementClientDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-[480px]">
+            <DialogContent onKeyDown={submitOnEnter(handleSave, saving || !canSave)} className="bg-slate-900 border-slate-800 text-white sm:max-w-[480px]">
                 <DialogHeader>
                     <DialogTitle className="text-sm font-semibold flex items-center gap-2">
                         <Building2 className="h-4 w-4 text-indigo-400" /> Set Client

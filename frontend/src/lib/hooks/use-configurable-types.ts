@@ -1,5 +1,7 @@
+import { useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import { typeKey } from '../type-style';
 
 export interface ConfigurableType {
     id: string;
@@ -77,4 +79,15 @@ export function useDeleteConfigurableType(category: string) {
             queryClient.invalidateQueries({ queryKey: ['configurable-types', category] });
         },
     });
+}
+
+/** Colour lookup for a category's configured types: `colorOf(name)` returns
+ *  the configured hex for a stored value (matched like the backend matches,
+ *  case- and separator-insensitively), or undefined when none matches. */
+export function useTypeColor(category: string) {
+    const { data = [] } = useConfigurableTypes(category);
+    return useMemo(() => {
+        const byKey = new Map(data.map(t => [typeKey(t.name), t.color]));
+        return (name: string | null | undefined): string | undefined => byKey.get(typeKey(name)) || undefined;
+    }, [data]);
 }

@@ -22,6 +22,7 @@ import {
     type CleanupArtifact,
 } from '@/lib/hooks/use-cleanup-artifacts';
 import { Spinner } from '@/components/ui/spinner';
+import { submitOnEnter } from '@/lib/submit-on-enter';
 
 /** The row the new item is linked to. */
 export interface QuickLinkTarget {
@@ -78,7 +79,7 @@ export function QuickCreateVaultDialog({ engagementId, target, open, onOpenChang
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-[480px]">
+            <DialogContent onKeyDown={submitOnEnter(handleCreate, !item.name || isCreating)} className="bg-slate-900 border-slate-800 text-white sm:max-w-[480px]">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <Lock className="h-5 w-5 text-amber-400" />
@@ -220,7 +221,7 @@ export function QuickCreateCleanupDialog({ engagementId, target, open, onOpenCha
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-[500px]">
+            <DialogContent onKeyDown={submitOnEnter(handleCreate, !item.title || isCreating)} className="bg-slate-900 border-slate-800 text-white sm:max-w-[500px]">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <Sparkles className="h-5 w-5 text-lime-400" />
