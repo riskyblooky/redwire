@@ -131,7 +131,7 @@ export function useDeleteTestCaseTemplate() {
     });
 }
 
-function tcAction(action: 'submit' | 'withdraw' | 'approve' | 'reject' | 'unpublish') {
+function tcAction(action: 'submit' | 'withdraw' | 'approve' | 'reject' | 'unpublish' | 'archive' | 'unarchive') {
     return function useTestCaseTemplateAction() {
         const queryClient = useQueryClient();
         return useMutation({
@@ -159,3 +159,5 @@ export const useWithdrawTestCaseTemplate = tcAction('withdraw');
 export const useApproveTestCaseTemplate = tcAction('approve');
 export const useRejectTestCaseTemplate = tcAction('reject');
 export const useUnpublishTestCaseTemplate = tcAction('unpublish');
+export const useArchiveTestCaseTemplate = tcAction('archive');
+export const useUnarchiveTestCaseTemplate = tcAction('unarchive');

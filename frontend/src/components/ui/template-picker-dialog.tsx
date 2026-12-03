@@ -31,7 +31,7 @@ import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { TECHNIQUE_MAP } from '@/lib/attack-data';
 import { Spinner } from '@/components/ui/spinner';
-import { TEMPLATE_STATUS } from '@/lib/template-status';
+import { TemplateStatusBadge } from '@/components/templates/template-status-badge';
 import type { TemplateStatus } from '@/lib/types';
 
 const PAGE_SIZE = 25;
@@ -311,9 +311,7 @@ export function TemplatePickerDialog({
                                                 <div className="flex items-center gap-1.5 flex-wrap">
                                                     <h4 className="text-sm font-semibold text-slate-200 group-hover:text-white truncate">{t.title}</h4>
                                                     {t.status && t.status !== 'PUBLISHED' && (
-                                                        <Badge variant="outline" className={cn('text-[9px] h-4 px-1.5 uppercase tracking-wider shrink-0', TEMPLATE_STATUS[t.status].badge)}>
-                                                            {TEMPLATE_STATUS[t.status].label}
-                                                        </Badge>
+                                                        <TemplateStatusBadge status={t.status} className="text-[9px] h-4 px-1.5 shrink-0" />
                                                     )}
                                                     {(t.usage_count ?? 0) > 0 && (
                                                         <span className="flex items-center gap-0.5 text-[10px] text-slate-500 shrink-0" title={`Applied ${t.usage_count} time${t.usage_count === 1 ? '' : 's'}`}>
@@ -393,9 +391,7 @@ export function TemplatePickerDialog({
                                 <FileText className="h-5 w-5 text-indigo-400 shrink-0" />
                                 <span className="min-w-0 truncate">{previewing.title}</span>
                                 {previewing.status && previewing.status !== 'PUBLISHED' && (
-                                    <Badge variant="outline" className={cn('text-[9px] h-4 px-1.5 uppercase tracking-wider shrink-0', TEMPLATE_STATUS[previewing.status].badge)}>
-                                        {TEMPLATE_STATUS[previewing.status].label}
-                                    </Badge>
+                                    <TemplateStatusBadge status={previewing.status} className="text-[9px] h-4 px-1.5 shrink-0" />
                                 )}
                             </DialogTitle>
                             {previewing.category && (() => {

@@ -79,6 +79,7 @@ import { StatsScopeSettings } from '@/components/admin/stats-scope-settings';
 import { PeerReviewSettings } from '@/components/admin/peer-review-settings';
 import { FindingStatusSettings } from '@/components/admin/finding-status-settings';
 import { DetectionResultSettings } from '@/components/admin/detection-result-settings';
+import { TemplateWorkflowSettings } from '@/components/admin/template-workflow-settings';
 import { ScoringPolicySettings } from '@/components/admin/scoring-policy-settings';
 import { TypeManagement } from '@/components/admin/type-management';
 import { AuthSettingsManagement } from '@/components/admin/auth-settings';
@@ -713,6 +714,7 @@ export default function AdminPage() {
                             <>
                                 <FindingStatusSettings />
                                 <DetectionResultSettings />
+                                <TemplateWorkflowSettings />
                                 <PeerReviewSettings />
                                 <ScoringPolicySettings />
                             </>

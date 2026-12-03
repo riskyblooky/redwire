@@ -40,6 +40,9 @@ const EVENT_ICON: Record<string, string> = {
     password_reset: '🔑',
     mention: '💬',
     automation: '⚙️',
+    finding_review_requested: '👀',
+    template_submitted: '📥',
+    template_reviewed: '📝',
 };
 
 /** The list's view state in the URL (search, filters, order, page). */

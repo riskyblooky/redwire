@@ -75,13 +75,20 @@ def test_invariants_refuse_broken_configs(changes, msg):
 
 
 def test_migration_seeds_the_same_defaults():
-    """The migration keeps a frozen copy of the defaults; today they match."""
+    """The migrations keep a frozen copy of the defaults; today they match."""
     import importlib.util
     path = next(Path(__file__).parents[1].glob("alembic/versions/*_e4b8d2f6a1c9_*.py"))
     spec = importlib.util.spec_from_file_location("m_e4b8", path)
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
-    assert [(k, lbl, c, g, roles) for k, lbl, c, g, roles in m._DEFAULTS] == [
+    # ...plus the role a6d1f4b8c2e7 adds to In Review.
+    path = next(Path(__file__).parents[1].glob("alembic/versions/*_a6d1f4b8c2e7_*.py"))
+    spec = importlib.util.spec_from_file_location("m_a6d1", path)
+    later = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(later)
+    seeded = [(k, lbl, c, g, list(roles) + ([later.NOTIFY_ROLE] if k == later.NOTIFY_STATUS else []))
+              for k, lbl, c, g, roles in m._DEFAULTS]
+    assert seeded == [
         (d["key"], d["label"], d["color"], d["report_group"], d["roles"]) for d in R.FINDING_STATUS_DEFAULTS]
 
 

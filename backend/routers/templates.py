@@ -19,7 +19,9 @@ from schemas.finding import (
     FindingTemplateResponse,
 )
 from schemas.template_workflow import TemplateRejectRequest, TemplateApproveRequest
-from utils.template_workflow import enforce_approve_workflow
+from utils.template_workflow import (
+    enforce_approve_workflow, notify_author, notify_curators, review_required, visible_statuses_clause,
+)
 from auth.dependencies import get_current_user
 
 
@@ -59,25 +61,11 @@ async def get_templates(
       - PUBLISHED: everyone
       - DRAFT: only the creator
       - SUBMITTED: creator + manage roles (ADMIN, TEAM_LEAD)
+      - ARCHIVED: everyone, but only when asked for with ``status=ARCHIVED``
     """
-    visibility = [FindingTemplate.status == TemplateStatus.PUBLISHED]
-    visibility.append(
-        and_(
-            FindingTemplate.status == TemplateStatus.DRAFT,
-            FindingTemplate.created_by == current_user.id,
-        )
-    )
-    if await _can_review(current_user, db):
-        visibility.append(FindingTemplate.status == TemplateStatus.SUBMITTED)
-    else:
-        visibility.append(
-            and_(
-                FindingTemplate.status == TemplateStatus.SUBMITTED,
-                FindingTemplate.created_by == current_user.id,
-            )
-        )
+    visibility = visible_statuses_clause(FindingTemplate, current_user.id, await _can_review(current_user, db), status_filter)
 
-    base = select(FindingTemplate).where(or_(*visibility))
+    base = select(FindingTemplate).where(visibility)
     if category:
         base = base.where(FindingTemplate.category.in_(category))
     if status_filter:
@@ -115,7 +103,7 @@ async def _get_visible_template(
     if not template:
         raise HTTPException(status_code=404, detail="Template not found")
 
-    if template.status == TemplateStatus.PUBLISHED:
+    if template.status in (TemplateStatus.PUBLISHED, TemplateStatus.ARCHIVED):
         return template
     if template.created_by == current_user.id:
         return template
@@ -176,6 +164,8 @@ async def update_template(
             status_code=409,
             detail="Submitted templates are locked. Withdraw or reject the submission to edit.",
         )
+    if template.status == TemplateStatus.ARCHIVED:
+        raise HTTPException(status_code=409, detail="Archived templates are read-only. Unarchive it to edit.")
 
     if template.status == TemplateStatus.DRAFT:
         if template.created_by != current_user.id and not await _can_manage(current_user, db):
@@ -241,7 +231,8 @@ async def submit_template(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Submit a draft for review (DRAFT → SUBMITTED). Creator only."""
+    """Submit a draft for review (DRAFT → SUBMITTED), or publish it directly
+    when the library doesn't require review. Creator only."""
     result = await db.execute(select(FindingTemplate).where(FindingTemplate.id == template_id))
     template = result.scalar_one_or_none()
     if not template:
@@ -251,13 +242,23 @@ async def submit_template(
     if template.status != TemplateStatus.DRAFT:
         raise HTTPException(status_code=409, detail=f"Cannot submit a template in {template.status.value} state")
 
-    template.status = TemplateStatus.SUBMITTED
-    template.submitted_at = datetime.utcnow()
     template.review_note = None
     template.updated_by = current_user.id
+    if not await review_required(db, "finding"):
+        # Review is off for this library: the author's submit publishes.
+        template.status = TemplateStatus.PUBLISHED
+        template.published_at = datetime.utcnow()
+        template.published_by = current_user.id
+        await db.commit()
+        await db.refresh(template)
+        return template
 
+    template.status = TemplateStatus.SUBMITTED
+    template.submitted_at = datetime.utcnow()
     await db.commit()
     await db.refresh(template)
+    await notify_curators(db, "finding", Permission.MANAGE_FINDING_TEMPLATES, template, current_user.id)
+    await db.commit()
     return template
 
 
@@ -308,6 +309,7 @@ async def approve_template(
     if template.status not in (TemplateStatus.DRAFT, TemplateStatus.SUBMITTED):
         raise HTTPException(status_code=409, detail=f"Cannot publish a template in {template.status.value} state")
 
+    was_submitted = template.status == TemplateStatus.SUBMITTED
     template.status = TemplateStatus.PUBLISHED
     template.published_at = datetime.utcnow()
     template.published_by = current_user.id
@@ -316,6 +318,9 @@ async def approve_template(
 
     await db.commit()
     await db.refresh(template)
+    if was_submitted:
+        await notify_author(db, "finding", template, current_user.id, approved=True)
+        await db.commit()
     return template
 
 
@@ -344,6 +349,8 @@ async def reject_template(
 
     await db.commit()
     await db.refresh(template)
+    await notify_author(db, "finding", template, current_user.id, approved=False, note=payload.review_note)
+    await db.commit()
     return template
 
 
@@ -382,6 +389,44 @@ async def unpublish_template(
     await db.commit()
     await db.refresh(template)
     return template
+
+
+async def _set_archived(template_id: str, archived: bool, db: AsyncSession, current_user: User) -> FindingTemplate:
+    if not await _can_manage(current_user, db):
+        raise permission_denied(Permission.MANAGE_FINDING_TEMPLATES, "archive or unarchive finding templates")
+    template = (await db.execute(select(FindingTemplate).where(FindingTemplate.id == template_id))).scalar_one_or_none()
+    if not template:
+        raise HTTPException(status_code=404, detail="Template not found")
+    want_from = TemplateStatus.PUBLISHED if archived else TemplateStatus.ARCHIVED
+    if template.status != want_from:
+        raise HTTPException(status_code=409, detail=(
+            "Only published templates can be archived" if archived else "Only archived templates can be unarchived"))
+    template.status = TemplateStatus.ARCHIVED if archived else TemplateStatus.PUBLISHED
+    template.updated_by = current_user.id
+    await db.commit()
+    await db.refresh(template)
+    return template
+
+
+@router.post("/{template_id}/archive", response_model=FindingTemplateResponse)
+async def archive_template(
+    template_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Retire a published template (PUBLISHED → ARCHIVED): hidden from the
+    picker and default lists; records made from it keep working."""
+    return await _set_archived(template_id, True, db, current_user)
+
+
+@router.post("/{template_id}/unarchive", response_model=FindingTemplateResponse)
+async def unarchive_template(
+    template_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Bring an archived template back (ARCHIVED → PUBLISHED)."""
+    return await _set_archived(template_id, False, db, current_user)
 
 
 @router.post("/{template_id}/use", response_model=TemplateUsage)

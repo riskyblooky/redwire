@@ -11,7 +11,7 @@ import { typeBadgeStyle, TYPE_FALLBACK_HEX } from './type-style';
 
 export type FindingStatusRole =
     | 'initial' | 'outstanding' | 'needs_peer_review' | 'no_self_attest' | 'evidence_locked'
-    | 'resolved' | 'fixed' | 'remediation_target' | 'excluded';
+    | 'resolved' | 'fixed' | 'remediation_target' | 'excluded' | 'notify_reviewers';
 
 export type FindingReportGroup = 'open' | 'progress' | 'remediated' | 'accepted';
 
@@ -30,7 +30,7 @@ export interface FindingStatusDef {
  *  FINDING_STATUS_DEFAULTS): what renders before the list has loaded. */
 export const DEFAULT_FINDING_STATUSES: FindingStatusDef[] = [
     { key: 'OPEN',          label: 'Draft',              color: '#64748b', report_group: 'open',       roles: ['initial', 'outstanding'] },
-    { key: 'IN_REVIEW',     label: 'In Review',          color: '#3b82f6', report_group: 'open',       roles: ['outstanding'] },
+    { key: 'IN_REVIEW',     label: 'In Review',          color: '#3b82f6', report_group: 'open',       roles: ['outstanding', 'notify_reviewers'] },
     { key: 'VERIFIED',      label: 'Confirmed',          color: '#8b5cf6', report_group: 'open',       roles: ['needs_peer_review', 'no_self_attest', 'evidence_locked'] },
     { key: 'REPORTED',      label: 'Reported',           color: '#6366f1', report_group: 'open',       roles: ['no_self_attest', 'evidence_locked'] },
     { key: 'REMEDIATED',    label: 'Fix Pending Retest', color: '#f59e0b', report_group: 'progress',   roles: ['no_self_attest', 'remediation_target'] },

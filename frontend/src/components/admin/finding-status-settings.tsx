@@ -47,6 +47,7 @@ const ROLE_LABEL: Record<FindingStatusRole, string> = {
     fixed: 'Fixed',
     remediation_target: 'Remediation target',
     excluded: 'Excluded',
+    notify_reviewers: 'Notify reviewers',
 };
 
 const GROUP_LABEL: Record<FindingReportGroup, string> = {

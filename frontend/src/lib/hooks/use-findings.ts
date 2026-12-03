@@ -349,7 +349,7 @@ export function useDeleteFindingTemplate() {
     });
 }
 
-function templateAction(action: 'submit' | 'withdraw' | 'approve' | 'reject' | 'unpublish') {
+function templateAction(action: 'submit' | 'withdraw' | 'approve' | 'reject' | 'unpublish' | 'archive' | 'unarchive') {
     return function useTemplateAction() {
         const queryClient = useQueryClient();
         return useMutation({
@@ -377,6 +377,8 @@ export const useWithdrawFindingTemplate = templateAction('withdraw');
 export const useApproveFindingTemplate = templateAction('approve');
 export const useRejectFindingTemplate = templateAction('reject');
 export const useUnpublishFindingTemplate = templateAction('unpublish');
+export const useArchiveFindingTemplate = templateAction('archive');
+export const useUnarchiveFindingTemplate = templateAction('unarchive');
 
 // Tags live in use-tags.ts; re-exported for the existing importers.
 export { useTags } from './use-tags';

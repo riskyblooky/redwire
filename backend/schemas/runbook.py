@@ -44,6 +44,8 @@ class RunbookItemTemplateResponse(BaseModel):
     description: str
     steps: Optional[str] = None
     expected_result: Optional[str] = None
+    # ARCHIVED: the runbook still uses a retired template (warned in the UI).
+    status: Optional[TemplateStatus] = None
 
     class Config:
         from_attributes = True

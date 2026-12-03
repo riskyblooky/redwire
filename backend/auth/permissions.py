@@ -105,6 +105,15 @@ async def _group_grants(user_ids, db: AsyncSession) -> dict:
     return held
 
 
+async def users_with_global_permission(permission: Permission, db: AsyncSession) -> list[str]:
+    """Ids of the active users who hold a global permission (role or group
+    grant): who to notify for a library's review queue, say."""
+    users = (await db.execute(select(User).where(User.is_active.is_(True)))).scalars().all()
+    grants = await _group_grants([u.id for u in users], db)
+    return [u.id for u in users
+            if permission.value in _role_global_permissions(u) or permission.value in grants[u.id]]
+
+
 async def global_permission_set(user: User, db: AsyncSession) -> set:
     """Every global permission value the user effectively holds — the set
     form of has_global_permission, for subset ("ceiling") checks."""

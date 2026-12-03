@@ -22,7 +22,7 @@ from database import Base, engine
 import utils.storage_tx  # noqa: F401  registers the session events that keep storage in step
 
 # Import routers
-from routers import auth, engagements, engagements_transfer, findings, users, assets, testcases, calendar, analytics, reports, admin, websocket, stats, templates, discussions, evidence, vault, testcase_templates, permissions, notes, tags, runbooks, report_layouts, report_layout_templates, report_themes, marking_profiles, clients, cleanup_artifacts, auth_settings, api_tokens, configurable_types, search, attack_graph, chain_links, wordlist, notifications, automations, ai, intel, infra, skills, dashboard_widgets, stats_pages, custom_fields, changelog, scoring, finding_statuses, detection_results, plugins as plugins_router
+from routers import auth, engagements, engagements_transfer, findings, users, assets, testcases, calendar, analytics, reports, admin, websocket, stats, templates, discussions, evidence, vault, testcase_templates, permissions, notes, tags, runbooks, report_layouts, report_layout_templates, report_themes, marking_profiles, clients, cleanup_artifacts, auth_settings, api_tokens, configurable_types, search, attack_graph, chain_links, wordlist, notifications, automations, ai, intel, infra, skills, dashboard_widgets, stats_pages, custom_fields, changelog, scoring, finding_statuses, detection_results, template_workflow, plugins as plugins_router
 from routers import imports as imports_router
 from routers import spray as spray_router
 from routers import help as help_router
@@ -78,6 +78,7 @@ openapi_tags = [
     # ── Organization ─────────────────────────────────────────────────
     {"name": "clients", "description": "Client organization management"},
     {"name": "configurable-types", "description": "Custom type management for assets, engagements, clients, findings, and more"},
+    {"name": "template-workflow", "description": "Template status labels and colours, and whether each template library needs review"},
     {"name": "detection-results", "description": "Admin-configurable test case detection results: whether the blue team caught each test"},
     {"name": "finding-statuses", "description": "Admin-configurable finding statuses: labels, colours, order and the roles that bind workflow behaviour"},
 
@@ -749,6 +750,7 @@ app.include_router(api_tokens.router)
 app.include_router(configurable_types.router)
 app.include_router(finding_statuses.router)
 app.include_router(detection_results.router)
+app.include_router(template_workflow.router)
 app.include_router(wordlist.router)
 app.include_router(notifications.router)
 app.include_router(automations.router)

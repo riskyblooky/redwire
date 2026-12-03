@@ -10,6 +10,8 @@ export interface RunbookItemTemplate {
     description: string;
     steps: string | null;
     expected_result: string | null;
+    /** ARCHIVED: this runbook still uses a retired template. */
+    status?: import('@/lib/types').TemplateStatus;
 }
 
 export interface RunbookItem {
@@ -159,7 +161,7 @@ export function useDeleteRunbook() {
     });
 }
 
-function rbAction(action: 'submit' | 'withdraw' | 'approve' | 'reject' | 'unpublish') {
+function rbAction(action: 'submit' | 'withdraw' | 'approve' | 'reject' | 'unpublish' | 'archive' | 'unarchive') {
     return function useRunbookAction() {
         const queryClient = useQueryClient();
         return useMutation({
@@ -187,6 +189,8 @@ export const useWithdrawRunbook = rbAction('withdraw');
 export const useApproveRunbook = rbAction('approve');
 export const useRejectRunbook = rbAction('reject');
 export const useUnpublishRunbook = rbAction('unpublish');
+export const useArchiveRunbook = rbAction('archive');
+export const useUnarchiveRunbook = rbAction('unarchive');
 
 export function useApplyRunbook() {
     const queryClient = useQueryClient();

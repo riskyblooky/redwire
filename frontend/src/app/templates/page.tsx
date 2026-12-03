@@ -45,6 +45,8 @@ import {
     useApproveFindingTemplate,
     useRejectFindingTemplate,
     useUnpublishFindingTemplate,
+    useArchiveFindingTemplate,
+    useUnarchiveFindingTemplate,
     FindingTemplate,
     TemplateStatus,
 } from '@/lib/hooks/use-findings';
@@ -57,6 +59,8 @@ import {
     useApproveTestCaseTemplate,
     useRejectTestCaseTemplate,
     useUnpublishTestCaseTemplate,
+    useArchiveTestCaseTemplate,
+    useUnarchiveTestCaseTemplate,
     TestCaseTemplate,
 } from '@/lib/hooks/use-testcase-templates';
 import {
@@ -68,6 +72,8 @@ import {
     useApproveRunbook,
     useRejectRunbook,
     useUnpublishRunbook,
+    useArchiveRunbook,
+    useUnarchiveRunbook,
     Runbook,
     RunbookItem,
 } from '@/lib/hooks/use-runbooks';
@@ -133,6 +139,8 @@ import {
     Palette,
     Send,
     Undo2,
+    Archive,
+    ArchiveRestore,
     Check,
     X,
     AlertTriangle,
@@ -144,19 +152,8 @@ import {
 import { MarkingProfilesManager } from '@/components/marking/marking-profiles-manager';
 import { useMarkingProfiles } from '@/lib/hooks/use-marking-profiles';
 import { Spinner } from '@/components/ui/spinner';
-import { TEMPLATE_STATUS } from '@/lib/template-status';
-
-
-// ─── Template status badge ───────────────────────────────────────
-
-function TemplateStatusBadge({ status }: { status: TemplateStatus }) {
-    const s = TEMPLATE_STATUS[status];
-    return (
-        <Badge variant="outline" className={cn('text-[10px] uppercase tracking-wider', s.badge)}>
-            {s.label}
-        </Badge>
-    );
-}
+import { TemplateStatusBadge } from '@/components/templates/template-status-badge';
+import { useTemplateWorkflow } from '@/lib/hooks/use-template-workflow';
 
 // ─── Helper: build tree from flat RunbookItem list ───────────────
 function buildRunbookTree(items: RunbookItem[]): (RunbookItem & { children: any[] })[] {
@@ -193,6 +190,7 @@ function RunbookTreePreview({ items, depth = 0, categoryColors }: { items: (Runb
                             {item.children.length > 0 && <ChevronRight className="h-3.5 w-3.5 text-slate-500" />}
                             {item.children.length === 0 && <div className="w-3.5" />}
                             <span className="text-sm text-white">{item.template?.title || 'Unknown template'}</span>
+                            {item.template?.status === 'ARCHIVED' && <TemplateStatusBadge status="ARCHIVED" className="text-[9px] h-4 px-1.5" />}
                             <Badge variant="outline" className="ml-auto text-[10px]" style={{ backgroundColor: `${catColor}15`, color: catColor, borderColor: `${catColor}33` }}>
                                 {item.template?.category || '—'}
                             </Badge>
@@ -217,7 +215,7 @@ const RB_SORTS = ['name', 'status', 'runbook_type', 'updated_at', 'usage_count']
 const listSpec = <S extends readonly string[]>(sorts: S, catDefault: string) => ({
     q: { kind: 'string' },
     mine: { kind: 'enum', values: ['0', '1'], default: '0' },
-    status: { kind: 'enum', values: ['ALL', 'DRAFT', 'SUBMITTED', 'PUBLISHED'] satisfies ('ALL' | TemplateStatus)[], default: 'ALL' },
+    status: { kind: 'enum', values: ['ALL', 'DRAFT', 'SUBMITTED', 'PUBLISHED', 'ARCHIVED'] satisfies ('ALL' | TemplateStatus)[], default: 'ALL' },
     cat: { kind: 'string', default: catDefault },
     sort: { kind: 'enum', values: sorts, default: sorts[0] },
     dir: { kind: 'enum', values: ['asc', 'desc'], default: 'asc' },
@@ -247,6 +245,7 @@ export default function TemplatesPage() {
 
 function Templates() {
     const router = useRouter();
+    const workflow = useTemplateWorkflow();
     const [tabState, setTabState] = useListParams(TAB_SPEC);
     const { user } = useAuthStore();
     // Each tab gates on the permission its endpoints check (assignable through
@@ -268,6 +267,8 @@ function Templates() {
     const approveFT = useApproveFindingTemplate();
     const rejectFT = useRejectFindingTemplate();
     const unpublishFT = useUnpublishFindingTemplate();
+    const archiveFT = useArchiveFindingTemplate();
+    const unarchiveFT = useUnarchiveFindingTemplate();
 
     // ── Test case templates ──
     const deleteTC = useDeleteTestCaseTemplate();
@@ -276,6 +277,8 @@ function Templates() {
     const approveTC = useApproveTestCaseTemplate();
     const rejectTC = useRejectTestCaseTemplate();
     const unpublishTC = useUnpublishTestCaseTemplate();
+    const archiveTC = useArchiveTestCaseTemplate();
+    const unarchiveTC = useUnarchiveTestCaseTemplate();
 
     // ── Configurable types for colors ──
     const { data: findingCategoryTypes = [] } = useConfigurableTypes('finding');
@@ -300,6 +303,8 @@ function Templates() {
     const approveRB = useApproveRunbook();
     const rejectRB = useRejectRunbook();
     const unpublishRB = useUnpublishRunbook();
+    const archiveRB = useArchiveRunbook();
+    const unarchiveRB = useUnarchiveRunbook();
 
     // ── Runbook types for colors/filter ──
     const { data: runbookTypeConfigs = [] } = useConfigurableTypes('runbook');
@@ -474,15 +479,17 @@ function Templates() {
     // ── Workflow handlers ──
     const handleSubmitFT = async (template: FindingTemplate) => {
         const confirmed = await confirm({
-            title: 'Submit for Review',
-            description: `Submit "${template.title}" for review? Once submitted you will not be able to edit it until a reviewer rejects it back to draft.`,
-            confirmLabel: 'Submit',
+            title: workflow.require_review.finding ? 'Submit for Review' : 'Publish',
+            description: workflow.require_review.finding
+                ? `Submit "${template.title}" for review? Once submitted you will not be able to edit it until a reviewer rejects it back to draft.`
+                : `Publish "${template.title}"? Review is off for this library, so it goes live for everyone straight away.`,
+            confirmLabel: workflow.require_review.finding ? 'Submit' : 'Publish',
             variant: 'warning',
         });
         if (!confirmed) return;
         try {
             await submitFT.mutateAsync({ id: template.id });
-            toast.success('Submitted for review');
+            toast.success(workflow.require_review.finding ? 'Submitted for review' : 'Published');
         } catch (err) {
             toast.error(getErrorMessage(err, 'Failed to submit'));
         }
@@ -529,6 +536,24 @@ function Templates() {
         }
     };
 
+    const handleArchiveFT = async (template: FindingTemplate, archived: boolean) => {
+        if (archived) {
+            const confirmed = await confirm({
+                title: 'Archive Template',
+                description: `Archive "${template.title}"? It disappears from pickers and the default list; anything already made from it keeps working. You can unarchive it later.`,
+                confirmLabel: 'Archive',
+                variant: 'warning',
+            });
+            if (!confirmed) return;
+        }
+        try {
+            await (archived ? archiveFT : unarchiveFT).mutateAsync({ id: template.id });
+            toast.success(archived ? 'Template archived' : 'Template restored');
+        } catch (err) {
+            toast.error(getErrorMessage(err, archived ? 'Failed to archive' : 'Failed to unarchive'));
+        }
+    };
+
     const openRejectFT = (template: FindingTemplate) => {
         setRejectingFT(template);
         setRejectingTC(null);
@@ -539,15 +564,17 @@ function Templates() {
     // ── Test case template workflow handlers ──
     const handleSubmitTC = async (template: TestCaseTemplate) => {
         const confirmed = await confirm({
-            title: 'Submit for Review',
-            description: `Submit "${template.title}" for review? Once submitted you will not be able to edit it until a reviewer rejects it back to draft.`,
-            confirmLabel: 'Submit',
+            title: workflow.require_review.testcase ? 'Submit for Review' : 'Publish',
+            description: workflow.require_review.testcase
+                ? `Submit "${template.title}" for review? Once submitted you will not be able to edit it until a reviewer rejects it back to draft.`
+                : `Publish "${template.title}"? Review is off for this library, so it goes live for everyone straight away.`,
+            confirmLabel: workflow.require_review.testcase ? 'Submit' : 'Publish',
             variant: 'warning',
         });
         if (!confirmed) return;
         try {
             await submitTC.mutateAsync({ id: template.id });
-            toast.success('Submitted for review');
+            toast.success(workflow.require_review.testcase ? 'Submitted for review' : 'Published');
         } catch (err) {
             toast.error(getErrorMessage(err, 'Failed to submit'));
         }
@@ -594,6 +621,24 @@ function Templates() {
         }
     };
 
+    const handleArchiveTC = async (template: TestCaseTemplate, archived: boolean) => {
+        if (archived) {
+            const confirmed = await confirm({
+                title: 'Archive Template',
+                description: `Archive "${template.title}"? It disappears from pickers and the default list; anything already made from it keeps working. You can unarchive it later.`,
+                confirmLabel: 'Archive',
+                variant: 'warning',
+            });
+            if (!confirmed) return;
+        }
+        try {
+            await (archived ? archiveTC : unarchiveTC).mutateAsync({ id: template.id });
+            toast.success(archived ? 'Template archived' : 'Template restored');
+        } catch (err) {
+            toast.error(getErrorMessage(err, archived ? 'Failed to archive' : 'Failed to unarchive'));
+        }
+    };
+
     const openRejectTC = (template: TestCaseTemplate) => {
         setRejectingTC(template);
         setRejectingFT(null);
@@ -604,15 +649,17 @@ function Templates() {
     // ── Runbook workflow handlers ──
     const handleSubmitRB = async (rb: Runbook) => {
         const confirmed = await confirm({
-            title: 'Submit for Review',
-            description: `Submit "${rb.name}" for review? Once submitted you will not be able to edit it until a reviewer rejects it back to draft.`,
-            confirmLabel: 'Submit',
+            title: workflow.require_review.runbook ? 'Submit for Review' : 'Publish',
+            description: workflow.require_review.runbook
+                ? `Submit "${rb.name}" for review? Once submitted you will not be able to edit it until a reviewer rejects it back to draft.`
+                : `Publish "${rb.name}"? Review is off for this library, so it goes live for everyone straight away.`,
+            confirmLabel: workflow.require_review.runbook ? 'Submit' : 'Publish',
             variant: 'warning',
         });
         if (!confirmed) return;
         try {
             await submitRB.mutateAsync({ id: rb.id });
-            toast.success('Submitted for review');
+            toast.success(workflow.require_review.runbook ? 'Submitted for review' : 'Published');
         } catch (err) {
             toast.error(getErrorMessage(err, 'Failed to submit'));
         }
@@ -656,6 +703,24 @@ function Templates() {
             toast.success('Runbook unpublished');
         } catch (err) {
             toast.error(getErrorMessage(err, 'Failed to unpublish'));
+        }
+    };
+
+    const handleArchiveRB = async (rb: Runbook, archived: boolean) => {
+        if (archived) {
+            const confirmed = await confirm({
+                title: 'Archive Runbook',
+                description: `Archive "${rb.name}"? It disappears from pickers and the default list; anything already made from it keeps working. You can unarchive it later.`,
+                confirmLabel: 'Archive',
+                variant: 'warning',
+            });
+            if (!confirmed) return;
+        }
+        try {
+            await (archived ? archiveRB : unarchiveRB).mutateAsync({ id: rb.id });
+            toast.success(archived ? 'Runbook archived' : 'Runbook restored');
+        } catch (err) {
+            toast.error(getErrorMessage(err, archived ? 'Failed to archive' : 'Failed to unarchive'));
         }
     };
 
@@ -856,10 +921,10 @@ function Templates() {
                                         <div className="flex items-center gap-2">
                                             <span className="text-[10px] text-slate-500 uppercase tracking-wider font-medium">Status</span>
                                             <div className="flex items-center gap-1">
-                                                {(['ALL', 'DRAFT', 'SUBMITTED', 'PUBLISHED'] as const).map(s => {
+                                                {(['ALL', 'DRAFT', 'SUBMITTED', 'PUBLISHED', 'ARCHIVED'] as const).map(s => {
                                                     const active = ftStatusFilter === s;
                                                     const count: number | null = null;
-                                                    const label = s === 'ALL' ? 'All' : TEMPLATE_STATUS[s].label;
+                                                    const label = s === 'ALL' ? 'All' : workflow.statuses[s].label;
                                                     return (
                                                         <button
                                                             key={s}
@@ -960,8 +1025,9 @@ function Templates() {
                                                     const isDraft = template.status === 'DRAFT';
                                                     const isSubmitted = template.status === 'SUBMITTED';
                                                     const isPublished = template.status === 'PUBLISHED';
+                                                    const isArchived = template.status === 'ARCHIVED';
                                                     const canEditRow = (isDraft && (isOwner || canManageFT)) || (isPublished && canManageFT);
-                                                    const canDeleteRow = (isDraft && isOwner) || ((isDraft || isPublished) && canManageFT);
+                                                    const canDeleteRow = (isDraft && isOwner) || ((isDraft || isPublished || isArchived) && canManageFT);
                                                     return (
                                                         <TableRow key={template.id} className="border-slate-800 hover:bg-slate-800/50 cursor-pointer" onClick={() => setViewingFT(template)}>
                                                             <TableCell className="font-medium text-white">
@@ -994,7 +1060,7 @@ function Templates() {
                                                             <TableCell className="text-right">
                                                                 <div className="flex items-center justify-end gap-1">
                                                                     {isDraft && isOwner && (
-                                                                        <Button aria-label="Submit for review" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary" title="Submit for review" onClick={(e) => { e.stopPropagation(); handleSubmitFT(template); }}>
+                                                                        <Button aria-label={workflow.require_review.finding ? "Submit for review" : "Publish"} variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary" title={workflow.require_review.finding ? "Submit for review" : "Publish"} onClick={(e) => { e.stopPropagation(); handleSubmitFT(template); }}>
                                                                             <Send className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
@@ -1016,6 +1082,16 @@ function Templates() {
                                                                     {canManageFT && isPublished && (
                                                                         <Button aria-label="Unpublish" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-yellow-400" title="Unpublish" onClick={(e) => { e.stopPropagation(); handleUnpublishFT(template); }}>
                                                                             <Undo2 className="h-4 w-4" />
+                                                                        </Button>
+                                                                    )}
+                                                                    {canManageFT && isPublished && (
+                                                                        <Button aria-label="Archive" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-slate-200" title="Archive" onClick={(e) => { e.stopPropagation(); handleArchiveFT(template, true); }}>
+                                                                            <Archive className="h-4 w-4" />
+                                                                        </Button>
+                                                                    )}
+                                                                    {canManageFT && isArchived && (
+                                                                        <Button aria-label="Unarchive" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-green-400" title="Unarchive" onClick={(e) => { e.stopPropagation(); handleArchiveFT(template, false); }}>
+                                                                            <ArchiveRestore className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {canEditRow && (
@@ -1091,10 +1167,10 @@ function Templates() {
                                         <div className="flex items-center gap-2">
                                             <span className="text-[10px] text-slate-500 uppercase tracking-wider font-medium">Status</span>
                                             <div className="flex items-center gap-1">
-                                                {(['ALL', 'DRAFT', 'SUBMITTED', 'PUBLISHED'] as const).map(s => {
+                                                {(['ALL', 'DRAFT', 'SUBMITTED', 'PUBLISHED', 'ARCHIVED'] as const).map(s => {
                                                     const active = tcStatusFilter === s;
                                                     const count: number | null = null;
-                                                    const label = s === 'ALL' ? 'All' : TEMPLATE_STATUS[s].label;
+                                                    const label = s === 'ALL' ? 'All' : workflow.statuses[s].label;
                                                     return (
                                                         <button
                                                             key={s}
@@ -1195,8 +1271,9 @@ function Templates() {
                                                     const isDraft = template.status === 'DRAFT';
                                                     const isSubmitted = template.status === 'SUBMITTED';
                                                     const isPublished = template.status === 'PUBLISHED';
+                                                    const isArchived = template.status === 'ARCHIVED';
                                                     const canEditRow = (isDraft && (isOwner || canManageTCT)) || (isPublished && canManageTCT);
-                                                    const canDeleteRow = (isDraft && isOwner) || ((isDraft || isPublished) && canManageTCT);
+                                                    const canDeleteRow = (isDraft && isOwner) || ((isDraft || isPublished || isArchived) && canManageTCT);
                                                     return (
                                                         <TableRow key={template.id} className="border-slate-800 hover:bg-slate-800/50 cursor-pointer" onClick={() => setViewingTC(template)}>
                                                             <TableCell className="font-medium text-white">
@@ -1227,7 +1304,7 @@ function Templates() {
                                                             <TableCell className="text-right">
                                                                 <div className="flex items-center justify-end gap-1">
                                                                     {isDraft && isOwner && (
-                                                                        <Button aria-label="Submit for review" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary" title="Submit for review" onClick={(e) => { e.stopPropagation(); handleSubmitTC(template); }}>
+                                                                        <Button aria-label={workflow.require_review.testcase ? "Submit for review" : "Publish"} variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary" title={workflow.require_review.testcase ? "Submit for review" : "Publish"} onClick={(e) => { e.stopPropagation(); handleSubmitTC(template); }}>
                                                                             <Send className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
@@ -1249,6 +1326,16 @@ function Templates() {
                                                                     {canManageTCT && isPublished && (
                                                                         <Button aria-label="Unpublish" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-yellow-400" title="Unpublish" onClick={(e) => { e.stopPropagation(); handleUnpublishTC(template); }}>
                                                                             <Undo2 className="h-4 w-4" />
+                                                                        </Button>
+                                                                    )}
+                                                                    {canManageTCT && isPublished && (
+                                                                        <Button aria-label="Archive" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-slate-200" title="Archive" onClick={(e) => { e.stopPropagation(); handleArchiveTC(template, true); }}>
+                                                                            <Archive className="h-4 w-4" />
+                                                                        </Button>
+                                                                    )}
+                                                                    {canManageTCT && isArchived && (
+                                                                        <Button aria-label="Unarchive" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-green-400" title="Unarchive" onClick={(e) => { e.stopPropagation(); handleArchiveTC(template, false); }}>
+                                                                            <ArchiveRestore className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {canEditRow && (
@@ -1324,10 +1411,10 @@ function Templates() {
                                         <div className="flex items-center gap-2">
                                             <span className="text-[10px] text-slate-500 uppercase tracking-wider font-medium">Status</span>
                                             <div className="flex items-center gap-1">
-                                                {(['ALL', 'DRAFT', 'SUBMITTED', 'PUBLISHED'] as const).map(s => {
+                                                {(['ALL', 'DRAFT', 'SUBMITTED', 'PUBLISHED', 'ARCHIVED'] as const).map(s => {
                                                     const active = rbStatusFilter === s;
                                                     const count: number | null = null;
-                                                    const label = s === 'ALL' ? 'All' : TEMPLATE_STATUS[s].label;
+                                                    const label = s === 'ALL' ? 'All' : workflow.statuses[s].label;
                                                     return (
                                                         <button
                                                             key={s}
@@ -1431,8 +1518,9 @@ function Templates() {
                                                     const isDraft = rb.status === 'DRAFT';
                                                     const isSubmitted = rb.status === 'SUBMITTED';
                                                     const isPublished = rb.status === 'PUBLISHED';
+                                                    const isArchived = rb.status === 'ARCHIVED';
                                                     const canEditRow = (isDraft && (isOwner || canManageRB)) || (isPublished && canManageRB);
-                                                    const canDeleteRow = (isDraft && isOwner) || ((isDraft || isPublished) && canDeleteRB);
+                                                    const canDeleteRow = (isDraft && isOwner) || ((isDraft || isPublished || isArchived) && canDeleteRB);
                                                     return (
                                                         <TableRow key={rb.id} className="border-slate-800 hover:bg-slate-800/50 cursor-pointer" onClick={() => setViewingRB(rb)}>
                                                             <TableCell className="font-medium text-white">
@@ -1469,7 +1557,7 @@ function Templates() {
                                                             <TableCell className="text-right">
                                                                 <div className="flex items-center justify-end gap-1">
                                                                     {isDraft && isOwner && (
-                                                                        <Button aria-label="Submit for review" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary" title="Submit for review" onClick={(e) => { e.stopPropagation(); handleSubmitRB(rb); }}>
+                                                                        <Button aria-label={workflow.require_review.runbook ? "Submit for review" : "Publish"} variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary" title={workflow.require_review.runbook ? "Submit for review" : "Publish"} onClick={(e) => { e.stopPropagation(); handleSubmitRB(rb); }}>
                                                                             <Send className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
@@ -1491,6 +1579,16 @@ function Templates() {
                                                                     {canManageRB && isPublished && (
                                                                         <Button aria-label="Unpublish" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-yellow-400" title="Unpublish" onClick={(e) => { e.stopPropagation(); handleUnpublishRB(rb); }}>
                                                                             <Undo2 className="h-4 w-4" />
+                                                                        </Button>
+                                                                    )}
+                                                                    {canManageRB && isPublished && (
+                                                                        <Button aria-label="Archive" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-slate-200" title="Archive" onClick={(e) => { e.stopPropagation(); handleArchiveRB(rb, true); }}>
+                                                                            <Archive className="h-4 w-4" />
+                                                                        </Button>
+                                                                    )}
+                                                                    {canManageRB && isArchived && (
+                                                                        <Button aria-label="Unarchive" variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-green-400" title="Unarchive" onClick={(e) => { e.stopPropagation(); handleArchiveRB(rb, false); }}>
+                                                                            <ArchiveRestore className="h-4 w-4" />
                                                                         </Button>
                                                                     )}
                                                                     {canEditRow && (
@@ -1993,6 +2091,18 @@ function Templates() {
                                 )}
                                 <div>
                                     <Label className="text-slate-400 text-xs uppercase tracking-wide">Template Tree ({viewingRB.items.length} items)</Label>
+                                    {(() => {
+                                        const archived = viewingRB.items.filter(i => i.template?.status === 'ARCHIVED');
+                                        return archived.length > 0 && (
+                                            <div className="mt-2 flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+                                                <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                                                <span>
+                                                    Uses {archived.length} archived template{archived.length === 1 ? '' : 's'}: {archived.map(i => i.template?.title).join(', ')}.
+                                                    {' '}It still applies, but can&apos;t be re-approved until {archived.length === 1 ? 'it is' : 'they are'} unarchived or swapped out.
+                                                </span>
+                                            </div>
+                                        );
+                                    })()}
                                     <div className="mt-2 rounded-lg bg-slate-800/30 p-3 border border-slate-800">
                                         {viewingRB.items.length > 0 ? (
                                             <RunbookTreePreview items={buildRunbookTree(viewingRB.items)} categoryColors={testcaseCategoryColors} />

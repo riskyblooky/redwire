@@ -84,3 +84,38 @@ async def withdraw_approvals_if_reviewed_changed(db: AsyncSession, finding_id: s
     res = await db.execute(delete(FindingReview).where(
         FindingReview.finding_id == finding_id, FindingReview.status == "APPROVED"))
     return res.rowcount or 0
+
+
+async def notify_finding_reviewers(db: AsyncSession, finding, actor, status_label: str) -> int:
+    """A finding entered a ``notify_reviewers`` status: tell who can review it,
+    i.e. the engagement's members who can view findings (what
+    ``POST /findings/{id}/reviews`` lets in), minus the actor and the author
+    (who can't review their own). Returns how many were notified."""
+    from auth.rbac import has_engagement_perm, writes_every_engagement
+    from models.associations import EngagementAssignment
+    from models.permission import Permission
+    from models.user import User, UserRole
+    from utils.collaboration import create_notification
+    members = (await db.execute(
+        select(User).join(EngagementAssignment, EngagementAssignment.user_id == User.id)
+        .where(EngagementAssignment.engagement_id == finding.engagement_id, User.is_active.is_(True))
+    )).scalars().unique().all()
+    sent = 0
+    for user in members:
+        if user.id in (actor.id, finding.created_by):
+            continue
+        # Who /reviews accepts: the write bypass, else finding_view on this
+        # engagement (a read-only admin can't submit a review).
+        if not (writes_every_engagement(user) or (
+                user.role != UserRole.READ_ONLY_ADMIN
+                and await has_engagement_perm(user, finding.engagement_id, Permission.FINDING_VIEW, db))):
+            continue
+        await create_notification(
+            db=db, user_id=user.id, event_type="finding_review_requested",
+            title=f"Review requested: {finding.title}",
+            message=f"{actor.full_name or actor.username} moved it to {status_label}.",
+            link=f"/findings/{finding.id}?engagementId={finding.engagement_id}",
+            actor_id=actor.id, engagement_id=finding.engagement_id,
+        )
+        sent += 1
+    return sent

@@ -262,6 +262,9 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             case 'engagement_status_changed': return '📋';
             case 'password_reset': return '🔑';
             case 'mention': return '💬';
+            case 'finding_review_requested': return '👀';
+            case 'template_submitted': return '📥';
+            case 'template_reviewed': return '📝';
             default: return '🔔';
         }
     };

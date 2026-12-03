@@ -20,7 +20,9 @@ from models.testcase_template import TestCaseTemplate
 from models.testcase import TestCase
 from schemas.runbook import RunbookCreate, RunbookUpdate, RunbookResponse
 from schemas.template_workflow import TemplateRejectRequest, TemplateApproveRequest
-from utils.template_workflow import enforce_approve_workflow
+from utils.template_workflow import (
+    enforce_approve_workflow, notify_author, notify_curators, review_required, visible_statuses_clause,
+)
 from auth.dependencies import get_current_user
 
 logger = logging.getLogger(__name__)
@@ -65,7 +67,9 @@ def _enforce_referenced_templates_published(
             continue
         if gate == "apply" and _uses_frozen(runbook, item):
             continue
-        if tmpl.status != TemplateStatus.PUBLISHED:
+        # An archived template was reviewed before it was retired: a runbook
+        # still using it applies, but can't be (re)approved with it.
+        if tmpl.status != TemplateStatus.PUBLISHED and not (gate == "apply" and tmpl.status == TemplateStatus.ARCHIVED):
             offenders.append(f"{tmpl.title!r} ({tmpl.status.value})")
     if offenders:
         logger.warning(
@@ -103,25 +107,10 @@ def _uses_frozen(runbook: Runbook, item: RunbookItem) -> bool:
     return runbook.status == TemplateStatus.PUBLISHED and item.frozen_at is not None
 
 
-async def _visibility_clause(current_user: User, db: AsyncSession):
-    """SQL OR-clause matching runbooks the user is allowed to see."""
-    parts = [Runbook.status == TemplateStatus.PUBLISHED]
-    parts.append(
-        and_(
-            Runbook.status == TemplateStatus.DRAFT,
-            Runbook.created_by == current_user.id,
-        )
-    )
-    if await _can_review(current_user, db):
-        parts.append(Runbook.status == TemplateStatus.SUBMITTED)
-    else:
-        parts.append(
-            and_(
-                Runbook.status == TemplateStatus.SUBMITTED,
-                Runbook.created_by == current_user.id,
-            )
-        )
-    return or_(*parts)
+async def _visibility_clause(current_user: User, db: AsyncSession, status_filter=None):
+    """SQL clause matching runbooks the user is allowed to see (archived
+    ones only when asked for by status)."""
+    return visible_statuses_clause(Runbook, current_user.id, await _can_review(current_user, db), status_filter)
 
 
 async def _load_runbook(runbook_id: str, db: AsyncSession) -> Runbook | None:
@@ -134,7 +123,7 @@ async def _load_runbook(runbook_id: str, db: AsyncSession) -> Runbook | None:
 
 
 async def _is_visible(runbook: Runbook, current_user: User, db: AsyncSession) -> bool:
-    if runbook.status == TemplateStatus.PUBLISHED:
+    if runbook.status in (TemplateStatus.PUBLISHED, TemplateStatus.ARCHIVED):
         return True
     if runbook.created_by == current_user.id:
         return True
@@ -179,7 +168,7 @@ async def get_runbooks(
     page: listing.ListParams = Depends(listing.list_params(default_limit=100)),
 ):
     """List runbooks visible to the user (PUBLISHED to all; DRAFT/SUBMITTED scoped per workflow rules)."""
-    base = select(Runbook).where(await _visibility_clause(current_user, db))
+    base = select(Runbook).where(await _visibility_clause(current_user, db, status_filter))
     if runbook_type:
         base = base.where(Runbook.runbook_type == runbook_type)
     if status_filter:
@@ -294,6 +283,8 @@ async def update_runbook(
             status_code=409,
             detail="Submitted runbooks are locked. Withdraw or reject the submission to edit.",
         )
+    if runbook.status == TemplateStatus.ARCHIVED:
+        raise HTTPException(status_code=409, detail="Archived runbooks are read-only. Unarchive it to edit.")
 
     if runbook.status == TemplateStatus.DRAFT:
         if runbook.created_by != current_user.id and not await _can_manage(current_user, db):
@@ -397,7 +388,8 @@ async def submit_runbook(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Submit a draft for review (DRAFT → SUBMITTED). Creator only."""
+    """Submit a draft for review (DRAFT → SUBMITTED), or publish it directly
+    when runbooks don't require review. Creator only."""
     result = await db.execute(select(Runbook).where(Runbook.id == runbook_id))
     runbook = result.scalar_one_or_none()
     if not runbook:
@@ -407,11 +399,24 @@ async def submit_runbook(
     if runbook.status != TemplateStatus.DRAFT:
         raise HTTPException(status_code=409, detail=f"Cannot submit a runbook in {runbook.status.value} state")
 
-    runbook.status = TemplateStatus.SUBMITTED
-    runbook.submitted_at = datetime.utcnow()
     runbook.review_note = None
     runbook.updated_by = current_user.id
+    if not await review_required(db, "runbook"):
+        # Review is off for runbooks: the author's submit publishes, behind
+        # the same published-template gate and freeze as approve.
+        runbook = await _load_runbook(runbook.id, db)
+        _enforce_referenced_templates_published(runbook, current_user, "approve")
+        _freeze_items(runbook)
+        runbook.status = TemplateStatus.PUBLISHED
+        runbook.published_at = datetime.utcnow()
+        runbook.published_by = current_user.id
+        await db.commit()
+        return await _load_runbook(runbook.id, db)
 
+    runbook.status = TemplateStatus.SUBMITTED
+    runbook.submitted_at = datetime.utcnow()
+    await db.commit()
+    await notify_curators(db, "runbook", Permission.RUNBOOK_EDIT, runbook, current_user.id)
     await db.commit()
     return await _load_runbook(runbook.id, db)
 
@@ -462,6 +467,7 @@ async def approve_runbook(
     _enforce_referenced_templates_published(runbook, current_user, "approve")
     _freeze_items(runbook)
 
+    was_submitted = runbook.status == TemplateStatus.SUBMITTED
     runbook.status = TemplateStatus.PUBLISHED
     runbook.published_at = datetime.utcnow()
     runbook.published_by = current_user.id
@@ -469,6 +475,9 @@ async def approve_runbook(
     runbook.updated_by = current_user.id
 
     await db.commit()
+    if was_submitted:
+        await notify_author(db, "runbook", runbook, current_user.id, approved=True)
+        await db.commit()
     return await _load_runbook(runbook.id, db)
 
 
@@ -495,6 +504,8 @@ async def reject_runbook(
     runbook.review_note = payload.review_note
     runbook.updated_by = current_user.id
 
+    await db.commit()
+    await notify_author(db, "runbook", runbook, current_user.id, approved=False, note=payload.review_note)
     await db.commit()
     return await _load_runbook(runbook.id, db)
 
@@ -538,6 +549,43 @@ from schemas.runbook import (
 )
 
 
+async def _set_archived(runbook_id: str, archived: bool, db: AsyncSession, current_user: User):
+    if not await _can_manage(current_user, db):
+        raise permission_denied(Permission.RUNBOOK_EDIT, "archive or unarchive runbooks")
+    runbook = (await db.execute(select(Runbook).where(Runbook.id == runbook_id))).scalar_one_or_none()
+    if not runbook:
+        raise HTTPException(status_code=404, detail="Runbook not found")
+    want_from = TemplateStatus.PUBLISHED if archived else TemplateStatus.ARCHIVED
+    if runbook.status != want_from:
+        raise HTTPException(status_code=409, detail=(
+            "Only published runbooks can be archived" if archived else "Only archived runbooks can be unarchived"))
+    runbook.status = TemplateStatus.ARCHIVED if archived else TemplateStatus.PUBLISHED
+    runbook.updated_by = current_user.id
+    await db.commit()
+    return await _load_runbook(runbook.id, db)
+
+
+@router.post("/{runbook_id}/archive", response_model=RunbookResponse)
+async def archive_runbook(
+    runbook_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Retire a published runbook (PUBLISHED → ARCHIVED): hidden from the
+    runbook picker and default lists, and no longer applied."""
+    return await _set_archived(runbook_id, True, db, current_user)
+
+
+@router.post("/{runbook_id}/unarchive", response_model=RunbookResponse)
+async def unarchive_runbook(
+    runbook_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Bring an archived runbook back (ARCHIVED → PUBLISHED)."""
+    return await _set_archived(runbook_id, False, db, current_user)
+
+
 @router.post("/{runbook_id}/apply/{engagement_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def apply_runbook_to_engagement(
     runbook_id: str,
@@ -561,6 +609,8 @@ async def apply_runbook_to_engagement(
     runbook = await _load_runbook(runbook_id, db)
     if not runbook or not await _is_visible(runbook, current_user, db):
         raise HTTPException(status_code=404, detail="Runbook not found")
+    if runbook.status == TemplateStatus.ARCHIVED:
+        raise HTTPException(status_code=409, detail="This runbook is archived. Unarchive it to apply it.")
 
     # GHSA-8357-pmf3-28f8: refuse the materialization if any referenced
     # template has drifted off PUBLISHED since approval (or was never

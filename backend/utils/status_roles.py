@@ -91,6 +91,7 @@ FINDING_ROLES: dict[str, str] = {
     "fixed": "Actually fixed: MTTR and remediation rate count it (exactly one status).",
     "remediation_target": "Suggested when every affected asset is remediated (at most one status).",
     "excluded": "Left out of reports and statistics.",
+    "notify_reviewers": "Entering it notifies the engagement's other members that it needs review.",
 }
 #: Roles that enforce a security control. A status holding one can't be
 #: deleted, and each must stay bound to at least one status.
@@ -110,7 +111,7 @@ FINDING_STATUS_DEFAULTS: tuple[dict, ...] = (
     {"key": "OPEN", "label": "Draft", "color": "#64748b", "report_group": "open",
      "roles": ["initial", "outstanding"]},
     {"key": "IN_REVIEW", "label": "In Review", "color": "#3b82f6", "report_group": "open",
-     "roles": ["outstanding"]},
+     "roles": ["outstanding", "notify_reviewers"]},
     {"key": "VERIFIED", "label": "Confirmed", "color": "#8b5cf6", "report_group": "open",
      "roles": ["needs_peer_review", "no_self_attest", "evidence_locked"]},
     {"key": "REPORTED", "label": "Reported", "color": "#6366f1", "report_group": "open",

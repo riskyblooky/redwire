@@ -236,7 +236,7 @@ export interface ReportLayoutTemplate {
 }
 
 /** Library item review state (finding / test case templates, runbooks). */
-export type TemplateStatus = 'DRAFT' | 'SUBMITTED' | 'PUBLISHED';
+export type TemplateStatus = 'DRAFT' | 'SUBMITTED' | 'PUBLISHED' | 'ARCHIVED';
 
 /** A record linked from infra / intel items. */
 export interface LinkedEntity {

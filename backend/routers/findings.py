@@ -842,6 +842,14 @@ async def update_finding(
             except Exception:
                 logger.warning("Status-change notification failed for %s", finding.id, exc_info=True)
                 await db.rollback()
+        if statuses.has_role(new_status, "notify_reviewers") and not statuses.has_role(old_status, "notify_reviewers"):
+            from utils.peer_review import notify_finding_reviewers
+            try:  # best-effort, like the author notification
+                await notify_finding_reviewers(db, finding, current_user, statuses.label(new_status))
+                await db.commit()
+            except Exception:
+                logger.warning("Review-request notification failed for %s", finding.id, exc_info=True)
+                await db.rollback()
 
         # Lifecycle hook — plugins can subscribe for workflow automation
         # (e.g. push to Jira when a finding hits VERIFIED). finding.updated

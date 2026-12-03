@@ -1,15 +1,36 @@
+import type { CSSProperties } from 'react';
 import type { TemplateStatus } from './types';
 
-/** Template / runbook review states (backend TemplateStatus) in workflow
- *  order, with their labels and badge classes. */
-export const TEMPLATE_STATUSES: { value: TemplateStatus; label: string; badge: string }[] = [
-    { value: 'DRAFT',     label: 'Draft',     badge: 'bg-slate-500/10 text-slate-400 border-slate-500/30' },
-    { value: 'SUBMITTED', label: 'Submitted', badge: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/30' },
-    { value: 'PUBLISHED', label: 'Published', badge: 'bg-green-500/10 text-green-400 border-green-500/30' },
-];
+/**
+ * Template / runbook review states (backend TemplateStatus) in workflow order.
+ * The workflow is fixed; admins rename and recolour the states
+ * (Admin → Policies → Template workflow, docs/configurable-statuses.md §4).
+ * These are the built-in names, used until the settings load.
+ */
+export const TEMPLATE_STATUS_ORDER: TemplateStatus[] = ['DRAFT', 'SUBMITTED', 'PUBLISHED', 'ARCHIVED'];
 
-export const TEMPLATE_STATUS = {
-    DRAFT: TEMPLATE_STATUSES[0],
-    SUBMITTED: TEMPLATE_STATUSES[1],
-    PUBLISHED: TEMPLATE_STATUSES[2],
-} satisfies Record<TemplateStatus, { label: string; badge: string }>;
+export interface TemplateStatusDisplay { label: string; color: string }
+
+export const DEFAULT_TEMPLATE_STATUS_DISPLAY: Record<TemplateStatus, TemplateStatusDisplay> = {
+    DRAFT: { label: 'Draft', color: '#64748b' },
+    SUBMITTED: { label: 'Submitted', color: '#eab308' },
+    PUBLISHED: { label: 'Published', color: '#22c55e' },
+    ARCHIVED: { label: 'Archived', color: '#94a3b8' },
+};
+
+export type TemplateLibrary = 'finding' | 'testcase' | 'runbook';
+
+export interface TemplateWorkflow {
+    statuses: Record<TemplateStatus, TemplateStatusDisplay>;
+    require_review: Record<TemplateLibrary, boolean>;
+}
+
+export const DEFAULT_TEMPLATE_WORKFLOW: TemplateWorkflow = {
+    statuses: DEFAULT_TEMPLATE_STATUS_DISPLAY,
+    require_review: { finding: true, testcase: true, runbook: true },
+};
+
+/** Badge colours for a configured status colour. */
+export function templateStatusStyle(color: string): CSSProperties {
+    return { color, backgroundColor: `${color}1a`, borderColor: `${color}4d` };
+}
