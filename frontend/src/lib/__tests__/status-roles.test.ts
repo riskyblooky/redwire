@@ -3,17 +3,14 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AUTOMATION_KNOWN_VALUES } from '../automation-known-values';
 import { canTransition, ENGAGEMENT_ACTIVE, ENGAGEMENT_STATUSES, ENGAGEMENT_UPCOMING } from '../engagement-status';
-import { FINDING_FIXED, FINDING_OUTSTANDING, FINDING_RESOLVED, FINDING_STATUSES } from '../finding-status';
+import { DEFAULT_STATUSES } from '../finding-status';
 
 // Mirrors backend/tests/test_status_roles.py (the agreed definitions).
 describe('status roles', () => {
-    it('finding definitions', () => {
-        expect([...FINDING_OUTSTANDING].sort()).toEqual(['IN_REVIEW', 'OPEN']);
-        expect([...FINDING_RESOLVED]).toEqual(['CLOSED']);
-        expect([...FINDING_FIXED]).toEqual(['CLOSED']);
-        for (const s of [...FINDING_OUTSTANDING, ...FINDING_RESOLVED]) {
-            expect(FINDING_STATUSES.some(o => o.value === s)).toBe(true);
-        }
+    it('finding definitions (built-in defaults)', () => {
+        expect(DEFAULT_STATUSES.withRole('outstanding')).toEqual(['OPEN', 'IN_REVIEW']);
+        expect(DEFAULT_STATUSES.withRole('resolved')).toEqual(['CLOSED', 'RISK_ACCEPTED']);
+        expect(DEFAULT_STATUSES.withRole('fixed')).toEqual(['CLOSED']);
     });
 
     it('engagement definitions: active, upcoming, and neither', () => {
@@ -47,7 +44,7 @@ describe('status roles', () => {
         // (OPEN / CLOSED are left out: port states use them too.)
         const root = join(__dirname, '..', '..');
         const bad: string[] = [];
-        const re = /[!=]==\s*'(IN_REVIEW|VERIFIED|REMEDIATED|PROPOSED|SCOPING|PLANNING|IN_PROGRESS|REPORTING|COMPLETED|ON_HOLD|CANCELLED)'/g;
+        const re = /[!=]==\s*'(IN_REVIEW|VERIFIED|REPORTED|REMEDIATED|RISK_ACCEPTED|WITHDRAWN|PROPOSED|SCOPING|PLANNING|IN_PROGRESS|REPORTING|COMPLETED|ON_HOLD|CANCELLED)'/g;
         const walk = (dir: string) => {
             for (const name of readdirSync(dir)) {
                 const p = join(dir, name);

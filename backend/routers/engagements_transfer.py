@@ -1713,6 +1713,18 @@ async def import_engagement(
 
         # ── 4. Findings ──────────────────────────────────────────────
         from models.finding import Finding
+        from utils.status_roles import finding_statuses
+        statuses = await finding_statuses(db)
+
+        def _status(v):
+            # A configured key (archives from before 1.9.9 held the enum's
+            # value, which is the same key); anything else starts over.
+            if isinstance(v, str):
+                for cand in (v, v.upper()):
+                    if cand in statuses:
+                        return cand
+            return statuses.initial
+
         finding_author: dict[str, str] = {}
         for f in rows("findings"):
             fid = new_id(f["id"])
@@ -1720,6 +1732,7 @@ async def import_engagement(
             db.add(Finding(
                 id=fid,
                 engagement_id=eng_new_id,
+                status=_status(f.get("status")),
                 **plain(Finding, f, handled={"description"}),
                 description=f.get("description") if isinstance(f.get("description"), str) else "",
                 created_by=finding_author[fid],

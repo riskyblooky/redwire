@@ -3,6 +3,7 @@ from models.user import User, UserRole
 from models.engagement import Engagement, EngagementStatus
 from models.engagement_phase import EngagementPhase
 from models.finding import Finding, Severity, FindingStatus, Tag
+from models.finding_status import FindingStatusDef
 from models.asset import Asset
 from models.asset_port import AssetPort, PortProtocol, PortState
 from models.scan_import import ScanImport
@@ -63,6 +64,7 @@ __all__ = [
     "Finding",
     "Severity",
     "FindingStatus",
+    "FindingStatusDef",
     "Tag",
     "Asset",
     "AssetPort",

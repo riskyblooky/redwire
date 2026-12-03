@@ -100,7 +100,7 @@ async def get_attack_coverage(
                 "id": f.id,
                 "title": f.title,
                 "severity": f.severity.value if f.severity else None,
-                "status": f.status.value if f.status else None,
+                "status": f.status or None,
             })
 
     for tc in testcases:

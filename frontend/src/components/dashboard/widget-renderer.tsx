@@ -7,7 +7,8 @@ import { userRefName } from '@/lib/user-ref';
  * Chart data hooks use stable memoized params to avoid infinite re-fetch.
  */
 
-import { FINDING_STATUS_HEX } from '@/lib/finding-status';
+import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
+import type { FindingStatuses } from '@/lib/finding-status';
 import { useMemo, createContext, useContext } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -62,7 +63,6 @@ const ICON_MAP: Record<string, any> = {
 // made it run off the bottom of the page for widgets low on the dashboard.
 // The card doesn't clip its content, so clamping doesn't reintroduce clipping.
 
-const STATUS_COLORS = FINDING_STATUS_HEX;
 
 // ── Number formatting ─────────────────────────────────────────────
 function formatValue(v: any): string {
@@ -207,6 +207,7 @@ function StatCardWidget({ widget, stats, isEditing, onRemove }: {
 function BarChartWidget({ widget, isEditing, onRemove }: {
     widget: DashboardWidgetDef; isEditing?: boolean; onRemove?: () => void;
 }) {
+    const findingStatuses = useFindingStatuses();
     const resolved = useResolvedChartData(widget);
     const chartData = resolved?.data ?? null;
     const seriesKeys = resolved?.series;
@@ -251,7 +252,7 @@ function BarChartWidget({ widget, isEditing, onRemove }: {
                             ) : (
                                 <Bar dataKey={valueKey} radius={isVertical ? [0, 6, 6, 0] : [6, 6, 0, 0]} name="Count">
                                     {chartData.map((entry: any, i: number) => (
-                                        <Cell key={i} fill={getColor(widget, entry, i)} />
+                                        <Cell key={i} fill={getColor(widget, entry, i, findingStatuses)} />
                                     ))}
                                 </Bar>
                             )}
@@ -270,6 +271,7 @@ function BarChartWidget({ widget, isEditing, onRemove }: {
 function PieChartWidget({ widget, isEditing, onRemove }: {
     widget: DashboardWidgetDef; isEditing?: boolean; onRemove?: () => void;
 }) {
+    const findingStatuses = useFindingStatuses();
     const resolved = useResolvedChartData(widget);
     const chartData = resolved?.data ?? null;
     const nameKey = getDataKey(widget);
@@ -296,7 +298,7 @@ function PieChartWidget({ widget, isEditing, onRemove }: {
                                 paddingAngle={2}
                             >
                                 {chartData.map((entry: any, i: number) => (
-                                    <Cell key={i} fill={getColor(widget, entry, i)} />
+                                    <Cell key={i} fill={getColor(widget, entry, i, findingStatuses)} />
                                 ))}
                             </Pie>
                             <Tooltip
@@ -599,6 +601,14 @@ function useResolvedChartData(widget: DashboardWidgetDef): { data: any[] | null;
         widget.data_source === 'custom_query' ? widget.id : undefined,
         dataContext,
     );
+    // Finding statuses are configured: chart them by label, coloured by
+    // their configured colour (status_key keeps the key for getColor).
+    const findingStatuses = useFindingStatuses();
+    const data = useMemo(() => (
+        widget.data_source === 'findings_by_status' && builtInData
+            ? builtInData.map((e: any) => ({ ...e, status_key: e.status, status: findingStatuses.label(e.status) }))
+            : builtInData
+    ), [builtInData, widget.data_source, findingStatuses]);
 
     if (widget.data_source === 'custom_query') {
         return {
@@ -607,7 +617,7 @@ function useResolvedChartData(widget: DashboardWidgetDef): { data: any[] | null;
             mode: customData?.mode,
         };
     }
-    return { data: builtInData };
+    return { data };
 }
 
 function useWidgetChartData(dataSource: string): any[] | null {
@@ -670,12 +680,12 @@ function getDataKey(widget: DashboardWidgetDef): string {
 
 // ── Helper: color per bar/cell ───────────────────────────────────
 
-function getColor(widget: DashboardWidgetDef, entry: any, index: number): string {
+function getColor(widget: DashboardWidgetDef, entry: any, index: number, findingStatuses: FindingStatuses): string {
     if (widget.data_source === 'custom_query') return ACCENT_COLORS[index % ACCENT_COLORS.length];
     switch (widget.data_source) {
         case 'severity_distribution': return severityHex(entry.severity) || ACCENT_COLORS[index % ACCENT_COLORS.length];
         case 'engagement_status': return ENGAGEMENT_STATUS_HEX[entry.status] || ACCENT_COLORS[index % ACCENT_COLORS.length];
-        case 'findings_by_status': return STATUS_COLORS[entry.status] || ACCENT_COLORS[index % ACCENT_COLORS.length];
+        case 'findings_by_status': return findingStatuses.get(entry.status_key ?? entry.status)?.color || ACCENT_COLORS[index % ACCENT_COLORS.length];
         case 'cleanup_status': return CLEANUP_STATUS_HEX[entry.status] || ACCENT_COLORS[index % ACCENT_COLORS.length];
         default: return widget.config?.colors?.[entry[getDataKey(widget)]] || ACCENT_COLORS[index % ACCENT_COLORS.length];
     }

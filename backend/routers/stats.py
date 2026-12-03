@@ -354,7 +354,7 @@ async def get_findings_by_status(
 
     result = await db.execute(query)
 
-    return {"statuses": [{"status": r.status.value, "count": r.count} for r in result.all()]}
+    return {"statuses": [{"status": r.status, "count": r.count} for r in result.all()]}
 
 
 @router.get("/engagement-types", response_model=stats_schemas.EngagementTypes)

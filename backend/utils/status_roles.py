@@ -1,10 +1,13 @@
 """What each record status *means*, in one place.
 
 Code asks for a role ("is this status evidence-locked?", "which statuses count
-as resolved?") instead of comparing against a status value. Today the roles
-are fixed sets over the status enums; when statuses become admin-configurable
-(docs/configurable-statuses.md) these become per-status bindings read from
-the database, and the call sites stay as they are.
+as resolved?") instead of comparing against a status value
+(docs/configurable-statuses.md).
+
+Finding statuses are admin-configurable: each row of ``finding_statuses``
+carries its roles, read per request with ``await finding_statuses(db)``.
+Engagement and cleanup statuses are still fixed enums, so their roles are
+constants here.
 
 Agreed definitions (2026-12-02):
 - A finding is *outstanding* while Draft (OPEN) or In Review; *resolved* when
@@ -19,34 +22,6 @@ from __future__ import annotations
 
 from models.cleanup_artifact import CleanupArtifactStatus as C
 from models.engagement import EngagementStatus as E
-from models.finding import FindingStatus as F
-
-# ── Findings ────────────────────────────────────────────────────────────
-
-#: Status a new or imported finding starts in.
-FINDING_INITIAL = F.OPEN
-#: Still being worked on by the team.
-FINDING_OUTSTANDING = frozenset({F.OPEN, F.IN_REVIEW})
-#: Entering one of these needs the peer-review approvals (when enabled).
-FINDING_NEEDS_PEER_REVIEW = frozenset({F.VERIFIED})
-#: The finding's author can't move it into these themselves (two-person rule).
-FINDING_NO_SELF_ATTEST = frozenset({F.VERIFIED, F.REMEDIATED, F.CLOSED})
-#: Evidence can't be added, changed or removed (chain of custody).
-FINDING_EVIDENCE_LOCKED = frozenset({F.VERIFIED})
-#: Finished with: no further action expected.
-FINDING_RESOLVED = frozenset({F.CLOSED})
-#: Actually fixed (retest passed): MTTR and remediation rate count these.
-FINDING_FIXED = frozenset({F.CLOSED})
-#: Where "every affected asset is remediated" suggests moving the finding.
-FINDING_REMEDIATION_TARGET = F.REMEDIATED
-#: The report's status groups (interactive report pills, PDF "fixed" count).
-FINDING_REPORT_GROUP = {
-    F.OPEN: "open",
-    F.IN_REVIEW: "open",
-    F.VERIFIED: "open",
-    F.REMEDIATED: "progress",
-    F.CLOSED: "remediated",
-}
 
 # ── Engagements ─────────────────────────────────────────────────────────
 
@@ -84,7 +59,7 @@ CLEANUP_REPORT_GROUP = {
 def values(statuses) -> list[str]:
     """The stored string values of a role's statuses, sorted (for SQL on a
     string column, JSON and stable output)."""
-    if isinstance(statuses, (F, E, C)):
+    if isinstance(statuses, (E, C)):
         return [statuses.value]
     return sorted(s.value for s in statuses)
 
@@ -98,26 +73,165 @@ def _coerce(enum_cls, value):
         return None
 
 
-def finding_report_group(status) -> str:
-    """The report status group for a finding status (open / progress /
-    remediated); an unknown or legacy value reads as open."""
-    return FINDING_REPORT_GROUP.get(_coerce(F, status), "open")
-
-
 def cleanup_report_group(status) -> str:
     """The report pill for a cleanup status; an unknown value reads as open."""
     return CLEANUP_REPORT_GROUP.get(_coerce(C, status), "open")
 
 
-def is_finding_resolved(status) -> bool:
-    return _coerce(F, status) in FINDING_RESOLVED
+# ── Findings (admin-configurable, table finding_statuses) ────────────────
+
+#: Every role a finding status can hold, with what it does.
+FINDING_ROLES: dict[str, str] = {
+    "initial": "New and imported findings start here (exactly one status).",
+    "outstanding": "Still being worked on by the team (dashboards' open counts).",
+    "needs_peer_review": "Entering it needs the peer-review approvals, when peer review is on.",
+    "no_self_attest": "A finding's author can't move it here themselves (two-person rule).",
+    "evidence_locked": "Evidence can't be added, changed or removed (chain of custody).",
+    "resolved": "Finished with: no further action expected.",
+    "fixed": "Actually fixed: MTTR and remediation rate count it (exactly one status).",
+    "remediation_target": "Suggested when every affected asset is remediated (at most one status).",
+    "excluded": "Left out of reports and statistics.",
+}
+#: Roles that enforce a security control. A status holding one can't be
+#: deleted, and each must stay bound to at least one status.
+FINDING_SECURITY_ROLES = frozenset({"needs_peer_review", "no_self_attest", "evidence_locked"})
+#: Roles that must be held by exactly one status.
+FINDING_SINGLE_ROLES = frozenset({"initial", "fixed"})
+#: Roles held by at most one status.
+FINDING_AT_MOST_ONE_ROLES = frozenset({"remediation_target"})
+#: Roles that must be held by at least one status.
+FINDING_REQUIRED_ROLES = FINDING_SINGLE_ROLES | FINDING_SECURITY_ROLES | {"resolved"}
+#: The report's status groups (interactive report pills, PDF "fixed" count).
+FINDING_REPORT_GROUPS = ("open", "progress", "remediated", "accepted")
+
+#: The built-in statuses (seeded by migration e4b8d2f6a1c9; the test schema
+#: seeds them too). Keys are immutable; labels, colours and order are not.
+FINDING_STATUS_DEFAULTS: tuple[dict, ...] = (
+    {"key": "OPEN", "label": "Draft", "color": "#64748b", "report_group": "open",
+     "roles": ["initial", "outstanding"]},
+    {"key": "IN_REVIEW", "label": "In Review", "color": "#3b82f6", "report_group": "open",
+     "roles": ["outstanding"]},
+    {"key": "VERIFIED", "label": "Confirmed", "color": "#8b5cf6", "report_group": "open",
+     "roles": ["needs_peer_review", "no_self_attest", "evidence_locked"]},
+    {"key": "REPORTED", "label": "Reported", "color": "#6366f1", "report_group": "open",
+     "roles": ["no_self_attest", "evidence_locked"]},
+    {"key": "REMEDIATED", "label": "Fix Pending Retest", "color": "#f59e0b", "report_group": "progress",
+     "roles": ["no_self_attest", "remediation_target"]},
+    {"key": "CLOSED", "label": "Closed – Fixed", "color": "#10b981", "report_group": "remediated",
+     "roles": ["no_self_attest", "resolved", "fixed"]},
+    {"key": "RISK_ACCEPTED", "label": "Risk Accepted", "color": "#14b8a6", "report_group": "accepted",
+     "roles": ["resolved"]},
+    {"key": "WITHDRAWN", "label": "Withdrawn", "color": "#94a3b8", "report_group": "open",
+     "roles": ["excluded"]},
+)
 
 
-def is_finding_fixed(status) -> bool:
-    return _coerce(F, status) in FINDING_FIXED
+class FindingStatusConfigError(ValueError):
+    """A status configuration that breaks a role invariant."""
 
 
-#: The one status the built-in "Remediation Rate" widget counts (a widget
-#: filter holds one value). Kept equal to the single FINDING_FIXED status.
-(_fixed,) = FINDING_FIXED
-FINDING_FIXED_KEY = _fixed.value
+def check_finding_status_config(rows) -> None:
+    """Raise FindingStatusConfigError when ``rows`` (dicts or objects with
+    key / roles / report_group) break an invariant. Called before every
+    admin change is committed, against the would-be configuration."""
+    def get(r, k):
+        return r[k] if isinstance(r, dict) else getattr(r, k)
+
+    holders: dict[str, list[str]] = {role: [] for role in FINDING_ROLES}
+    for r in rows:
+        for role in get(r, "roles") or []:
+            if role not in FINDING_ROLES:
+                raise FindingStatusConfigError(f"Unknown role '{role}'")
+            holders[role].append(get(r, "key"))
+        if get(r, "report_group") not in FINDING_REPORT_GROUPS:
+            raise FindingStatusConfigError(f"Unknown report group '{get(r, 'report_group')}'")
+
+    for role in sorted(FINDING_REQUIRED_ROLES):
+        if not holders[role]:
+            raise FindingStatusConfigError(f"Some status must have the '{role}' role")
+    for role in sorted(FINDING_SINGLE_ROLES | FINDING_AT_MOST_ONE_ROLES):
+        if len(holders[role]) > 1:
+            raise FindingStatusConfigError(
+                f"Only one status can have the '{role}' role (now: {', '.join(holders[role])})")
+
+    def s(role):
+        return set(holders[role])
+    if not s("fixed") <= s("resolved"):
+        raise FindingStatusConfigError("The 'fixed' status must also be 'resolved'")
+    if not s("needs_peer_review") <= s("no_self_attest"):
+        raise FindingStatusConfigError(
+            "A status that needs peer review must also be 'no_self_attest' (authors can't approve their own)")
+    if s("outstanding") & s("resolved"):
+        raise FindingStatusConfigError("A status can't be both 'outstanding' and 'resolved'")
+    if s("excluded") & (s("fixed") | s("outstanding")):
+        raise FindingStatusConfigError("An 'excluded' status can't be 'fixed' or 'outstanding'")
+    if s("initial") & (s("needs_peer_review") | s("no_self_attest") | s("evidence_locked") | s("resolved") | s("excluded")):
+        raise FindingStatusConfigError(
+            "The initial status can't be gated, locked, resolved or excluded (new findings start there)")
+
+
+class FindingStatuses:
+    """The configured finding statuses and their roles, as loaded for one
+    request. Keys are plain strings (``findings.status``)."""
+
+    def __init__(self, rows):
+        def get(r, k, default=None):
+            return r.get(k, default) if isinstance(r, dict) else getattr(r, k, default)
+        ordered = sorted(rows, key=lambda r: (get(r, "sort_order", 0) or 0, get(r, "key")))
+        self.keys: tuple[str, ...] = tuple(get(r, "key") for r in ordered)
+        self._label = {get(r, "key"): get(r, "label") for r in ordered}
+        self._color = {get(r, "key"): get(r, "color") for r in ordered}
+        self._group = {get(r, "key"): get(r, "report_group") or "open" for r in ordered}
+        self._roles = {get(r, "key"): frozenset(get(r, "roles") or ()) for r in ordered}
+
+    def with_role(self, role: str) -> frozenset[str]:
+        assert role in FINDING_ROLES, role
+        return frozenset(k for k in self.keys if role in self._roles[k])
+
+    def has_role(self, key, role: str) -> bool:
+        return role in self._roles.get(_key(key), ())
+
+    def __contains__(self, key) -> bool:
+        return _key(key) in self._label
+
+    def label(self, key) -> str:
+        k = _key(key)
+        return self._label.get(k) or (k or "")
+
+    def report_group(self, key) -> str:
+        """open / progress / remediated / accepted; unknown reads as open."""
+        return self._group.get(_key(key), "open")
+
+    def _one(self, role):
+        found = self.with_role(role)
+        return next(iter(found)) if found else None
+
+    initial = property(lambda self: self._one("initial") or "OPEN")
+    fixed_key = property(lambda self: self._one("fixed"))
+    remediation_target = property(lambda self: self._one("remediation_target"))
+    outstanding = property(lambda self: self.with_role("outstanding"))
+    resolved = property(lambda self: self.with_role("resolved"))
+    fixed = property(lambda self: self.with_role("fixed"))
+    excluded = property(lambda self: self.with_role("excluded"))
+    needs_peer_review = property(lambda self: self.with_role("needs_peer_review"))
+    no_self_attest = property(lambda self: self.with_role("no_self_attest"))
+    evidence_locked = property(lambda self: self.with_role("evidence_locked"))
+
+
+def _key(value):
+    return getattr(value, "value", value)
+
+
+#: The defaults, for code with no database at hand (report unit tests).
+DEFAULT_FINDING_STATUSES = FindingStatuses(
+    [{**d, "sort_order": i} for i, d in enumerate(FINDING_STATUS_DEFAULTS, 1)])
+
+
+async def finding_statuses(db) -> FindingStatuses:
+    """The configured finding statuses. One small query per call: the table
+    holds a handful of rows, and reading it per request means an admin's
+    change applies on every worker at once."""
+    from sqlalchemy import select
+    from models.finding_status import FindingStatusDef
+    rows = (await db.execute(select(FindingStatusDef))).scalars().all()
+    return FindingStatuses(rows) if rows else DEFAULT_FINDING_STATUSES

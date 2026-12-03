@@ -439,7 +439,7 @@ SYSTEM_WIDGETS = [
             {
                 "table": "findings", "group_by": "status",
                 "aggregation": "count", "value_column": "id",
-                "filters": [{"column": "status", "operator": "eq", "value": status_roles.FINDING_FIXED_KEY}],
+                "filters": [{"column": "status", "operator": "eq", "value": status_roles.DEFAULT_FINDING_STATUSES.fixed_key}],
             },
             {
                 "table": "findings", "group_by": "status",

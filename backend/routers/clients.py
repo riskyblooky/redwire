@@ -595,8 +595,6 @@ async def revoke_client_access(
 # A client's "closed" count is its resolved findings; MTTR averages over the
 # fixed ones. There's no closed_at column, so Finding.updated_at stands in for
 # when the closure happened (a later edit skews it slightly upward).
-RESOLVED_FINDING_STATUSES = tuple(status_roles.values(status_roles.FINDING_RESOLVED))
-FIXED_FINDING_STATUSES = tuple(status_roles.values(status_roles.FINDING_FIXED))
 
 
 async def _ensure_client_visible(client_id: str, current_user: User, db: AsyncSession) -> None:
@@ -622,7 +620,7 @@ async def _build_engagement_summaries(client_ids: set[str], db: AsyncSession, *,
                                       engagement_ids: Optional[list[str]] = None) -> List[EngagementSummary]:
     """Aggregate per-engagement metrics for the given clients (or, with
     ``engagement_ids``, for those engagements) in two queries."""
-    from models.finding import Finding, Severity, FindingStatus
+    from models.finding import Finding, Severity
 
     if engagement_ids is not None:
         scope = Engagement.id.in_(engagement_ids)
@@ -641,6 +639,7 @@ async def _build_engagement_summaries(client_ids: set[str], db: AsyncSession, *,
         return []
 
     eng_ids = [e.id for e in engagements]
+    statuses = await status_roles.finding_statuses(db)
 
     # One query: (engagement_id, severity, status, count) — covers severity, status, totals
     rows = await db.execute(
@@ -657,7 +656,7 @@ async def _build_engagement_summaries(client_ids: set[str], db: AsyncSession, *,
     by_eng: Dict[str, Dict] = {
         eid: {
             "by_severity": {s.value: 0 for s in Severity},
-            "by_status": {s.value: 0 for s in FindingStatus},
+            "by_status": {k: 0 for k in statuses.keys},
             "open": 0,
             "closed": 0,
             "total": 0,
@@ -670,8 +669,10 @@ async def _build_engagement_summaries(client_ids: set[str], db: AsyncSession, *,
         st_v = st.value if hasattr(st, "value") else str(st)
         bucket["by_severity"][sev_v] = bucket["by_severity"].get(sev_v, 0) + cnt
         bucket["by_status"][st_v] = bucket["by_status"].get(st_v, 0) + cnt
+        if st_v in statuses.excluded:
+            continue  # Withdrawn and the like count nowhere else
         bucket["total"] += cnt
-        if st_v in RESOLVED_FINDING_STATUSES:
+        if st_v in statuses.resolved:
             bucket["closed"] += cnt
         else:
             bucket["open"] += cnt
@@ -686,7 +687,7 @@ async def _build_engagement_summaries(client_ids: set[str], db: AsyncSession, *,
         )
         .where(
             Finding.engagement_id.in_(eng_ids),
-            Finding.status.in_(FIXED_FINDING_STATUSES),
+            Finding.status.in_(list(statuses.fixed)),
         )
         .group_by(Finding.engagement_id)
     )

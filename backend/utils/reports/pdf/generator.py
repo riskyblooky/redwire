@@ -41,6 +41,7 @@ class PDFReportGenerator(MarkingMixin, StylesMixin, CoverMixin, OverviewMixin, F
         finding_custom_fields=None,
         chain_edges=None,
         chain_vault_items=None,
+        finding_statuses=None,
     ):
         self.engagement = engagement
         self.theme = theme
@@ -51,7 +52,8 @@ class PDFReportGenerator(MarkingMixin, StylesMixin, CoverMixin, OverviewMixin, F
             engagement, sections, findings, testcases, cleanup_artifacts,
             theme=theme, marking_profile=marking_profile,
             finding_custom_fields=finding_custom_fields,
-            default_title=_DEFAULTS['cover_title'])
+            default_title=_DEFAULTS['cover_title'],
+            finding_statuses=finding_statuses)
         # ORM rows in document order, for the attack-graph builders.
         self.findings = [f.src for f in self.doc.findings]
         self.testcases = [t.src for t in self.doc.testcases]

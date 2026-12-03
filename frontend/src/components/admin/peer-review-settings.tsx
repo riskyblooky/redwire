@@ -11,11 +11,14 @@ import { ShieldCheck, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
+import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 
 export function PeerReviewSettings() {
     const { data, isLoading } = usePeerReviewConfig();
     const update = useUpdatePeerReviewConfig();
     const canManage = useGlobalPermission('manage_site_settings');
+    const findingStatuses = useFindingStatuses();
+    const peerReviewed = findingStatuses.withRole('needs_peer_review').map(k => findingStatuses.label(k)).join(', ');
 
     const [required, setRequired] = useState(false);
     const [minApprovals, setMinApprovals] = useState(2);
@@ -49,7 +52,8 @@ export function PeerReviewSettings() {
                 </CardTitle>
                 <CardDescription>
                     Require a minimum number of independent operator approvals before any
-                    finding can be marked <strong>Verified</strong>. The finding&apos;s own
+                    finding can enter a status with the <strong>Needs peer review</strong> role
+                    ({peerReviewed || 'none'}). The finding&apos;s own
                     author never counts toward its approvals, and the gate applies to
                     everyone — including team leads and admins performing the verify.
                 </CardDescription>

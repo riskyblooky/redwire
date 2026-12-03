@@ -70,7 +70,7 @@ async def _load_node_maps(engagement_id: str, db: AsyncSession, seen: set):
         maps["finding"][r.id] = ChainNodeRef(
             type="finding", id=r.id, label=r.title, sub=r.category or "Uncategorized",
             severity=r.severity.value if r.severity else None,
-            status=r.status.value if r.status else None,
+            status=r.status or None,
         )
 
     vs = [] if "vault_item" not in maps else (await db.execute(
@@ -107,7 +107,7 @@ def _ref_from_entity(type_: str, entity) -> ChainNodeRef:
             type="finding", id=entity.id, label=entity.title,
             sub=entity.category or "Uncategorized",
             severity=entity.severity.value if entity.severity else None,
-            status=entity.status.value if entity.status else None,
+            status=entity.status or None,
         )
     if type_ == "testcase":
         return ChainNodeRef(type="testcase", id=entity.id, label=entity.title, sub=entity.category,

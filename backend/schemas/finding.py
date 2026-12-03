@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field, computed_field
 from typing import Optional, List
 from datetime import datetime
-from models.finding import Severity, FindingStatus
+from models.finding import Severity
 from models.template_status import TemplateStatus
 from schemas.evidence import EvidenceResponse
 from schemas.asset import AssetBase
@@ -103,7 +103,8 @@ class FindingUpdate(BaseModel):
     category: Optional[str] = Field(None, max_length=SHORT_LABEL)
     description: Optional[str] = Field(None, min_length=1, max_length=LONG_TEXT)
     severity: Optional[Severity] = None
-    status: Optional[FindingStatus] = None
+    # A finding_statuses key (checked against the configured statuses).
+    status: Optional[str] = Field(None, max_length=50)
     impact: Optional[str] = Field(None, max_length=LONG_TEXT)
     technical_details: Optional[str] = Field(None, max_length=LONG_TEXT)
     steps_to_reproduce: Optional[str] = Field(None, max_length=LONG_TEXT)
@@ -127,7 +128,7 @@ class FindingResponse(read_fields(FindingBase), UserRef("created_by")):
     # serialize (was a 500 before).
     id: str
     engagement_id: str
-    status: FindingStatus
+    status: str
     created_at: Instant
     updated_at: Instant
     updated_by: Optional[str] = None

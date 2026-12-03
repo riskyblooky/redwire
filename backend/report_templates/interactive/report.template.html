@@ -193,6 +193,7 @@ main{padding:26px 26px 60px; min-width:0}
 .pill.open{color:var(--open)} .pill.open::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--open)}
 .pill.remediated{color:var(--ok)} .pill.remediated::before{content:"✓"; font-weight:700}
 .pill.progress{color:var(--warn)} .pill.progress::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.pill.accepted{color:var(--ink-muted)} .pill.accepted::before{content:"";width:7px;height:7px;border-radius:50%;border:1.5px solid var(--ink-muted)}
 .pmark{font-family:var(--font-mono); font-weight:700; font-size:11px; color:var(--tlp); background:color-mix(in srgb,var(--tlp) 14%, transparent); padding:1px 6px; border-radius:5px}
 
 /* ---------- findings ---------- */
@@ -733,9 +734,10 @@ function findingSubgraph(fid){const comp=chainComponent(fid); if(comp)return cha
    const src=(c.asset&&f.assets.includes(c.asset))?'a-'+c.asset:fid; edges.push({s:src,t:'sC'+i,kind:'cleanup'});} });
  return {nodes,edges};}
 
+const STATUS_LABEL={open:'Open',progress:'In progress',remediated:'Remediated',accepted:'Risk accepted'};
 /* graph node tooltip (hover) + popup (click) + drag-to-pan */
 function nodeInfo(n){
- if(n.type==='finding'){const st={open:'Open',progress:'In progress',remediated:'Remediated'}[n.fstatus]||n.fstatus;
+ if(n.type==='finding'){const st=STATUS_LABEL[n.fstatus]||n.fstatus;
    return {icon:'bug',color:`var(--sev-${n.sev})`,title:n.label,tag:n.id+' · finding',
      rows:[['Severity',n.sev.toUpperCase()],[n.model||'Score',n.score||'—'],['CWE',n.cwe||'—'],['Status',st]],
      action:{label:'Open finding →',kind:'finding',view:'findings',id:n.id}};}
@@ -834,8 +836,8 @@ function findingHTML(f){
  if(f.remed) secs.push(`<div class="fsec remed"><span class="lbl" style="color:var(--ok)">Remediation</span><div class="md">${f.remed}</div></div>`);
  if(f.refs_html) secs.push(`<div class="fsec"><span class="lbl">References</span><div class="md">${f.refs_html}</div></div>`);
  (f.custom||[]).forEach(r=>secs.push(`<div class="fsec"><span class="lbl">${esc(r[0])}</span><div>${esc(r[1])}</div></div>`));
- const st=f.status==='remediated'?'remediated':f.status==='progress'?'progress':'open';
- const stlabel=f.status==='remediated'?'Remediated':f.status==='progress'?'In progress':'Open';
+ const st=STATUS_LABEL[f.status]?f.status:'open';
+ const stlabel=STATUS_LABEL[st];
  return `<div class="finding" data-id="${f.id}" data-sev="${f.sev}" data-status="${esc(f.status)}" style="--sev:var(--sev-${f.sev})">
    <div class="f-head"><span class="f-id">${f.id}</span><span class="chip ${f.sev}">${f.sev}</span>
      <span class="f-title"><span class="pmark">${esc(f.mark)}</span>${esc(f.title)}</span>
@@ -848,7 +850,7 @@ function findingHTML(f){
 function renderFindings(){
  let list=FINDINGS.filter(f=>{
    if(sevFilter.size&&!sevFilter.has(f.sev))return false;
-   if(openOnly&&f.status==='remediated')return false;
+   if(openOnly&&(f.status==='remediated'||f.status==='accepted'))return false;
    if(q){const hay=(f.id+' '+f.title+' '+f.assets.join(' ')+' '+f.cwe+' '+f.desc).toLowerCase(); if(!hay.includes(q))return false;}
    return true;});
  const by={sev:(a,b)=>SEV[b.sev].r-SEV[a.sev].r||b.cvss-a.cvss, cvss:(a,b)=>b.cvss-a.cvss, id:(a,b)=>a.id.localeCompare(b.id), status:(a,b)=>a.status.localeCompare(b.status)}[sortBy];
@@ -967,10 +969,10 @@ populateShell();
  document.querySelectorAll('.side .nav').forEach(n=>{const c=n.querySelector('.ct'); if(c&&n.dataset.view in counts) c.textContent=counts[n.dataset.view];});
  const bar=(label,n,of,color,txt,lc)=>`<div class="bar"><span class="bl"${lc?` style="color:${lc}"`:''}>${label}</span><div class="track"><div class="fill" style="width:${of?Math.round(100*n/of):0}%;background:${color}"></div></div><span class="bv tnum">${txt}</span></div>`;
  const tot=F.length, pct=n=>tot?Math.round(100*n/tot):0, by=st=>F.filter(f=>f.status===st).length;
- const fixed=by('remediated'), prog=by('progress'), open=tot-fixed-prog;
+ const fixed=by('remediated'), prog=by('progress'), acc=by('accepted'), open=tot-fixed-prog-acc;
  const rh=document.getElementById('remedhint'); if(rh) rh.textContent=`${fixed} of ${tot} fixed`;
  const rb=document.getElementById('remedbars');
- if(rb) rb.innerHTML=[['Fixed',fixed,'var(--ok)'],['In progress',prog,'var(--warn)'],['Open',open,'var(--open)']]
+ if(rb) rb.innerHTML=[['Fixed',fixed,'var(--ok)'],['In progress',prog,'var(--warn)'],['Open',open,'var(--open)']].concat(acc?[['Risk accepted',acc,'var(--ink-muted)']]:[])
    .map(([l,n,c])=>bar(l,n,tot,c,`${n} · ${pct(n)}%`)).join('');
  const tb=document.getElementById('retestbars');
  if(tb) tb.innerHTML=['critical','high','medium','low','info'].map(sev=>{const all=F.filter(f=>f.sev===sev); if(!all.length) return '';

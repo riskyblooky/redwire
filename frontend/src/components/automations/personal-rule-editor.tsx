@@ -32,7 +32,7 @@ import {
     AutomationCondition,
     TriggerType,
 } from '@/lib/hooks/use-automations';
-import { AUTOMATION_KNOWN_VALUES } from '@/lib/automation-known-values';
+import { useAutomationKnownValues } from '@/lib/automation-known-values';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 
 // Personal rules only make sense for triggers where "I did the thing" is a
@@ -91,6 +91,7 @@ export function PersonalRuleEditor({
     editRule: AutomationRule | null;
     triggers: TriggerType[];
 }) {
+    const knownValues = useAutomationKnownValues();
     const createRule = useCreateAutomation();
     const updateRule = useUpdateAutomation();
 
@@ -299,7 +300,7 @@ export function PersonalRuleEditor({
                                                     ))}
                                                 </SelectContent>
                                             </Select>
-                                            {AUTOMATION_KNOWN_VALUES[cond.field] ? (
+                                            {knownValues[cond.field] ? (
                                                 <Select
                                                     value={cond.value}
                                                     onValueChange={v => updateCondition(idx, { value: v })}
@@ -308,7 +309,7 @@ export function PersonalRuleEditor({
                                                         <SelectValue placeholder="value" />
                                                     </SelectTrigger>
                                                     <SelectContent className="bg-slate-800 border-slate-700">
-                                                        {AUTOMATION_KNOWN_VALUES[cond.field].map(opt => (
+                                                        {knownValues[cond.field].map(opt => (
                                                             <SelectItem key={opt.value} value={opt.value} className="text-white text-xs">
                                                                 {opt.label}
                                                             </SelectItem>

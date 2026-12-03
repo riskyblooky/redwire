@@ -92,12 +92,14 @@ class MarkdownReportGenerator:
         theme: Optional[ReportTheme] = None,
         finding_custom_fields=None,
         marking_profile=None,
+        finding_statuses=None,
     ):
         self.doc = build_report_document(
             engagement, sections, findings, testcases, cleanup_artifacts,
             theme=theme, marking_profile=marking_profile,
             finding_custom_fields=finding_custom_fields,
-            default_title=_DEFAULTS['cover_title'])
+            default_title=_DEFAULTS['cover_title'],
+            finding_statuses=finding_statuses)
 
     @staticmethod
     def _p(mark) -> str:

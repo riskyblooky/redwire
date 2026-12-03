@@ -76,7 +76,7 @@ async def test_author_cannot_restore_to_verified(client, db_session, make_user, 
     authenticate_as(author)
     verified = await _version(db_session, f, status="VERIFIED")
     r = await client.post(f"/findings/{f.id}/versions/{verified.id}/restore")
-    assert r.status_code == 403 and "VERIFIED" in r.json()["detail"]
+    assert r.status_code == 403 and "Confirmed" in r.json()["detail"]
 
 
 # ── #6 lists / search / feed need the per-resource view permission ───────

@@ -14,8 +14,7 @@
  */
 'use client';
 
-import { FINDING_STATUSES } from '@/lib/finding-status';
-import { FINDING_STATUS_BADGE } from '@/lib/finding-status';
+import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { useState, useMemo, useEffect } from 'react';
 import { useColumnVisibility, ColumnDef } from '@/lib/hooks/use-column-visibility';
 import { CustomFieldListHeads, CustomFieldListCells, useCustomFieldListDefs, customFieldColumnDefs } from '@/components/custom-fields/custom-field-list-columns';
@@ -93,8 +92,6 @@ import { Spinner } from '@/components/ui/spinner';
 // ── Constants ────────────────────────────────────────────────────────
 
 
-const findingStatusColors = FINDING_STATUS_BADGE;
-
 /** Renders the appropriate sort direction indicator for a column header. */
 const SortIcon = ({ field, currentField, order }: { field: string; currentField: string; order: 'asc' | 'desc' }) => {
     if (currentField !== field) return <ArrowUpDown className="h-3 w-3 ml-1 opacity-50" />;
@@ -103,6 +100,7 @@ const SortIcon = ({ field, currentField, order }: { field: string; currentField:
 
 /** Single finding table row with severity badge, linked entity tooltips, and action menu. */
 const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteItems = [], col = () => true, onViewDetail }: any) => {
+    const statuses = useFindingStatuses();
     const router = useRouter();
     const canEdit = useCanEdit(engagementId, 'finding', finding.created_by);
     const canDelete = useCanDelete(engagementId, 'finding', finding.created_by);
@@ -191,7 +189,7 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
                     </div>
                 </TableCell>
                 {col('severity') && <TableCell><Badge className={severityColors[finding.severity]}>{finding.severity}</Badge></TableCell>}
-                {col('status') && <TableCell><Badge variant="outline" className={findingStatusColors[finding.status]}>{finding.status.replace('_', ' ')}</Badge></TableCell>}
+                {col('status') && <TableCell><Badge variant="outline" style={statuses.badgeStyle(finding.status)}>{statuses.label(finding.status)}</Badge></TableCell>}
                 {col('discussions') && <TableCell>
                     {finding.unresolved_thread_count && finding.unresolved_thread_count > 0 ? (
                         <div className="flex items-center gap-2 text-amber-400">
@@ -396,6 +394,7 @@ function findingListSpec() {
 const SHEET_SPEC = { finding: { kind: 'string' } } satisfies ParamSpec;
 
 export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: FindingsTabProps) {
+    const findingStatuses = useFindingStatuses();
     const router = useRouter();
     const canCreateFinding = usePermission(engagementId, 'finding_create');
     const cfListDefs = useCustomFieldListDefs('finding');
@@ -608,7 +607,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
                         <div className="flex flex-col gap-1.5">
                             <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">Status</span>
                             <div className="flex flex-wrap gap-x-3 gap-y-1">
-                                {FINDING_STATUSES.map(({ value: s, label }) => (
+                                {findingStatuses.list.map(({ key: s, label }) => (
                                     <label key={s} className="flex items-center gap-1.5 cursor-pointer">
                                         <Checkbox checked={filters.statuses.includes(s)} onCheckedChange={() => toggleMulti('statuses', s)} className="h-3.5 w-3.5" />
                                         <span className="text-xs text-slate-300">{label}</span>

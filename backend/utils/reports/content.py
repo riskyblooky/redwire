@@ -112,10 +112,11 @@ def _score_label(findings) -> str:
     return labels.pop() if len(labels) == 1 else 'Score'
 
 
-# Finding status → the interactive report's status groups (utils/status_roles).
-def finding_status_group(status) -> str:
-    from utils.status_roles import finding_report_group
-    return finding_report_group(status)
+# Finding status → the report's status group (open / progress / remediated /
+# accepted), as configured per status (utils/status_roles).
+def finding_status_group(status, statuses=None) -> str:
+    from utils.status_roles import DEFAULT_FINDING_STATUSES
+    return (statuses or DEFAULT_FINDING_STATUSES).report_group(status)
 
 
 # Test-case status: key → display label.
@@ -385,7 +386,8 @@ class _Marker:
 
 def build_report_document(engagement, sections, findings, testcases, cleanup_artifacts=None,
                           theme=None, marking_profile=None, finding_custom_fields=None,
-                          default_title='Red Team Assessment Report') -> ReportDocument:
+                          default_title='Red Team Assessment Report',
+                          finding_statuses=None) -> ReportDocument:
     engine = MarkingEngine(marking_profile, engagement) if marking_profile else None
     mk = _Marker(engine)
     structural = mk.structural()
@@ -408,7 +410,7 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
         f_items.append(FindingItem(
             src=f, id=f.id, ref=f'F{i:02d}', title=f.title or 'Untitled',
             severity=_v(f.severity).upper(), status=_v(getattr(f, 'status', None)),
-            status_group=finding_status_group(getattr(f, 'status', None)),
+            status_group=finding_status_group(getattr(f, 'status', None), finding_statuses),
             score=_score_info(f), category=_v(getattr(f, 'category', None)) if getattr(f, 'category', None) else '',
             assets=[AssetRef(a.name, _title_case(getattr(a, 'asset_type', None)) or 'Asset')
                     for a in (getattr(f, 'assets', None) or [])],

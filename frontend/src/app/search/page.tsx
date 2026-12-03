@@ -31,7 +31,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { Spinner } from '@/components/ui/spinner';
-import { FINDING_STATUSES } from '@/lib/finding-status';
+import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { ENGAGEMENT_STATUSES } from '@/lib/engagement-status';
 
 // ── category metadata ────────────────────────────────────────────────────
@@ -96,8 +96,9 @@ const TOKEN_COLORS: Record<TokenKind, string> = {
 
 const AUTOCOMPLETE_MAP: Record<string, string[]> = {
     'severity:': ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'],
-    // status: matches finding and engagement statuses (case-insensitive).
-    'status:':   [...FINDING_STATUSES, ...ENGAGEMENT_STATUSES].map(s => s.value.toLowerCase()),
+    // status: matches finding and engagement statuses (case-insensitive);
+    // the configured finding statuses are added in SearchInput.
+    'status:':   ENGAGEMENT_STATUSES.map(s => s.value.toLowerCase()),
     'type:':     ['web', 'network', 'mobile', 'api', 'cloud', 'iot', 'host', 'service'],
     'cat:':      ['injection', 'xss', 'ssrf', 'auth', 'csrf', 'rce', 'idor', 'disclosure', 'misconfig'],
 };
@@ -188,11 +189,19 @@ function HighlightedText({ text, terms }: { text: string; terms: string[] }) {
 
 // ── result item ──────────────────────────────────────────────────────────
 
-function ResultItem({ item, terms, onPreview }: {
+/** A finding's status shows its configured label; other results show theirs as sent. */
+function useStatusText(category: string, status: string | undefined) {
+    const findingStatuses = useFindingStatuses();
+    return category === 'findings' ? findingStatuses.label(status) : status;
+}
+
+function ResultItem({ item, category, terms, onPreview }: {
     item: SearchResultItem;
+    category: string;
     terms: string[];
     onPreview: () => void;
 }) {
+    const statusText = useStatusText(category, item.status);
     return (
         <div className="flex items-center px-4 py-3 hover:bg-slate-800/60 transition-colors rounded-lg group">
             <button onClick={onPreview} className="flex-1 min-w-0 text-left cursor-pointer">
@@ -216,7 +225,7 @@ function ResultItem({ item, terms, onPreview }: {
             <div className="flex items-center gap-2 ml-3 shrink-0">
                 {item.status && (
                     <Badge variant="outline" className="text-[10px] border-slate-700 text-slate-400">
-                        {item.status}
+                        {statusText}
                     </Badge>
                 )}
                 <Link href={item.url} title="Go to item">
@@ -261,6 +270,7 @@ function CategorySection({ cat, terms, onPreview }: {
                         <ResultItem
                             key={item.id}
                             item={item}
+                            category={cat.category}
                             terms={terms}
                             onPreview={() => onPreview(item, cat.category)}
                         />
@@ -280,6 +290,7 @@ function PreviewModal({ item, category, terms, open, onClose }: {
     open: boolean;
     onClose: () => void;
 }) {
+    const statusText = useStatusText(category ?? '', item?.status);
     if (!item || !category) return null;
     const meta = categoryMeta[category] || { label: category, singularLabel: category, icon: FileQuestion, color: 'text-slate-400', borderColor: '' };
     const Icon = meta.icon;
@@ -300,7 +311,7 @@ function PreviewModal({ item, category, terms, open, onClose }: {
                         <span className="text-xs text-slate-500 uppercase tracking-wider">{meta.singularLabel}</span>
                         {item.status && (
                             <Badge variant="outline" className="text-[10px] border-slate-700 text-slate-400 ml-auto">
-                                {item.status}
+                                {statusText}
                             </Badge>
                         )}
                     </div>
@@ -446,6 +457,8 @@ function SearchInput({ value, onChange, onSubmit, isLoading }: {
     onSubmit: () => void;
     isLoading: boolean;
 }) {
+    const findingStatuses = useFindingStatuses();
+    const findingStatusKeys = useMemo(() => findingStatuses.list.map(s => s.key.toLowerCase()), [findingStatuses]);
     const inputRef = useRef<HTMLTextAreaElement>(null);
     const [focused, setFocused] = useState(false);
     const [recent, setRecent] = useState<string[]>([]);
@@ -464,7 +477,10 @@ function SearchInput({ value, onChange, onSubmit, isLoading }: {
         for (const prefix of Object.keys(AUTOCOMPLETE_MAP)) {
             if (lastToken.toLowerCase().startsWith(prefix)) {
                 const typed = lastToken.slice(prefix.length).toLowerCase();
-                const opts = AUTOCOMPLETE_MAP[prefix].filter(o => o.toLowerCase().startsWith(typed));
+                const all = prefix === 'status:'
+                    ? [...new Set([...findingStatusKeys, ...AUTOCOMPLETE_MAP[prefix]])]
+                    : AUTOCOMPLETE_MAP[prefix];
+                const opts = all.filter(o => o.toLowerCase().startsWith(typed));
                 setAcSuggestions(opts);
                 setAcPrefix(prefix);
                 return;
@@ -479,7 +495,7 @@ function SearchInput({ value, onChange, onSubmit, isLoading }: {
         }
         setAcSuggestions([]);
         setAcPrefix('');
-    }, [value]);
+    }, [value, findingStatusKeys]);
 
     const applyAc = (suggestion: string) => {
         const parts = value.split(/\s+/);

@@ -6,7 +6,13 @@ section becomes one release entry.
 
 ## [1.9.9] — Unreleased
 
+### Added
+- **Configurable finding statuses** (Admin → Policies → Finding statuses). Rename, recolour, reorder and add statuses. Each status keeps a fixed key, so renaming one never touches findings, automation rules, dashboard widgets or version history. What a status *does* comes from its roles: initial, outstanding, needs peer review, no self-attest, evidence locked, resolved, fixed, remediation target and excluded. The roles that enforce security controls (peer review, two-person rule, evidence lock) always stay on at least one status. A status holding one of them can't be deleted, and deleting a status that is in use moves its findings to another one (never into a peer-reviewed status). Changes are audit-logged and need `manage_site_settings`.
+- **New default statuses and labels:** Draft (OPEN), In Review, Confirmed (VERIFIED), **Reported**, Fix Pending Retest (REMEDIATED), Closed – Fixed (CLOSED), **Risk Accepted** and **Withdrawn**. Reported keeps the evidence lock and the two-person rule. Risk Accepted counts as resolved but not fixed, and shows as "Risk accepted" in the interactive report. Withdrawn findings are left out of reports and dashboard totals.
+
 ### Changed
+- **Finding status behaviour follows the configured roles.** The peer-review gate, two-person rule, evidence lock, dashboard and client counts, MTTR, the report's status groups and the "mark as remediated" prompts all read the roles. The status picker, filters, badges and charts show the configured labels and colours in the configured order, and sorting by status follows that order. The AI tools' status list comes from the configured statuses. Engagement transfer keeps a finding's status when the target has it, and otherwise uses the initial status.
+- **API:** `findings.status` is a string key validated against `/finding-statuses`, not a fixed enum. New endpoints: `GET/POST /finding-statuses`, `PUT /finding-statuses/{status_key}`, `PUT /finding-statuses/order`, and `DELETE /finding-statuses/{status_key}?move_to=`. The migration (`e4b8d2f6a1c9`) drops the `findingstatus` Postgres type.
 - **Frontend data layer:**
   - Pages refresh from live changes through one `useLiveInvalidate` hook, replacing 15 hand-written listeners.
   - Plugins, registration codes and AI status have their own hook files.

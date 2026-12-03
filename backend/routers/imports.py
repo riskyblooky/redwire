@@ -362,6 +362,7 @@ async def commit_import(
     # ── Phase 2: Create Findings ─────────────────────────────────────────
     if import_findings:
         asset_labels = {i: a.identifier for i, a in enumerate(parsed.assets)}
+        initial_status = (await status_roles.finding_statuses(db)).initial
         for i, parsed_finding in enumerate(parsed.findings):
             if selected_finding_idx is not None and i not in selected_finding_idx:
                 continue
@@ -398,7 +399,7 @@ async def commit_import(
                 category=parsed_finding.category,
                 description=parsed_finding.description or f"Imported from {parsed.source_tool}",
                 severity=sev,
-                status=status_roles.FINDING_INITIAL,
+                status=initial_status,
                 cvss_score=cvss,
                 cvss_vector=parsed_finding.cvss_vector,
                 impact=parsed_finding.impact,

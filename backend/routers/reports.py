@@ -229,6 +229,11 @@ async def _do_generate_report(
     )
     if config.exclude_severities:
         findings_query = findings_query.where(Finding.severity.notin_(config.exclude_severities))
+    # Statuses with the 'excluded' role (Withdrawn) never appear in a report.
+    from utils.status_roles import finding_statuses as _load_statuses
+    statuses = await _load_statuses(db)
+    if statuses.excluded:
+        findings_query = findings_query.where(Finding.status.not_in(list(statuses.excluded)))
     findings_result = await db.execute(findings_query)
     findings = list(findings_result.scalars().all())
     if config.finding_ids is not None:
@@ -389,7 +394,7 @@ async def _do_generate_report(
             logger.warning("report.generated event emit error (non-fatal): %s", _e)
 
     if config.report_format == ReportFormat.PDF:
-        generator = PDFReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items)
+        generator = PDFReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses)
         pdf_content = await _render(generator)
         await _announce_generated()
         filename = f"Report_{safe_name}.pdf"
@@ -400,7 +405,7 @@ async def _do_generate_report(
         )
 
     elif config.report_format == ReportFormat.MARKDOWN:
-        generator = MarkdownReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, finding_custom_fields=finding_custom_fields, marking_profile=marking_profile)
+        generator = MarkdownReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, finding_custom_fields=finding_custom_fields, marking_profile=marking_profile, finding_statuses=statuses)
         md_content = await _render(generator)
         await _announce_generated()
         filename = f"Report_{safe_name}.md"
@@ -411,7 +416,7 @@ async def _do_generate_report(
         )
 
     elif config.report_format == ReportFormat.HTML:
-        generator = HTMLReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items)
+        generator = HTMLReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses)
         html_content = await _render(generator)
         await _announce_generated()
         filename = f"Report_{safe_name}.html"
@@ -478,7 +483,7 @@ async def _do_generate_report(
                     "id": f.id,
                     "title": f.title,
                     "severity": f.severity.value if f.severity else None,
-                    "status": f.status.value if f.status else None,
+                    "status": f.status or None,
                     "category": f.category,
                     "classification": finding_cls[f.id],
                     "custom_fields": f.custom_fields or {},

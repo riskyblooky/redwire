@@ -64,7 +64,7 @@ import { useTags } from '@/lib/hooks/use-tags';
 
 // Value dropdowns are shared with the personal-rule editor — see
 // frontend/src/lib/automation-known-values.ts to avoid drift.
-import { AUTOMATION_KNOWN_VALUES as KNOWN_VALUES } from '@/lib/automation-known-values';
+import { useAutomationKnownValues } from '@/lib/automation-known-values';
 
 // Numeric fields use number input + numeric operators
 const NUMERIC_FIELDS = new Set(['cvss_score']);
@@ -314,6 +314,7 @@ function ConditionValueInput({
     value: string;
     onChange: (v: string) => void;
 }) {
+    const knownValues = useAutomationKnownValues();
     const { data: allTags } = useTags();
 
     // Tag picker — value is comma-separated lowercased tag names
@@ -367,7 +368,7 @@ function ConditionValueInput({
         );
     }
 
-    const options = KNOWN_VALUES[field];
+    const options = knownValues[field];
 
     if (options) {
         return (

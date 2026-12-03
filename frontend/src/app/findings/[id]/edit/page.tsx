@@ -15,7 +15,7 @@
 'use client';
 
 import { RecordUnavailable } from '@/components/ui/record-unavailable';
-import { FINDING_STATUSES, FINDING_NEEDS_PEER_REVIEW } from '@/lib/finding-status';
+import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import type { EditorChangeMeta } from '@/components/ui/tiptap-editor';
 import { useParams } from '@/lib/hooks/use-params';
 import { buildFindingContext } from '@/lib/ai-entity-context';
@@ -81,10 +81,10 @@ const severities = [
     { value: 'INFO', label: 'Info', color: 'text-slate-400 bg-slate-500/10 border-slate-500/20' },
 ];
 
-const statuses = FINDING_STATUSES;
 
 export default function EditFindingPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = useParams(params);
+    const statuses = useFindingStatuses();
     const router = useRouter();
     const searchParams = useSearchParams();
     const returnEngagementId = searchParams?.get('engagementId');
@@ -347,18 +347,18 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
         }
 
         // Warn before verifying a finding that still has unresolved discussion threads.
-        // Only fires when the user actually changes the status to VERIFIED on this save.
+        // Only fires when this save moves it into a peer-reviewed status.
         const previousStatus = finding?.status?.toUpperCase().trim();
         if (
-            FINDING_NEEDS_PEER_REVIEW.has(formData.status) &&
-            !FINDING_NEEDS_PEER_REVIEW.has(previousStatus ?? '') &&
+            statuses.has(formData.status, 'needs_peer_review') &&
+            !statuses.has(previousStatus, 'needs_peer_review') &&
             (finding?.unresolved_thread_count || 0) > 0
         ) {
             const count = finding!.unresolved_thread_count!;
             const ok = await confirm({
-                title: 'Verify finding with unresolved comments?',
-                description: `This finding has ${count} unresolved discussion ${count === 1 ? 'thread' : 'threads'}. Marking it Verified now will leave ${count === 1 ? 'that thread' : 'those threads'} open. Continue anyway?`,
-                confirmLabel: 'Verify anyway',
+                title: `Set to ${statuses.label(formData.status)} with unresolved comments?`,
+                description: `This finding has ${count} unresolved discussion ${count === 1 ? 'thread' : 'threads'}. Setting it to ${statuses.label(formData.status)} now will leave ${count === 1 ? 'that thread' : 'those threads'} open. Continue anyway?`,
+                confirmLabel: 'Continue anyway',
                 variant: 'warning',
             });
             if (!ok) return;
@@ -745,7 +745,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
                                     <Select key={`${finding?.id}-${formData.status}`} value={formData.status} onValueChange={(val) => handleChange('status', val)}>
                                         <SelectTrigger className="bg-slate-950/50 border-slate-800 text-white h-11"><SelectValue /></SelectTrigger>
                                         <SelectContent className="bg-slate-900 border-slate-800 text-white">
-                                            {statuses.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+                                            {statuses.list.map((s) => <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>)}
                                         </SelectContent>
                                     </Select>
                                 </div>

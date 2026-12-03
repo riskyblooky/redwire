@@ -48,7 +48,7 @@ async def get_evidence_engagement_id(evidence: Evidence, db: AsyncSession) -> Op
 
 # GHSA-287x-h6p3-frfv follow-up: keys of `update_data` that drive report
 # rendering and therefore inherit the byte-level chain-of-custody guard.
-# Touching any of these on evidence whose parent finding is VERIFIED
+# Touching any of these on evidence whose parent finding is evidence-locked
 # silently changes what the next report regeneration emits as proof for
 # the finding — same chain-of-custody class as a byte mutation, just a
 # different sink. `description` is intentionally *not* in this set: it's
@@ -64,7 +64,8 @@ EVIDENCE_COC_LOCKED_FIELDS = frozenset({
 async def _assert_evidence_mutable(
     db: AsyncSession, evidence: Evidence, current_user: User, action: str
 ) -> None:
-    """Chain-of-custody guard: evidence on a VERIFIED finding is immutable.
+    """Chain-of-custody guard: evidence on an evidence-locked finding
+    (status role ``evidence_locked``) is immutable.
 
     Applies to byte-level mutations (delete / replace-file / strip-exif) and binds
     every caller including admins, since the integrity property belongs to the
@@ -75,30 +76,34 @@ async def _assert_evidence_mutable(
     result = await db.execute(
         select(Finding.status).where(Finding.id == evidence.finding_id)
     )
-    if result.scalar_one_or_none() in status_roles.FINDING_EVIDENCE_LOCKED:
+    current = result.scalar_one_or_none()
+    statuses = await status_roles.finding_statuses(db)
+    if current in statuses.evidence_locked:
         logger.warning(
-            "Blocked %s on evidence %s by user %s: parent finding %s is VERIFIED",
-            action, evidence.id, current_user.id, evidence.finding_id,
+            "Blocked %s on evidence %s by user %s: parent finding %s is %s (evidence locked)",
+            action, evidence.id, current_user.id, evidence.finding_id, current,
         )
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Evidence is locked: parent finding is VERIFIED",
+            detail=f"Evidence is locked: parent finding is {statuses.label(current)}",
         )
 
 async def assert_finding_accepts_evidence(
     db: AsyncSession, finding_id: str, current_user: User, action: str
 ) -> None:
-    """New evidence can't be attached to a VERIFIED finding — the same
+    """New evidence can't be attached to an evidence-locked finding — the same
     chain-of-custody property as _assert_evidence_mutable, from the other
     side: what was verified is what the report proves."""
     result = await db.execute(select(Finding.status).where(Finding.id == finding_id))
-    if result.scalar_one_or_none() in status_roles.FINDING_EVIDENCE_LOCKED:
+    current = result.scalar_one_or_none()
+    statuses = await status_roles.finding_statuses(db)
+    if current in statuses.evidence_locked:
         logger.warning(
-            "Blocked %s into VERIFIED finding %s by user %s", action, finding_id, current_user.id,
+            "Blocked %s into evidence-locked finding %s (%s) by user %s", action, finding_id, current, current_user.id,
         )
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Finding is VERIFIED: move it back to another status to add evidence.",
+            detail=f"Finding is {statuses.label(current)}: evidence is locked. Move it to another status to add evidence.",
         )
 
 
@@ -206,7 +211,7 @@ async def update_evidence(
     # Re-linking: an attachment belongs to at most one finding OR one test
     # case. The client sends the intended end state; a null clears the link.
     if "finding_id" in update_data or "testcase_id" in update_data:
-        # Moving/removing evidence tied to a VERIFIED finding is a
+        # Moving/removing evidence tied to an evidence-locked finding is a
         # chain-of-custody change — block it like a byte mutation.
         await _assert_evidence_mutable(db, evidence, current_user, "relink")
 

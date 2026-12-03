@@ -11,7 +11,7 @@
  *    sort by severity/title/status/remediation%/CVSS).
  *  - Expandable finding rows showing per-asset checkboxes. Checking the
  *    last unremediated asset triggers a prompt to set the finding's status
- *    to REMEDIATED.
+ *    to the remediation_target status.
  *  - Per-finding inline `<DiscussionSection>` for threaded review comments.
  *
  * **Cleanup tab**
@@ -90,7 +90,7 @@ import { ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib
 import { setAssetRemediation } from '@/lib/hooks/use-findings';
 import { cleanupStatusStyle, CLEANUP_STATUS_STYLE } from '@/lib/cleanup-status';
 import { Spinner } from '@/components/ui/spinner';
-import { FINDING_REMEDIATION_TARGET } from '@/lib/finding-status';
+import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 
 // ── Config Maps ───────────────────────────────────────────────────
 
@@ -102,13 +102,6 @@ const severityConfig: Record<string, { color: string; bg: string; border: string
     }),
 );
 
-const statusConfig: Record<string, { color: string; bg: string }> = {
-    OPEN: { color: 'text-red-400', bg: 'bg-red-500/15' },
-    IN_REVIEW: { color: 'text-amber-400', bg: 'bg-amber-500/15' },
-    VERIFIED: { color: 'text-blue-400', bg: 'bg-blue-500/15' },
-    REMEDIATED: { color: 'text-green-400', bg: 'bg-green-500/15' },
-    CLOSED: { color: 'text-slate-400', bg: 'bg-slate-500/15' },
-};
 
 
 const ARTIFACT_TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string; label: string }> = {
@@ -131,6 +124,9 @@ const CLEANUP_STATUS_ICON: Record<string, any> = {
 // ── Main Component ────────────────────────────────────────────────
 
 export default function RemediationPage() {
+    const statuses = useFindingStatuses();
+    const remediationTarget = statuses.one('remediation_target');
+    const remediationLabel = statuses.label(remediationTarget);
     const { data: engagements = [], isLoading: isLoadingEngagements } = useEngagements();
     const [selectedEngagementId, setSelectedEngagementId] = useState('');
     const [searchFilter, setSearchFilter] = useState('');
@@ -182,7 +178,7 @@ export default function RemediationPage() {
             // Check if ALL assets for this finding are now remediated
             if (data.remediated) {
                 const finding = summary?.findings?.find((f: any) => f.id === variables.findingId);
-                if (finding && finding.status !== FINDING_REMEDIATION_TARGET) {
+                if (remediationTarget && finding && finding.status !== remediationTarget) {
                     // After this toggle, check updated counts
                     const newRemediatedCount = finding.remediated_assets + 1;
                     if (newRemediatedCount >= finding.total_assets && finding.total_assets > 0) {
@@ -199,12 +195,12 @@ export default function RemediationPage() {
     // Move the finding to the remediation-target status
     const updateFindingStatus = useMutation({
         mutationFn: async (findingId: string) => {
-            const { data } = await api.put(`/findings/${findingId}`, { status: FINDING_REMEDIATION_TARGET });
+            const { data } = await api.put(`/findings/${findingId}`, { status: remediationTarget });
             return data;
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['remediation-summary', selectedEngagementId] });
-            toast.success('Finding marked as Remediated');
+            toast.success(`Finding marked as ${remediationLabel}`);
             setRemediatePrompt(null);
         },
         onError: () => {
@@ -273,7 +269,7 @@ export default function RemediationPage() {
                     cmp = a.title.localeCompare(b.title);
                     break;
                 case 'status':
-                    cmp = a.status.localeCompare(b.status);
+                    cmp = (statuses.get(a.status)?.sort_order ?? 0) - (statuses.get(b.status)?.sort_order ?? 0);
                     break;
                 case 'remediation':
                     cmp = (a.remediation_pct || 0) - (b.remediation_pct || 0);
@@ -286,7 +282,7 @@ export default function RemediationPage() {
             }
             return sortOrder === 'desc' ? -cmp : cmp;
         });
-    }, [summary?.findings, severityFilter, statusFilter, assetFilter, searchFilter, sortField, sortOrder]);
+    }, [summary?.findings, severityFilter, statusFilter, assetFilter, searchFilter, sortField, sortOrder, statuses]);
 
     const s = summary?.summary || {};
     const cleanupArtifacts = summary?.cleanup_artifacts || [];
@@ -442,7 +438,7 @@ export default function RemediationPage() {
                                     <div className="flex items-center justify-between">
                                         <div>
                                             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Open Findings</p>
-                                            <p className="text-3xl font-bold text-white mt-1">{(s.by_status?.OPEN || 0) + (s.by_status?.IN_REVIEW || 0) + (s.by_status?.VERIFIED || 0)}</p>
+                                            <p className="text-3xl font-bold text-white mt-1">{statuses.list.filter(st => st.report_group === 'open' && !st.roles.includes('excluded')).reduce((n, st) => n + (s.by_status?.[st.key] || 0), 0)}</p>
                                         </div>
                                         <div className="p-2.5 rounded-xl bg-amber-500/10">
                                             <AlertTriangle className="h-6 w-6 text-amber-400" />
@@ -530,8 +526,8 @@ export default function RemediationPage() {
                                         </SelectTrigger>
                                         <SelectContent className="bg-slate-900 border-slate-800 text-white">
                                             <SelectItem value="ALL">All Statuses</SelectItem>
-                                            {Object.keys(statusConfig).map(st => (
-                                                <SelectItem key={st} value={st}>{st.replace(/_/g, ' ')}</SelectItem>
+                                            {statuses.list.map(st => (
+                                                <SelectItem key={st.key} value={st.key}>{st.label}</SelectItem>
                                             ))}
                                         </SelectContent>
                                     </Select>
@@ -609,7 +605,6 @@ export default function RemediationPage() {
                                         filteredFindings.map((finding: any) => {
                                             const isExpanded = expandedFindings.has(finding.id);
                                             const sevCfg = severityConfig[finding.severity] || severityConfig.INFO;
-                                            const stCfg = statusConfig[finding.status] || statusConfig.OPEN;
 
                                             return (
                                                 <Card key={finding.id} className={cn("border-slate-800 bg-slate-900/40 overflow-hidden transition-all", isExpanded && "ring-1 ring-slate-700")}>
@@ -637,8 +632,8 @@ export default function RemediationPage() {
                                                             </div>
                                                         )}
 
-                                                        <Badge className={cn("text-[10px] px-2 py-0 h-5 font-bold border-none shrink-0 uppercase", stCfg.color, stCfg.bg)}>
-                                                            {finding.status.replace(/_/g, ' ')}
+                                                        <Badge className="text-[10px] px-2 py-0 h-5 font-bold border-none shrink-0 uppercase" style={statuses.badgeStyle(finding.status)}>
+                                                            {statuses.label(finding.status)}
                                                         </Badge>
 
                                                         {finding.cvss_score > 0 && (
@@ -867,7 +862,7 @@ export default function RemediationPage() {
                             All Assets Remediated
                         </DialogTitle>
                         <DialogDescription className="text-slate-400">
-                            All assets for <span className="text-white font-semibold">{remediatePrompt?.title}</span> have been marked as remediated. Would you like to update the finding status to <span className="text-green-400 font-semibold">REMEDIATED</span>?
+                            All assets for <span className="text-white font-semibold">{remediatePrompt?.title}</span> have been marked as remediated. Would you like to update the finding status to <span className="text-green-400 font-semibold">{remediationLabel}</span>?
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter className="gap-2 sm:gap-0">
@@ -886,7 +881,7 @@ export default function RemediationPage() {
                             {updateFindingStatus.isPending ? (
                                 <><Spinner className="mr-2" /> Updating...</>
                             ) : (
-                                'Mark as Remediated'
+                                `Mark as ${remediationLabel}`
                             )}
                         </Button>
                     </DialogFooter>

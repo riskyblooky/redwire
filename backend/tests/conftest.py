@@ -274,6 +274,14 @@ async def db_engine():
         await conn.execute(text("DROP SCHEMA IF EXISTS public CASCADE"))
         await conn.execute(text("CREATE SCHEMA public"))
         await conn.run_sync(Base.metadata.create_all)
+        # Findings reference finding_statuses.key; the migration seeds the
+        # built-in statuses, so the metadata-built schema needs them too.
+        from models.finding_status import FindingStatusDef
+        from utils.status_roles import FINDING_STATUS_DEFAULTS
+        await conn.execute(FindingStatusDef.__table__.insert(), [
+            {"id": f"fs-{d['key']}", "sort_order": i, **d}
+            for i, d in enumerate(FINDING_STATUS_DEFAULTS, 1)
+        ])
     yield engine
     await engine.dispose()
 

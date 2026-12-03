@@ -13,11 +13,18 @@ class Severity(str, enum.Enum):
     INFO = "INFO"
 
 class FindingStatus(str, enum.Enum):
+    """Keys of the built-in finding statuses. Statuses are admin-configurable
+    (models/finding_status.py, table finding_statuses); a finding stores the
+    status *key*, and behaviour binds to roles (utils/status_roles.py), never
+    to these names. Kept for seeds, tests and defaults."""
     OPEN = "OPEN"
     IN_REVIEW = "IN_REVIEW"
     VERIFIED = "VERIFIED"
+    REPORTED = "REPORTED"
     REMEDIATED = "REMEDIATED"
     CLOSED = "CLOSED"
+    RISK_ACCEPTED = "RISK_ACCEPTED"
+    WITHDRAWN = "WITHDRAWN"
 
 
 
@@ -45,7 +52,10 @@ class Finding(Base, AuditMixin):
     category = Column(String(255), nullable=True, index=True)
     description = Column(Text, nullable=False)
     severity = Column(SQLEnum(Severity), nullable=False, index=True)
-    status = Column(SQLEnum(FindingStatus), default=FindingStatus.OPEN, nullable=False)
+    # A finding_statuses key. The default is the built-in initial status;
+    # create paths set the configured initial status explicitly.
+    status = Column(String(50), ForeignKey("finding_statuses.key", ondelete="RESTRICT", name="fk_findings_status_finding_statuses"),
+                    default=FindingStatus.OPEN.value, nullable=False, index=True)
     
     # CVSS Scoring. cvss_score / cvss_vector hold the active model's numeric
     # score and (opaque) vector string — not necessarily CVSS; see score_model.

@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, desc, or_, distinct, and_
 from database import get_db
 from models.engagement import Engagement
-from models.finding import Finding, Severity, FindingStatus
+from models.finding import Finding, Severity
 from models.user import User
 from models.cleanup_artifact import CleanupArtifact
 from models.associations import EngagementAssignment
@@ -51,7 +51,11 @@ async def get_dashboard_stats(
 
     first_of_month = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     now = datetime.utcnow()
-    open_statuses = list(status_roles.FINDING_OUTSTANDING)
+    statuses = await status_roles.finding_statuses(db)
+    open_statuses = list(statuses.outstanding)
+    # Statuses with the 'excluded' role (Withdrawn) count nowhere but the
+    # per-status breakdown.
+    counted = Finding.status.not_in(list(statuses.excluded))
     pending_cleanup_statuses = list(status_roles.CLEANUP_OUTSTANDING)
     my_engagement_ids = select(EngagementAssignment.engagement_id).where(
         EngagementAssignment.user_id == current_user.id)
@@ -65,7 +69,7 @@ async def get_dashboard_stats(
 
     # Findings: every count below is a sum over (severity, status) groups
     resolved = func.count().filter(
-        Finding.status.in_(list(status_roles.FINDING_RESOLVED)),
+        Finding.status.in_(list(statuses.resolved)),
         Finding.updated_at >= first_of_month,
     )
     groups = (await db.execute(_eng_filter(
@@ -74,10 +78,12 @@ async def get_dashboard_stats(
     ))).all()
     by_severity: dict = {}
     by_status: dict = {}
+    excluded = statuses.excluded
     for sev, st, n, _r in groups:
-        by_severity[sev] = by_severity.get(sev, 0) + n
         by_status[st] = by_status.get(st, 0) + n
-    total_findings = sum(n for *_x, n, _r in groups)
+        if st not in excluded:
+            by_severity[sev] = by_severity.get(sev, 0) + n
+    total_findings = sum(n for _s, st, n, _r in groups if st not in excluded)
     critical_findings = by_severity.get(Severity.CRITICAL, 0)
     resolved_this_month = sum(r for *_x, r in groups)
 
@@ -94,10 +100,10 @@ async def get_dashboard_stats(
         "color": colors.get(sev.value, "bg-slate-500"),
     } for sev in Severity]
     status_breakdown = [{
-        "status": fs.value,
-        "label": fs.value.replace("_", " ").title(),
-        "count": by_status.get(fs, 0),
-    } for fs in FindingStatus]
+        "status": key,
+        "label": statuses.label(key),
+        "count": by_status.get(key, 0),
+    } for key in statuses.keys]
 
     # Top Critical/High Open Findings
     top_rows = (await db.execute(_eng_filter(
@@ -119,7 +125,7 @@ async def get_dashboard_stats(
         # full data.
         "title": None if strip_identifiers else f.title,
         "severity": f.severity.value if f.severity else None,
-        "status": f.status.value if f.status else None,
+        "status": f.status,
         "engagement_id": None if strip_identifiers else f.engagement_id,
         "engagement_name": None if strip_identifiers else eng_name,
         "created_at": f.created_at.isoformat() if f.created_at else None,
@@ -136,7 +142,7 @@ async def get_dashboard_stats(
     # My Active Engagements, with their counts and my role on each.
     # Already limited to the caller's assignments, so only the optional
     # engagement_id narrowing applies.
-    finding_count = (select(func.count()).where(Finding.engagement_id == Engagement.id)
+    finding_count = (select(func.count()).where(Finding.engagement_id == Engagement.id, counted)
                      .correlate(Engagement).scalar_subquery())
     testcase_count = (select(func.count()).where(TestCase.engagement_id == Engagement.id)
                       .correlate(Engagement).scalar_subquery())
@@ -238,7 +244,7 @@ async def get_dashboard_stats(
         func.count().filter(Finding.status.in_(open_statuses)),
     ).where(Finding.created_by == current_user.id)
     my_month_q = select(func.count()).where(
-        Finding.created_by == current_user.id, Finding.created_at >= first_of_month)
+        Finding.created_by == current_user.id, Finding.created_at >= first_of_month, counted)
     my_tests_q = (
         select(func.count(TestCase.id))
         .join(Engagement, TestCase.engagement_id == Engagement.id)

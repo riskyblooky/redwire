@@ -1,6 +1,7 @@
 'use client';
 
-import { FINDING_STATUS_BADGE, FINDING_STATUS_OPTIONS, FINDING_REMEDIATION_TARGET, FINDING_NEEDS_PEER_REVIEW } from '@/lib/finding-status';
+import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
+import { FindingStatusSelect } from '@/components/findings/finding-status-select';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -15,14 +16,28 @@ import {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog';
 import {
-    Edit, Trash2, FileText, Server, Bug,
-    Sparkles, Lock, CheckSquare, User, Clock, Radar, Layers, Plus,
-    ExternalLink, AlertTriangle, ShieldAlert, Link as LinkIcon,
-    Circle, Eye, CheckCircle2, Wrench, Target, Copy, Check,
+    Edit,
+    Trash2,
+    FileText,
+    Server,
+    Bug,
+    Sparkles,
+    Lock,
+    CheckSquare,
+    User,
+    Clock,
+    Radar,
+    Layers,
+    Plus,
+    ExternalLink,
+    AlertTriangle,
+    ShieldAlert,
+    Link as LinkIcon,
+    CheckCircle2,
+    Target,
+    Copy,
+    Check,
 } from 'lucide-react';
-import {
-    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select';
 import { useFinding, useDeleteFinding, useUpdateFinding, useTags, setAssetRemediation } from '@/lib/hooks/use-findings';
 import { useScoreModelLabel } from '@/lib/hooks/use-scoring';
 import { useFindingReviews } from '@/lib/hooks/use-finding-reviews';
@@ -78,7 +93,6 @@ import { TYPE_FALLBACK_HEX } from '@/lib/type-style';
 
 
 
-const statusBadge = FINDING_STATUS_BADGE;
 
 
 
@@ -97,6 +111,9 @@ interface FindingDetailSheetProps {
 export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange, nonModal }: FindingDetailSheetProps) {
     const router = useRouter();
     const fid = findingId || '';
+    const statuses = useFindingStatuses();
+    const remediationTarget = statuses.one('remediation_target');
+    const remediationLabel = statuses.label(remediationTarget);
 
 
     const { data: finding, isLoading } = useFinding(fid);
@@ -180,7 +197,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
             if (cached && data.remediated) {
                 const allRemediated = (cached.assets || []).every((a: any) => a.remediated);
                 const totalAssets = (cached.assets || []).length;
-                if (allRemediated && totalAssets > 0 && cached.status !== FINDING_REMEDIATION_TARGET) {
+                if (remediationTarget && allRemediated && totalAssets > 0 && cached.status !== remediationTarget) {
                     setShowRemediatePrompt(true);
                 }
             }
@@ -194,8 +211,8 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
     });
 
     const markRemediated = useMutation({
-        mutationFn: async () => { await updateFinding.mutateAsync({ id: fid, status: FINDING_REMEDIATION_TARGET }); },
-        onSuccess: () => { toast.success('Finding marked as Remediated'); setShowRemediatePrompt(false); },
+        mutationFn: async () => { await updateFinding.mutateAsync({ id: fid, status: remediationTarget! }); },
+        onSuccess: () => { toast.success(`Finding marked as ${remediationLabel}`); setShowRemediatePrompt(false); },
         onError: () => { toast.error('Failed to update finding status'); },
     });
 
@@ -205,11 +222,11 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
             for (const asset of unremediated) {
                 await api.post(`/findings/${fid}/assets/${asset.id}/remediate`);
             }
-            await updateFinding.mutateAsync({ id: fid, status: FINDING_REMEDIATION_TARGET });
+            await updateFinding.mutateAsync({ id: fid, status: remediationTarget! });
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['findings', fid] });
-            toast.success('All assets remediated and finding marked as Remediated');
+            toast.success(`All assets remediated and finding marked as ${remediationLabel}`);
             setShowStatusRemediatePrompt(false);
         },
         onError: () => { toast.error('Failed to update remediation status'); },
@@ -217,8 +234,8 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
 
     const handleStatusChange = async (newStatus: string) => {
         if (!finding || newStatus === finding.status) return;
-        // Selecting REMEDIATED with unremediated assets → prompt to bulk-remediate.
-        if (newStatus === FINDING_REMEDIATION_TARGET) {
+        // Selecting the remediation status with unremediated assets → prompt to bulk-remediate.
+        if (remediationTarget && newStatus === remediationTarget) {
             const unremediated = (finding.assets || []).filter((a: any) => !a.remediated);
             if (unremediated.length > 0) {
                 setShowStatusRemediatePrompt(true);
@@ -226,21 +243,21 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
             }
         }
         // Peer-review gate: block the verify early (backend also enforces this).
-        if (FINDING_NEEDS_PEER_REVIEW.has(newStatus) && reviewSummary && reviewSummary.required && !reviewSummary.satisfied) {
+        if (statuses.has(newStatus, 'needs_peer_review') && reviewSummary && reviewSummary.required && !reviewSummary.satisfied) {
             const remaining = reviewSummary.min_approvals - reviewSummary.approvals;
             toast.error(
                 `Peer review required: this finding needs ${remaining} more approval${remaining === 1 ? '' : 's'} ` +
-                `(${reviewSummary.approvals}/${reviewSummary.min_approvals}) before it can be verified.`
+                `(${reviewSummary.approvals}/${reviewSummary.min_approvals}) before it can be set to ${statuses.label(newStatus)}.`
             );
             return;
         }
         // Warn before verifying with unresolved discussion threads.
-        if (FINDING_NEEDS_PEER_REVIEW.has(newStatus) && (finding.unresolved_thread_count || 0) > 0) {
+        if (statuses.has(newStatus, 'needs_peer_review') && (finding.unresolved_thread_count || 0) > 0) {
             const count = finding.unresolved_thread_count!;
             const ok = await confirm({
-                title: 'Verify finding with unresolved comments?',
-                description: `This finding has ${count} unresolved discussion ${count === 1 ? 'thread' : 'threads'}. Marking it Verified now will leave ${count === 1 ? 'that thread' : 'those threads'} open. Continue anyway?`,
-                confirmLabel: 'Verify anyway',
+                title: `Set to ${statuses.label(newStatus)} with unresolved comments?`,
+                description: `This finding has ${count} unresolved discussion ${count === 1 ? 'thread' : 'threads'}. Setting it to ${statuses.label(newStatus)} now will leave ${count === 1 ? 'that thread' : 'those threads'} open. Continue anyway?`,
+                confirmLabel: 'Continue anyway',
                 variant: 'warning',
             });
             if (!ok) return;
@@ -349,43 +366,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                                                     <Badge className={cn('px-2 py-0.5 text-[10px] font-bold uppercase border', severityBadge[val] || severityBadge.INFO)}>{val}</Badge>
                                                 )}
                                             />
-                                            <Select
-                                                value={finding.status}
-                                                onValueChange={handleStatusChange}
-                                                disabled={!canEdit}
-                                            >
-                                                <SelectTrigger
-                                                    className={cn(
-                                                        'h-6 w-auto gap-1.5 px-2 py-0 text-[10px] font-bold uppercase tracking-wider border rounded-md [&>svg]:h-3 [&>svg]:w-3 [&>svg]:opacity-60',
-                                                        statusBadge[finding.status] || statusBadge.OPEN,
-                                                        !canEdit && 'opacity-60 cursor-not-allowed'
-                                                    )}
-                                                >
-                                                    <SelectValue>
-                                                        {(() => {
-                                                            const opt = FINDING_STATUS_OPTIONS.find(o => o.value === finding.status);
-                                                            if (!opt) return finding.status?.replace('_', ' ');
-                                                            const I = opt.Icon;
-                                                            return (
-                                                                <span className="flex items-center gap-1.5">
-                                                                    <I className={cn('h-3 w-3', opt.iconClass)} />
-                                                                    <span>{opt.label}</span>
-                                                                </span>
-                                                            );
-                                                        })()}
-                                                    </SelectValue>
-                                                </SelectTrigger>
-                                                <SelectContent className="bg-slate-900 border-slate-800 text-white">
-                                                    {FINDING_STATUS_OPTIONS.map(({ value, label, Icon, iconClass }) => (
-                                                        <SelectItem key={value} value={value} className="text-xs font-semibold focus:bg-slate-800">
-                                                            <span className="flex items-center gap-2">
-                                                                <Icon className={cn('h-3.5 w-3.5', iconClass)} />
-                                                                <span className="uppercase tracking-wider">{label}</span>
-                                                            </span>
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
+                                            <FindingStatusSelect value={finding.status} onChange={handleStatusChange} disabled={!canEdit} size="sm" />
                                             {(finding.category || canEdit) && (
                                                 <InlineComboboxField
                                                     value={finding.category || ''}
@@ -1007,7 +988,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                             All Assets Remediated
                         </DialogTitle>
                         <DialogDescription className="text-slate-400">
-                            All assets for <span className="text-white font-semibold">{finding?.title}</span> have been marked as remediated. Would you like to update the finding status to <span className="text-green-400 font-semibold">REMEDIATED</span>?
+                            All assets for <span className="text-white font-semibold">{finding?.title}</span> have been marked as remediated. Would you like to update the finding status to <span className="text-green-400 font-semibold">{remediationLabel}</span>?
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter className="gap-2 sm:gap-0">
@@ -1015,7 +996,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                             Not Now
                         </Button>
                         <Button className="bg-green-600 hover:bg-green-500 text-white" onClick={() => markRemediated.mutate()} disabled={markRemediated.isPending}>
-                            {markRemediated.isPending ? (<><Spinner className="mr-2" /> Updating...</>) : 'Mark as Remediated'}
+                            {markRemediated.isPending ? (<><Spinner className="mr-2" /> Updating...</>) : `Mark as ${remediationLabel}`}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -1030,7 +1011,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                             Unremediated Assets
                         </DialogTitle>
                         <DialogDescription className="text-slate-400">
-                            There {(finding?.assets || []).filter((a: any) => !a.remediated).length === 1 ? 'is' : 'are'} <span className="text-white font-semibold">{(finding?.assets || []).filter((a: any) => !a.remediated).length}</span> unremediated asset{(finding?.assets || []).filter((a: any) => !a.remediated).length === 1 ? '' : 's'} on this finding. Marking the finding as <span className="text-green-400 font-semibold">REMEDIATED</span> will also mark all assets as remediated.
+                            There {(finding?.assets || []).filter((a: any) => !a.remediated).length === 1 ? 'is' : 'are'} <span className="text-white font-semibold">{(finding?.assets || []).filter((a: any) => !a.remediated).length}</span> unremediated asset{(finding?.assets || []).filter((a: any) => !a.remediated).length === 1 ? '' : 's'} on this finding. Marking the finding as <span className="text-green-400 font-semibold">{remediationLabel}</span> will also mark all assets as remediated.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter className="gap-2 sm:gap-0">

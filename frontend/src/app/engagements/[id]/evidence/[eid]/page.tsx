@@ -76,7 +76,7 @@ import { useCollaboration, useLiveInvalidate } from '@/lib/hooks/use-collaborati
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { EntityClassificationField } from '@/components/marking/entity-classification-field';
 import { Spinner } from '@/components/ui/spinner';
-import { FINDING_EVIDENCE_LOCKED, FINDING_STATUS_LABELS } from '@/lib/finding-status';
+import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 
 export default function EvidenceDetailPage({ params }: { params: Promise<{ id: string; eid: string }> }) {
     const { id, eid } = useParams(params);
@@ -84,6 +84,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
     const searchParams = useSearchParams();
     const source = searchParams?.get('source');
     const { data: evidence, isLoading: isLoadingEvidence, error: evidenceError } = useEvidence(eid);
+    const findingStatuses = useFindingStatuses();
     const { data: engagement, isLoading: isLoadingEngagement } = useEngagement(id);
 
     const { activeUsers } = useCollaboration({
@@ -190,15 +191,15 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
     };
 
     // Open an editor, but warn first if the attachment is locked by chain of
-    // custody (parent finding VERIFIED) — the save would be rejected with a 409,
+    // custody (parent finding's status is evidence-locked) — the save would be rejected with a 409,
     // so let the user back out before spending effort editing.
     const openEditor = async (which: 'image' | 'text' | 'csv') => {
-        const locked = !!evidence?.finding_id && FINDING_EVIDENCE_LOCKED.has(evidence?.finding_status ?? '');
+        const locked = !!evidence?.finding_id && findingStatuses.has(evidence?.finding_status, 'evidence_locked');
         if (locked) {
             const ok = await confirmDialog({
                 title: 'Attachment is locked',
                 description:
-                    `The parent finding is ${FINDING_STATUS_LABELS[evidence?.finding_status ?? ''] ?? evidence?.finding_status}, so this attachment is locked for chain-of-custody integrity. Any edit will be rejected when you try to save. Open the editor anyway?`,
+                    `The parent finding is ${findingStatuses.label(evidence?.finding_status)}, so this attachment is locked for chain-of-custody integrity. Any edit will be rejected when you try to save. Open the editor anyway?`,
                 confirmLabel: 'Open anyway',
                 variant: 'warning',
             });

@@ -59,7 +59,9 @@ def test_download_streams_and_url_points():
 
 
 # Parameters that aren't an entity's id.
-_NOT_IDS = {"category", "entity_type", "entity", "slot", "slug", "field", "resource_type", "path"}
+# status_key: finding statuses are addressed by their immutable key (what
+# findings store), not a surrogate id.
+_NOT_IDS = {"category", "entity_type", "entity", "slot", "slug", "field", "resource_type", "path", "status_key"}
 _VAGUE = {"id", "item_id", "cat_id", "artifact_id", "vault_id"}
 
 

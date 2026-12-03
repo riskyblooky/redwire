@@ -11,7 +11,7 @@
  */
 'use client';
 
-import { FINDING_STATUS_BADGE } from '@/lib/finding-status';
+import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
@@ -45,7 +45,8 @@ import { useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 
-const FindingRow = ({ finding, router, severityColors, statusColors, getSeverityIcon, handleDelete, isDeleting }: any) => {
+const FindingRow = ({ finding, router, severityColors, getSeverityIcon, handleDelete, isDeleting }: any) => {
+    const statuses = useFindingStatuses();
     const canEdit = useCanEdit(finding.engagement_id, 'finding', finding.created_by);
     const canDelete = useCanDelete(finding.engagement_id, 'finding', finding.created_by);
 
@@ -67,8 +68,8 @@ const FindingRow = ({ finding, router, severityColors, statusColors, getSeverity
                 </Badge>
             </TableCell>
             <TableCell>
-                <Badge variant="outline" className={statusColors[finding.status]}>
-                    {finding.status.replace('_', ' ')}
+                <Badge variant="outline" style={statuses.badgeStyle(finding.status)}>
+                    {statuses.label(finding.status)}
                 </Badge>
             </TableCell>
             <TableCell>
@@ -128,7 +129,6 @@ import { ScoreModelPolicyBadge } from '@/components/findings/score-model-policy-
 
 
 
-const statusColors = FINDING_STATUS_BADGE;
 
 type SortField = 'title' | 'severity' | 'status' | 'created_at';
 type SortOrder = 'asc' | 'desc';
@@ -334,7 +334,6 @@ function FindingsList() {
                                                     finding={f}
                                                     router={router}
                                                     severityColors={severityColors}
-                                                    statusColors={statusColors}
                                                     getSeverityIcon={getSeverityIcon}
                                                     handleDelete={handleDelete}
                                                     isDeleting={deleteFinding.isPending}

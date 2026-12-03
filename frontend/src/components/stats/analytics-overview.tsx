@@ -28,12 +28,12 @@
  *
  * Recharts: `BarChart`, `PieChart`, `AreaChart`, `RadialBarChart`.
  * Helpers: `StatCard`, `LoadingPlaceholder`, `EmptyState`.
- * Colour maps: `SEVERITY_COLORS`, `STATUS_COLORS`, `ENGAGEMENT_STATUS_HEX`,
+ * Colour maps: `SEVERITY_COLORS`, the configured finding status colours, `ENGAGEMENT_STATUS_HEX`,
  * `CLEANUP_STATUS_HEX`, `ACCENT_COLORS`.
  */
 'use client';
 
-import { FINDING_STATUS_HEX } from '@/lib/finding-status';
+import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { useState, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { parseUTCDate, parseDateOnly } from '@/lib/utils';
@@ -77,7 +77,6 @@ import { EmptyState } from '@/components/ui/empty-state';
 type TimeRange = '7d' | '30d' | '90d' | '180d' | 'custom';
 
 // ─── Shared constants ───
-const STATUS_COLORS = FINDING_STATUS_HEX;
 const ACCENT_COLORS = ['#818cf8', '#3b82f6', '#06b6d4', '#10b981', '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#8b5cf6', '#14b8a6'];
 
 const TOOLTIP_STYLE = {
@@ -173,6 +172,8 @@ export default function AnalyticsOverview() {
     const { data: engagementStatus, isLoading: engStatusLoading } = useEngagementStatus(dateRangeParams);
     const { data: findingsByCategory, isLoading: catLoading } = useFindingsByCategory(dateRangeParams);
     const { data: findingsByStatus, isLoading: fStatusLoading } = useFindingsByStatus(dateRangeParams);
+    const findingStatuses = useFindingStatuses();
+    const statusSlices = (findingsByStatus?.statuses || []).map(e => ({ ...e, key: e.status, status: findingStatuses.label(e.status) }));
     const { data: engTypes, isLoading: typesLoading } = useEngagementTypeStats(dateRangeParams);
     const { data: engMetrics, isLoading: metricsLoading } = useEngagementMetrics(dateRangeParams);
     const { data: operators, isLoading: opsLoading } = useOperatorPerformance(dateRangeParams);
@@ -373,11 +374,11 @@ export default function AnalyticsOverview() {
                                     {fStatusLoading ? <LoadingPlaceholder /> : (
                                         <ResponsiveContainer width="100%" height={280}>
                                             <PieChart>
-                                                <Pie data={findingsByStatus?.statuses || []} cx="50%" cy="50%" innerRadius={50} outerRadius={90}
+                                                <Pie data={statusSlices} nameKey="status" cx="50%" cy="50%" innerRadius={50} outerRadius={90}
                                                     labelLine={false} label={({ status, percent }: any) => `${status}: ${(percent * 100).toFixed(0)}%`}
                                                     dataKey="count" paddingAngle={2}>
-                                                    {findingsByStatus?.statuses.map((e, i) => (
-                                                        <Cell key={i} fill={STATUS_COLORS[e.status] || '#64748b'} />
+                                                    {statusSlices.map((e, i) => (
+                                                        <Cell key={i} fill={findingStatuses.color(e.key)} />
                                                     ))}
                                                 </Pie>
                                                 <Tooltip {...TOOLTIP_STYLE} />

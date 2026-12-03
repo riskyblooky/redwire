@@ -15,7 +15,8 @@ from database import get_db
 
 from models.user import User
 from utils import status_roles
-from models.finding import Finding, Severity, FindingStatus, Tag
+from models.finding import Finding, Severity, Tag
+from models.finding_status import FindingStatusDef
 from scoring.registry import scoring_registry
 from scoring.engine import evaluate as evaluate_score, ScoringError
 from scoring.display import outcome_label
@@ -44,6 +45,13 @@ from schemas.version import VersionDetail, VersionRestored, VersionSummary
 from utils.versioning import get_version, list_versions, load_version
 
 router = APIRouter(prefix="/findings", tags=["findings"])
+
+
+def _status_sort_order():
+    """Sort findings by their status's configured position, not its key."""
+    return (select(FindingStatusDef.sort_order)
+            .where(FindingStatusDef.key == Finding.status)
+            .correlate(Finding).scalar_subquery())
 
 def _finding_list_filters(current_user: User, engagement_id, severity, status, category, tag,
                           created_by, created_after, term) -> list:
@@ -87,7 +95,7 @@ async def get_findings(
     current_user: User = Depends(get_current_user),
     engagement_id: Optional[str] = Query(None),
     severity: Optional[List[Severity]] = Query(None),
-    status: Optional[List[FindingStatus]] = Query(None),
+    status: Optional[List[str]] = Query(None),
     category: Optional[List[str]] = Query(None),
     tag: Optional[List[str]] = Query(None, description="Tag ids; any of them."),
     created_by: Optional[str] = Query(None, max_length=100, description="Creator username contains."),
@@ -129,7 +137,7 @@ async def get_findings(
         "created_at": Finding.created_at,
         "updated_at": Finding.updated_at,
         "title": func.lower(Finding.title),
-        "status": Finding.status,
+        "status": _status_sort_order(),
         "category": func.lower(Finding.category),
         "cvss_score": Finding.cvss_score,
         "unresolved_thread_count": unresolved,
@@ -267,6 +275,7 @@ async def get_remediation_summary(
         remediators = {u.id: u for u in user_result.scalars().all()}
 
     # Build per-finding data with remediation stats
+    statuses = await status_roles.finding_statuses(db)
     by_status = {}
     by_severity = {}
     total_assets_all = 0
@@ -290,7 +299,7 @@ async def get_remediation_summary(
             unresolved_counts[rid] = cnt
 
     for f in findings:
-        status_val = f.status.value if f.status else status_roles.FINDING_INITIAL.value
+        status_val = f.status or statuses.initial
         severity_val = f.severity.value if f.severity else "INFO"
         by_status[status_val] = by_status.get(status_val, 0) + 1
         by_severity[severity_val] = by_severity.get(severity_val, 0) + 1
@@ -514,6 +523,7 @@ async def create_finding(
 
     new_finding = Finding(
         **finding_dict,
+        status=(await status_roles.finding_statuses(db)).initial,
         created_by=current_user.id
     )
     new_finding.custom_fields = await validate_custom_fields("finding", finding_data.custom_fields, db)
@@ -589,7 +599,7 @@ async def create_finding(
         details=f"Created finding: {new_finding.title}",
         extra_context={
             "severity": new_finding.severity.value if new_finding.severity else None,
-            "status": new_finding.status.value if new_finding.status else None,
+            "status": new_finding.status,
             "cvss_score": float(new_finding.cvss_score) if new_finding.cvss_score is not None else None,
             "tags": [t.name.lower() for t in (new_finding.tags or [])],
         },
@@ -624,15 +634,14 @@ async def _require_finding_edit(finding: Finding, current_user: User, db: AsyncS
     return can_override, finding.created_by == current_user.id
 
 
-def _status_name(st) -> str:
-    return getattr(st, "value", str(st))
-
-
 async def _assert_status_change_allowed(
-    db: AsyncSession, finding: Finding, new_status, *, is_admin: bool, is_owner: bool, user_id: str,
+    db: AsyncSession, finding: Finding, new_status: str, *, is_admin: bool, is_owner: bool, user_id: str,
+    statuses: status_roles.FindingStatuses,
 ) -> None:
     """Rules for moving a finding to ``new_status`` (shared by update and
     version restore)."""
+    if new_status not in statuses:
+        raise HTTPException(status_code=422, detail=f"Unknown finding status '{new_status}'")
     # Two-person rule: a finding's author cannot self-attest the terminal-state
     # transitions that downstream reports + dashboards treat as reviewed work.
     # Holders of override_engagement_workflow (admins; the Team Leads group by
@@ -640,7 +649,7 @@ async def _assert_status_change_allowed(
     if (
         is_owner
         and not is_admin
-        and new_status in status_roles.FINDING_NO_SELF_ATTEST
+        and new_status in statuses.no_self_attest
     ):
         logger.warning(
             "Blocked self-attestation on finding %s by author %s: status→%s",
@@ -648,13 +657,13 @@ async def _assert_status_change_allowed(
         )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Finding authors cannot set their own finding to {_status_name(new_status)}. A separate reviewer must make that status change.",
+            detail=f"Finding authors cannot set their own finding to {statuses.label(new_status)}. A separate reviewer must make that status change.",
         )
 
     # Peer-review gate: when enabled, a finding needs enough non-author approvals
     # before it can transition to VERIFIED — enforced for everyone (leads/admins
     # included), since the point is to gate the verify action itself.
-    if new_status in status_roles.FINDING_NEEDS_PEER_REVIEW and finding.status not in status_roles.FINDING_NEEDS_PEER_REVIEW:
+    if new_status in statuses.needs_peer_review and finding.status not in statuses.needs_peer_review:
         from utils.peer_review import assert_finding_verifiable
         await assert_finding_verifiable(db, finding)
 
@@ -714,13 +723,15 @@ async def update_finding(
     # Only an actual transition is gated: the edit form resends the current
     # status with every save, so an author fixing a typo in their own VERIFIED
     # finding was refused as "self-attesting" a status it already had.
+    statuses = await status_roles.finding_statuses(db)
     if "status" in update_data and update_data["status"] != finding.status:
         await _assert_status_change_allowed(
             db, finding, update_data["status"], is_admin=is_admin, is_owner=is_owner, user_id=current_user.id,
+            statuses=statuses,
         )
 
     # Capture old status before applying updates (for notification)
-    old_status = finding.status.value if finding.status else None
+    old_status = finding.status
 
     # Capture change summary before applying updates
     change_details = build_change_summary(finding, update_data, label=f"Updated finding '{finding.title}'")
@@ -804,7 +815,7 @@ async def update_finding(
         details=change_details,
         extra_context={
             "severity": finding.severity.value if finding.severity else None,
-            "status": finding.status.value if finding.status else None,
+            "status": finding.status,
             "cvss_score": float(finding.cvss_score) if finding.cvss_score is not None else None,
             "tags": [t.name.lower() for t in (finding_with_tags.tags or [])],
             "changes": changes,
@@ -812,7 +823,7 @@ async def update_finding(
     )
 
     # Notify finding creator if status changed
-    new_status = finding.status.value if finding.status else None
+    new_status = finding.status
     if "status" in update_data and old_status != new_status:
         from utils.collaboration import create_notification
         if finding.created_by and finding.created_by != current_user.id:
@@ -822,7 +833,7 @@ async def update_finding(
                     user_id=finding.created_by,
                     event_type="finding_status_changed",
                     title=f"Finding status updated: {finding.title}",
-                    message=f"{current_user.full_name or current_user.username} changed status from {old_status} to {new_status}",
+                    message=f"{current_user.full_name or current_user.username} changed status from {statuses.label(old_status)} to {statuses.label(new_status)}",
                     link=f"/findings/{finding.id}?engagementId={finding.engagement_id}",
                     actor_id=current_user.id,
                     engagement_id=finding.engagement_id,
@@ -1016,10 +1027,14 @@ async def restore_finding_version(
     if update_data.get("severity") is not None:
         update_data["severity"] = Severity(update_data["severity"])
     if update_data.get("status") is not None:
-        update_data["status"] = FindingStatus(update_data["status"])
-        if update_data["status"] != finding.status:
+        statuses = await status_roles.finding_statuses(db)
+        if update_data["status"] not in statuses:
+            # The snapshot's status has since been deleted: keep the current one.
+            del update_data["status"]
+        elif update_data["status"] != finding.status:
             await _assert_status_change_allowed(
                 db, finding, update_data["status"], is_admin=is_admin, is_owner=is_owner, user_id=current_user.id,
+                statuses=statuses,
             )
 
     # Snapshot the current state first, then apply the restored values.
@@ -1117,11 +1132,12 @@ async def upload_evidence(
     await require_engagement_perm(current_user, finding.engagement_id, Permission.EVIDENCE_CREATE, db,
                                   action="add evidence to this finding")
 
-    if finding.status in status_roles.FINDING_EVIDENCE_LOCKED:
+    statuses = await status_roles.finding_statuses(db)
+    if finding.status in statuses.evidence_locked:
         # Chain of custody: what was verified is what the report proves.
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Finding is VERIFIED: move it back to another status to add evidence.",
+            detail=f"Finding is {statuses.label(finding.status)}: evidence is locked. Move it to another status to add evidence.",
         )
 
     from utils.evidence_upload import store_evidence

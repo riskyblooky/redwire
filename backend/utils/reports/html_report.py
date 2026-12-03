@@ -39,7 +39,7 @@ class HTMLReportGenerator:
                  cleanup_artifacts=None, theme=None, storage=None,
                  markdown_image_map=None, marking_profile=None,
                  finding_custom_fields=None, chain_edges=None,
-                 chain_vault_items=None):
+                 chain_vault_items=None, finding_statuses=None):
         self.engagement = engagement
         self.theme = theme
         self.storage = storage
@@ -47,7 +47,8 @@ class HTMLReportGenerator:
             engagement, sections, findings, testcases, cleanup_artifacts,
             theme=theme, marking_profile=marking_profile,
             finding_custom_fields=finding_custom_fields,
-            default_title=_DEFAULTS['cover_title'])
+            default_title=_DEFAULTS['cover_title'],
+            finding_statuses=finding_statuses)
         # Operator-authored attack-chain edges (ChainLink) + touched vault
         # items. Empty → payload's `chain` is [] and the interactive graph
         # renders exactly as before.

@@ -208,9 +208,9 @@ TOOLS: list[ToolSpec] = [
                                      'title': {'type': 'string', 'description': 'New title'},
                                      'severity': {'type': 'string',
                                                   'enum': ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO']},
+                                     # enum filled from the configured statuses (with_finding_statuses)
                                      'status': {'type': 'string',
-                                                'description': 'New finding status',
-                                                'enum': ['OPEN', 'IN_REVIEW', 'VERIFIED', 'REMEDIATED', 'CLOSED']},
+                                                'description': 'New finding status (a status key)'},
                                      'description': {'type': 'string', 'description': 'Updated description (markdown)'},
                                      'impact': {'type': 'string', 'description': 'Updated impact (markdown)'},
                                      'mitigations': {'type': 'string', 'description': 'Updated mitigations (markdown)'},
@@ -852,20 +852,38 @@ for _spec in TOOLS:
 BY_NAME: dict[str, ToolSpec] = {t.name: t for t in TOOLS}
 
 
-def mcp_catalog() -> list[dict]:
+def _finding_status_schema(schema: dict, statuses) -> dict:
+    """``schema`` with update_finding's status enum set from the configured
+    finding statuses (admin-editable, so it can't be a literal here)."""
+    prop = schema.get("properties", {}).get("status")
+    if prop is None or statuses is None:
+        return schema
+    labels = ", ".join(f"{k} ({statuses.label(k)})" for k in statuses.keys)
+    return {**schema, "properties": {**schema["properties"], "status": {
+        **prop, "enum": list(statuses.keys), "description": f"New finding status. One of: {labels}"}}}
+
+
+def _with_statuses(t: "ToolSpec", d: dict, statuses) -> dict:
+    if t.name == "update_finding":
+        key = "input_schema" if "input_schema" in d else "parameters"
+        d[key] = _finding_status_schema(d[key], statuses)
+    return d
+
+
+def mcp_catalog(finding_statuses=None) -> list[dict]:
     """What ``GET /ai/tool-registry`` returns to the MCP server."""
-    return [asdict(t) for t in TOOLS if t.mcp]
+    return [_with_statuses(t, asdict(t), finding_statuses) for t in TOOLS if t.mcp]
 
 
 def in_app_tools() -> list[ToolSpec]:
     return [t for t in TOOLS if t.in_app]
 
 
-def openai_tools() -> list[dict]:
+def openai_tools(finding_statuses=None) -> list[dict]:
     """The in-app chat's tool-use array (OpenAI function format)."""
-    return [{"type": "function", "function": {
+    return [{"type": "function", "function": _with_statuses(t, {
         "name": t.name, "description": t.description, "parameters": t.input_schema,
-    }} for t in in_app_tools()]
+    }, finding_statuses)} for t in in_app_tools()]
 
 
 # ── Calling a tool's route ───────────────────────────────────────────────

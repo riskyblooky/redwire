@@ -192,13 +192,14 @@ async def _write_tools_enabled_setting(db: AsyncSession) -> bool:
 
 
 @router.get("/tool-registry", response_model=ai_schemas.ToolCatalog)
-async def tool_registry(current_user: User = Depends(get_current_user)):
+async def tool_registry(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """The MCP server's tool catalog and how each tool calls the API
     (utils/ai_tool_registry.py). The MCP server reads it with the caller's
     token; nothing in it is secret, and every call it describes is still
     authorized by the endpoint it reaches."""
     from utils.ai_tool_registry import mcp_catalog
-    return {"tools": mcp_catalog()}
+    from utils.status_roles import finding_statuses
+    return {"tools": mcp_catalog(await finding_statuses(db))}
 
 
 # ── public: check if AI is enabled ────────────────────────────────────
@@ -501,11 +502,12 @@ _EXAMPLE_FIELD_COLUMNS: dict[str, dict[str, str]] = {
 }
 
 
-def _build_mcp_tools() -> list[dict]:
+async def _build_mcp_tools(db: AsyncSession) -> list[dict]:
     """The in-app chat's tool-use array, from the shared registry
     (utils/ai_tool_registry.py; the MCP server reads the same list)."""
     from utils.ai_tool_registry import openai_tools
-    return openai_tools()
+    from utils.status_roles import finding_statuses
+    return openai_tools(await finding_statuses(db))
 
 
 # ── Write-tool gate (Claude-Code-style approval, GHSA-q4x9 follow-up) ──
@@ -709,7 +711,7 @@ async def ai_chat(
     for msg in request.messages:
         api_messages.append({"role": msg.role, "content": msg.content})
 
-    tools = _build_mcp_tools() if mcp_enabled else None
+    tools = await _build_mcp_tools(db) if mcp_enabled else None
 
     # Bind ``current_user`` + ``db`` into the closure since the
     # generator runs after the route returns. Pinning ``user_id`` to

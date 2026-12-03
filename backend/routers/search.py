@@ -769,7 +769,7 @@ async def global_search(
                 "id": row.id,
                 "title": row.title,
                 "subtitle": f"{row.severity.value if row.severity else ''} · {row.category or 'Uncategorized'}",
-                "status": row.status.value if row.status else None,
+                "status": row.status or None,
                 "description": _snippet(row.description),
                 "fields": fields,
                 "engagement_name": row.engagement_name,

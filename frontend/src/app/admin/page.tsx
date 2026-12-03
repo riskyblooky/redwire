@@ -77,6 +77,7 @@ import { RegistrationCodeManagement } from '@/components/admin/registration-code
 import { PermissionsManagement } from '@/components/admin/permissions-management';
 import { StatsScopeSettings } from '@/components/admin/stats-scope-settings';
 import { PeerReviewSettings } from '@/components/admin/peer-review-settings';
+import { FindingStatusSettings } from '@/components/admin/finding-status-settings';
 import { ScoringPolicySettings } from '@/components/admin/scoring-policy-settings';
 import { TypeManagement } from '@/components/admin/type-management';
 import { AuthSettingsManagement } from '@/components/admin/auth-settings';
@@ -709,6 +710,7 @@ export default function AdminPage() {
                         {(isAdminView || myPerms.includes('manage_stats_pages')) && <StatsScopeSettings />}
                         {(isAdminView || myPerms.includes('manage_site_settings')) && (
                             <>
+                                <FindingStatusSettings />
                                 <PeerReviewSettings />
                                 <ScoringPolicySettings />
                             </>

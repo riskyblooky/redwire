@@ -159,7 +159,7 @@ async def get_attack_graph(
                 "label": row.title,
                 "subtitle": row.category or "Uncategorized",
                 "severity": row.severity.value if row.severity else "info",
-                "status": row.status.value if row.status else "open",
+                "status": row.status or "open",
                 "entityId": row.id,
             },
         })
