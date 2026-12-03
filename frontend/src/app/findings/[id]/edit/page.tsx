@@ -15,7 +15,7 @@
 'use client';
 
 import { RecordUnavailable } from '@/components/ui/record-unavailable';
-import { FINDING_STATUSES } from '@/lib/finding-status';
+import { FINDING_STATUSES, FINDING_NEEDS_PEER_REVIEW } from '@/lib/finding-status';
 import type { EditorChangeMeta } from '@/components/ui/tiptap-editor';
 import { useParams } from '@/lib/hooks/use-params';
 import { buildFindingContext } from '@/lib/ai-entity-context';
@@ -350,8 +350,8 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
         // Only fires when the user actually changes the status to VERIFIED on this save.
         const previousStatus = finding?.status?.toUpperCase().trim();
         if (
-            formData.status === 'VERIFIED' &&
-            previousStatus !== 'VERIFIED' &&
+            FINDING_NEEDS_PEER_REVIEW.has(formData.status) &&
+            !FINDING_NEEDS_PEER_REVIEW.has(previousStatus ?? '') &&
             (finding?.unresolved_thread_count || 0) > 0
         ) {
             const count = finding!.unresolved_thread_count!;

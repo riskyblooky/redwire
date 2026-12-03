@@ -28,7 +28,7 @@ from models.testcase import TestCase
 from models.finding import Finding, Severity
 from models.note import Note
 from models.vault import VaultItem
-from models.cleanup_artifact import CleanupArtifact, CleanupArtifactStatus
+from models.cleanup_artifact import CleanupArtifact
 from models.associations import FindingAttackTechnique, TestCaseAttackTechnique
 from models.associations import NoteFinding, NoteTestCase, NoteAsset, NoteVaultItem, NoteCleanupArtifact
 from models.associations import IntelItemFinding, IntelItemTestCase, InfraItemFinding, InfraItemTestCase
@@ -47,6 +47,7 @@ from auth.permissions import has_global_permission
 from models.permission import Permission
 from datetime import datetime, timedelta
 from utils.timeutil import wall_clock
+from utils import status_roles
 
 logger = logging.getLogger(__name__)
 
@@ -253,7 +254,7 @@ async def get_engagements(
     # attached to the paged query — the count doesn't need them.
     base_filters = []
     if not include_proposed:
-        base_filters.append(Engagement.status != EngagementStatus.PROPOSED)
+        base_filters.append(Engagement.status != status_roles.ENGAGEMENT_PIPELINE)
 
     # "See all engagements" is granted by the admin roles OR the
     # VIEW_ALL_ENGAGEMENTS global permission (via a group). The list endpoint
@@ -394,7 +395,7 @@ async def get_proposed_engagements(
             selectinload(Engagement.phases),
             selectinload(Engagement.tags),
         )
-        .where(Engagement.status == EngagementStatus.PROPOSED)
+        .where(Engagement.status == status_roles.ENGAGEMENT_PIPELINE)
         .order_by(Engagement.start_date.asc())
     )
     result = await db.execute(query)
@@ -495,7 +496,7 @@ async def get_engagement_counts(
         counts["attachments"] = await _count(Evidence)
     if Permission.CLEANUP_VIEW.value in held:
         counts["cleanup"] = await _count(CleanupArtifact)
-        counts["cleanup_pending"] = await _count(CleanupArtifact, CleanupArtifactStatus.PENDING == CleanupArtifact.status)
+        counts["cleanup_pending"] = await _count(CleanupArtifact, CleanupArtifact.status.in_(list(status_roles.CLEANUP_OUTSTANDING)))
     return counts
 
 
@@ -741,7 +742,7 @@ async def create_engagement(
             db.add(EngagementTag(engagement_id=new_engagement.id, tag_id=tid))
 
     # Auto-create phases for non-PROPOSED engagements
-    if new_engagement.status != EngagementStatus.PROPOSED:
+    if new_engagement.status != status_roles.ENGAGEMENT_PIPELINE:
         await auto_create_default_phases(db, new_engagement)
 
     await db.commit()
@@ -815,7 +816,7 @@ async def update_engagement(
     # is signed off, only holders of override_engagement_workflow may modify any field, including
     # reopening the status — this blocks both post-signoff tampering and the
     # one-shot reopen-edit-recomplete cover-up. (override_engagement_workflow)
-    if engagement.status == EngagementStatus.COMPLETED and not can_override:
+    if engagement.status == status_roles.ENGAGEMENT_TERMINAL and not can_override:
         logger.warning(
             "Blocked update on COMPLETED engagement %s by user %s",
             engagement.id, current_user.id,
@@ -996,8 +997,8 @@ async def update_engagement(
     # Auto-create phases when promoting from PROPOSED (and no phases exist
     # yet), in the same commit as the update.
     if (
-        old_eng_status == EngagementStatus.PROPOSED
-        and engagement.status != EngagementStatus.PROPOSED
+        old_eng_status == status_roles.ENGAGEMENT_PIPELINE
+        and engagement.status != status_roles.ENGAGEMENT_PIPELINE
     ):
         existing = await db.execute(
             select(EngagementPhase).where(EngagementPhase.engagement_id == engagement_id)

@@ -26,7 +26,7 @@ import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
-import { canTransition, STATUS_PHASE_INDEX, ENGAGEMENT_STATUSES } from '@/lib/engagement-status';
+import { canTransition, STATUS_PHASE_INDEX, ENGAGEMENT_STATUSES, ENGAGEMENT_PIPELINE } from '@/lib/engagement-status';
 import { useEffectiveScoringPolicy } from '@/lib/hooks/use-scoring';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -673,7 +673,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                                     <CardDescription>Set the planned start and end date for each phase</CardDescription>
                                 </CardHeader>
                                 <CardContent className="space-y-5">
-                                    {engagement.status === 'PROPOSED' ? (
+                                    {engagement.status === ENGAGEMENT_PIPELINE ? (
                                         <div className="flex items-start gap-3 p-4 rounded-xl border border-slate-700/50 bg-slate-900/20 text-slate-400">
                                             <Info className="h-4 w-4 text-teal-400 mt-0.5 shrink-0" />
                                             <p className="text-sm">Phases will be auto-created when this engagement is promoted from Proposed to Planning.</p>

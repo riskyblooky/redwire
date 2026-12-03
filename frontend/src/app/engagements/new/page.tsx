@@ -42,12 +42,12 @@ import { TagPickerField } from '@/components/engagements/tag-picker-field';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { apiErrorMessage } from '@/lib/api';
-import { ENGAGEMENT_STATUSES } from '@/lib/engagement-status';
+import { ENGAGEMENT_STATUSES, ENGAGEMENT_PIPELINE } from '@/lib/engagement-status';
 import { Spinner } from '@/components/ui/spinner';
 
 
 // A new engagement starts at Scoping or later.
-const NEW_ENGAGEMENT_STATUSES = ENGAGEMENT_STATUSES.filter(s => s.value !== 'PROPOSED');
+const NEW_ENGAGEMENT_STATUSES = ENGAGEMENT_STATUSES.filter(s => s.value !== ENGAGEMENT_PIPELINE);
 
 function SectionDivider({ label }: { label: string }) {
     return (

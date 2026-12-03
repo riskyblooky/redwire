@@ -6,17 +6,18 @@ from typing import List, Dict, Any, Optional
 from database import get_db
 import schemas.stats as stats_schemas
 from models.user import User
-from models.finding import Finding, Severity, FindingStatus
-from models.engagement import Engagement, EngagementStatus
+from models.finding import Finding, Severity
+from models.engagement import Engagement
 from models.evidence import Evidence
 from models.testcase import TestCase
-from models.cleanup_artifact import CleanupArtifact, CleanupArtifactStatus
+from models.cleanup_artifact import CleanupArtifact
 from models.associations import EngagementAssignment
 from models.discussion import ActivityLog
 from auth.dependencies import get_current_user
 from auth.rbac import apply_stats_scope, scope_to_assignments
 import asyncio
 from utils.timeutil import parse_iso_utc, utcnow
+from utils import status_roles
 
 router = APIRouter(prefix="/stats", tags=["stats"])
 
@@ -61,7 +62,7 @@ async def get_overview_stats(
     findings_query = select(func.count(Finding.id))
     engagements_query = select(func.count(Engagement.id))
     active_engagements_query = select(func.count(Engagement.id)).where(
-        Engagement.status.in_([EngagementStatus.PLANNING, EngagementStatus.IN_PROGRESS])
+        Engagement.status.in_(list(status_roles.ENGAGEMENT_ACTIVE))
     )
     # Evidence on a test case or the engagement itself counts too (the inner
     # join through Finding counted finding evidence only); its engagement is

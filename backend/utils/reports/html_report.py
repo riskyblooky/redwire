@@ -5,6 +5,7 @@ import io
 import re
 from utils.reports.content import _title_case, build_report_document
 from utils.reports.common import _DEFAULTS, _SEV_COLORS, _SEV_THEME_KEY, _escape_xml, _resolve_chain_edges, _t
+from utils.status_roles import cleanup_report_group
 
 _log = logging.getLogger(__name__)
 
@@ -171,7 +172,7 @@ class HTMLReportGenerator:
             src = ca.src
             cleanup.append({
                 't': ca.title, 'type': ca.artifact_type, 'sys': ca.location, 'owner': '',
-                'status': ca.status, 'mark': ca.mark.token,
+                'status': ca.status, 'group': cleanup_report_group(src.status), 'mark': ca.mark.token,
                 'finding': ca.finding_refs[0] if ca.finding_refs else None,
                 'asset': ca.assets[0] if ca.assets else None,
                 'note': _escape_xml((src.description or src.cleanup_notes or '')[:400]),

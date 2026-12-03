@@ -20,6 +20,7 @@ from models.permission import Permission
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
 from sqlalchemy.orm import selectinload
 from models.loaders import load, options
+from utils import status_roles
 
 from schemas.user_ref import user_ref
 
@@ -176,7 +177,7 @@ async def create_cleanup_artifact(
         **data.model_dump(),
         created_by=current_user.id,
     )
-    if db_item.status == CleanupArtifactStatus.CLEANED:  # created already cleaned
+    if db_item.status == status_roles.CLEANUP_DONE:  # created already cleaned
         db_item.cleaned_at = datetime.utcnow()
         db_item.cleaned_by = current_user.id
     db.add(db_item)
@@ -220,11 +221,11 @@ async def update_cleanup_artifact(
     update_data = data.model_dump(exclude_unset=True)
 
     # Auto-set cleaned_at / cleaned_by when status transitions to CLEANED
-    if "status" in update_data and update_data["status"] == CleanupArtifactStatus.CLEANED:
-        if artifact.status != CleanupArtifactStatus.CLEANED:
+    if "status" in update_data and update_data["status"] == status_roles.CLEANUP_DONE:
+        if artifact.status != status_roles.CLEANUP_DONE:
             update_data["cleaned_at"] = datetime.utcnow()
             update_data["cleaned_by"] = current_user.id
-    elif "status" in update_data and artifact.status == CleanupArtifactStatus.CLEANED:
+    elif "status" in update_data and artifact.status == status_roles.CLEANUP_DONE:
         # Leaving CLEANED: it isn't cleaned any more, so don't keep showing
         # who cleaned it and when.
         update_data["cleaned_at"] = None

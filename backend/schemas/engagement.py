@@ -2,6 +2,7 @@ from pydantic import BaseModel, Field
 from typing import Annotated, Optional, List
 from datetime import datetime
 from models.engagement import EngagementStatus
+from utils.status_roles import ENGAGEMENT_INITIAL
 from schemas.user import UserSummary
 from schemas.rbac import EngagementAssignmentCreate, EngagementAssignmentResponse
 from schemas.client import ClientResponse as ClientSchemaResponse
@@ -42,7 +43,7 @@ class EngagementBase(BaseModel):
     client_name: str = Field(..., min_length=1, max_length=NAME)
     client_id: Optional[str] = Field(None, max_length=UUID_FIELD)
     engagement_type: str = Field(..., max_length=SHORT_LABEL)
-    status: Optional[EngagementStatus] = EngagementStatus.SCOPING
+    status: Optional[EngagementStatus] = ENGAGEMENT_INITIAL
     description: Optional[str] = Field(None, max_length=LONG_TEXT)
     scope: Optional[str] = Field(None, max_length=LONG_TEXT)
     objectives: Optional[str] = Field(None, max_length=LONG_TEXT)

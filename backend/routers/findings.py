@@ -14,6 +14,7 @@ import logging
 from database import get_db
 
 from models.user import User
+from utils import status_roles
 from models.finding import Finding, Severity, FindingStatus, Tag
 from scoring.registry import scoring_registry
 from scoring.engine import evaluate as evaluate_score, ScoringError
@@ -289,7 +290,7 @@ async def get_remediation_summary(
             unresolved_counts[rid] = cnt
 
     for f in findings:
-        status_val = f.status.value if f.status else "OPEN"
+        status_val = f.status.value if f.status else status_roles.FINDING_INITIAL.value
         severity_val = f.severity.value if f.severity else "INFO"
         by_status[status_val] = by_status.get(status_val, 0) + 1
         by_severity[severity_val] = by_severity.get(severity_val, 0) + 1
@@ -357,7 +358,7 @@ async def get_remediation_summary(
                 "id": ca.id,
                 "title": ca.title,
                 "artifact_type": ca.artifact_type,
-                "status": ca.status.value if ca.status else "PENDING",
+                "status": ca.status.value if ca.status else status_roles.CLEANUP_INITIAL.value,
                 "location": ca.location,
                 "description": ca.description,
                 "cleanup_notes": ca.cleanup_notes,
@@ -623,6 +624,10 @@ async def _require_finding_edit(finding: Finding, current_user: User, db: AsyncS
     return can_override, finding.created_by == current_user.id
 
 
+def _status_name(st) -> str:
+    return getattr(st, "value", str(st))
+
+
 async def _assert_status_change_allowed(
     db: AsyncSession, finding: Finding, new_status, *, is_admin: bool, is_owner: bool, user_id: str,
 ) -> None:
@@ -635,7 +640,7 @@ async def _assert_status_change_allowed(
     if (
         is_owner
         and not is_admin
-        and new_status in (FindingStatus.VERIFIED, FindingStatus.REMEDIATED, FindingStatus.CLOSED)
+        and new_status in status_roles.FINDING_NO_SELF_ATTEST
     ):
         logger.warning(
             "Blocked self-attestation on finding %s by author %s: status→%s",
@@ -643,13 +648,13 @@ async def _assert_status_change_allowed(
         )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Finding authors cannot set their own finding to VERIFIED/REMEDIATED/CLOSED. A separate reviewer must approve the status change.",
+            detail=f"Finding authors cannot set their own finding to {_status_name(new_status)}. A separate reviewer must make that status change.",
         )
 
     # Peer-review gate: when enabled, a finding needs enough non-author approvals
     # before it can transition to VERIFIED — enforced for everyone (leads/admins
     # included), since the point is to gate the verify action itself.
-    if new_status == FindingStatus.VERIFIED and finding.status != FindingStatus.VERIFIED:
+    if new_status in status_roles.FINDING_NEEDS_PEER_REVIEW and finding.status not in status_roles.FINDING_NEEDS_PEER_REVIEW:
         from utils.peer_review import assert_finding_verifiable
         await assert_finding_verifiable(db, finding)
 
@@ -1112,7 +1117,7 @@ async def upload_evidence(
     await require_engagement_perm(current_user, finding.engagement_id, Permission.EVIDENCE_CREATE, db,
                                   action="add evidence to this finding")
 
-    if finding.status == FindingStatus.VERIFIED:
+    if finding.status in status_roles.FINDING_EVIDENCE_LOCKED:
         # Chain of custody: what was verified is what the report proves.
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

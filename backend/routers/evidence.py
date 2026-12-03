@@ -17,7 +17,8 @@ from models.permission import Permission
 from utils.storage import storage_service
 from utils.collaboration import create_activity_log
 
-from models.finding import Finding, FindingStatus
+from models.finding import Finding
+from utils import status_roles
 from models.testcase import TestCase
 from PIL import Image
 from PIL.ExifTags import TAGS, GPSTAGS
@@ -74,7 +75,7 @@ async def _assert_evidence_mutable(
     result = await db.execute(
         select(Finding.status).where(Finding.id == evidence.finding_id)
     )
-    if result.scalar_one_or_none() == FindingStatus.VERIFIED:
+    if result.scalar_one_or_none() in status_roles.FINDING_EVIDENCE_LOCKED:
         logger.warning(
             "Blocked %s on evidence %s by user %s: parent finding %s is VERIFIED",
             action, evidence.id, current_user.id, evidence.finding_id,
@@ -91,7 +92,7 @@ async def assert_finding_accepts_evidence(
     chain-of-custody property as _assert_evidence_mutable, from the other
     side: what was verified is what the report proves."""
     result = await db.execute(select(Finding.status).where(Finding.id == finding_id))
-    if result.scalar_one_or_none() == FindingStatus.VERIFIED:
+    if result.scalar_one_or_none() in status_roles.FINDING_EVIDENCE_LOCKED:
         logger.warning(
             "Blocked %s into VERIFIED finding %s by user %s", action, finding_id, current_user.id,
         )

@@ -9,7 +9,7 @@ from typing import List, Optional
 from database import get_db
 from models.user import User
 from models.calendar import CalendarEvent
-from models.engagement import Engagement, EngagementStatus
+from models.engagement import Engagement
 from models.engagement_phase import EngagementPhase
 from models.associations import EngagementAssignment
 from models.skill import UserSkill, Skill, SkillCategory
@@ -19,6 +19,7 @@ from auth.permissions import has_global_permission
 from models.permission import Permission
 from datetime import datetime
 from utils.timeutil import wall_clock
+from utils import status_roles
 
 from schemas.page import Page
 from utils import listing
@@ -496,7 +497,7 @@ async def auto_assign_users(
                 Engagement.end_date >= start_naive,
                 Engagement.end_date.is_(None)
             ),
-            Engagement.status != EngagementStatus.COMPLETED,
+            Engagement.status != status_roles.ENGAGEMENT_TERMINAL,
         )
     )
     # Same scope as /team-availability (GHSA-fpj5-2p59-xq8r): the response

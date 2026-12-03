@@ -5,6 +5,7 @@ stage, and ON_HOLD to/from any open stage. Admins and team leads bypass this;
 reopening COMPLETED stays admin/team-lead only via the COMPLETED edit lock.
 """
 from models.engagement import EngagementStatus as S
+from utils.status_roles import ENGAGEMENT_ON_HOLD, ENGAGEMENT_TERMINAL
 
 _STAGES = [S.PROPOSED, S.SCOPING, S.PLANNING, S.IN_PROGRESS, S.REPORTING]
 
@@ -15,11 +16,11 @@ def _build() -> dict:
         nxt = set(_STAGES[i + 1:])          # forward, any distance
         if i > 0:
             nxt.add(_STAGES[i - 1])          # back one stage
-        nxt.add(S.ON_HOLD)
+        nxt.add(ENGAGEMENT_ON_HOLD)
         allowed[stage] = nxt
-    allowed[S.REPORTING].add(S.COMPLETED)
-    allowed[S.ON_HOLD] = set(_STAGES)
-    allowed[S.COMPLETED] = set()
+    allowed[S.REPORTING].add(ENGAGEMENT_TERMINAL)
+    allowed[ENGAGEMENT_ON_HOLD] = set(_STAGES)
+    allowed[ENGAGEMENT_TERMINAL] = set()
     return allowed
 
 

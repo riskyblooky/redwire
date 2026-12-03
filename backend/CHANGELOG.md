@@ -54,6 +54,11 @@ section becomes one release entry.
 - Asset type and test case category badges take the colour configured for the type in Admin (they were all grey, because the pages looked colours up by the old fixed names), and a custom type gets its own colour instead of "Other". The type dropdown on the asset page and asset panel lists the configured types and shows the current one.
 - Template, test case template and runbook status badges use the same colours on the Templates page and in the template picker.
 - Pressing Enter in a text field submits the dialog it's in (new or edited client, custom field, registration code, dashboard widget, personal automation rule, engagement client, quick-created vault item or cleanup artifact, vault item, report template name, marking profile, attachment), unless the save button is disabled.
+- **Status definitions are consistent.** A finding counts as *resolved* only when Closed (dashboard "resolved this month" also counted Verified and Remediated; client rollups counted Remediated), and as *fixed* — client MTTR and the built-in Remediation Rate widget — only when Closed. Remediated means the fix is waiting for a retest: in the interactive report it now shows as "In progress" instead of "Remediated". An engagement is *active* in Planning, In Progress or Reporting everywhere (some views counted only Planning and In Progress); the overview's upcoming list includes Scoping and Reporting engagements too. These numbers change.
+- The Planning page shows Upcoming (being scoped) and Active (planning to reporting) instead of In Planning and Active (in progress only).
+- An engagement's Cleanup tab count includes partially cleaned artifacts, as the dashboard's pending cleanup count does.
+- The interactive report colours cleanup statuses (it compared against a status that doesn't exist, so every artifact showed as open).
+- Global search suggests the real finding and engagement statuses after `status:` (it offered `active`, `completed` and `archived`); automation rule conditions suggest engagement statuses as well.
 ## [1.9.8] — 2026-12-01
 
 ### Changed

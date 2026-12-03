@@ -2,11 +2,12 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, desc, or_, distinct, and_
 from database import get_db
-from models.engagement import Engagement, EngagementStatus
+from models.engagement import Engagement
 from models.finding import Finding, Severity, FindingStatus
 from models.user import User
-from models.cleanup_artifact import CleanupArtifact, CleanupArtifactStatus
+from models.cleanup_artifact import CleanupArtifact
 from models.associations import EngagementAssignment
+from utils import status_roles
 from auth.dependencies import get_current_user
 from auth.rbac import apply_stats_scope, scope_to_assignments
 from datetime import datetime, timedelta
@@ -24,7 +25,7 @@ async def get_dashboard_stats(
     current_user: User = Depends(get_current_user)
 ):
     """Get aggregated dashboard statistics. Pass engagement_id to scope to a single engagement."""
-    active_statuses = [EngagementStatus.IN_PROGRESS, EngagementStatus.PLANNING, EngagementStatus.REPORTING]
+    active_statuses = list(status_roles.ENGAGEMENT_ACTIVE)
 
     # Resolve scoping context up-front. For non-admin callers every aggregate
     # query below is restricted to engagements they're assigned to UNLESS the
@@ -50,8 +51,8 @@ async def get_dashboard_stats(
 
     first_of_month = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     now = datetime.utcnow()
-    open_statuses = [FindingStatus.OPEN, FindingStatus.IN_REVIEW]
-    pending_cleanup_statuses = [CleanupArtifactStatus.PENDING, CleanupArtifactStatus.PARTIALLY_CLEANED]
+    open_statuses = list(status_roles.FINDING_OUTSTANDING)
+    pending_cleanup_statuses = list(status_roles.CLEANUP_OUTSTANDING)
     my_engagement_ids = select(EngagementAssignment.engagement_id).where(
         EngagementAssignment.user_id == current_user.id)
 
@@ -64,7 +65,7 @@ async def get_dashboard_stats(
 
     # Findings: every count below is a sum over (severity, status) groups
     resolved = func.count().filter(
-        Finding.status.in_([FindingStatus.CLOSED, FindingStatus.VERIFIED, FindingStatus.REMEDIATED]),
+        Finding.status.in_(list(status_roles.FINDING_RESOLVED)),
         Finding.updated_at >= first_of_month,
     )
     groups = (await db.execute(_eng_filter(
@@ -172,7 +173,7 @@ async def get_dashboard_stats(
         .where(
             Engagement.start_date > now,
             Engagement.start_date <= upcoming_cutoff,
-            Engagement.status.in_([EngagementStatus.PLANNING, EngagementStatus.IN_PROGRESS])
+            Engagement.status.in_(list((status_roles.ENGAGEMENT_ACTIVE | status_roles.ENGAGEMENT_UPCOMING) - {status_roles.ENGAGEMENT_PIPELINE}))
         )
         .order_by(Engagement.start_date, Engagement.id)
         .limit(5)
@@ -281,9 +282,8 @@ async def get_dashboard_stats(
     return {
         "active_engagements": {
             "total": sum(active_by_status.values()),
-            "in_progress": active_by_status.get(EngagementStatus.IN_PROGRESS, 0),
-            "planning": active_by_status.get(EngagementStatus.PLANNING, 0),
-            "reporting": active_by_status.get(EngagementStatus.REPORTING, 0),
+            # One count per active status, keyed by its lowercased value.
+            **{st.value.lower(): active_by_status.get(st, 0) for st in status_roles.ENGAGEMENT_ACTIVE},
         },
         "findings": {
             "total": total_findings,

@@ -20,11 +20,11 @@ import schemas.dashboard as dash
 from models.user import User
 from models.dashboard_widget import DashboardWidget
 from models.permission import Permission
-from models.finding import Finding, Severity, FindingStatus
-from models.engagement import Engagement, EngagementStatus
+from models.finding import Finding, Severity
+from models.engagement import Engagement
 from models.asset import Asset
 from models.testcase import TestCase
-from models.cleanup_artifact import CleanupArtifact, CleanupArtifactStatus
+from models.cleanup_artifact import CleanupArtifact
 from models.client import Client
 from models.note import Note
 from models.evidence import Evidence
@@ -41,6 +41,7 @@ from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission
 from auth.rbac import apply_stats_scope, engagements_with_permission, scope_to_assignments, sees_every_engagement, permission_denied
 from utils.custom_fields import get_active_definitions
+from utils import status_roles
 
 logger = logging.getLogger(__name__)
 
@@ -438,7 +439,7 @@ SYSTEM_WIDGETS = [
             {
                 "table": "findings", "group_by": "status",
                 "aggregation": "count", "value_column": "id",
-                "filters": [{"column": "status", "operator": "eq", "value": "REMEDIATED"}],
+                "filters": [{"column": "status", "operator": "eq", "value": status_roles.FINDING_FIXED_KEY}],
             },
             {
                 "table": "findings", "group_by": "status",
@@ -1401,7 +1402,7 @@ async def get_computed_metrics(
     # 2. Engagement completion rate
     result = await db.execute(
         _scope(select(
-            func.count(case((Engagement.status == "COMPLETED", 1))).label("completed"),
+            func.count(case((Engagement.status == status_roles.ENGAGEMENT_TERMINAL, 1))).label("completed"),
             func.count(Engagement.id).label("total"),
         ), Engagement.id)
     )

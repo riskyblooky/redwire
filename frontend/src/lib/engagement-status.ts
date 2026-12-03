@@ -18,17 +18,31 @@ export const ENGAGEMENT_STATUSES: { value: string; label: string }[] = [
 export const ENGAGEMENT_STATUS_LABELS: Record<string, string> =
     Object.fromEntries(ENGAGEMENT_STATUSES.map(s => [s.value, s.label]));
 
-// The forward sequence; COMPLETED and ON_HOLD are handled separately.
-const STAGES = ENGAGEMENT_STATUSES.map(s => s.value).filter(v => v !== 'COMPLETED' && v !== 'ON_HOLD');
+// ── Roles (mirror backend/utils/status_roles.py) ──
+/** Work under way. */
+export const ENGAGEMENT_ACTIVE: ReadonlySet<string> = new Set(['PLANNING', 'IN_PROGRESS', 'REPORTING']);
+/** Not started yet. */
+export const ENGAGEMENT_UPCOMING: ReadonlySet<string> = new Set(['PROPOSED', 'SCOPING']);
+/** Sales pipeline: hidden from the list by default, shown on Planning. */
+export const ENGAGEMENT_PIPELINE = 'PROPOSED';
+/** Where an approved proposal moves to (Planning page "Approve"). */
+export const ENGAGEMENT_APPROVED_TO = 'PLANNING';
+/** Finished: locked to holders of override_engagement_workflow. */
+export const ENGAGEMENT_TERMINAL = 'COMPLETED';
+/** Paused: reachable from and back to any open stage. */
+export const ENGAGEMENT_ON_HOLD = 'ON_HOLD';
+
+// The forward sequence; the terminal and on-hold statuses are handled separately.
+const STAGES = ENGAGEMENT_STATUSES.map(s => s.value).filter(v => v !== ENGAGEMENT_TERMINAL && v !== ENGAGEMENT_ON_HOLD);
 
 export function canTransition(from: string | null | undefined, to: string): boolean {
     if (!from || from === to) return true;
-    if (from === 'COMPLETED') return false;
-    if (from === 'ON_HOLD') return STAGES.includes(to);
+    if (from === ENGAGEMENT_TERMINAL) return false;
+    if (from === ENGAGEMENT_ON_HOLD) return STAGES.includes(to);
     const i = STAGES.indexOf(from);
     if (i < 0) return true;
-    if (to === 'ON_HOLD') return true;
-    if (to === 'COMPLETED') return from === 'REPORTING';
+    if (to === ENGAGEMENT_ON_HOLD) return true;
+    if (to === ENGAGEMENT_TERMINAL) return from === STAGES[STAGES.length - 1];
     const j = STAGES.indexOf(to);
     return j > i || j === i - 1;
 }

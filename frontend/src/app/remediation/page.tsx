@@ -90,6 +90,7 @@ import { ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib
 import { setAssetRemediation } from '@/lib/hooks/use-findings';
 import { cleanupStatusStyle, CLEANUP_STATUS_STYLE } from '@/lib/cleanup-status';
 import { Spinner } from '@/components/ui/spinner';
+import { FINDING_REMEDIATION_TARGET } from '@/lib/finding-status';
 
 // ── Config Maps ───────────────────────────────────────────────────
 
@@ -181,7 +182,7 @@ export default function RemediationPage() {
             // Check if ALL assets for this finding are now remediated
             if (data.remediated) {
                 const finding = summary?.findings?.find((f: any) => f.id === variables.findingId);
-                if (finding && finding.status !== 'REMEDIATED') {
+                if (finding && finding.status !== FINDING_REMEDIATION_TARGET) {
                     // After this toggle, check updated counts
                     const newRemediatedCount = finding.remediated_assets + 1;
                     if (newRemediatedCount >= finding.total_assets && finding.total_assets > 0) {
@@ -195,10 +196,10 @@ export default function RemediationPage() {
         },
     });
 
-    // Update finding status to REMEDIATED
+    // Move the finding to the remediation-target status
     const updateFindingStatus = useMutation({
         mutationFn: async (findingId: string) => {
-            const { data } = await api.put(`/findings/${findingId}`, { status: 'REMEDIATED' });
+            const { data } = await api.put(`/findings/${findingId}`, { status: FINDING_REMEDIATION_TARGET });
             return data;
         },
         onSuccess: () => {

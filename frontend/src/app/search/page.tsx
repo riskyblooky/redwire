@@ -31,6 +31,8 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { Spinner } from '@/components/ui/spinner';
+import { FINDING_STATUSES } from '@/lib/finding-status';
+import { ENGAGEMENT_STATUSES } from '@/lib/engagement-status';
 
 // ── category metadata ────────────────────────────────────────────────────
 
@@ -94,7 +96,8 @@ const TOKEN_COLORS: Record<TokenKind, string> = {
 
 const AUTOCOMPLETE_MAP: Record<string, string[]> = {
     'severity:': ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'],
-    'status:':   ['OPEN', 'IN_REVIEW', 'VERIFIED', 'REMEDIATED', 'CLOSED', 'active', 'completed', 'archived'],
+    // status: matches finding and engagement statuses (case-insensitive).
+    'status:':   [...FINDING_STATUSES, ...ENGAGEMENT_STATUSES].map(s => s.value.toLowerCase()),
     'type:':     ['web', 'network', 'mobile', 'api', 'cloud', 'iot', 'host', 'service'],
     'cat:':      ['injection', 'xss', 'ssrf', 'auth', 'csrf', 'rce', 'idor', 'disclosure', 'misconfig'],
 };

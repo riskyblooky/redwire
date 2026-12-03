@@ -1,3 +1,7 @@
+import { CLEANUP_STATUSES } from './cleanup-status';
+import { ENGAGEMENT_STATUSES } from './engagement-status';
+import { FINDING_STATUSES } from './finding-status';
+
 /**
  * Value dropdowns shared by the org and personal automation-rule editors.
  * Backend enum values are lowercase (see backend/routers/automations.py's
@@ -13,17 +17,11 @@ export const AUTOMATION_KNOWN_VALUES: Record<string, { label: string; value: str
         { label: 'Low', value: 'low' },
         { label: 'Info', value: 'info' },
     ],
-    status: [
-        { label: 'Open', value: 'open' },
-        { label: 'In Review', value: 'in_review' },
-        { label: 'Verified', value: 'verified' },
-        { label: 'Remediated', value: 'remediated' },
-        { label: 'Closed', value: 'closed' },
-        { label: 'Pending', value: 'pending' },
-        { label: 'Cleaned', value: 'cleaned' },
-        { label: 'Partially Cleaned', value: 'partially_cleaned' },
-        { label: 'Not Applicable', value: 'not_applicable' },
-    ],
+    // Finding, engagement and cleanup statuses (the status_changed triggers'
+    // `status` field), lowercase like the condition evaluator compares.
+    status: [...FINDING_STATUSES, ...ENGAGEMENT_STATUSES, ...CLEANUP_STATUSES]
+        .filter((st, i, all) => all.findIndex(o => o.value === st.value) === i)
+        .map(st => ({ label: st.label, value: st.value.toLowerCase() })),
     resource_type: [
         { label: 'Finding', value: 'finding' },
         { label: 'Engagement', value: 'engagement' },

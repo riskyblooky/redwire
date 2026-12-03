@@ -21,6 +21,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Briefcase, Check, ChevronsUpDown, Globe } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ENGAGEMENT_ACTIVE } from '@/lib/engagement-status';
 
 export default function EngagementSelector() {
     const pathname = usePathname();
@@ -74,7 +75,7 @@ export default function EngagementSelector() {
     // those live on the full engagements list page.
     const activeEngagements = useMemo(
         () => engagements?.filter(
-            (eng) => eng.status === 'IN_PROGRESS' || eng.status === 'PLANNING' || eng.status === 'REPORTING',
+            (eng) => ENGAGEMENT_ACTIVE.has(eng.status),
         ) ?? [],
         [engagements],
     );

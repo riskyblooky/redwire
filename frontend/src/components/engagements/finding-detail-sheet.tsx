@@ -1,6 +1,6 @@
 'use client';
 
-import { FINDING_STATUS_BADGE } from '@/lib/finding-status';
+import { FINDING_STATUS_BADGE, FINDING_STATUS_OPTIONS, FINDING_REMEDIATION_TARGET, FINDING_NEEDS_PEER_REVIEW } from '@/lib/finding-status';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -81,13 +81,6 @@ import { TYPE_FALLBACK_HEX } from '@/lib/type-style';
 const statusBadge = FINDING_STATUS_BADGE;
 
 
-const statusOptions: { value: string; label: string; Icon: React.ComponentType<{ className?: string }>; iconClass: string }[] = [
-    { value: 'OPEN', label: 'Open', Icon: Circle, iconClass: 'text-primary' },
-    { value: 'IN_REVIEW', label: 'In Review', Icon: Eye, iconClass: 'text-blue-400' },
-    { value: 'VERIFIED', label: 'Verified', Icon: CheckCircle2, iconClass: 'text-green-400' },
-    { value: 'REMEDIATED', label: 'Remediated', Icon: Wrench, iconClass: 'text-emerald-400' },
-    { value: 'CLOSED', label: 'Closed', Icon: Lock, iconClass: 'text-slate-400' },
-];
 
 // ── props ────────────────────────────────────────────────────────────
 
@@ -187,7 +180,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
             if (cached && data.remediated) {
                 const allRemediated = (cached.assets || []).every((a: any) => a.remediated);
                 const totalAssets = (cached.assets || []).length;
-                if (allRemediated && totalAssets > 0 && cached.status !== 'REMEDIATED') {
+                if (allRemediated && totalAssets > 0 && cached.status !== FINDING_REMEDIATION_TARGET) {
                     setShowRemediatePrompt(true);
                 }
             }
@@ -201,7 +194,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
     });
 
     const markRemediated = useMutation({
-        mutationFn: async () => { await updateFinding.mutateAsync({ id: fid, status: 'REMEDIATED' }); },
+        mutationFn: async () => { await updateFinding.mutateAsync({ id: fid, status: FINDING_REMEDIATION_TARGET }); },
         onSuccess: () => { toast.success('Finding marked as Remediated'); setShowRemediatePrompt(false); },
         onError: () => { toast.error('Failed to update finding status'); },
     });
@@ -212,7 +205,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
             for (const asset of unremediated) {
                 await api.post(`/findings/${fid}/assets/${asset.id}/remediate`);
             }
-            await updateFinding.mutateAsync({ id: fid, status: 'REMEDIATED' });
+            await updateFinding.mutateAsync({ id: fid, status: FINDING_REMEDIATION_TARGET });
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['findings', fid] });
@@ -225,7 +218,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
     const handleStatusChange = async (newStatus: string) => {
         if (!finding || newStatus === finding.status) return;
         // Selecting REMEDIATED with unremediated assets → prompt to bulk-remediate.
-        if (newStatus === 'REMEDIATED') {
+        if (newStatus === FINDING_REMEDIATION_TARGET) {
             const unremediated = (finding.assets || []).filter((a: any) => !a.remediated);
             if (unremediated.length > 0) {
                 setShowStatusRemediatePrompt(true);
@@ -233,7 +226,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
             }
         }
         // Peer-review gate: block the verify early (backend also enforces this).
-        if (newStatus === 'VERIFIED' && reviewSummary && reviewSummary.required && !reviewSummary.satisfied) {
+        if (FINDING_NEEDS_PEER_REVIEW.has(newStatus) && reviewSummary && reviewSummary.required && !reviewSummary.satisfied) {
             const remaining = reviewSummary.min_approvals - reviewSummary.approvals;
             toast.error(
                 `Peer review required: this finding needs ${remaining} more approval${remaining === 1 ? '' : 's'} ` +
@@ -242,7 +235,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
             return;
         }
         // Warn before verifying with unresolved discussion threads.
-        if (newStatus === 'VERIFIED' && (finding.unresolved_thread_count || 0) > 0) {
+        if (FINDING_NEEDS_PEER_REVIEW.has(newStatus) && (finding.unresolved_thread_count || 0) > 0) {
             const count = finding.unresolved_thread_count!;
             const ok = await confirm({
                 title: 'Verify finding with unresolved comments?',
@@ -370,7 +363,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                                                 >
                                                     <SelectValue>
                                                         {(() => {
-                                                            const opt = statusOptions.find(o => o.value === finding.status);
+                                                            const opt = FINDING_STATUS_OPTIONS.find(o => o.value === finding.status);
                                                             if (!opt) return finding.status?.replace('_', ' ');
                                                             const I = opt.Icon;
                                                             return (
@@ -383,7 +376,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                                                     </SelectValue>
                                                 </SelectTrigger>
                                                 <SelectContent className="bg-slate-900 border-slate-800 text-white">
-                                                    {statusOptions.map(({ value, label, Icon, iconClass }) => (
+                                                    {FINDING_STATUS_OPTIONS.map(({ value, label, Icon, iconClass }) => (
                                                         <SelectItem key={value} value={value} className="text-xs font-semibold focus:bg-slate-800">
                                                             <span className="flex items-center gap-2">
                                                                 <Icon className={cn('h-3.5 w-3.5', iconClass)} />

@@ -112,23 +112,10 @@ def _score_label(findings) -> str:
     return labels.pop() if len(labels) == 1 else 'Score'
 
 
-# Finding status → the interactive report's three status groups.
-_STATUS_GROUP = {
-    'OPEN': 'open', 'IN_PROGRESS': 'progress', 'REMEDIATED': 'remediated',
-    'RESOLVED': 'remediated', 'CLOSED': 'remediated', 'FIXED': 'remediated',
-    'ACCEPTED': 'open', 'FALSE_POSITIVE': 'remediated',
-}
-
-
+# Finding status → the interactive report's status groups (utils/status_roles).
 def finding_status_group(status) -> str:
-    s = _v(status).upper()
-    if s in _STATUS_GROUP:
-        return _STATUS_GROUP[s]
-    if 'PROGRESS' in s:
-        return 'progress'
-    if any(k in s for k in ('RESOLV', 'REMEDI', 'CLOS', 'FIX')):
-        return 'remediated'
-    return 'open'
+    from utils.status_roles import finding_report_group
+    return finding_report_group(status)
 
 
 # Test-case status: key → display label.

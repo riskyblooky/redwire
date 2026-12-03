@@ -97,8 +97,9 @@ async def test_dashboard_stats_numbers(client, db_session, make_user, authentica
     assert d["active_engagements"] == {"total": 2, "in_progress": 1, "planning": 1, "reporting": 0}
     f = d["findings"]
     assert f["total"] == 8 and f["critical"] == 2
-    # VERIFIED + REMEDIATED this month; the CLOSED one is 70 days old.
-    assert f["resolved_this_month"] == 2
+    # Only CLOSED is resolved (utils/status_roles), and the CLOSED one is 70
+    # days old; the VERIFIED and REMEDIATED ones this month don't count.
+    assert f["resolved_this_month"] == 0
     sev = {s["severity"]: s["count"] for s in f["severity_breakdown"]}
     assert sev == {"Critical": 2, "High": 3, "Medium": 1, "Low": 1, "Info": 1}
     assert [s["severity"] for s in f["severity_breakdown"]] == ["Critical", "High", "Medium", "Low", "Info"]

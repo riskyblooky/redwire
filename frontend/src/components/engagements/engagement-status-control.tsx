@@ -11,7 +11,7 @@ import { getErrorMessage } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
 import { useUpdateEngagement, type Engagement } from '@/lib/hooks/use-engagements';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
-import { ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
+import { ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK, ENGAGEMENT_TERMINAL, ENGAGEMENT_PIPELINE } from '@/lib/engagement-status';
 import { Spinner } from '@/components/ui/spinner';
 
 
@@ -32,11 +32,11 @@ export function EngagementStatusControl({ engagement, canEdit }: EngagementStatu
     // Who may change the status is what the backend accepts: engagement_edit,
     // except that a COMPLETED engagement is locked to holders of
     // override_engagement_workflow (GHSA-2gmw-jf4c-8q5g).
-    const canChangeStatus = canEdit && (engagement.status !== 'COMPLETED' || canOverrideWorkflow);
+    const canChangeStatus = canEdit && (engagement.status !== ENGAGEMENT_TERMINAL || canOverrideWorkflow);
     // A PROPOSED engagement must show its own status (the Select rendered
     // blank for a value not in its list); it's only offered while current.
     const statusOptions = ENGAGEMENT_STATUSES.filter(
-        s => s.value !== 'PROPOSED' || engagement.status === 'PROPOSED');
+        s => s.value !== ENGAGEMENT_PIPELINE || engagement.status === ENGAGEMENT_PIPELINE);
 
     const handleStatusChange = async (newStatus: string) => {
         setIsUpdatingStatus(true);

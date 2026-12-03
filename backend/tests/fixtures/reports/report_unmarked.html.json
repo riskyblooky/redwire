@@ -24,6 +24,7 @@
     {
       "asset": "dc01",
       "finding": null,
+      "group": "open",
       "mark": "",
       "note": "Beacon dropped during lateral movement.",
       "owner": "",
@@ -35,6 +36,7 @@
     {
       "asset": null,
       "finding": null,
+      "group": "remediated",
       "mark": "",
       "note": "Created for the spray.",
       "owner": "",
@@ -165,7 +167,7 @@
       "refs_html": "",
       "remed": "",
       "sev": "info",
-      "status": "remediated",
+      "status": "progress",
       "steps": "",
       "tech": "",
       "title": "Verbose server banner",

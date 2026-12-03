@@ -76,6 +76,7 @@ import { useCollaboration, useLiveInvalidate } from '@/lib/hooks/use-collaborati
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { EntityClassificationField } from '@/components/marking/entity-classification-field';
 import { Spinner } from '@/components/ui/spinner';
+import { FINDING_EVIDENCE_LOCKED, FINDING_STATUS_LABELS } from '@/lib/finding-status';
 
 export default function EvidenceDetailPage({ params }: { params: Promise<{ id: string; eid: string }> }) {
     const { id, eid } = useParams(params);
@@ -192,12 +193,12 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
     // custody (parent finding VERIFIED) — the save would be rejected with a 409,
     // so let the user back out before spending effort editing.
     const openEditor = async (which: 'image' | 'text' | 'csv') => {
-        const locked = !!evidence?.finding_id && evidence?.finding_status === 'VERIFIED';
+        const locked = !!evidence?.finding_id && FINDING_EVIDENCE_LOCKED.has(evidence?.finding_status ?? '');
         if (locked) {
             const ok = await confirmDialog({
                 title: 'Attachment is locked',
                 description:
-                    'The parent finding is VERIFIED, so this attachment is locked for chain-of-custody integrity. Any edit will be rejected when you try to save. Open the editor anyway?',
+                    `The parent finding is ${FINDING_STATUS_LABELS[evidence?.finding_status ?? ''] ?? evidence?.finding_status}, so this attachment is locked for chain-of-custody integrity. Any edit will be rejected when you try to save. Open the editor anyway?`,
                 confirmLabel: 'Open anyway',
                 variant: 'warning',
             });

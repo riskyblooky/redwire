@@ -19,6 +19,7 @@ from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission
 from utils.custom_fields import validate_custom_fields
 from models.permission import Permission
+from utils import status_roles
 
 from schemas.client import ClientAccessEntry
 
@@ -591,11 +592,11 @@ async def revoke_client_access(
 
 # ============ Stats / Trends / Engagement list ============
 
-# Findings in these statuses are considered "closed" for MTTR + counts.
-# We don't have a dedicated closed_at column, so we use Finding.updated_at as the
-# proxy timestamp for when the closure happened. Subsequent edits to a closed
-# finding will skew this slightly upward — acceptable for v1.
-CLOSED_FINDING_STATUSES = ("REMEDIATED", "CLOSED")
+# A client's "closed" count is its resolved findings; MTTR averages over the
+# fixed ones. There's no closed_at column, so Finding.updated_at stands in for
+# when the closure happened (a later edit skews it slightly upward).
+RESOLVED_FINDING_STATUSES = tuple(status_roles.values(status_roles.FINDING_RESOLVED))
+FIXED_FINDING_STATUSES = tuple(status_roles.values(status_roles.FINDING_FIXED))
 
 
 async def _ensure_client_visible(client_id: str, current_user: User, db: AsyncSession) -> None:
@@ -670,7 +671,7 @@ async def _build_engagement_summaries(client_ids: set[str], db: AsyncSession, *,
         bucket["by_severity"][sev_v] = bucket["by_severity"].get(sev_v, 0) + cnt
         bucket["by_status"][st_v] = bucket["by_status"].get(st_v, 0) + cnt
         bucket["total"] += cnt
-        if st_v in CLOSED_FINDING_STATUSES:
+        if st_v in RESOLVED_FINDING_STATUSES:
             bucket["closed"] += cnt
         else:
             bucket["open"] += cnt
@@ -685,7 +686,7 @@ async def _build_engagement_summaries(client_ids: set[str], db: AsyncSession, *,
         )
         .where(
             Finding.engagement_id.in_(eng_ids),
-            Finding.status.in_(CLOSED_FINDING_STATUSES),
+            Finding.status.in_(FIXED_FINDING_STATUSES),
         )
         .group_by(Finding.engagement_id)
     )

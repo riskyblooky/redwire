@@ -68,9 +68,7 @@ async def seed_tags() -> int:
 
 # ── Configurable types ───────────────────────────────────────────────
 #
-# Single source of truth — replaces the two overlapping lists that
-# previously lived in main.py (startup hook) and seed_permissions.py
-# (`seed_default_configurable_types`). Names for `intel` and `infra`
+# Single source of truth for the default configurable types. Names for `intel` and `infra`
 # categories are intentionally uppercase to match the IntelItemType /
 # InfraType enum values stored in the DB.
 

@@ -14,7 +14,7 @@
  *    late (red ring + ⚠ icon) based on current status vs. planned dates.
  *  - Inspector sidebar: status badge, date range, team badges, and an
  *    editable phase breakdown with inline date inputs and Save/Cancel.
- *  - Metrics strip: Proposed, In Planning, Active, Behind Schedule.
+ *  - Metrics strip: Proposed, Upcoming, Active, Behind Schedule.
  *  - Promote (PROPOSED → PLANNING), Edit, and Delete actions with
  *    confirmation dialogs.
  *
@@ -108,7 +108,7 @@ import { SchedulingAssistant } from '@/components/calendar/scheduling-assistant'
 import { useAuthStore } from '@/stores/auth-store';
 import { useFocusFit } from '@/lib/hooks/use-skills';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
-import { STATUS_PHASE_INDEX, ENGAGEMENT_STATUS_BADGE } from '@/lib/engagement-status';
+import { STATUS_PHASE_INDEX, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_TERMINAL, ENGAGEMENT_ACTIVE, ENGAGEMENT_UPCOMING, ENGAGEMENT_PIPELINE, ENGAGEMENT_APPROVED_TO } from '@/lib/engagement-status';
 import { Spinner } from '@/components/ui/spinner';
 
 // ── Phase colors (distinct from status colors) ─────────────────
@@ -257,11 +257,11 @@ export default function PlanningPage() {
         if (isManageRole) {
             return focusFit.filter(item => {
                 const eng = allEngagements.find(e => e.id === item.engagement_id);
-                return eng && eng.status !== 'COMPLETED' && eng.status !== 'CANCELLED';
+                return eng && eng.status !== ENGAGEMENT_TERMINAL;
             }).length;
         }
         return allEngagements.filter(e =>
-            myFocusEngagementIds.has(e.id) && e.status !== 'COMPLETED' && e.status !== 'CANCELLED'
+            myFocusEngagementIds.has(e.id) && e.status !== ENGAGEMENT_TERMINAL
         ).length;
     }, [focusFit, allEngagements, myFocusEngagementIds, isManageRole]);
     const createEngagement = useCreateEngagement();
@@ -331,8 +331,8 @@ export default function PlanningPage() {
                 return start <= viewEnd && end >= viewStart;
             })
             .sort((a, b) => {
-                if (a.status === 'PROPOSED' && b.status !== 'PROPOSED') return -1;
-                if (a.status !== 'PROPOSED' && b.status === 'PROPOSED') return 1;
+                if (a.status === ENGAGEMENT_PIPELINE && b.status !== ENGAGEMENT_PIPELINE) return -1;
+                if (a.status !== ENGAGEMENT_PIPELINE && b.status === ENGAGEMENT_PIPELINE) return 1;
                 return new Date(a.start_date!).getTime() - new Date(b.start_date!).getTime();  // undated rows filtered above
             });
     }, [allEngagements, viewStart, viewEnd]);
@@ -400,8 +400,8 @@ export default function PlanningPage() {
         }
         return {
             proposed: proposedEngagements.length,
-            active: allEngagements.filter(e => e.status === 'IN_PROGRESS').length,
-            planning: allEngagements.filter(e => e.status === 'PLANNING').length,
+            active: allEngagements.filter(e => ENGAGEMENT_ACTIVE.has(e.status)).length,
+            upcoming: allEngagements.filter(e => ENGAGEMENT_UPCOMING.has(e.status) && e.status !== ENGAGEMENT_PIPELINE).length,
             late: lateCount,
         };
     }, [allEngagements, proposedEngagements]);
@@ -420,7 +420,7 @@ export default function PlanningPage() {
             const result = await createEngagement.mutateAsync({
                 ...newEngagement,
                 client_id: newEngagement.client_id || undefined,
-                status: 'PROPOSED',
+                status: ENGAGEMENT_PIPELINE,
                 start_date: newEngagement.start_date ? new Date(newEngagement.start_date).toISOString() : undefined,
                 end_date: newEngagement.end_date ? new Date(newEngagement.end_date).toISOString() : undefined,
             });
@@ -440,7 +440,7 @@ export default function PlanningPage() {
 
     const handlePromote = async (id: string) => {
         try {
-            await updateEngagement.mutateAsync({ id, status: 'PLANNING' });
+            await updateEngagement.mutateAsync({ id, status: ENGAGEMENT_APPROVED_TO });
             toast.success('Engagement promoted to Planning — phases auto-created');
             setSelectedEngagement(null);
         } catch (err: any) {
@@ -680,8 +680,8 @@ export default function PlanningPage() {
                 <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
                     {[
                         { label: 'Proposed', value: metrics.proposed, sub: 'pending approval', icon: Sparkles, iconBg: 'bg-teal-500/10', iconColor: 'text-teal-400', clickable: false },
-                        { label: 'In Planning', value: metrics.planning, sub: 'being prepared', icon: CalendarDays, iconBg: 'bg-amber-500/10', iconColor: 'text-amber-400', clickable: false },
-                        { label: 'Active', value: metrics.active, sub: 'in progress', icon: Target, iconBg: 'bg-purple-500/10', iconColor: 'text-purple-400', clickable: false },
+                        { label: 'Upcoming', value: metrics.upcoming, sub: 'being scoped', icon: CalendarDays, iconBg: 'bg-amber-500/10', iconColor: 'text-amber-400', clickable: false },
+                        { label: 'Active', value: metrics.active, sub: 'planning to reporting', icon: Target, iconBg: 'bg-purple-500/10', iconColor: 'text-purple-400', clickable: false },
                         { label: 'Behind Schedule', value: metrics.late, sub: 'need attention', icon: AlertTriangle, iconBg: metrics.late > 0 ? 'bg-red-500/10' : 'bg-slate-800', iconColor: metrics.late > 0 ? 'text-red-400' : 'text-slate-500', clickable: false },
                         {
                             label: 'Growth Fit',
@@ -925,7 +925,7 @@ export default function PlanningPage() {
                                                 </div>
                                             ) : (
                                                 filteredEngagements.map(eng => {
-                                                    const isProposed = eng.status === 'PROPOSED';
+                                                    const isProposed = eng.status === ENGAGEMENT_PIPELINE;
                                                     const isSelected = selectedEngagement?.id === eng.id;
                                                     const hasPhases = eng.phases && eng.phases.length > 0;
                                                     const health = hasPhases ? getOverallHealth(eng.phases, eng.status) : null;
@@ -1267,7 +1267,7 @@ export default function PlanningPage() {
 
                                             {/* Actions */}
                                             <div className="pt-3 space-y-2">
-                                                {selectedEngagement.status === 'PROPOSED' && (
+                                                {selectedEngagement.status === ENGAGEMENT_PIPELINE && (
                                                     <Button
                                                         onClick={() => handlePromote(selectedEngagement.id)}
                                                         className="w-full bg-amber-600 hover:bg-amber-700 text-white gap-2"
@@ -1287,14 +1287,14 @@ export default function PlanningPage() {
                                                         className="flex-1 border-slate-700 text-slate-300 hover:text-white">
                                                         View Details
                                                     </Button>
-                                                    {selectedEngagement.status !== 'PROPOSED' && (
+                                                    {selectedEngagement.status !== ENGAGEMENT_PIPELINE && (
                                                         <Button variant="outline"
                                                             onClick={() => router.push(`/engagements/${selectedEngagement.id}/edit?from=planning`)}
                                                             className="flex-1 border-primary/30 text-primary hover:bg-primary/10 gap-1.5">
                                                             <Edit className="h-3.5 w-3.5" /> Edit
                                                         </Button>
                                                     )}
-                                                    {selectedEngagement.status === 'PROPOSED' && (
+                                                    {selectedEngagement.status === ENGAGEMENT_PIPELINE && (
                                                         <DropdownMenu>
                                                             <DropdownMenuTrigger asChild>
                                                                 <Button aria-label="More actions" variant="outline" size="icon" className="border-slate-700 text-slate-400 hover:text-white">

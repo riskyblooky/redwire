@@ -20,7 +20,7 @@ from auth.rbac import has_engagement_perm, require_engagement_perm, permission_d
 from models.asset import Asset
 from utils.asset_types import canonical_name, configured_asset_types
 from models.asset_port import AssetPort, PortProtocol, PortState
-from models.finding import Finding, Severity, FindingStatus
+from models.finding import Finding, Severity
 from auth.dependencies import get_current_user
 from schemas.imports import (
     PreviewResponse, PreviewAsset, PreviewFinding, PreviewPort,
@@ -31,6 +31,7 @@ from utils.parsers import detect_and_parse, ParsedImportData, render_instances
 from utils.asset_identity import identifier_key, load_assets_by_key, normalize_identifier
 from utils.collaboration import create_activity_log
 from utils.uploads import read_upload_capped
+from utils import status_roles
 import logging
 import os
 import uuid
@@ -397,7 +398,7 @@ async def commit_import(
                 category=parsed_finding.category,
                 description=parsed_finding.description or f"Imported from {parsed.source_tool}",
                 severity=sev,
-                status=FindingStatus.OPEN,
+                status=status_roles.FINDING_INITIAL,
                 cvss_score=cvss,
                 cvss_vector=parsed_finding.cvss_vector,
                 impact=parsed_finding.impact,

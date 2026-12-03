@@ -11,6 +11,7 @@ from schemas._field_limits import (
     UUID_FIELD,
 )
 from schemas.user_ref import UserRef
+from utils.status_roles import CLEANUP_INITIAL
 
 
 class LinkedFindingSummary(BaseModel):
@@ -42,7 +43,7 @@ class LinkedAssetSummary(BaseModel):
 class CleanupArtifactBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=TITLE)
     artifact_type: str = Field(..., max_length=SHORT_LABEL)
-    status: Optional[CleanupArtifactStatus] = CleanupArtifactStatus.PENDING
+    status: Optional[CleanupArtifactStatus] = CLEANUP_INITIAL
     location: Optional[str] = Field(None, max_length=TITLE)
     description: Optional[str] = Field(None, max_length=LONG_TEXT)
     cleanup_notes: Optional[str] = Field(None, max_length=LONG_TEXT)
