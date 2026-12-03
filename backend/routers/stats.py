@@ -27,6 +27,10 @@ def _parse_date_range(start_date: str = None, end_date: str = None, days: int = 
     if start_date and end_date:
         start = parse_iso_utc(start_date)
         end = parse_iso_utc(end_date)
+        if len(end_date.strip()) == 10:
+            # A date-only end ("2026-12-03") means through that day, not its
+            # midnight (which left out everything created today).
+            end = end + timedelta(days=1) - timedelta(microseconds=1)
         return start, end
     elif days:
         end = utcnow()

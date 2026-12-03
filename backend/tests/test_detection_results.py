@@ -151,3 +151,11 @@ def test_reports_show_detection_once_assessed():
     doc = build_report_document(eng, [], [], [tc(1, "DETECTED"), tc(2, "NOT_DETECTED")], [])
     assert doc.shows_detection and doc.testcases[1].detection == "Not Detected"
     assert doc.detection_summary == "1 detected · 0 partially detected · 1 not detected"
+
+
+def test_stats_date_only_end_includes_that_day():
+    from routers.stats import _parse_date_range
+    start, end = _parse_date_range("2026-12-01", "2026-12-03")
+    assert end.day == 3 and end.hour == 23 and start.hour == 0
+    _, end = _parse_date_range("2026-12-01", "2026-12-03T10:00:00Z")
+    assert end.hour == 10

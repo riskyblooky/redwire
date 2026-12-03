@@ -98,6 +98,7 @@ const DATA_SOURCES = [
     { value: 'cleanup_status', label: 'Cleanup Status (chart)' },
     { value: 'top_contributors', label: 'Top Contributors (chart)' },
     { value: 'testcase_coverage', label: 'Test Case Coverage (chart)' },
+    { value: 'testcase_detection', label: 'Test Case Detection (chart)' },
     { value: 'findings_by_category', label: 'Findings by Category (chart)' },
     { value: 'my_engagements', label: 'My Engagements (list)' },
     { value: 'top_findings', label: 'Top Critical Findings (list)' },

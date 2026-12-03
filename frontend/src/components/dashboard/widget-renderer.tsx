@@ -1,4 +1,5 @@
 'use client';
+import { useDetectionResults } from '@/lib/hooks/use-detection-results';
 import { userRefName } from '@/lib/user-ref';
 
 /**
@@ -604,11 +605,17 @@ function useResolvedChartData(widget: DashboardWidgetDef): { data: any[] | null;
     // Finding statuses are configured: chart them by label, coloured by
     // their configured colour (status_key keeps the key for getColor).
     const findingStatuses = useFindingStatuses();
-    const data = useMemo(() => (
-        widget.data_source === 'findings_by_status' && builtInData
-            ? builtInData.map((e: any) => ({ ...e, status_key: e.status, status: findingStatuses.label(e.status) }))
-            : builtInData
-    ), [builtInData, widget.data_source, findingStatuses]);
+    // Detection results likewise: by label, in the configured colour (_color).
+    const detection = useDetectionResults();
+    const data = useMemo(() => {
+        if (!builtInData) return builtInData;
+        if (widget.data_source === 'findings_by_status')
+            return builtInData.map((e: any) => ({ ...e, status_key: e.status, status: findingStatuses.label(e.status) }));
+        if (widget.data_source === 'testcase_detection')
+            return builtInData.filter((e: any) => e.count > 0)
+                .map((e: any) => ({ ...e, result_key: e.result, result: detection.label(e.result), _color: detection.color(e.result) }));
+        return builtInData;
+    }, [builtInData, widget.data_source, findingStatuses, detection]);
 
     if (widget.data_source === 'custom_query') {
         return {
@@ -642,7 +649,7 @@ function useWidgetChartData(dataSource: string): any[] | null {
     const { data: engTypes } = useEngagementTypeStats(stableParams, on('engagement_types'));
     const { data: cleanup } = useCleanupStats(stableParams, on('cleanup_status'));
     const { data: activity } = useUserActivity(stableParams, on('top_contributors'));
-    const { data: tcStats } = useTestCaseStats(stableParams, on('testcase_coverage'));
+    const { data: tcStats } = useTestCaseStats(stableParams, { enabled: !skip && (dataSource === 'testcase_coverage' || dataSource === 'testcase_detection') });
     const { data: catStats } = useFindingsByCategory(stableParams, on('findings_by_category'));
 
     if (skip) return null;
@@ -656,6 +663,7 @@ function useWidgetChartData(dataSource: string): any[] | null {
         case 'cleanup_status': return cleanup?.distribution || null;
         case 'top_contributors': return (activity?.top_contributors || null)?.map((r: any) => ({ ...r, display: r.full_name || r.username || '—' })) ?? null;
         case 'testcase_coverage': return tcStats?.by_category || null;
+        case 'testcase_detection': return tcStats?.by_detection || null;
         case 'findings_by_category': return catStats?.categories || null;
         default: return null;
     }
@@ -673,6 +681,7 @@ function getDataKey(widget: DashboardWidgetDef): string {
         case 'cleanup_status': return 'status';
         case 'top_contributors': return 'display';
         case 'testcase_coverage': return 'category';
+        case 'testcase_detection': return 'result';
         case 'findings_by_category': return 'category';
         default: return 'name';
     }
@@ -687,6 +696,7 @@ function getColor(widget: DashboardWidgetDef, entry: any, index: number, finding
         case 'engagement_status': return ENGAGEMENT_STATUS_HEX[entry.status] || ACCENT_COLORS[index % ACCENT_COLORS.length];
         case 'findings_by_status': return findingStatuses.get(entry.status_key ?? entry.status)?.color || ACCENT_COLORS[index % ACCENT_COLORS.length];
         case 'cleanup_status': return CLEANUP_STATUS_HEX[entry.status] || ACCENT_COLORS[index % ACCENT_COLORS.length];
+        case 'testcase_detection': return entry._color || ACCENT_COLORS[index % ACCENT_COLORS.length];
         default: return widget.config?.colors?.[entry[getDataKey(widget)]] || ACCENT_COLORS[index % ACCENT_COLORS.length];
     }
 }

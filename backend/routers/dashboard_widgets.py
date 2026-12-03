@@ -146,11 +146,11 @@ _ALLOWED_COLUMNS: dict[str, dict[str, list[str]]] = {
         "series_by": ["asset_type", "in_scope"],
     },
     "testcases": {
-        "group_by": ["category", "engagement_id"],
+        "group_by": ["category", "detection_result", "engagement_id"],
         "aggregate": ["id", "is_executed", "is_successful"],
         "date_columns": ["created_at"],
-        "filter_columns": ["category", "engagement_id"],
-        "series_by": ["category"],
+        "filter_columns": ["category", "detection_result", "engagement_id"],
+        "series_by": ["category", "detection_result"],
     },
     "cleanup_artifacts": {
         "group_by": ["status", "engagement_id"],
@@ -394,6 +394,7 @@ SYSTEM_WIDGETS = [
     {"id": "sys-top-contributors", "name": "Top Contributors", "widget_type": "bar_chart", "data_source": "top_contributors", "size": "medium", "category": "operators", "icon": "UserCheck", "config": {}},
     {"id": "sys-cleanup-status", "name": "Cleanup Status", "widget_type": "pie_chart", "data_source": "cleanup_status", "size": "medium", "category": "engagements", "icon": "Trash2", "config": {}},
     {"id": "sys-test-coverage", "name": "Test Case Coverage", "widget_type": "bar_chart", "data_source": "testcase_coverage", "size": "medium", "category": "engagements", "icon": "ClipboardCheck", "config": {}},
+    {"id": "sys-test-detection", "name": "Test Case Detection", "widget_type": "pie_chart", "data_source": "testcase_detection", "size": "medium", "category": "engagements", "icon": "Eye", "config": {}},
     {"id": "sys-findings-category", "name": "Findings by Category", "widget_type": "bar_chart", "data_source": "findings_by_category", "size": "wide", "category": "findings", "icon": "BarChart3", "config": {"layout": "vertical"}},
 
     # ── P6 example widgets — showcase the query builder's range so that
