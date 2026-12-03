@@ -32,11 +32,18 @@ from schemas.version import VersionDetail, VersionRestored, VersionSummary
 from utils.versioning import get_version, list_versions, load_version
 
 from schemas.facets import CategoryFacets
+from models.detection_result import DetectionResultDef
 
 router = APIRouter(prefix="/testcases", tags=["testcases"])
 
+
+async def _assert_detection_result(db: AsyncSession, key: str) -> None:
+    from utils.status_roles import detection_results
+    if key not in await detection_results(db):
+        raise HTTPException(status_code=422, detail=f"Unknown detection result '{key}'")
+
 def _testcase_list_filters(current_user: User, engagement_id, category, tag, executed, result,
-                           created_by, created_after, term) -> list:
+                           created_by, created_after, term, detection=None) -> list:
     """The WHERE clauses of the test-case list (shared with its facets)."""
     from sqlalchemy import or_
     from models.associations import TestCaseTag
@@ -52,6 +59,8 @@ def _testcase_list_filters(current_user: User, engagement_id, category, tag, exe
     if result:
         filters.append(TestCase.is_executed.is_(True))
         filters.append(TestCase.is_successful.is_(result == "passed"))
+    if detection:
+        filters.append(TestCase.detection_result.in_(detection))
     if created_by:
         filters.append(TestCase.created_by.in_(
             select(User.id).where(User.username.ilike(f"%{listing._like_escape(created_by)}%", escape="\\"))))
@@ -75,6 +84,7 @@ async def get_testcases(
     tag: Optional[List[str]] = Query(None, description="Tag ids; any of them."),
     executed: Optional[bool] = Query(None),
     result: Optional[Literal["passed", "failed"]] = Query(None, description="Executed, and passed / failed."),
+    detection: Optional[List[str]] = Query(None, description="Detection result keys; any of them."),
     created_by: Optional[str] = Query(None, max_length=100, description="Creator username contains."),
     created_after: Optional[date] = Query(None),
     tree: bool = Query(False, description=(
@@ -87,7 +97,7 @@ async def get_testcases(
     """Test cases matching the filters, paged; the total matching is in
     ``X-Total-Count``. ``q`` searches title, category and description, best
     matches first. Sort by ``created_at`` (default, newest first),
-    ``updated_at``, ``title``, ``category``, ``is_executed``, ``result``,
+    ``updated_at``, ``title``, ``category``, ``is_executed``, ``result``, ``detection_result``,
     ``unresolved_thread_count``, ``created_by_username`` or
     ``cf:<custom field key>``."""
     # An explicit engagement the caller can't see is refused, not answered
@@ -115,7 +125,7 @@ async def get_testcases(
     ).group_by(TestCase.id, User.username, User.full_name, User.profile_photo).options(*options("TESTCASE"))
 
     filters = _testcase_list_filters(current_user, engagement_id, category, tag, executed, result,
-                                     created_by, created_after, page.q)
+                                     created_by, created_after, page.q, detection)
     if tree:
         # A root: no parent, or one outside this engagement (shown at the top).
         parent = aliased(TestCase)
@@ -133,6 +143,10 @@ async def get_testcases(
                        (TestCase.is_successful.is_(True), 3), else_=2),
         "unresolved_thread_count": unresolved,
         "created_by_username": func.lower(User.username),
+        # By the configured order, not the key.
+        "detection_result": (select(DetectionResultDef.sort_order)
+                             .where(DetectionResultDef.key == TestCase.detection_result)
+                             .correlate(TestCase).scalar_subquery()),
     }
     if page.sort_by and page.sort_by.startswith("cf:"):
         sortable[page.sort_by] = TestCase.custom_fields[page.sort_by[3:]].as_string()
@@ -304,6 +318,10 @@ async def create_testcase(
     tag_ids = testcase_data.tag_ids
     attack_technique_ids = testcase_data.attack_technique_ids
     testcase_dict = testcase_data.model_dump(exclude={"tag_ids", "attack_technique_ids"})
+    if testcase_dict.get("detection_result") is None:
+        testcase_dict.pop("detection_result", None)  # the database default
+    else:
+        await _assert_detection_result(db, testcase_dict["detection_result"])
 
     db_testcase = TestCase(
         id=str(uuid.uuid4()),
@@ -342,6 +360,7 @@ async def create_testcase(
         details=f"Created test case: {db_testcase.title}",
         extra_context={
             "tags": [t.name.lower() for t in (db_testcase.tags or [])],
+            "detection_result": db_testcase.detection_result,
         },
     )
 
@@ -379,6 +398,11 @@ async def update_testcase(
     # GHSA-73v7-5vx4-gfwm: never let the update body re-parent a test case to
     # another engagement (cross-engagement injection / move-by-mass-assign).
     update_data.pop("engagement_id", None)
+    if "detection_result" in update_data:
+        if update_data["detection_result"] is None:
+            del update_data["detection_result"]
+        else:
+            await _assert_detection_result(db, update_data["detection_result"])
 
     # Validate/apply custom fields separately (full-replace on save).
     if "custom_fields" in update_data:
@@ -455,6 +479,7 @@ async def update_testcase(
         details=change_details,
         extra_context={
             "tags": [t.name.lower() for t in (db_testcase.tags or [])],
+            "detection_result": db_testcase.detection_result,
             "changes": changes,
         },
     )
@@ -523,6 +548,11 @@ async def restore_testcase_version(
     from utils.versioning import TESTCASE_VERSIONED_FIELDS
     snap = v.snapshot or {}
     update_data = {f: snap[f] for f in TESTCASE_VERSIONED_FIELDS if f in snap}
+    if "detection_result" in update_data:
+        # A result deleted since the snapshot: keep the current one.
+        from utils.status_roles import detection_results
+        if update_data["detection_result"] not in await detection_results(db):
+            del update_data["detection_result"]
 
     from utils.collab_fields import assert_no_other_live_editors
     await assert_no_other_live_editors("testcase", tc.id, current_user.id, tab_id=x_tab_id)

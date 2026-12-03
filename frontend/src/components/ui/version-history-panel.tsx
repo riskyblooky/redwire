@@ -37,6 +37,7 @@ const FIELD_LABELS: Record<string, string> = {
     actual_result: 'Actual Result',
     is_executed: 'Executed',
     is_successful: 'Successful',
+    detection_result: 'Detection',
     notes: 'Notes',
     name: 'Name',
     asset_type: 'Type',

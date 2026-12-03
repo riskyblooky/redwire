@@ -12,6 +12,7 @@
  */
 'use client';
 
+import { DetectionResultSelect } from '@/components/testcases/detection-result';
 import { RecordUnavailable } from '@/components/ui/record-unavailable';
 import type { EditorChangeMeta } from '@/components/ui/tiptap-editor';
 import { useParams } from '@/lib/hooks/use-params';
@@ -115,6 +116,7 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
         actual_result: '',
         is_executed: false,
         is_successful: null as boolean | null,
+        detection_result: 'NOT_ASSESSED',
         notes: '',
         classification_level: '' as string,
         classification_suffix: '' as string,
@@ -141,6 +143,7 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
             actual_result: testcase.actual_result || '',
             is_executed: !!testcase.is_executed,
             is_successful: testcase.is_successful ?? null,
+            detection_result: testcase.detection_result ?? 'NOT_ASSESSED',
             notes: testcase.notes || '',
             classification_level: (testcase as any).classification_level || '',
             classification_suffix: (testcase as any).classification_suffix || '',
@@ -417,6 +420,11 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
                                                         </button>
                                                     </div>
                                                 )}
+                                                <div className="space-y-1.5 pt-1">
+                                                    <Label className="text-slate-200">Detection</Label>
+                                                    <p className="text-[10px] text-slate-500 italic">Did the blue team catch it?</p>
+                                                    <DetectionResultSelect value={formData.detection_result} onChange={(v) => handleChange('detection_result', v)} />
+                                                </div>
                                             </div>
 
                                             <div className="space-y-4">

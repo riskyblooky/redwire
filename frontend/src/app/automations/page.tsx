@@ -158,6 +158,7 @@ const FIELD_LABELS: Record<string, string> = {
     engagement_id: 'Engagement ID',
     resource_name: 'Resource Name',
     resource_type: 'Resource Type',
+    detection_result: 'Detection',
 };
 
 // ── empty state ──────────────────────────────────────────────────────

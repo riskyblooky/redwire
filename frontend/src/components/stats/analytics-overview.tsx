@@ -33,6 +33,7 @@
  */
 'use client';
 
+import { useDetectionResults } from '@/lib/hooks/use-detection-results';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { useState, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -178,6 +179,7 @@ export default function AnalyticsOverview() {
     const { data: engMetrics, isLoading: metricsLoading } = useEngagementMetrics(dateRangeParams);
     const { data: operators, isLoading: opsLoading } = useOperatorPerformance(dateRangeParams);
     const { data: tcStats, isLoading: tcLoading } = useTestCaseStats(dateRangeParams);
+    const detection = useDetectionResults();
     const { data: cleanupStats, isLoading: cleanupLoading } = useCleanupStats(dateRangeParams);
     const { data: clientStats, isLoading: clientsLoading } = useStatsByClient(dateRangeParams);
     const { data: timeOnTask, isLoading: totLoading } = useTimeOnTask(engagementId, queryParams.days);
@@ -556,6 +558,43 @@ export default function AnalyticsOverview() {
                                         </div>
                                     );
                                 })()}
+                            </CardContent>
+                        </Card>
+
+                        {/* Blue-team detection (configured results, in their colours) */}
+                        <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
+                            <CardHeader className="pb-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <CardTitle className="text-white text-sm">Blue Team Detection</CardTitle>
+                                    {!tcLoading && (tcStats?.assessed ?? 0) > 0 && (
+                                        <span className="text-xs text-muted-foreground">
+                                            <span className="text-slate-200 font-semibold">{tcStats?.detection_rate ?? 0}%</span> detected
+                                            {' '}· {tcStats?.assessed} of {tcStats?.total} assessed
+                                        </span>
+                                    )}
+                                </div>
+                            </CardHeader>
+                            <CardContent>
+                                {tcLoading ? <LoadingPlaceholder /> : (tcStats?.assessed ?? 0) === 0 ? (
+                                    <EmptyState title="No detection verdicts recorded yet" />
+                                ) : (
+                                    <div className="space-y-3">
+                                        <div className="h-3 bg-slate-800 rounded-full overflow-hidden flex">
+                                            {tcStats?.by_detection.filter(d => d.count > 0).map(d => (
+                                                <div key={d.result} className="transition-all" title={`${detection.label(d.result)}: ${d.count}`}
+                                                    style={{ width: `${(d.count / Math.max(tcStats.total, 1)) * 100}%`, backgroundColor: detection.color(d.result) }} />
+                                            ))}
+                                        </div>
+                                        <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs">
+                                            {tcStats?.by_detection.map(d => (
+                                                <span key={d.result} className="flex items-center gap-1.5 text-slate-400">
+                                                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: detection.color(d.result) }} />
+                                                    {detection.label(d.result)} <span className="text-slate-200 font-medium tabular-nums">{d.count}</span>
+                                                </span>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
                             </CardContent>
                         </Card>
 

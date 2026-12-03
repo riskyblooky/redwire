@@ -832,7 +832,7 @@ _FEED_FIELD_LABELS = {
     "mitigations": "Mitigations", "references": "References",
     "steps": "Steps", "expected_result": "Expected Result",
     "actual_result": "Actual Result", "notes": "Notes",
-    "is_executed": "Executed", "is_successful": "Successful",
+    "is_executed": "Executed", "is_successful": "Successful", "detection_result": "Detection",
 }
 
 _FEED_CONTENT_CAP = 6000

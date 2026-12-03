@@ -17,6 +17,8 @@ export interface TestCase {
     actual_result: string | null;
     is_executed: boolean;
     is_successful: boolean | null;
+    /** A detection result key: whether the blue team caught it. */
+    detection_result?: string;
     notes: string | null;
     classification_level?: string | null;
     classification_suffix?: string | null;
@@ -48,6 +50,7 @@ export interface TestCaseCreate {
     actual_result?: string;
     is_executed?: boolean;
     is_successful?: boolean | null;
+    detection_result?: string;
     notes?: string;
     classification_level?: string | null;
     classification_suffix?: string | null;
@@ -152,6 +155,8 @@ export interface TestCasePageParams {
     tag?: string[];
     executed?: boolean;
     result?: 'passed' | 'failed';
+    /** Detection result keys; any of them. */
+    detection?: string[];
     created_by?: string;
     created_after?: string;
     tree?: boolean;

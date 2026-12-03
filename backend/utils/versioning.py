@@ -29,7 +29,7 @@ FINDING_VERSIONED_FIELDS = [
 
 TESTCASE_VERSIONED_FIELDS = [
     "title", "category", "description", "steps", "expected_result",
-    "actual_result", "is_executed", "is_successful", "notes",
+    "actual_result", "is_executed", "is_successful", "detection_result", "notes",
 ]
 
 NOTE_VERSIONED_FIELDS = ["title", "content"]

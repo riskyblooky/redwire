@@ -198,8 +198,8 @@ async def tool_registry(current_user: User = Depends(get_current_user), db: Asyn
     token; nothing in it is secret, and every call it describes is still
     authorized by the endpoint it reaches."""
     from utils.ai_tool_registry import mcp_catalog
-    from utils.status_roles import finding_statuses
-    return {"tools": mcp_catalog(await finding_statuses(db))}
+    from utils.status_roles import detection_results, finding_statuses
+    return {"tools": mcp_catalog(await finding_statuses(db), await detection_results(db))}
 
 
 # ── public: check if AI is enabled ────────────────────────────────────
@@ -506,8 +506,8 @@ async def _build_mcp_tools(db: AsyncSession) -> list[dict]:
     """The in-app chat's tool-use array, from the shared registry
     (utils/ai_tool_registry.py; the MCP server reads the same list)."""
     from utils.ai_tool_registry import openai_tools
-    from utils.status_roles import finding_statuses
-    return openai_tools(await finding_statuses(db))
+    from utils.status_roles import detection_results, finding_statuses
+    return openai_tools(await finding_statuses(db), await detection_results(db))
 
 
 # ── Write-tool gate (Claude-Code-style approval, GHSA-q4x9 follow-up) ──

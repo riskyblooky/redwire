@@ -72,7 +72,7 @@ const TYPE_OPTIONS: { value: string; label: string }[] = [
 // Fields rendered as compact old→new chips; everything else gets a line diff.
 const SHORT_FIELDS = new Set([
     'severity', 'status', 'category', 'cvss_score', 'cvss_vector', 'title',
-    'is_executed', 'is_successful',
+    'is_executed', 'is_successful', 'detection_result',
 ]);
 
 const ACTION_CATEGORY_STYLE: Record<string, string> = {

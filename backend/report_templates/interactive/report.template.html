@@ -193,6 +193,8 @@ main{padding:26px 26px 60px; min-width:0}
 .pill.open{color:var(--open)} .pill.open::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--open)}
 .pill.remediated{color:var(--ok)} .pill.remediated::before{content:"✓"; font-weight:700}
 .pill.progress{color:var(--warn)} .pill.progress::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.tc-detect{font-size:11px; font-weight:600; margin-left:8px; padding:1px 7px; border-radius:10px; border:1px solid var(--border); color:var(--ink-muted)}
+.tc-detect.detected{color:var(--ok)} .tc-detect.partial{color:var(--warn)} .tc-detect.missed{color:var(--sev-critical)}
 .pill.accepted{color:var(--ink-muted)} .pill.accepted::before{content:"";width:7px;height:7px;border-radius:50%;border:1.5px solid var(--ink-muted)}
 .pmark{font-family:var(--font-mono); font-weight:700; font-size:11px; color:var(--tlp); background:color-mix(in srgb,var(--tlp) 14%, transparent); padding:1px 6px; border-radius:5px}
 
@@ -742,7 +744,7 @@ function nodeInfo(n){
      rows:[['Severity',n.sev.toUpperCase()],[n.model||'Score',n.score||'—'],['CWE',n.cwe||'—'],['Status',st]],
      action:{label:'Open finding →',kind:'finding',view:'findings',id:n.id}};}
  if(n.type==='testcase') return {icon:'check-square',color:'var(--ent-testcase)',title:n.label,tag:'Test case',
-   rows:[['Result',n.status]].concat((n.finds&&n.finds.length)?[['Discovered',n.finds.join(', ')]]:[]),
+   rows:[['Result',n.status]].concat(TCMAP[n.id]&&TCMAP[n.id].detect?[['Detection',TCMAP[n.id].detect]]:[]).concat((n.finds&&n.finds.length)?[['Discovered',n.finds.join(', ')]]:[]),
    action:{label:'Open test case →',kind:'jump',view:'testcases',sel:`[data-tc='${n.id}']`}};
  if(n.type==='asset'){const cnt=FINDINGS.filter(f=>f.assets.includes(n.label)).length;
    return {icon:'server',color:'var(--ent-asset)',title:n.label,tag:'Asset',rows:[['Type',n.atype||'—'],['Findings',cnt+' affecting']],
@@ -869,7 +871,8 @@ $('#assettable').innerHTML=`<thead><tr><th>Asset</th><th>Type</th><th>Findings b
 /* test cases (hierarchical test plan) */
 function renderTestcases(){
  const pass=TC.filter(t=>t.status==='Pass').length, fail=TC.filter(t=>t.status==='Fail').length, found=new Set(TC.flatMap(t=>t.finds||[])).size;
- $('#tc-tiles').innerHTML=[['Executed',TC.length,'var(--sev-low)'],['Passed',pass,'var(--ok)'],['Failed',fail,'var(--sev-critical)'],['Findings found',found,'var(--brand)']].map(([l,n,c])=>`<div class="tile" style="--sev:${c}; cursor:default"><div class="n tnum">${n}</div><div class="l">${l}</div></div>`).join('');
+ const det=TC.some(t=>t.detect), caught=TC.filter(t=>t.dout==='detected').length;
+ $('#tc-tiles').innerHTML=[['Executed',TC.length,'var(--sev-low)'],['Passed',pass,'var(--ok)'],['Failed',fail,'var(--sev-critical)'],['Findings found',found,'var(--brand)']].concat(det?[['Detected',caught,'var(--ent-testcase)']]:[]).map(([l,n,c])=>`<div class="tile" style="--sev:${c}; cursor:default"><div class="n tnum">${n}</div><div class="l">${l}</div></div>`).join('');
  const kids=pid=>TC.filter(t=>t.parent===pid);
  const sm={Pass:['pass','Pass'],Fail:['fail','Fail'],Executed:['exec','Executed'],'Not Executed':['notrun','Not run']};
  const row=(t,depth)=>{const[cls,lab]=sm[t.status]||['notrun',t.status];
@@ -883,7 +886,7 @@ function renderTestcases(){
      </div>${t.notes?`<div class="tcd"><span class="tcd-l">Operator notes</span><div class="md">${md(t.notes)}</div></div>`:''}
    </div>`:'';
    return `<div class="tc-item" data-tc="${t.id}" style="margin-left:${depth*30}px"><span class="tcstat ${cls}">${lab}</span>
-     <div style="flex:1;min-width:0"><div class="tc-title">${t.mark?`<span class="pmark">${esc(t.mark)}</span>`:''}${esc(t.label)}</div><div class="tc-desc">${md(t.desc||'')}</div>${finds?`<div class="tc-finds">${finds}</div>`:''}${detail}</div></div>`
+     <div style="flex:1;min-width:0"><div class="tc-title">${t.mark?`<span class="pmark">${esc(t.mark)}</span>`:''}${esc(t.label)}${t.detect?` <span class="tc-detect ${esc(t.dout)}">${esc(t.detect)}</span>`:''}</div><div class="tc-desc">${md(t.desc||'')}</div>${finds?`<div class="tc-finds">${finds}</div>`:''}${detail}</div></div>`
      + kids(t.id).map(c=>row(c,depth+1)).join('');};
  $('#tclist').innerHTML=TC.filter(t=>!t.parent).map(t=>row(t,0)).join('');
 }

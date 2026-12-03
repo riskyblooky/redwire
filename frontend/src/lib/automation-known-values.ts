@@ -3,6 +3,8 @@ import { ENGAGEMENT_STATUSES } from './engagement-status';
 import { useMemo } from 'react';
 import { DEFAULT_STATUSES, type FindingStatuses } from './finding-status';
 import { useFindingStatuses } from './hooks/use-finding-statuses';
+import { DEFAULT_DETECTION, type DetectionResults } from './detection-result';
+import { useDetectionResults } from './hooks/use-detection-results';
 
 /**
  * Value dropdowns shared by the org and personal automation-rule editors.
@@ -13,8 +15,8 @@ import { useFindingStatuses } from './hooks/use-finding-statuses';
  */
 export type KnownValues = Record<string, { label: string; value: string }[]>;
 
-/** The value lists, with the configured finding statuses. */
-export function automationKnownValues(findingStatuses: FindingStatuses): KnownValues {
+/** The value lists, with the configured finding statuses and detection results. */
+export function automationKnownValues(findingStatuses: FindingStatuses, detection: DetectionResults = DEFAULT_DETECTION): KnownValues {
     return {
         severity: [
             { label: 'Critical', value: 'critical' },
@@ -28,6 +30,8 @@ export function automationKnownValues(findingStatuses: FindingStatuses): KnownVa
         status: [...findingStatuses.list.map(s => ({ value: s.key, label: s.label })), ...ENGAGEMENT_STATUSES, ...CLEANUP_STATUSES]
             .filter((st, i, all) => all.findIndex(o => o.value === st.value) === i)
             .map(st => ({ label: st.label, value: st.value.toLowerCase() })),
+        // Test case detection (the field on test case create / update events).
+        detection_result: detection.list.map(r => ({ label: r.label, value: r.key.toLowerCase() })),
         resource_type: [
             { label: 'Finding', value: 'finding' },
             { label: 'Engagement', value: 'engagement' },
@@ -56,5 +60,6 @@ export const AUTOMATION_KNOWN_VALUES: KnownValues = automationKnownValues(DEFAUL
 
 export function useAutomationKnownValues(): KnownValues {
     const statuses = useFindingStatuses();
-    return useMemo(() => automationKnownValues(statuses), [statuses]);
+    const detection = useDetectionResults();
+    return useMemo(() => automationKnownValues(statuses, detection), [statuses, detection]);
 }

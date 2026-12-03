@@ -17,6 +17,7 @@
  */
 'use client';
 
+import { DetectionResultBadge, DetectionResultSelect } from '@/components/testcases/detection-result';
 import { apiErrorMessage } from '@/lib/api';
 import { RecordUnavailable } from '@/components/ui/record-unavailable';
 import { useParams } from '@/lib/hooks/use-params';
@@ -280,6 +281,12 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                                     </Badge>
                                 ) : (
                                     <Badge className="bg-amber-500/10 text-amber-400 border-amber-500/20">Pending</Badge>
+                                )}
+                                {canEdit ? (
+                                    <DetectionResultSelect size="sm" value={testcase.detection_result}
+                                        onChange={(v) => saveField({ detection_result: v }).catch(() => toast.error('Failed to update detection'))} />
+                                ) : (
+                                    <DetectionResultBadge value={testcase.detection_result} />
                                 )}
                                 {engagement && (
                                     <Link href={`/engagements/${engagement.id}?tab=${returnTab}`} className="text-sm text-primary hover:underline flex items-center gap-1 ml-2">

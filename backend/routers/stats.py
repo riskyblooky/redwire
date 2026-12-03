@@ -567,7 +567,7 @@ async def get_testcase_stats(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Get test case execution and success rates."""
+    """Test case execution, success and detection rates."""
 
     is_admin, allowed, strip_identifiers = await apply_stats_scope(engagement_id, db, current_user)
     start, end = _parse_date_range(start_date, end_date)
@@ -596,7 +596,27 @@ async def get_testcase_stats(
     cat_query = scope_to_assignments(cat_query, TestCase.engagement_id, engagement_id, is_admin, allowed)
     cat_result = await db.execute(cat_query)
 
+    # Detection results
+    from utils.status_roles import detection_results
+    results = await detection_results(db)
+    det_query = select(TestCase.detection_result, func.count(TestCase.id)).group_by(TestCase.detection_result)
+    if start and end:
+        det_query = det_query.where(TestCase.created_at >= start, TestCase.created_at <= end)
+    det_query = scope_to_assignments(det_query, TestCase.engagement_id, engagement_id, is_admin, allowed)
+    det_counts = dict((await db.execute(det_query)).all())
+    by_outcome = {o: 0 for o in ("detected", "partial", "missed", "not_assessed")}
+    for key, n in det_counts.items():
+        by_outcome[results.outcome(key)] += n
+    assessed = by_outcome["detected"] + by_outcome["partial"] + by_outcome["missed"]
+
     return {
+        "by_detection": [{"result": k, "outcome": results.outcome(k), "count": det_counts.get(k, 0)}
+                         for k in results.keys],
+        "assessed": assessed,
+        "detected": by_outcome["detected"],
+        "partial": by_outcome["partial"],
+        "missed": by_outcome["missed"],
+        "detection_rate": round(by_outcome["detected"] / assessed * 100, 1) if assessed else 0,
         "total": row.total,
         "executed": row.executed,
         "successful": row.successful,

@@ -235,3 +235,60 @@ async def finding_statuses(db) -> FindingStatuses:
     from models.finding_status import FindingStatusDef
     rows = (await db.execute(select(FindingStatusDef))).scalars().all()
     return FindingStatuses(rows) if rows else DEFAULT_FINDING_STATUSES
+
+
+# ── Test case detection results (admin-configurable, table detection_results) ──
+
+#: What a detection result means for stats and reports.
+DETECTION_OUTCOMES: dict[str, str] = {
+    "detected": "The blue team caught it.",
+    "partial": "Caught in part, late, or without the full picture.",
+    "missed": "Not detected.",
+    "not_assessed": "No detection verdict yet.",
+}
+#: The column's database default; a protected row (renamable, not deletable).
+DETECTION_DEFAULT_KEY = "NOT_ASSESSED"
+DETECTION_RESULT_DEFAULTS: tuple[dict, ...] = (
+    {"key": "DETECTED", "label": "Detected", "color": "#10b981", "outcome": "detected"},
+    {"key": "PARTIAL", "label": "Partially Detected", "color": "#f59e0b", "outcome": "partial"},
+    {"key": "NOT_DETECTED", "label": "Not Detected", "color": "#ef4444", "outcome": "missed"},
+    {"key": "NOT_ASSESSED", "label": "Not Assessed", "color": "#64748b", "outcome": "not_assessed"},
+)
+
+
+class DetectionResults:
+    """The configured detection results, as loaded for one request."""
+
+    def __init__(self, rows):
+        def get(r, k, default=None):
+            return r.get(k, default) if isinstance(r, dict) else getattr(r, k, default)
+        ordered = sorted(rows, key=lambda r: (get(r, "sort_order", 0) or 0, get(r, "key")))
+        self.keys: tuple[str, ...] = tuple(get(r, "key") for r in ordered)
+        self._label = {get(r, "key"): get(r, "label") for r in ordered}
+        self._outcome = {get(r, "key"): get(r, "outcome") or "not_assessed" for r in ordered}
+
+    def __contains__(self, key) -> bool:
+        return key in self._label
+
+    def label(self, key) -> str:
+        return self._label.get(key) or (key or "")
+
+    def outcome(self, key) -> str:
+        """detected / partial / missed / not_assessed; unknown reads as not assessed."""
+        return self._outcome.get(key, "not_assessed")
+
+    def with_outcome(self, outcome: str) -> frozenset[str]:
+        assert outcome in DETECTION_OUTCOMES, outcome
+        return frozenset(k for k in self.keys if self._outcome[k] == outcome)
+
+
+DEFAULT_DETECTION_RESULTS = DetectionResults(
+    [{**d, "sort_order": i} for i, d in enumerate(DETECTION_RESULT_DEFAULTS, 1)])
+
+
+async def detection_results(db) -> DetectionResults:
+    """The configured detection results (one small query, like finding_statuses)."""
+    from sqlalchemy import select
+    from models.detection_result import DetectionResultDef
+    rows = (await db.execute(select(DetectionResultDef))).scalars().all()
+    return DetectionResults(rows) if rows else DEFAULT_DETECTION_RESULTS

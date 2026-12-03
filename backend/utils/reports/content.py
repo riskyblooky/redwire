@@ -238,6 +238,10 @@ class TestcaseItem:
     assets: list[str]
     findings: list[LinkedFinding]
     mark: Mark
+    # Whether the blue team caught it: the configured result's label and its
+    # outcome (detected | partial | missed | not_assessed).
+    detection: str = ''
+    detection_outcome: str = 'not_assessed'
 
     @property
     def status_label(self) -> str:
@@ -293,8 +297,20 @@ class ReportDocument:
     @property
     def testcase_summary(self) -> dict:
         st = [t.status for t in self.testcases]
+        out = [t.detection_outcome for t in self.testcases]
         return {'total': len(st), 'executed': sum(1 for t in self.testcases if getattr(t.src, 'is_executed', None)),
-                'passed': st.count('pass'), 'failed': st.count('fail')}
+                'passed': st.count('pass'), 'failed': st.count('fail'),
+                'detected': out.count('detected'), 'partial': out.count('partial'), 'missed': out.count('missed')}
+
+    @property
+    def shows_detection(self) -> bool:
+        """Detection appears in a report only once some test case has a verdict."""
+        return any(t.detection_outcome != 'not_assessed' for t in self.testcases)
+
+    @property
+    def detection_summary(self) -> str:
+        s = self.testcase_summary
+        return f'{s["detected"]} detected · {s["partial"]} partially detected · {s["missed"]} not detected'
 
     def table_mark(self, marks) -> Mark:
         """The mark for a table or aggregate of portions: the highest-ranked
@@ -387,7 +403,7 @@ class _Marker:
 def build_report_document(engagement, sections, findings, testcases, cleanup_artifacts=None,
                           theme=None, marking_profile=None, finding_custom_fields=None,
                           default_title='Red Team Assessment Report',
-                          finding_statuses=None) -> ReportDocument:
+                          finding_statuses=None, detection_results=None) -> ReportDocument:
     engine = MarkingEngine(marking_profile, engagement) if marking_profile else None
     mk = _Marker(engine)
     structural = mk.structural()
@@ -438,6 +454,8 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
     _walk(None, '', 0)
     t_ref = {t.id: f'T{i}' for i, (t, _n, _d) in enumerate(walk, 1)}
 
+    from utils.status_roles import DEFAULT_DETECTION_RESULTS, DETECTION_DEFAULT_KEY
+    dr = detection_results or DEFAULT_DETECTION_RESULTS
     t_items = []
     for t, num, depth in walk:
         parent = getattr(t, 'parent_id', None)
@@ -449,7 +467,9 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
             assets=[a.name for a in (getattr(t, 'assets', None) or [])],
             findings=[LinkedFinding(f_ref.get(x.id), x.title or 'Untitled', _v(x.severity).upper())
                       for x in (getattr(t, 'findings', None) or [])],
-            mark=mk.of(t)))
+            mark=mk.of(t),
+            detection=dr.label(getattr(t, 'detection_result', None) or DETECTION_DEFAULT_KEY),
+            detection_outcome=dr.outcome(getattr(t, 'detection_result', None) or DETECTION_DEFAULT_KEY)))
 
     c_items = []
     for ca in (cleanup_artifacts or []):

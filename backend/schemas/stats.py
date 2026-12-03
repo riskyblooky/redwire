@@ -130,6 +130,12 @@ class TestcaseCategoryStats(ResponseModel):
     successful: int
 
 
+class DetectionCount(ResponseModel):
+    result: str
+    outcome: str
+    count: int
+
+
 class TestcaseStats(ResponseModel):
     total: int
     executed: int
@@ -137,6 +143,14 @@ class TestcaseStats(ResponseModel):
     execution_rate: float
     success_rate: float
     by_category: list[TestcaseCategoryStats]
+    # Detection (whether the blue team caught it), by configured result and
+    # by outcome. detection_rate = detected / assessed (partial counts apart).
+    by_detection: list[DetectionCount] = []
+    assessed: int = 0
+    detected: int = 0
+    partial: int = 0
+    missed: int = 0
+    detection_rate: float = 0
 
 
 class CleanupStats(ResponseModel):

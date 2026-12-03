@@ -282,6 +282,12 @@ async def db_engine():
             {"id": f"fs-{d['key']}", "sort_order": i, **d}
             for i, d in enumerate(FINDING_STATUS_DEFAULTS, 1)
         ])
+        from models.detection_result import DetectionResultDef
+        from utils.status_roles import DETECTION_RESULT_DEFAULTS
+        await conn.execute(DetectionResultDef.__table__.insert(), [
+            {"id": f"dr-{d['key']}", "sort_order": i, **d}
+            for i, d in enumerate(DETECTION_RESULT_DEFAULTS, 1)
+        ])
     yield engine
     await engine.dispose()
 

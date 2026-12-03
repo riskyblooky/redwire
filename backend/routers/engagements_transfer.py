@@ -1742,6 +1742,13 @@ async def import_engagement(
 
         # ── 5. TestCases (parent hierarchy) ──────────────────────────
         from models.testcase import TestCase
+        from utils.status_roles import DETECTION_DEFAULT_KEY, detection_results
+        detection = await detection_results(db)
+
+        def _detection(v):
+            # A configured key, else "not assessed" (older archives have none).
+            return v if isinstance(v, str) and v in detection else DETECTION_DEFAULT_KEY
+
         await insert_parents_first(rows("testcases"), lambda tc: TestCase(
             id=remap(tc["id"]),
             engagement_id=eng_new_id,
@@ -1749,6 +1756,7 @@ async def import_engagement(
             **plain(TestCase, tc, handled={"category", "description"}),
             category=tc.get("category") if isinstance(tc.get("category"), str) and tc.get("category") else "Other",
             description=tc.get("description") if isinstance(tc.get("description"), str) else "",
+            detection_result=_detection(tc.get("detection_result")),
             created_by=resolve_user(tc.get("created_by")),
             updated_by=resolve_user(tc.get("updated_by")),
         ))

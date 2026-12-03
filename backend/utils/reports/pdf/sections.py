@@ -43,7 +43,8 @@ class SectionsMixin:
         total = summ['total']
         elements.append(Paragraph(
             f'{total} test case{"s" if total != 1 else ""} · {summ["executed"]} executed · '
-            f'{summ["passed"]} passed · {summ["failed"]} failed',
+            f'{summ["passed"]} passed · {summ["failed"]} failed'
+            + (f' · {self.doc.detection_summary}' if self.doc.shows_detection else ''),
             ParagraphStyle(name='TCSummary', parent=self.styles['BodyText2'], fontSize=9.5,
                            textColor=colors.HexColor(muted), spaceAfter=14)))
 
@@ -75,6 +76,8 @@ class SectionsMixin:
 
             if item.category:
                 _add('CATEGORY', item.category)
+            if self.doc.shows_detection:
+                _add('DETECTION', item.detection)
             for fld in item.fields:
                 _add_md(fld.label.upper(), fld.markdown)
             if item.assets:

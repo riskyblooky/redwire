@@ -332,7 +332,7 @@ TOOLS: list[ToolSpec] = [
         method='GET',
         path='/testcases',
         query=('engagement_id', *_PAGE_ARGS),
-        fields=('id', 'title', 'category', 'is_executed', 'is_successful', 'actual_result'),
+        fields=('id', 'title', 'category', 'is_executed', 'is_successful', 'detection_result', 'actual_result'),
         in_app=True,
     ),
     ToolSpec(
@@ -379,7 +379,10 @@ TOOLS: list[ToolSpec] = [
                                                        'description': 'What actually happened (markdown)'},
                                      'is_executed': {'type': 'boolean', 'description': 'Whether the test has been run'},
                                      'is_successful': {'type': 'boolean',
-                                                       'description': 'Whether the test succeeded (the attack worked)'}},
+                                                       'description': 'Whether the test succeeded (the attack worked)'},
+                                     # enum filled from the configured results (_with_statuses)
+                                     'detection_result': {'type': 'string',
+                                                          'description': 'Whether the blue team detected it (a detection result key)'}},
                       'required': ['testcase_id', 'engagement_id']},
         method='PUT',
         path='/testcases/{testcase_id}',
@@ -863,27 +866,39 @@ def _finding_status_schema(schema: dict, statuses) -> dict:
         **prop, "enum": list(statuses.keys), "description": f"New finding status. One of: {labels}"}}}
 
 
-def _with_statuses(t: "ToolSpec", d: dict, statuses) -> dict:
+def _detection_schema(schema: dict, results) -> dict:
+    prop = schema.get("properties", {}).get("detection_result")
+    if prop is None or results is None:
+        return schema
+    labels = ", ".join(f"{k} ({results.label(k)})" for k in results.keys)
+    return {**schema, "properties": {**schema["properties"], "detection_result": {
+        **prop, "enum": list(results.keys),
+        "description": f"Whether the blue team detected it. One of: {labels}"}}}
+
+
+def _with_statuses(t: "ToolSpec", d: dict, statuses, detection=None) -> dict:
+    key = "input_schema" if "input_schema" in d else "parameters"
     if t.name == "update_finding":
-        key = "input_schema" if "input_schema" in d else "parameters"
         d[key] = _finding_status_schema(d[key], statuses)
+    if t.name == "update_testcase":
+        d[key] = _detection_schema(d[key], detection)
     return d
 
 
-def mcp_catalog(finding_statuses=None) -> list[dict]:
+def mcp_catalog(finding_statuses=None, detection_results=None) -> list[dict]:
     """What ``GET /ai/tool-registry`` returns to the MCP server."""
-    return [_with_statuses(t, asdict(t), finding_statuses) for t in TOOLS if t.mcp]
+    return [_with_statuses(t, asdict(t), finding_statuses, detection_results) for t in TOOLS if t.mcp]
 
 
 def in_app_tools() -> list[ToolSpec]:
     return [t for t in TOOLS if t.in_app]
 
 
-def openai_tools(finding_statuses=None) -> list[dict]:
+def openai_tools(finding_statuses=None, detection_results=None) -> list[dict]:
     """The in-app chat's tool-use array (OpenAI function format)."""
     return [{"type": "function", "function": _with_statuses(t, {
         "name": t.name, "description": t.description, "parameters": t.input_schema,
-    }, finding_statuses)} for t in in_app_tools()]
+    }, finding_statuses, detection_results)} for t in in_app_tools()]
 
 
 # ── Calling a tool's route ───────────────────────────────────────────────

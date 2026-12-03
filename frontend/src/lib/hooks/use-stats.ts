@@ -92,6 +92,14 @@ interface TestCaseStats {
     execution_rate: number;
     success_rate: number;
     by_category: { category: string; total: number; executed: number; successful: number }[];
+    /** Per configured detection result, in the configured order. */
+    by_detection: { result: string; outcome: string; count: number }[];
+    assessed: number;
+    detected: number;
+    partial: number;
+    missed: number;
+    /** detected ÷ assessed (partial counted apart), percent. */
+    detection_rate: number;
 }
 
 interface CleanupStats {

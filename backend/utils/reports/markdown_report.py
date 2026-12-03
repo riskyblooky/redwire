@@ -93,13 +93,14 @@ class MarkdownReportGenerator:
         finding_custom_fields=None,
         marking_profile=None,
         finding_statuses=None,
+        detection_results=None,
     ):
         self.doc = build_report_document(
             engagement, sections, findings, testcases, cleanup_artifacts,
             theme=theme, marking_profile=marking_profile,
             finding_custom_fields=finding_custom_fields,
             default_title=_DEFAULTS['cover_title'],
-            finding_statuses=finding_statuses)
+            finding_statuses=finding_statuses, detection_results=detection_results)
 
     @staticmethod
     def _p(mark) -> str:
@@ -189,18 +190,23 @@ class MarkdownReportGenerator:
 
         mcol = self._mark_column()
         s = doc.testcase_summary
+        det = doc.shows_detection
         md += (f'{s["total"]} test case{"s" if s["total"] != 1 else ""} · {s["executed"]} executed · '
-               f'{s["passed"]} passed · {s["failed"]} failed\n\n')
-        md += ('| Mark ' if mcol else '') + '| # | Title | Category | Status |\n'
-        md += ('|------' if mcol else '') + '|---|-------|----------|--------|\n'
+               f'{s["passed"]} passed · {s["failed"]} failed'
+               + (f' · {doc.detection_summary}' if det else '') + '\n\n')
+        md += ('| Mark ' if mcol else '') + '| # | Title | Category | Status |' + (' Detection |' if det else '') + '\n'
+        md += ('|------' if mcol else '') + '|---|-------|----------|--------|' + ('-----------|' if det else '') + '\n'
         for t in doc.testcases:
             md += ((f'| {_md_cell(t.mark.token)} ' if mcol else '')
-                   + f'| {t.number} | {_md_cell(t.title)} | {_md_cell(t.category)} | {t.status_label} |\n')
+                   + f'| {t.number} | {_md_cell(t.title)} | {_md_cell(t.category)} | {t.status_label} |'
+                   + (f' {_md_cell(t.detection)} |' if det else '') + '\n')
         md += '\n'
 
         for t in doc.testcases:
             md += f'### {t.number} {self._p(t.mark)}{_t(t.title)}\n\n'
             md += f'- **Status:** {t.status_label}\n'
+            if det:
+                md += f'- **Detection:** {_t(t.detection)}\n'
             if t.category:
                 md += f'- **Category:** {_t(t.category)}\n'
             if t.assets:

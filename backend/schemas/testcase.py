@@ -29,6 +29,8 @@ class TestCaseBase(BaseModel):
 
 class TestCaseCreate(TestCaseBase):
     engagement_id: str = Field(..., max_length=UUID_FIELD)
+    # A detection_results key; omitted → the database default (not assessed).
+    detection_result: Optional[str] = Field(None, max_length=50)
     parent_id: Optional[str] = Field(None, max_length=UUID_FIELD)
     tag_ids: list[str] = []
     attack_technique_ids: list[str] = []
@@ -44,6 +46,7 @@ class TestCaseUpdate(BaseModel):
     actual_result: Optional[str] = Field(None, max_length=LONG_TEXT)
     is_executed: Optional[bool] = None
     is_successful: Optional[bool] = None
+    detection_result: Optional[str] = Field(None, max_length=50)
     notes: Optional[str] = Field(None, max_length=LONG_TEXT)
     classification_level: Optional[str] = Field(None, max_length=ENUM_STR)
     classification_suffix: Optional[str] = Field(None, max_length=SHORT_LABEL)
@@ -107,6 +110,7 @@ class TestCaseResponse(read_fields(TestCaseBase), UserRef("created_by")):
     id: str
     engagement_id: str
     parent_id: Optional[str] = None
+    detection_result: str = "NOT_ASSESSED"
     created_at: Instant
     updated_at: Instant
     updated_by: Optional[str] = None

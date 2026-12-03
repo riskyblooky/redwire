@@ -14,6 +14,7 @@
  */
 'use client';
 
+import { DetectionResultBadge } from '@/components/testcases/detection-result';
 import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCanDelete, useCanEdit, usePermission } from '@/lib/hooks/use-permissions';
@@ -328,6 +329,7 @@ function TestCasesList() {
                                                 Status
                                             </TableHead>
                                             <TableHead className="text-slate-300 font-semibold">Result</TableHead>
+                                            <TableHead className="text-slate-300 font-semibold">Detection</TableHead>
                                             <CustomFieldListHeads entity="testcase" />
                                             <TableHead className="text-right text-slate-300 font-semibold pr-6">Actions</TableHead>
                                         </TableRow>
@@ -335,7 +337,7 @@ function TestCasesList() {
                                     <TableBody>
                                         {displayRows.length === 0 ? (
                                             <TableRow>
-                                                <TableCell colSpan={6} className="text-center text-slate-400 py-10">
+                                                <TableCell colSpan={7} className="text-center text-slate-400 py-10">
                                                     No test cases found.
                                                 </TableCell>
                                             </TableRow>
@@ -407,6 +409,7 @@ function TestCasesList() {
                                                                 )
                                                             ) : '—'}
                                                         </TableCell>
+                                                        <TableCell><DetectionResultBadge value={tc.detection_result} /></TableCell>
                                                         <CustomFieldListCells entity="testcase" value={tc.custom_fields} />
                                                         <TableCell className="text-right pr-6">
                                                             <div className="flex justify-end gap-1">

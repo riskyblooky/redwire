@@ -17,6 +17,8 @@
  */
 'use client';
 
+import { DetectionResultBadge } from '@/components/testcases/detection-result';
+import { useDetectionResults } from '@/lib/hooks/use-detection-results';
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useColumnVisibility, ColumnDef } from '@/lib/hooks/use-column-visibility';
 import { CustomFieldListHeads, CustomFieldListCells, useCustomFieldListDefs, customFieldColumnDefs } from '@/components/custom-fields/custom-field-list-columns';
@@ -263,6 +265,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
                 {col('category') && (() => { const Icon = testcaseCategoryIcon(testcase.category); return (<TableCell><Badge className="gap-1.5 py-1 px-2.5 font-bold text-[10px] uppercase tracking-wider border" style={typeBadgeStyle(categoryColor(testcase.category))}><Icon className="h-3 w-3" />{testcase.category}</Badge></TableCell>); })()}
                 {col('status') && <TableCell>{testcase.is_executed ? <Badge className="bg-blue-500/20 text-blue-400">Executed</Badge> : <Badge className="bg-slate-500/20 text-slate-400">Pending</Badge>}</TableCell>}
                 {col('result') && <TableCell>{testcase.is_executed ? (testcase.is_successful === true ? <Badge className="bg-green-500/20 text-green-400">Passed</Badge> : testcase.is_successful === false ? <Badge className="bg-red-500/20 text-red-400">Failed</Badge> : <Badge className="bg-slate-500/20 text-slate-300">No verdict</Badge>) : <span className="text-slate-500">-</span>}</TableCell>}
+                {col('detection') && <TableCell><DetectionResultBadge value={testcase.detection_result} /></TableCell>}
                 {col('discussions') && <TableCell>
                     {testcase.unresolved_thread_count && testcase.unresolved_thread_count > 0 ? (
                         <div className="flex items-center gap-2 text-amber-400"><MessageSquare className="h-4 w-4" /><span className="text-sm font-medium">{testcase.unresolved_thread_count}</span></div>
@@ -385,6 +388,7 @@ const TESTCASES_COLUMNS: ColumnDef[] = [
     { key: 'category',    label: 'Category' },
     { key: 'status',      label: 'Status' },
     { key: 'result',      label: 'Result' },
+    { key: 'detection',   label: 'Detection' },
     { key: 'discussions', label: 'Discussions' },
     { key: 'createdBy',   label: 'Created By' },
     { key: 'created',     label: 'Created' },
@@ -402,6 +406,7 @@ function testcaseListSpec() {
         tag: { kind: 'array' },
         status: { kind: 'enum', values: ['', 'pending', 'executed'], default: '' },
         result: { kind: 'enum', values: ['', 'passed', 'failed'], default: '' },
+        det: { kind: 'array' },
         by: { kind: 'string' },
         after: { kind: 'string' },
         sort: { kind: 'string', default: stored('redwire_sort_engagement_testcases_field') || 'title' },
@@ -426,6 +431,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
     // View state lives in the URL (t_-prefixed: the engagement page hosts
     // several lists); the sort default is the last one this browser used.
     const listSpec = useMemo(() => testcaseListSpec(), []);
+    const detection = useDetectionResults();
     const [p, setP] = useListParams(listSpec, 't_');
     const [sheet, setSheet] = useListParams(SHEET_SPEC);
 
@@ -445,16 +451,17 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
         categories: p.cat, tags: p.tag,
         status: p.status as '' | 'pending' | 'executed',
         result: p.result as '' | 'passed' | 'failed',
+        detection: p.det,
         createdBy: createdByText, dateAfter: p.after,
     };
     type Filters = typeof filters;
     const setFilters = (next: Filters | ((prev: Filters) => Filters)) => {
         const f = typeof next === 'function' ? next(filters) : next;
         if (f.createdBy !== createdByText) setCreatedByText(f.createdBy);
-        setP({ cat: f.categories, tag: f.tags, status: f.status, result: f.result, after: f.dateAfter });
+        setP({ cat: f.categories, tag: f.tags, status: f.status, result: f.result, det: f.detection, after: f.dateAfter });
     };
-    const hasActiveFilters = filters.categories.length > 0 || filters.tags.length > 0 || !!filters.status || !!filters.result || !!filters.createdBy || !!filters.dateAfter;
-    const clearFilters = () => setFilters({ categories: [], tags: [], status: '', result: '', createdBy: '', dateAfter: '' });
+    const hasActiveFilters = filters.categories.length > 0 || filters.tags.length > 0 || !!filters.status || !!filters.result || filters.detection.length > 0 || !!filters.createdBy || !!filters.dateAfter;
+    const clearFilters = () => setFilters({ categories: [], tags: [], status: '', result: '', detection: [], createdBy: '', dateAfter: '' });
     const toggleCategory = (cat: string) => setFilters(prev => ({
         ...prev,
         categories: prev.categories.includes(cat) ? prev.categories.filter(c => c !== cat) : [...prev.categories, cat],
@@ -479,6 +486,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
         tag: p.tag,
         executed: p.status ? p.status === 'executed' : undefined,
         result: (p.result || undefined) as 'passed' | 'failed' | undefined,
+        detection: p.det,
         created_by: p.by || undefined,
         created_after: p.after || undefined,
         tree: isTreeView || undefined,
@@ -712,6 +720,11 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                             {filters.result}<X className="h-3 w-3" />
                         </Badge>
                     )}
+                    {filters.detection.map(k => (
+                        <Badge key={k} className="border text-[10px] gap-1 pr-1 cursor-pointer" style={detection.badgeStyle(k)} onClick={() => setFilters(p => ({ ...p, detection: p.detection.filter(x => x !== k) }))}>
+                            {detection.label(k)}<X className="h-3 w-3" />
+                        </Badge>
+                    ))}
                     {filters.createdBy && (
                         <Badge className="bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 text-[10px] gap-1 pr-1 cursor-pointer hover:bg-primary/90/20" onClick={() => setFilters(p => ({ ...p, createdBy: '' }))}>
                             By: {filters.createdBy}<X className="h-3 w-3" />
@@ -776,6 +789,18 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                                 ))}
                             </div>
                         </div>
+                        {/* Detection */}
+                        <div className="flex flex-col gap-1.5">
+                            <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">Detection</span>
+                            <MultiSelectFilter
+                                label="Any detection" countNoun="result"
+                                options={detection.list.map(r => ({ value: r.key, label: r.label, color: r.color }))}
+                                selected={filters.detection}
+                                onChange={(keys) => setFilters(p => ({ ...p, detection: keys }))}
+                                searchPlaceholder="Search results…"
+                                triggerClassName="h-7"
+                            />
+                        </div>
                         {/* Created By */}
                         <div className="flex flex-col gap-1.5">
                             <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">Created By</span>
@@ -811,6 +836,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                                         {col('category') && <TableHead className="text-slate-300 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('category')}><span className="flex items-center">Category <SortIcon field="category" currentField={sortField} order={sortOrder} /></span></TableHead>}
                                         {col('status') && <TableHead className="text-slate-400 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('is_executed')}><span className="flex items-center">Status <SortIcon field="is_executed" currentField={sortField} order={sortOrder} /></span></TableHead>}
                                         {col('result') && <TableHead className="text-slate-400 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('result')}><span className="flex items-center">Result <SortIcon field="result" currentField={sortField} order={sortOrder} /></span></TableHead>}
+                                        {col('detection') && <TableHead className="text-slate-400 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('detection_result')}><span className="flex items-center">Detection <SortIcon field="detection_result" currentField={sortField} order={sortOrder} /></span></TableHead>}
                                         {col('discussions') && <TableHead className="text-slate-400 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('unresolved_thread_count')}><span className="flex items-center">Discussions <SortIcon field="unresolved_thread_count" currentField={sortField} order={sortOrder} /></span></TableHead>}
                                         {col('createdBy') && <TableHead className="text-slate-400 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('created_by_username')}><span className="flex items-center">Created By <SortIcon field="created_by_username" currentField={sortField} order={sortOrder} /></span></TableHead>}
                                         {col('created') && <TableHead className="text-slate-400 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('created_at')}><span className="flex items-center">Created <SortIcon field="created_at" currentField={sortField} order={sortOrder} /></span></TableHead>}

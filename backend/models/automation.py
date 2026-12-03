@@ -69,17 +69,17 @@ TRIGGER_TYPES = {
     "created_testcase": {
         "label": "Test Case Created",
         "icon": "🧪",
-        "fields": ["tags", "engagement_id", "resource_name"],
+        "fields": ["tags", "detection_result", "engagement_id", "resource_name"],
     },
     "updated_testcase": {
         "label": "Test Case Updated",
         "icon": "✏️",
-        "fields": ["tags", "engagement_id", "resource_name"],
+        "fields": ["tags", "detection_result", "engagement_id", "resource_name"],
     },
     "executed_testcase": {
         "label": "Test Case Executed",
         "icon": "✅",
-        "fields": ["tags", "engagement_id", "resource_name"],
+        "fields": ["tags", "detection_result", "engagement_id", "resource_name"],
     },
     "created_asset": {
         "label": "Asset Created",

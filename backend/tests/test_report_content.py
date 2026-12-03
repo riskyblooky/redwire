@@ -104,7 +104,9 @@ def test_testcases_are_a_tree_with_matching_refs():
         ("T2", "2", "Parent", None, "Pass"),
         ("T3", "2.1", "Child", "T2", "Not Executed"),
     ]
-    assert doc.testcase_summary == {"total": 3, "executed": 2, "passed": 1, "failed": 0}
+    assert doc.testcase_summary == {"total": 3, "executed": 2, "passed": 1, "failed": 0,
+                                   "detected": 0, "partial": 0, "missed": 0}
+    assert not doc.shows_detection
 
 
 def test_marks_inherit_clamp_and_roll_up_to_the_banner():

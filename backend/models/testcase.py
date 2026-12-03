@@ -19,6 +19,11 @@ class TestCase(Base, AuditMixin):
     actual_result = Column(Text)
     is_executed = Column(Boolean, default=False)
     is_successful = Column(Boolean)
+    # Whether the blue team caught it (a detection_results key). The server
+    # default means every create path starts "not assessed" without knowing.
+    detection_result = Column(String(50), ForeignKey("detection_results.key", ondelete="RESTRICT",
+                                                     name="fk_testcases_detection_result"),
+                              nullable=False, server_default="NOT_ASSESSED", index=True)
     notes = Column(Text)
 
     # Portion marking — null level means inherit (report/engagement default).

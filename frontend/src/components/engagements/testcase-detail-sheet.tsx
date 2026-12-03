@@ -1,5 +1,6 @@
 'use client';
 
+import { DetectionResultBadge, DetectionResultSelect } from '@/components/testcases/detection-result';
 import { apiErrorMessage } from '@/lib/api';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -274,6 +275,12 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
                                                 <Badge className="px-2 py-0.5 text-[10px] border bg-slate-500/10 text-slate-400 border-slate-500/20">
                                                     Pending
                                                 </Badge>
+                                            )}
+                                            {canEdit ? (
+                                                <DetectionResultSelect size="sm" value={testcase.detection_result}
+                                                    onChange={(v) => saveField({ detection_result: v }).catch(() => toast.error('Failed to update detection'))} />
+                                            ) : (
+                                                <DetectionResultBadge value={testcase.detection_result} />
                                             )}
                                             {engagement && (
                                                 <Link href={`/engagements/${engagement.id}?tab=testcases`} className="text-xs text-primary hover:underline flex items-center gap-1" onClick={() => onOpenChange(false)}>
