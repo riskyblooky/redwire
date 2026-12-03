@@ -4,7 +4,7 @@ All notable user-facing changes to RedWire. This file is the source for the
 in-app **What's New** modal and the `/changelog` page — each `## [version] — date`
 section becomes one release entry.
 
-## [1.9.9] — Unreleased
+## [1.9.9] — 2026-12-03
 
 ### Added
 - **Configurable finding statuses** (Admin → Policies → Finding statuses). Rename, recolour, reorder and add statuses. Each status keeps a fixed key, so renaming one never touches findings, automation rules, dashboard widgets or version history. What a status *does* comes from its roles: initial, outstanding, needs peer review, no self-attest, evidence locked, resolved, fixed, remediation target and excluded. The roles that enforce security controls (peer review, two-person rule, evidence lock) always stay on at least one status. A status holding one of them can't be deleted, and deleting a status that is in use moves its findings to another one (never into a peer-reviewed status). Changes are audit-logged and need `manage_site_settings`.
