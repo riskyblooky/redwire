@@ -63,7 +63,7 @@ def _testcase_list_filters(current_user: User, engagement_id, category, tag, exe
         filters.append(TestCase.detection_result.in_(detection))
     if created_by:
         filters.append(TestCase.created_by.in_(
-            select(User.id).where(User.username.ilike(f"%{listing._like_escape(created_by)}%", escape="\\"))))
+            select(User.id).where(User.username.ilike(listing.contains_pattern(created_by), escape="\\"))))
     if created_after:
         filters.append(TestCase.created_at >= datetime.combine(created_after, datetime.min.time()))
     if term:
@@ -673,6 +673,9 @@ async def delete_testcase(
         from utils.storage_cleanup import drop_testcase_evidence
         object_keys = await drop_testcase_evidence(db, [db_testcase.id])
 
+    from utils.storage_tx import delete_after_commit
+    for key in object_keys:
+        delete_after_commit(db, key)  # objects go only if the delete commits
     await db.delete(db_testcase)
     await db.commit()
 
@@ -689,8 +692,6 @@ async def delete_testcase(
         resource_name=db_testcase.title,
         details=details
     )
-    from utils.storage_cleanup import delete_objects
-    await delete_objects(object_keys)
 
     return None
 

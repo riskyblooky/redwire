@@ -16,7 +16,6 @@ import importlib
 import importlib.util
 import os
 import sys
-import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -245,8 +244,7 @@ class PluginRegistry:
                 self.plugins[plugin.id] = plugin
                 logger.info(f"Discovered plugin: {manifest.name} v{manifest.version}")
             except Exception as e:
-                logger.warning(f"Error parsing {entry.name}/plugin.yaml: {e}")
-                traceback.print_exc()
+                logger.warning(f"Error parsing {entry.name}/plugin.yaml: {e}", exc_info=True)
 
         return discovered
 
@@ -318,8 +316,7 @@ class PluginRegistry:
                 logger.info(f"Loaded plugin: {plugin.manifest.name}")
             except Exception as e:
                 plugin.error = str(e)
-                logger.warning(f"Error loading plugin '{plugin.manifest.name}': {e}")
-                traceback.print_exc()
+                logger.warning(f"Error loading plugin '{plugin.manifest.name}': {e}", exc_info=True)
 
     def mount_routes(self, app: FastAPI):
         """Mount all plugin routers onto the FastAPI app.

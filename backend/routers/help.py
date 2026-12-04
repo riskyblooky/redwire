@@ -85,4 +85,6 @@ async def get_help_doc(slug: str, current_user: User = Depends(get_current_user)
     path = HELP_DIR / doc["file"]
     if not path.is_file():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Help content is missing.")
-    return {"slug": slug, "title": doc["title"], "content": path.read_text(encoding="utf-8")}
+    import asyncio
+    content = await asyncio.to_thread(path.read_text, encoding="utf-8")
+    return {"slug": slug, "title": doc["title"], "content": content}

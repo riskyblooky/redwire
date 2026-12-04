@@ -2,7 +2,7 @@
 schemas/imports.py — Pydantic models for the import preview/commit flow.
 """
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant, Timestamp
 from typing import Optional
 from datetime import datetime
@@ -100,5 +100,4 @@ class ScanImportResponse(UserRef("created_by")):
     ports_added: int = 0
     created_at: Optional[Instant] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

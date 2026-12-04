@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Annotated, Optional, List
 from datetime import datetime
 from models.engagement import EngagementStatus
@@ -27,8 +27,7 @@ class EngagementPhaseResponse(BaseModel):
     planned_start: Optional[WallClock] = None
     planned_end: Optional[WallClock] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class EngagementPhaseUpdate(BaseModel):
     id: str = Field(..., max_length=UUID_FIELD)
@@ -117,8 +116,7 @@ class EngagementResponse(read_fields(EngagementBase)):
     updated_by_full_name: Optional[str] = None
     updated_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Import at bottom to avoid circular import
 from schemas.rbac import EngagementAssignmentResponse

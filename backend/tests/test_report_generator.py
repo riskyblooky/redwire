@@ -22,7 +22,6 @@ string-producing HTML/markdown paths and pure helpers are exercised.
 
 from __future__ import annotations
 
-import json
 import re
 import uuid
 from pathlib import Path
@@ -37,6 +36,7 @@ from utils.reports import HTMLReportGenerator, MarkdownReportGenerator
 from utils.reports.common import _escape_xml
 from utils.reports.content import _v, _format_report_cf_value, _report_cf_rows
 from utils.reports.markdown_report import _markdown_from_html
+from tests.report_factories import _payload
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -219,10 +219,6 @@ def test_md_empty_returns_empty():
 _TEMPLATE = Path(html_report.__file__).resolve().parents[2] / "report_templates" / "interactive" / "report.template.html"
 
 
-def _payload(html: str) -> dict:
-    m = re.search(r"window\.__REPORT__ = (\{.*?\});\n", html, re.S)
-    assert m, "report payload not embedded"
-    return json.loads(m.group(1).replace("<\\/", "</"))
 
 
 def test_generate_payload_cannot_break_out_of_script_tag():

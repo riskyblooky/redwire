@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional
 from datetime import datetime
 from schemas._field_limits import (
@@ -44,8 +44,7 @@ class CalendarEventResponse(read_fields(CalendarEventBase)):
     updated_by_full_name: Optional[str] = None
     updated_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ── Feed / availability responses ──────────────────────────────────────

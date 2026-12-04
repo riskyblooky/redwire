@@ -87,7 +87,8 @@ def list_params(default_limit: Optional[int] = None, max_limit: int = MAX_LIST_L
 
 # ── search ──────────────────────────────────────────────────────────────
 
-def _like_escape(term: str) -> str:
+def like_escape(term: str) -> str:
+    """``term`` with LIKE's ``%`` / ``_`` / backslash escaped; pair with ``escape="\\"``."""
     return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
@@ -101,12 +102,12 @@ def contains_pattern(term: str) -> str:
     """A LIKE pattern matching ``term`` anywhere, its own ``%`` / ``_`` /
     backslash taken literally. Pair with ``escape="\\"``:
     ``col.ilike(contains_pattern(q), escape="\\")``."""
-    return f"%{_like_escape(term)}%"
+    return f"%{like_escape(term)}%"
 
 
 def search_clause(term: str, columns: Sequence[ColumnElement]) -> ColumnElement:
     """Rows where any searchable column contains ``term`` (case-insensitive)."""
-    pattern = f"%{_like_escape(term)}%"
+    pattern = f"%{like_escape(term)}%"
     return or_(*(col.ilike(pattern, escape="\\") for col in columns))
 
 
@@ -115,7 +116,7 @@ def search_rank(term: str, columns: Sequence[ColumnElement]) -> ColumnElement:
     then the column's position. Rows matching nowhere get the worst rank."""
     word = _regex_escape(term)
     whole, prefix = f"\\m{word}\\M", f"\\m{word}"
-    contains = f"%{_like_escape(term)}%"
+    contains = f"%{like_escape(term)}%"
     n = len(columns)
     ranks = []
     for i, col in enumerate(columns):

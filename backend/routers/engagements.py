@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status, Query
-from utils.listing import _like_escape, contains_pattern
+from utils.listing import contains_pattern, like_escape
 from utils import listing
 from schemas.page import Page
 from schemas._field_limits import MAX_LIST_LIMIT
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import case, select, func, and_, or_, delete as sa_delete
+from sqlalchemy import case, select, func, and_, delete as sa_delete
 from typing import List, Optional
 import logging
 from database import get_db
@@ -280,12 +280,7 @@ async def get_engagements(
     # Text search — mirror client-side behavior (name / description / client_name,
     # case-insensitive substring, all three OR'd).
     if q:
-        needle = contains_pattern(q.lower())
-        base_filters.append(or_(
-            func.lower(Engagement.name).like(needle, escape="\\"),
-            func.lower(Engagement.description).like(needle, escape="\\"),
-            func.lower(Engagement.client_name).like(needle, escape="\\"),
-        ))
+        base_filters.append(listing.search_clause(q, [Engagement.name, Engagement.description, Engagement.client_name]))
 
     if engagement_status:
         # Bind to the enum by value so a bad string 400s instead of tripping
@@ -351,7 +346,7 @@ async def get_engagements(
         # dictates the bucket. Rows failing the search WHERE never enter
         # here (relevance would be 3), so LEAST across 0/1/2 is well-defined.
         exact = q.lower()
-        starts = _like_escape(q.lower()) + "%"
+        starts = like_escape(q.lower()) + "%"
         contains = contains_pattern(q.lower())
 
         def _rel(col):
@@ -1115,8 +1110,10 @@ async def delete_engagement(
     # Log activity before deletion
     engagement_name = engagement.name
     engagement_id_val = engagement.id
-    from utils.storage_cleanup import delete_objects, engagement_object_keys
-    object_keys = await engagement_object_keys(db, engagement_id_val)
+    from utils.storage_cleanup import engagement_object_keys
+    from utils.storage_tx import delete_after_commit
+    for key in await engagement_object_keys(db, engagement_id_val):
+        delete_after_commit(db, key)  # objects go only if the delete commits
     from utils.versioning import sweep_engagement_versions
     await sweep_engagement_versions(db, engagement_id_val)
     await db.delete(engagement)
@@ -1137,7 +1134,6 @@ async def delete_engagement(
         resource_name=engagement_name,
         details=f"Deleted engagement: {engagement_name}"
     )
-    await delete_objects(object_keys)
 
     return None
 

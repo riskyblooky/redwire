@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant, ResponseModel
 from schemas.user_ref import UserRef
 from typing import Optional
@@ -21,8 +21,7 @@ class NotificationResponse(UserRef("actor")):
     engagement_id: Optional[str] = None
     created_at: Instant
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class UnreadCount(ResponseModel):

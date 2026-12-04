@@ -7,6 +7,8 @@ section becomes one release entry.
 ## [1.9.10] — Unreleased
 
 ### Fixed
+- **Deleting an engagement, finding or test case removes its stored files only once the delete commits.** The objects used to be removed in a separate step after the commit; now they go through the same after-commit queue as evidence deletes.
+- **`user.created` plugin event now fires** (it was documented in plugins/README.md but never emitted) when an admin creates a user, someone registers, or LDAP / SAML provisions an account on first login. The payload has `user_id`, `username`, `role`, `auth_provider` and `source`.
 - **Date filters include the whole end day.** Every date filter with a date-only end (Stats, the findings-over-time chart, dashboard widget custom ranges and the engagement list's start-date filter) now runs through the end of that day. The findings-over-time chart and the engagement filter still left that day out.
 - **Dashboard layout on smaller screens.** A desktop-width window was getting the 4-column grid (the breakpoints were measured on the content area, which excludes the sidebar), and rearranging widgets there saved the squeezed 4-column copy over your full layout. Desktop windows now get the 6-column grid, and narrower ones reflow it without overwriting it (rearranging asks for a wider window).
 - **Upcoming Engagements widget** showed each engagement a day early anywhere west of UTC.
@@ -15,6 +17,7 @@ section becomes one release entry.
 - **`backup.sh` exit status:** a successful run exited 1, so cron mail or monitoring flagged good backups as failed. Also, `.env` values with trailing spaces after a closing quote no longer make `--restore-db` and `--verify` report a false key mismatch.
 
 ### Changed
+- **Activity log covers report layouts and attacker nodes:** creating, editing, importing and deleting a report layout, and adding, editing, removing, connecting or disconnecting an attack-graph attacker node, now appear in the engagement's activity. Saving a graph layout is view state and still isn't logged.
 - **Moving an engagement to another client** needs the `manage_clients` permission (or a role that writes every engagement) instead of being admin/team-lead only, and a refused move is now a 403 that says so; it used to be dropped silently while the rest of the save went through. The edit page shows the client read-only to users who can't move it.
 - **New Finding / New Asset / New Test Case** buttons (list pages and dashboard quick actions) show only to users who can create one on at least one engagement. `GET /engagements` takes `permission=<engagement permission>` to list just those engagements.
 - **Status codes for failed checks on a signed-in request:** a wrong current password on force-change-password, TOTP setup, TOTP disable or recovery-code regeneration is now **400** (was 401), like the profile and API-token step-up checks. A 401 there read as an expired session, so the client refreshed the token and sent the password again. An unknown asset type and an unparseable scanner import are 400 instead of 422 (422 is kept for malformed request bodies).

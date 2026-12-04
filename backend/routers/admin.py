@@ -148,6 +148,8 @@ async def create_local_user(
     created = result.scalar_one()
     await record_security_event("user_created", request=request, user=created, actor=current_user,
                                 details={"role": getattr(created.role, "value", created.role)})
+    from utils.event_bus import emit_user_created
+    await emit_user_created(created, "admin")
     return created
 
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant
 from schemas.user_ref import UserRef
 from typing import Optional
@@ -29,8 +29,7 @@ class LinkedResourceRef(BaseModel):
     id: str
     title: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class LinkedVaultRef(BaseModel):
@@ -38,8 +37,7 @@ class LinkedVaultRef(BaseModel):
     name: str
     item_type: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class LinkedCleanupRef(BaseModel):
@@ -47,8 +45,7 @@ class LinkedCleanupRef(BaseModel):
     title: str
     artifact_type: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class NoteResponse(UserRef("created_by"), UserRef("updated_by")):
@@ -65,5 +62,4 @@ class NoteResponse(UserRef("created_by"), UserRef("updated_by")):
     linked_vault_items: list[LinkedVaultRef] = []
     linked_cleanup_artifacts: list[LinkedCleanupRef] = []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

@@ -8,9 +8,11 @@ Handles rate limiting and error recovery.
 import re
 import time
 import asyncio
-import traceback
 from datetime import datetime
 from typing import Any
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 _CACHE_TTL_S = 24 * 3600
@@ -130,19 +132,18 @@ class ShodanEnricher:
 
         api_key = await self._get_api_key()
         if not api_key:
-            print(f"[Shodan] No API key configured, skipping enrichment for {resource_name}")
+            logger.info("Shodan: no API key configured, skipping enrichment for %r", resource_name)
             return
 
         try:
             data = await self.lookup(resource_name, api_key, wait=True)
             if data:
                 await self._store_enrichment(resource_id, resource_name, data)
-                print(f"[Shodan] Enriched asset {resource_name}: "
+                logger.info(f"Shodan enriched asset {resource_name}: "
                       f"{len(data.get('ports', []))} ports, "
                       f"{len(data.get('vulns', []))} vulns")
         except Exception as e:
-            print(f"[Shodan] Error enriching {resource_name}: {e}")
-            traceback.print_exc()
+            logger.exception("Shodan enrichment of %r failed", resource_name)
 
     async def asset_ip(self, asset_id: str) -> str | None:
         """The asset's identifier (or name) if it's an IPv4 address."""
@@ -178,10 +179,10 @@ class ShodanEnricher:
                 if resp.status_code == 404:
                     return {"ip": ip, "ports": [], "vulns": [], "hostnames": [], "error": "No data"}
                 if resp.status_code == 401:
-                    print("[Shodan] Invalid API key")
+                    logger.warning("Shodan: invalid API key")
                     return None
                 if resp.status_code == 429:
-                    print("[Shodan] Rate limited, backing off")
+                    logger.warning("Shodan: rate limited, backing off")
                     return None
                 if resp.status_code != 200:
                     return None
@@ -208,7 +209,7 @@ class ShodanEnricher:
                 return result
 
         except Exception as e:
-            print(f"[Shodan] API error for {ip}: {e}")
+            logger.warning("Shodan API error for %s: %s", ip, e)
             return None
 
     async def _store_enrichment(self, asset_id: str, ip: str, data: dict):

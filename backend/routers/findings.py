@@ -71,7 +71,7 @@ def _finding_list_filters(current_user: User, engagement_id, severity, status, c
         filters.append(Finding.id.in_(select(FindingTag.finding_id).where(FindingTag.tag_id.in_(tag))))
     if created_by:
         filters.append(Finding.created_by.in_(
-            select(User.id).where(User.username.ilike(f"%{listing._like_escape(created_by)}%", escape="\\"))))
+            select(User.id).where(User.username.ilike(listing.contains_pattern(created_by), escape="\\"))))
     if created_after:
         filters.append(Finding.created_at >= datetime.combine(created_after, datetime.min.time()))
     if term:
@@ -1097,8 +1097,10 @@ async def delete_finding(
     await sweep_versions(db, "finding", finding.id)
 
     # Evidence rows go with the finding (cascade); their objects don't.
-    from utils.storage_cleanup import delete_objects, finding_object_keys
-    object_keys = await finding_object_keys(db, finding.id)
+    from utils.storage_cleanup import finding_object_keys
+    from utils.storage_tx import delete_after_commit
+    for key in await finding_object_keys(db, finding.id):
+        delete_after_commit(db, key)  # objects go only if the delete commits
     await db.delete(finding)
     await db.commit()
 
@@ -1113,7 +1115,6 @@ async def delete_finding(
         resource_name=finding.title,
         details=f"Deleted finding: {finding.title}"
     )
-    await delete_objects(object_keys)
 
     return None
 

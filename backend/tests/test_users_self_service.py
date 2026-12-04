@@ -11,7 +11,6 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from tests.test_api_tokens import bearer  # noqa: F401  (fixture: real JWT auth path)
 
 PW = "Sup3rSecret!pw"
 

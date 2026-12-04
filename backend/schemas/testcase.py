@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant, read_fields
 from typing import Optional, List
 from datetime import datetime
@@ -59,16 +59,14 @@ class LinkedFindingResponse(BaseModel):
     title: str
     severity: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class LinkedVaultItemResponse(BaseModel):
     id: str
     name: str
     item_type: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class LinkedCleanupArtifactResponse(BaseModel):
     id: str
@@ -76,8 +74,7 @@ class LinkedCleanupArtifactResponse(BaseModel):
     artifact_type: str
     status: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class LinkedPortResponse(BaseModel):
     id: str
@@ -86,8 +83,7 @@ class LinkedPortResponse(BaseModel):
     service_name: Optional[str] = None
     state: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class TestCaseAssetPorts(BaseModel):
     """Ports of a linked asset that a test case covers (None = the whole asset)."""
@@ -102,8 +98,7 @@ class TestCaseLinkedAssetResponse(BaseModel):
     port_ids: Optional[list[str]] = None
     linked_ports: list[LinkedPortResponse] = []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class TestCaseResponse(read_fields(TestCaseBase), UserRef("created_by")):
@@ -128,5 +123,4 @@ class TestCaseResponse(read_fields(TestCaseBase), UserRef("created_by")):
     updated_by_full_name: Optional[str] = None
     updated_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

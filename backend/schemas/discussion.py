@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from datetime import datetime
 from typing import Literal, Optional, List
 from models.discussion import ResourceType
@@ -48,8 +48,7 @@ class ThreadResponse(BaseModel):
     created_by_full_name: Optional[str] = None
     created_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Comment Schemas
 class CommentCreate(BaseModel):
@@ -74,8 +73,7 @@ class CommentResponse(UserRef("created_by"), UserRef("resolved_by")):
     is_resolved: bool
     resolved_at: Optional[Instant]
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Activity Log Schemas
 class ActivityLogResponse(UserRef("actor")):
@@ -92,8 +90,7 @@ class ActivityLogResponse(UserRef("actor")):
     details: Optional[str]
     created_at: Instant
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class FeedChange(ResponseModel):

@@ -223,6 +223,8 @@ async def register(request: Request, user_data: UserCreate, db: AsyncSession = D
         )
     
     await db.commit()
+    from utils.event_bus import emit_user_created
+    await emit_user_created(new_user, "registration")
     
     # Re-fetch user with groups loaded to prevent MissingGreenlet error
     # triggered by Pydantic accessing lazy-loaded relationship
@@ -354,6 +356,8 @@ async def login(request: Request, credentials: UserLogin, response: Response, db
                 await db.commit()
                 user = new_user
                 logger.info(f"JIT provisioned LDAP user: {user.username}")
+                from utils.event_bus import emit_user_created
+                await emit_user_created(user, "ldap")
             elif provider != "ldap":
                 # An existing local- or SAML-bound row with the same
                 # username is a collision, not the same identity.
@@ -1344,6 +1348,7 @@ async def saml_acs(request: Request, db: AsyncSession = Depends(get_db)):
     # email at all for returning users.
     result = await db.execute(select(User).where(User.saml_subject == name_id))
     user = result.scalar_one_or_none()
+    provisioned = False
 
     if user is None:
         # No saml_subject match. Two cases:
@@ -1402,6 +1407,7 @@ async def saml_acs(request: Request, db: AsyncSession = Depends(get_db)):
 
         # JIT provision
         from models.group import Group, user_groups
+        provisioned = True
         user = User(
             id=str(uuid.uuid4()),
             username=await _saml_jit_username(db, username or email.split("@")[0]),
@@ -1444,6 +1450,9 @@ async def saml_acs(request: Request, db: AsyncSession = Depends(get_db)):
 
     user.last_login = datetime.utcnow()
     await db.commit()
+    if provisioned:
+        from utils.event_bus import emit_user_created
+        await emit_user_created(user, "saml")
 
     frontend_url = site_frontend_url()
 

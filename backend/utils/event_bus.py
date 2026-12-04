@@ -24,7 +24,6 @@ Usage:
 import asyncio
 import logging
 import os
-import traceback
 from collections import defaultdict
 from typing import Any, Callable, Coroutine
 from utils.tasks import spawn
@@ -164,8 +163,8 @@ class EventBus:
     async def _safe_call(handler: Callable, event_type: str, data: dict):
         try:
             await handler({"type": event_type, **data})
-        except Exception as e:
-            traceback.print_exc()
+        except Exception:
+            logger.exception("Event handler for %s failed", event_type)
             raise
 
     @property
@@ -178,3 +177,19 @@ class EventBus:
 
 # Singleton instance
 event_bus = EventBus()
+
+
+async def emit_user_created(user, source: str) -> None:
+    """``user.created`` for plugins, once the new row is committed. ``source``
+    is how the account came to be: admin, registration, ldap or saml.
+    Best effort: a subscriber failure never undoes the account."""
+    try:
+        await event_bus.emit("user.created", {
+            "user_id": user.id,
+            "username": user.username,
+            "role": getattr(user.role, "value", user.role),
+            "auth_provider": user.auth_provider or "local",
+            "source": source,
+        })
+    except Exception:  # noqa: BLE001
+        logger.warning("user.created emit failed", exc_info=True)

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, ConfigDict
 from typing import Optional, List
 from datetime import datetime
 from models.intel_item import IntelItemType, IntelSeverity
@@ -60,8 +60,7 @@ class IntelFeedResponse(BaseModel):
     last_fetched_at: Optional[Instant] = None
     created_at: Instant
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ── Intel Item Schemas ───────────────────────────────────────────
@@ -134,8 +133,7 @@ class IntelItemResponse(BaseModel):
     created_by_full_name: Optional[str] = None
     created_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class IntelAttachmentResponse(BaseModel):
     id: str
@@ -151,8 +149,7 @@ class IntelAttachmentResponse(BaseModel):
     created_by_full_name: Optional[str] = None
     created_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class IntelItemDetailResponse(IntelItemResponse):
     linked_findings: List[IntelLinkedEntitySummary] = []

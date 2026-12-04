@@ -4,16 +4,7 @@ logout."""
 
 from __future__ import annotations
 
-import pytest
 
-from auth.jwt import create_access_token
-
-
-@pytest.fixture
-def bearer(monkeypatch):
-    import auth.dependencies as deps
-    monkeypatch.setattr(deps, "is_token_blacklisted", lambda _t: False)
-    return lambda user: {"Authorization": f"Bearer {create_access_token({'sub': user.id})}"}
 
 
 async def test_flagged_user_is_limited(client, db_session, make_user, bearer):

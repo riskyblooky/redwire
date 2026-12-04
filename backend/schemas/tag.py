@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant
 from typing import Optional, Literal
 from datetime import datetime
@@ -24,5 +24,4 @@ class TagResponse(BaseModel):
     entity_type: str = "finding"
     created_at: Instant
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import read_fields
 from typing import Optional
 from schemas._field_limits import (
@@ -29,5 +29,4 @@ class ConfigurableTypeResponse(read_fields(ConfigurableTypeBase)):
     is_system: bool
     sort_order: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

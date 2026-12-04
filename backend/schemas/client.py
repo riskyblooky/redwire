@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional, List, Dict
 from datetime import datetime
 from schemas.configurable_type import ConfigurableTypeResponse
@@ -45,8 +45,7 @@ class ClientResponse(read_fields(ClientBase)):
     created_by_full_name: Optional[str] = None
     created_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class ClientTreeNode(BaseModel):
     id: str
@@ -65,8 +64,7 @@ class ClientTreeNode(BaseModel):
     engagement_count: int = 0
     children: List["ClientTreeNode"] = []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ============ Reorder Schema ============

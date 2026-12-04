@@ -19,6 +19,14 @@ from auth.dependencies import get_current_user
 from auth.rbac import has_engagement_perm, permission_denied
 from models.permission import Permission
 from utils.timeutil import to_naive_utc
+from utils.collaboration import create_activity_log
+
+
+async def _log_layout(db, user: User, engagement_id: str, action: str, layout_id: str, name: str, details: str):
+    """Audit a layout change once it's committed (create_activity_log's contract)."""
+    await create_activity_log(db, engagement_id=engagement_id, user_id=user.id, action=action,
+                              resource_type="report_layout", resource_id=layout_id, resource_name=name,
+                              details=details)
 
 router = APIRouter(prefix="/engagements", tags=["report-layouts"])
 
@@ -167,6 +175,8 @@ async def create_report_layout(
     db.add(layout)
     await db.commit()
     await db.refresh(layout)
+    await _log_layout(db, current_user, engagement_id, "created_report_layout", layout.id, layout.name,
+                      f"Created report layout: {layout.name}")
     # Reload with sections
     result = await db.execute(
         select(ReportLayout)
@@ -216,6 +226,8 @@ async def update_report_layout(
     layout.updated_at = datetime.utcnow()
     await db.commit()
     await db.refresh(layout)
+    await _log_layout(db, current_user, engagement_id, "updated_report_layout", layout.id, layout.name,
+                      f"Updated report layout: {layout.name}")
 
     result = await db.execute(
         select(ReportLayout)
@@ -246,8 +258,11 @@ async def delete_report_layout(
         raise HTTPException(status_code=404, detail="Report layout not found")
 
     await _delete_section_threads(db, [s.id for s in layout.sections])
+    layout_id_val, layout_name = layout.id, layout.name
     await db.delete(layout)
     await db.commit()
+    await _log_layout(db, current_user, engagement_id, "deleted_report_layout", layout_id_val, layout_name,
+                      f"Deleted report layout: {layout_name}")
     return None
 
 
@@ -291,6 +306,8 @@ async def import_layout_from_template(
     db.add(layout)
     await db.commit()
     await db.refresh(layout)
+    await _log_layout(db, current_user, engagement_id, "created_report_layout", layout.id, layout.name,
+                      f"Created report layout from template: {template.name}")
 
     result = await db.execute(
         select(ReportLayout)

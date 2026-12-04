@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional, List
 from schemas._field_limits import (
     DESCRIPTION,
@@ -26,8 +26,7 @@ class SkillCategoryResponse(BaseModel):
     sort_order: int
     skills: List["SkillResponse"] = []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ── Skill ────────────────────────────────────────────────────────
@@ -50,8 +49,7 @@ class SkillResponse(BaseModel):
     description: Optional[str]
     sort_order: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ── User Skill ───────────────────────────────────────────────────
@@ -69,8 +67,7 @@ class UserSkillResponse(BaseModel):
     level: int
     target_level: Optional[int] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class UserFocusSummary(BaseModel):
@@ -116,8 +113,7 @@ class EngagementSkillResponse(BaseModel):
     category_name: str
     min_level: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Rebuild forward refs

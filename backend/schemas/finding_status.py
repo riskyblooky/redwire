@@ -2,7 +2,7 @@
 
 from typing import Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, ConfigDict
 
 
 _HEX = r"^#[0-9a-fA-F]{6}$"
@@ -19,8 +19,7 @@ class FindingStatusResponse(BaseModel):
     #: Findings currently in this status (admin listing only; null otherwise).
     usage: Optional[int] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class FindingStatusRoleResponse(BaseModel):

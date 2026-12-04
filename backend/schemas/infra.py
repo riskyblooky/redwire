@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant
 from typing import Optional, List
 from datetime import datetime
@@ -65,8 +65,7 @@ class InfraItemResponse(BaseModel):
     created_by_full_name: Optional[str] = None
     created_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class InfraLinkedEntitySummary(BaseModel):

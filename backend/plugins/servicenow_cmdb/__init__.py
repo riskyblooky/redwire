@@ -6,6 +6,9 @@ query ServiceNow CMDB and store matching CI data + link.
 """
 
 from .servicenow import ServiceNowClient
+import logging
+
+logger = logging.getLogger(__name__)
 
 _db_factory = None
 
@@ -20,7 +23,7 @@ def setup(app, event_bus, db_factory, manifest):
 
     event_bus.register("asset.created", on_asset_created, plugin_id=manifest.id)
 
-    print(f"    → ServiceNow CMDB plugin ready (auto-lookup on asset.created)")
+    logger.info("ServiceNow CMDB plugin ready (auto-lookup on asset.created)")
 
 
 async def _get_setting(key: str) -> str | None:
@@ -53,7 +56,6 @@ async def _asset_identifier(asset_id: str) -> str | None:
 async def _handle_asset_event(event: dict):
     """Handle asset.created — look up the asset in ServiceNow CMDB."""
     import json
-    import traceback
 
     resource_id = event.get("resource_id", "")
     resource_name = await _asset_identifier(resource_id) if resource_id else None
@@ -95,8 +97,7 @@ async def _handle_asset_event(event: dict):
             await db.commit()
 
         count = result.get("count", 0)
-        print(f"[ServiceNow] Auto-lookup for '{resource_name}': {count} CI(s) found")
+        logger.info("ServiceNow auto-lookup for %r: %d CI(s) found", resource_name, count)
 
-    except Exception as e:
-        print(f"[ServiceNow] Error during auto-lookup for '{resource_name}': {e}")
-        traceback.print_exc()
+    except Exception:
+        logger.exception("ServiceNow auto-lookup for %r failed", resource_name)

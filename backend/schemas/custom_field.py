@@ -2,7 +2,7 @@
 Values live on each entity's ``custom_fields`` dict and are validated by
 ``utils/custom_fields.py``, not here."""
 from typing import Optional, List
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 
 class CustomFieldDefinitionBase(BaseModel):
@@ -50,8 +50,7 @@ class CustomFieldDefinitionResponse(BaseModel):
     show_in_report: bool
     is_active: bool
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class FieldReorderItem(BaseModel):

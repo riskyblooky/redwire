@@ -8,6 +8,9 @@ and stores the results as enrichment metadata.
 """
 
 from .enricher import shared
+import logging
+
+logger = logging.getLogger(__name__)
 
 _enricher = None
 
@@ -24,4 +27,4 @@ def setup(app, event_bus, db_factory, manifest):
     event_bus.register("asset.created", on_asset_created, plugin_id=manifest.id)
     event_bus.register("asset.updated", on_asset_created, plugin_id=manifest.id)
 
-    print(f"    → Shodan enricher ready (auto-enrich on asset.created)")
+    logger.info("Shodan enricher ready (auto-enrich on asset.created)")

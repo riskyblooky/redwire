@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from models.report_layout import SectionType
-from tests.test_report_content import _engagement, _section, _tc
+from tests.report_factories import _engagement, _section, _tc
 from utils.reports import PDFReportGenerator
 
 # ~140 short lines: far taller than one page, ~4k characters.

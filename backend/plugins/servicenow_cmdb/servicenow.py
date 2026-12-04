@@ -6,11 +6,12 @@ Uses basic authentication and the Table API:
 
 Returns matching CIs with a direct link to the record in ServiceNow.
 """
-
-import traceback
 from typing import Any
 
 import httpx
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class ServiceNowClient:
@@ -110,6 +111,5 @@ class ServiceNowClient:
         except httpx.TimeoutException:
             return {"error": "Request to ServiceNow timed out.", "results": []}
         except Exception as e:
-            print(f"[ServiceNow] API error: {e}")
-            traceback.print_exc()
+            logger.exception("ServiceNow API call failed")
             return {"error": f"Unexpected error: {str(e)}", "results": []}

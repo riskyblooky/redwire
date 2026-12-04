@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant
 from typing import Optional, List
 from datetime import datetime
@@ -16,15 +16,13 @@ class LinkedFindingResponse(BaseModel):
     title: str
     severity: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class VaultLinkedTestCaseResponse(BaseModel):
     id: str
     title: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class VaultLinkedAssetResponse(BaseModel):
     id: str
@@ -32,8 +30,7 @@ class VaultLinkedAssetResponse(BaseModel):
     asset_type: str
     identifier: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class VaultItemBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=NAME)
@@ -94,8 +91,7 @@ class VaultItemResponse(UserRef("created_by")):
     updated_by_full_name: Optional[str] = None
     updated_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class VaultItemRevealResponse(VaultItemResponse):

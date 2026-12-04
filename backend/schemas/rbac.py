@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional, List
 from datetime import datetime
 from schemas._field_limits import NAME
@@ -49,8 +49,7 @@ class GroupDetailResponse(BaseModel):
     is_system: bool = False
     is_default: bool = False
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class EngagementRoleBase(BaseModel):
@@ -81,8 +80,7 @@ class EngagementRoleDetailResponse(BaseModel):
     description: str | None
     permissions: List[str]
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # --- Group Schemas ---
@@ -97,8 +95,7 @@ class GroupResponse(BaseModel):
     name: str
     description: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # --- EngagementRole Schemas ---
 
@@ -112,8 +109,7 @@ class EngagementRoleResponse(BaseModel):
     name: str
     description: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # --- EngagementAssignment Schemas ---
 
@@ -123,8 +119,7 @@ class EngagementAssignmentResponse(BaseModel):
     role_id: Optional[str] = None
     role: Optional[EngagementRoleResponse] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class EngagementAssignmentCreate(BaseModel):
     user_id: str

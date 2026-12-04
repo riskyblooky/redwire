@@ -24,7 +24,15 @@ from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission
 from auth.rbac import require_engagement_perm, viewable_types
 from models.permission import Permission
-from utils.collaboration import broadcast_live
+from utils.collaboration import broadcast_live, create_activity_log
+
+
+async def _log_attacker(db, user: User, engagement_id: str, action: str, node_id: str, name, details: str):
+    """Audit an attacker-node change once it's committed. Layout saves are
+    view state and aren't logged."""
+    await create_activity_log(db, engagement_id=engagement_id, user_id=user.id, action=action,
+                              resource_type="attacker_node", resource_id=node_id, resource_name=name,
+                              details=details)
 import logging
 
 logger = logging.getLogger(__name__)
@@ -808,6 +816,8 @@ async def create_attacker_node(
     await db.commit()
     await db.refresh(node)
 
+    await _log_attacker(db, current_user, engagement_id, "created_attacker_node", node.id, node.name,
+                        f"Added attacker node: {node.name}")
     await broadcast_live("engagement", engagement_id, "graph_attacker_changed", current_user)
 
     return {"id": node.id, "name": node.name, "point_of_presence": node.point_of_presence}
@@ -838,6 +848,8 @@ async def update_attacker_node(
 
     await db.commit()
 
+    await _log_attacker(db, current_user, engagement_id, "updated_attacker_node", node.id, node.name,
+                        f"Updated attacker node: {node.name}")
     await broadcast_live("engagement", engagement_id, "graph_attacker_changed", current_user)
 
     return {"id": node.id, "name": node.name, "point_of_presence": node.point_of_presence}
@@ -853,15 +865,18 @@ async def delete_attacker_node(
     """Delete an attacker node (cascades to edges)."""
     await require_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_EDIT, db, action="edit the attack graph")
 
-    deleted = await db.execute(
+    deleted_name = (await db.execute(
         sa_delete(AttackerNode).where(AttackerNode.id == attacker_id, AttackerNode.engagement_id == engagement_id)
-    )
-    if not deleted.rowcount:
+        .returning(AttackerNode.name)
+    )).scalar_one_or_none()
+    if deleted_name is None:
         # Like the update route: nothing to delete is a 404, not an "ok"
         # plus a graph-changed broadcast to every viewer.
         raise HTTPException(status_code=404, detail="Attacker node not found")
     await db.commit()
 
+    await _log_attacker(db, current_user, engagement_id, "deleted_attacker_node", attacker_id, deleted_name,
+                        f"Removed attacker node: {deleted_name}")
     await broadcast_live("engagement", engagement_id, "graph_attacker_changed", current_user)
 
     return None
@@ -981,6 +996,8 @@ async def create_attacker_edge(
     await db.commit()
     await db.refresh(edge)
 
+    await _log_attacker(db, current_user, engagement_id, "linked_attacker_node", attacker_id, None,
+                        f"Connected attacker node to {target_node_type} {target_node_id}")
     await broadcast_live("engagement", engagement_id, "graph_attacker_changed", current_user)
 
     return {"id": edge.id, "attacker_node_id": edge.attacker_node_id,
@@ -999,13 +1016,16 @@ async def delete_attacker_edge(
     await require_engagement_perm(current_user, engagement_id, Permission.ENGAGEMENT_EDIT, db, action="edit the attack graph")
     await _require_attacker_in_engagement(db, attacker_id, engagement_id)
 
-    await db.execute(
+    removed = (await db.execute(
         sa_delete(AttackerNodeEdge).where(
             AttackerNodeEdge.id == edge_id,
             AttackerNodeEdge.attacker_node_id == attacker_id,
-        )
-    )
+        ).returning(AttackerNodeEdge.target_node_type, AttackerNodeEdge.target_node_id)
+    )).first()
     await db.commit()
+    if removed:
+        await _log_attacker(db, current_user, engagement_id, "unlinked_attacker_node", attacker_id, None,
+                            f"Disconnected attacker node from {removed[0]} {removed[1]}")
 
     await broadcast_live("engagement", engagement_id, "graph_attacker_changed", current_user)
 

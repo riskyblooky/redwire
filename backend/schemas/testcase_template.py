@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant, read_fields
 from typing import Optional
 from datetime import datetime
@@ -56,5 +56,4 @@ class TestCaseTemplateResponse(read_fields(TestCaseTemplateBase)):
     published_by_full_name: Optional[str] = None
     published_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

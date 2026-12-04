@@ -343,7 +343,11 @@ async def client(db_session):
     from database import get_db
 
     async def _override_get_db():
-        yield db_session
+        from utils.storage_tx import settle
+        try:
+            yield db_session
+        finally:
+            await settle(db_session)  # as get_db: run the storage work the request committed
 
     main.app.dependency_overrides[get_db] = _override_get_db
     transport = ASGITransport(app=main.app)
@@ -435,3 +439,14 @@ def authenticate_as() -> Callable:
 
     yield _auth
     main.app.dependency_overrides.pop(get_current_user, None)
+
+
+@pytest.fixture
+def bearer(monkeypatch):
+    """Real JWT auth headers for a user: ``bearer(user)`` -> {"Authorization": ...}.
+    Goes through get_current_user (unlike ``authenticate_as``), with the Redis
+    blacklist check stubbed out."""
+    import auth.dependencies as deps
+    from auth.jwt import create_access_token
+    monkeypatch.setattr(deps, "is_token_blacklisted", lambda _t: False)
+    return lambda user: {"Authorization": f"Bearer {create_access_token({'sub': user.id})}"}

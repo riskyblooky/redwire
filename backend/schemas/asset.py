@@ -1,4 +1,4 @@
-from pydantic import field_validator, BaseModel, Field
+from pydantic import field_validator, BaseModel, Field, ConfigDict
 from typing import Optional, List
 from datetime import datetime
 from models.asset_port import PortProtocol, PortState
@@ -19,32 +19,28 @@ class LinkedCleanupArtifactResponse(BaseModel):
     artifact_type: str
     status: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class AssetLinkedTestCaseResponse(BaseModel):
     id: str
     title: str
     category: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class LinkedVaultItemResponse(BaseModel):
     id: str
     name: str
     item_type: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class LinkedFindingResponse(BaseModel):
     id: str
     title: str
     severity: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class AssetPortCreate(BaseModel):
@@ -72,8 +68,7 @@ class AssetPortResponse(BaseModel):
     state: PortState
     version: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class AssetBase(BaseModel):
@@ -143,8 +138,7 @@ class AssetResponse(read_fields(AssetBase), UserRef("created_by")):
     remediated_by_full_name: Optional[str] = None
     remediated_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class AssetImportResult(BaseModel):

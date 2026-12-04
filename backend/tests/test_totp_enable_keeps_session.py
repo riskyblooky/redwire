@@ -5,16 +5,7 @@ can show the one-time recovery codes."""
 from __future__ import annotations
 
 import pyotp
-import pytest
 
-from auth.jwt import create_access_token
-
-
-@pytest.fixture
-def bearer(monkeypatch):
-    import auth.dependencies as deps
-    monkeypatch.setattr(deps, "is_token_blacklisted", lambda _t: False)
-    return lambda user: {"Authorization": f"Bearer {create_access_token({'sub': user.id})}"}
 
 
 async def test_enable_2fa_returns_working_session(client, make_user, bearer):

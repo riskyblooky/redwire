@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field, computed_field, field_validator
+from pydantic import BaseModel, EmailStr, Field, computed_field, field_validator, ConfigDict
 from typing import Optional, List
 from datetime import datetime
 import re
@@ -179,8 +179,7 @@ class UserResponse(BaseModel):
         from auth.rbac import writes_every_engagement
         return writes_every_engagement(self)
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class AdminUserResponse(UserResponse):
     """A row of the admin users list. ``can_manage``: the caller may edit,
@@ -197,8 +196,7 @@ class UserSummary(BaseModel):
     profile_photo: Optional[str] = None
     role: UserRole
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class UserLogin(BaseModel):
     # max_length caps unauth body allocation before the route runs (GHSA-8r3m-6x57-pg97).

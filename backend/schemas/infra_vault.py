@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional, List
 from datetime import datetime
 from schemas._field_limits import (
@@ -50,8 +50,7 @@ class InfraVaultItemResponse(UserRef("created_by")):
     updated_by_full_name: Optional[str] = None
     updated_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class InfraVaultItemRevealResponse(InfraVaultItemResponse):
@@ -73,8 +72,7 @@ class InfraVaultAccessResponse(BaseModel):
     granted_by_full_name: Optional[str] = None
     granted_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class InfraVaultAccessGrant(BaseModel):

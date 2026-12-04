@@ -31,13 +31,12 @@ from tests.factories import _assign, _make_engagement, _make_engagement_role, _m
 
 @pytest.fixture
 def deleted_keys(monkeypatch):
-    import utils.storage_cleanup as sc
+    from utils.storage import storage_service
     keys: list[str] = []
 
-    async def fake_delete(k):
-        keys.extend(k)
-        return len(k)
-    monkeypatch.setattr(sc, "delete_objects", fake_delete)
+    async def fake_delete(key):
+        keys.append(key)
+    monkeypatch.setattr(storage_service, "delete_file", fake_delete)
     return keys
 
 

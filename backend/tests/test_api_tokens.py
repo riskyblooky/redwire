@@ -10,18 +10,9 @@ from __future__ import annotations
 import hashlib
 from datetime import datetime, timedelta
 
-import pytest
 from sqlalchemy import select
 
 PW = "Sup3rSecret!pw"
-
-
-@pytest.fixture
-def bearer(monkeypatch):
-    import auth.dependencies as deps
-    from auth.jwt import create_access_token
-    monkeypatch.setattr(deps, "is_token_blacklisted", lambda _t: False)
-    return lambda user: {"Authorization": f"Bearer {create_access_token({'sub': user.id})}"}
 
 
 def _tok(raw):

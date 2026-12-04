@@ -12,7 +12,7 @@ from models.evidence import Evidence
 from models.marking_profile import MarkingProfile, MarkingScheme
 from models.report_layout import ReportLayout, ReportSection, SectionType
 from tests.factories import _make_engagement, _make_finding
-from tests.test_report_content import _LEVELS
+from tests.report_factories import _LEVELS
 
 
 async def _export(client, db, eng, admin, fmt="json_layout_zip"):

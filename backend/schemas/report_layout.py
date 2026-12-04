@@ -37,8 +37,7 @@ class ReportSectionCreate(ReportSectionBase):
 class ReportSectionResponse(read_fields(ReportSectionBase)):
     id: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ── Report Layout schemas (engagement-scoped) ──
@@ -79,8 +78,7 @@ class ReportLayoutResponse(BaseModel):
     updated_by_full_name: Optional[str] = None
     updated_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ── Report Layout Template schemas (global) ──
@@ -136,5 +134,4 @@ class ReportLayoutTemplateResponse(BaseModel):
     updated_by_full_name: Optional[str] = None
     updated_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

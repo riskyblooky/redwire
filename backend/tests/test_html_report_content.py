@@ -8,7 +8,7 @@ import json
 import re
 
 from models.report_layout import SectionType
-from tests.test_report_content import _engagement, _evidence, _finding, _profile, _section, _tc
+from tests.report_factories import _engagement, _evidence, _finding, _profile, _section, _tc
 from utils.reports import HTMLReportGenerator
 
 

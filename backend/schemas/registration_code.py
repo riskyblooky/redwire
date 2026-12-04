@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant, read_fields
 from typing import Optional
 from datetime import datetime
@@ -35,8 +35,7 @@ class RegistrationCodeResponse(read_fields(RegistrationCodeBase)):
     created_by_full_name: Optional[str] = None
     created_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class RegistrationCodeUserResponse(BaseModel):
     id: str
@@ -45,5 +44,4 @@ class RegistrationCodeUserResponse(BaseModel):
     full_name: Optional[str] = None
     created_at: Instant
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

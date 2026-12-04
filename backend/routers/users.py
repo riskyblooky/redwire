@@ -380,9 +380,12 @@ async def upload_profile_photo(
     filename = f"{uuid.uuid4()}{sniffed_ext}"
     file_path = os.path.join(upload_dir, filename)
 
-    # Save file
-    with open(file_path, "wb") as f:
-        f.write(content)
+    # Save file (off the event loop: a photo can be megabytes)
+    def _write() -> None:
+        with open(file_path, "wb") as f:
+            f.write(content)
+    import asyncio
+    await asyncio.to_thread(_write)
     
     # Delete old photo if it exists *and* resolves inside the uploads tree.
     # A non-conforming value means either pre-patch corruption or a

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, Field, computed_field, ConfigDict
 from typing import Optional, List
 from datetime import datetime
 from models.finding import Severity
@@ -27,23 +27,20 @@ class TagSummary(BaseModel):
     name: str
     color: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class FindingLinkedTestCaseResponse(BaseModel):
     id: str
     title: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class LinkedVaultItemResponse(BaseModel):
     id: str
     name: str
     item_type: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class LinkedCleanupArtifactResponse(BaseModel):
     id: str
@@ -51,8 +48,7 @@ class LinkedCleanupArtifactResponse(BaseModel):
     artifact_type: str
     status: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class FindingLinkedAssetResponse(read_fields(AssetBase)):
     id: str
@@ -66,8 +62,7 @@ class FindingLinkedAssetResponse(read_fields(AssetBase)):
     remediated_by_full_name: Optional[str] = None
     remediated_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class FindingBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=TITLE)
@@ -160,8 +155,7 @@ class FindingListItemResponse(read_fields(FindingBase, exclude=FINDING_LIST_OMIT
     updated_by_full_name: Optional[str] = None
     updated_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class FindingResponse(FindingListItemResponse):
@@ -219,8 +213,7 @@ class FindingTemplateResponse(read_fields(FindingTemplateBase)):
     published_by_full_name: Optional[str] = None
     published_by_profile_photo: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 
@@ -323,8 +316,7 @@ class FindingReviewResponse(UserRef("reviewer")):
     created_at: Instant
     updated_at: Instant
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class FindingReviews(ResponseModel):
