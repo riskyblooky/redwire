@@ -582,19 +582,14 @@ class PluginRegistry:
         if plugin.manifest.provides.get("routes", False):
             router_path = plugin_dir / "router.py"
             if router_path.exists():
+                # A plain submodule of the plugin package (whose __path__ is
+                # the plugin dir), so `from .enricher import x` in router.py
+                # resolves to the same module __init__ uses. Loading router.py
+                # as a package of its own made that `plugins.<id>.router.enricher`,
+                # a second copy with its own module state.
                 router_mod_name = f"{pkg_name}.router"
-                spec = importlib.util.spec_from_file_location(
-                    router_mod_name,
-                    str(router_path),
-                    submodule_search_locations=[plugin_dir_str],
-                )
-                router_module = importlib.util.module_from_spec(spec)
-                sys.modules[router_mod_name] = router_module
-                try:
-                    spec.loader.exec_module(router_module)
-                except Exception:
-                    sys.modules.pop(router_mod_name, None)
-                    raise
+                sys.modules.pop(router_mod_name, None)
+                router_module = importlib.import_module(router_mod_name)
                 if hasattr(router_module, "router"):
                     plugin.router = router_module.router
 
