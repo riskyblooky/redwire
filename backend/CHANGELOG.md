@@ -11,6 +11,7 @@ section becomes one release entry.
 - **Dashboard layout on smaller screens.** A desktop-width window was getting the 4-column grid (the breakpoints were measured on the content area, which excludes the sidebar), and rearranging widgets there saved the squeezed 4-column copy over your full layout. Desktop windows now get the 6-column grid, and narrower ones reflow it without overwriting it (rearranging asks for a wider window).
 - **Upcoming Engagements widget** showed each engagement a day early anywhere west of UTC.
 - **Shodan plugin:** its routes and its enrichment hook shared no rate-limit or cache state, because the plugin's router loaded its own copy of the plugin's modules. Plugin routers now share their plugin's modules.
+- **Edit Engagement › Discard** now resets your unsaved Details, Timeline and Skills changes and keeps you on the page (it used to leave the page), and the save bar's spinner covers a Skills save too.
 - **`backup.sh` exit status:** a successful run exited 1, so cron mail or monitoring flagged good backups as failed. Also, `.env` values with trailing spaces after a closing quote no longer make `--restore-db` and `--verify` report a false key mismatch.
 
 ### Changed

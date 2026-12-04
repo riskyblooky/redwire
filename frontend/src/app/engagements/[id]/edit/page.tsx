@@ -2,56 +2,52 @@
  * engagements/[id]/edit/page.tsx — Edit Engagement Page
  *
  * Layout:
- *  - Sticky top-0 header (page title + unsaved indicator)
- *  - Sticky top-[72px] tab bar (Details / Timeline / Team / Skills) with underline style
+ *  - Sticky header (title + unsaved indicator) and underline tab bar
+ *    (Details / Timeline / Team / Skills)
  *  - Normal-flow tab content (scrolls with the page)
- *  - Sticky bottom-0 unified save bar (appears only when details or phases are dirty)
- *  - Skills tab has its own save button (separate API concern)
+ *  - Sticky bottom save bar while anything is unsaved
+ *
+ * Details, Timeline and Skills are three drafts (value + dirty + save +
+ * reset); one bar saves whichever are dirty and Discard resets them in
+ * place. Team changes save from their dialog. The editors are shared with
+ * engagements/new (components/engagements/engagement-editors.tsx).
  */
 'use client';
 
 import { RecordUnavailable } from '@/components/ui/record-unavailable';
 import { EngagementWriteGate } from '@/components/auth/engagement-write-gate';
-import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
-import { buildEngagementContext } from '@/lib/ai-entity-context';
+import { useEffect, useState, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useParams } from '@/lib/hooks/use-params';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { MarkdownEditor } from '@/components/ui/markdown-editor';
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
-import { canTransition, STATUS_PHASE_INDEX, ENGAGEMENT_STATUSES, ENGAGEMENT_PIPELINE } from '@/lib/engagement-status';
+import { canTransition, ENGAGEMENT_STATUSES } from '@/lib/engagement-status';
 import { useEffectiveScoringPolicy } from '@/lib/hooks/use-scoring';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-    ArrowLeft, Save, Users, Shield, AlertTriangle,
-    CheckCircle2, Plus, Radar, CalendarRange, FileText, Info,
-} from 'lucide-react';
+import { ArrowLeft, Save, Users, Shield, Radar, CalendarRange, FileText } from 'lucide-react';
 import {
     useEngagement, useUpdateEngagement, useUpdateEngagementPhases,
     useGenerateEngagementPhases,
 } from '@/lib/hooks/use-engagements';
-import type { EngagementPhase } from '@/lib/hooks/use-engagements';
+import type { Engagement } from '@/lib/hooks/use-engagements';
 import { useMarkingProfiles } from '@/lib/hooks/use-marking-profiles';
 import { ClassificationPicker } from '@/components/marking/classification-picker';
 import { useClients } from '@/lib/hooks/use-clients';
-import { ClientCombobox } from '@/components/engagements/client-combobox';
 import { useEngagementTypes } from '@/lib/hooks/use-engagement-types';
 import { TeamManagementDialog } from '@/components/engagements/team-management-dialog';
-import { TagPickerField } from '@/components/engagements/tag-picker-field';
-import { CustomFieldsForm } from '@/components/custom-fields/custom-fields-form';
+import {
+    ENGAGEMENT_TAB_CLASS as tabBase, EngagementDetailsFields, PhaseTimelineEditor, RequiredSkillsEditor,
+    SectionDivider, usePhaseDraft, useSkillsDraft,
+} from '@/components/engagements/engagement-editors';
 import { UserAvatar } from '@/components/ui/user-avatar';
-import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { format, parseISO, differenceInDays, isAfter } from 'date-fns';
-import { useSkillCategories, useEngagementSkills, useSetEngagementSkills, SKILL_LEVELS } from '@/lib/hooks/use-skills';
 import { useGlobalPermission, usePermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
@@ -59,59 +55,54 @@ import { apiErrorMessage } from '@/lib/api';
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
 import { Spinner } from '@/components/ui/spinner';
 
-// ── Phase colors ────────────────────────────────────────────────────
-const PHASE_COLORS: Record<string, { bg: string; text: string; label: string }> = {
-    SCOPING:     { bg: 'bg-cyan-500',   text: 'text-cyan-400',   label: 'Scoping'     },
-    PLANNING:    { bg: 'bg-amber-500',  text: 'text-amber-400',  label: 'Planning'    },
-    IN_PROGRESS: { bg: 'bg-purple-500', text: 'text-purple-400', label: 'In Progress' },
-    REPORTING:   { bg: 'bg-blue-500',   text: 'text-blue-400',   label: 'Reporting'   },
+const EMPTY_DETAILS = {
+    name: '', client_name: '', client_id: '', description: '',
+    // NOTE: keep raw value — do NOT toUpperCase, must match API type.name
+    engagement_type: '',
+    status: 'PLANNING',
+    start_date: '', end_date: '', scope: '', objectives: '',
+    marking_profile_id: '', default_classification_level: '',
+    default_classification_suffix: '', ceiling_classification_level: '',
+    tag_ids: [] as string[],
+    custom_fields: {} as Record<string, unknown>,
+    allowed_score_models: [] as string[],   // [] = inherit site policy / all
+    default_score_model: '' as string,
 };
+type Details = typeof EMPTY_DETAILS;
 
-
-function getPhaseHealth(phase: EngagementPhase, engagementStatus: string): 'on-time' | 'late' | 'completed' | 'future' {
-    const now       = new Date();
-    const phaseIdx  = STATUS_PHASE_INDEX[phase.phase_name] ?? -1;
-    const statusIdx = STATUS_PHASE_INDEX[engagementStatus]  ?? -1;
-    if (statusIdx > phaseIdx)  return 'completed';
-    if (!phase.planned_end)    return 'future';
-    const plannedEnd = parseISO(phase.planned_end);
-    if (statusIdx <= phaseIdx && isAfter(now, plannedEnd)) return 'late';
-    if (statusIdx  < phaseIdx) return 'future';
-    return 'on-time';
+// Normalize a stored engagement_type string against the loaded types list
+// (handles old SCREAMING_SNAKE_CASE values like RED_TEAM vs current "Red Team")
+function normalizeType(raw: string, types: { name: string }[]) {
+    if (!raw || !types.length) return raw;
+    const normalize = (s: string) => s.toLowerCase().replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+    const match = types.find(t => normalize(t.name) === normalize(raw));
+    return match ? match.name : raw;
 }
 
-
-function SectionDivider({ label }: { label: string }) {
-    return (
-        <div className="flex items-center gap-3 pt-2">
-            <span className="text-[10px] uppercase tracking-widest font-semibold text-slate-500">{label}</span>
-            <div className="flex-1 h-px bg-slate-800" />
-        </div>
-    );
+function detailsOf(e: Engagement, types: { name: string }[]): Details {
+    return {
+        name:            e.name || '',
+        client_name:     e.client_name || '',
+        client_id:       e.client_id || '',
+        description:     e.description || '',
+        engagement_type: normalizeType((e.engagement_type as string) || '', types),
+        status:          (e.status as string)?.toUpperCase().trim() || 'PLANNING',
+        start_date:      e.start_date ? e.start_date.split('T')[0] : '',
+        end_date:        e.end_date   ? e.end_date.split('T')[0]   : '',
+        scope:           e.scope      || '',
+        objectives:      e.objectives || '',
+        marking_profile_id:            e.marking_profile_id || '',
+        default_classification_level:  e.default_classification_level || '',
+        default_classification_suffix: e.default_classification_suffix || '',
+        ceiling_classification_level:  e.ceiling_classification_level || '',
+        tag_ids:                       (e.tags || []).map(t => t.id),
+        custom_fields:                 (e.custom_fields as Record<string, unknown>) || {},
+        allowed_score_models:          e.allowed_score_models || [],
+        default_score_model:           e.default_score_model || '',
+    };
 }
 
-// ── Underline-style tab trigger ─────────────────────────────────────
-function UlTabTrigger({ value, activeColor, dotted, children }: {
-    value: string; activeColor: string; dotted?: boolean; children: React.ReactNode;
-}) {
-    return (
-        <TabsTrigger
-            value={value}
-            className={cn(
-                'relative flex items-center gap-2 px-5 py-3 text-sm font-semibold rounded-none',
-                'text-slate-400 hover:text-slate-200 transition-colors bg-transparent',
-                'data-[state=active]:bg-transparent',
-                `data-[state=active]:${activeColor}`,
-                'after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5',
-                'after:bg-transparent data-[state=active]:after:bg-current',
-                'after:transition-all after:rounded-full'
-            )}
-        >
-            {children}
-            {dotted && <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />}
-        </TabsTrigger>
-    );
-}
+const dirtyDot = <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />;
 
 // ══════════════════════════════════════════════════════════════════
 export default function EditEngagementPage({ params }: { params: Promise<{ id: string }> }) {
@@ -133,20 +124,13 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
     const canManageMembers = usePermission(id, 'engagement_manage_members');
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
-    const [formData, setFormData] = useState({
-        name: '', client_name: '', client_id: '', description: '',
-        // NOTE: keep raw value — do NOT toUpperCase, must match API type.name
-        engagement_type: '',
-        status: 'PLANNING',
-        start_date: '', end_date: '', scope: '', objectives: '',
-        marking_profile_id: '', default_classification_level: '',
-        default_classification_suffix: '', ceiling_classification_level: '',
-        tag_ids: [] as string[],
-        custom_fields: {} as Record<string, unknown>,
-        allowed_score_models: [] as string[],   // [] = inherit site policy / all
-        default_score_model: '' as string,
-    });
+    // ── Drafts ────────────────────────────────────────────────────
+    const [formData, setFormData] = useState<Details>(EMPTY_DETAILS);
     const [detailsDirty, setDetailsDirty] = useState(false);
+    const phases = usePhaseDraft(engagement, (updates) => updatePhases.mutateAsync({ engagementId: id, phases: updates }));
+    const skills = useSkillsDraft(id);
+    const [saving, setSaving] = useState(false);
+
     // The engagement can only narrow the site policy, so offer just the models
     // enabled site-wide. While the site forces one model the engagement
     // settings have no effect; they're kept (not sent) for when it's lifted.
@@ -157,58 +141,18 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
     // others follow the workflow.
     const bypassStatusRules = useGlobalPermission('override_engagement_workflow');
     const [isTeamDialogOpen, setIsTeamDialogOpen] = useState(false);
-    const [editingPhases, setEditingPhases] = useState<Record<string, { start: string; end: string }>>({});
-    const [phasesEdited, setPhasesEdited] = useState(false);
-    const [skillsDirty, setSkillsDirty] = useState(false);
-    // Read by the phase populate effect: a refetch (after a Team change,
-    // Generate Phases or another user's save) must not overwrite unsaved edits.
-    const phasesEditedRef = useRef(false);
-    phasesEditedRef.current = phasesEdited;
-    const skillsSaveRef = useRef<(() => Promise<void>) | null>(null);
     const { data: markingProfiles = [] } = useMarkingProfiles();
     const activeMarkingProfile = markingProfiles.find(p => p.id === formData.marking_profile_id);
 
-    const isSaving   = updateEngagement.isPending || updatePhases.isPending;
-    const hasUnsaved = detailsDirty || phasesEdited || skillsDirty;
-
+    const hasUnsaved = detailsDirty || phases.dirty || skills.dirty;
     const { navigateWithGuard } = useNavigationGuard(hasUnsaved, confirm);
 
-
-    // Normalize a stored engagement_type string against the loaded types list
-    // (handles old SCREAMING_SNAKE_CASE values like RED_TEAM vs current "Red Team")
-    const normalizeType = (raw: string, types: { name: string }[]) => {
-        if (!raw || !types.length) return raw;
-        const normalize = (s: string) => s.toLowerCase().replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
-        const match = types.find(t => normalize(t.name) === normalize(raw));
-        return match ? match.name : raw;
-    };
-
-    // Populate the Details form from the engagement: first load, a different
+    // Populate Details from the engagement: first load, a different
     // engagement, or any refetch while Details is clean (Team / Phases saves
     // refetch it, and must not wipe unsaved Details). Types that load later
     // are handled by the re-normalize effect below.
-    useFormFromQuery(engagement, (engagement) => {
-        const rawType = (engagement.engagement_type as string) || '';
-        setFormData({
-            name:            engagement.name || '',
-            client_name:     engagement.client_name || '',
-            client_id:       engagement.client_id || '',
-            description:     engagement.description || '',
-            engagement_type: normalizeType(rawType, engagementTypes),
-            status:          (engagement.status as string)?.toUpperCase().trim() || 'PLANNING',
-            start_date:      engagement.start_date ? engagement.start_date.split('T')[0] : '',
-            end_date:        engagement.end_date   ? engagement.end_date.split('T')[0]   : '',
-            scope:           engagement.scope      || '',
-            objectives:      engagement.objectives || '',
-            marking_profile_id:            engagement.marking_profile_id || '',
-            default_classification_level:  engagement.default_classification_level || '',
-            default_classification_suffix: engagement.default_classification_suffix || '',
-            ceiling_classification_level:  engagement.ceiling_classification_level || '',
-            tag_ids:                       (engagement.tags || []).map(t => t.id),
-            custom_fields:                 (engagement.custom_fields as Record<string, unknown>) || {},
-            allowed_score_models:          engagement.allowed_score_models || [],
-            default_score_model:           engagement.default_score_model || '',
-        });
+    useFormFromQuery(engagement, (e) => {
+        setFormData(detailsOf(e, engagementTypes));
         setDetailsDirty(false);
     }, { key: engagement?.id, isDirty: detailsDirty });
 
@@ -221,30 +165,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                 ? { ...prev, engagement_type: normalizeType(raw, engagementTypes) }
                 : prev);
         }
-    }, [engagementTypes]);
-
-    // Init phase editors
-    useEffect(() => {
-        if (engagement?.phases?.length) {
-            const fresh: Record<string, { start: string; end: string }> = {};
-            for (const p of engagement.phases) {
-                fresh[p.id] = {
-                    start: p.planned_start ? format(parseISO(p.planned_start), 'yyyy-MM-dd') : '',
-                    end:   p.planned_end   ? format(parseISO(p.planned_end),   'yyyy-MM-dd') : '',
-                };
-            }
-            if (!phasesEditedRef.current) {
-                setEditingPhases(fresh);
-                setPhasesEdited(false);
-            } else {
-                // Keep the user's edits for phases that still exist; pick up
-                // new ones (e.g. from Generate Phases) and drop deleted ones.
-                setEditingPhases(prev => Object.fromEntries(
-                    Object.entries(fresh).map(([pid, d]) => [pid, prev[pid] ?? d]),
-                ));
-            }
-        }
-    }, [engagement?.id, engagement?.phases]);
+    }, [engagementTypes]); // eslint-disable-line react-hooks/exhaustive-deps
 
     if (isLoading) {
         return (
@@ -260,17 +181,12 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
         return <RecordUnavailable error={engagementError} noun="Engagement" backPath="/engagements" />;
     }
 
-    const handleChange = (field: string, value: any) => {
-        setFormData(prev => ({ ...prev, [field]: value }));
+    const patchDetails = (patch: Partial<Details>) => {
+        setFormData(prev => ({ ...prev, ...patch }));
         setDetailsDirty(true);
     };
+    const handleChange = <K extends keyof Details>(field: K, value: Details[K]) => patchDetails({ [field]: value } as Partial<Details>);
 
-    const handlePhaseChange = (phaseId: string, field: 'start' | 'end', value: string) => {
-        setEditingPhases(prev => ({ ...prev, [phaseId]: { ...prev[phaseId], [field]: value } }));
-        setPhasesEdited(true);
-    };
-
-    // ── Unified save ──────────────────────────────────────────────
     // Scoring fields for the save payload. Omitted (left unchanged) while the
     // site policy is loading or locked; otherwise only site-enabled ids are sent.
     const scoringPolicyPayload = () => {
@@ -284,65 +200,48 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
         };
     };
 
-    /** True when everything dirty was saved (or nothing was). */
-    const handleSaveAll = async (): Promise<boolean> => {
-        // Each part saves independently; a part that saved is no longer dirty
-        // even if another failed, so a retry doesn't resend it.
-        const saves: { label: string; run: Promise<unknown>; clear: () => void }[] = [];
+    const saveDetails = async () => {
+        const { allowed_score_models: _a, default_score_model: _d, ...details } = formData;
+        await updateEngagement.mutateAsync({
+            id,
+            ...details,
+            // Cleared optional fields go as null (undefined = unchanged).
+            // start_date is required, so an empty one is left as it was.
+            client_id:  formData.client_id  || null,
+            start_date: formData.start_date ? `${formData.start_date}T00:00:00` : undefined,
+            end_date:   formData.end_date   ? `${formData.end_date}T23:59:59`   : null,
+            marking_profile_id:            formData.marking_profile_id || null,
+            default_classification_level:  formData.default_classification_level || null,
+            default_classification_suffix: formData.default_classification_suffix || null,
+            ceiling_classification_level:  formData.ceiling_classification_level || null,
+            ...scoringPolicyPayload(),
+        });
+        setDetailsDirty(false);
+    };
 
+    const parts = [
+        { label: 'Details',  dirty: detailsDirty, save: saveDetails,  reset: () => { setFormData(detailsOf(engagement, engagementTypes)); setDetailsDirty(false); } },
+        { label: 'Timeline', dirty: phases.dirty, save: phases.save, reset: phases.reset },
+        { label: 'Skills',   dirty: skills.dirty, save: skills.save, reset: skills.reset },
+    ];
+    const dirtyParts = parts.filter(p => p.dirty);
+
+    /** True when everything dirty was saved (or nothing was). Each part saves
+     *  independently and clears its own flag, so a retry after a partial
+     *  failure resends only what failed. */
+    const handleSaveAll = async (): Promise<boolean> => {
         // No <form> here and the Details tab may not be mounted, so the
         // inputs' `required` never fires: check before saving anything.
         if (detailsDirty && (!formData.name?.trim() || !formData.start_date)) {
             toast.error('Name and start date are required');
             return false;
         }
-
-        if (detailsDirty) {
-            const { allowed_score_models: _a, default_score_model: _d, ...details } = formData;
-            saves.push({ label: 'Details', clear: () => setDetailsDirty(false), run: updateEngagement.mutateAsync({
-                id,
-                ...details,
-                // Cleared optional fields go as null (undefined = unchanged).
-                // start_date is required, so an empty one is left as it was.
-                client_id:  formData.client_id  || null,
-                start_date: formData.start_date ? `${formData.start_date}T00:00:00` : undefined,
-                end_date:   formData.end_date   ? `${formData.end_date}T23:59:59`   : null,
-                marking_profile_id:            formData.marking_profile_id || null,
-                default_classification_level:  formData.default_classification_level || null,
-                default_classification_suffix: formData.default_classification_suffix || null,
-                ceiling_classification_level:  formData.ceiling_classification_level || null,
-                ...scoringPolicyPayload(),
-            }) });
-        }
-
-        if (phasesEdited) {
-            const updates = Object.entries(editingPhases)
-                .map(([pid, dates]) => ({
-                    id: pid,
-                    planned_start: dates.start ? new Date(dates.start).toISOString() : null,
-                    planned_end:   dates.end   ? new Date(dates.end).toISOString()   : null,
-                }));
-            if (updates.length > 0) {
-                saves.push({ label: 'Timeline', clear: () => setPhasesEdited(false),
-                    run: updatePhases.mutateAsync({ engagementId: engagement.id, phases: updates }) });
-            } else {
-                setPhasesEdited(false);
-            }
-        }
-
-        if (skillsDirty && skillsSaveRef.current) {
-            // The card clears its own dirty flag on success.
-            saves.push({ label: 'Skills', clear: () => {}, run: skillsSaveRef.current() });
-        }
-
-        if (saves.length === 0) return true;
-
-        const results = await Promise.allSettled(saves.map(s => s.run));
-        const failed: string[] = [];
-        results.forEach((r, i) => {
-            if (r.status === 'fulfilled') saves[i].clear();
-            else failed.push(`${saves[i].label}: ${apiErrorMessage(r.reason, 'save failed')}`);
-        });
+        if (dirtyParts.length === 0) return true;
+        setSaving(true);
+        const results = await Promise.allSettled(dirtyParts.map(p => p.save()));
+        setSaving(false);
+        const failed = results.flatMap((r, i) => r.status === 'rejected'
+            ? [`${dirtyParts[i].label}: ${apiErrorMessage(r.reason, 'save failed')}`] : []);
         if (failed.length) {
             toast.error(`Not saved. ${failed.join(' · ')}`);
             return false;
@@ -356,9 +255,29 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
         if (await handleSaveAll()) router.push(returnUrl);
     };
 
-    // ── Underline tab classes ─────────────────────────────────────
-    const tabBase = 'relative flex items-center gap-2 px-5 py-3 text-sm font-semibold rounded-none bg-transparent text-slate-400 hover:text-slate-200 transition-colors border-b-2 border-transparent';
-    const tabActive = (color: string) => `${tabBase} data-[state=active]:${color} data-[state=active]:border-current`;
+    // Discard resets the drafts to the saved engagement and stays here.
+    const handleDiscard = async () => {
+        const ok = await confirm({
+            title: 'Discard changes?',
+            description: `Unsaved ${dirtyParts.map(p => p.label).join(' + ')} changes will be lost.`,
+            variant: 'destructive',
+            confirmLabel: 'Discard',
+        });
+        if (ok === true) dirtyParts.forEach(p => p.reset());
+    };
+
+    const handleGeneratePhases = async () => {
+        try {
+            await generatePhases.mutateAsync(engagement.id);
+            toast.success('Phases generated!');
+        } catch (error: unknown) {
+            toast.error(apiErrorMessage(error, 'Failed to generate phases'));
+        }
+    };
+
+    const statusOptions = ENGAGEMENT_STATUSES.map(s => ({
+        ...s, disabled: !bypassStatusRules && !canTransition(engagement.status, s.value),
+    }));
 
     // Waits for the caller's permissions instead of bouncing while they
     // load (the old effect toasted "no permission" and redirected then).
@@ -391,23 +310,16 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                 </div>
                 <TabsList className="flex w-full justify-start bg-transparent border-0 rounded-none p-0 h-auto px-6 gap-0">
                     <TabsTrigger value="details" className={cn(tabBase, 'data-[state=active]:text-primary data-[state=active]:border-primary')}>
-                        <FileText className="h-4 w-4" />
-                        Details
-                        {detailsDirty && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
+                        <FileText className="h-4 w-4" /> Details {detailsDirty && dirtyDot}
                     </TabsTrigger>
                     <TabsTrigger value="timeline" className={cn(tabBase, 'data-[state=active]:text-teal-400 data-[state=active]:border-teal-400')}>
-                        <CalendarRange className="h-4 w-4" />
-                        Timeline
-                        {phasesEdited && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
+                        <CalendarRange className="h-4 w-4" /> Timeline {phases.dirty && dirtyDot}
                     </TabsTrigger>
                     <TabsTrigger value="team" className={cn(tabBase, 'data-[state=active]:text-indigo-400 data-[state=active]:border-indigo-400')}>
-                        <Users className="h-4 w-4" />
-                        Team
+                        <Users className="h-4 w-4" /> Team
                     </TabsTrigger>
                     <TabsTrigger value="skills" className={cn(tabBase, 'data-[state=active]:text-pink-400 data-[state=active]:border-pink-400')}>
-                        <Radar className="h-4 w-4" />
-                        Skills
-                        {skillsDirty && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
+                        <Radar className="h-4 w-4" /> Skills {skills.dirty && dirtyDot}
                     </TabsTrigger>
                 </TabsList>
             </div>
@@ -419,137 +331,11 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                         <TabsContent value="details">
                             <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
                                 <CardContent className="pt-6 space-y-6">
-                                    <SectionDivider label="Identity" />
-                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                        <div className="space-y-2">
-                                            <Label htmlFor="name" className="text-slate-200 text-sm">Name <span className="text-red-400">*</span></Label>
-                                            <Input
-                                                id="name" value={formData.name}
-                                                onChange={e => handleChange('name', e.target.value)}
-                                                placeholder="e.g., Q1 2024 External Pentest"
-                                                required className="bg-slate-800/50 border-slate-700 text-white"
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="client" className="text-slate-200 text-sm">Client <span className="text-red-400">*</span></Label>
-                                            {clients.length > 0 ? (
-                                                <ClientCombobox
-                                                    id="client"
-                                                    clients={clients}
-                                                    value={formData.client_id}
-                                                    onSelect={c => { handleChange('client_id', c.id); handleChange('client_name', c.name); }}
-                                                />
-                                            ) : (
-                                                <Input
-                                                    id="client_name" value={formData.client_name}
-                                                    onChange={e => handleChange('client_name', e.target.value)}
-                                                    placeholder="e.g., Acme Corporation"
-                                                    className="bg-slate-800/50 border-slate-700 text-white"
-                                                />
-                                            )}
-                                        </div>
-                                        <div className="grid grid-cols-2 gap-3">
-                                            <div className="space-y-2">
-                                                <Label htmlFor="engagement_type" className="text-slate-200 text-sm">Type <span className="text-red-400">*</span></Label>
-                                                <Select
-                                                    key={`type-${engagement.id}-${formData.engagement_type}-${engagementTypes.length}`}
-                                                    value={formData.engagement_type}
-                                                    onValueChange={v => handleChange('engagement_type', v)}
-                                                >
-                                                    <SelectTrigger id="engagement_type" className="bg-slate-800/50 border-slate-700 text-white">
-                                                        <SelectValue placeholder="Type" />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {engagementTypes.map(type => (
-                                                            <SelectItem key={type.name} value={type.name}>{type.description || type.name}</SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
-                                            <div className="space-y-2">
-                                                <Label htmlFor="status" className="text-slate-200 text-sm">Status</Label>
-                                                <Select
-                                                    key={`status-${engagement.id}`}
-                                                    value={formData.status}
-                                                    onValueChange={v => handleChange('status', v)}
-                                                >
-                                                    <SelectTrigger id="status" className="bg-slate-800/50 border-slate-700 text-white">
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {ENGAGEMENT_STATUSES.map(s => (
-                                                            <SelectItem key={s.value} value={s.value} disabled={!bypassStatusRules && !canTransition(engagement.status, s.value)}>
-                                                                {s.label}
-                                                            </SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <SectionDivider label="Schedule" />
-                                    <div className="flex flex-wrap items-end gap-4">
-                                        <div className="space-y-2 w-44">
-                                            <Label htmlFor="start_date" className="text-slate-200 text-sm">Start Date <span className="text-red-400">*</span></Label>
-                                            <Input id="start_date" type="date" value={formData.start_date}
-                                                onChange={e => handleChange('start_date', e.target.value)}
-                                                required className="bg-slate-800/50 border-slate-700 text-white" />
-                                        </div>
-                                        <div className="space-y-2 w-44">
-                                            <Label htmlFor="end_date" className="text-slate-200 text-sm">End Date</Label>
-                                            <Input id="end_date" type="date" value={formData.end_date}
-                                                onChange={e => handleChange('end_date', e.target.value)}
-                                                className="bg-slate-800/50 border-slate-700 text-white" />
-                                        </div>
-                                    </div>
-
-                                    <SectionDivider label="Overview" />
-                                    <div className="space-y-2">
-                                        <Label className="text-slate-200 text-sm">Description</Label>
-                                        <MarkdownEditor engagementId={id} id="description" value={formData.description}
-                                            onChange={val => handleChange('description', val)}
-                                            placeholder="Brief description of the engagement..."
-                                            minHeight="130px"
-                                            fieldContext={{ resourceType: 'engagement', fieldName: 'Description', entityContext: buildEngagementContext(formData) }}
-                                        />
-                                    </div>
-
-                                    <SectionDivider label="Scope" />
-                                    <div className="space-y-1.5">
-                                        <p className="text-xs text-slate-500">Systems, networks, and applications included in this engagement</p>
-                                        <MarkdownEditor engagementId={id} id="scope" value={formData.scope}
-                                            onChange={val => handleChange('scope', val)}
-                                            placeholder="Define what is in scope (IP ranges, domains, apps, exclusions)..."
-                                            minHeight="220px"
-                                            fieldContext={{ resourceType: 'engagement', fieldName: 'Scope', entityContext: buildEngagementContext(formData) }}
-                                        />
-                                    </div>
-
-                                    <SectionDivider label="Objectives" />
-                                    <div className="space-y-1.5">
-                                        <p className="text-xs text-slate-500">Goals, success criteria, and deliverables</p>
-                                        <MarkdownEditor engagementId={id} id="objectives" value={formData.objectives}
-                                            onChange={val => handleChange('objectives', val)}
-                                            placeholder="What are the goals and success criteria for this engagement?"
-                                            minHeight="220px"
-                                            fieldContext={{ resourceType: 'engagement', fieldName: 'Objectives', entityContext: buildEngagementContext(formData) }}
-                                        />
-                                    </div>
-
-                                    <SectionDivider label="Tags" />
-                                    <TagPickerField
-                                        selected={formData.tag_ids}
-                                        onChange={ids => {
-                                            setFormData(prev => ({ ...prev, tag_ids: ids }));
-                                            setDetailsDirty(true);
-                                        }}
-                                    />
-
-                                    <CustomFieldsForm
-                                        entity="engagement"
-                                        value={formData.custom_fields}
-                                        onChange={(cf) => { setFormData(prev => ({ ...prev, custom_fields: cf })); setDetailsDirty(true); }}
+                                    <EngagementDetailsFields
+                                        value={formData} onChange={patchDetails}
+                                        clients={clients} engagementTypes={engagementTypes}
+                                        statusLabel="Status" statusOptions={statusOptions}
+                                        engagementId={id}
                                     />
 
                                     <SectionDivider label="Classification Marking" />
@@ -665,113 +451,8 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
 
                         {/* ── TIMELINE ── */}
                         <TabsContent value="timeline">
-                            <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
-                                <CardHeader>
-                                    <CardTitle className="text-white flex items-center gap-2">
-                                        <CalendarRange className="h-5 w-5 text-teal-400" /> Phase Timeline
-                                    </CardTitle>
-                                    <CardDescription>Set the planned start and end date for each phase</CardDescription>
-                                </CardHeader>
-                                <CardContent className="space-y-5">
-                                    {engagement.status === ENGAGEMENT_PIPELINE ? (
-                                        <div className="flex items-start gap-3 p-4 rounded-xl border border-slate-700/50 bg-slate-900/20 text-slate-400">
-                                            <Info className="h-4 w-4 text-teal-400 mt-0.5 shrink-0" />
-                                            <p className="text-sm">Phases will be auto-created when this engagement is promoted from Proposed to Planning.</p>
-                                        </div>
-                                    ) : engagement.phases?.length > 0 ? (
-                                        <>
-                                            {engagement.start_date && engagement.end_date && (
-                                                <div className="relative h-8 rounded-lg bg-slate-800/50 border border-slate-700/50 overflow-hidden">
-                                                    {engagement.phases.map((phase: EngagementPhase) => {
-                                                        if (!phase.planned_start || !phase.planned_end) return null;
-                                                        const engStart  = parseISO(engagement.start_date!);
-                                                        const engEnd    = parseISO(engagement.end_date!);
-                                                        const totalDays = Math.max(differenceInDays(engEnd, engStart), 1);
-                                                        const pStart    = parseISO(phase.planned_start);
-                                                        const pEnd      = parseISO(phase.planned_end);
-                                                        const leftPct   = Math.max(0, (differenceInDays(pStart, engStart) / totalDays) * 100);
-                                                        const widthPct  = Math.max(1, (differenceInDays(pEnd, pStart) / totalDays) * 100);
-                                                        const color     = PHASE_COLORS[phase.phase_name];
-                                                        const health    = getPhaseHealth(phase, engagement.status);
-                                                        if (!color) return null;
-                                                        return (
-                                                            <div
-                                                                key={phase.id}
-                                                                className={cn(
-                                                                    'absolute top-1 bottom-1 rounded-sm transition-all', color.bg,
-                                                                    health === 'late'      ? 'opacity-90 ring-1 ring-red-500/60' :
-                                                                    health === 'completed' ? 'opacity-30' :
-                                                                    health === 'on-time'   ? 'opacity-70' : 'opacity-40',
-                                                                )}
-                                                                style={{ left: `${leftPct}%`, width: `${widthPct}%`, minWidth: '4px' }}
-                                                                title={`${color.label}: ${format(pStart, 'MMM d')} – ${format(pEnd, 'MMM d')}`}
-                                                            />
-                                                        );
-                                                    })}
-                                                </div>
-                                            )}
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                                {engagement.phases.map((phase: EngagementPhase) => {
-                                                    const color   = PHASE_COLORS[phase.phase_name];
-                                                    const health  = getPhaseHealth(phase, engagement.status);
-                                                    const editing = editingPhases[phase.id];
-                                                    return (
-                                                        <div key={phase.id} className="rounded-xl border border-slate-800 bg-slate-950/50 p-4">
-                                                            <div className="flex items-center justify-between mb-3">
-                                                                <div className="flex items-center gap-2">
-                                                                    <div className={cn('w-2.5 h-2.5 rounded-full', color?.bg || 'bg-slate-500')} />
-                                                                    <span className="text-sm font-semibold text-white">{color?.label || phase.phase_name}</span>
-                                                                </div>
-                                                                <div>
-                                                                    {health === 'late'      && <Badge className="text-[10px] border-red-500/40 text-red-400 bg-red-500/10 gap-1"><AlertTriangle className="h-3 w-3" /> Late</Badge>}
-                                                                    {health === 'on-time'   && <Badge className="text-[10px] border-green-500/40 text-green-400 bg-green-500/10">On Time</Badge>}
-                                                                    {health === 'completed' && <Badge className="text-[10px] border-green-500/40 text-green-400 bg-green-500/10 gap-1"><CheckCircle2 className="h-3 w-3" /> Completed</Badge>}
-                                                                    {health === 'future'    && <Badge className="text-[10px] border-slate-600 text-slate-500 bg-slate-800">Upcoming</Badge>}
-                                                                </div>
-                                                            </div>
-                                                            <div className="grid grid-cols-2 gap-3">
-                                                                <div className="space-y-1">
-                                                                    <Label className="text-xs text-slate-500 uppercase tracking-wider">Start</Label>
-                                                                    <Input type="date" value={editing?.start || ''}
-                                                                        onChange={e => handlePhaseChange(phase.id, 'start', e.target.value)}
-                                                                        className="bg-slate-800/50 border-slate-700 text-white text-sm h-9" />
-                                                                </div>
-                                                                <div className="space-y-1">
-                                                                    <Label className="text-xs text-slate-500 uppercase tracking-wider">End</Label>
-                                                                    <Input type="date" value={editing?.end || ''}
-                                                                        onChange={e => handlePhaseChange(phase.id, 'end', e.target.value)}
-                                                                        className="bg-slate-800/50 border-slate-700 text-white text-sm h-9" />
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    );
-                                                })}
-                                            </div>
-                                        </>
-                                    ) : (
-                                        <div className="flex flex-col items-center justify-center py-12 text-center gap-3">
-                                            <CalendarRange className="h-10 w-10 text-slate-700" />
-                                            <p className="text-sm text-slate-500 italic">No phases configured yet.</p>
-                                            <Button
-                                                onClick={async () => {
-                                                    try {
-                                                        await generatePhases.mutateAsync(engagement.id);
-                                                        toast.success('Phases generated!');
-                                                    } catch (error: any) {
-                                                        toast.error(apiErrorMessage(error, 'Failed to generate phases'));
-                                                    }
-                                                }}
-                                                disabled={generatePhases.isPending}
-                                                className="bg-teal-600 hover:bg-teal-500 text-white gap-2 mt-1" size="sm"
-                                            >
-                                                {generatePhases.isPending
-                                                    ? <><Spinner /> Generating...</>
-                                                    : <><Plus className="h-4 w-4" /> Generate Phases</>}
-                                            </Button>
-                                        </div>
-                                    )}
-                                </CardContent>
-                            </Card>
+                            <PhaseTimelineEditor engagement={engagement} dates={phases.dates} onChange={phases.set}
+                                onGenerate={handleGeneratePhases} generating={generatePhases.isPending} />
                         </TabsContent>
 
                         {/* ── TEAM ── */}
@@ -829,14 +510,8 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                         </TabsContent>
 
                         {/* ── SKILLS ── */}
-                        {/* Kept mounted: its edits live in the card, and unmounting
-                            on a tab switch lost them while the dirty flag stuck. */}
-                        <TabsContent value="skills" forceMount className="data-[state=inactive]:hidden">
-                            <RequiredSkillsCard
-                                engagementId={engagement.id}
-                                onDirtyChange={setSkillsDirty}
-                                saveRef={skillsSaveRef}
-                            />
+                        <TabsContent value="skills">
+                            <RequiredSkillsEditor levels={skills.levels} onChange={skills.set} />
                         </TabsContent>
 
                     </div>{/* end tab content */}
@@ -851,21 +526,19 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                 <div className="px-6 py-3 flex items-center justify-between gap-4 max-w-7xl">
                     <div className="flex items-center gap-2 text-sm text-amber-400">
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                        <span>
-                            {[detailsDirty && 'Details', phasesEdited && 'Timeline', skillsDirty && 'Skills'].filter(Boolean).join(' + ')} has unsaved changes
-                        </span>
+                        <span>{dirtyParts.map(p => p.label).join(' + ')} has unsaved changes</span>
                     </div>
                     <div className="flex items-center gap-2">
-                        <Button variant="ghost" size="sm" onClick={() => navigateWithGuard(returnUrl)}
+                        <Button variant="ghost" size="sm" onClick={handleDiscard} disabled={saving}
                             className="text-slate-400 hover:text-white">
                             Discard
                         </Button>
-                        <Button size="sm" onClick={handleSaveAll} disabled={isSaving}
+                        <Button size="sm" onClick={handleSaveAll} disabled={saving}
                             className="bg-primary hover:bg-primary/90 text-white gap-2">
-                            {isSaving ? <Spinner /> : <Save className="h-4 w-4" />}
+                            {saving ? <Spinner /> : <Save className="h-4 w-4" />}
                             Save Changes
                         </Button>
-                        <Button size="sm" onClick={handleSaveAndBack} disabled={isSaving}
+                        <Button size="sm" onClick={handleSaveAndBack} disabled={saving}
                             variant="outline" className="border-slate-700 text-slate-300 hover:bg-slate-800 gap-2">
                             Save &amp; Close
                         </Button>
@@ -884,150 +557,5 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
         </div>
         </DashboardLayout>
         </EngagementWriteGate>
-    );
-}
-
-
-// ═══════════════════════════════════════════════════════════════════
-//  REQUIRED SKILLS CARD
-// ═══════════════════════════════════════════════════════════════════
-
-function RequiredSkillsCard({ engagementId, onDirtyChange, saveRef }: {
-    engagementId: string;
-    onDirtyChange?: (dirty: boolean) => void;
-    saveRef?: React.MutableRefObject<(() => Promise<void>) | null>;
-}) {
-    const { data: categories = [] }       = useSkillCategories();
-    const { data: engagementSkills = [] } = useEngagementSkills(engagementId);
-    const setEngagementSkills             = useSetEngagementSkills();
-
-    const [localSkills, setLocalSkills] = useState<Record<string, number>>({});
-    const [hasChanges, setHasChanges]   = useState(false);
-
-    const hasChangesRef = useRef(false);
-    hasChangesRef.current = hasChanges;
-    useEffect(() => {
-        if (engagementSkills.length > 0 && !hasChangesRef.current) {
-            const map: Record<string, number> = {};
-            engagementSkills.forEach(es => { map[es.skill_id] = es.min_level; });
-            setLocalSkills(map);
-            setHasChanges(false);
-        }
-    }, [engagementSkills]);
-
-    const markDirty = (dirty: boolean) => {
-        setHasChanges(dirty);
-        onDirtyChange?.(dirty);
-    };
-
-    // Throws on failure: the page's Save reports it (this used to swallow the
-    // error, so the page said "Changes saved" for skills that weren't).
-    const handleSave = async () => {
-        const skills = Object.entries(localSkills).map(([skill_id, min_level]) => ({ skill_id, min_level }));
-        await setEngagementSkills.mutateAsync({ engagementId, skills });
-        markDirty(false);
-    };
-
-    // Expose save function to parent via ref
-    useEffect(() => {
-        if (saveRef) saveRef.current = handleSave;
-        return () => { if (saveRef) saveRef.current = null; };
-    });
-
-    if (categories.length === 0) {
-        return (
-            <Card className="border-slate-800 bg-slate-900/50">
-                <CardContent className="flex flex-col items-center justify-center py-14 gap-2">
-                    <Radar className="h-10 w-10 text-slate-700" />
-                    <p className="text-sm text-slate-500 italic">No skill categories configured.</p>
-                </CardContent>
-            </Card>
-        );
-    }
-
-    // Set required level for a skill. Level 0 = not required (removed from
-    // the payload on save). Matches the profile SkillsTab UX so the two
-    // pickers behave the same across the app.
-    const setLevel = (skillId: string, level: number) => {
-        setLocalSkills(prev => {
-            if (level === 0) {
-                const next = { ...prev };
-                delete next[skillId];
-                return next;
-            }
-            return { ...prev, [skillId]: level };
-        });
-        markDirty(true);
-    };
-
-    return (
-        <div className="space-y-4">
-            <div className="flex items-center gap-2">
-                <Radar className="h-5 w-5 text-pink-500" />
-                <h2 className="text-lg font-semibold text-white">Required Skills</h2>
-                <p className="text-sm text-slate-400 ml-2">Skills needed for operators on this engagement</p>
-            </div>
-
-            {categories.map((cat) => (
-                <Card key={cat.id} className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
-                    <CardHeader className="pb-3">
-                        <CardTitle className="text-white text-base flex items-center gap-2">
-                            <div
-                                className="w-3 h-3 rounded-full"
-                                style={{ backgroundColor: cat.color || '#6366f1' }}
-                            />
-                            {cat.name}
-                            <span className="text-xs text-slate-600 font-normal">
-                                {cat.skills?.length ?? 0} skills
-                            </span>
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-2">
-                        {cat.skills?.map((skill) => {
-                            const level = localSkills[skill.id] ?? 0;
-                            return (
-                                <div
-                                    key={skill.id}
-                                    className="flex items-center justify-between py-2 px-3 rounded-lg hover:bg-slate-800/40 transition-colors"
-                                >
-                                    <div className="min-w-0 flex-1">
-                                        <span className="text-sm text-white font-medium">{skill.name}</span>
-                                        {skill.description && (
-                                            <p className="text-xs text-slate-600 truncate">{skill.description}</p>
-                                        )}
-                                    </div>
-                                    <div className="flex items-center gap-1 shrink-0 ml-4">
-                                        {SKILL_LEVELS.map((lvl) => {
-                                            const isActive = level === lvl.value;
-                                            return (
-                                                <button
-                                                    key={lvl.value}
-                                                    type="button"
-                                                    onClick={() => setLevel(skill.id, lvl.value)}
-                                                    className={cn(
-                                                        'px-2.5 py-1 rounded-md text-xs font-medium transition-all border',
-                                                        isActive
-                                                            ? lvl.value === 0
-                                                                ? 'bg-slate-700 border-slate-600 text-slate-300'
-                                                                : lvl.value === 1
-                                                                    ? 'bg-blue-500/15 border-blue-500/30 text-blue-400'
-                                                                    : lvl.value === 2
-                                                                        ? 'bg-amber-500/15 border-amber-500/30 text-amber-400'
-                                                                        : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
-                                                            : 'bg-transparent border-slate-800 text-slate-600 hover:text-slate-400 hover:border-slate-700'
-                                                    )}
-                                                >
-                                                    {lvl.label}
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </CardContent>
-                </Card>
-            ))}
-        </div>
     );
 }

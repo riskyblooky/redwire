@@ -15,31 +15,22 @@
 'use client';
 
 import { useState } from 'react';
-import { buildEngagementContext } from '@/lib/ai-entity-context';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { MarkdownEditor } from '@/components/ui/markdown-editor';
-import { CustomFieldsForm } from '@/components/custom-fields/custom-fields-form';
-import {
-    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
     ArrowLeft, Save, Users, Radar, CalendarRange, FileText, Info,
 } from 'lucide-react';
 import { useCreateEngagement } from '@/lib/hooks/use-engagements';
 import { useClients } from '@/lib/hooks/use-clients';
-import { ClientCombobox } from '@/components/engagements/client-combobox';
 import { useEngagementTypes } from '@/lib/hooks/use-engagement-types';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { UserAssignmentField } from '@/components/engagements/user-assignment-field';
-import { TagPickerField } from '@/components/engagements/tag-picker-field';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ENGAGEMENT_TAB_CLASS as tabBase, EngagementDetailsFields } from '@/components/engagements/engagement-editors';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { apiErrorMessage } from '@/lib/api';
 import { ENGAGEMENT_STATUSES, ENGAGEMENT_PIPELINE } from '@/lib/engagement-status';
@@ -48,15 +39,6 @@ import { Spinner } from '@/components/ui/spinner';
 
 // A new engagement starts at Scoping or later.
 const NEW_ENGAGEMENT_STATUSES = ENGAGEMENT_STATUSES.filter(s => s.value !== ENGAGEMENT_PIPELINE);
-
-function SectionDivider({ label }: { label: string }) {
-    return (
-        <div className="flex items-center gap-3 pt-2">
-            <span className="text-[10px] uppercase tracking-widest font-semibold text-slate-500">{label}</span>
-            <div className="flex-1 h-px bg-slate-800" />
-        </div>
-    );
-}
 
 const initialForm = {
     name: '',
@@ -89,8 +71,8 @@ export default function NewEngagementPage() {
 
     const { navigateWithGuard } = useNavigationGuard(hasUnsaved, confirm);
 
-    const handleChange = (field: string, value: any) => {
-        setFormData(prev => ({ ...prev, [field]: value }));
+    const patchDetails = (patch: Partial<typeof initialForm>) => {
+        setFormData(prev => ({ ...prev, ...patch }));
         setDetailsDirty(true);
     };
 
@@ -117,8 +99,6 @@ export default function NewEngagementPage() {
             toast.error(apiErrorMessage(error, 'Failed to create engagement'));
         }
     };
-
-    const tabBase = 'relative flex items-center gap-2 px-5 py-3 text-sm font-semibold rounded-none bg-transparent text-slate-400 hover:text-slate-200 transition-colors border-b-2 border-transparent';
 
     return (
         <DashboardLayout>
@@ -174,148 +154,18 @@ export default function NewEngagementPage() {
                 <TabsContent value="details">
                     <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
                         <CardContent className="pt-6 space-y-6">
-                            <SectionDivider label="Identity" />
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                <div className="space-y-2">
-                                    <Label htmlFor="name" className="text-slate-200 text-sm">
-                                        Name <span className="text-red-400">*</span>
-                                    </Label>
-                                    <Input
-                                        id="name" value={formData.name}
-                                        onChange={e => handleChange('name', e.target.value)}
-                                        placeholder="e.g., Q1 2024 External Pentest"
-                                        required className="bg-slate-800/50 border-slate-700 text-white"
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="client" className="text-slate-200 text-sm">
-                                        Client <span className="text-red-400">*</span>
-                                    </Label>
-                                    {clients.length > 0 ? (
-                                        <ClientCombobox
-                                            id="client"
-                                            clients={clients}
-                                            value={formData.client_id}
-                                            onSelect={c => { handleChange('client_id', c.id); handleChange('client_name', c.name); }}
-                                        />
-                                    ) : (
-                                        <Input
-                                            id="client_name" value={formData.client_name}
-                                            onChange={e => handleChange('client_name', e.target.value)}
-                                            placeholder="e.g., Acme Corporation"
-                                            required
-                                            className="bg-slate-800/50 border-slate-700 text-white"
-                                        />
-                                    )}
-                                </div>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <div className="space-y-2">
-                                        <Label htmlFor="engagement_type" className="text-slate-200 text-sm">
-                                            Type <span className="text-red-400">*</span>
-                                        </Label>
-                                        <Select
-                                            value={formData.engagement_type}
-                                            onValueChange={v => handleChange('engagement_type', v)}
-                                        >
-                                            <SelectTrigger id="engagement_type" className="bg-slate-800/50 border-slate-700 text-white">
-                                                <SelectValue placeholder="Type" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {engagementTypes.map(type => (
-                                                    <SelectItem key={type.name} value={type.name}>
-                                                        {type.description || type.name}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
+                            <EngagementDetailsFields
+                                value={formData} onChange={patchDetails}
+                                clients={clients} engagementTypes={engagementTypes}
+                                statusLabel="Initial Status" statusOptions={NEW_ENGAGEMENT_STATUSES}
+                                scheduleNote={
+                                    <div className="flex-1 min-w-[280px] flex items-start gap-2.5 px-3 py-2.5 rounded-lg bg-slate-800/30 border border-slate-700/40 mt-1">
+                                        <Info className="h-3.5 w-3.5 text-teal-400 mt-0.5 shrink-0" />
+                                        <p className="text-xs text-slate-400">
+                                            Phases (Scoping → Planning → In Progress → Reporting) will be auto-generated from this date range after creation.
+                                        </p>
                                     </div>
-                                    <div className="space-y-2">
-                                        <Label htmlFor="status" className="text-slate-200 text-sm">Initial Status</Label>
-                                        <Select
-                                            value={formData.status}
-                                            onValueChange={v => handleChange('status', v)}
-                                        >
-                                            <SelectTrigger id="status" className="bg-slate-800/50 border-slate-700 text-white">
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {NEW_ENGAGEMENT_STATUSES.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <SectionDivider label="Schedule" />
-                            <div className="flex flex-wrap items-end gap-4">
-                                <div className="space-y-2 w-44">
-                                    <Label htmlFor="start_date" className="text-slate-200 text-sm">
-                                        Start Date <span className="text-red-400">*</span>
-                                    </Label>
-                                    <Input id="start_date" type="date" value={formData.start_date}
-                                        onChange={e => handleChange('start_date', e.target.value)}
-                                        required className="bg-slate-800/50 border-slate-700 text-white" />
-                                </div>
-                                <div className="space-y-2 w-44">
-                                    <Label htmlFor="end_date" className="text-slate-200 text-sm">End Date</Label>
-                                    <Input id="end_date" type="date" value={formData.end_date}
-                                        onChange={e => handleChange('end_date', e.target.value)}
-                                        className="bg-slate-800/50 border-slate-700 text-white" />
-                                </div>
-                                <div className="flex-1 min-w-[280px] flex items-start gap-2.5 px-3 py-2.5 rounded-lg bg-slate-800/30 border border-slate-700/40 mt-1">
-                                    <Info className="h-3.5 w-3.5 text-teal-400 mt-0.5 shrink-0" />
-                                    <p className="text-xs text-slate-400">
-                                        Phases (Scoping → Planning → In Progress → Reporting) will be auto-generated from this date range after creation.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <SectionDivider label="Overview" />
-                            <div className="space-y-2">
-                                <Label className="text-slate-200 text-sm">Description</Label>
-                                <MarkdownEditor id="description" value={formData.description}
-                                    onChange={val => handleChange('description', val)}
-                                    placeholder="Brief description of the engagement..."
-                                    minHeight="130px"
-                                    fieldContext={{ resourceType: 'engagement', fieldName: 'Description', entityContext: buildEngagementContext(formData) }}
-                                />
-                            </div>
-
-                            <SectionDivider label="Scope" />
-                            <div className="space-y-1.5">
-                                <p className="text-xs text-slate-500">Systems, networks, and applications included in this engagement</p>
-                                <MarkdownEditor id="scope" value={formData.scope}
-                                    onChange={val => handleChange('scope', val)}
-                                    placeholder="Define what is in scope (IP ranges, domains, apps, exclusions)..."
-                                    minHeight="220px"
-                                    fieldContext={{ resourceType: 'engagement', fieldName: 'Scope', entityContext: buildEngagementContext(formData) }}
-                                />
-                            </div>
-
-                            <SectionDivider label="Objectives" />
-                            <div className="space-y-1.5">
-                                <p className="text-xs text-slate-500">Goals, success criteria, and deliverables</p>
-                                <MarkdownEditor id="objectives" value={formData.objectives}
-                                    onChange={val => handleChange('objectives', val)}
-                                    placeholder="What are the goals and success criteria for this engagement?"
-                                    minHeight="220px"
-                                    fieldContext={{ resourceType: 'engagement', fieldName: 'Objectives', entityContext: buildEngagementContext(formData) }}
-                                />
-                            </div>
-
-                            <SectionDivider label="Tags" />
-                            <TagPickerField
-                                selected={formData.tag_ids}
-                                onChange={ids => {
-                                    setFormData(prev => ({ ...prev, tag_ids: ids }));
-                                    setDetailsDirty(true);
-                                }}
-                            />
-
-                            <CustomFieldsForm
-                                entity="engagement"
-                                value={formData.custom_fields}
-                                onChange={(cf) => { setFormData(prev => ({ ...prev, custom_fields: cf })); setDetailsDirty(true); }}
+                                }
                             />
                         </CardContent>
                     </Card>
