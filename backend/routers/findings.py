@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile
 from schemas._field_limits import MAX_LIST_LIMIT
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import defer, selectinload
 from models.loaders import load, options
 from sqlalchemy import case, func
 from utils import listing
@@ -21,7 +21,7 @@ from scoring.registry import scoring_registry
 from scoring.engine import evaluate as evaluate_score, ScoringError
 from scoring.display import outcome_label
 from utils.scoring_policy import assert_model_allowed
-from schemas.finding import FindingCreate, FindingUpdate, FindingResponse
+from schemas.finding import FINDING_LIST_OMITS, FindingCreate, FindingListItemResponse, FindingUpdate, FindingResponse
 from schemas.evidence import EvidenceResponse
 from utils.link_visibility import hide_unviewable_links, linked_record_view
 from auth.dependencies import get_current_user
@@ -87,8 +87,8 @@ def _finding_list_filters(current_user: User, engagement_id, severity, status, c
 _SEVERITY_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}
 
 
-@router.get("", response_model=Page[FindingResponse])
-@hide_unviewable_links(FindingResponse)
+@router.get("", response_model=Page[FindingListItemResponse])
+@hide_unviewable_links(FindingListItemResponse)
 async def get_findings(
     response: Response,
     db: AsyncSession = Depends(get_db),
@@ -127,7 +127,9 @@ async def get_findings(
     ).outerjoin(
         User,
         Finding.created_by == User.id
-    ).options(selectinload(Finding.evidence), *options("FINDING")).group_by(Finding.id, User.username, User.full_name, User.profile_photo)
+    ).options(selectinload(Finding.evidence), *options("FINDING"),
+              *(defer(getattr(Finding, c)) for c in FINDING_LIST_OMITS)
+              ).group_by(Finding.id, User.username, User.full_name, User.profile_photo)
 
     filters = _finding_list_filters(current_user, engagement_id, severity, status, category, tag,
                                     created_by, created_after, page.q)
@@ -171,7 +173,7 @@ async def get_findings(
 
     findings_with_counts = []
     for finding, creator_username, creator_full_name, creator_profile_photo, unresolved_count in rows:
-        finding_dict = FindingResponse.model_validate(finding).model_dump()
+        finding_dict = FindingListItemResponse.model_validate(finding).model_dump()
         finding_dict["unresolved_thread_count"] = unresolved_count or 0
         finding_dict["created_by_username"] = creator_username
         finding_dict["created_by_full_name"] = creator_full_name
@@ -186,7 +188,7 @@ async def get_findings(
             asset_dict["remediated"] = data.get("remediated", False)
             asset_dict["remediated_at"] = data.get("remediated_at")
             asset_dict["remediated_by"] = data.get("remediated_by")
-        findings_with_counts.append(FindingResponse(**finding_dict))
+        findings_with_counts.append(FindingListItemResponse(**finding_dict))
     
     return listing.page(findings_with_counts, page)
 

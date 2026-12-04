@@ -122,7 +122,14 @@ class FindingUpdate(BaseModel):
     score_model: Optional[str] = Field(None, max_length=64)
     score_inputs: Optional[dict] = None
 
-class FindingResponse(read_fields(FindingBase), UserRef("created_by")):
+# The long-form report sections: the list leaves them out (the detail GET
+# has them), which is most of a finding's bytes.
+FINDING_LIST_OMITS = ("impact", "technical_details", "steps_to_reproduce", "mitigations", "references")
+
+
+class FindingListItemResponse(read_fields(FindingBase, exclude=FINDING_LIST_OMITS, name="FindingListRead"),
+                              UserRef("created_by")):
+    """A row of GET /findings: everything but FINDING_LIST_OMITS."""
     # created_by is nullable (the mixin's fields all are): the column is ON
     # DELETE SET NULL, so a finding whose creator was deleted must still
     # serialize (was a 500 before).
@@ -155,6 +162,14 @@ class FindingResponse(read_fields(FindingBase), UserRef("created_by")):
 
     class Config:
         from_attributes = True
+
+
+class FindingResponse(FindingListItemResponse):
+    impact: Optional[str] = None
+    technical_details: Optional[str] = None
+    steps_to_reproduce: Optional[str] = None
+    mitigations: Optional[str] = None
+    references: Optional[str] = None
 
 
 # Findings Template Schemas

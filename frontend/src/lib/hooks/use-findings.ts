@@ -128,12 +128,16 @@ export function useFindings(params?: { engagement_id?: string; severity?: string
         queryKey: ['findings', params],
         queryFn: async () => {
             // Every page: one request stopped at 500 findings.
-            return fetchAllPages<Finding>('/findings', { ...params });
+            return fetchAllPages<FindingListItem>('/findings', { ...params });
         },
         enabled: enabled && allowed,
         staleTime: 30_000,
     });
 }
+
+/** A row of ``GET /findings``: the long report sections are left out
+ *  (backend FINDING_LIST_OMITS); fetch the finding (useFinding) for them. */
+export type FindingListItem = Omit<Finding, 'impact' | 'technical_details' | 'steps_to_reproduce' | 'mitigations' | 'references'>;
 
 /** Query parameters of ``GET /findings`` for one server page. */
 export interface FindingPageParams {
@@ -157,7 +161,7 @@ export function useFindingsPage(params: FindingPageParams, enabled: boolean = tr
     const allowed = useEngagementViewGate(params.engagement_id, 'finding_view');
     return useQuery({
         queryKey: ['findings', 'page', params],
-        queryFn: () => fetchPage<Finding>('/findings', { ...params }),
+        queryFn: () => fetchPage<FindingListItem>('/findings', { ...params }),
         enabled: enabled && allowed,
         placeholderData: (prev) => prev,
         staleTime: 30_000,

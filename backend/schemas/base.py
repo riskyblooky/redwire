@@ -64,7 +64,7 @@ WallClockTimestamp = Annotated[Union[datetime, str],
                                                return_type=str, when_used="json"), _DATE_TIME]
 
 
-def read_fields(base: type[BaseModel]) -> type[BaseModel]:
+def read_fields(base: type[BaseModel], exclude: tuple[str, ...] = (), name: str = "") -> type[BaseModel]:
     """``base``'s fields without its input limits, for a response to inherit.
 
     ``FooResponse(FooBase)`` would re-apply FooBase's max_length / ge / pattern
@@ -75,7 +75,9 @@ def read_fields(base: type[BaseModel]) -> type[BaseModel]:
     from pydantic import Field, create_model
 
     fields = {}
-    for name, f in base.model_fields.items():
+    for field_name, f in base.model_fields.items():
+        if field_name in exclude:
+            continue
         kw = {k: v for k, v in {"description": f.description, "alias": f.alias,
                                  "validation_alias": f.validation_alias,
                                  "serialization_alias": f.serialization_alias}.items() if v is not None}
@@ -87,5 +89,5 @@ def read_fields(base: type[BaseModel]) -> type[BaseModel]:
         # Serializers (Instant / WallClock) stay; only the limits go.
         keep = [m for m in f.metadata if isinstance(m, (PlainSerializer, WithJsonSchema))]
         annotation = Annotated[(f.annotation, *keep)] if keep else f.annotation
-        fields[name] = (annotation, Field(**kw))
-    return create_model(f"{base.__name__}Read", **fields)
+        fields[field_name] = (annotation, Field(**kw))
+    return create_model(name or f"{base.__name__}Read", **fields)
