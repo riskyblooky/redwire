@@ -4,6 +4,18 @@ All notable user-facing changes to RedWire. This file is the source for the
 in-app **What's New** modal and the `/changelog` page — each `## [version] — date`
 section becomes one release entry.
 
+## [1.9.10] — Unreleased
+
+### Fixed
+- **Date filters include the whole end day.** Every date filter with a date-only end (Stats, the findings-over-time chart, dashboard widget custom ranges and the engagement list's start-date filter) now runs through the end of that day. The findings-over-time chart and the engagement filter still left that day out.
+- **Dashboard layout on smaller screens.** A desktop-width window was getting the 4-column grid (the breakpoints were measured on the content area, which excludes the sidebar), and rearranging widgets there saved the squeezed 4-column copy over your full layout. Desktop windows now get the 6-column grid, and narrower ones reflow it without overwriting it (rearranging asks for a wider window).
+- **Upcoming Engagements widget** showed each engagement a day early anywhere west of UTC.
+- **Shodan plugin:** its routes and its enrichment hook shared no rate-limit or cache state, because the plugin's router loaded its own copy of the plugin's modules. Plugin routers now share their plugin's modules.
+- **`backup.sh` exit status:** a successful run exited 1, so cron mail or monitoring flagged good backups as failed. Also, `.env` values with trailing spaces after a closing quote no longer make `--restore-db` and `--verify` report a false key mismatch.
+
+### Changed
+- **Finding lists are lighter:** `GET /findings` rows leave out impact, technical details, steps to reproduce, mitigations and references (`GET /findings/{id}` still has them), and the query no longer loads those columns.
+
 ## [1.9.9] — 2026-12-03
 
 ### Added

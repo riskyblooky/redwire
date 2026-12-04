@@ -61,7 +61,7 @@ cd "$(dirname "$0")"
 [ -f docker-compose.yml ] || { echo "backup.sh: no docker-compose.yml here or in the parent dir" >&2; exit 1; }
 ROOT="$PWD"
 
-envval() { grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2- | sed -e 's/^["'\'']//' -e 's/["'\'']$//' || true; }
+envval() { grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2- | sed -e 's/[[:space:]]*$//' -e 's/^["'\'']//' -e 's/["'\'']$//' || true; }
 # BACKUP_* settings: the environment wins, then .env (so the cron job, which
 # deploy_server.sh rewrites on every deploy, needs no edits).
 for v in BACKUP_DIR BACKUP_KEEP BACKUP_REMOTE BACKUP_INCLUDE_ENV; do
@@ -109,7 +109,9 @@ key_fingerprints() {
         if [ -n "$live" ]; then
             v="$(docker exec redwire-backend printenv "$k" 2>/dev/null || true)"
         else
-            v="$(grep -E "^$k=" "${f:-.env}" 2>/dev/null | tail -1 | cut -d= -f2- | sed -e 's/^["'\'']//' -e 's/["'\'']$//' || true)"
+            # Trim before unquoting: `KEY="v"  ` is v to compose, and hashing
+            # the quotes made a live-recorded backup "mismatch" .env.
+            v="$(grep -E "^$k=" "${f:-.env}" 2>/dev/null | tail -1 | cut -d= -f2- | sed -e 's/[[:space:]]*$//' -e 's/^["'\'']//' -e 's/["'\'']$//' || true)"
         fi
         v="$(printf '%s' "$v" | tr -d '[:space:]')"
         if [ -n "$v" ]; then echo "$k $(printf '%s' "$v" | sha256sum | cut -d' ' -f1)"; else echo "$k -"; fi
@@ -244,6 +246,9 @@ MINIO_STOPPED=""
 on_exit() {
     [ -n "$MINIO_STOPPED" ] && docker start redwire-minio >/dev/null 2>&1 || true
     [ -n "$OUT" ] && [ -d "$OUT" ] && { log "backup failed — removing $OUT"; rm -rf "$OUT"; }
+    # Never the trap's own status: falling off the end with OUT="" made a
+    # successful run exit 1 (the last test above).
+    return 0
 }
 trap on_exit EXIT
 mkdir -p "$OUT" && chmod 700 "$OUT"
@@ -293,3 +298,4 @@ if [ -n "${BACKUP_REMOTE:-}" ]; then
 fi
 
 log "done: $FINAL ($(du -sh "$FINAL" | cut -f1))"
+exit 0

@@ -1,0 +1,24 @@
+name: deploy scripts
+
+# deploy_server.sh / backup.sh run as root on the production host, once per
+# deploy or per night, so a mistake shows up at the worst moment. shellcheck
+# plus behaviour tests against a stub docker (scripts/tests/test_scripts.sh).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck -S warning scripts/deploy_server.sh scripts/backup.sh scripts/tests/test_scripts.sh
+      - name: behaviour tests
+        run: bash scripts/tests/test_scripts.sh
