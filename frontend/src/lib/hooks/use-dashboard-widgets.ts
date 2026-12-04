@@ -215,7 +215,7 @@ export function useQuerySchema() {
             const { data } = await api.get('/dashboard/widgets/query-schema');
             return data;
         },
-        staleTime: 300_000, // 5 min - schema doesn't change often
+        staleTime: 5 * 60_000, // 5 min - schema doesn't change often
     });
 }
 

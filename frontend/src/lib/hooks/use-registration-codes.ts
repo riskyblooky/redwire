@@ -22,6 +22,7 @@ export function useRegistrationCodes() {
 export function useRegistrationCodeUsers(codeId: string | null) {
     return useQuery({
         queryKey: ['registration-codes', codeId, 'users'],
+        staleTime: 30_000,
         queryFn: async () => (await api.get<RegistrationCodeUser[]>(`/admin/registration-codes/${codeId}/users`)).data,
         enabled: !!codeId,
     });

@@ -12,6 +12,7 @@
  */
 'use client';
 
+import { readPref, writePref } from '@/lib/prefs';
 import { Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
@@ -212,8 +213,7 @@ const SORT_FIELDS = ['name', 'engagement_type', 'status', 'start_date', 'end_dat
 /** URL keys of the engagements list; the sort default is this browser's
  *  last choice. */
 function engagementsPageSpec() {
-    const stored = (k: string) => (typeof window !== 'undefined' ? localStorage.getItem(k) : null);
-    const field = stored('redwire_sort_engagements_field');
+    const field = readPref('redwire_sort_engagements_field');
     return {
         q: { kind: 'string' },
         status: { kind: 'string', default: 'all' },
@@ -223,7 +223,7 @@ function engagementsPageSpec() {
         to: { kind: 'string' },
         mine: { kind: 'enum', values: ['0', '1'], default: '0' },
         sort: { kind: 'enum', values: SORT_FIELDS, default: field && (SORT_FIELDS as readonly string[]).includes(field) ? field : 'start_date' },
-        dir: { kind: 'enum', values: ['asc', 'desc'], default: stored('redwire_sort_engagements_order') === 'asc' ? 'asc' : 'desc' },
+        dir: { kind: 'enum', values: ['asc', 'desc'], default: readPref('redwire_sort_engagements_order') === 'asc' ? 'asc' : 'desc' },
         page: { kind: 'int', default: 1, min: 1 },
         size: { kind: 'int', default: 25, min: 1, max: 500 },
     } satisfies ParamSpec;
@@ -273,13 +273,13 @@ function EngagementsList() {
     const canCreate = useGlobalPermission('create_engagement');
     const [showProposed, setShowProposed] = useState<boolean>(() => {
         if (typeof window !== 'undefined') {
-            return localStorage.getItem('redwire_engagements_show_proposed') === '1';
+            return readPref('redwire_engagements_show_proposed') === '1';
         }
         return false;
     });
     useEffect(() => {
         if (typeof window !== 'undefined') {
-            localStorage.setItem('redwire_engagements_show_proposed', showProposed ? '1' : '0');
+            writePref('redwire_engagements_show_proposed', showProposed ? '1' : '0');
         }
     }, [showProposed]);
     const sortField = p.sort as SortField;
@@ -351,8 +351,8 @@ function EngagementsList() {
     const handleSort = (field: SortField) => {
         const dir: SortOrder = sortField === field ? (sortOrder === 'asc' ? 'desc' : 'asc') : 'asc';
         setP({ sort: field, dir });
-        localStorage.setItem('redwire_sort_engagements_field', field);
-        localStorage.setItem('redwire_sort_engagements_order', dir);
+        writePref('redwire_sort_engagements_field', field);
+        writePref('redwire_sort_engagements_order', dir);
     };
 
     const SortIcon = ({ field }: { field: SortField }) => {
@@ -434,7 +434,7 @@ function EngagementsList() {
             setImportPreview(resp.data as ImportPreview);
             setIsImporting(false);
         } catch (err: any) {
-            const detail = apiErrorMessage(err) || err.message || '';
+            const detail = apiErrorMessage(err, '');
             // Backend signals encrypted-without-passphrase / wrong-passphrase
             // with a 400 + a descriptive detail. Switch to the prompt instead
             // of just toasting so the user can recover in-flow.
@@ -506,7 +506,7 @@ function EngagementsList() {
             setImportPassphrase('');
             router.push(`/engagements/${resp.data.id}`);
         } catch (err: any) {
-            const detail = apiErrorMessage(err) || err.message;
+            const detail = apiErrorMessage(err);
             toast.error(`Import failed: ${detail}`);
         }
         setIsImporting(false);

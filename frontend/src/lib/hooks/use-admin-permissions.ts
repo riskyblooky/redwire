@@ -46,6 +46,7 @@ export function usePermissionCategories() {
 export function useGroups() {
     return useQuery<Group[]>({
         queryKey: ['admin', 'groups'],
+        staleTime: 30_000,
         queryFn: async () => {
             const response = await api.get('/admin/permissions/groups');
             return response.data;
@@ -112,6 +113,7 @@ export function useUpdateGroupPermissions() {
 export function useEngagementRoles(enabled: boolean = true) {
     return useQuery<EngagementRole[]>({
         queryKey: ['admin', 'engagement-roles'],
+        staleTime: 30_000,
         queryFn: async () => {
             const response = await api.get('/admin/permissions/engagement-roles');
             return response.data;

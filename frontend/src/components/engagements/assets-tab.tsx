@@ -16,6 +16,7 @@
  */
 'use client';
 
+import { readPref, writePref } from '@/lib/prefs';
 import { fetchAllPages } from '@/lib/fetch-all';
 import { useState, useMemo, useEffect } from 'react';
 import { useColumnVisibility, ColumnDef } from '@/lib/hooks/use-column-visibility';
@@ -79,7 +80,6 @@ import { assetTypeIcon, typeBadgeStyle } from '@/lib/type-style';
  *  display names; the label and style maps are keyed by the constant. */
 /** URL keys of the asset list (prefixed a_ on the engagement page). */
 function assetListSpec() {
-    const stored = (k: string) => (typeof window !== 'undefined' ? localStorage.getItem(k) : null);
     return {
         q: { kind: 'string' },
         type: { kind: 'array' },
@@ -88,8 +88,8 @@ function assetListSpec() {
         pwned: { kind: 'enum', values: ['', 'yes', 'no'], default: '' },
         by: { kind: 'array' },
         after: { kind: 'string' },
-        sort: { kind: 'string', default: stored('redwire_sort_engagement_assets_field') || 'name' },
-        dir: { kind: 'enum', values: ['asc', 'desc'], default: stored('redwire_sort_engagement_assets_order') === 'desc' ? 'desc' : 'asc' },
+        sort: { kind: 'string', default: readPref('redwire_sort_engagement_assets_field') || 'name' },
+        dir: { kind: 'enum', values: ['asc', 'desc'], default: readPref('redwire_sort_engagement_assets_order') === 'desc' ? 'desc' : 'asc' },
         page: { kind: 'int', default: 1, min: 1 },
         size: { kind: 'int', default: 25, min: 1, max: 500 },
     } satisfies ParamSpec;
@@ -524,10 +524,10 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
 
     // View mode toggle: 'panel' = side sheet, 'page' = full page nav
     const [viewMode, setViewMode] = useState<'panel' | 'page'>(() => {
-        if (typeof window !== 'undefined') return (localStorage.getItem('redwire_asset_view_mode') as 'panel' | 'page') || 'panel';
+        if (typeof window !== 'undefined') return (readPref('redwire_asset_view_mode') as 'panel' | 'page') || 'panel';
         return 'panel';
     });
-    useEffect(() => { localStorage.setItem('redwire_asset_view_mode', viewMode); }, [viewMode]);
+    useEffect(() => { writePref('redwire_asset_view_mode', viewMode); }, [viewMode]);
 
     const handleAssetClick = (assetId: string) => {
         if (viewMode === 'page') {
@@ -544,8 +544,8 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
     const handleSort = (field: string) => {
         const dir = sortField === field ? (sortOrder === 'asc' ? 'desc' : 'asc') : 'asc';
         setP({ sort: field, dir });
-        localStorage.setItem('redwire_sort_engagement_assets_field', field);
-        localStorage.setItem('redwire_sort_engagement_assets_order', dir);
+        writePref('redwire_sort_engagement_assets_field', field);
+        writePref('redwire_sort_engagement_assets_order', dir);
     };
 
     return (

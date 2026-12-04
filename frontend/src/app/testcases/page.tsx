@@ -14,6 +14,7 @@
  */
 'use client';
 
+import { readPref, writePref } from '@/lib/prefs';
 import { DetectionResultBadge } from '@/components/testcases/detection-result';
 import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
@@ -162,7 +163,7 @@ function TestCasesList() {
         if (tcInitialized.current || testcases.length === 0) return;
         tcInitialized.current = true;
 
-        const saved = localStorage.getItem('redwire_tc_expanded');
+        const saved = readPref('redwire_tc_expanded');
         if (saved) {
             try {
                 const parsed = JSON.parse(saved);
@@ -184,7 +185,7 @@ function TestCasesList() {
     // Persist expanded state (only after initialization)
     useEffect(() => {
         if (!tcInitialized.current) return;
-        localStorage.setItem('redwire_tc_expanded', JSON.stringify([...expandedIds]));
+        writePref('redwire_tc_expanded', JSON.stringify([...expandedIds]));
     }, [expandedIds]);
 
     // Flatten for rendering

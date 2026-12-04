@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import { linkMutationHook } from './use-entity-links';
 import type { ListEnvelope } from '@/lib/fetch-page';
 import { fetchPage } from '../fetch-page';
 
@@ -85,6 +86,7 @@ export function useVaultFacets(engagementId: string) {
 export function useVaultItems(engagementId: string, enabled: boolean = true) {
     return useQuery({
         queryKey: ['engagements', engagementId, 'vault'],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get<ListEnvelope<VaultItem>>(`/vault?engagement_id=${engagementId}`);
             return data.items;
@@ -93,83 +95,17 @@ export function useVaultItems(engagementId: string, enabled: boolean = true) {
     });
 }
 
-export function useLinkVaultToFinding() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async ({ vaultItemId, findingId }: { vaultItemId: string; findingId: string }) => {
-            await api.post(`/vault/${vaultItemId}/findings/${findingId}`);
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
-            queryClient.invalidateQueries({ queryKey: ['findings'] });
-        },
-    });
-}
+export const useLinkVaultToFinding = linkMutationHook<{ vaultItemId: string; findingId: string }>('post', p => `/vault/${p.vaultItemId}/findings/${p.findingId}`);
 
-export function useUnlinkVaultFromFinding() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async ({ vaultItemId, findingId }: { vaultItemId: string; findingId: string }) => {
-            await api.delete(`/vault/${vaultItemId}/findings/${findingId}`);
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
-            queryClient.invalidateQueries({ queryKey: ['findings'] });
-        },
-    });
-}
+export const useUnlinkVaultFromFinding = linkMutationHook<{ vaultItemId: string; findingId: string }>('delete', p => `/vault/${p.vaultItemId}/findings/${p.findingId}`);
 
-export function useLinkVaultToTestCase() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async ({ vaultItemId, testcaseId }: { vaultItemId: string; testcaseId: string }) => {
-            await api.post(`/vault/${vaultItemId}/testcases/${testcaseId}`);
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
-            queryClient.invalidateQueries({ queryKey: ['testcases'] });
-        },
-    });
-}
+export const useLinkVaultToTestCase = linkMutationHook<{ vaultItemId: string; testcaseId: string }>('post', p => `/vault/${p.vaultItemId}/testcases/${p.testcaseId}`);
 
-export function useUnlinkVaultFromTestCase() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async ({ vaultItemId, testcaseId }: { vaultItemId: string; testcaseId: string }) => {
-            await api.delete(`/vault/${vaultItemId}/testcases/${testcaseId}`);
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
-            queryClient.invalidateQueries({ queryKey: ['testcases'] });
-        },
-    });
-}
+export const useUnlinkVaultFromTestCase = linkMutationHook<{ vaultItemId: string; testcaseId: string }>('delete', p => `/vault/${p.vaultItemId}/testcases/${p.testcaseId}`);
 
-export function useLinkVaultToAsset() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async ({ vaultItemId, assetId }: { vaultItemId: string; assetId: string }) => {
-            await api.post(`/vault/${vaultItemId}/assets/${assetId}`);
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
-            queryClient.invalidateQueries({ queryKey: ['assets'] });
-        },
-    });
-}
+export const useLinkVaultToAsset = linkMutationHook<{ vaultItemId: string; assetId: string }>('post', p => `/vault/${p.vaultItemId}/assets/${p.assetId}`);
 
-export function useUnlinkVaultFromAsset() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async ({ vaultItemId, assetId }: { vaultItemId: string; assetId: string }) => {
-            await api.delete(`/vault/${vaultItemId}/assets/${assetId}`);
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
-            queryClient.invalidateQueries({ queryKey: ['assets'] });
-        },
-    });
-}
+export const useUnlinkVaultFromAsset = linkMutationHook<{ vaultItemId: string; assetId: string }>('delete', p => `/vault/${p.vaultItemId}/assets/${p.assetId}`);
 
 
 export interface VaultItemCreate {

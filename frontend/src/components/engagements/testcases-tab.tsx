@@ -17,6 +17,7 @@
  */
 'use client';
 
+import { readPref, writePref } from '@/lib/prefs';
 import { DetectionResultBadge } from '@/components/testcases/detection-result';
 import { useDetectionResults } from '@/lib/hooks/use-detection-results';
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
@@ -399,7 +400,6 @@ const TESTCASES_COLUMNS: ColumnDef[] = [
 
 /** URL keys of the test-case list (prefixed t_ on the engagement page). */
 function testcaseListSpec() {
-    const stored = (k: string) => (typeof window !== 'undefined' ? localStorage.getItem(k) : null);
     return {
         q: { kind: 'string' },
         cat: { kind: 'array' },
@@ -409,8 +409,8 @@ function testcaseListSpec() {
         det: { kind: 'array' },
         by: { kind: 'string' },
         after: { kind: 'string' },
-        sort: { kind: 'string', default: stored('redwire_sort_engagement_testcases_field') || 'title' },
-        dir: { kind: 'enum', values: ['asc', 'desc'], default: stored('redwire_sort_engagement_testcases_order') === 'desc' ? 'desc' : 'asc' },
+        sort: { kind: 'string', default: readPref('redwire_sort_engagement_testcases_field') || 'title' },
+        dir: { kind: 'enum', values: ['asc', 'desc'], default: readPref('redwire_sort_engagement_testcases_order') === 'desc' ? 'desc' : 'asc' },
         page: { kind: 'int', default: 1, min: 1 },
         size: { kind: 'int', default: 50, min: 1, max: 500 },
     } satisfies ParamSpec;
@@ -471,8 +471,8 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
     const sortOrder = p.dir as 'asc' | 'desc';
     const setSort = (field: string, order: 'asc' | 'desc') => {
         setP({ sort: field, dir: order });
-        localStorage.setItem('redwire_sort_engagement_testcases_field', field);
-        localStorage.setItem('redwire_sort_engagement_testcases_order', order);
+        writePref('redwire_sort_engagement_testcases_field', field);
+        writePref('redwire_sort_engagement_testcases_order', order);
     };
     // The tree shows when nothing narrows or reorders the list; a page is
     // then top-level test cases with all their descendants.
@@ -505,10 +505,10 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
 
     // View mode toggle: 'panel' = side sheet, 'page' = full page nav
     const [viewMode, setViewMode] = useState<'panel' | 'page'>(() => {
-        if (typeof window !== 'undefined') return (localStorage.getItem('redwire_testcase_view_mode') as 'panel' | 'page') || 'panel';
+        if (typeof window !== 'undefined') return (readPref('redwire_testcase_view_mode') as 'panel' | 'page') || 'panel';
         return 'panel';
     });
-    useEffect(() => { localStorage.setItem('redwire_testcase_view_mode', viewMode); }, [viewMode]);
+    useEffect(() => { writePref('redwire_testcase_view_mode', viewMode); }, [viewMode]);
 
     const handleTestcaseClick = (testcaseId: string) => {
         if (viewMode === 'page') {
@@ -535,13 +535,13 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
     useEffect(() => {
         if (tcInitialized.current || testcases.length === 0) return;
         tcInitialized.current = true;
-        const saved = localStorage.getItem(tcStorageKey);
+        const saved = readPref(tcStorageKey);
         if (saved) { try { const parsed = JSON.parse(saved); if (Array.isArray(parsed)) { setTcExpandedIds(new Set(parsed)); return; } } catch { /* ignore */ } }
         const parentIds = new Set(testcases.filter(tc => testcases.some(child => child.parent_id === tc.id)).map(tc => tc.id));
         setTcExpandedIds(parentIds);
     }, [testcases, tcStorageKey]);
 
-    useEffect(() => { if (!tcInitialized.current) return; localStorage.setItem(tcStorageKey, JSON.stringify([...tcExpandedIds])); }, [tcExpandedIds, tcStorageKey]);
+    useEffect(() => { if (!tcInitialized.current) return; writePref(tcStorageKey, JSON.stringify([...tcExpandedIds])); }, [tcExpandedIds, tcStorageKey]);
 
     const displayTestCases = useMemo(() => {
         // Table view: the server's order, flat.

@@ -31,6 +31,7 @@ export function useClients(enabled: boolean = true) {
 export function useClientTree() {
     return useQuery({
         queryKey: ['clients', 'tree'],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get<Client[]>('/clients/tree');
             return data;

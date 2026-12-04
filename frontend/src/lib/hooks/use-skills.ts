@@ -71,6 +71,7 @@ export function useSkillCategories() {
     const canView = useGlobalPermission('skill_view');
     return useQuery<SkillCategory[]>({
         queryKey: ['skill-categories'],
+        staleTime: 30_000,
         queryFn: async () => {
             return (await api.get('/skills/categories')).data;
         },
@@ -182,6 +183,7 @@ export function useEngagementSkills(engagementId: string | undefined) {
     const canView = useGlobalPermission('skill_view');
     return useQuery<EngagementSkill[]>({
         queryKey: ['engagement-skills', engagementId],
+        staleTime: 30_000,
         queryFn: async () => {
             return (await api.get(`/skills/engagements/${engagementId}`)).data;
         },

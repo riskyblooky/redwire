@@ -3,7 +3,7 @@
 import { ReactNode } from 'react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
-import { cn, parseUTCDate } from '@/lib/utils';
+import { cn, parseUTCDate, timeAgoShort } from '@/lib/utils';
 import type { CheckStatus, EventOutcome } from '@/lib/hooks/use-security-center';
 
 export const TOOLTIP_STYLE = {
@@ -33,15 +33,8 @@ export function ago(iso?: string | null): string {
     return formatDistanceToNow(parseUTCDate(iso), { addSuffix: true });
 }
 
-/** Compact relative time for narrow columns: "now", "5m", "3h", "2d". */
-export function agoShort(iso?: string | null): string {
-    if (!iso) return '—';
-    const secs = Math.max(0, (Date.now() - parseUTCDate(iso).getTime()) / 1000);
-    if (secs < 60) return 'now';
-    if (secs < 3600) return `${Math.floor(secs / 60)}m`;
-    if (secs < 86400) return `${Math.floor(secs / 3600)}h`;
-    return `${Math.floor(secs / 86400)}d`;
-}
+/** Compact relative time for narrow columns (lib/utils timeAgoShort). */
+export const agoShort = timeAgoShort;
 
 export function stamp(iso?: string | null): string {
     if (!iso) return '—';

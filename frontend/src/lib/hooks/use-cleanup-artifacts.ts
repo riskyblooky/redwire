@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import { linkMutationHook } from './use-entity-links';
 import type { ListEnvelope } from '@/lib/fetch-page';
 import { fetchPage } from '../fetch-page';
 
@@ -72,6 +73,7 @@ export function useCleanupFacets(engagementId: string) {
 export function useCleanupArtifacts(engagementId: string, enabled: boolean = true) {
     return useQuery({
         queryKey: ['engagements', engagementId, 'cleanup-artifacts'],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get<ListEnvelope<CleanupArtifact>>(`/cleanup-artifacts?engagement_id=${engagementId}`);
             return data.items;
@@ -91,10 +93,13 @@ export function useCleanupArtifact(id: string | undefined) {
     });
 }
 
+export type CleanupArtifactCreate = Pick<CleanupArtifact, 'engagement_id' | 'title' | 'artifact_type' | 'status'>
+    & Partial<Pick<CleanupArtifact, 'location' | 'description' | 'cleanup_notes' | 'classification_level' | 'classification_suffix'>>;
+
 export function useCreateCleanupArtifact() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async (data: Omit<CleanupArtifact, 'id' | 'created_at' | 'updated_at' | 'created_by' | 'findings' | 'testcases'>) => {
+        mutationFn: async (data: CleanupArtifactCreate) => {
             const { data: result } = await api.post<CleanupArtifact>('/cleanup-artifacts', data);
             return result;
         },
@@ -133,87 +138,15 @@ export function useDeleteCleanupArtifact() {
     });
 }
 
-export function useLinkCleanupToFinding() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async ({ artifactId, findingId }: { artifactId: string; findingId: string }) => {
-            await api.post(`/cleanup-artifacts/${artifactId}/findings/${findingId}`);
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
-            queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
-            queryClient.invalidateQueries({ queryKey: ['findings'] });
-        },
-    });
-}
+export const useLinkCleanupToFinding = linkMutationHook<{ artifactId: string; findingId: string }>('post', p => `/cleanup-artifacts/${p.artifactId}/findings/${p.findingId}`);
 
-export function useUnlinkCleanupFromFinding() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async ({ artifactId, findingId }: { artifactId: string; findingId: string }) => {
-            await api.delete(`/cleanup-artifacts/${artifactId}/findings/${findingId}`);
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
-            queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
-            queryClient.invalidateQueries({ queryKey: ['findings'] });
-        },
-    });
-}
+export const useUnlinkCleanupFromFinding = linkMutationHook<{ artifactId: string; findingId: string }>('delete', p => `/cleanup-artifacts/${p.artifactId}/findings/${p.findingId}`);
 
-export function useLinkCleanupToTestCase() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async ({ artifactId, testcaseId }: { artifactId: string; testcaseId: string }) => {
-            await api.post(`/cleanup-artifacts/${artifactId}/testcases/${testcaseId}`);
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
-            queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
-            queryClient.invalidateQueries({ queryKey: ['testcases'] });
-        },
-    });
-}
+export const useLinkCleanupToTestCase = linkMutationHook<{ artifactId: string; testcaseId: string }>('post', p => `/cleanup-artifacts/${p.artifactId}/testcases/${p.testcaseId}`);
 
-export function useUnlinkCleanupFromTestCase() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async ({ artifactId, testcaseId }: { artifactId: string; testcaseId: string }) => {
-            await api.delete(`/cleanup-artifacts/${artifactId}/testcases/${testcaseId}`);
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
-            queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
-            queryClient.invalidateQueries({ queryKey: ['testcases'] });
-        },
-    });
-}
+export const useUnlinkCleanupFromTestCase = linkMutationHook<{ artifactId: string; testcaseId: string }>('delete', p => `/cleanup-artifacts/${p.artifactId}/testcases/${p.testcaseId}`);
 
-export function useLinkCleanupToAsset() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async ({ artifactId, assetId }: { artifactId: string; assetId: string }) => {
-            await api.post(`/cleanup-artifacts/${artifactId}/assets/${assetId}`);
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
-            queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
-            queryClient.invalidateQueries({ queryKey: ['assets'] });
-        },
-    });
-}
+export const useLinkCleanupToAsset = linkMutationHook<{ artifactId: string; assetId: string }>('post', p => `/cleanup-artifacts/${p.artifactId}/assets/${p.assetId}`);
 
-export function useUnlinkCleanupFromAsset() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async ({ artifactId, assetId }: { artifactId: string; assetId: string }) => {
-            await api.delete(`/cleanup-artifacts/${artifactId}/assets/${assetId}`);
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
-            queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
-            queryClient.invalidateQueries({ queryKey: ['assets'] });
-        },
-    });
-}
+export const useUnlinkCleanupFromAsset = linkMutationHook<{ artifactId: string; assetId: string }>('delete', p => `/cleanup-artifacts/${p.artifactId}/assets/${p.assetId}`);
 

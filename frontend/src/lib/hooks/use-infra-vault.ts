@@ -52,6 +52,7 @@ export interface InfraVaultAccessCheck {
 export function useInfraVault(infraItemId: string) {
     return useQuery({
         queryKey: ['infra-vault', infraItemId],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get<InfraVaultItem[]>(`/infra/items/${infraItemId}/vault`);
             return data;
@@ -74,6 +75,7 @@ export function useInfraVaultAccessCheck(infraItemId: string) {
 export function useInfraVaultAccessList(infraItemId: string) {
     return useQuery({
         queryKey: ['infra-vault-access', infraItemId],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get<InfraVaultAccess[]>(`/infra/items/${infraItemId}/vault/access`);
             return data;

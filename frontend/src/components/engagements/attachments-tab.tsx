@@ -1,5 +1,6 @@
 'use client';
 
+import { readPref, writePref } from '@/lib/prefs';
 import { useState, useMemo, useEffect } from 'react';
 import { useColumnVisibility, ColumnDef } from '@/lib/hooks/use-column-visibility';
 import { ColumnToggle } from '@/components/ui/column-toggle';
@@ -259,11 +260,10 @@ const AttachmentRow = ({ item, engagementId, router, getFileIcon, formatSize, ha
 
 /** URL keys of the attachments list (prefixed e_ on the engagement page). */
 function attachmentListSpec() {
-    const stored = (k: string) => (typeof window !== 'undefined' ? localStorage.getItem(k) : null);
     return {
         q: { kind: 'string' },
-        sort: { kind: 'enum', values: ['created_at', 'original_filename', 'context', 'file_size', 'created_by_username'], default: stored('redwire_sort_attachments_field') || 'created_at' },
-        dir: { kind: 'enum', values: ['asc', 'desc'], default: stored('redwire_sort_attachments_order') === 'asc' ? 'asc' : 'desc' },
+        sort: { kind: 'enum', values: ['created_at', 'original_filename', 'context', 'file_size', 'created_by_username'], default: readPref('redwire_sort_attachments_field') || 'created_at' },
+        dir: { kind: 'enum', values: ['asc', 'desc'], default: readPref('redwire_sort_attachments_order') === 'asc' ? 'asc' : 'desc' },
         page: { kind: 'int', default: 1, min: 1 },
         size: { kind: 'int', default: 50, min: 1, max: 500 },
     } satisfies ParamSpec;
@@ -304,8 +304,8 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
     const sortOrder = ep.dir as 'asc' | 'desc';
     const setSort = (field: string, order: 'asc' | 'desc') => {
         setEp({ sort: field, dir: order });
-        localStorage.setItem('redwire_sort_attachments_field', field);
-        localStorage.setItem('redwire_sort_attachments_order', order);
+        writePref('redwire_sort_attachments_field', field);
+        writePref('redwire_sort_attachments_order', order);
     };
 
     const [visibleCols, toggleCol] = useColumnVisibility('redwire_col_attachments', ATTACHMENTS_COLUMNS);

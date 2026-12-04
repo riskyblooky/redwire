@@ -1,5 +1,6 @@
 'use client';
 
+import { readPref, writePref } from '@/lib/prefs';
 import { useEffect, useState } from 'react';
 import { PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -14,14 +15,14 @@ export function useRightPaneCollapsed(storageKey: string): [boolean, (v: boolean
 
     useEffect(() => {
         try {
-            const v = localStorage.getItem(storageKey);
+            const v = readPref(storageKey);
             if (v === '1') setCollapsed(true);
         } catch { /* storage unavailable */ }
     }, [storageKey]);
 
     const set = (v: boolean) => {
         setCollapsed(v);
-        try { localStorage.setItem(storageKey, v ? '1' : '0'); } catch { /* ignore */ }
+        try { writePref(storageKey, v ? '1' : '0'); } catch { /* ignore */ }
     };
 
     return [collapsed, set];

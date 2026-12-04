@@ -143,7 +143,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
     // Per-section collapse (main content sections). Default expanded.
     const [collapsedSec, setCollapsedSec] = useState<Record<string, boolean>>({});
     const toggleSec = (k: string) => setCollapsedSec(s => ({ ...s, [k]: !s[k] }));
-    const [rightCollapsed, setRightCollapsed] = useRightPaneCollapsed('finding-detail-right-pane');
+    const [rightCollapsed, setRightCollapsed] = useRightPaneCollapsed('redwire_right_pane_finding');
     const [linkDialogOpen, setLinkDialogOpen] = useState(false);
     const [copiedCvss, setCopiedCvss] = useState(false);
 

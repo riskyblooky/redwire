@@ -4,7 +4,7 @@ import { userRefName } from '@/lib/user-ref';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { useEffect, useState } from 'react';
-import { cn, parseUTCDate } from '@/lib/utils';
+import { cn, parseUTCDate, timeAgoShort } from '@/lib/utils';
 import {
     useComments,
     useCreateComment,
@@ -77,7 +77,7 @@ function RailComment({ comment, engagementId, onDelete, deleting }: {
                     <span className="text-[11px] font-semibold text-slate-300 truncate">{userRefName(comment, 'created_by')}</span>
                 </span>
                 <span className="flex items-center gap-1 shrink-0">
-                    <span className="text-[10px] text-slate-500 tabular-nums">{ago(comment.created_at)}</span>
+                    <span className="text-[10px] text-slate-500 tabular-nums">{timeAgoShort(comment.created_at)}</span>
                     {canDelete && (
                         <button
                             type="button"
@@ -99,16 +99,6 @@ function RailComment({ comment, engagementId, onDelete, deleting }: {
     );
 }
 
-function ago(iso: string): string {
-    const then = parseUTCDate(iso).getTime();
-    const s = Math.max(0, Math.floor((Date.now() - then) / 1000));
-    if (s < 60) return 'just now';
-    const m = Math.floor(s / 60);
-    if (m < 60) return `${m}m`;
-    const h = Math.floor(m / 60);
-    if (h < 24) return `${h}h`;
-    return `${Math.floor(h / 24)}d`;
-}
 
 interface CommentThreadProps {
     thread: Thread;

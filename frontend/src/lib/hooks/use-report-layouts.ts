@@ -31,6 +31,7 @@ export interface ReportLayoutUpdate {
 export function useReportLayouts(engagementId?: string) {
     return useQuery({
         queryKey: ['report-layouts', engagementId],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get<ReportLayout[]>(`/engagements/${engagementId}/report-layouts`);
             return data;

@@ -43,6 +43,7 @@ export interface PluginSettingValue extends PluginSettingSchema {
 export function usePlugins() {
     return useQuery({
         queryKey: ['plugins'],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get('/plugins');
             return data as Plugin[];

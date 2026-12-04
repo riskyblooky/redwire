@@ -17,7 +17,7 @@ export function useGlobalPermissionsQuery() {
             return response.data;
         },
         enabled: !!user,
-        staleTime: 1000 * 60 * 5, // Cache for 5 minutes
+        staleTime: 5 * 60_000, // Cache for 5 minutes
     });
 }
 
@@ -75,7 +75,7 @@ function useEngagementPermissions(engagementId: string | undefined) {
             return response.data;
         },
         enabled: !!engagementId && !!user && !roleGrantsAll,
-        staleTime: 1000 * 60 * 5, // Cache for 5 minutes
+        staleTime: 5 * 60_000, // Cache for 5 minutes
     });
 }
 

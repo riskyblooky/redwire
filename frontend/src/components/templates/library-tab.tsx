@@ -62,7 +62,7 @@ export interface LibraryQuery {
     mine_only: boolean;
     sort_by: string;
     sort_order: 'asc' | 'desc';
-    page: number;      // 0-based
+    page: number;      // 1-based, like every paged hook
     pageSize: number;
 }
 
@@ -162,7 +162,7 @@ export function LibraryTab<T extends LibraryItem>({
 
     const paged = c.usePaged({
         q: p.q, group: p.cat, status, mine_only: mineOnly, sort_by: p.sort, sort_order: p.dir as 'asc' | 'desc',
-        page: p.page - 1, pageSize: p.size,
+        page: p.page, pageSize: p.size,
     });
     const items = paged.data?.items ?? [];
 

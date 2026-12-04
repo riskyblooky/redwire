@@ -109,7 +109,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
     const [isAttackGraphCollapsed, setIsAttackGraphCollapsed] = useState(true);
     const [isExecCollapsed, setIsExecCollapsed] = useState(false);
     // Per-section collapse (main content sections). Default expanded.
-    const [rightCollapsed, setRightCollapsed] = useRightPaneCollapsed('testcase-detail-right-pane');
+    const [rightCollapsed, setRightCollapsed] = useRightPaneCollapsed('redwire_right_pane_testcase');
     const [collapsedSec, setCollapsedSec] = useState<Record<string, boolean>>({});
     const toggleSec = (k: string) => setCollapsedSec(s => ({ ...s, [k]: !s[k] }));
     const [linkDialogOpen, setLinkDialogOpen] = useState(false);

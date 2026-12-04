@@ -115,6 +115,7 @@ const dropEmpty = (p: ActivityParams) => Object.fromEntries(Object.entries(p).fi
 export function useActivityLog(engagementId: string, params: ActivityParams) {
     return useQuery({
         queryKey: ['activity', engagementId, 'log', params],
+        staleTime: 30_000,
         queryFn: async () => (await api.get<ListEnvelope<ActivityLog>>('/discussions/activity',
             { params: dropEmpty({ engagement_id: engagementId, ...params }) })).data,
         enabled: !!engagementId,
@@ -126,6 +127,7 @@ export function useActivityLog(engagementId: string, params: ActivityParams) {
 export function useActivityFeed(engagementId: string, params: ActivityParams) {
     return useQuery({
         queryKey: ['activity', engagementId, 'feed', params],
+        staleTime: 30_000,
         queryFn: async () => (await api.get<ListEnvelope<ActivityFeedItem>>('/discussions/activity/feed',
             { params: dropEmpty({ engagement_id: engagementId, ...params }) })).data,
         enabled: !!engagementId,
@@ -160,6 +162,7 @@ export function useThreads(params?: { engagement_id?: string; resource_type?: Re
     const { can, ready } = useEngagementAccess(params?.engagement_id);
     return useQuery({
         queryKey: ['threads', params],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get<ListEnvelope<Thread>>('/discussions/threads', { params });
             return data.items;
@@ -250,6 +253,7 @@ export function useDeleteThread() {
 export function useComments(thread_id: string) {
     return useQuery({
         queryKey: ['comments', thread_id],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get<ListEnvelope<Comment>>('/discussions/comments', { params: { thread_id } });
             return data.items;

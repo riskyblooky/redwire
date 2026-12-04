@@ -102,6 +102,7 @@ export interface ReportThemeUpdate extends Partial<ReportThemeCreate> { }
 export function useReportThemes() {
     return useQuery<ReportTheme[]>({
         queryKey: ['report-themes'],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get('/report-themes');
             return data;

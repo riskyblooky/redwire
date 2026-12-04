@@ -103,7 +103,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
             setImportName(parts.length ? `Spray: ${parts.join(' · ')}` : `Import: ${file.name}`);
             setImportStep('preview');
         } catch (error: any) {
-            const detail = apiErrorMessage(error) || error.message;
+            const detail = apiErrorMessage(error);
             toast.error(`Parse failed: ${detail}`);
         }
     }, [engagementId, importSpray]);
@@ -135,7 +135,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
             toast.success('Spray campaign imported');
             closeImportDialog();
         } catch (error: any) {
-            toast.error(`Import failed: ${apiErrorMessage(error) || error.message}`);
+            toast.error(`Import failed: ${apiErrorMessage(error)}`);
         }
     };
 

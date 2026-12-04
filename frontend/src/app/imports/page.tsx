@@ -370,7 +370,7 @@ export default function ImportsPage() {
             setStep(1);
         } catch (err: any) {
             toast.error('Parse failed', {
-                description: apiErrorMessage(err) || err?.message || 'Unknown error',
+                description: apiErrorMessage(err, 'Unknown error'),
             });
         }
     }, [previewMutation, selectedEngagement]);
@@ -399,7 +399,7 @@ export default function ImportsPage() {
             toast.success('Import complete!');
         } catch (err: any) {
             toast.error('Import failed', {
-                description: apiErrorMessage(err) || err?.message || 'Unknown error',
+                description: apiErrorMessage(err, 'Unknown error'),
             });
         }
     }, [selectedFile, selectedEngagement, importAssets, importFindings, selectedAssets, selectedFindings, commitMutation]);

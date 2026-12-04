@@ -28,6 +28,7 @@ export interface NotificationPreference {
 export function useNotifications(limit = 20) {
     return useQuery<NotificationItem[]>({
         queryKey: ['notifications', limit],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get<ListEnvelope<any>>(`/notifications?limit=${limit}`);
             return data.items;
@@ -59,6 +60,7 @@ export interface NotificationBrowseResult {
 export function useNotificationsBrowse(params: NotificationBrowseParams) {
     return useQuery<NotificationBrowseResult>({
         queryKey: ['notifications', 'browse', params],
+        staleTime: 30_000,
         queryFn: async () => {
             const sp = new URLSearchParams();
             sp.set('skip', String(params.skip ?? 0));

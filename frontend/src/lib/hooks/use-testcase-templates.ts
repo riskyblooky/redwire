@@ -38,7 +38,7 @@ export interface TestCaseTemplateCreate {
 
 export function useTestCaseTemplate(id?: string) {
     return useQuery({
-        queryKey: ['testcase-template', id],
+        queryKey: ['testcase-templates', 'detail', id],
         queryFn: async () => {
             const { data } = await api.get<TestCaseTemplate>(`/testcase-templates/${id}`);
             return data;
@@ -60,7 +60,7 @@ export interface TestCaseTemplatePageParams {
 
 /** Server-paged + server-searched test-case templates. Returns { items, total }. */
 export function useTestCaseTemplatesPaged(params: TestCaseTemplatePageParams = {}) {
-    const { q, category, status, mine_only, sort_by = 'title', sort_order = 'asc', page = 0, pageSize = 20 } = params;
+    const { q, category, status, mine_only, sort_by = 'title', sort_order = 'asc', page = 1, pageSize = 20 } = params;
     return useQuery({
         queryKey: ['testcase-templates', 'paged', { q, category, status, mine_only, sort_by, sort_order, page, pageSize }],
         queryFn: async () => {
@@ -71,7 +71,7 @@ export function useTestCaseTemplatesPaged(params: TestCaseTemplatePageParams = {
                     status: status && status !== 'ALL' ? status : undefined,
                     mine: mine_only || undefined,
                     sort_by, sort_order,
-                    skip: page * pageSize,
+                    skip: (Math.max(1, page) - 1) * pageSize,
                     limit: pageSize,
                 },
             });
@@ -85,6 +85,7 @@ export function useTestCaseTemplatesPaged(params: TestCaseTemplatePageParams = {
 export function useTestCaseTemplates(category?: string) {
     return useQuery({
         queryKey: ['testcase-templates', category],
+        staleTime: 30_000,
         queryFn: async () => {
             // Every page: the template picker stopped at the default 100.
             return fetchAllPages<TestCaseTemplate>('/testcase-templates', category ? { category } : {});
@@ -114,7 +115,7 @@ export function useUpdateTestCaseTemplate() {
         },
         onSuccess: (_data, variables) => {
             queryClient.invalidateQueries({ queryKey: ['testcase-templates'] });
-            queryClient.invalidateQueries({ queryKey: ['testcase-template', variables.id] });
+            queryClient.invalidateQueries({ queryKey: ['testcase-templates', 'detail', variables.id] });
         },
     });
 }
@@ -148,7 +149,7 @@ function tcAction(action: 'submit' | 'withdraw' | 'approve' | 'reject' | 'unpubl
             },
             onSuccess: (_data, variables) => {
                 queryClient.invalidateQueries({ queryKey: ['testcase-templates'] });
-                queryClient.invalidateQueries({ queryKey: ['testcase-template', variables.id] });
+                queryClient.invalidateQueries({ queryKey: ['testcase-templates', 'detail', variables.id] });
             },
         });
     };

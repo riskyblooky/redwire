@@ -46,6 +46,7 @@ export interface Note {
 export function useNotes(engagementId: string, enabled: boolean = true) {
     return useQuery({
         queryKey: ['notes', engagementId],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get<ListEnvelope<Note>>(`/engagements/${engagementId}/notes`);
             return data.items;

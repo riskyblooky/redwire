@@ -55,6 +55,7 @@ export interface TriggerType {
 export function useAutomations(enabled = true) {
     return useQuery<AutomationRule[]>({
         queryKey: ['automations'],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get('/automations');
             return data.items;
@@ -68,6 +69,7 @@ export function useAutomations(enabled = true) {
 export function useMyPersonalAutomations() {
     return useQuery<AutomationRule[]>({
         queryKey: ['automations', 'personal'],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get('/automations', { params: { scope: 'personal' } });
             return data.items;

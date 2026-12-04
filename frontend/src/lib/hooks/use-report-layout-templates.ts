@@ -24,6 +24,7 @@ export interface ReportLayoutTemplateUpdate {
 export function useReportLayoutTemplates() {
     return useQuery({
         queryKey: ['report-layout-templates'],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get<ReportLayoutTemplate[]>('/report-layout-templates');
             return data;
@@ -33,7 +34,7 @@ export function useReportLayoutTemplates() {
 
 export function useReportLayoutTemplate(id?: string) {
     return useQuery({
-        queryKey: ['report-layout-template', id],
+        queryKey: ['report-layout-templates', 'detail', id],
         queryFn: async () => {
             const { data } = await api.get<ReportLayoutTemplate>(`/report-layout-templates/${id}`);
             return data;
@@ -64,7 +65,7 @@ export function useUpdateReportLayoutTemplate() {
         },
         onSuccess: (_data, variables) => {
             queryClient.invalidateQueries({ queryKey: ['report-layout-templates'] });
-            queryClient.invalidateQueries({ queryKey: ['report-layout-template', variables.id] });
+            queryClient.invalidateQueries({ queryKey: ['report-layout-templates', 'detail', variables.id] });
         },
     });
 }

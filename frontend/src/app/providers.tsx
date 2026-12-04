@@ -75,7 +75,7 @@ function ThemeApplier() {
 const queryClient = new QueryClient({
     defaultOptions: {
         queries: {
-            staleTime: 60 * 1000, // 1 minute
+            staleTime: 60_000, // 1 minute
             refetchOnWindowFocus: false,
             retry: shouldRetryQuery, // no retries on 401/403/404
         },

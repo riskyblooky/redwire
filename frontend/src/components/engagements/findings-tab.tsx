@@ -14,6 +14,7 @@
  */
 'use client';
 
+import { readPref, writePref } from '@/lib/prefs';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { useState, useMemo, useEffect } from 'react';
 import { useColumnVisibility, ColumnDef } from '@/lib/hooks/use-column-visibility';
@@ -374,7 +375,6 @@ const FINDINGS_COLUMNS: ColumnDef[] = [
 /** URL keys of the findings list (prefixed f_ on the engagement page). The
  *  sort default is this browser's last choice, as before. */
 function findingListSpec() {
-    const stored = (k: string) => (typeof window !== 'undefined' ? localStorage.getItem(k) : null);
     return {
         q: { kind: 'string' },
         sev: { kind: 'array' },
@@ -383,8 +383,8 @@ function findingListSpec() {
         tag: { kind: 'array' },
         by: { kind: 'string' },
         after: { kind: 'string' },
-        sort: { kind: 'string', default: stored('redwire_sort_engagement_findings_field') || 'created_at' },
-        dir: { kind: 'enum', values: ['asc', 'desc'], default: stored('redwire_sort_engagement_findings_order') === 'asc' ? 'asc' : 'desc' },
+        sort: { kind: 'string', default: readPref('redwire_sort_engagement_findings_field') || 'created_at' },
+        dir: { kind: 'enum', values: ['asc', 'desc'], default: readPref('redwire_sort_engagement_findings_order') === 'asc' ? 'asc' : 'desc' },
         page: { kind: 'int', default: 1, min: 1 },
         size: { kind: 'int', default: 50, min: 1, max: 500 },
     } satisfies ParamSpec;
@@ -449,10 +449,10 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
 
     // View mode toggle: 'panel' = side sheet, 'page' = full page nav
     const [viewMode, setViewMode] = useState<'panel' | 'page'>(() => {
-        if (typeof window !== 'undefined') return (localStorage.getItem('redwire_finding_view_mode') as 'panel' | 'page') || 'panel';
+        if (typeof window !== 'undefined') return (readPref('redwire_finding_view_mode') as 'panel' | 'page') || 'panel';
         return 'panel';
     });
-    useEffect(() => { localStorage.setItem('redwire_finding_view_mode', viewMode); }, [viewMode]);
+    useEffect(() => { writePref('redwire_finding_view_mode', viewMode); }, [viewMode]);
 
     const handleFindingClick = (findingId: string) => {
         if (viewMode === 'page') {
@@ -499,11 +499,11 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
         if (sortField === field) {
             const next = sortOrder === 'asc' ? 'desc' : 'asc';
             setP({ dir: next });
-            localStorage.setItem('redwire_sort_engagement_findings_order', next);
+            writePref('redwire_sort_engagement_findings_order', next);
         } else {
             setP({ sort: field, dir: 'asc' });
-            localStorage.setItem('redwire_sort_engagement_findings_field', field);
-            localStorage.setItem('redwire_sort_engagement_findings_order', 'asc');
+            writePref('redwire_sort_engagement_findings_field', field);
+            writePref('redwire_sort_engagement_findings_order', 'asc');
         }
     };
 

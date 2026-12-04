@@ -4,6 +4,7 @@
  * Stores visible column state in localStorage so preferences survive reloads.
  * Returns [visibleCols, toggleCol] where visibleCols is a Set<string>.
  */
+import { readPref, writePref } from '@/lib/prefs';
 import { useState, useCallback, useEffect, useRef } from 'react';
 
 export interface ColumnDef {
@@ -27,7 +28,7 @@ export function useColumnVisibility(
 ): [Set<string>, (key: string) => void] {
     const [visible, setVisible] = useState<Set<string>>(() => {
         if (typeof window === 'undefined') return defaultVisible(columns);
-        const saved = localStorage.getItem(storageKey);
+        const saved = readPref(storageKey);
         if (saved) {
             try {
                 const parsed: string[] = JSON.parse(saved);
@@ -40,7 +41,7 @@ export function useColumnVisibility(
     });
 
     useEffect(() => {
-        localStorage.setItem(storageKey, JSON.stringify([...visible]));
+        writePref(storageKey, JSON.stringify([...visible]));
     }, [visible, storageKey]);
 
     // Default brand-new columns (e.g. a just-added custom field, which loads
@@ -53,20 +54,20 @@ export function useColumnVisibility(
     useEffect(() => {
         if (typeof window === 'undefined') return;
         if (knownRef.current === null) {
-            const raw = localStorage.getItem(storageKey + ':known');
+            const raw = readPref(storageKey + ':known');
             if (raw) {
                 try { knownRef.current = new Set(JSON.parse(raw)); }
                 catch { knownRef.current = new Set(); }
             } else {
                 knownRef.current = new Set(columns.map(c => c.key));
-                localStorage.setItem(storageKey + ':known', JSON.stringify([...knownRef.current]));
+                writePref(storageKey + ':known', JSON.stringify([...knownRef.current]));
                 return;
             }
         }
         const fresh = columns.filter(c => !knownRef.current!.has(c.key));
         if (fresh.length > 0) {
             fresh.forEach(c => knownRef.current!.add(c.key));
-            localStorage.setItem(storageKey + ':known', JSON.stringify([...knownRef.current!]));
+            writePref(storageKey + ':known', JSON.stringify([...knownRef.current!]));
             // Auto-show newly-seen columns, except those that opt out (defaultHidden).
             const freshVisible = fresh.filter(c => !c.defaultHidden).map(c => c.key);
             if (freshVisible.length > 0) setVisible(prev => new Set([...prev, ...freshVisible]));

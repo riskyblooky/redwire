@@ -1,5 +1,6 @@
 'use client';
 
+import { readPref, writePref } from '@/lib/prefs';
 import { usePermission } from '@/lib/hooks/use-permissions';
 import { apiErrorMessage } from '@/lib/api';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
@@ -116,11 +117,11 @@ export const AnnotationSurface = forwardRef<AnnotationSurfaceHandle, AnnotationS
     // Collapse the whole comments rail (editor takes the full width), persisted.
     const [railCollapsed, setRailCollapsed] = useState(false);
     useEffect(() => {
-        try { if (localStorage.getItem('rw-comment-rail-collapsed') === '1') setRailCollapsed(true); } catch { /* ignore */ }
+        try { if (readPref('redwire_comment_rail_collapsed') === '1') setRailCollapsed(true); } catch { /* ignore */ }
     }, []);
     const setRailCollapsedPersist = (v: boolean) => {
         setRailCollapsed(v);
-        try { localStorage.setItem('rw-comment-rail-collapsed', v ? '1' : '0'); } catch { /* ignore */ }
+        try { writePref('redwire_comment_rail_collapsed', v ? '1' : '0'); } catch { /* ignore */ }
     };
 
     // Draggable rail width (lg+ only), persisted per session.
@@ -129,7 +130,7 @@ export const AnnotationSurface = forwardRef<AnnotationSurfaceHandle, AnnotationS
     const railDragRef = useRef<{ startX: number; startW: number } | null>(null);
     useEffect(() => {
         try {
-            const v = parseInt(localStorage.getItem('rw-comment-rail-width') || '', 10);
+            const v = parseInt(readPref('redwire_comment_rail_width') || '', 10);
             if (!Number.isNaN(v)) setRailWidth(Math.min(RAIL_MAX, Math.max(RAIL_MIN, v)));
         } catch { /* ignore */ }
     }, []);
@@ -145,7 +146,7 @@ export const AnnotationSurface = forwardRef<AnnotationSurfaceHandle, AnnotationS
         window.removeEventListener('mousemove', onRailDragMove);
         window.removeEventListener('mouseup', onRailDragEnd);
         document.body.style.userSelect = '';
-        try { localStorage.setItem('rw-comment-rail-width', String(railWidthRef.current)); } catch { /* ignore */ }
+        try { writePref('redwire_comment_rail_width', String(railWidthRef.current)); } catch { /* ignore */ }
     }, [onRailDragMove]);
     const railWidthRef = useRef(railWidth);
     useEffect(() => { railWidthRef.current = railWidth; }, [railWidth]);

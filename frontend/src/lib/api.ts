@@ -1,3 +1,4 @@
+import { clearUserPrefs } from './prefs';
 import axios from 'axios';
 import { loginUrlForCurrentPage } from './login-redirect';
 
@@ -345,6 +346,7 @@ export function establishSession(accessToken: string): void {
 export function clearSession(): void {
     localStorage.removeItem('access_token');
     localStorage.removeItem('engagement-context');
+    clearUserPrefs();
     setSessionCookie(false);
     stopProactiveRefresh();
 }

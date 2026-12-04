@@ -9,7 +9,7 @@ import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Palette, Pencil, Trash2, Server, FileText, Shield, Lock, Wrench, Target, FolderOpen, Radar, GitBranch } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiErrorMessage } from '@/lib/api';
+import { apiErrorMessage, getErrorMessage } from '@/lib/api';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -77,7 +77,7 @@ function TypeManagerSection({ title, description, types, isLoading, onSave, onDe
             await onSave(formData, editingType?.id || null);
             resetForm();
         } catch (error: any) {
-            toast.error(apiErrorMessage(error) || `Failed to save ${title.toLowerCase()}`);
+            toast.error(getErrorMessage(error, `Failed to save ${title.toLowerCase()}`));
         } finally {
             setIsSaving(false);
         }

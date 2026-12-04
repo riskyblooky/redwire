@@ -11,6 +11,7 @@
  */
 'use client';
 
+import { readPref, writePref } from '@/lib/prefs';
 import { useHasPermissionSomewhere } from '@/lib/hooks/use-engagements';
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
@@ -127,11 +128,10 @@ function AssetListRow({ asset, handleView, handleEdit, handleDelete, deleteAsset
 /** URL keys of the global asset list; the sort default is this browser's
  *  last choice. */
 function assetsPageSpec() {
-    const stored = (k: string) => (typeof window !== 'undefined' ? localStorage.getItem(k) : null);
     return {
         q: { kind: 'string' },
-        sort: { kind: 'string', default: stored('redwire_sort_assets_field') || 'name' },
-        dir: { kind: 'enum', values: ['asc', 'desc'], default: stored('redwire_sort_assets_order') === 'desc' ? 'desc' : 'asc' },
+        sort: { kind: 'string', default: readPref('redwire_sort_assets_field') || 'name' },
+        dir: { kind: 'enum', values: ['asc', 'desc'], default: readPref('redwire_sort_assets_order') === 'desc' ? 'desc' : 'asc' },
         page: { kind: 'int', default: 1, min: 1 },
         size: { kind: 'int', default: 50, min: 1, max: 500 },
     } satisfies ParamSpec;
@@ -168,8 +168,8 @@ function AssetsList() {
     const handleSort = (field: SortField) => {
         const dir = sortField === field ? (sortOrder === 'asc' ? 'desc' : 'asc') : 'asc';
         setP({ sort: field, dir });
-        localStorage.setItem('redwire_sort_assets_field', field);
-        localStorage.setItem('redwire_sort_assets_order', dir);
+        writePref('redwire_sort_assets_field', field);
+        writePref('redwire_sort_assets_order', dir);
     };
 
     const sortedAssets = assets;

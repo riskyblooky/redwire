@@ -8,6 +8,7 @@ import { Evidence } from '../types';
 export function useEngagementEvidence(engagementId: string) {
     return useQuery({
         queryKey: ['engagements', engagementId, 'evidence'],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get<ListEnvelope<Evidence>>(`/engagements/${engagementId}/evidence`);
             return data.items;

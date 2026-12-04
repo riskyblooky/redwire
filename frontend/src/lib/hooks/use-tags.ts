@@ -15,6 +15,7 @@ export interface Tag {
 export function useTags(entityType?: TagEntityType) {
     return useQuery<Tag[]>({
         queryKey: ['tags', entityType ?? 'all'],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get<ListEnvelope<any>>('/tags', {
                 params: entityType ? { entity_type: entityType } : undefined,

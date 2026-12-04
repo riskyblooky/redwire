@@ -78,7 +78,7 @@ export interface RunbookPageParams {
 
 /** Server-paged + server-searched runbooks. Returns { items, total }. */
 export function useRunbooksPaged(params: RunbookPageParams = {}) {
-    const { q, runbook_type, status, mine_only, sort_by = 'name', sort_order = 'asc', page = 0, pageSize = 20 } = params;
+    const { q, runbook_type, status, mine_only, sort_by = 'name', sort_order = 'asc', page = 1, pageSize = 20 } = params;
     return useQuery({
         queryKey: ['runbooks', 'paged', { q, runbook_type, status, mine_only, sort_by, sort_order, page, pageSize }],
         queryFn: async () => {
@@ -89,7 +89,7 @@ export function useRunbooksPaged(params: RunbookPageParams = {}) {
                     status: status && status !== 'ALL' ? status : undefined,
                     mine: mine_only || undefined,
                     sort_by, sort_order,
-                    skip: page * pageSize,
+                    skip: (Math.max(1, page) - 1) * pageSize,
                     limit: pageSize,
                 },
             });
@@ -103,6 +103,7 @@ export function useRunbooksPaged(params: RunbookPageParams = {}) {
 export function useRunbooks(enabled: boolean = true) {
     return useQuery({
         queryKey: ['runbooks'],
+        staleTime: 30_000,
         queryFn: async () => {
             // Every page: a bare request returned the first 100.
             return await fetchAllPages<Runbook>('/runbooks');
@@ -113,7 +114,7 @@ export function useRunbooks(enabled: boolean = true) {
 
 export function useRunbook(id?: string) {
     return useQuery({
-        queryKey: ['runbook', id],
+        queryKey: ['runbooks', 'detail', id],
         queryFn: async () => {
             const { data } = await api.get<Runbook>(`/runbooks/${id}`);
             return data;
@@ -144,7 +145,7 @@ export function useUpdateRunbook() {
         },
         onSuccess: (_data, variables) => {
             queryClient.invalidateQueries({ queryKey: ['runbooks'] });
-            queryClient.invalidateQueries({ queryKey: ['runbook', variables.id] });
+            queryClient.invalidateQueries({ queryKey: ['runbooks', 'detail', variables.id] });
         },
     });
 }
@@ -178,7 +179,7 @@ function rbAction(action: 'submit' | 'withdraw' | 'approve' | 'reject' | 'unpubl
             },
             onSuccess: (_data, variables) => {
                 queryClient.invalidateQueries({ queryKey: ['runbooks'] });
-                queryClient.invalidateQueries({ queryKey: ['runbook', variables.id] });
+                queryClient.invalidateQueries({ queryKey: ['runbooks', 'detail', variables.id] });
             },
         });
     };

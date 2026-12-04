@@ -49,6 +49,7 @@ export function useInfraItems(params: {
     return useQuery({
         enabled: enabled && canView,
         queryKey: ['infra-items', params],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get<{ items: InfraItem[]; total: number }>('/infra/items', { params });
             return data;
@@ -71,6 +72,7 @@ export function useInfraByEntity(entityType: 'finding' | 'testcase' | 'note', en
     const canView = useGlobalPermission('infra_view');
     return useQuery({
         queryKey: ['infra-by-entity', entityType, entityId],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get<InfraItem[]>('/infra/by-entity', {
                 params: { entity_type: entityType, entity_id: entityId },

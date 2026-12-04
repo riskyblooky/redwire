@@ -5,45 +5,32 @@ import api from '@/lib/api';
 
 // ─── Generic factory ────────────────────────────────────────────────────────
 
-function createLinkHook(entityPath: string, resourcePath: string) {
-    return function useLinkEntityToResource() {
+/**
+ * A link / unlink mutation for `path(params)`. Every link touches two
+ * records' embedded link lists, the vault / cleanup lists and counts (under
+ * ['engagements', id, ...]) and the attack graph, so all of them refresh.
+ */
+export function linkMutationHook<P>(method: 'post' | 'delete', path: (p: P) => string) {
+    return function useLinkMutation() {
         const queryClient = useQueryClient();
         return useMutation({
-            mutationFn: async ({ entityId, resourceId }: { entityId: string; resourceId: string }) => {
-                await api.post(`${entityPath}/${entityId}/${resourcePath}/${resourceId}`);
+            mutationFn: async (params: P) => {
+                await api[method](path(params));
             },
             onSuccess: () => {
-                queryClient.invalidateQueries({ queryKey: ['findings'] });
-                queryClient.invalidateQueries({ queryKey: ['testcases'] });
-                queryClient.invalidateQueries({ queryKey: ['assets'] });
-                // Vault / cleanup lists and counts live under ['engagements', id, ...];
-                // finding-test case-asset links draw the attack graph.
-                queryClient.invalidateQueries({ queryKey: ['engagements'] });
-                queryClient.invalidateQueries({ queryKey: ['attack-graph'] });
+                for (const queryKey of [['findings'], ['testcases'], ['assets'], ['engagements'], ['attack-graph']]) {
+                    queryClient.invalidateQueries({ queryKey });
+                }
             },
         });
     };
 }
 
-function createUnlinkHook(entityPath: string, resourcePath: string) {
-    return function useUnlinkEntityFromResource() {
-        const queryClient = useQueryClient();
-        return useMutation({
-            mutationFn: async ({ entityId, resourceId }: { entityId: string; resourceId: string }) => {
-                await api.delete(`${entityPath}/${entityId}/${resourcePath}/${resourceId}`);
-            },
-            onSuccess: () => {
-                queryClient.invalidateQueries({ queryKey: ['findings'] });
-                queryClient.invalidateQueries({ queryKey: ['testcases'] });
-                queryClient.invalidateQueries({ queryKey: ['assets'] });
-                // Vault / cleanup lists and counts live under ['engagements', id, ...];
-                // finding-test case-asset links draw the attack graph.
-                queryClient.invalidateQueries({ queryKey: ['engagements'] });
-                queryClient.invalidateQueries({ queryKey: ['attack-graph'] });
-            },
-        });
-    };
-}
+type EntityLink = { entityId: string; resourceId: string };
+const createLinkHook = (entityPath: string, resourcePath: string) =>
+    linkMutationHook<EntityLink>('post', p => `${entityPath}/${p.entityId}/${resourcePath}/${p.resourceId}`);
+const createUnlinkHook = (entityPath: string, resourcePath: string) =>
+    linkMutationHook<EntityLink>('delete', p => `${entityPath}/${p.entityId}/${resourcePath}/${p.resourceId}`);
 
 // ─── Finding links ───────────────────────────────────────────────────────────
 

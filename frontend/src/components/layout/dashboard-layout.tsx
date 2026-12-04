@@ -1,5 +1,6 @@
 'use client';
 
+import { readPref, writePref } from '@/lib/prefs';
 import { ReactNode, useRef, useCallback, useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -121,14 +122,14 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     const [collapsed, setCollapsedRaw] = useState(false);
     useEffect(() => {
         if (typeof window === 'undefined') return;
-        const saved = window.localStorage.getItem('sidebar-collapsed');
+        const saved = readPref('redwire_sidebar_collapsed');
         if (saved === 'true') setCollapsedRaw(true);
     }, []);
     const setCollapsed = useCallback((v: boolean | ((prev: boolean) => boolean)) => {
         setCollapsedRaw(prev => {
             const next = typeof v === 'function' ? v(prev) : v;
             if (typeof window !== 'undefined') {
-                window.localStorage.setItem('sidebar-collapsed', String(next));
+                writePref('redwire_sidebar_collapsed', String(next));
             }
             return next;
         });

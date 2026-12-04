@@ -32,6 +32,7 @@ export function useVersionHistory(entityType: VersionedEntity, entityId: string)
     const basePath = BASE_PATHS[entityType];
     return useQuery<VersionSummary[]>({
         queryKey: ['versions', entityType, entityId],
+        staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get(`/${basePath}/${entityId}/versions`);
             return data;

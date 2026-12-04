@@ -1,5 +1,6 @@
 'use client';
 
+import { readPref, writePref } from '@/lib/prefs';
 import { useState, useEffect, useMemo } from 'react';
 import { useVaultItemsPage, useVaultFacets, useCreateVaultItem, useUpdateVaultItem, useDeleteVaultItem, revealVaultItem, downloadVaultFile, VaultItem, VaultItemReveal, useLinkVaultToFinding, useUnlinkVaultFromFinding, useLinkVaultToTestCase, useUnlinkVaultFromTestCase, useLinkVaultToAsset, useUnlinkVaultFromAsset } from '@/lib/hooks/use-vault';
 import { ResultCount } from '@/components/ui/result-count';
@@ -692,11 +693,11 @@ export function VaultTab({ engagementId }: VaultTabProps) {
 
     // View preferences
     const [viewMode, setViewMode] = useState<'tile' | 'table'>(() =>
-        (typeof window !== 'undefined' ? localStorage.getItem('vault-view-mode') : null) as 'tile' | 'table' || 'tile'
+        readPref('redwire_vault_view_mode') as 'tile' | 'table' || 'tile'
     );
     const setView = (mode: 'tile' | 'table') => {
         setViewMode(mode);
-        localStorage.setItem('vault-view-mode', mode);
+        writePref('redwire_vault_view_mode', mode);
     };
 
     // Sort + filter state
@@ -828,7 +829,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
             setIsEditDialogOpen(false);
             setEditingItem(null);
         } catch (error: any) {
-            const detail = apiErrorMessage(error) || error.message;
+            const detail = apiErrorMessage(error);
             console.error('Failed to update vault item:', detail, error);
             toast.error(`Failed to update: ${detail}`);
         } finally {

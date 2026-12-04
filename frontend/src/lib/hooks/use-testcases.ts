@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import { linkMutationHook } from './use-entity-links';
 import { useEngagementViewGate } from './use-permissions';
 import { fetchAllPages } from '../fetch-all';
 import { fetchPage } from '../fetch-page';
@@ -260,36 +261,7 @@ export function useDeleteTestCase() {
 }
 
 // Unlink a finding from a test case
-export function useUnlinkFinding() {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: async ({ testcaseId, findingId }: { testcaseId: string; findingId: string }) => {
-            const { data } = await api.delete(`/testcases/${testcaseId}/findings/${findingId}`);
-            return data;
-        },
-        onSuccess: (_, variables) => {
-            queryClient.invalidateQueries({ queryKey: ['testcases', variables.testcaseId] });
-            queryClient.invalidateQueries({ queryKey: ['findings', variables.findingId] });
-            queryClient.invalidateQueries({ queryKey: ['testcases'] });
-            queryClient.invalidateQueries({ queryKey: ['findings'] });
-        },
-    });
-}
+export const useUnlinkFinding = linkMutationHook<{ testcaseId: string; findingId: string }>('delete', p => `/testcases/${p.testcaseId}/findings/${p.findingId}`);
 
 // Unlink an asset from a test case
-export function useUnlinkAsset() {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: async ({ testcaseId, assetId }: { testcaseId: string; assetId: string }) => {
-            const { data } = await api.delete(`/testcases/${testcaseId}/assets/${assetId}`);
-            return data;
-        },
-        onSuccess: (_, variables) => {
-            queryClient.invalidateQueries({ queryKey: ['testcases', variables.testcaseId] });
-            queryClient.invalidateQueries({ queryKey: ['assets'] });
-            queryClient.invalidateQueries({ queryKey: ['testcases'] });
-        },
-    });
-}
+export const useUnlinkAsset = linkMutationHook<{ testcaseId: string; assetId: string }>('delete', p => `/testcases/${p.testcaseId}/assets/${p.assetId}`);

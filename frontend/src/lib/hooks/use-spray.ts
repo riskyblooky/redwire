@@ -83,6 +83,7 @@ export interface SprayCampaignDetail extends SprayCampaign {
 export function useSprayCampaigns(engagementId: string, page: { skip: number; limit: number }) {
     return useQuery({
         queryKey: ['spray', 'campaigns', engagementId, page],
+        staleTime: 30_000,
         queryFn: () => fetchPage<SprayCampaign>('/spray/campaigns', { engagement_id: engagementId, ...page }),
         enabled: !!engagementId,
         placeholderData: (prev) => prev,

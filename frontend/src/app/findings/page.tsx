@@ -11,6 +11,7 @@
  */
 'use client';
 
+import { readPref, writePref } from '@/lib/prefs';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
@@ -136,11 +137,10 @@ type SortOrder = 'asc' | 'desc';
 /** URL keys of the global findings list; the sort default is this
  *  browser's last choice. */
 function findingsPageSpec() {
-    const stored = (k: string) => (typeof window !== 'undefined' ? localStorage.getItem(k) : null);
     return {
         q: { kind: 'string' },
-        sort: { kind: 'enum', values: ['title', 'severity', 'status', 'created_at'], default: stored('redwire_sort_findings_field') || 'created_at' },
-        dir: { kind: 'enum', values: ['asc', 'desc'], default: stored('redwire_sort_findings_order') === 'asc' ? 'asc' : 'desc' },
+        sort: { kind: 'enum', values: ['title', 'severity', 'status', 'created_at'], default: readPref('redwire_sort_findings_field') || 'created_at' },
+        dir: { kind: 'enum', values: ['asc', 'desc'], default: readPref('redwire_sort_findings_order') === 'asc' ? 'asc' : 'desc' },
         page: { kind: 'int', default: 1, min: 1 },
         size: { kind: 'int', default: 50, min: 1, max: 500 },
     } satisfies ParamSpec;
@@ -182,8 +182,8 @@ function FindingsList() {
     const handleSort = (field: SortField) => {
         const next = sortField === field ? { sort: field, dir: sortOrder === 'asc' ? 'desc' : 'asc' } : { sort: field, dir: 'asc' };
         setP(next);
-        localStorage.setItem('redwire_sort_findings_field', next.sort);
-        localStorage.setItem('redwire_sort_findings_order', next.dir);
+        writePref('redwire_sort_findings_field', next.sort);
+        writePref('redwire_sort_findings_order', next.dir);
     };
 
     const sortedFindings = findings;

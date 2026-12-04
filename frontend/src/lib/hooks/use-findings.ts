@@ -247,7 +247,7 @@ export function useDeleteFinding() {
 // Finding Templates Hooks
 export function useFindingTemplate(id?: string) {
     return useQuery({
-        queryKey: ['finding-template', id],
+        queryKey: ['finding-templates', 'detail', id],
         queryFn: async () => {
             const { data } = await api.get<FindingTemplate>(`/finding-templates/${id}`);
             return data;
@@ -264,14 +264,14 @@ export interface TemplatePageParams {
     mine_only?: boolean;
     sort_by?: string;
     sort_order?: 'asc' | 'desc';
-    page?: number;       // 0-based
+    page?: number;       // 1-based
     pageSize?: number;
 }
 
 /** Server-paged + server-searched finding templates. Returns { items, total };
  *  total counts every match so the UI can page the full set. */
 export function useFindingTemplatesPaged(params: TemplatePageParams = {}) {
-    const { q, category, status, mine_only, sort_by = 'title', sort_order = 'asc', page = 0, pageSize = 20 } = params;
+    const { q, category, status, mine_only, sort_by = 'title', sort_order = 'asc', page = 1, pageSize = 20 } = params;
     return useQuery({
         queryKey: ['finding-templates', 'paged', { q, category, status, mine_only, sort_by, sort_order, page, pageSize }],
         queryFn: async () => {
@@ -282,7 +282,7 @@ export function useFindingTemplatesPaged(params: TemplatePageParams = {}) {
                     status: status && status !== 'ALL' ? status : undefined,
                     mine: mine_only || undefined,
                     sort_by, sort_order,
-                    skip: page * pageSize,
+                    skip: (Math.max(1, page) - 1) * pageSize,
                     limit: pageSize,
                 },
             });
@@ -337,7 +337,7 @@ export function useUpdateFindingTemplate() {
         },
         onSuccess: (_data, variables) => {
             queryClient.invalidateQueries({ queryKey: ['finding-templates'] });
-            queryClient.invalidateQueries({ queryKey: ['finding-template', variables.id] });
+            queryClient.invalidateQueries({ queryKey: ['finding-templates', 'detail', variables.id] });
         },
     });
 }
@@ -371,7 +371,7 @@ function templateAction(action: 'submit' | 'withdraw' | 'approve' | 'reject' | '
             },
             onSuccess: (_data, variables) => {
                 queryClient.invalidateQueries({ queryKey: ['finding-templates'] });
-                queryClient.invalidateQueries({ queryKey: ['finding-template', variables.id] });
+                queryClient.invalidateQueries({ queryKey: ['finding-templates', 'detail', variables.id] });
             },
         });
     };

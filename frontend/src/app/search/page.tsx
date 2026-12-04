@@ -17,6 +17,7 @@
  */
 'use client';
 
+import { readJsonPref, writeJsonPref } from '@/lib/prefs';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import DashboardLayout from '@/components/layout/dashboard-layout';
@@ -135,18 +136,19 @@ const EXAMPLE_QUERIES = [
 
 // ── recent searches ──────────────────────────────────────────────────────
 
-const RECENT_KEY = 'rw_recent_searches';
+const RECENT_KEY = 'redwire_recent_searches';
 const MAX_RECENT = 8;
 
 function getRecent(): string[] {
-    try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; }
+    const recent = readJsonPref<unknown>(RECENT_KEY, []);
+    return Array.isArray(recent) ? recent.filter((x): x is string => typeof x === 'string') : [];
 }
 function addRecent(q: string) {
     const prev = getRecent().filter(x => x !== q);
-    localStorage.setItem(RECENT_KEY, JSON.stringify([q, ...prev].slice(0, MAX_RECENT)));
+    writeJsonPref(RECENT_KEY, [q, ...prev].slice(0, MAX_RECENT));
 }
 function removeRecent(q: string) {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(getRecent().filter(x => x !== q)));
+    writeJsonPref(RECENT_KEY, getRecent().filter(x => x !== q));
 }
 
 // ── syntax highlighted display line ─────────────────────────────────────

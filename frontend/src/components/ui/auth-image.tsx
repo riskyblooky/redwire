@@ -10,7 +10,9 @@ import api from '@/lib/api';
  * data: URLs still work.
  *
  * The fetched bytes are kept as an object URL while the component is
- * mounted; the URL is revoked on unmount.
+ * mounted; the URL is revoked on unmount. Avatars use useAuthedImageUrl
+ * (lib/hooks/use-authed-image) instead: a session-wide cache suits the same
+ * small photo on every row, not document images.
  */
 
 const AUTH_PREFIXES = ['/api/markdown-images/', '/markdown-images/'];

@@ -50,3 +50,14 @@ export function timeAgo(value?: string | Date | null, absoluteAfterDays = 30): s
     if (days < absoluteAfterDays) return `${days}d ago`;
     return date.toLocaleDateString();
 }
+
+/** Compact relative time for narrow columns: "now", "5m", "3h", "2d" ('—' for none). */
+export function timeAgoShort(value?: string | Date | null): string {
+    if (!value) return '—';
+    const date = value instanceof Date ? value : parseUTCDate(value);
+    const secs = Math.max(0, (Date.now() - date.getTime()) / 1000);
+    if (secs < 60) return 'now';
+    if (secs < 3600) return `${Math.floor(secs / 60)}m`;
+    if (secs < 86400) return `${Math.floor(secs / 3600)}h`;
+    return `${Math.floor(secs / 86400)}d`;
+}

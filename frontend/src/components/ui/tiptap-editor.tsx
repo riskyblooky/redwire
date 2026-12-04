@@ -1,5 +1,6 @@
 'use client';
 
+import { readPref, writePref } from '@/lib/prefs';
 import { fetchAllPages } from '@/lib/fetch-all';
 import { useEditor, EditorContent, ReactRenderer, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -267,12 +268,12 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
     // persists so a user who wants the full toolbar keeps it.
     const [showMore, setShowMore] = useState(false);
     useEffect(() => {
-        try { if (localStorage.getItem('rw-editor-toolbar-more') === '1') setShowMore(true); } catch { /* ignore */ }
+        try { if (readPref('redwire_editor_toolbar_more') === '1') setShowMore(true); } catch { /* ignore */ }
     }, []);
     const toggleMore = () => {
         setShowMore((v) => {
             const next = !v;
-            try { localStorage.setItem('rw-editor-toolbar-more', next ? '1' : '0'); } catch { /* ignore */ }
+            try { writePref('redwire_editor_toolbar_more', next ? '1' : '0'); } catch { /* ignore */ }
             return next;
         });
     };

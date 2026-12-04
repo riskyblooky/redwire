@@ -1,5 +1,6 @@
 'use client';
 
+import { readPref, writePref } from '@/lib/prefs';
 import { useState, useMemo, useEffect } from 'react';
 import {
     useCleanupArtifactsPage,
@@ -105,12 +106,11 @@ const defaultForm = {
 
 /** URL keys of the cleanup list (prefixed c_ on the engagement page). */
 function cleanupListSpec() {
-    const stored = (k: string) => (typeof window !== 'undefined' ? localStorage.getItem(k) : null);
     return {
         q: { kind: 'string' },
         status: { kind: 'enum', values: ['ALL', 'PENDING', 'CLEANED', 'PARTIALLY_CLEANED', 'NOT_APPLICABLE'], default: 'ALL' },
-        sort: { kind: 'enum', values: ['title', 'artifact_type', 'status', 'created_by_username', 'created_at'], default: stored('redwire_sort_cleanup_field') || 'title' },
-        dir: { kind: 'enum', values: ['asc', 'desc'], default: stored('redwire_sort_cleanup_order') === 'desc' ? 'desc' : 'asc' },
+        sort: { kind: 'enum', values: ['title', 'artifact_type', 'status', 'created_by_username', 'created_at'], default: readPref('redwire_sort_cleanup_field') || 'title' },
+        dir: { kind: 'enum', values: ['asc', 'desc'], default: readPref('redwire_sort_cleanup_order') === 'desc' ? 'desc' : 'asc' },
         page: { kind: 'int', default: 1, min: 1 },
         size: { kind: 'int', default: 50, min: 1, max: 500 },
     } satisfies ParamSpec;
@@ -177,8 +177,8 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
     const filtered = artifacts;
     const setSort = (field: string, order: 'asc' | 'desc') => {
         setCp({ sort: field, dir: order });
-        localStorage.setItem('redwire_sort_cleanup_field', field);
-        localStorage.setItem('redwire_sort_cleanup_order', order);
+        writePref('redwire_sort_cleanup_field', field);
+        writePref('redwire_sort_cleanup_order', order);
     };
     const setSortOrder = (order: 'asc' | 'desc') => setSort(sortField, order);
 
@@ -199,7 +199,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
         if (!form.title.trim()) { toast.error('Title is required'); return; }
         setIsSubmitting(true);
         try {
-            await createMutation.mutateAsync({ ...form, engagement_id: engagementId, classification_level: form.classification_level || null, classification_suffix: form.classification_suffix || null } as any);
+            await createMutation.mutateAsync({ ...form, engagement_id: engagementId, classification_level: form.classification_level || null, classification_suffix: form.classification_suffix || null });
             toast.success('Cleanup artifact created');
             setForm({ ...defaultForm });
             setIsAddOpen(false);

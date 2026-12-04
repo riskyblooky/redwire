@@ -25,6 +25,7 @@ export function useAdminConfig() {
 export function useAdminUsers(enabled = true) {
     return useQuery<AdminUser[]>({
         queryKey: ['admin', 'users'],
+        staleTime: 30_000,
         enabled,
         queryFn: async () => {
             const response = await api.get<ListEnvelope<any>>('/admin/users');

@@ -19,6 +19,7 @@ export interface UserWithGroups {
 export function useUsers(enabled: boolean = true) {
     return useQuery({
         queryKey: ['users'],
+        staleTime: 30_000,
         queryFn: async () => {
             // Every active user: a bare request returned the first 100.
             return fetchAllPages<UserWithGroups>('/users');
