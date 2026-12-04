@@ -820,12 +820,13 @@ async def get_asset(
 
 async def _require_asset_type(raw: str, db: AsyncSession) -> str:
     """Canonical configured asset type for ``raw`` (legacy spellings such as
-    IP_ADDRESS or host are mapped), or 422 listing the valid types."""
+    IP_ADDRESS or host are mapped), or 400 listing the valid types (semantic
+    validation is 400; 422 is left to request-shape errors)."""
     resolved = await resolve_asset_type(raw, db)
     if resolved is None:
         valid = ", ".join(await configured_asset_types(db))
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Unknown asset type '{raw}'. Valid types: {valid}",
         )
     return resolved

@@ -172,7 +172,7 @@ async def preview_import(
         # A parser crash: its text can carry library internals, so it's logged.
         logger.warning("Scanner import of %r failed to parse", filename, exc_info=True)
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="Couldn't parse the file as a supported scanner export (Nmap XML, Nessus, Burp, ...).",
         )
 
@@ -236,7 +236,7 @@ async def commit_import(
         raise HTTPException(status_code=400, detail=str(e))
     except Exception:
         logger.warning("Scanner import of %r failed to parse", filename, exc_info=True)
-        raise HTTPException(status_code=422, detail="Couldn't parse the file as a supported scanner export (Nmap XML, Nessus, Burp, ...).")
+        raise HTTPException(status_code=400, detail="Couldn't parse the file as a supported scanner export (Nmap XML, Nessus, Burp, ...).")
 
     # Parse optional index filters
     selected_asset_idx: set[int] | None = None

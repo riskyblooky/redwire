@@ -17,6 +17,7 @@ section becomes one release entry.
 ### Changed
 - **Moving an engagement to another client** needs the `manage_clients` permission (or a role that writes every engagement) instead of being admin/team-lead only, and a refused move is now a 403 that says so; it used to be dropped silently while the rest of the save went through. The edit page shows the client read-only to users who can't move it.
 - **New Finding / New Asset / New Test Case** buttons (list pages and dashboard quick actions) show only to users who can create one on at least one engagement. `GET /engagements` takes `permission=<engagement permission>` to list just those engagements.
+- **Status codes for failed checks on a signed-in request:** a wrong current password on force-change-password, TOTP setup, TOTP disable or recovery-code regeneration is now **400** (was 401), like the profile and API-token step-up checks. A 401 there read as an expired session, so the client refreshed the token and sent the password again. An unknown asset type and an unparseable scanner import are 400 instead of 422 (422 is kept for malformed request bodies).
 - **Removed `GET /tags/can-manage`:** the Tags page reads the `manage_tags` permission like every other page.
 - **Finding lists are lighter:** `GET /findings` rows leave out impact, technical details, steps to reproduce, mitigations and references (`GET /findings/{id}` still has them), and the query no longer loads those columns.
 

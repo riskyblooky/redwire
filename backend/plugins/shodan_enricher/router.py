@@ -31,7 +31,7 @@ async def require_lookup_access(user: User) -> None:
     async with AsyncSessionLocal() as db:
         if Permission.ASSET_CREATE.value in await engagement_permission_ceiling(user, db):
             return
-    raise HTTPException(403, "Lookups require the asset_create permission in an engagement.")
+    raise HTTPException(status_code=403, detail="Lookups require the asset_create permission in an engagement.")
 
 
 @router.get("/lookup/{ip}")
@@ -55,14 +55,14 @@ async def shodan_lookup(
         )
         setting = result.scalar_one_or_none()
         if not setting or not setting.value:
-            raise HTTPException(400, "Shodan API key not configured. Set it in Admin → Plugins.")
+            raise HTTPException(status_code=400, detail="Shodan API key not configured. Set it in Admin → Plugins.")
 
     from .enricher import RateLimited, shared
     enricher = shared(AsyncSessionLocal)
     try:
         data = await enricher.lookup(ip, setting.value)
     except RateLimited as e:
-        raise HTTPException(429, str(e))
+        raise HTTPException(status_code=429, detail=str(e))
 
     if data is None:
         raise HTTPException(502, f"Failed to query Shodan for {ip}")
@@ -102,7 +102,7 @@ async def manual_enrich(
         )
         key_setting = result.scalar_one_or_none()
         if not key_setting or not key_setting.value:
-            raise HTTPException(400, "Shodan API key not configured")
+            raise HTTPException(status_code=400, detail="Shodan API key not configured")
 
         # Get asset — and only one the caller may view.
         from auth.rbac import has_engagement_perm
@@ -110,18 +110,18 @@ async def manual_enrich(
         asset_result = await db.execute(select(Asset).where(Asset.id == asset_id))
         asset = asset_result.scalar_one_or_none()
         if not asset or not await has_engagement_perm(current_user, asset.engagement_id, Permission.ASSET_EDIT, db):
-            raise HTTPException(404, "Asset not found")
+            raise HTTPException(status_code=404, detail="Asset not found")
 
     from .enricher import RateLimited, shared
     enricher = shared(AsyncSessionLocal)
 
     ip = await enricher.asset_ip(asset_id)
     if not ip:
-        raise HTTPException(400, "Asset has no IPv4 identifier to look up")
+        raise HTTPException(status_code=400, detail="Asset has no IPv4 identifier to look up")
     try:
         data = await enricher.lookup(ip, key_setting.value)
     except RateLimited as e:
-        raise HTTPException(429, str(e))
+        raise HTTPException(status_code=429, detail=str(e))
     if data:
         await enricher._store_enrichment(asset_id, ip, data)
         return {"status": "enriched", "ip": ip, "data": data}

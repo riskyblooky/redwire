@@ -809,7 +809,7 @@ async def force_change_password(
     # Verify current password
     if not await verify_password_async(body.current_password, current_user.hashed_password):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="Incorrect current password",
         )
 
@@ -882,7 +882,7 @@ async def totp_setup(
     # lock the legitimate owner out.
     if not await verify_password_async(body.password, current_user.hashed_password):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="Incorrect password",
         )
 
@@ -1009,7 +1009,7 @@ async def totp_disable(
     # Verify password
     if not await verify_password_async(body.password, current_user.hashed_password):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="Incorrect password",
         )
     
@@ -1089,7 +1089,7 @@ async def regenerate_recovery_codes(
 
     if not await verify_password_async(body.password, current_user.hashed_password):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="Incorrect password",
         )
 

@@ -66,11 +66,11 @@ async def test_create_and_update_canonicalize(client, db_session, make_user, aut
     assert u.json()["asset_type"] == "Server"
 
     bad = await client.put(f"/assets/{r.json()['id']}", json={"asset_type": "spaceship"})
-    assert bad.status_code == 422
+    assert bad.status_code == 400
     assert "Valid types" in bad.json()["detail"]
     bad = await client.post("/assets", json={"engagement_id": eng.id, "name": "x",
                                              "asset_type": "spaceship", "identifier": "x"})
-    assert bad.status_code == 422
+    assert bad.status_code == 400
 
 
 async def test_csv_import_maps_and_falls_back(client, db_session, make_user, authenticate_as, asset_types):
