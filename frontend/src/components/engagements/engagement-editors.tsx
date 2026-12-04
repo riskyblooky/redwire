@@ -59,7 +59,7 @@ export interface EngagementDetailsValue {
 
 /** Identity, schedule, overview, scope, objectives, tags and custom fields. */
 export function EngagementDetailsFields<V extends EngagementDetailsValue>({
-    value, onChange, clients, engagementTypes, statusLabel, statusOptions, engagementId, scheduleNote,
+    value, onChange, clients, engagementTypes, statusLabel, statusOptions, engagementId, scheduleNote, clientLocked,
 }: {
     value: V;
     onChange: (patch: Partial<V>) => void;
@@ -70,6 +70,8 @@ export function EngagementDetailsFields<V extends EngagementDetailsValue>({
     /** Set when editing: scopes markdown image uploads and AI context. */
     engagementId?: string;
     scheduleNote?: ReactNode;
+    /** Moving to another client needs manage_clients: show it read-only. */
+    clientLocked?: boolean;
 }) {
     const context = buildEngagementContext(value);
     const markdown = (field: 'description' | 'scope' | 'objectives', fieldName: string, placeholder: string, minHeight: string) => (
@@ -89,7 +91,11 @@ export function EngagementDetailsFields<V extends EngagementDetailsValue>({
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="client" className="text-slate-200 text-sm">Client <span className="text-red-400">*</span></Label>
-                    {clients.length > 0 ? (
+                    {clientLocked ? (
+                        <Input id="client" value={value.client_name} disabled readOnly
+                            title="Moving an engagement to another client needs the manage_clients permission"
+                            className="bg-slate-800/50 border-slate-700 text-white" />
+                    ) : clients.length > 0 ? (
                         <ClientCombobox id="client" clients={clients} value={value.client_id}
                             onSelect={c => onChange({ client_id: c.id, client_name: c.name } as Partial<V>)} />
                     ) : (

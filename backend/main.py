@@ -520,7 +520,7 @@ async def _serve_upload(path: str, _user=_h77m_Depends(_h77m_get_current_user),
         from models.permission import Permission as _h77m_Permission
         if _user.role != _h77m_UserRole.READ_ONLY_ADMIN and not await _h77m_hgp(
                 _user, _h77m_Permission.WORDLIST_MANAGE, _h77m_db):
-            raise _h77m_HTTPException(status_code=403, detail="Wordlists are admin-only")
+            raise _h77m_HTTPException(status_code=403, detail="Insufficient permissions. You need the 'wordlist_manage' permission to download wordlists.")
 
     if not os.path.isfile(target):
         raise _h77m_HTTPException(status_code=404, detail="Not found")

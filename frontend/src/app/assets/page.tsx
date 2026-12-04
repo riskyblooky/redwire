@@ -11,6 +11,7 @@
  */
 'use client';
 
+import { useHasPermissionSomewhere } from '@/lib/hooks/use-engagements';
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
@@ -198,6 +199,7 @@ function AssetsList() {
         }
     };
 
+    const canCreate = useHasPermissionSomewhere('asset_create');
     const handleCreate = () => {
         router.push('/assets/new');
     };
@@ -218,10 +220,10 @@ function AssetsList() {
                             Assets
                         </h1>
                     </div>
-                    <Button onClick={handleCreate} className="bg-primary hover:bg-primary/90 text-white">
+                    {canCreate && <Button onClick={handleCreate} className="bg-primary hover:bg-primary/90 text-white">
                         <Plus className="h-4 w-4 mr-2" />
                         New Asset
-                    </Button>
+                    </Button>}
                 </div>
 
                 {/* Search */}

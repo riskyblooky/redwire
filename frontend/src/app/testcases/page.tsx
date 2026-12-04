@@ -42,7 +42,7 @@ import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { ListPagination } from '@/components/ui/list-pagination';
-import { useEngagements } from '@/lib/hooks/use-engagements';
+import { useEngagements, useHasPermissionSomewhere } from '@/lib/hooks/use-engagements';
 import { toast } from 'sonner';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
@@ -256,6 +256,8 @@ function TestCasesList() {
         }
     };
 
+    const canCreateAny = useHasPermissionSomewhere('testcase_create');
+
     return (
         <DashboardLayout>
             <div className="p-6 space-y-6">
@@ -267,10 +269,10 @@ function TestCasesList() {
                             Test Cases
                         </h1>
                     </div>
-                    <Button onClick={() => router.push('/testcases/new')} className="bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20">
+                    {canCreateAny && <Button onClick={() => router.push('/testcases/new')} className="bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20">
                         <Plus className="h-4 w-4 mr-2" />
                         New Test Case
-                    </Button>
+                    </Button>}
                 </div>
 
                 {/* Search & Tree Controls */}

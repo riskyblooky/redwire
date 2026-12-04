@@ -117,12 +117,3 @@ async def delete_tag(
     await db.delete(tag)
     await db.commit()
     return None
-
-
-@router.get("/can-manage", response_model=bool)
-async def can_manage_tags(
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Check if current user can manage tags."""
-    return await has_global_permission(current_user, Permission.MANAGE_TAGS, db)

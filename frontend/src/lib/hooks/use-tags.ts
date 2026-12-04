@@ -12,16 +12,6 @@ export interface Tag {
     created_at: string;
 }
 
-export function useCanManageTags() {
-    return useQuery<boolean>({
-        queryKey: ['tags', 'can-manage'],
-        queryFn: async () => {
-            const { data } = await api.get('/tags/can-manage');
-            return data;
-        },
-    });
-}
-
 export function useTags(entityType?: TagEntityType) {
     return useQuery<Tag[]>({
         queryKey: ['tags', entityType ?? 'all'],

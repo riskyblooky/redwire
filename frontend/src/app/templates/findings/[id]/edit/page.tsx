@@ -6,7 +6,7 @@
  * impact (MarkdownEditor), mitigations (MarkdownEditor).
  *
  * Route `[id]=new` enters create mode; any other ID loads the existing
- * template for editing. Permission-gated to ADMIN / TEAM_LEAD.
+ * template for editing. Gated on manage_finding_templates (drafts: their creator).
  * Redirects to `/templates?tab=findings` on save.
  */
 'use client';

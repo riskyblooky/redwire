@@ -60,7 +60,7 @@ function useEngagementPermissions(engagementId: string | undefined) {
 
     // A user who writes every engagement (the backend's
     // writes_every_engagement) is short-circuited to "allow" by every
-    // consumer of this hook (usePermission / usePermissions / useCanEdit /
+    // consumer of this hook (usePermission / useCanEdit /
     // useCanDelete) WITHOUT reading the response, so fetching is pure waste,
     // and on the engagements list it fires one GET /my-permissions per row.
     // Read-only admins aren't skipped: they read everything but write only
@@ -126,43 +126,6 @@ export function useEngagementAccess(engagementId: string | undefined): { can: (p
 export function useEngagementViewGate(engagementId: string | undefined, permission: string): boolean {
     const { can, ready } = useEngagementAccess(engagementId);
     return !engagementId || (ready && can(permission));
-}
-
-/**
- * Hook to check multiple permissions at once.
- * 
- * @param engagementId - The engagement ID to check permissions for
- * @param permissionList - Array of permission strings to check
- * @returns Object with permission strings as keys and boolean values
- */
-export function usePermissions(
-    engagementId: string | undefined,
-    permissionList: string[]
-): Record<string, boolean> {
-    const { user } = useAuthStore();
-    const { data: userPermissions = [], isLoading } = useEngagementPermissions(engagementId);
-
-    // Handle undefined permissions
-    if (!permissionList || permissionList.length === 0) {
-        return {};
-    }
-
-    // Writes-everywhere users hold every engagement permission. Read-only
-    // admins don't: /my-permissions returns their real (view + granted) set.
-    if (user?.writes_every_engagement) {
-        return permissionList.reduce((acc, perm) => ({ ...acc, [perm]: true }), {});
-    }
-
-    // If still loading or no engagement ID, deny all permissions
-    if (isLoading || !engagementId) {
-        return permissionList.reduce((acc, perm) => ({ ...acc, [perm]: false }), {});
-    }
-
-    // Check each permission
-    return permissionList.reduce((acc, perm) => ({
-        ...acc,
-        [perm]: userPermissions.includes(perm)
-    }), {});
 }
 
 /**

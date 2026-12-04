@@ -16,7 +16,7 @@ import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEngagementContext } from '@/stores/engagement-store';
-import { useEngagements } from '@/lib/hooks/use-engagements';
+import { useEngagements, useHasPermissionSomewhere } from '@/lib/hooks/use-engagements';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -62,6 +62,8 @@ function QuickAction({ icon: Icon, label, onClick, color }: { icon: any; label: 
 
 export default function DashboardPage() {
     const router = useRouter();
+    const canCreateFinding = useHasPermissionSomewhere('finding_create');
+    const canCreateAsset = useHasPermissionSomewhere('asset_create');
     const { isAuthenticated, isLoading: isAuthLoading, user } = useAuthStore();
     const queryClient = useQueryClient();
 
@@ -236,8 +238,8 @@ export default function DashboardPage() {
                                 <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mr-1 hidden lg:block">
                                     <Zap className="h-3 w-3 inline -mt-0.5 mr-0.5" />Quick Actions
                                 </span>
-                                <QuickAction icon={Bug} label="Finding" onClick={() => router.push('/findings/new')} color="red" />
-                                <QuickAction icon={Server} label="Asset" onClick={() => router.push('/assets/new')} color="cyan" />
+                                {canCreateFinding && <QuickAction icon={Bug} label="Finding" onClick={() => router.push('/findings/new')} color="red" />}
+                                {canCreateAsset && <QuickAction icon={Server} label="Asset" onClick={() => router.push('/assets/new')} color="cyan" />}
                                 <Button size="sm" variant="outline" onClick={startEditing}
                                     className="border-slate-700 text-slate-400 hover:bg-slate-800 h-8 text-xs gap-1.5 ml-2">
                                     <Settings2 className="h-3.5 w-3.5" /> Customize

@@ -6,7 +6,7 @@
  * steps (MarkdownEditor), expected result (MarkdownEditor).
  *
  * Route `[id]=new` enters create mode; any other ID loads the existing
- * template for editing. Permission-gated to ADMIN / TEAM_LEAD.
+ * template for editing. Gated on manage_testcase_templates (drafts: their creator).
  * Redirects to `/templates?tab=testcases` on save.
  */
 'use client';

@@ -15,17 +15,17 @@
  *    swatches, live badge preview.
  *  - Edit dialog: inline rename and colour change.
  *  - Delete with confirmation (warns about removal from linked items).
- *  - Permission-gated edit/delete actions via `useCanManageTags`.
+ *  - Permission-gated edit/delete actions via `useGlobalPermission('manage_tags')`.
  *  - Search results sorted by relevance (`relevanceComparator`).
  *
  * Hooks: `useTags`, `useCreateTag`, `useUpdateTag`, `useDeleteTag`,
- * `useCanManageTags`.
+ * `useGlobalPermission('manage_tags')`.
  */
 'use client';
 
 import { useState } from 'react';
-import { useAuthStore } from '@/stores/auth-store';
-import { useTags, useCreateTag, useUpdateTag, useDeleteTag, useCanManageTags, Tag } from '@/lib/hooks/use-tags';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { useTags, useCreateTag, useUpdateTag, useDeleteTag, Tag } from '@/lib/hooks/use-tags';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { relevanceComparator } from '@/lib/search-relevance';
 import DashboardLayout from '@/components/layout/dashboard-layout';
@@ -91,8 +91,7 @@ const COLOR_PRESETS = [
 // Main Tags Page
 // ═══════════════════════════════════════════════════════════════════
 export default function TagsPage() {
-    const { user } = useAuthStore();
-    const { data: canManage = false } = useCanManageTags();
+    const canManage = useGlobalPermission('manage_tags');
 
     // ── Finding tags ──
     const { data: tags = [], isLoading } = useTags();

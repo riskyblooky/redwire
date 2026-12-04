@@ -17,7 +17,7 @@ from schemas.engagement import (
     EngagementPhaseResponse, EngagementPhaseUpdate,
 )
 from auth.dependencies import get_current_user
-from auth.rbac import has_engagement_perm, require_engagement_perm, sees_every_engagement, viewable_types, writes_every_engagement, permission_denied
+from auth.rbac import has_engagement_perm, require_engagement_perm, scope_filter, sees_every_engagement, viewable_types, writes_every_engagement, permission_denied
 
 from sqlalchemy.orm import selectinload
 from models.associations import EngagementAssignment
@@ -214,6 +214,7 @@ async def get_engagements(
     start_date_from: Optional[str] = Query(None, description="Lower bound (inclusive) on start_date, ISO date"),
     start_date_to: Optional[str] = Query(None, description="Upper bound (inclusive) on start_date, ISO date"),
     tag_ids: Optional[str] = Query(None, description="CSV of tag ids — match engagements carrying any of them"),
+    permission: Optional[Permission] = Query(None, description="Only engagements where the caller holds this engagement permission (e.g. finding_create, for a create form's picker)"),
     response: Response = Depends(_inject_response),
 ):
     """Get engagements. Admins/Team Leads see all, others see assigned ones.
@@ -272,6 +273,9 @@ async def get_engagements(
         # engagement summaries) but doesn't open the engagements themselves,
         # so listing them here produced rows whose GET answered 403.
         base_filters.append(Engagement.assigned_users.any(User.id == current_user.id))
+
+    if permission is not None and (clause := scope_filter(current_user, Engagement.id, permission)) is not None:
+        base_filters.append(clause)
 
     # Text search — mirror client-side behavior (name / description / client_name,
     # case-insensitive substring, all three OR'd).
@@ -889,10 +893,14 @@ async def update_engagement(
     _TAG_NOT_SET = object()
     tag_ids = update_data.pop("tag_ids", _TAG_NOT_SET)
 
-    # GHSA-rh65-78qj-3mg2: non-admin operators may not re-parent an engagement
-    # to a different client via mass-assigned client_id. Admins/leads still can.
-    if not is_admin:
-        update_data.pop("client_id", None)
+    # GHSA-rh65-78qj-3mg2: moving an engagement to another client (or
+    # clearing it) needs manage_clients unless the caller writes every
+    # engagement. A form that resends the current client is no change; a real
+    # change is refused rather than silently dropped.
+    if "client_id" in update_data and update_data["client_id"] != engagement.client_id \
+            and not is_admin \
+            and not await has_global_permission(current_user, Permission.MANAGE_CLIENTS, db):
+        raise permission_denied(Permission.MANAGE_CLIENTS, "move this engagement to another client")
 
     # GHSA-2778-7vvg-h9x9: rewriting the engagement team is gated by a separate
     # permission; engagement_edit alone is not enough.

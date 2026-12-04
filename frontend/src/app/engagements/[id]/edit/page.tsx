@@ -49,6 +49,7 @@ import { UserAvatar } from '@/components/ui/user-avatar';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useGlobalPermission, usePermission } from '@/lib/hooks/use-permissions';
+import { useAuthStore } from '@/stores/auth-store';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { apiErrorMessage } from '@/lib/api';
@@ -140,6 +141,10 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
     // Holders of override_engagement_workflow may make any status change;
     // others follow the workflow.
     const bypassStatusRules = useGlobalPermission('override_engagement_workflow');
+    // Same rule as the API: manage_clients, or a role that writes every
+    // engagement (team leads hold no global permissions of their own).
+    const writesEveryEngagement = !!useAuthStore(s => s.user?.writes_every_engagement);
+    const canMoveClient = useGlobalPermission('manage_clients') || writesEveryEngagement;
     const [isTeamDialogOpen, setIsTeamDialogOpen] = useState(false);
     const { data: markingProfiles = [] } = useMarkingProfiles();
     const activeMarkingProfile = markingProfiles.find(p => p.id === formData.marking_profile_id);
@@ -335,7 +340,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                                         value={formData} onChange={patchDetails}
                                         clients={clients} engagementTypes={engagementTypes}
                                         statusLabel="Status" statusOptions={statusOptions}
-                                        engagementId={id}
+                                        engagementId={id} clientLocked={!canMoveClient}
                                     />
 
                                     <SectionDivider label="Classification Marking" />

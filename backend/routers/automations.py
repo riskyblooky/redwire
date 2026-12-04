@@ -12,7 +12,7 @@ from models.automation import AutomationRule, TRIGGER_TYPES
 from models.permission import Permission
 from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission
-from auth.rbac import check_engagement_permission, writes_every_engagement
+from auth.rbac import check_engagement_permission, permission_denied, writes_every_engagement
 from rate_limit import limiter
 
 # UUID-shape used by every PK in this codebase (`str(uuid.uuid4())`).
@@ -263,8 +263,7 @@ async def _load_rule_for_action(
         return rule
 
     if not await has_global_permission(current_user, action_permission, db):
-        raise HTTPException(status_code=403, detail=f"You don't have permission for {action_permission.value} on automations"
-        )
+        raise permission_denied(action_permission, "do this to automation rules")
     return rule
 
 

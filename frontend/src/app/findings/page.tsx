@@ -39,7 +39,7 @@ import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { ListPagination } from '@/components/ui/list-pagination';
-import { useEngagements } from '@/lib/hooks/use-engagements';
+import { useEngagements, useHasPermissionSomewhere } from '@/lib/hooks/use-engagements';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
@@ -226,6 +226,8 @@ function FindingsList() {
         return sortOrder === 'asc' ? <ArrowUp className="h-3 w-3 ml-1" /> : <ArrowDown className="h-3 w-3 ml-1" />;
     };
 
+    const canCreate = useHasPermissionSomewhere('finding_create');
+
     return (
         <DashboardLayout>
             <div className="p-6 space-y-6">
@@ -237,11 +239,11 @@ function FindingsList() {
                             Findings
                         </h1>
                     </div>
-                    {/* Note: Create button shown for all users - engagement selection happens on create page */}
-                    <Button onClick={() => router.push('/findings/new')} className="bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-500/20">
+                    {/* Shown when the caller may create a finding on some engagement (picked on the create page). */}
+                    {canCreate && <Button onClick={() => router.push('/findings/new')} className="bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-500/20">
                         <Plus className="h-4 w-4 mr-2" />
                         New Finding
-                    </Button>
+                    </Button>}
                 </div>
 
                 {/* Search and Filters */}

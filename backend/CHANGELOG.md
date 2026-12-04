@@ -15,6 +15,9 @@ section becomes one release entry.
 - **`backup.sh` exit status:** a successful run exited 1, so cron mail or monitoring flagged good backups as failed. Also, `.env` values with trailing spaces after a closing quote no longer make `--restore-db` and `--verify` report a false key mismatch.
 
 ### Changed
+- **Moving an engagement to another client** needs the `manage_clients` permission (or a role that writes every engagement) instead of being admin/team-lead only, and a refused move is now a 403 that says so; it used to be dropped silently while the rest of the save went through. The edit page shows the client read-only to users who can't move it.
+- **New Finding / New Asset / New Test Case** buttons (list pages and dashboard quick actions) show only to users who can create one on at least one engagement. `GET /engagements` takes `permission=<engagement permission>` to list just those engagements.
+- **Removed `GET /tags/can-manage`:** the Tags page reads the `manage_tags` permission like every other page.
 - **Finding lists are lighter:** `GET /findings` rows leave out impact, technical details, steps to reproduce, mitigations and references (`GET /findings/{id}` still has them), and the query no longer loads those columns.
 
 ## [1.9.9] — 2026-12-03

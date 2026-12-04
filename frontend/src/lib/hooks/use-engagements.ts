@@ -4,6 +4,7 @@ import type { ListEnvelope } from '@/lib/fetch-page';
 import { fetchAllPages } from '../fetch-all';
 import { UserRole } from '../types';
 import type { EngagementRole } from './use-admin-permissions';
+import { useAuthStore } from '@/stores/auth-store';
 
 export interface AssignedUser {
     id: string;
@@ -342,4 +343,22 @@ export function useGenerateEngagementPhases() {
             queryClient.invalidateQueries({ queryKey: ['engagements', engagementId] });
         },
     });
+}
+
+
+/**
+ * Whether the caller holds an engagement permission on at least one
+ * engagement (e.g. `finding_create`), for create buttons that come before an
+ * engagement is chosen. Roles that write every engagement pass at once;
+ * otherwise false until the answer arrives.
+ */
+export function useHasPermissionSomewhere(permission: string): boolean {
+    const writesAll = !!useAuthStore(s => s.user?.writes_every_engagement);
+    const { data } = useQuery({
+        queryKey: ['engagements', 'with-permission', permission],
+        queryFn: async () => (await api.get<ListEnvelope<unknown>>('/engagements', { params: { permission, limit: 1 } })).data.total,
+        enabled: !writesAll,
+        staleTime: 60_000,
+    });
+    return writesAll || (data ?? 0) > 0;
 }

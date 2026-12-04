@@ -58,7 +58,7 @@ import {
     TriggerType,
 } from '@/lib/hooks/use-automations';
 import { PersonalRuleEditor } from '@/components/automations/personal-rule-editor';
-import { useGlobalPermissions } from '@/lib/hooks/use-permissions';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useUsers } from '@/lib/hooks/use-users';
 import { useTags } from '@/lib/hooks/use-tags';
 
@@ -865,12 +865,11 @@ function RuleEditor({
 
 export default function AutomationsPage() {
     // Everyone can manage their personal rules; org rules need automation_view.
-    const { data: myPerms = [] } = useGlobalPermissions();
-    const canViewOrg = myPerms.includes('automation_view');
+    const canViewOrg = useGlobalPermission('automation_view');
     const orgCan = {
-        create: myPerms.includes('automation_create'),
-        edit: myPerms.includes('automation_edit'),
-        delete: myPerms.includes('automation_delete'),
+        create: useGlobalPermission('automation_create'),
+        edit: useGlobalPermission('automation_edit'),
+        delete: useGlobalPermission('automation_delete'),
     };
     const isPersonalRule = (rule: AutomationRule) => !!(rule.is_personal || rule.owner_user_id);
     const { data: orgRules, isLoading: orgLoading } = useAutomations(canViewOrg);
