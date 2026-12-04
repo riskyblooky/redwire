@@ -119,3 +119,40 @@ export function useTestLdapLogin() {
             (await api.post<LdapLoginTestResult>('/admin/auth-settings/ldap/test-login', creds)).data,
     });
 }
+
+// ── SMTP (Email settings tab) ──
+
+export interface SmtpConfig {
+    enabled: boolean;
+    host: string;
+    port: number;
+    username: string;
+    /** Masked as '••••••••' when one is stored; null on save keeps it. */
+    password: string | null;
+    from_email: string;
+    from_name: string;
+    use_tls: boolean;
+}
+
+export function useSmtpSettings() {
+    return useQuery({
+        queryKey: ['admin', 'auth-settings', 'smtp'],
+        queryFn: async () => (await api.get<{ smtp: SmtpConfig | null }>('/admin/auth-settings/smtp')).data.smtp,
+        staleTime: 60_000,
+    });
+}
+
+export function useSaveSmtpSettings() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: async (smtp: SmtpConfig) => (await api.put('/admin/auth-settings/smtp', smtp)).data,
+        onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'auth-settings', 'smtp'] }),
+    });
+}
+
+export function useTestSmtp() {
+    return useMutation({
+        mutationFn: async (to_email: string) =>
+            (await api.post<{ success: boolean; message: string }>('/admin/auth-settings/smtp/test', { to_email })).data,
+    });
+}

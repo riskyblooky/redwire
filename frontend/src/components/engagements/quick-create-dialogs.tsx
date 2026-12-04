@@ -5,10 +5,8 @@
 // that row in one step.
 
 import { useEffect, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Key, Lock, Shield, Sparkles } from 'lucide-react';
-import api from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -16,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { getErrorMessage } from '@/components/ui/confirm-dialog';
-import { useLinkVaultToFinding, useLinkVaultToTestCase, useLinkVaultToAsset } from '@/lib/hooks/use-vault';
+import { useCreateVaultItem, useLinkVaultToFinding, useLinkVaultToTestCase, useLinkVaultToAsset, type VaultItemCreate } from '@/lib/hooks/use-vault';
 import {
     useCreateCleanupArtifact, useLinkCleanupToFinding, useLinkCleanupToTestCase, useLinkCleanupToAsset,
     type CleanupArtifact,
@@ -43,7 +41,7 @@ const targetLabel = (t: QuickLinkTarget) => (t.type === 'testcase' ? 'test case'
 const EMPTY_VAULT_ITEM = { name: '', item_type: 'CREDENTIAL' as string, username: '', password: '', note: '', description: '' };
 
 export function QuickCreateVaultDialog({ engagementId, target, open, onOpenChange }: QuickCreateDialogProps) {
-    const queryClient = useQueryClient();
+    const createVaultItem = useCreateVaultItem(engagementId);
     const linkVaultToFinding = useLinkVaultToFinding();
     const linkVaultToTestCase = useLinkVaultToTestCase();
     const linkVaultToAsset = useLinkVaultToAsset();
@@ -57,8 +55,7 @@ export function QuickCreateVaultDialog({ engagementId, target, open, onOpenChang
         if (!target || !item.name) return;
         setIsCreating(true);
         try {
-            const res = await api.post('/vault', { ...item, engagement_id: engagementId });
-            const createdId = res.data.id;
+            const createdId = (await createVaultItem.mutateAsync({ item: item as VaultItemCreate })).id;
             if (target.type === 'finding') {
                 await linkVaultToFinding.mutateAsync({ vaultItemId: createdId, findingId: target.id });
             } else if (target.type === 'testcase') {
@@ -68,8 +65,6 @@ export function QuickCreateVaultDialog({ engagementId, target, open, onOpenChang
             }
             toast.success(`Vault item created and linked to ${targetLabel(target)}`);
             onOpenChange(false);
-            queryClient.invalidateQueries({ queryKey: ['engagements', engagementId, 'vault'] });
-            queryClient.invalidateQueries({ queryKey: ['engagements', engagementId, 'counts'] });
         } catch (error: unknown) {
             toast.error(getErrorMessage(error, 'Failed to create vault item'));
         } finally {

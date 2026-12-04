@@ -76,8 +76,7 @@ import {
     Check, ChevronsUpDown,
 } from 'lucide-react';
 import { useEngagements } from '@/lib/hooks/use-engagements';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import api from '@/lib/api';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import Link from 'next/link';
@@ -87,7 +86,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { SEVERITY_BADGE } from '@/lib/severity';
 import { ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
-import { setAssetRemediation } from '@/lib/hooks/use-findings';
+import { setAssetRemediation, useRemediationSummary, useUpdateFinding, type FindingUpdate } from '@/lib/hooks/use-findings';
+import { useUpdateCleanupArtifact } from '@/lib/hooks/use-cleanup-artifacts';
 import { cleanupStatusStyle, CLEANUP_STATUS_STYLE } from '@/lib/cleanup-status';
 import { Spinner } from '@/components/ui/spinner';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
@@ -159,14 +159,7 @@ export default function RemediationPage() {
     const [isViewCleanupOpen, setIsViewCleanupOpen] = useState(false);
 
     // Fetch remediation summary
-    const { data: summary, isLoading: isLoadingSummary } = useQuery({
-        queryKey: ['remediation-summary', selectedEngagementId],
-        queryFn: async () => {
-            const { data } = await api.get(`/findings/remediation-summary?engagement_id=${selectedEngagementId}`);
-            return data;
-        },
-        enabled: !!selectedEngagementId,
-    });
+    const { data: summary, isLoading: isLoadingSummary } = useRemediationSummary(selectedEngagementId || undefined);
 
     // Toggle asset remediation
     const toggleRemediation = useMutation({
@@ -193,13 +186,10 @@ export default function RemediationPage() {
     });
 
     // Move the finding to the remediation-target status
+    const updateFinding = useUpdateFinding();
     const updateFindingStatus = useMutation({
-        mutationFn: async (findingId: string) => {
-            const { data } = await api.put(`/findings/${findingId}`, { status: remediationTarget });
-            return data;
-        },
+        mutationFn: (findingId: string) => updateFinding.mutateAsync({ id: findingId, status: remediationTarget } as FindingUpdate),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['remediation-summary', selectedEngagementId] });
             toast.success(`Finding marked as ${remediationLabel}`);
             setRemediatePrompt(null);
         },
@@ -209,13 +199,11 @@ export default function RemediationPage() {
     });
 
     // Update cleanup artifact status
+    const updateCleanup = useUpdateCleanupArtifact();
     const updateCleanupStatus = useMutation({
-        mutationFn: async ({ artifactId, newStatus }: { artifactId: string; newStatus: string }) => {
-            const { data } = await api.put(`/cleanup-artifacts/${artifactId}`, { status: newStatus });
-            return data;
-        },
+        mutationFn: ({ artifactId, newStatus }: { artifactId: string; newStatus: string }) =>
+            updateCleanup.mutateAsync({ id: artifactId, status: newStatus } as Parameters<typeof updateCleanup.mutateAsync>[0]),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['remediation-summary', selectedEngagementId] });
             toast.success('Cleanup artifact status updated');
         },
         onError: () => {

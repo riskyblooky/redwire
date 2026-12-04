@@ -22,8 +22,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import Dagre from '@dagrejs/dagre';
-import { useQuery } from '@tanstack/react-query';
-import api from '@/lib/api';
+import { attackGraphApi, useAttackGraph, useGraphLayouts, type GraphData, type GraphNodeData, type SavedLayout } from '@/lib/hooks/use-attack-graph';
 import { parseUTCDate, cn } from '@/lib/utils';
 import {
     Monitor, AlertTriangle, ClipboardCheck, Sparkles,
@@ -42,59 +41,6 @@ import { userRefName } from '@/lib/user-ref';
 import { downloadText } from '@/lib/download';
 import { Spinner } from '@/components/ui/spinner';
 
-
-// ── Types ──
-interface GraphNodeData {
-    label: string;
-    subtitle?: string;
-    severity?: string;
-    status?: string;
-    assetType?: string;
-    inScope?: boolean;
-    isPwned?: boolean;
-    entityId?: string;
-    [key: string]: unknown;
-}
-
-interface GraphData {
-    nodes: Array<{
-        id: string;
-        type: string;
-        data: GraphNodeData;
-    }>;
-    edges: Array<{
-        id: string;
-        source: string;
-        target: string;
-        label?: string;
-        kind?: string; // 'chain' causal | 'hierarchy' testcase parent→child | undefined factual association
-    }>;
-    pinned_positions?: Record<string, { x: number; y: number }> | null;
-    pinned_by?: string | null;
-    pinned_at?: string | null;
-}
-
-interface SavedLayout {
-    id: string;
-    name: string;
-    is_active: boolean;
-    pinned_by: string;
-    pinned_by_username: string | null;
-    pinned_by_full_name: string | null;
-    pinned_by_profile_photo: string | null;
-    pinned_at: string;
-}
-
-function useGraphLayouts(engagementId: string) {
-    return useQuery<SavedLayout[]>({
-        queryKey: ['attack-graph-layouts', engagementId],
-        queryFn: async () => {
-            const res = await api.get(`/engagements/${engagementId}/attack-graph/layouts`);
-            return res.data;
-        },
-        staleTime: 30_000,
-    });
-}
 
 // ── Dagre Layout ──
 function getLayoutedElements(
@@ -275,11 +221,7 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
         setSaving(true);
         try {
             const positions = getPositions();
-            await api.post(`/engagements/${engagementId}/attack-graph/layouts`, {
-                name: newName.trim(),
-                positions,
-                make_active: true,
-            });
+            await attackGraphApi(engagementId).saveLayout(newName.trim(), positions);
             toast.success(`Layout "${newName.trim()}" saved`);
             setNewName('');
             setShowSave(false);
@@ -294,7 +236,7 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
 
     const handleActivate = async (layout: SavedLayout) => {
         try {
-            await api.post(`/engagements/${engagementId}/attack-graph/layouts/${layout.id}/activate`);
+            await attackGraphApi(engagementId).activateLayout(layout.id);
             toast.success(`"${layout.name}" applied`);
             onRefreshLayouts();
             onRefreshGraph();
@@ -306,7 +248,7 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
     const handleRename = async (layout: SavedLayout) => {
         if (!renameValue.trim()) return;
         try {
-            await api.put(`/engagements/${engagementId}/attack-graph/layouts/${layout.id}`, { name: renameValue.trim() });
+            await attackGraphApi(engagementId).renameLayout(layout.id, renameValue.trim());
             toast.success('Renamed');
             setRenamingId(null);
             onRefreshLayouts();
@@ -318,7 +260,7 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
     const handleDelete = async (layout: SavedLayout) => {
         if (!await confirm({ title: 'Delete Layout', description: `Delete saved layout "${layout.name}"? This cannot be undone.`, confirmLabel: 'Delete' })) return;
         try {
-            await api.delete(`/engagements/${engagementId}/attack-graph/layouts/${layout.id}`);
+            await attackGraphApi(engagementId).deleteLayout(layout.id);
             toast.success(`"${layout.name}" deleted`);
             onRefreshLayouts();
             if (layout.is_active) onRefreshGraph();
@@ -876,10 +818,7 @@ function AttackGraphInner({ graphData, engagementId, focusEntity, canEdit = true
             try {
                 // Snapshot current positions before refresh so nodes don't move
                 snapshotPositions();
-                await api.post(`/engagements/${engagementId}/attack-graph/attackers/${attackerEntityId}/edges`, {
-                    target_node_id: connection.target,
-                    target_node_type: targetType,
-                });
+                await attackGraphApi(engagementId).connect(attackerEntityId, connection.target, targetType);
                 toast.success('Edge created');
                 onRefresh();
             } catch (e) {
@@ -891,7 +830,7 @@ function AttackGraphInner({ graphData, engagementId, focusEntity, canEdit = true
     const resetLayout = useCallback(async () => {
         // Unpin from server
         try {
-            await api.delete(`/engagements/${engagementId}/attack-graph/layout`);
+            await attackGraphApi(engagementId).unpin();
         } catch { /* ignore if no layout saved */ }
         const layouted = getLayoutedElements(nodes, edges, 'LR');
         setNodes(layouted.nodes);
@@ -1003,7 +942,7 @@ ${edgeCells.join('\n')}
             });
             // Update the ref too
             Object.assign(allPositionsRef.current, positions);
-            await api.put(`/engagements/${engagementId}/attack-graph/layout`, { positions });
+            await attackGraphApi(engagementId).pin(positions);
             toast.success('Layout pinned for all users');
             onRefresh();
         } catch (e) {
@@ -1018,10 +957,7 @@ ${edgeCells.join('\n')}
 
     const handleAddAttacker = useCallback(async () => {
         try {
-            await api.post(`/engagements/${engagementId}/attack-graph/attackers`, {
-                name: attackerName,
-                point_of_presence: attackerPoP,
-            });
+            await attackGraphApi(engagementId).addAttacker(attackerName, attackerPoP);
             toast.success('Attacker node added');
             setShowAddAttacker(false);
             setAttackerName('Threat Actor');
@@ -1038,7 +974,7 @@ ${edgeCells.join('\n')}
         const label = selectedNode?.data.entityId === entityId ? selectedNode.data.label : '';
         if (!await confirm({ title: 'Delete Attacker Node', description: `Delete attacker node${label ? ` "${label}"` : ''} and its connections? This cannot be undone.`, confirmLabel: 'Delete' })) return;
         try {
-            await api.delete(`/engagements/${engagementId}/attack-graph/attackers/${entityId}`);
+            await attackGraphApi(engagementId).deleteAttacker(entityId);
             toast.success('Attacker node removed');
             setSelectedNode(null);
             // Snapshot first: it reads the still-rendered nodes, and would put
@@ -1053,7 +989,7 @@ ${edgeCells.join('\n')}
 
     const handleDeleteEdge = useCallback(async (attackerEntityId: string, edgeId: string) => {
         try {
-            await api.delete(`/engagements/${engagementId}/attack-graph/attackers/${attackerEntityId}/edges/${edgeId}`);
+            await attackGraphApi(engagementId).disconnect(attackerEntityId, edgeId);
             toast.success('Connection removed');
             snapshotPositions();
             onRefresh();
@@ -1064,10 +1000,7 @@ ${edgeCells.join('\n')}
 
     const handleConnectAttacker = useCallback(async (attackerEntityId: string, targetNodeId: string, targetNodeType: string) => {
         try {
-            await api.post(`/engagements/${engagementId}/attack-graph/attackers/${attackerEntityId}/edges`, {
-                target_node_id: targetNodeId,
-                target_node_type: targetNodeType,
-            });
+            await attackGraphApi(engagementId).connect(attackerEntityId, targetNodeId, targetNodeType);
             toast.success('Edge created');
             setShowConnectDialog(null);
             // Snapshot positions so existing nodes don't jump
@@ -1377,13 +1310,7 @@ export function AttackGraph({ engagementId, focusEntity, canEdit: canEditProp = 
     // (routers/chain_links.py, attack_graph.py), whatever the caller passes.
     const canEditEngagement = usePermission(engagementId, 'engagement_edit');
     const canEdit = canEditProp && canEditEngagement;
-    const { data: graphData, isLoading, error, refetch, isFetching } = useQuery<GraphData>({
-        queryKey: ['attack-graph', engagementId],
-        queryFn: async () => {
-            const res = await api.get(`/engagements/${engagementId}/attack-graph`);
-            return res.data;
-        },
-    });
+    const { data: graphData, isLoading, error, refetch, isFetching } = useAttackGraph(engagementId);
 
     const { data: layouts = [], refetch: refetchLayouts } = useGraphLayouts(engagementId);
 

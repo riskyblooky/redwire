@@ -115,6 +115,7 @@ export function useUpdateCleanupArtifact() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['engagements'] });
             queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
+            queryClient.invalidateQueries({ queryKey: ['remediation-summary'] });
         },
     });
 }

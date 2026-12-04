@@ -91,3 +91,18 @@ export function useSavePluginSettings() {
         onSuccess: (_, vars) => qc.invalidateQueries({ queryKey: ['plugin-settings', vars.pluginId] }),
     });
 }
+
+export interface PluginNavItem { label: string; path: string; icon?: string; plugin_id: string; plugin_name: string }
+
+/** Sidebar entries contributed by enabled plugins (none if the call fails). */
+export function usePluginNavItems() {
+    return useQuery<PluginNavItem[]>({
+        queryKey: ['plugin-nav-items'],
+        queryFn: async () => {
+            try {
+                return (await api.get<PluginNavItem[]>('/plugins/nav-items')).data;
+            } catch { return []; }
+        },
+        staleTime: 60_000,
+    });
+}

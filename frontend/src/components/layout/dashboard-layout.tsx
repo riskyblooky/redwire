@@ -62,10 +62,12 @@ import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import api, { establishSession, apiErrorMessage } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/api';
+import { useForceChangePassword } from '@/lib/hooks/use-profile';
+import { usePluginNavItems } from '@/lib/hooks/use-plugins';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useNotifications, useUnreadCount, useMarkRead, useMarkAllRead, useClearAllNotifications, useNotificationPreferences, useUpdateNotificationPreferences } from '@/lib/hooks/use-notifications';
-import { useQueryClient, useQuery } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -145,6 +147,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     const [fpShowNew, setFpShowNew] = useState(false);
     const [fpError, setFpError] = useState('');
     const [fpLoading, setFpLoading] = useState(false);
+    const forceChangePassword = useForceChangePassword();
 
     const handleForceChangePassword = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -161,18 +164,10 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
         setFpLoading(true);
         try {
-            const response = await api.post('/auth/force-change-password', {
-                current_password: fpCurrentPassword,
-                new_password: fpNewPassword,
-            });
-            const { access_token } = response.data;
-            // Refresh token is set as an HttpOnly cookie by the backend
-            // (GHSA-gv65-p25x-qrqj); we only see the access token here.
-            establishSession(access_token);
+            // The hook adopts the new access token (the refresh token is an
+            // HttpOnly cookie, GHSA-gv65-p25x-qrqj) and re-reads the user.
+            await forceChangePassword.mutateAsync({ current_password: fpCurrentPassword, new_password: fpNewPassword });
             clearMustChangePassword();
-            // Update user object in store
-            const userResponse = await api.get('/auth/me');
-            useAuthStore.getState().setUser(userResponse.data);
             toast.success('Password changed');
         } catch (err: any) {
             setFpError(apiErrorMessage(err, 'Failed to change password'));
@@ -283,16 +278,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     });
 
     // Fetch plugin nav items
-    const { data: pluginNavItems = [] } = useQuery({
-        queryKey: ['plugin-nav-items'],
-        queryFn: async () => {
-            try {
-                const { data } = await api.get('/plugins/nav-items');
-                return data as { label: string; path: string; icon?: string; plugin_id: string; plugin_name: string }[];
-            } catch { return []; }
-        },
-        staleTime: 60_000,
-    });
+    const { data: pluginNavItems = [] } = usePluginNavItems();
 
     const getUserInitials = () => {
         if (!user) return 'U';

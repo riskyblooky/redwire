@@ -220,7 +220,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
         mutationFn: async () => {
             const unremediated = (finding?.assets || []).filter((a: any) => !a.remediated);
             for (const asset of unremediated) {
-                await api.post(`/findings/${fid}/assets/${asset.id}/remediate`);
+                await setAssetRemediation({ findingId: fid, assetId: asset.id, remediated: true });
             }
             await updateFinding.mutateAsync({ id: fid, status: remediationTarget! });
         },

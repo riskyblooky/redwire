@@ -266,3 +266,62 @@ export function useUpdateScoringPolicy() {
     });
 }
 
+
+// ── Health / version (unauthenticated; About panel and the login footer) ──
+
+export interface HealthPayload {
+    status: string;
+    service: string;
+    version: string;
+    commit: string;
+    build_time: string;
+}
+
+export function useHealth() {
+    return useQuery<HealthPayload>({
+        queryKey: ['about', 'health'],
+        queryFn: async () => (await api.get<HealthPayload>('/health')).data,
+        staleTime: 60_000,
+        retry: false,
+    });
+}
+
+// ── Deleted-engagement audit trail ──
+
+export interface DeletedEngagementLogGroup {
+    engagement_id: string;
+    engagement_name?: string | null;
+    deleted_at?: string | null;
+    deleted_by?: string | null;
+    log_count: number;
+    first_at?: string | null;
+    last_at?: string | null;
+}
+
+export interface DeletedEngagementLogEntry {
+    id: string;
+    created_at: string;
+    username?: string | null;
+    action: string;
+    resource_type: string;
+    resource_id: string;
+    resource_name?: string | null;
+    details?: string | null;
+}
+
+export function useDeletedEngagementLogs() {
+    return useQuery({
+        queryKey: ['admin', 'deleted-engagement-logs'],
+        queryFn: async () => (await api.get<ListEnvelope<DeletedEngagementLogGroup>>('/admin/deleted-engagement-logs')).data.items,
+        staleTime: 30_000,
+    });
+}
+
+export function useDeletedEngagementLogEntries(engagementId: string) {
+    return useQuery({
+        queryKey: ['admin', 'deleted-engagement-logs', engagementId],
+        queryFn: async () => (await api.get<ListEnvelope<DeletedEngagementLogEntry>>(
+            `/admin/deleted-engagement-logs/${engagementId}`, { params: { limit: 1000 } })).data.items,
+        staleTime: 30_000,
+    });
+}

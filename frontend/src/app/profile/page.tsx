@@ -41,12 +41,16 @@ import { type ThemePreference, type ThemePalette } from '@/lib/types';
 import {
     useUpdateProfile,
     useUpdatePassword,
-    useUploadProfilePhoto
+    useUploadProfilePhoto,
+    useTotpSetup,
+    useTotpVerifySetup,
+    useTotpDisable,
+    useRegenerateRecoveryCodes,
 } from '@/lib/hooks/use-profile';
 import { Camera, Mail, User, Lock, CheckCircle2, AlertCircle, Shield, ShieldCheck, ShieldOff, Copy, Eye, EyeOff, AlertTriangle, BellRing, Radar, Save, Target, Palette, Check, RefreshCw, Download } from 'lucide-react';
 import { useCheckPassword } from '@/lib/hooks/use-wordlist';
 import { cn } from '@/lib/utils';
-import api, { apiErrorMessage, establishSession } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/api';
 import { toast } from 'sonner';
 import { ApiTokensCard } from '@/components/profile/api-tokens-card';
 import { useNotificationPreferences, useUpdateNotificationPreferences } from '@/lib/hooks/use-notifications';
@@ -108,6 +112,10 @@ export default function ProfilePage() {
     const [passwordMessage, setPasswordMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
 
     // 2FA state
+    const totpSetupMut = useTotpSetup();
+    const totpVerify = useTotpVerifySetup();
+    const totpDisable = useTotpDisable();
+    const regenerateCodes = useRegenerateRecoveryCodes();
     const [totpSetup, setTotpSetup] = useState<{ secret: string; qr_code: string; otpauth_uri: string } | null>(null);
     const [totpCode, setTotpCode] = useState('');
     const [totpLoading, setTotpLoading] = useState(false);
@@ -231,8 +239,7 @@ export default function ProfilePage() {
     const handleTotpSetup = async () => {
         setTotpLoading(true);
         try {
-            const res = await api.post('/auth/totp/setup', { password: setupPassword });
-            setTotpSetup(res.data);
+            setTotpSetup(await totpSetupMut.mutateAsync(setupPassword));
             setShowSetupPrompt(false);
             setSetupPassword('');
         } catch (error: any) {
@@ -245,10 +252,9 @@ export default function ProfilePage() {
     const handleTotpVerify = async () => {
         setTotpLoading(true);
         try {
-            const res = await api.post('/auth/totp/verify-setup', { code: totpCode });
-            // Enabling 2FA revokes every session, this one included; adopt the
-            // fresh token the response carries so we stay signed in.
-            if (res.data?.access_token) establishSession(res.data.access_token); // reschedules the refresh
+            // Enabling 2FA revokes every session, this one included; the hook
+            // adopts the fresh token the response carries so we stay signed in.
+            const res = { data: await totpVerify.mutateAsync(totpCode) };
             toast.success('Two-factor authentication enabled!');
             setTotpSetup(null);
             setTotpCode('');
@@ -258,9 +264,6 @@ export default function ProfilePage() {
                 setRecoveryCodes(res.data.recovery_codes);
                 setRecoveryAcknowledged(false);
             }
-            // Refresh user data
-            const userRes = await api.get('/auth/me');
-            setUser(userRes.data);
         } catch (error: any) {
             toast.error(apiErrorMessage(error, 'Invalid code. Please try again.'));
             setTotpCode('');
@@ -272,10 +275,7 @@ export default function ProfilePage() {
     const handleRegenerateCodes = async () => {
         setRegenerateLoading(true);
         try {
-            const res = await api.post('/auth/totp/recovery-codes/regenerate', {
-                password: regeneratePassword,
-                code: regenerateCode,
-            });
+            const res = { data: await regenerateCodes.mutateAsync({ password: regeneratePassword, code: regenerateCode }) };
             toast.success('Recovery codes regenerated. Save the new ones — the old set is no longer valid.');
             setShowRegenerate(false);
             setRegeneratePassword('');
@@ -284,8 +284,6 @@ export default function ProfilePage() {
                 setRecoveryCodes(res.data.recovery_codes);
                 setRecoveryAcknowledged(false);
             }
-            const userRes = await api.get('/auth/me');
-            setUser(userRes.data);
         } catch (error: any) {
             toast.error(apiErrorMessage(error, 'Failed to regenerate recovery codes'));
         } finally {
@@ -314,14 +312,11 @@ export default function ProfilePage() {
     const handleTotpDisable = async () => {
         setTotpLoading(true);
         try {
-            const res = await api.post('/auth/totp/disable', { password: disablePassword, code: disableCode });
-            if (res.data?.access_token) establishSession(res.data.access_token); // reschedules the refresh
+            await totpDisable.mutateAsync({ password: disablePassword, code: disableCode });
             toast.success('Two-factor authentication disabled.');
             setShowDisable(false);
             setDisablePassword('');
             setDisableCode('');
-            const userRes = await api.get('/auth/me');
-            setUser(userRes.data);
         } catch (error: any) {
             toast.error(apiErrorMessage(error, 'Failed to disable 2FA'));
         } finally {

@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import api, { apiErrorMessage } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/api';
+import { useSaveSmtpSettings, useSmtpSettings, useTestSmtp, type SmtpConfig as SmtpConfigApi } from '@/lib/hooks/use-auth-settings';
+import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
 import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -11,16 +13,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import { Spinner } from '@/components/ui/spinner';
 
-interface SmtpConfig {
-    enabled: boolean;
-    host: string;
-    port: number;
-    username: string;
-    password: string;
-    from_email: string;
-    from_name: string;
-    use_tls: boolean;
-}
+type SmtpConfig = SmtpForm;
+interface SmtpForm extends Omit<SmtpConfigApi, 'password'> { password: string }
 
 const DEFAULT_CONFIG: SmtpConfig = {
     enabled: false,
@@ -35,27 +29,23 @@ const DEFAULT_CONFIG: SmtpConfig = {
 
 export default function EmailSettings() {
     const [config, setConfig] = useState<SmtpConfig>(DEFAULT_CONFIG);
-    const [loading, setLoading] = useState(true);
-    const [saving, setSaving] = useState(false);
     const [testEmail, setTestEmail] = useState('');
-    const [testing, setTesting] = useState(false);
     const [dirty, setDirty] = useState(false);
     const canManage = !!useAuthStore((s) => s.user)?.holds_every_global_permission;
+    const smtp = useSmtpSettings();
+    const saveSmtp = useSaveSmtpSettings();
+    const testSmtp = useTestSmtp();
+    const loading = smtp.isPending;
+    const saving = saveSmtp.isPending;
+    const testing = testSmtp.isPending;
 
-    useEffect(() => {
-        api.get('/admin/auth-settings/smtp')
-            .then(({ data }) => {
-                if (data.smtp) {
-                    setConfig({
-                        ...DEFAULT_CONFIG,
-                        ...data.smtp,
-                        password: data.smtp.password === '••••••••' ? '' : data.smtp.password || '',
-                    });
-                }
-            })
-            .catch(() => toast.error('Failed to load email settings'))
-            .finally(() => setLoading(false));
-    }, []);
+    // Seed once per load; a save keeps the form as typed.
+    useFormFromQuery(smtp.data, (d) => setConfig({
+        ...DEFAULT_CONFIG,
+        ...d,
+        password: d.password === '••••••••' ? '' : d.password || '',
+    }), { isDirty: dirty });
+    useEffect(() => { if (smtp.isError) toast.error('Failed to load email settings'); }, [smtp.isError]);
 
     const handleChange = (key: keyof SmtpConfig, value: string | number | boolean) => {
         setConfig(prev => ({ ...prev, [key]: value }));
@@ -63,20 +53,13 @@ export default function EmailSettings() {
     };
 
     const handleSave = async () => {
-        setSaving(true);
         try {
-            const payload = { ...config };
-            // Don't send empty password (keeps existing)
-            if (!payload.password) {
-                payload.password = null as any;
-            }
-            await api.put('/admin/auth-settings/smtp', payload);
+            // An empty password keeps the stored one.
+            await saveSmtp.mutateAsync({ ...config, password: config.password || null });
             toast.success('Email settings saved');
             setDirty(false);
-        } catch (e: any) {
+        } catch (e: unknown) {
             toast.error(apiErrorMessage(e, 'Failed to save email settings'));
-        } finally {
-            setSaving(false);
         }
     };
 
@@ -85,18 +68,15 @@ export default function EmailSettings() {
             toast.error('Enter a test email address');
             return;
         }
-        setTesting(true);
         try {
-            const { data } = await api.post('/admin/auth-settings/smtp/test', { to_email: testEmail });
+            const data = await testSmtp.mutateAsync(testEmail);
             if (data.success) {
                 toast.success(data.message);
             } else {
                 toast.error(data.message);
             }
-        } catch (e: any) {
+        } catch (e: unknown) {
             toast.error(apiErrorMessage(e, 'Failed to send test email'));
-        } finally {
-            setTesting(false);
         }
     };
 

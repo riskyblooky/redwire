@@ -85,6 +85,74 @@ export interface ActivityLog {
     actor_profile_photo: string | null;
 }
 
+export interface ActivityFeedChange { field: string; label: string; old: string | null; new: string | null }
+export interface ActivityFeedItem {
+    id: string;
+    created_at: string;
+    actor: string | null;
+    actor_username: string | null;
+    actor_full_name: string | null;
+    actor_profile_photo: string | null;
+    action: string;
+    action_category: string;
+    resource_type: string;
+    resource_id: string;
+    resource_name?: string | null;
+    details?: string | null;
+    content_kind: 'text' | 'diff' | 'none';
+    content?: string | null;
+    changes: ActivityFeedChange[];
+}
+
+type ActivityParams = Record<string, string | number | boolean | undefined>;
+const dropEmpty = (p: ActivityParams) => Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined && v !== ''));
+
+// Activity for one engagement lives under ['activity', engagementId], so one
+// invalidation (a live activity_log event) refreshes the log, the feed and
+// the overview's recent list together.
+
+/** The Logs tab: a page of raw activity entries. */
+export function useActivityLog(engagementId: string, params: ActivityParams) {
+    return useQuery({
+        queryKey: ['activity', engagementId, 'log', params],
+        queryFn: async () => (await api.get<ListEnvelope<ActivityLog>>('/discussions/activity',
+            { params: dropEmpty({ engagement_id: engagementId, ...params }) })).data,
+        enabled: !!engagementId,
+        refetchOnMount: 'always',
+    });
+}
+
+/** The Activity tab: a page of feed items (changes and content). */
+export function useActivityFeed(engagementId: string, params: ActivityParams) {
+    return useQuery({
+        queryKey: ['activity', engagementId, 'feed', params],
+        queryFn: async () => (await api.get<ListEnvelope<ActivityFeedItem>>('/discussions/activity/feed',
+            { params: dropEmpty({ engagement_id: engagementId, ...params }) })).data,
+        enabled: !!engagementId,
+        refetchOnMount: 'always',
+    });
+}
+
+/** The latest few entries (engagement overview). */
+export function useRecentActivity(engagementId: string, limit = 5) {
+    return useQuery({
+        queryKey: ['activity', engagementId, 'recent', limit],
+        queryFn: async () => (await api.get<ListEnvelope<ActivityLog>>('/discussions/activity',
+            { params: { engagement_id: engagementId, limit } })).data.items,
+        enabled: !!engagementId,
+        staleTime: 30_000,
+    });
+}
+
+/** One thread, for deep-linking from a log entry (null if it's gone). */
+export async function fetchThread(threadId: string): Promise<Thread | null> {
+    try {
+        return (await api.get<Thread>(`/discussions/threads/${threadId}`)).data;
+    } catch {
+        return null;
+    }
+}
+
 // Threads
 export function useThreads(params?: { engagement_id?: string; resource_type?: ResourceType; resource_id?: string }) {
     // An engagement's threads need discussion_view there (the API's check):

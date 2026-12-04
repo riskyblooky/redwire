@@ -129,8 +129,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                 // Any resource change can move a tab badge — refresh the counts.
                 queryClient.invalidateQueries({ queryKey: ['engagements', id, 'counts'] });
                 // Refresh activity log tab
-                queryClient.invalidateQueries({ queryKey: ['engagement-logs', id] });
-                queryClient.invalidateQueries({ queryKey: ['engagement-recent-activity', id] });
+                queryClient.invalidateQueries({ queryKey: ['activity', id] });
                 // Refresh cleanup artifacts
                 if (rt === 'cleanup_artifact') {
                     queryClient.invalidateQueries({ queryKey: ['engagements', id, 'cleanup-artifacts'] });

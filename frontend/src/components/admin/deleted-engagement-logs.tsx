@@ -1,43 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, History, Loader2 } from 'lucide-react';
-import api from '@/lib/api';
-import type { ListEnvelope } from '@/lib/fetch-page';
+import { useDeletedEngagementLogEntries, useDeletedEngagementLogs, type DeletedEngagementLogGroup } from '@/lib/hooks/use-admin';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
-interface LogGroup {
-    engagement_id: string;
-    engagement_name?: string | null;
-    deleted_at?: string | null;
-    deleted_by?: string | null;
-    log_count: number;
-    first_at?: string | null;
-    last_at?: string | null;
-}
-
-interface LogEntry {
-    id: string;
-    created_at: string;
-    username?: string | null;
-    action: string;
-    resource_type: string;
-    resource_id: string;
-    resource_name?: string | null;
-    details?: string | null;
-}
+type LogGroup = DeletedEngagementLogGroup;
 
 const fmt = (d?: string | null) => (d ? new Date(d + (d.endsWith('Z') ? '' : 'Z')).toLocaleString() : '—');
 
 function GroupRows({ engagementId }: { engagementId: string }) {
-    const { data = [], isLoading } = useQuery<LogEntry[]>({
-        queryKey: ['admin', 'deleted-engagement-logs', engagementId],
-        queryFn: async () => (await api.get<ListEnvelope<any>>(`/admin/deleted-engagement-logs/${engagementId}`, { params: { limit: 1000 } })).data.items,
-        staleTime: 30_000,
-    });
+    const { data = [], isLoading } = useDeletedEngagementLogEntries(engagementId);
     if (isLoading) return <div className="py-4 text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin text-slate-500" /></div>;
     return (
         <div className="max-h-[420px] overflow-auto">
@@ -73,11 +48,7 @@ function GroupRows({ engagementId }: { engagementId: string }) {
 /** Audit trail of deleted engagements — activity rows kept after deletion. */
 export function DeletedEngagementLogs() {
     const [open, setOpen] = useState<string | null>(null);
-    const { data: groups = [], isLoading } = useQuery<LogGroup[]>({
-        queryKey: ['admin', 'deleted-engagement-logs'],
-        queryFn: async () => (await api.get<ListEnvelope<any>>('/admin/deleted-engagement-logs')).data.items,
-        staleTime: 30_000,
-    });
+    const { data: groups = [], isLoading } = useDeletedEngagementLogs();
 
     return (
         <Card className="border-slate-800 bg-slate-900/50">

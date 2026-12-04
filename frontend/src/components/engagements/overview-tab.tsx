@@ -37,9 +37,7 @@ import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { EngagementSkillsOverviewCard } from '@/components/engagements/engagement-skills-overview-card';
 
 import { formatDistanceToNow } from 'date-fns';
-import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import api from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
@@ -52,7 +50,7 @@ import {
 } from 'recharts';
 import { ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
-import type { ActivityLog as DiscussionActivityLog } from '@/lib/hooks/use-discussions';
+import { useRecentActivity, type ActivityLog as DiscussionActivityLog } from '@/lib/hooks/use-discussions';
 
 // Types
 type ActivityLog = DiscussionActivityLog & { finding_id?: string };
@@ -130,14 +128,7 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
     const typeLabels: Record<string, string> = {};
     engagementTypes.forEach((t: any) => { typeLabels[t.name] = t.description || t.name; });
 
-    const { data: activities = [] } = useQuery({
-        queryKey: ['engagement-recent-activity', engagementId],
-        queryFn: async () => {
-            const response = await api.get<{ items: ActivityLog[]; total: number }>(`/discussions/activity?engagement_id=${engagementId}&limit=5`);
-            return response.data?.items ?? response.data ?? [];
-        },
-        enabled: !!engagementId,
-    });
+    const { data: activities = [] } = useRecentActivity(engagementId);
 
     // Stats
     const getDuration = () => {

@@ -20,6 +20,8 @@ interface AuthState {
     logout: () => void;
     checkAuth: () => Promise<void>;
     setUser: (user: User) => void;
+    /** Re-read /auth/me (after a 2FA or password change). */
+    reloadUser: () => Promise<void>;
     clearMustChangePassword: () => void;
 }
 
@@ -189,5 +191,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         }
     },
     setUser: (user: User) => set({ user }),
+    reloadUser: async () => {
+        const { data } = await api.get('/auth/me');
+        set({ user: data });
+    },
     clearMustChangePassword: () => set({ mustChangePassword: false }),
 }));

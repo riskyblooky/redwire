@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNow } from 'date-fns';
 import {
     Search, Filter, ArrowUp, ArrowDown, User as UserIcon,
     History, X, ArrowRight, ChevronLeft, ChevronRight,
     ChevronsLeft, ChevronsRight,
 } from 'lucide-react';
-import { api } from '@/lib/api';
+import { useActivityFeed, type ActivityFeedChange, type ActivityFeedItem } from '@/lib/hooks/use-discussions';
 import { cn, parseUTCDate } from '@/lib/utils';
 import { displayName } from '@/lib/display-name';
 import { useDebounce } from '@/lib/hooks/use-debounce';
@@ -29,24 +29,8 @@ import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { useEngagement } from '@/lib/hooks/use-engagements';
 import { Spinner } from '@/components/ui/spinner';
 
-interface FeedChange { field: string; label: string; old: string | null; new: string | null }
-interface FeedItem {
-    id: string;
-    created_at: string;
-    actor: string | null;
-    actor_username: string | null;
-    actor_full_name: string | null;
-    actor_profile_photo: string | null;
-    action: string;
-    action_category: string;
-    resource_type: string;
-    resource_id: string;
-    resource_name?: string | null;
-    details?: string | null;
-    content_kind: 'text' | 'diff' | 'none';
-    content?: string | null;
-    changes: FeedChange[];
-}
+type FeedChange = ActivityFeedChange;
+type FeedItem = ActivityFeedItem;
 
 const PAGE_SIZE = 20;
 
@@ -254,34 +238,25 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
         resourceId: engagementId,
         onMessage: (data) => {
             if (data.type === 'activity_log') {
-                queryClient.invalidateQueries({ queryKey: ['engagement-feed', engagementId] });
+                queryClient.invalidateQueries({ queryKey: ['activity', engagementId] });
             }
         },
     });
 
     const { data: engagement } = useEngagement(engagementId);
 
-    const { data, isLoading } = useQuery({
-        queryKey: ['engagement-feed', engagementId, debouncedSearch, types, itemIds, actionCategories, userIds, dateFrom, dateTo, includeAll, sortOrder, page],
-        refetchOnMount: 'always',
-        queryFn: async () => {
-            const params = new URLSearchParams();
-            params.append('engagement_id', engagementId);
-            if (debouncedSearch) params.append('q', debouncedSearch);
-            if (types.length) params.append('resource_types', types.join(','));
-            if (itemIds.length) params.append('resource_ids', itemIds.join(','));
-            if (actionCategories.length) params.append('action_categories', actionCategories.join(','));
-            if (userIds.length) params.append('user_ids', userIds.join(','));
-            if (dateFrom) params.append('start_date', `${dateFrom}T00:00:00`);
-            if (dateTo) params.append('end_date', `${dateTo}T23:59:59`);
-            if (includeAll) params.append('include_all', 'true');
-            params.append('sort_order', sortOrder);
-            params.append('limit', String(PAGE_SIZE));
-            params.append('skip', String((page - 1) * PAGE_SIZE));
-            const res = await api.get<{ items: FeedItem[]; total: number }>(`/discussions/activity/feed?${params.toString()}`);
-            return res.data;
-        },
-        enabled: !!engagementId,
+    const { data, isLoading } = useActivityFeed(engagementId, {
+        q: debouncedSearch,
+        resource_types: types.join(','),
+        resource_ids: itemIds.join(','),
+        action_categories: actionCategories.join(','),
+        user_ids: userIds.join(','),
+        start_date: dateFrom ? `${dateFrom}T00:00:00` : undefined,
+        end_date: dateTo ? `${dateTo}T23:59:59` : undefined,
+        include_all: includeAll || undefined,
+        sort_order: sortOrder,
+        limit: PAGE_SIZE,
+        skip: (page - 1) * PAGE_SIZE,
     });
 
     const items = data?.items ?? [];

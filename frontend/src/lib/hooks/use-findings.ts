@@ -225,6 +225,7 @@ export function useUpdateFinding() {
             queryClient.invalidateQueries({ queryKey: ['findings', data.id] });
             queryClient.invalidateQueries({ queryKey: ['engagements', data.engagement_id] });
             queryClient.invalidateQueries({ queryKey: ['versions', 'finding', data.id] });
+            queryClient.invalidateQueries({ queryKey: ['remediation-summary'] });
         },
     });
 }
@@ -386,6 +387,16 @@ export const useUnarchiveFindingTemplate = templateAction('unarchive');
 
 // Tags live in use-tags.ts; re-exported for the existing importers.
 export { useTags } from './use-tags';
+
+/** Per-finding remediation progress (assets remediated) and cleanup for an engagement. */
+export function useRemediationSummary(engagementId: string | undefined) {
+    return useQuery({
+        queryKey: ['remediation-summary', engagementId],
+        queryFn: async () => (await api.get('/findings/remediation-summary', { params: { engagement_id: engagementId } })).data,
+        enabled: !!engagementId,
+        staleTime: 30_000,
+    });
+}
 
 /** Mark one of a finding's assets remediated, or reopen it. */
 export async function setAssetRemediation(

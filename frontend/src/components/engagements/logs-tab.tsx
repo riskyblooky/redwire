@@ -50,9 +50,7 @@ import {
     Link as LinkIcon,
     Sparkles
 } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api';
-import type { ActivityLog } from '@/lib/hooks/use-discussions';
+import { fetchThread, useActivityLog, type ActivityLog } from '@/lib/hooks/use-discussions';
 import { Badge } from '@/components/ui/badge';
 import { formatDistanceToNow } from 'date-fns';
 import { parseUTCDate } from '@/lib/utils';
@@ -101,8 +99,9 @@ const PAGE_SIZE = 25;
 // / testcase / asset / engagement it lives on, opening (?threadId=) the thread.
 const THREAD_ROUTE: Record<string, string> = { finding: '/findings', testcase: '/testcases', asset: '/assets' };
 export async function openThreadFromLog(threadId: string, engagementId: string) {
-    try {
-        const { data: thread } = await api.get(`/discussions/threads/${threadId}`);
+    const thread = await fetchThread(threadId);
+    if (!thread) return; // deleted: nothing to navigate to
+    {
         const rt = (thread.resource_type || '').toLowerCase();
         let base: string;
         if (rt === 'engagement') base = `/engagements/${thread.resource_id || engagementId}?tab=overview`;
@@ -110,8 +109,6 @@ export async function openThreadFromLog(threadId: string, engagementId: string) 
         else if (THREAD_ROUTE[rt] && thread.resource_id) base = `${THREAD_ROUTE[rt]}/${thread.resource_id}?engagementId=${thread.engagement_id || engagementId}`;
         else base = `/engagements/${engagementId}?tab=overview`;
         window.location.assign(`${base}&threadId=${thread.id}`);
-    } catch {
-        // Thread was likely deleted — nothing to navigate to.
     }
 }
 
@@ -136,7 +133,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
         resourceId: engagementId,
         onMessage: (data) => {
             if (data.type === 'activity_log') {
-                queryClient.invalidateQueries({ queryKey: ['engagement-logs', engagementId] });
+                queryClient.invalidateQueries({ queryKey: ['activity', engagementId] });
             }
         }
     });
@@ -144,24 +141,15 @@ export function LogsTab({ engagementId }: LogsTabProps) {
     // Fetch engagement details to get assigned users for filter
     const { data: engagement } = useEngagement(engagementId);
 
-    const { data: logsData, isLoading } = useQuery({
-        queryKey: ['engagement-logs', engagementId, debouncedSearch, resourceType, actionFilter, userFilter, sortOrder, currentPage],
-        refetchOnMount: 'always',
-        queryFn: async () => {
-            const params = new URLSearchParams();
-            if (debouncedSearch) params.append('q', debouncedSearch);
-            if (resourceType && resourceType !== 'all') params.append('resource_type', resourceType);
-            if (actionFilter && actionFilter !== 'all') params.append('action', actionFilter);
-            if (userFilter && userFilter !== 'all') params.append('user_id', userFilter);
-            params.append('sort_order', sortOrder);
-            params.append('sort_by', 'created_at');
-            params.append('limit', String(PAGE_SIZE));
-            params.append('skip', String((currentPage - 1) * PAGE_SIZE));
-
-            const response = await api.get<{ items: ActivityLog[]; total: number }>(`/discussions/activity?engagement_id=${engagementId}&${params.toString()}`);
-            return response.data;
-        },
-        enabled: !!engagementId,
+    const { data: logsData, isLoading } = useActivityLog(engagementId, {
+        q: debouncedSearch,
+        resource_type: resourceType !== 'all' ? resourceType : undefined,
+        action: actionFilter !== 'all' ? actionFilter : undefined,
+        user_id: userFilter !== 'all' ? userFilter : undefined,
+        sort_order: sortOrder,
+        sort_by: 'created_at',
+        limit: PAGE_SIZE,
+        skip: (currentPage - 1) * PAGE_SIZE,
     });
 
     const logs = logsData?.items ?? [];

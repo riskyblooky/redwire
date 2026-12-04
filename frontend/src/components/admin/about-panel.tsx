@@ -12,32 +12,17 @@
  * the backend falls back to a ``git rev-parse`` probe against the
  * mounted source; if THAT fails too the field is ``"unknown"``.
  */
-import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import api from '@/lib/api';
+import { useHealth, type HealthPayload } from '@/lib/hooks/use-admin';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Info, GitCommit, Clock, Package, Copy, Check, ScrollText, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Spinner } from '@/components/ui/spinner';
 
-interface HealthPayload {
-    status: string;
-    service: string;
-    version: string;
-    commit: string;
-    build_time: string;
-}
 
 export function AboutPanel() {
-    const { data, isLoading, error } = useQuery<HealthPayload>({
-        queryKey: ['about', 'health'],
-        queryFn: async () => {
-            const { data } = await api.get<HealthPayload>('/health');
-            return data;
-        },
-        staleTime: 60_000,
-    });
+    const { data, isLoading, error } = useHealth();
 
     const [copiedKey, setCopiedKey] = useState<string | null>(null);
     const copy = async (key: string, value: string) => {
