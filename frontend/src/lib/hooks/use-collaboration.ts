@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/auth-store';
-import { getFreshAccessToken, wsBaseUrl } from '@/lib/api';
-import { createReconnectPolicy } from '@/lib/ws-reconnect';
+import { createReconnectPolicy, openAuthedSocket, wsUrl } from '@/lib/ws-reconnect';
 
 /**
  * A WebSocket event. Server nudges (utils.collaboration.broadcast_live)
@@ -118,15 +117,6 @@ function identify(ch: Channel) {
     }));
 }
 
-function channelUrl(resourceType: string, resourceId: string): string {
-    // Token is intentionally NOT in the URL — the backend reads it from the
-    // first message after accept() (routers/websocket.py::_auth_via_first_frame).
-    // A bearer JWT in a query string leaks to every URL sink: browser
-    // history, nginx access logs, Referer headers (CWE-598). And the URL is
-    // not logged to the console (GHSA-7x2f-ff7r-h388 #3, CWE-532).
-    return `${wsBaseUrl()}/ws/${resourceType}/${resourceId}`;
-}
-
 function handleMessage(ch: Channel, data: any) {
     for (const s of ch.subs) s.onMessage(data);
     if (data.type === 'presence_update') {
@@ -154,19 +144,13 @@ function handleMessage(ch: Channel, data: any) {
 
 async function connect(ch: Channel) {
     if (ch.closed) return;
-    // Fresh per connect (see getFreshAccessToken), not the mount-time one.
-    const token = await getFreshAccessToken();
-    if (ch.closed || !token) return;
-
-    const ws = new window.WebSocket(channelUrl(ch.resourceType, ch.resourceId));
+    const ws = await openAuthedSocket(wsUrl(`${ch.resourceType}/${ch.resourceId}`), { isCancelled: () => ch.closed });
+    if (!ws) return;
     ch.ws = ws;
     ch.sentMode = null;
 
     ws.onopen = () => {
         if (ch.closed) { ws.close(); return; }
-        // First frame MUST be the auth bearer: the backend closes with 1008
-        // if it doesn't arrive within _AUTH_FRAME_TIMEOUT_S.
-        ws.send(JSON.stringify({ type: 'auth', token }));
         if (ch.userClearTimer) clearTimeout(ch.userClearTimer);
         setChannelState(ch, { isConnected: true });
         identify(ch);

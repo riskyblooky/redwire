@@ -25,8 +25,7 @@ import * as encoding from 'lib0/encoding';
 import * as decoding from 'lib0/decoding';
 import { fixedCursorPlugin } from '@/lib/fixed-cursor-plugin';
 import { useAuthStore } from '@/stores/auth-store';
-import { getFreshAccessToken, wsBaseUrl } from '@/lib/api';
-import { createReconnectPolicy } from '@/lib/ws-reconnect';
+import { createReconnectPolicy, openAuthedSocket, wsUrl } from '@/lib/ws-reconnect';
 
 const MSG_SYNC = 0;
 const MSG_AWARENESS = 1;
@@ -66,11 +65,7 @@ export function getCursorColor(userId: string): string {
 
 /** wss URL for a relay path such as `note/<id>` or `field/finding/<id>/impact`. */
 export function yjsSocketUrl(path: string): string {
-    const base = wsBaseUrl();
-    if (!base) return '';
-    // Token is intentionally NOT in the URL — it's sent as the first frame
-    // after open. CWE-598 (bearer-in-URL).
-    return `${base}/ws/yjs/${path}?tab=${encodeURIComponent(TAB_ID)}`;
+    return wsUrl(`yjs/${path}`, { tab: TAB_ID });
 }
 
 /** TipTap extension drawing peers' carets from awareness. */
@@ -162,7 +157,7 @@ export function useYjsRoom({ path, editorRef, seed, onRequestSave, autosave }: U
     const displayName = currentUser?.full_name || currentUser?.username || 'Anonymous';
     const displayNameRef = useRef(displayName);
     displayNameRef.current = displayName;
-    const wsUrl = useMemo(() => (path ? yjsSocketUrl(path) : ''), [path]);
+    const socketUrl = useMemo(() => (path ? yjsSocketUrl(path) : ''), [path]);
 
     // Latest callbacks without re-running the connection effect.
     const seedRef = useLatest(seed);
@@ -226,7 +221,7 @@ export function useYjsRoom({ path, editorRef, seed, onRequestSave, autosave }: U
     }, [contentSource, autosaveRef, flushSave]);
 
     useEffect(() => {
-        if (typeof window === 'undefined' || !wsUrl || !userId) return;
+        if (typeof window === 'undefined' || !socketUrl || !userId) return;
         const token = localStorage.getItem('access_token');
         if (!token) return;
 
@@ -295,13 +290,10 @@ export function useYjsRoom({ path, editorRef, seed, onRequestSave, autosave }: U
 
         const connect = async () => {
             if (isCleaningUp) return;
-            // Fresh per connect: a reconnect after the token lapsed must not
-            // replay the one captured at mount.
-            const token = await getFreshAccessToken();
-            if (isCleaningUp || !token) return;
+            const opened = await openAuthedSocket(socketUrl, { isCancelled: () => isCleaningUp, binaryType: 'arraybuffer' });
+            if (!opened) return;
             setStatus('connecting');
-            ws = new WebSocket(wsUrl);
-            ws.binaryType = 'arraybuffer';
+            ws = opened;
             current = ws;
             socketRef.current = ws;
             setSocket(ws);
@@ -312,9 +304,7 @@ export function useYjsRoom({ path, editorRef, seed, onRequestSave, autosave }: U
                 clearTimeout(readyFallbackTimer);
                 readyFallbackTimer = setTimeout(() => setHasSynced(true), 2_000);
 
-                // FIRST frame MUST be the auth bearer (backend closes 1008 after
-                // 5s without it — _AUTH_FRAME_TIMEOUT_S in routers/websocket.py).
-                ws.send(JSON.stringify({ type: 'auth', token }));
+                // The auth frame already went (openAuthedSocket's open listener).
                 // Our Y.js clientID, so the server can tell peers to drop our
                 // cursor when we disconnect.
                 ws.send(JSON.stringify({ type: 'register_client_id', client_id: ydoc.clientID }));
@@ -523,7 +513,7 @@ export function useYjsRoom({ path, editorRef, seed, onRequestSave, autosave }: U
             current = null;
             setSocket(null);
         };
-    }, [wsUrl, userId, ydoc, awareness, userColor, editorRef, seedRef, onRequestSaveRef, flushSaveRef]);
+    }, [socketUrl, userId, ydoc, awareness, userColor, editorRef, seedRef, onRequestSaveRef, flushSaveRef]);
 
     // A renamed user updates their cursor label in place, without rejoining.
     useEffect(() => {

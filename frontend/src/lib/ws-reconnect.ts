@@ -1,5 +1,5 @@
 /**
- * Reconnect policy shared by the WebSocket clients (use-collaboration,
+ * Connection + reconnect policy shared by the WebSocket clients (use-collaboration,
  * yjs-room).
  *
  * - Backoff 2s → 30s, retried indefinitely: an outage longer than a few
@@ -15,6 +15,8 @@
  * - Coming back online or to a visible tab reconnects straight away
  *   rather than waiting out the backoff.
  */
+import { getFreshAccessToken, wsBaseUrl } from '@/lib/api';
+
 const MIN_DELAY_MS = 2_000;
 const MAX_DELAY_MS = 30_000;
 const POLICY_VIOLATION = 1008;
@@ -73,4 +75,41 @@ export function createReconnectPolicy(connect: () => void): ReconnectPolicy {
             document.removeEventListener('visibilitychange', onVisible);
         },
     };
+}
+
+/**
+ * `wss://…/api/ws/<path>` for a WebSocket route (empty during SSR).
+ * The token is never in the URL (CWE-598: it would leak to history, nginx
+ * logs and Referer); openAuthedSocket sends it as the first frame.
+ */
+export function wsUrl(path: string, query?: Record<string, string>): string {
+    const base = wsBaseUrl();
+    if (!base) return '';
+    const qs = query ? `?${new URLSearchParams(query)}` : '';
+    return `${base}/ws/${path}${qs}`;
+}
+
+/**
+ * Open a socket that authenticates with its first frame, as every backend
+ * WebSocket route requires (routers/websocket.py::_auth_via_first_frame
+ * closes with 1008 after a few seconds without it). The token is fetched
+ * fresh per connect, so a reconnect after it lapsed doesn't replay the
+ * mount-time one. Returns null when the caller went away meanwhile or there
+ * is no session. The auth frame is sent by an `open` listener registered
+ * before the caller's `onopen`, so it always goes first; if the caller is
+ * gone by then the socket is closed instead.
+ */
+export async function openAuthedSocket(
+    url: string,
+    { isCancelled, binaryType }: { isCancelled: () => boolean; binaryType?: BinaryType },
+): Promise<WebSocket | null> {
+    const token = await getFreshAccessToken();
+    if (isCancelled() || !token || !url) return null;
+    const ws = new window.WebSocket(url);
+    if (binaryType) ws.binaryType = binaryType;
+    ws.addEventListener('open', () => {
+        if (isCancelled()) { ws.close(); return; }
+        ws.send(JSON.stringify({ type: 'auth', token }));
+    });
+    return ws;
 }
