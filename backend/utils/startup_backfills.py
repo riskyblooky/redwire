@@ -122,4 +122,4 @@ if __name__ == "__main__":  # pragma: no cover - manual use
     from database import AsyncSessionLocal
 
     logging.basicConfig(level=logging.INFO)
-    print(asyncio.run(run_encryption_backfills(AsyncSessionLocal)))
+    logger.info("results: %s", asyncio.run(run_encryption_backfills(AsyncSessionLocal)))

@@ -44,6 +44,8 @@ run() { (cd "$T" && PATH="$T/bin:$PATH" "$@"); }
 
 echo "syntax"
 for s in deploy_server.sh backup.sh sync_templates.sh init-ssl.sh; do
+    # sync_templates.sh isn't in the public repo.
+    [ -f "$SCRIPTS/$s" ] || { [ "$s" = sync_templates.sh ] && continue; }
     check "bash -n $s" bash -n "$SCRIPTS/$s"
 done
 
