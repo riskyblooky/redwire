@@ -41,10 +41,17 @@ export default function DashboardGrid({ layout, isEditing, onLayoutChange, child
         });
     }, []);
 
-    const handleChange = useCallback((newLayout: any[]) => {
-        if (!isEditing) return;
-        onLayoutChange(newLayout);
-    }, [isEditing, onLayoutChange]);
+    // The saved layout is the 6-column (lg) one. Narrower breakpoints are
+    // derived from it by react-grid-layout and never saved: handing every
+    // breakpoint the same 6-column layout made a 4- or 2-column render
+    // squeeze it and report the squeezed copy, which then overwrote lg.
+    const [breakpoint, setBreakpoint] = useState('lg');
+    const editable = isEditing && breakpoint === 'lg';
+
+    const handleChange = useCallback((_current: any[], all: Record<string, any[]>) => {
+        if (!editable || !all?.lg) return;
+        onLayoutChange(all.lg);
+    }, [editable, onLayoutChange]);
 
     if (!GridComponent) {
         return (
@@ -57,23 +64,33 @@ export default function DashboardGrid({ layout, isEditing, onLayoutChange, child
     const ResponsiveGridLayout = GridComponent;
 
     return (
+        <>
+        {isEditing && !editable && (
+            <p className="mb-3 rounded-md border border-slate-800 bg-slate-900/50 px-3 py-2 text-xs text-muted-foreground">
+                Widen the window to rearrange widgets: the layout is arranged on the full-width grid and reflowed for smaller screens.
+            </p>
+        )}
         <ResponsiveGridLayout
             className="dashboard-grid"
-            layouts={{ lg: layout, md: layout, sm: layout }}
-            breakpoints={{ lg: 1200, md: 996, sm: 768 }}
+            layouts={{ lg: layout }}
+            // Measured on the grid's container (window minus the sidebar), so lg
+            // starts where a desktop window's content area does.
+            breakpoints={{ lg: 900, md: 600, sm: 0 }}
             cols={{ lg: 6, md: 4, sm: 2 }}
             rowHeight={130}
             margin={[12, 12]}
             containerPadding={[0, 0]}
-            isDraggable={isEditing}
-            isResizable={isEditing}
+            isDraggable={editable}
+            isResizable={editable}
             compactType="vertical"
             onLayoutChange={handleChange}
+            onBreakpointChange={(bp: string) => setBreakpoint(bp)}
             draggableHandle=".rgl-drag-handle"
             resizeHandles={['se']}
             useCSSTransforms={true}
         >
             {children}
         </ResponsiveGridLayout>
+        </>
     );
 }
