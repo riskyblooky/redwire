@@ -62,6 +62,13 @@ def _plugin_settings():
     return count_legacy_plugin_settings_rows, backfill_legacy_plugin_settings
 
 
+
+def _automation_actions():
+    from utils.automation_actions_field_migration import (
+        backfill_legacy_automation_actions, count_legacy_automation_actions_rows)
+    return count_legacy_automation_actions_rows, backfill_legacy_automation_actions
+
+
 ENCRYPTION_BACKFILLS: tuple[Backfill, ...] = (
     Backfill("vault-encryption", "legacy vault file(s)",
              "GHSA-3r7j-7h5r-gxgx: vault files uploaded before RDW-057 sit plaintext in object storage",
@@ -78,6 +85,9 @@ ENCRYPTION_BACKFILLS: tuple[Backfill, ...] = (
     Backfill("plugin-settings", "row(s) with unencrypted value",
              "PluginSetting.value -> EncryptedText: plugin API keys / passwords were plaintext",
              _plugin_settings),
+    Backfill("automation-actions", "rule(s) with unencrypted actions",
+             "AutomationRule.actions -> EncryptedJSON: webhook URLs (the receiver's credential) were plaintext",
+             _automation_actions),
 )
 
 

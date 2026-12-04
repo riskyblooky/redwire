@@ -14,6 +14,7 @@ from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission
 from auth.rbac import check_engagement_permission, permission_denied, writes_every_engagement
 from rate_limit import limiter
+from utils.automation_secrets import MaskedSecretError, mask_actions, restore_webhook_secrets
 
 # UUID-shape used by every PK in this codebase (`str(uuid.uuid4())`).
 from schemas.automation import (
@@ -62,7 +63,8 @@ def _rule_to_dict(rule: AutomationRule) -> dict:
         "description": rule.description,
         "trigger_type": rule.trigger_type,
         "conditions": rule.conditions or [],
-        "actions": rule.actions or [],
+        # Webhook URLs / header values are credentials: masked (utils/automation_secrets).
+        "actions": mask_actions(rule.actions),
         "is_enabled": rule.is_enabled,
         "created_by": rule.created_by,
         "engagement_id": rule.engagement_id,
@@ -73,6 +75,15 @@ def _rule_to_dict(rule: AutomationRule) -> dict:
         "last_triggered_at": rule.last_triggered_at.isoformat() if rule.last_triggered_at else None,
         "trigger_count": rule.trigger_count or 0,
     }
+
+
+def _actions_to_store(actions: List[ActionSchema], stored: Optional[list]) -> list[dict]:
+    """The submitted org-rule actions as stored JSON, with masked webhook
+    secrets the editor sent back swapped for the saved values."""
+    try:
+        return restore_webhook_secrets([a.model_dump(exclude_none=True) for a in actions], stored)
+    except MaskedSecretError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 def _extract_personal_message(actions: List[ActionSchema]) -> Optional[str]:
@@ -226,7 +237,7 @@ async def create_rule(
         description=data.description,
         trigger_type=data.trigger_type,
         conditions=[c.model_dump() for c in data.conditions],
-        actions=[a.model_dump(exclude_none=True) for a in data.actions],
+        actions=_actions_to_store(data.actions, None),
         is_enabled=data.is_enabled,
         created_by=current_user.id,
         engagement_id=data.engagement_id,
@@ -314,7 +325,7 @@ async def update_rule(
             ]
         else:
             await _assert_user_ids_exist(data.actions, db)
-            rule.actions = [a.model_dump(exclude_none=True) for a in data.actions]
+            rule.actions = _actions_to_store(data.actions, rule.actions)
     if "is_enabled" in sent:
         rule.is_enabled = data.is_enabled
 

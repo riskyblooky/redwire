@@ -18,6 +18,7 @@ from auth.permissions import has_global_permission
 from models.permission import Permission
 from models.user import User
 from utils.storage import storage_service
+from utils.automation_secrets import has_webhook_secrets
 from utils.uploads import read_upload_capped, content_disposition_attachment, safe_content_type, sanitize_original_filename
 # Note: vault secret columns are encrypted at rest via the EncryptedText
 # column type — reads come back as plaintext, writes encrypt on bind.
@@ -396,13 +397,14 @@ def _import_anchor(th: dict, resource_type: str) -> dict:
     }
 
 
-def _has_plaintext_secrets(vault_items, campaigns, spray_results) -> bool:
+def _has_plaintext_secrets(vault_items, campaigns, spray_results, rules=()) -> bool:
     """Whether an export carries decrypted secrets (drives the warning
     banner, the manifest flag and the export dialog's acknowledgement)."""
     return (
         any(vi.username or vi.password or vi.note or vi.file_path for vi in vault_items)
         or any(c.password_used for c in campaigns)
         or bool(spray_results)  # usernames always, passwords usually
+        or any(has_webhook_secrets(r.actions) for r in rules)  # webhook URLs
     )
 
 
@@ -447,7 +449,7 @@ def _coerce_column(col, v, parse_dt):
     column default applies). The archive is untrusted: a wrong type must not
     reach the database, where it would fail the whole import."""
     import sqlalchemy as sa
-    from utils.encrypted_types import EncryptedText
+    from utils.encrypted_types import EncryptedJSON, EncryptedText
     if v is None:
         return None if col.nullable else _SKIP
     t = col.type
@@ -467,6 +469,8 @@ def _coerce_column(col, v, parse_dt):
     if isinstance(t, sa.Float):
         return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else _SKIP
     if isinstance(t, sa.JSON):
+        return v if isinstance(v, (dict, list)) else _SKIP
+    if isinstance(t, EncryptedJSON):  # before EncryptedText: it subclasses it
         return v if isinstance(v, (dict, list)) else _SKIP
     if isinstance(t, (sa.String, EncryptedText)):
         if not isinstance(v, str):
@@ -548,9 +552,13 @@ async def export_engagement_preview(
         SprayCampaign.engagement_id == engagement_id))).scalars().all()
     spray_results = (await db.execute(select(SprayResult).where(
         SprayResult.campaign_id.in_([c.id for c in campaigns])))).scalars().all() if campaigns else []
-    contains = _has_plaintext_secrets(vault_items, campaigns, spray_results)
+    from models.automation import AutomationRule
+    rules = (await db.execute(select(AutomationRule).where(
+        AutomationRule.engagement_id == engagement_id))).scalars().all()
+    contains = _has_plaintext_secrets(vault_items, campaigns, spray_results, rules)
     return {
         "vault_item_count": len(vault_items),
+        "webhook_rule_count": sum(1 for r in rules if has_webhook_secrets(r.actions)),
         "contains_plaintext_secrets": contains,
     }
 
@@ -1035,7 +1043,7 @@ async def export_engagement(
         # follow-up (users[] auto-map, evidence path prefix-check,
         # decompression caps) — the digest layer here is specifically
         # bind-content-to-manifest.
-        _has_vault_secrets = _has_plaintext_secrets(vault_items, campaigns, spray_results)
+        _has_vault_secrets = _has_plaintext_secrets(vault_items, campaigns, spray_results, rules)
 
         members: dict[str, bytes] = {}
 
@@ -1051,7 +1059,8 @@ async def export_engagement(
                 "This archive contains plaintext credentials and/or vault file\n"
                 "attachments from an engagement (vault item username/password/\n"
                 "note columns and any uploaded FILE-type vault attachments)\n"
-                "and/or password-spray usernames and passwords.\n"
+                "and/or password-spray usernames and passwords, and/or\n"
+                "automation-rule webhook URLs (the receiver's credential).\n"
                 "\n"
                 "Vault encryption-at-rest is intentionally stripped on export so\n"
                 "the destination RedWire instance can re-encrypt under its own\n"

@@ -605,6 +605,15 @@ async def _posture(db: AsyncSession, refresh: bool = False) -> dict:
                          "'[plugin-settings]' warnings (a skipped row means it was encrypted with a different key)." if secrets_plain else "",
                          "Secrets"))
 
+    from utils.automation_actions_field_migration import count_legacy_automation_actions_rows
+    rules_plain = await count_legacy_automation_actions_rows(db)
+    checks.append(_check("automation_secrets", "Automation webhook URLs", "fail" if rules_plain else "pass",
+                         f"{rules_plain} automation rule(s) aren't encrypted under the current key." if rules_plain
+                         else "Automation actions (webhook URLs and headers) are encrypted at rest.",
+                         "They're re-encrypted at startup — restart the backend and check its log for "
+                         "'[automation-actions]' warnings (a skipped row means it was encrypted with a different key)." if rules_plain else "",
+                         "Secrets"))
+
     # Accounts
     admins = (await db.execute(select(User).where(User.is_active.is_(True), User.role.in_(_PRIVILEGED)))).scalars().all()
     # LDAP sign-ins go through RedWire's own 2FA; only SAML defers MFA to the IdP.

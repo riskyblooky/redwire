@@ -768,8 +768,16 @@ function RuleEditor({
                                                 <div className="flex-1">
                                                     <Label className="text-slate-400 text-xs">URL</Label>
                                                     <Input value={action.url || ''} onChange={(e) => updateAction(i, { url: e.target.value })}
+                                                        // A saved URL comes back masked (it's the receiver's credential):
+                                                        // focusing selects it so typing replaces it outright.
+                                                        onFocus={(e) => { if (action.url?.includes('••••')) e.target.select(); }}
                                                         placeholder="https://hooks.slack.com/services/..."
                                                         className="bg-slate-800 border-slate-700 text-white text-xs h-8 mt-1" />
+                                                    {action.url?.includes('••••') && (
+                                                        <p className="text-[10px] text-slate-500 mt-1">
+                                                            Saved URL hidden. Leave it to keep it, or type a new one.
+                                                        </p>
+                                                    )}
                                                 </div>
                                             </div>
                                             <div>

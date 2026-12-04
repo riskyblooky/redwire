@@ -11,6 +11,7 @@ from schemas.base import ResponseModel
 
 class ExportPreview(ResponseModel):
     vault_item_count: int
+    webhook_rule_count: int = 0
     contains_plaintext_secrets: bool
 
 

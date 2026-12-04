@@ -1,5 +1,6 @@
 from sqlalchemy import Column, String, DateTime, Boolean, ForeignKey, Text, Integer, JSON
 from database import Base
+from utils.encrypted_types import EncryptedJSON
 from datetime import datetime
 import uuid
 
@@ -12,7 +13,9 @@ class AutomationRule(Base):
     description = Column(Text, nullable=True)
     trigger_type = Column(String(64), nullable=False, index=True)
     conditions = Column(JSON, nullable=False, default=list)   # [{field, operator, value}]
-    actions = Column(JSON, nullable=False, default=list)       # [{type, ...config}]
+    # [{type, ...config}]. Encrypted at rest: webhook actions carry the
+    # receiver's URL, whose path is the credential (Slack / Teams / Discord).
+    actions = Column(EncryptedJSON, nullable=False, default=list)
     is_enabled = Column(Boolean, default=True, nullable=False)
     # SET NULL: an org rule outlives its author (personal rules go with owner_user_id).
     created_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)

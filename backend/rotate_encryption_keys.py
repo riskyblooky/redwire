@@ -77,6 +77,7 @@ VAULT_DB_FIELDS = {
     "auth_settings": ("key", ("value",)),
     "ai_settings": ("key", ("value",)),
     "plugin_settings": ("id", ("value",)),
+    "automation_rules": ("id", ("actions",)),
 }
 # MinIO-backed file columns (object key in column, Fernet-encrypted body)
 VAULT_FILE_TABLES = ("vault_items", "infra_vault_items")

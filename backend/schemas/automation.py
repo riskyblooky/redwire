@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from pydantic import Field
 from pydantic import field_validator
 from typing import List
+from utils.automation_secrets import MASK
 from utils.ssrf import OutboundURLError
 from utils.ssrf import validate_outbound_url_sync
 import re
@@ -114,7 +115,9 @@ class ActionSchema(BaseModel):
     def _validate_url(cls, v: Optional[str]) -> Optional[str]:
         # SSRF guard (GHSA-7f74-569m-w73h): refuse to store a webhook URL that
         # points at a non-public address. Re-checked at fire time too.
-        if v:
+        # A masked URL (utils/automation_secrets) is the editor echoing the
+        # saved one back; the router swaps it for the stored value or refuses.
+        if v and MASK not in v:
             try:
                 validate_outbound_url_sync(v)
             except OutboundURLError as e:

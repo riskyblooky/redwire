@@ -199,7 +199,7 @@ Four things need backup. In priority order:
 
 | # | What | Where | If lost |
 |---|---|---|---|
-| 1 | `VAULT_ENCRYPTION_KEY` + `TOTP_ENCRYPTION_KEY` | `.env` | Every vault credential + every user's TOTP secret becomes unrecoverable. There is no admin override for lost-key decrypt. |
+| 1 | `VAULT_ENCRYPTION_KEY` + `TOTP_ENCRYPTION_KEY` | `.env` | Every vault credential, every automation rule's actions + every user's TOTP secret becomes unrecoverable. There is no admin override for lost-key decrypt. |
 | 2 | Postgres data | `postgres_data` Docker volume | All engagements, findings, users, audit trail, settings |
 | 3 | MinIO evidence bucket | `minio_data` Docker volume | Uploaded evidence files, generated reports, plugin assets |
 | 4 | `.env` (rest of it) | Install directory | Config only — you can regenerate on install, but you'll lose custom values |
@@ -402,7 +402,8 @@ docker compose up -d backend    # recreate: `restart` keeps the old environment
 ### `VAULT_ENCRYPTION_KEY` / `TOTP_ENCRYPTION_KEY`
 
 **Do not just change these.** The vault, spray results, auth settings
-(LDAP/SMTP/SAML secrets), plugin settings and TOTP seeds are encrypted
+(LDAP/SMTP/SAML secrets), plugin settings, automation rule actions
+(webhook URLs) and TOTP seeds are encrypted
 under the current keys. Changing a key without re-encrypting the data
 leaves that data unreadable, exactly like losing the key.
 

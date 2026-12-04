@@ -29,6 +29,7 @@ at module import time (preserves the test-suite import shape).
 
 from __future__ import annotations
 
+import json
 from typing import Optional
 
 from sqlalchemy.types import TypeDecorator, Text
@@ -71,3 +72,34 @@ class EncryptedText(TypeDecorator):
             # and not a decrypt failure worth a warning.
             return ""
         return decrypt_field(value)
+
+
+class EncryptedJSON(EncryptedText):
+    """JSON document (list / dict) stored as one Fernet token.
+
+    For JSON columns that carry secrets inline (automation actions hold
+    webhook URLs, whose path is the credential for Slack / Teams /
+    Discord). Subclasses EncryptedText so the key-rotation map guard
+    covers it; the stored ciphertext is an ordinary encrypted string.
+    A value that doesn't decrypt reads as ``None`` (fail closed).
+    """
+
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect) -> Optional[str]:
+        if value is None:
+            return None
+        if not isinstance(value, (list, dict)):
+            raise TypeError(
+                f"EncryptedJSON only accepts list | dict | None, got {type(value).__name__}"
+            )
+        return encrypt_field(json.dumps(value, separators=(",", ":")))
+
+    def process_result_value(self, value: Optional[str], dialect):
+        plain = super().process_result_value(value, dialect)
+        if not plain:
+            return None
+        try:
+            return json.loads(plain)
+        except ValueError:
+            return None

@@ -26,6 +26,7 @@ export function EngagementExportModal({
     const [previewLoading, setPreviewLoading] = useState(true);
     const [containsSecrets, setContainsSecrets] = useState(false);
     const [vaultCount, setVaultCount] = useState(0);
+    const [webhookCount, setWebhookCount] = useState(0);
     const [ack, setAck] = useState(false);
     const [showPwSection, setShowPwSection] = useState(false);
     const [passphrase, setPassphrase] = useState('');
@@ -39,6 +40,7 @@ export function EngagementExportModal({
             .then((r) => {
                 setContainsSecrets(!!r.data.contains_plaintext_secrets);
                 setVaultCount(r.data.vault_item_count || 0);
+                setWebhookCount(r.data.webhook_rule_count || 0);
             })
             .catch((err: any) => {
                 toast.error(apiErrorMessage(err, 'Failed to load export preview'));
@@ -164,11 +166,20 @@ export function EngagementExportModal({
                                         <p className="font-semibold text-red-400">
                                             This export will contain plaintext credentials.
                                         </p>
-                                        <p className="text-slate-300">
-                                            {vaultCount} vault item{vaultCount === 1 ? '' : 's'} on this engagement will be
-                                            written into the archive in cleartext (passwords, notes, and any uploaded
-                                            vault file attachments). Treat the resulting ZIP like a password file.
-                                        </p>
+                                        {vaultCount > 0 && (
+                                            <p className="text-slate-300">
+                                                {vaultCount} vault item{vaultCount === 1 ? '' : 's'} on this engagement will be
+                                                written into the archive in cleartext (passwords, notes, and any uploaded
+                                                vault file attachments).
+                                            </p>
+                                        )}
+                                        {webhookCount > 0 && (
+                                            <p className="text-slate-300">
+                                                {webhookCount} automation rule{webhookCount === 1 ? '' : 's'} with webhook
+                                                URLs will be written in cleartext (a webhook URL is the receiver&apos;s credential).
+                                            </p>
+                                        )}
+                                        <p className="text-slate-300">Treat the resulting ZIP like a password file.</p>
                                     </div>
                                 </div>
                                 <label className="flex items-start gap-2 text-sm text-slate-200 cursor-pointer">

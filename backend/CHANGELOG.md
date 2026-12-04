@@ -6,6 +6,9 @@ section becomes one release entry.
 
 ## [1.9.10] — Unreleased
 
+### Security
+- **Automation webhook URLs are treated as secrets.** A rule's actions are encrypted at rest under `VAULT_ENCRYPTION_KEY` (existing rules are encrypted at the next startup, and `rotate_encryption_keys.py` covers them). The API shows a webhook only as `https://host/••••` and its header values as `••••`; saving a rule with the masked URL unchanged keeps the stored one, and a masked value that matches nothing saved is refused. Engagement exports that include webhook rules carry the plaintext-secrets warning, and the Security Center flags rules that aren't encrypted.
+
 ### Fixed
 - **Deleting an engagement, finding or test case removes its stored files only once the delete commits.** The objects used to be removed in a separate step after the commit; now they go through the same after-commit queue as evidence deletes.
 - **`user.created` plugin event now fires** (it was documented in plugins/README.md but never emitted) when an admin creates a user, someone registers, or LDAP / SAML provisions an account on first login. The payload has `user_id`, `username`, `role`, `auth_provider` and `source`.
