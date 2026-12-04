@@ -17,7 +17,7 @@ The API emits naive datetimes; the frontend reads instants with
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 
@@ -44,3 +44,13 @@ def wall_clock(dt: Optional[datetime]) -> Optional[datetime]:
 def parse_iso_utc(value: str) -> datetime:
     """Parse an ISO-8601 instant (``Z`` or offset or naive-as-UTC) to naive UTC."""
     return to_naive_utc(datetime.fromisoformat(value.strip().replace("Z", "+00:00")))
+
+
+def parse_iso_range_end(value: str) -> datetime:
+    """The inclusive upper bound of a date range: a bare date ("2026-12-03")
+    means through the end of that day, not its first instant; a datetime is
+    taken as given. Shared by stats and dashboard-widget ranges."""
+    end = parse_iso_utc(value)
+    if len(value.strip()) == 10:
+        end = end + timedelta(days=1) - timedelta(microseconds=1)
+    return end

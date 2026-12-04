@@ -298,16 +298,16 @@ async def get_engagements(
     if engagement_type:
         base_filters.append(Engagement.engagement_type == engagement_type)
 
-    from datetime import datetime as _dt
+    from utils.timeutil import parse_iso_range_end, parse_iso_utc
     if start_date_from:
         try:
-            dt_from = _dt.fromisoformat(start_date_from)
+            dt_from = parse_iso_utc(start_date_from)
         except ValueError:
             raise HTTPException(status_code=400, detail=f"Invalid start_date_from: {start_date_from}")
         base_filters.append(Engagement.start_date >= dt_from)
     if start_date_to:
         try:
-            dt_to = _dt.fromisoformat(start_date_to)
+            dt_to = parse_iso_range_end(start_date_to)
         except ValueError:
             raise HTTPException(status_code=400, detail=f"Invalid start_date_to: {start_date_to}")
         base_filters.append(Engagement.start_date <= dt_to)

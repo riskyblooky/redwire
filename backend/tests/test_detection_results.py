@@ -159,3 +159,11 @@ def test_stats_date_only_end_includes_that_day():
     assert end.day == 3 and end.hour == 23 and start.hour == 0
     _, end = _parse_date_range("2026-12-01", "2026-12-03T10:00:00Z")
     assert end.hour == 10
+
+
+def test_range_end_helper_covers_the_whole_day():
+    from datetime import datetime
+    from utils.timeutil import parse_iso_range_end
+    assert parse_iso_range_end("2026-12-03") == datetime(2026, 12, 3, 23, 59, 59, 999999)
+    assert parse_iso_range_end("2026-12-03T10:00:00Z") == datetime(2026, 12, 3, 10, 0)
+    assert parse_iso_range_end("2026-12-03T10:00:00+02:00") == datetime(2026, 12, 3, 8, 0)

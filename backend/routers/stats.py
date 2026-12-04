@@ -16,7 +16,7 @@ from models.discussion import ActivityLog
 from auth.dependencies import get_current_user
 from auth.rbac import apply_stats_scope, scope_to_assignments
 import asyncio
-from utils.timeutil import parse_iso_utc, utcnow
+from utils.timeutil import parse_iso_range_end, parse_iso_utc, utcnow
 from utils import status_roles
 
 router = APIRouter(prefix="/stats", tags=["stats"])
@@ -26,11 +26,7 @@ def _parse_date_range(start_date: str = None, end_date: str = None, days: int = 
     """Helper to parse date range from query params."""
     if start_date and end_date:
         start = parse_iso_utc(start_date)
-        end = parse_iso_utc(end_date)
-        if len(end_date.strip()) == 10:
-            # A date-only end ("2026-12-03") means through that day, not its
-            # midnight (which left out everything created today).
-            end = end + timedelta(days=1) - timedelta(microseconds=1)
+        end = parse_iso_range_end(end_date)
         return start, end
     elif days:
         end = utcnow()
@@ -138,15 +134,7 @@ async def get_findings_timeline(
     is_admin, allowed, strip_identifiers = await apply_stats_scope(engagement_id, db, current_user)
 
     # Determine date range
-    if start_date and end_date:
-        start = parse_iso_utc(start_date)
-        end = parse_iso_utc(end_date)
-    elif days:
-        start = utcnow() - timedelta(days=days)
-        end = utcnow()
-    else:
-        start = utcnow() - timedelta(days=30)
-        end = utcnow()
+    start, end = _parse_date_range(start_date, end_date, days or 30)
 
     # Group findings by date
     date_col = func.date_trunc('day', Finding.created_at).label('date')

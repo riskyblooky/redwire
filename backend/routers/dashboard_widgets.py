@@ -710,13 +710,13 @@ async def reset_layout(
 
 
 
-def _range_bound(value: str, label: str) -> datetime:
+def _range_bound(value: str, label: str, end: bool = False) -> datetime:
     """A custom-range bound: ISO date or datetime (``Z`` or an offset is
-    converted to the naive UTC the columns store); anything else is a 400,
-    not a 500."""
-    from utils.timeutil import parse_iso_utc
+    converted to the naive UTC the columns store; a bare end date covers that
+    whole day); anything else is a 400, not a 500."""
+    from utils.timeutil import parse_iso_range_end, parse_iso_utc
     try:
-        return parse_iso_utc(value)
+        return parse_iso_range_end(value) if end else parse_iso_utc(value)
     except ValueError:
         raise HTTPException(status_code=400, detail=f"{label} must be an ISO date (YYYY-MM-DD) or datetime")
 
@@ -734,9 +734,7 @@ def _resolve_date_filter(req: QueryPreviewRequest, model):
         if req.date_start:
             conditions.append(date_col >= _range_bound(req.date_start, "date_start"))
         if req.date_end:
-            end = _range_bound(req.date_end, "date_end")
-            # A bare date ends the range at the end of that day, not its first second.
-            conditions.append(date_col < end + timedelta(days=1) if len(req.date_end) == 10 else date_col <= end)
+            conditions.append(date_col <= _range_bound(req.date_end, "date_end", end=True))
         return and_(*conditions) if conditions else None
 
     if req.date_range == "all":
