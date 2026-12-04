@@ -508,10 +508,10 @@ function ListWidget({ widget, stats, isEditing, onRemove }: {
                                 className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-slate-800/40 cursor-pointer transition-all group border border-transparent hover:border-slate-700/50">
                                 <div className="w-9 text-center shrink-0 rounded-lg bg-slate-800/60 py-1">
                                     <div className="text-[8px] font-bold text-slate-500 uppercase leading-tight">
-                                        {e.start_date ? format(parseUTCDate(e.start_date), 'MMM') : '—'}
+                                        {e.start_date ? format(parseDateOnly(e.start_date), 'MMM') : '—'}
                                     </div>
                                     <div className="text-base font-black text-white leading-tight">
-                                        {e.start_date ? format(parseUTCDate(e.start_date), 'd') : '—'}
+                                        {e.start_date ? format(parseDateOnly(e.start_date), 'd') : '—'}
                                     </div>
                                 </div>
                                 <div className="flex-1 min-w-0">
