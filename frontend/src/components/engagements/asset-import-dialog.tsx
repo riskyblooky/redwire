@@ -10,18 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import {
-    Upload,
-    FileSpreadsheet,
-    FileText,
-    Code2,
-    Download,
-    CheckCircle2,
-    XCircle,
-    AlertTriangle,
-    X,
-    Network,
-} from 'lucide-react';
+import { Upload, FileSpreadsheet, FileText, Download, CheckCircle2, AlertTriangle, X, Network } from 'lucide-react';
 import { useImportAssets, ImportResult } from '@/lib/hooks/use-assets';
 import { toast } from 'sonner';
 import { API_URL, apiErrorMessage } from '@/lib/api';

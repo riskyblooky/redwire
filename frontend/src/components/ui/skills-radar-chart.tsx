@@ -1,6 +1,5 @@
 'use client';
 
-import { useMemo } from 'react';
 import {
     RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
     Radar, ResponsiveContainer, Legend, Tooltip,

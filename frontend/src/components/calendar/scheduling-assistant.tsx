@@ -43,7 +43,7 @@ import {
 import { useTeamAvailability } from '@/lib/hooks/use-calendar';
 import { useEngagements, useUpdateEngagement } from '@/lib/hooks/use-engagements';
 import { useEngagementRoles } from '@/lib/hooks/use-admin-permissions';
-import { useEngagementSkills, useFocusFit, SKILL_LEVELS, type EngagementSkill } from '@/lib/hooks/use-skills';
+import { useEngagementSkills, useFocusFit } from '@/lib/hooks/use-skills';
 import { AuthedImg } from '@/lib/hooks/use-authed-image';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
@@ -85,7 +85,6 @@ export function SchedulingAssistant({
     selectedUserIds = [],
     selectedEvent,
 }: SchedulingAssistantProps) {
-    const [showAutoAssign, setShowAutoAssign] = useState(false);
     const [autoAssignCount, setAutoAssignCount] = useState(3);
     const [excludeBusy, setExcludeBusy] = useState(true);
     const [dateMode, setDateMode] = useState<'month' | 'custom' | 'engagement'>('month');

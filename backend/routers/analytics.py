@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, desc, or_, distinct, and_
+from sqlalchemy import select, func, desc, distinct
 from database import get_db
 from models.engagement import Engagement
 from models.finding import Finding, Severity

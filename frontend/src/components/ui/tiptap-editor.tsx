@@ -39,17 +39,13 @@ import MentionList, { MentionListRef, MentionSuggestionItem } from './mention-li
 import api, { apiErrorMessage } from '@/lib/api';
 import { trackPosition } from '@/lib/editor-position';
 import { useAuthStore } from '@/stores/auth-store';
-import { useQuery } from '@tanstack/react-query';
 
 import {
-    Bold, Italic, List as ListIcon, ListOrdered, Quote,
-    Undo, Redo, Code, Heading as HeadingIcon, Strikethrough,
-    Link as LinkIcon, Image as ImageIcon, CheckSquare, CodeXml, ChevronDown,
-    Sparkles, Send, X, ClipboardPaste, Loader2, Database,
-    Underline as UnderlineIcon, Highlighter, Palette, Subscript as SubIcon,
-    Superscript as SupIcon, AlignLeft, AlignCenter, AlignRight, AlignJustify,
-    Table as TableIcon, Trash2, Plus, Minus, Workflow, TextSelect, ListChecks, ChevronsUpDown, Hash,
-    MoreVertical, Users, Wifi, WifiOff, Eye, Check, AlertTriangle, Clock, Timer,
+    Bold, Italic, List as ListIcon, ListOrdered, Quote, Undo, Redo, Code, Heading as HeadingIcon,
+    Strikethrough, Link as LinkIcon, Image as ImageIcon, CheckSquare, CodeXml, ChevronDown, Loader2,
+    Underline as UnderlineIcon, Highlighter, Palette, Subscript as SubIcon, Superscript as SupIcon, AlignLeft,
+    AlignCenter, AlignRight, AlignJustify, Table as TableIcon, Trash2, Plus, Minus, Workflow, ChevronsUpDown,
+    Hash, MoreVertical, Users, Wifi, WifiOff, Eye, Check, AlertTriangle, Clock, Timer,
 } from 'lucide-react';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import Collaboration from '@tiptap/extension-collaboration';

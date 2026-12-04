@@ -6,17 +6,16 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status, Query, 
 from utils import listing
 from auth.rbac import has_engagement_perm
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, or_
+from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 from typing import Literal, List, Optional
-from datetime import datetime
 
 from database import get_db
 from auth.dependencies import get_current_user
 from auth.permissions import require_global_permission
 from models.user import User
 from models.permission import Permission
-from models.intel_item import IntelItem, IntelItemType, IntelSeverity
+from models.intel_item import IntelItem
 from models.intel_attachment import IntelAttachment
 from models.intel_feed import IntelFeed
 from models.finding import Finding
@@ -34,7 +33,6 @@ from utils.uploads import (
     read_upload_capped,
     sanitize_original_filename,
 )
-from utils.ssrf import validate_outbound_url, validate_outbound_url_sync, OutboundURLError
 
 import logging
 from utils import storage_tx

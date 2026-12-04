@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from auth.rbac import _STATS_SCOPE_MODE_VALID
-from datetime import datetime as _dt
 from models.user import UserRole
 from schemas.base import Instant
 from pydantic import BaseModel, EmailStr, Field, field_validator

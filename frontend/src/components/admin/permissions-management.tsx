@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { usePermissionCategories as usePermissions, useGroups, useEngagementRoles, useCreateGroup, useUpdateGroup, useDeleteGroup, useUpdateGroupPermissions, useCreateEngagementRole, useUpdateEngagementRole, useDeleteEngagementRole, useUpdateEngagementRolePermissions, Group, EngagementRole, PermissionCategory } from '@/lib/hooks/use-admin-permissions';
+import { usePermissionCategories as usePermissions, useGroups, useEngagementRoles, useCreateGroup, useDeleteGroup, useUpdateGroupPermissions, useCreateEngagementRole, useDeleteEngagementRole, useUpdateEngagementRolePermissions, Group, EngagementRole, PermissionCategory } from '@/lib/hooks/use-admin-permissions';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -29,17 +29,15 @@ export function PermissionsManagement() {
     const canManageRoles = useGlobalPermission('manage_engagement_roles');
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
-    const { data: permissionCategories, isLoading: permissionsLoading } = usePermissions();
+    const { data: permissionCategories } = usePermissions();
     const { data: groups, isLoading: groupsLoading } = useGroups();
     const { data: roles, isLoading: rolesLoading } = useEngagementRoles();
 
     const createGroup = useCreateGroup();
-    const updateGroup = useUpdateGroup();
     const deleteGroup = useDeleteGroup();
     const updateGroupPermissions = useUpdateGroupPermissions();
 
     const createRole = useCreateEngagementRole();
-    const updateRole = useUpdateEngagementRole();
     const deleteRole = useDeleteEngagementRole();
     const updateRolePermissions = useUpdateEngagementRolePermissions();
 

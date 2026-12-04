@@ -19,7 +19,7 @@ import { useState } from 'react';
 import { buildTestcaseContext } from '@/lib/ai-entity-context';
 import { useRouter, useSearchParams } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -31,16 +31,12 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { TemplatePickerDialog } from '@/components/ui/template-picker-dialog';
-import { ArrowLeft, Save, Plus, CornerDownRight, ChevronsUpDown, BookOpen, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Save, CornerDownRight, BookOpen, CheckCircle2 } from 'lucide-react';
 import { useCreateTestCase, useTestCases } from '@/lib/hooks/use-testcases';
 import { useEngagements } from '@/lib/hooks/use-engagements';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { toast } from 'sonner';
-import { useTestCaseTemplates } from '@/lib/hooks/use-testcase-templates';
-import { Checkbox } from '@/components/ui/checkbox';
 import { useTags } from '@/lib/hooks/use-tags';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';

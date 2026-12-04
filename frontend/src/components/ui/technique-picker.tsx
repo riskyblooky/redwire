@@ -24,13 +24,7 @@ import {
     PopoverTrigger,
 } from '@/components/ui/popover';
 import { useDebounce } from '@/lib/hooks/use-debounce';
-import {
-    TACTICS,
-    TECHNIQUES,
-    TECHNIQUE_MAP,
-    TACTIC_MAP,
-    type AttackTechnique,
-} from '@/lib/attack-data';
+import { TACTICS, TECHNIQUES, TECHNIQUE_MAP, type AttackTechnique } from '@/lib/attack-data';
 import {
     Search,
     X,

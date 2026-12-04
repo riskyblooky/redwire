@@ -8,10 +8,10 @@ from datetime import datetime
 from utils.uploads import content_disposition_attachment
 import logging
 import re
-from typing import Optional, List
+from typing import TYPE_CHECKING, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -20,7 +20,6 @@ from database import get_db
 from models.user import User
 from models.finding import Finding
 from models.testcase import TestCase
-from models.associations import FindingAttackTechnique, TestCaseAttackTechnique
 from auth.dependencies import get_current_user
 from auth.rbac import check_engagement_permission, has_engagement_perm, writes_every_engagement, permission_denied
 from models.permission import Permission
@@ -28,6 +27,10 @@ from models.permission import Permission
 logger = logging.getLogger(__name__)
 
 from schemas.attack import AttackCoverage, SuggestResult
+
+if TYPE_CHECKING:  # only the quoted annotations use them
+    import asyncio
+    import httpx
 
 router = APIRouter(prefix="/engagements", tags=["attack"])
 
@@ -630,12 +633,7 @@ async def export_navigator_json(
         }
         color = color_map.get(max_sev, "#94a3b8") if count else _NAV_TESTED_COLOR
 
-        # Handle sub-techniques: technique_id like T1059.001
-        base_tid = tid
-        tactic = ""
-        if "." in tid:
-            base_tid = tid  # Navigator uses full ID for sub-techniques
-
+        # Sub-techniques (T1059.001) keep their full ID: the Navigator uses it as-is.
         nav_techniques.append({
             "techniqueID": tid,
             "score": max_sev,
@@ -702,7 +700,6 @@ async def export_navigator_json(
     }
 
     # Return as downloadable JSON
-    content = json.dumps(layer, indent=2)
     filename = f"redwire_attack_{engagement.name.replace(' ', '_').lower()}.json"
 
     return JSONResponse(

@@ -1,6 +1,5 @@
 from pydantic import BaseModel, Field, field_validator, ConfigDict
 from typing import Optional, List
-from datetime import datetime
 from models.intel_item import IntelItemType, IntelSeverity
 from utils.ssrf import validate_outbound_url_sync, OutboundURLError
 from schemas._field_limits import (

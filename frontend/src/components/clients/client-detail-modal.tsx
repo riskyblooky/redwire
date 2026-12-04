@@ -61,24 +61,6 @@ function buildBreadcrumb(client: Client, allClients: Client[]): Client[] {
     return chain;
 }
 
-/** Walk up the tree to find inherited access from ancestor clients */
-function getInheritedAccess(
-    client: Client,
-    allClients: Client[],
-    allAccessMap: Map<string, ClientAccessUser[]>
-): { user: ClientAccessUser; fromClient: Client }[] {
-    const inherited: { user: ClientAccessUser; fromClient: Client }[] = [];
-    let current: Client | undefined = allClients.find(c => c.id === client.parent_id);
-    while (current) {
-        const grants = allAccessMap.get(current.id) || [];
-        for (const u of grants) {
-            inherited.push({ user: u, fromClient: current });
-        }
-        current = allClients.find(c => c.id === current!.parent_id);
-    }
-    return inherited;
-}
-
 export function ClientDetailModal({
     client,
     open,

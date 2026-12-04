@@ -1,10 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import api, { apiErrorMessage } from '@/lib/api';
-import { Mail, ArrowLeft, Send } from 'lucide-react';
+import { Mail, ArrowLeft } from 'lucide-react';
 
 /* ── reused components from login page ── */
 function GridBackground() {

@@ -142,7 +142,7 @@ class ShodanEnricher:
                 logger.info(f"Shodan enriched asset {resource_name}: "
                       f"{len(data.get('ports', []))} ports, "
                       f"{len(data.get('vulns', []))} vulns")
-        except Exception as e:
+        except Exception:
             logger.exception("Shodan enrichment of %r failed", resource_name)
 
     async def asset_ip(self, asset_id: str) -> str | None:

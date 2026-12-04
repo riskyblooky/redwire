@@ -10,9 +10,8 @@ import { toast } from 'sonner';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
-    MessageCircle, Send,
-    Sparkles, Trash2, Minus, Square, ChevronDown, ChevronRight, Brain, Plug,
-    Check, X, Wrench, Clock, ShieldCheck,
+    MessageCircle, Send, Sparkles, Trash2, Minus, Square, ChevronDown, ChevronRight, Brain, Plug, Check, X,
+    Wrench, ShieldCheck,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PUBLIC_ROUTES } from '@/lib/login-redirect';

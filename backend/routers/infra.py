@@ -6,12 +6,11 @@ from schemas.page import Page
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import select, func, or_
+from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 from typing import Literal, List, Optional
 from datetime import datetime
 import uuid
-import os
 import io
 
 from database import get_db
@@ -30,11 +29,8 @@ async def _notify_infra_change():
     await broadcast_live("dashboard", "global", "infra_updated")
 from models.user import User, UserRole
 from models.permission import Permission
-from models.infra_item import InfraItem, InfraType, InfraStatus
+from models.infra_item import InfraItem, InfraStatus
 from models.infra_vault_item import InfraVaultItem
-from models.finding import Finding
-from models.testcase import TestCase
-from models.note import Note
 from models.associations import InfraItemFinding, InfraItemTestCase, InfraItemNote, InfraVaultAccess
 from schemas.infra import (
     InfraItemCreate, InfraItemUpdate, InfraItemResponse, InfraItemDetailResponse,

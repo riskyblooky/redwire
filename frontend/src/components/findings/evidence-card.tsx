@@ -8,7 +8,7 @@ import {
     DialogContent,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { FileIcon, ExternalLink, Download, ImageIcon, FileText, FileCode, CheckCircle2, XCircle, Eye, X, ZoomIn, ZoomOut, RotateCw } from 'lucide-react';
+import { FileIcon, ExternalLink, Download, ImageIcon, FileText, FileCode, Eye, X, ZoomIn, ZoomOut, RotateCw } from 'lucide-react';
 import { getEvidenceDownloadUrl } from '@/lib/evidence-download';
 import { Evidence } from '@/lib/types';
 import { formatDistanceToNow } from 'date-fns';

@@ -54,15 +54,6 @@ export interface User {
     writes_every_engagement?: boolean;
 }
 
-// Engagement types
-export enum EngagementStatus {
-    PLANNING = 'PLANNING',
-    IN_PROGRESS = 'IN_PROGRESS',
-    REPORTING = 'REPORTING',
-    COMPLETED = 'COMPLETED',
-    ON_HOLD = 'ON_HOLD',
-}
-
 // Client types
 export interface ClientType {
     id: string;

@@ -24,7 +24,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import DashboardLayout from '@/components/layout/dashboard-layout';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -45,45 +45,14 @@ import {
     DialogDescription,
 } from '@/components/ui/dialog';
 import {
-    Radar,
-    Plus,
-    Search,
-    ExternalLink,
-    RefreshCw,
-    Shield,
-    AlertTriangle,
-    Bug,
-    FileText,
-    Newspaper,
-    Trash2,
-    Link2,
-    Rss,
-    Globe,
-    Clock,
-    ChevronRight,
-    Zap,
-    BookOpen,
-    Paperclip,
-    ShieldCheck,
-    ShieldOff,
+    Radar, Plus, Search, ExternalLink, RefreshCw, Trash2, Link2, Rss, Globe, Clock, ChevronRight, Paperclip,
+    ShieldCheck, ShieldOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
 import {
-    useIntelItems,
-    useCreateIntelItem,
-    useDeleteIntelItem,
-    useIntelItem,
-    useIntelFeeds,
-    useCreateIntelFeed,
-    useUpdateIntelFeed,
-    useDeleteIntelFeed,
-    useRefreshFeeds,
-    useLinkIntel,
-    useUnlinkIntel,
-    useUploadIntelAttachment,
-    type IntelItem,
-    type IntelItemDetail,
+    useIntelItems, useCreateIntelItem, useDeleteIntelItem, useIntelFeeds, useCreateIntelFeed,
+    useUpdateIntelFeed, useDeleteIntelFeed, useRefreshFeeds, useUploadIntelAttachment, type IntelItem,
 } from '@/lib/hooks/use-intel';
 import { IntelDetailDialog, INTEL_TYPE_CONFIG as TYPE_CONFIG, INTEL_SEVERITY_CONFIG as SEVERITY_CONFIG } from '@/components/intel/intel-detail-dialog';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';

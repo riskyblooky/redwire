@@ -18,7 +18,7 @@ import {
 } from '@/lib/hooks/use-cleanup-artifacts';
 import { CleanupDetailModal } from './cleanup-detail-modal';
 import { toast } from 'sonner';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -46,11 +46,8 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import {
-    Trash2, Plus, MoreVertical, Search,
-    Bug, CheckSquare, Link as LinkIcon, X, Pencil, Server,
-    Key, FileText, UserCog, ShieldOff, Terminal, Package, HelpCircle,
-    CheckCircle2, CheckCircle, Clock, AlertTriangle, MapPin,
-    ArrowUpDown, ArrowUp, ArrowDown,
+    Trash2, Plus, MoreVertical, Search, Bug, CheckSquare, Link as LinkIcon, Pencil, Server, Package,
+    CheckCircle2, Clock, AlertTriangle, MapPin, ArrowUpDown, ArrowUp, ArrowDown,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {

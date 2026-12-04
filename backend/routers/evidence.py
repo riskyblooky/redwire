@@ -1,15 +1,15 @@
 import asyncio
 import os
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, status, Form, Query, UploadFile, File as FastAPIFile
+from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File as FastAPIFile
 from sqlalchemy.ext.asyncio import AsyncSession
 from utils.uploads import content_disposition_attachment, read_upload_capped, safe_content_type, MAX_EVIDENCE_BYTES
 from sqlalchemy import select
-from typing import List, Optional
+from typing import Optional
 import logging
 from database import get_db
 from models.evidence import Evidence
-from models.user import User, UserRole
+from models.user import User
 from schemas.evidence import EvidenceResponse, EvidenceUpdate
 from auth.dependencies import get_current_user
 from auth.rbac import owned_perm, require_engagement_perm, role_bypasses
@@ -21,7 +21,7 @@ from models.finding import Finding
 from utils import status_roles
 from models.testcase import TestCase
 from PIL import Image
-from PIL.ExifTags import TAGS, GPSTAGS
+from PIL.ExifTags import TAGS
 import io
 from utils import storage_tx
 

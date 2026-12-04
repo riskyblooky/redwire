@@ -17,7 +17,6 @@ from schemas.user import (
 )
 from schemas.auth_settings import AuthProvidersResponse, ForgotPasswordRequest, ResetPasswordRequest
 from auth import (
-    verify_password,
     get_password_hash,
     verify_password_async,
     get_password_hash_async,
@@ -37,7 +36,6 @@ from auth import (
     generate_sp_metadata,
 )
 from datetime import datetime, timedelta
-import os
 import config
 import uuid
 
@@ -546,7 +544,7 @@ async def verify_2fa(
     # TOTP. The two are disjoint (TOTP is RFC 6238 digits-only; recovery
     # codes always contain at least one letter from the displayed
     # alphabet) so a single endpoint can route without ambiguity.
-    from auth.recovery_codes import looks_like_recovery_code, verify_code as verify_recovery_code, normalise as normalise_recovery_code
+    from auth.recovery_codes import looks_like_recovery_code, verify_code as verify_recovery_code
     from models.recovery_code import RecoveryCode
 
     if looks_like_recovery_code(body.code):

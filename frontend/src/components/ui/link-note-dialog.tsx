@@ -268,7 +268,6 @@ export function LinkNoteDialog({
                 <div className="flex border-b border-slate-800/60 px-2 gap-0.5 overflow-x-auto" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
                     {TABS.map(tab => {
                         const Icon = tab.icon;
-                        const linkedCount = linkedIds[tab.key].size;
                         return (
                             <button
                                 key={tab.key}

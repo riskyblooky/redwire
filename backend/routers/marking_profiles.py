@@ -5,7 +5,7 @@ from sqlalchemy import select
 from typing import List
 
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from models.marking_profile import MarkingProfile
 from schemas.marking_profile import (
     MarkingProfileCreate,

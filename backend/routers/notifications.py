@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status, Query
 from utils import listing
 from schemas.page import Page
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, update, delete, or_
+from sqlalchemy import select, func, update, delete
 from typing import List, Optional
 
 from database import get_db

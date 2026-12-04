@@ -1,7 +1,6 @@
 from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant, read_fields
-from typing import Optional, List
-from datetime import datetime
+from typing import Optional
 from schemas.finding import TagSummary
 from schemas.evidence import EvidenceResponse
 from schemas._field_limits import (

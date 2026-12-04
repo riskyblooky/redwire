@@ -31,30 +31,11 @@ import {
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import {
-    ArrowLeft,
-    FileIcon,
-    Download,
-    Trash2,
-    Shield,
-    User,
-    Calendar,
-    HardDrive,
-    ExternalLink,
-    CheckCircle2,
-    XCircle,
-    MessageSquare,
-    Image as ImageIcon,
-    FileText,
-    Bug,
-    CheckSquare,
-    ClipboardCheck,
-    Link2,
-    ImageOff,
-    Camera,
-    ChevronRight,
+    ArrowLeft, FileIcon, Download, Trash2, Shield, Calendar, HardDrive, ExternalLink, CheckCircle2, XCircle,
+    Image as ImageIcon, FileText, Bug, CheckSquare, ClipboardCheck, ImageOff, ChevronRight,
 } from 'lucide-react';
 import { useEvidence, useDeleteEvidence, useUpdateEvidence, useReplaceEvidenceFile, useEvidenceExif, useStripExif } from '@/lib/hooks/use-evidence';
-import { getEvidenceDownloadUrl, getEvidenceUrl } from '@/lib/evidence-download';
+import { getEvidenceDownloadUrl } from '@/lib/evidence-download';
 import { useUsers } from '@/lib/hooks/use-users';
 import ImageEditor from '@/components/ui/image-editor';
 import TextFileEditor, { isTextEditable } from '@/components/ui/text-file-editor';
@@ -249,7 +230,6 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
     }
 
     const isImage = evidence.mime_type?.startsWith('image/');
-    const isPDF = evidence.mime_type?.includes('pdf');
     const isCsvFile = isCsv(evidence.mime_type, evidence.original_filename);
     const isText = !isCsvFile && isTextEditable(evidence.mime_type, evidence.original_filename);
 

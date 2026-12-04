@@ -64,6 +64,11 @@ services:
     # (and writes caches / uploads into it), so stay root here.
     user: root
     container_name: redwire-backend
+    # Optional extras from .env (PLUGIN_VERIFY, *_MAX_BYTES, retention, ...).
+    # The environment block below wins for every variable it sets.
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-redwire}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-redwire}
       REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/0

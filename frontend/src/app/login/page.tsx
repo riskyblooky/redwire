@@ -13,8 +13,7 @@
  */
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuthStore } from '@/stores/auth-store';
 import { Shield, ArrowLeft, LogIn, Zap, AlertTriangle } from 'lucide-react';
@@ -241,7 +240,6 @@ function StyledInput({ id, label, ...props }: { id: string; label: string } & Re
 
 /* ═══════ MAIN PAGE ═══════ */
 export default function LoginPage() {
-    const router = useRouter();
     const { login, verifyTotp, cancel2fa, requires2fa } = useAuthStore();
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');

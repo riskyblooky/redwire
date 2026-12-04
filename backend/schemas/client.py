@@ -1,6 +1,5 @@
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional, List, Dict
-from datetime import datetime
 from schemas.configurable_type import ConfigurableTypeResponse
 from schemas._field_limits import DESCRIPTION, EMAIL, LONG_TEXT, NAME, UUID_FIELD
 from schemas.base import Instant, ResponseModel, Timestamp, WallClock, read_fields

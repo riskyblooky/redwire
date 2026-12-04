@@ -17,7 +17,6 @@ those templates, which copy the image URLs into engagement findings.
 """
 
 import uuid
-import os
 from io import BytesIO
 
 from typing import Optional

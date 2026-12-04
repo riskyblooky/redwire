@@ -13,34 +13,9 @@ import { useGlobalPermissions } from '@/lib/hooks/use-permissions';
 import { ADMIN_SURFACE_PERMISSIONS } from '@/lib/admin-tabs';
 import { useActivityHeartbeat } from '@/lib/hooks/use-activity-heartbeat';
 import {
-    LayoutDashboard,
-    Briefcase,
-    Calendar,
-    Settings,
-    Shield,
-    LogOut,
-    User,
-    ChevronLeft,
-    BarChart,
-    BookOpen,
-    Tags,
-    Building2,
-    Search,
-    Lock,
-    Eye,
-    EyeOff,
-    Bell,
-    ScrollText,
-    Check,
-    CheckCheck,
-    ExternalLink,
-    BellRing,
-    Zap,
-    ClipboardCheck,
-    GanttChart,
-    Radar,
-    Server,
-    Plug,
+    LayoutDashboard, Briefcase, Calendar, Settings, LogOut, User, ChevronLeft, BarChart, BookOpen, Tags,
+    Building2, Search, Lock, Eye, EyeOff, Bell, ScrollText, CheckCheck, ExternalLink, BellRing, Zap,
+    ClipboardCheck, GanttChart, Radar, Server,
 } from 'lucide-react';
 import { getPluginIcon } from '@/lib/plugin-icons';
 import { Button } from '@/components/ui/button';
@@ -54,9 +29,8 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
-import { cn, parseUTCDate, timeAgo } from '@/lib/utils';
+import { cn, timeAgo } from '@/lib/utils';
 import { useAuthedImageUrl } from '@/lib/hooks/use-authed-image';
 import EngagementSelector from '@/components/engagement-selector';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';

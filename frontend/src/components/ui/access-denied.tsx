@@ -4,7 +4,6 @@ import React from 'react';
 import { useRouter } from 'next/navigation';
 import { ShieldAlert, ArrowLeft, Lock } from 'lucide-react';
 import { Button } from './button';
-import { Card, CardContent } from './card';
 
 interface AccessDeniedProps {
     title?: string;

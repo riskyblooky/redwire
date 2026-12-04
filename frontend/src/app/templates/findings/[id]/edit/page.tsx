@@ -13,15 +13,10 @@
 
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
 import { useGlobalPermission, useGlobalPermissions } from '@/lib/hooks/use-permissions';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth-store';
-import {
-    useFindingTemplate,
-    useFindingTemplates,
-    useCreateFindingTemplate,
-    useUpdateFindingTemplate,
-} from '@/lib/hooks/use-findings';
+import { useFindingTemplate, useCreateFindingTemplate, useUpdateFindingTemplate } from '@/lib/hooks/use-findings';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { MarkdownEditor } from '@/components/ui/markdown-editor';
 import { Button } from '@/components/ui/button';

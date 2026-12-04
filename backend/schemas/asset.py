@@ -1,6 +1,5 @@
 from pydantic import field_validator, BaseModel, Field, ConfigDict
 from typing import Optional, List
-from datetime import datetime
 from models.asset_port import PortProtocol, PortState
 from schemas._field_limits import (
     LONG_TEXT,

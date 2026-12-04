@@ -1,7 +1,6 @@
 from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant
 from typing import Literal, Optional
-from datetime import datetime
 from schemas._field_limits import (
     DESCRIPTION,
     ENUM_STR,

@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
 from typing import Optional
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from models.api_token import ApiToken
 from schemas.api_token import (
     ApiTokenCreate, ApiTokenAdminCreate,

@@ -28,6 +28,7 @@ import { DateRangeFilter } from '@/components/ui/date-range-filter';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { useEngagement } from '@/lib/hooks/use-engagements';
 import { Spinner } from '@/components/ui/spinner';
+import { resourceLink } from '@/lib/resource-link';
 
 type FeedChange = ActivityFeedChange;
 type FeedItem = ActivityFeedItem;
@@ -71,18 +72,7 @@ const ACTION_CATEGORY_LABEL: Record<string, string> = {
 };
 
 function feedLink(item: FeedItem, engagementId: string): string | null {
-    const rt = (item.resource_type || '').toLowerCase();
-    switch (rt) {
-        case 'engagement': return `/engagements/${item.resource_id}`;
-        case 'finding': return `/findings/${item.resource_id}?engagementId=${engagementId}`;
-        case 'asset': return `/assets/${item.resource_id}?engagementId=${engagementId}`;
-        case 'testcase': return `/testcases/${item.resource_id}?engagementId=${engagementId}`;
-        case 'vault': return `/engagements/${engagementId}?tab=vault`;
-        case 'cleanup_artifact': return `/engagements/${engagementId}?tab=cleanup`;
-        case 'note': return `/engagements/${engagementId}?tab=notes&noteId=${item.resource_id}`;
-        case 'evidence': return `/engagements/${engagementId}?tab=attachments`;
-        default: return null;
-    }
+    return resourceLink(item.resource_type, item.resource_id, engagementId);
 }
 
 function ChangeRow({ change }: { change: FeedChange }) {

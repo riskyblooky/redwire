@@ -96,7 +96,7 @@ def parse(content: bytes) -> ParsedImportData:
             if not hostname and host_name != ip_address:
                 hostname = host_name
             display_name = hostname or ip_address
-            desc_parts = [f"Imported from Nessus scan"]
+            desc_parts = ["Imported from Nessus scan"]
             if hostname and hostname != ip_address:
                 desc_parts.append(f"Hostname: {hostname}")
             if os_name:

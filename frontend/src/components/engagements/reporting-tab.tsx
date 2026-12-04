@@ -45,11 +45,9 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import {
-    FileText, Download, AlertTriangle, CheckCircle, Info,
-    Plus, GripVertical, Trash2, Save, Import, Upload, Search,
-    BookOpen, ClipboardList, Type, ChevronDown, LayoutTemplate, Palette, Sparkles, Package, Network,
-    Maximize2, Minimize2,
-    Eye, Paperclip, ExternalLink, X, Archive, ShieldAlert, MessageSquare
+    FileText, Download, AlertTriangle, CheckCircle, Plus, GripVertical, Trash2, Save, Import, Upload, Search,
+    ClipboardList, Type, ChevronDown, LayoutTemplate, Palette, Sparkles, Package, Network, Maximize2,
+    Minimize2, Eye, Paperclip, X, Archive, ShieldAlert, MessageSquare,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useGenerateReport, useSaveReportToEngagement, type GenerateReportResult } from '@/lib/hooks/use-reports';
@@ -77,7 +75,6 @@ import { useFindings } from '@/lib/hooks/use-findings';
 import { useTestCases } from '@/lib/hooks/use-testcases';
 import { useCleanupArtifacts } from '@/lib/hooks/use-cleanup-artifacts';
 import { Checkbox } from '@/components/ui/checkbox';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import dynamic from 'next/dynamic';
 import { SEVERITY_BADGE } from '@/lib/severity';
 import { useThreads, type Thread } from '@/lib/hooks/use-discussions';

@@ -2,7 +2,6 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_, and_, delete as sa_delete
 from sqlalchemy.exc import IntegrityError
-from typing import Optional
 
 from database import get_db
 from models.permission import Permission

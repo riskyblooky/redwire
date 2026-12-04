@@ -23,7 +23,7 @@ import { buildFindingContext } from '@/lib/ai-entity-context';
 import { useState, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -39,12 +39,12 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { TemplatePickerDialog } from '@/components/ui/template-picker-dialog';
-import { ArrowLeft, Save, Bug, Target, FileText, ListPlus, Terminal, Shield, Layers, Plus, BookOpen, CheckCircle2, Pencil, ChevronsUpDown, Calculator, Search, AlertTriangle } from 'lucide-react';
-import { useFinding, useUpdateFinding, useFindingTemplates, useTags } from '@/lib/hooks/use-findings';
-import { useEngagements } from '@/lib/hooks/use-engagements';
+import {
+    ArrowLeft, Save, Target, FileText, ListPlus, Terminal, Shield, BookOpen, CheckCircle2, Pencil, Calculator,
+    Search, AlertTriangle,
+} from 'lucide-react';
+import { useFinding, useUpdateFinding, useTags } from '@/lib/hooks/use-findings';
 import { useAssets } from '@/lib/hooks/use-assets';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
@@ -87,7 +87,6 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
     const returnTab = searchParams?.get('tab') || 'findings';
 
     const { data: finding, isLoading: isLoadingFinding, error: findingError } = useFinding(id);
-    const { data: engagements = [] } = useEngagements();
     const { data: tags = [], isLoading: isLoadingTags } = useTags('finding');
     const updateFinding = useUpdateFinding();
     // Anchored-comment surfaces, keyed by field, so we can refresh their anchors

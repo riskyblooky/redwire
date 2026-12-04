@@ -41,7 +41,7 @@ from schemas.attack_graph import (
     AttackerCreate, AttackerEdgeCreate, AttackerUpdate, GraphLayoutCreate, GraphLayoutPin, GraphLayoutUpdate,
 )
 
-from schemas.user_ref import UserRef, user_ref
+from schemas.user_ref import user_ref
 
 import schemas.attack_graph as ag
 

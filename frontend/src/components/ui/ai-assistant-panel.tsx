@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Sparkles, Send, X, ClipboardPaste, Database, TextSelect, ListChecks } from 'lucide-react';
-import api from '@/lib/api';
 import { streamAiChat } from '@/lib/ai-chat-stream';
 import { cn } from '@/lib/utils';
 import { EditorFieldContext } from '@/lib/types';

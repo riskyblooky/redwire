@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import api, { establishSession } from '../api';
 import { useAuthStore } from '@/stores/auth-store';
 
@@ -23,7 +23,6 @@ export interface PasswordUpdate {
 }
 
 export function useUpdateProfile() {
-    const queryClient = useQueryClient();
 
     return useMutation({
         mutationFn: async (data: ProfileUpdate) => {
@@ -46,7 +45,6 @@ export function useUpdatePassword() {
 }
 
 export function useUploadProfilePhoto() {
-    const queryClient = useQueryClient();
 
     return useMutation({
         mutationFn: async (file: File) => {

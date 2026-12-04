@@ -267,7 +267,6 @@ async def send_password_reset_email(
     username: str,
 ) -> bool:
     """Send a password reset email."""
-    import os
     html = f"""
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 480px; margin: 0 auto; padding: 32px; background: #0a0f1a; color: #e2e8f0; border-radius: 12px;">
         <div style="text-align: center; margin-bottom: 24px;">

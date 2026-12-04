@@ -1,7 +1,6 @@
 from pydantic import BaseModel, Field, field_validator, ConfigDict
 from schemas.base import Instant
 from typing import List, Optional
-from datetime import datetime
 
 from models.marking_profile import MarkingScheme, MarkingEnforcement
 

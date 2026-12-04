@@ -19,15 +19,7 @@ import { FileDropzone, SelectedFileCard } from '@/components/ui/file-dropzone';
 import { MAX_VAULT_FILE_BYTES } from '@/lib/upload-limits';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
     Select,
     SelectContent,
@@ -36,8 +28,8 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import {
-    Lock, Key, Shield, Eye, EyeOff, Copy, Trash2, Plus,
-    MoreVertical, Download, Search, Check, CheckCircle, AlertCircle, User as UserIcon, FileKey, Bug, CheckSquare, Link as LinkIcon, X, XCircle, StickyNote, Zap, AlertTriangle, Hash,
+    Lock, Key, Shield, Eye, EyeOff, Copy, Trash2, Plus, MoreVertical, Download, Search, Check, CheckCircle,
+    AlertCircle, FileKey, Bug, CheckSquare, Link as LinkIcon, XCircle, StickyNote, Zap, AlertTriangle, Hash,
     LayoutGrid, List, ArrowUpDown, Server, Target,
 } from 'lucide-react';
 import { apiErrorMessage } from '@/lib/api';
@@ -1396,6 +1388,3 @@ export function VaultTab({ engagementId }: VaultTabProps) {
     );
 }
 
-const Separator = ({ className }: { className?: string }) => (
-    <div className={cn("h-px w-full", className)} />
-);

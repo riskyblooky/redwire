@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, and_, extract, case, literal_column, or_, distinct
+from sqlalchemy import select, func, extract, case, or_, distinct
 from datetime import datetime, timedelta
-from typing import List, Dict, Any, Optional
+from typing import Optional
 from database import get_db
 import schemas.stats as stats_schemas
 from models.user import User
@@ -15,7 +15,6 @@ from models.associations import EngagementAssignment
 from models.discussion import ActivityLog
 from auth.dependencies import get_current_user
 from auth.rbac import apply_stats_scope, scope_to_assignments
-import asyncio
 from utils.timeutil import parse_iso_range_end, parse_iso_utc, utcnow
 from utils import status_roles
 

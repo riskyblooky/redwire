@@ -1,10 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import {
-    usePlugins, usePluginSettings, useTogglePlugin, useSavePluginSettings,
-    type Plugin, type PluginSettingValue,
-} from '@/lib/hooks/use-plugins';
+import { usePlugins, usePluginSettings, useTogglePlugin, useSavePluginSettings, type Plugin } from '@/lib/hooks/use-plugins';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import { toast } from 'sonner';
@@ -22,22 +19,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import {
-    Plug,
-    Settings,
-    Globe,
-    Zap,
-    LayoutGrid,
-    Navigation,
-    Eye,
-    EyeOff,
-    Save,
-    AlertTriangle,
-    CheckCircle2,
-    XCircle,
-    Code2,
-    FolderOpen,
-    BookOpen,
-    Loader2,
+    Plug, Settings, Globe, Zap, LayoutGrid, Navigation, Save, AlertTriangle, CheckCircle2, Code2, FolderOpen,
+    BookOpen, Loader2,
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';

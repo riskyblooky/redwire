@@ -269,7 +269,6 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
         }
     };
 
-    const hiddenCount = 0; // no hidden concept here, just show badge on layout count
 
     return (
         <div className="relative" ref={popoverRef}>
@@ -596,14 +595,7 @@ function AttackGraphInner({ graphData, engagementId, focusEntity, canEdit = true
         return ids;
     }, [graphData]);
 
-    // Count unlinked
-    const unlinkedCount = useMemo(() => {
-        return graphData.nodes.filter((n) => !linkedNodeIds.has(`${n.type}-${n.data.entityId}`)).length;
-        // Node IDs in the graph are like "asset-xxx", "finding-xxx" etc.
-    }, [graphData, linkedNodeIds]);
-
     const unlinkedCountFromIds = useMemo(() => {
-        const allNodeIds = new Set(graphData.nodes.map(n => n.id));
         return graphData.nodes.filter(n => !linkedNodeIds.has(n.id)).length;
     }, [graphData, linkedNodeIds]);
 

@@ -1,6 +1,5 @@
 from pydantic import BaseModel, EmailStr, Field, computed_field, field_validator, ConfigDict
 from typing import Optional, List
-from datetime import datetime
 import re
 import unicodedata
 from models.user import UserRole

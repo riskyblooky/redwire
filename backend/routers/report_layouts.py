@@ -8,7 +8,7 @@ from database import get_db
 
 from models.user import User
 from models.report_layout import ReportLayout, ReportSection, SectionType
-from models.report_layout_template import ReportLayoutTemplate, ReportLayoutTemplateSection
+from models.report_layout_template import ReportLayoutTemplate
 from schemas.report_layout import (
     ReportLayoutCreate,
     ReportLayoutUpdate,

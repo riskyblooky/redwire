@@ -8,7 +8,7 @@ import { loginUrlForCurrentPage, afterLoginPath, PUBLIC_ROUTES, SIGNED_IN_REDIRE
 
 
 export function AuthGuard({ children }: { children: ReactNode }) {
-    const { user, isAuthenticated, isLoading, checkAuth, needsRedirect } = useAuthStore();
+    const { isAuthenticated, isLoading, checkAuth, needsRedirect } = useAuthStore();
     const router = useRouter();
     const pathname = usePathname();
 

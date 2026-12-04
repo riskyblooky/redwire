@@ -1,6 +1,5 @@
 from pydantic import BaseModel, Field, ConfigDict
-from typing import Optional, List
-from datetime import datetime
+from typing import Optional
 from schemas._field_limits import (
     DESCRIPTION,
     LONG_TEXT,

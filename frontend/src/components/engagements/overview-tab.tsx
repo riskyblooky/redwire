@@ -14,24 +14,21 @@
  */
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Target, Bug, CheckSquare, Server, FileText, MessageSquare, Pencil, Trash2, Users, Calendar, Flag, AlertCircle, TrendingUp, Building2, Eye, Clock, Mail, User, Activity as ActivityIcon, History as HistoryIcon, Upload, Plus } from 'lucide-react';
 import { cn, parseUTCDate } from '@/lib/utils';
 import { useFindingsTimeline } from '@/lib/hooks/use-stats';
 import { useEngagementCounts } from '@/lib/hooks/use-engagements';
 import { useEngagementTypes } from '@/lib/hooks/use-engagement-types';
-import { useCanEdit, useCanDelete, usePermission } from '@/lib/hooks/use-permissions';
+import { usePermission } from '@/lib/hooks/use-permissions';
 import { EngagementClientDialog } from '@/components/engagements/engagement-client-dialog';
 import { CustomFieldsDisplay } from '@/components/custom-fields/custom-fields-display';
-import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
-import { useDeleteEngagement } from '@/lib/hooks/use-engagements';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { EngagementSkillsOverviewCard } from '@/components/engagements/engagement-skills-overview-card';
 
 import { formatDistanceToNow } from 'date-fns';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
@@ -45,6 +42,7 @@ import {
 import { ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { useRecentActivity, type ActivityLog as DiscussionActivityLog } from '@/lib/hooks/use-discussions';
+import { resourceLink } from '@/lib/resource-link';
 
 // Types
 type ActivityLog = DiscussionActivityLog & { finding_id?: string };
@@ -73,18 +71,8 @@ const getResourceLink = (activity: any) => {
     const type = activity.resource_type?.toLowerCase() || activity.type?.toLowerCase();
     const resourceId = activity.resource_id;
     const engagementId = activity.engagement_id;
-    switch (type) {
-        case 'engagement': return `/engagements/${resourceId}`;
-        case 'finding': return `/findings/${resourceId}?engagementId=${engagementId}`;
-        case 'asset': return `/assets/${resourceId}?engagementId=${engagementId}`;
-        case 'testcase': return `/testcases/${resourceId}?engagementId=${engagementId}`;
-        case 'vault': return `/engagements/${engagementId}?tab=vault`;
-        case 'cleanup_artifact': return `/engagements/${engagementId}?tab=cleanup`;
-        case 'note': return `/engagements/${engagementId}?tab=notes&noteId=${resourceId}`;
-        case 'evidence': return `/engagements/${engagementId}?tab=attachments`;
-        case 'comment': return `/findings/${activity.finding_id || resourceId}?engagementId=${engagementId}#discussion`;
-        default: return null;
-    }
+    if (type === 'comment') return `/findings/${activity.finding_id || resourceId}?engagementId=${engagementId}#discussion`;
+    return resourceLink(type, resourceId, engagementId);
 };
 
 /**
@@ -389,7 +377,6 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                                     {engagement.assignment_details.slice(0, 4).map((assignment: any) => {
                                         const u = engagement.assigned_users?.find((user: any) => user.id === assignment.user_id);
                                         const displayName = u?.full_name || u?.username || `User ${assignment.user_id.slice(0, 8)}`;
-                                        const initials = u?.full_name ? u.full_name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2) : u?.username?.slice(0, 2).toUpperCase() || 'U';
                                         const isLeadRole = assignment.role?.name === 'Engagement Lead' || u?.role === 'admin' || u?.role === 'team_lead';
                                         return (
                                             <div key={assignment.user_id} className="flex items-center gap-3">

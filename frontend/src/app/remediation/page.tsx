@@ -37,7 +37,6 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Progress } from '@/components/ui/progress';
-import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
     Select,
@@ -68,12 +67,9 @@ import {
     DialogFooter,
 } from '@/components/ui/dialog';
 import {
-    ClipboardCheck, Search, Target, Shield, Bug, CheckCircle2,
-    ChevronDown, ChevronRight, AlertTriangle, TrendingUp,
-    Trash2, FileText, ExternalLink, Server,
-    Key, UserCog, ShieldOff, Terminal, Package, HelpCircle,
-    Clock, MinusCircle, ArrowUpDown, ArrowUp, ArrowDown, Sparkles, MessageSquare,
-    Check, ChevronsUpDown,
+    ClipboardCheck, Search, Target, Shield, Bug, CheckCircle2, ChevronDown, ChevronRight, AlertTriangle,
+    TrendingUp, Trash2, ExternalLink, Server, ArrowUpDown, ArrowUp, ArrowDown, Sparkles, MessageSquare, Check,
+    ChevronsUpDown,
 } from 'lucide-react';
 import { useEngagements } from '@/lib/hooks/use-engagements';
 import { useMutation, useQueryClient } from '@tanstack/react-query';

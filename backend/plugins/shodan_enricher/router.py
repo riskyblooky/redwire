@@ -75,7 +75,7 @@ async def enrichment_stats(
     current_user: User = Depends(get_current_user),
 ):
     """Get Shodan enrichment statistics."""
-    from .enricher import RateLimited, shared
+    from .enricher import shared
     enricher = shared(AsyncSessionLocal)
     return await enricher.get_stats()
 

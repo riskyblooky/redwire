@@ -3,8 +3,6 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { MarkdownEditor } from '@/components/ui/markdown-editor';
-import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Send } from 'lucide-react';
 import { useCreateComment } from '@/lib/hooks/use-discussions';
 import { usePermission } from '@/lib/hooks/use-permissions';

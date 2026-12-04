@@ -6,7 +6,7 @@ from typing import List
 import logging
 
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from models.permission import Permission
 from auth.permissions import has_global_permission, holds_every_global_permission
 from models.report_theme import ReportTheme

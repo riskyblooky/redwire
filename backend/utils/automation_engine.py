@@ -14,7 +14,7 @@ from urllib.parse import quote as _url_quote
 from xml.sax.saxutils import escape as _xml_escape
 
 import httpx
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from utils.ssrf import validate_outbound_url, OutboundURLError
@@ -261,9 +261,7 @@ async def _execute_notify_users(
     otherwise see. Fail closed on the check.
     """
     from utils.collaboration import create_notification
-    from auth.permissions import has_global_permission
-    from models.permission import Permission
-    from models.user import User, UserRole
+    from models.user import User
     from sqlalchemy import select
 
     user_ids = action.get("user_ids", [])
@@ -279,7 +277,6 @@ async def _execute_notify_users(
     # notification row would fail the foreign key at the caller's commit
     # and roll back every notification for the event, so recipients are
     # resolved up front and unknown / deactivated ones skipped.
-    from models.user import User
     ids = [u for u in user_ids if isinstance(u, str)]
     live = set((await db.execute(
         select(User.id).where(User.id.in_(ids), User.is_active == True)  # noqa: E712

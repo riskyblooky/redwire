@@ -4,7 +4,7 @@ import { userRefName } from '@/lib/user-ref';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { useEffect, useState } from 'react';
-import { cn, parseUTCDate, timeAgoShort } from '@/lib/utils';
+import { cn, timeAgoShort } from '@/lib/utils';
 import {
     useComments,
     useCreateComment,

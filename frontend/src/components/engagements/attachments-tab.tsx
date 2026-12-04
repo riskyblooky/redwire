@@ -54,7 +54,6 @@ import { parseUTCDate } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useCanEdit, useCanDelete, usePermission } from '@/lib/hooks/use-permissions';
-import { useAuthStore } from '@/stores/auth-store';
 import {
     Dialog,
     DialogContent,
@@ -292,7 +291,6 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
     const [linkingItem, setLinkingItem] = useState<any | null>(null);
 
     // Permission guards
-    const { user } = useAuthStore();
     const canCreateEvidence = usePermission(engagementId, 'evidence_create');
 
     const [uploadFile, setUploadFile] = useState<File | null>(null);

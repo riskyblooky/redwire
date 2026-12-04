@@ -4,19 +4,24 @@ Manages LDAP and SAML SSO configuration stored in the auth_settings table.
 """
 import asyncio
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import Dict
 
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from models.auth_settings import AuthSetting
 from schemas.auth_settings import (
-    LdapSettings, SamlSettings, AuthSettingsResponse,
-    LdapTestRequest, AuthProvidersResponse,
-    SmtpSettings, SmtpTestRequest,
-    ConnectionTestResult, LdapLoginTestResult, SmtpSettingsResponse,
+    LdapSettings,
+    SamlSettings,
+    AuthSettingsResponse,
+    LdapTestRequest,
+    SmtpSettings,
+    SmtpTestRequest,
+    ConnectionTestResult,
+    LdapLoginTestResult,
+    SmtpSettingsResponse,
 )
 from auth.dependencies import get_current_user, require_roles, ADMIN_ROLES, WRITE_ADMIN_ROLES
 from auth.ldap_auth import test_ldap_connection, authenticate_ldap_with_trace

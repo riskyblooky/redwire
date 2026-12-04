@@ -1,8 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
 from models.loaders import load, options
-from typing import List
 from utils import listing
 from schemas.page import Page
 from datetime import datetime
@@ -186,7 +185,7 @@ async def create_note(
             db=db,
             content=db_note.content or "",
             actor_id=current_user.id,
-            title=f"You were mentioned in a note",
+            title="You were mentioned in a note",
             message=f"{current_user.full_name or current_user.username} mentioned you in note '{db_note.title}'",
             link=f"/engagements/{engagement_id}?tab=notes&noteId={db_note.id}",
             engagement_id=engagement_id,
@@ -294,7 +293,7 @@ async def update_note(
             db=db,
             content=note.content or "",
             actor_id=current_user.id,
-            title=f"You were mentioned in a note",
+            title="You were mentioned in a note",
             message=f"{current_user.full_name or current_user.username} mentioned you in note '{note.title}'",
             link=f"/engagements/{note.engagement_id}?tab=notes&noteId={note.id}",
             engagement_id=note.engagement_id,

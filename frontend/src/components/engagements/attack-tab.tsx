@@ -9,20 +9,14 @@
 
 'use client';
 
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-} from '@/components/ui/popover';
 import {
     Tooltip,
     TooltipContent,
@@ -30,21 +24,8 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import {
-    Shield,
-    Download,
-    Sparkles,
-    Search,
-    ExternalLink,
-    BarChart3,
-    Grid3X3,
-    Bug,
-    ChevronDown,
-    ChevronRight,
-    AlertTriangle,
-    CheckCircle2,
-    XCircle,
-    TrendingUp,
-    Eye,
+    Shield, Download, Sparkles, Search, ExternalLink, BarChart3, Grid3X3, Bug, ChevronDown, ChevronRight,
+    AlertTriangle, CheckCircle2, XCircle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -68,7 +49,7 @@ import {
 import { useUpdateFinding } from '@/lib/hooks/use-findings';
 import { useUpdateTestCase } from '@/lib/hooks/use-testcases';
 import { CheckSquare } from 'lucide-react';
-import api, { apiErrorMessage } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/api';
 import { SEVERITY_BADGE as severityColors, SEVERITY_CELL } from '@/lib/severity';
 import { useAiStatus } from '@/lib/hooks/use-ai';
 import { Spinner } from '@/components/ui/spinner';

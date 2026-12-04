@@ -1,6 +1,5 @@
 from pydantic import BaseModel, Field, computed_field, ConfigDict
 from typing import Optional, List
-from datetime import datetime
 from models.finding import Severity
 from models.template_status import TemplateStatus
 from schemas.evidence import EvidenceResponse
@@ -10,9 +9,7 @@ from schemas._field_limits import (
     CVSS_VECTOR,
     DESCRIPTION,
     ENUM_STR,
-    HEX_COLOR,
     LONG_TEXT,
-    NAME,
     SHORT_LABEL,
     TITLE,
     UUID_FIELD,

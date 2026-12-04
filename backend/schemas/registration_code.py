@@ -1,7 +1,6 @@
 from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant, read_fields
 from typing import Optional
-from datetime import datetime
 from schemas._field_limits import NAME, SHORT_TOKEN
 
 class RegistrationCodeBase(BaseModel):

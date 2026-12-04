@@ -174,7 +174,6 @@ async def _dispatch_notification_email(
     session (the request's session is closing by the time this runs) and
     resolves relative notification links to absolute URLs via FRONTEND_URL."""
     try:
-        import os
         from database import AsyncSessionLocal
         from utils.email_service import send_notification_email
 

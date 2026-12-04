@@ -19,10 +19,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import {
-    Search, BookOpen, FileText, ChevronLeft, ChevronRight,
-    Filter, Check, ChevronsUpDown, X, Eye, Shield, TrendingUp,
-} from 'lucide-react';
+import { Search, BookOpen, FileText, Filter, Check, ChevronsUpDown, X, Eye, Shield, TrendingUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import api from '@/lib/api';
 import type { ListEnvelope } from '@/lib/fetch-page';

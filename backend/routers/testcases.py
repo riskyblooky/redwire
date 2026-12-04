@@ -1,7 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Response, UploadFile, File, Form, Header
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
 from models.loaders import load, options
 import json
 from typing import List, Literal, Optional
@@ -15,14 +14,13 @@ from models.testcase import TestCase
 from schemas.testcase import TestCaseCreate, TestCaseUpdate, TestCaseResponse, TestCaseAssetPorts
 from utils.link_visibility import hide_unviewable_links, linked_record_view
 from auth.dependencies import get_current_user
-from auth.rbac import has_engagement_perm, require_engagement_perm, require_owned_perm, scope_filter, writes_every_engagement
+from auth.rbac import has_engagement_perm, require_engagement_perm, require_owned_perm, scope_filter
 from models.permission import Permission
 import uuid
 from schemas.evidence import EvidenceResponse
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
 from utils.custom_fields import validate_custom_fields
 from utils.versioning import create_version_snapshot
-from models.discussion import ResourceType
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +43,6 @@ async def _assert_detection_result(db: AsyncSession, key: str) -> None:
 def _testcase_list_filters(current_user: User, engagement_id, category, tag, executed, result,
                            created_by, created_after, term, detection=None) -> list:
     """The WHERE clauses of the test-case list (shared with its facets)."""
-    from sqlalchemy import or_
     from models.associations import TestCaseTag
     filters = []
     if engagement_id:

@@ -6,7 +6,7 @@ from sqlalchemy.orm import selectinload
 from typing import List
 from database import get_db
 
-from models.user import User, UserRole
+from models.user import User
 from models.report_layout import SectionType
 from models.report_layout_template import ReportLayoutTemplate, ReportLayoutTemplateSection
 from schemas.report_layout import (

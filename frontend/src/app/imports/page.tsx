@@ -26,13 +26,7 @@ import DashboardLayout from '@/components/layout/dashboard-layout';
 import { useEngagements } from '@/lib/hooks/use-engagements';
 import { usePermission } from '@/lib/hooks/use-permissions';
 import {
-    usePreviewImport,
-    useCommitImport,
-    useScanImports,
-    type PreviewResponse,
-    type PreviewAsset,
-    type PreviewFinding,
-    type CommitResponse,
+    usePreviewImport, useCommitImport, useScanImports, type PreviewResponse, type CommitResponse,
     type ScanImport,
 } from '@/lib/hooks/use-imports';
 import { Button } from '@/components/ui/button';
@@ -40,10 +34,8 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import {
-    Upload, FileUp, AlertTriangle, CheckCircle2, XCircle,
-    ArrowRight, ArrowLeft, Server, Bug, Link2,
-    Layers, RefreshCw, ExternalLink, ChevronDown, Info,
-    Shield, Search, Terminal, Copy, Clock, History,
+    Upload, FileUp, AlertTriangle, CheckCircle2, XCircle, ArrowRight, ArrowLeft, Server, Bug, Link2, Layers,
+    RefreshCw, ChevronDown, Search, Terminal, Copy, Clock, History,
 } from 'lucide-react';
 import { cn, parseUTCDate } from '@/lib/utils';
 import { useRouter } from 'next/navigation';

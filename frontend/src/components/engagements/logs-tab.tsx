@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import {
     ChevronLeft,
     ChevronRight,
@@ -32,25 +32,10 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import {
-    Search,
-    History,
-    Filter,
-    ArrowUpDown,
-    ArrowUp,
-    ArrowDown,
-    User,
-    Calendar,
-    Target,
-    Bug,
-    Server,
-    CheckSquare,
-    FileText as FileIcon,
-    Shield,
-    MessageSquare,
-    Link as LinkIcon,
-    Sparkles
+    Search, History, Filter, ArrowUp, ArrowDown, User, Target, Bug, Server, CheckSquare, FileText as FileIcon,
+    Shield, MessageSquare, Sparkles,
 } from 'lucide-react';
-import { fetchThread, useActivityLog, type ActivityLog } from '@/lib/hooks/use-discussions';
+import { fetchThread, useActivityLog } from '@/lib/hooks/use-discussions';
 import { Badge } from '@/components/ui/badge';
 import { formatDistanceToNow } from 'date-fns';
 import { parseUTCDate } from '@/lib/utils';
@@ -63,6 +48,7 @@ import { UserAvatar } from '@/components/ui/user-avatar';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { useEngagement } from '@/lib/hooks/use-engagements';
 import { Spinner } from '@/components/ui/spinner';
+import { resourceLink } from '@/lib/resource-link';
 
 interface LogsTabProps {
     engagementId: string;
@@ -267,22 +253,9 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                             <TableBody>
                                 {logs.map((log) => {
                                     const resourceType = log.resource_type?.toLowerCase();
-                                    // Map each logged resource_type to where it actually lives.
-                                    // Types that aren't navigable from here (user, stats_page,
-                                    // spray, import, auth_setting) fall through to null.
-                                    const link = (() => {
-                                        switch (resourceType) {
-                                            case 'engagement':       return `/engagements/${log.resource_id}`;
-                                            case 'finding':          return `/findings/${log.resource_id}?engagementId=${engagementId}`;
-                                            case 'asset':            return `/assets/${log.resource_id}?engagementId=${engagementId}`;
-                                            case 'testcase':         return `/testcases/${log.resource_id}?engagementId=${engagementId}`;
-                                            case 'vault':            return `/engagements/${engagementId}?tab=vault`;
-                                            case 'cleanup_artifact': return `/engagements/${engagementId}?tab=cleanup`;
-                                            case 'note':             return `/engagements/${engagementId}?tab=notes&noteId=${log.resource_id}`;
-                                            case 'evidence':         return `/engagements/${engagementId}?tab=attachments`;
-                                            default:                 return null;
-                                        }
-                                    })();
+                                    // Where the logged record lives (lib/resource-link); null for
+                                    // types with no page (user, stats_page, spray, import, ...).
+                                    const link = resourceLink(resourceType, log.resource_id, engagementId);
 
                                     // comment/thread logs resolve their thread on click (link is null above).
                                     const isThreadLog = resourceType === 'comment' || resourceType === 'thread';

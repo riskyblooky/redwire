@@ -1,6 +1,5 @@
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Annotated, Optional, List
-from datetime import datetime
 from models.engagement import EngagementStatus
 from utils.status_roles import ENGAGEMENT_INITIAL
 from schemas.user import UserSummary
@@ -117,9 +116,6 @@ class EngagementResponse(read_fields(EngagementBase)):
     updated_by_profile_photo: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
-
-# Import at bottom to avoid circular import
-from schemas.rbac import EngagementAssignmentResponse
 
 
 # ── Tab counts and link maps ────────────────────────────────────────────

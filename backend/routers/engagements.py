@@ -2,9 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status, Query
 from utils.listing import contains_pattern, like_escape
 from utils import listing
 from schemas.page import Page
-from schemas._field_limits import MAX_LIST_LIMIT
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import case, select, func, and_, delete as sa_delete
+from sqlalchemy import case, select, func, and_
 from typing import List, Optional
 import logging
 from database import get_db
@@ -21,7 +20,6 @@ from auth.rbac import has_engagement_perm, require_engagement_perm, scope_filter
 
 from sqlalchemy.orm import selectinload
 from models.associations import EngagementAssignment
-from models.engagement_role import EngagementRole
 from models.evidence import Evidence
 from models.asset import Asset
 from models.testcase import TestCase
@@ -38,14 +36,12 @@ from models.discussion import Thread
 from schemas.evidence import EvidenceResponse
 from schemas.rbac import EngagementRoleResponse
 from fastapi import UploadFile, File, Form
-from utils.storage import storage_service
-from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict, manager
+from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
 from utils.custom_fields import validate_custom_fields
 from utils.scoring_policy import assert_engagement_policy_allowed
-from models.discussion import ResourceType
 from auth.permissions import has_global_permission
 from models.permission import Permission
-from datetime import datetime, timedelta
+from datetime import timedelta
 from utils.timeutil import wall_clock
 from utils import status_roles
 

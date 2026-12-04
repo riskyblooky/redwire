@@ -9,10 +9,7 @@ import {
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import {
-    Key, FileText, UserCog, ShieldOff, Terminal, Package, HelpCircle,
-    CheckCircle2, Clock, AlertTriangle, MinusCircle, MapPin,
-    Bug, CheckSquare, Server, Calendar, User, } from 'lucide-react';
+import { MapPin, Bug, CheckSquare, Server, Calendar, User } from 'lucide-react';
 import { cn, parseUTCDate } from '@/lib/utils';
 import { UserName } from '@/components/ui/user-name';
 import { userRefName } from '@/lib/user-ref';

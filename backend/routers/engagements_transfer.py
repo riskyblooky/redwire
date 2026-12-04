@@ -6,7 +6,7 @@ POST /engagements/import       →  ZIP upload → new engagement
 """
 import asyncio
 
-from fastapi import APIRouter, Depends, HTTPException, Header, Request, UploadFile, File, Form, status
+from fastapi import APIRouter, Depends, HTTPException, Header, UploadFile, File, Form, status
 from auth.rbac import permission_denied
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,7 +38,6 @@ import pyzipper
 
 logger = logging.getLogger(__name__)
 
-from fastapi.responses import StreamingResponse
 from schemas.engagement_transfer import ExportPreview, ImportPreview, ImportResult
 
 router = APIRouter(prefix="/engagements", tags=["engagements"])
@@ -1407,15 +1406,6 @@ async def import_engagement(
         manual_mapping: dict[str, str] = json.loads(user_mapping) if user_mapping else {}
     except json.JSONDecodeError:
         manual_mapping = {}
-
-    exported_users: dict = data.get("users", {})
-    local_user_ids: set[str] = set()
-    if exported_users:
-        exported_ids = list(exported_users.keys())
-        existing_users_res = await db.execute(
-            select(User.id).where(User.id.in_(exported_ids))
-        )
-        local_user_ids = {row[0] for row in existing_users_res.all()}
 
     # Also validate that manual mapping targets exist
     if manual_mapping:

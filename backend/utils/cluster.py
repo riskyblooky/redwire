@@ -9,7 +9,6 @@ process: ``claim`` always succeeds.
 import logging
 import config
 import time
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 

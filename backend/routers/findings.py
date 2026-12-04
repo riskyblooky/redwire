@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File, Form, Header, Response
-from schemas._field_limits import MAX_LIST_LIMIT
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import defer, selectinload
@@ -8,7 +7,7 @@ from sqlalchemy import case, func
 from utils import listing
 from schemas.page import Page
 from typing import List, Optional
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 import json
 import logging
 from database import get_db
@@ -31,7 +30,6 @@ from models.permission import Permission
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
 from utils.custom_fields import validate_custom_fields
 from utils.versioning import create_version_snapshot
-from models.discussion import ResourceType
 
 
 logger = logging.getLogger(__name__)
@@ -229,7 +227,6 @@ async def get_remediation_summary(
     await require_global_permission(Permission.REMEDIATION_VIEW, current_user, db)
     from models.engagement import Engagement
     from models.cleanup_artifact import CleanupArtifact
-    import json
 
     # Fetch engagement
     eng_result = await db.execute(select(Engagement).where(Engagement.id == engagement_id))
@@ -1333,7 +1330,7 @@ async def list_finding_reviews(
 ):
     """Reviews on a finding plus the peer-review policy status."""
     from models.finding_review import FindingReview
-    from utils.peer_review import get_peer_review_config, count_finding_approvals
+    from utils.peer_review import get_peer_review_config
     finding = await _load_finding_for_review(finding_id, db, current_user, write=False)
 
     rows = (await db.execute(

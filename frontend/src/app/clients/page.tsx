@@ -61,25 +61,8 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
-    Building2,
-    Plus,
-    Search,
-    ChevronRight,
-    ChevronDown,
-    MoreVertical,
-    Pencil,
-    Trash2,
-    GripVertical,
-    Users,
-    Briefcase,
-    FolderTree,
-    Mail,
-    UserCircle,
-    StickyNote,
-    Eye,
-    FolderPlus,
-    Check,
-    ChevronsUpDown,
+    Building2, Plus, Search, ChevronRight, ChevronDown, MoreVertical, Pencil, Trash2, GripVertical, Briefcase,
+    FolderTree, Mail, UserCircle, StickyNote, Eye, FolderPlus, Check, ChevronsUpDown,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';

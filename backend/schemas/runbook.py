@@ -1,7 +1,6 @@
 from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant
 from typing import Optional, List
-from datetime import datetime
 from models.template_status import TemplateStatus
 from schemas._field_limits import (
     LONG_TEXT,

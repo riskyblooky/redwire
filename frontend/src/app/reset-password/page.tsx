@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import api, { apiErrorMessage } from '@/lib/api';
-import { KeyRound, ArrowLeft } from 'lucide-react';
+import { KeyRound } from 'lucide-react';
 
 /* ── reused components ── */
 function GridBackground() {

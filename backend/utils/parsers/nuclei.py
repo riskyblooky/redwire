@@ -120,7 +120,7 @@ def parse(content: bytes) -> ParsedImportData:
                 name=identifier,
                 asset_type=asset_type,
                 identifier=identifier,
-                description=f"Imported from Nuclei scan",
+                description="Imported from Nuclei scan",
             )
             asset_index[identifier] = len(result.assets)
             result.assets.append(asset)

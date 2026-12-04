@@ -2,12 +2,11 @@
 
 import { useState } from 'react';
 import { ChevronRight, History, Loader2 } from 'lucide-react';
-import { useDeletedEngagementLogEntries, useDeletedEngagementLogs, type DeletedEngagementLogGroup } from '@/lib/hooks/use-admin';
+import { useDeletedEngagementLogEntries, useDeletedEngagementLogs } from '@/lib/hooks/use-admin';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
-type LogGroup = DeletedEngagementLogGroup;
 
 const fmt = (d?: string | null) => (d ? new Date(d + (d.endsWith('Z') ? '' : 'Z')).toLocaleString() : '—');
 

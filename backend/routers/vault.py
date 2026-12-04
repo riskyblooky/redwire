@@ -6,7 +6,6 @@ from typing import List, Optional
 from utils import listing
 from schemas.page import Page
 import uuid
-import os
 import logging
 
 logger = logging.getLogger(__name__)

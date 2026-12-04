@@ -1,6 +1,5 @@
 from pydantic import BaseModel, Field, ConfigDict
-from datetime import datetime
-from typing import Literal, Optional, List
+from typing import Literal, Optional
 from models.discussion import ResourceType
 from schemas._field_limits import TITLE, UUID_FIELD
 from schemas.base import Instant, ResponseModel

@@ -36,15 +36,12 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { TemplatePickerDialog } from '@/components/ui/template-picker-dialog';
 import {
-    ArrowLeft, Save, Loader2, Bug, Target, FileText,
-    Terminal, Shield, Layers, Plus, BookOpen, CheckCircle2, ChevronsUpDown, Search,
-    Calculator, ListPlus
+    ArrowLeft, Save, Loader2, Bug, Target, FileText, Terminal, Shield, BookOpen, CheckCircle2, Search,
+    Calculator, ListPlus,
 } from 'lucide-react';
-import { useCreateFinding, useFindingTemplates, useTags } from '@/lib/hooks/use-findings';
+import { useCreateFinding, useTags } from '@/lib/hooks/use-findings';
 import { useEngagements } from '@/lib/hooks/use-engagements';
 import { useAssets } from '@/lib/hooks/use-assets';
 import { cn } from '@/lib/utils';

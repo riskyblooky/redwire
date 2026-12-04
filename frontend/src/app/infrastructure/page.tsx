@@ -47,16 +47,8 @@ import {
 import { Server, Plus, Search, Loader2, Trash2, MapPin, Wifi, Globe, Monitor, Link2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-    useInfraItems,
-    useInfraItem,
-    useCreateInfraItem,
-    useUpdateInfraItem,
-    useDeleteInfraItem,
-    useUnlinkInfra,
-    type InfraItem,
-    type InfraItemDetail,
-    type InfraType,
-    type InfraStatus,
+    useInfraItems, useInfraItem, useCreateInfraItem, useUpdateInfraItem, useDeleteInfraItem, useUnlinkInfra,
+    type InfraItem, type InfraStatus,
 } from '@/lib/hooks/use-infra';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';

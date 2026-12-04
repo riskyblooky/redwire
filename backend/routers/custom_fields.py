@@ -24,7 +24,7 @@ from schemas.custom_field import (
     CustomFieldDefinitionCreate, CustomFieldDefinitionUpdate,
     CustomFieldDefinitionResponse, FieldReorderRequest,
 )
-from auth.dependencies import get_current_user, WRITE_ADMIN_ROLES, require_global_perm
+from auth.dependencies import get_current_user, require_global_perm
 from models.permission import Permission
 
 

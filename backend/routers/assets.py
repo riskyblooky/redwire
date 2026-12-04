@@ -26,7 +26,6 @@ from utils.uploads import read_upload_capped
 from utils.custom_fields import validate_custom_fields
 from utils.versioning import create_version_snapshot, ASSET_VERSIONED_FIELDS
 from utils.asset_types import canonical_name, configured_asset_types, resolve_asset_type
-from models.discussion import ResourceType
 
 logger = logging.getLogger(__name__)
 
@@ -386,7 +385,7 @@ async def import_assets(
         identifier = normalize_identifier(asset_data.get("identifier", ""))
 
         if not name or not identifier:
-            result.errors.append(f"Skipped row: missing name or identifier")
+            result.errors.append("Skipped row: missing name or identifier")
             continue
 
         identifier_lower = identifier_key(identifier)
@@ -600,7 +599,7 @@ async def get_port_filters(
     current_user: User = Depends(get_current_user)
 ):
     """Get distinct port numbers and service names for filter dropdowns"""
-    from sqlalchemy import func, distinct
+    from sqlalchemy import distinct
 
     # GHSA-q8mx-crhg-4mxr: require engagement membership; the endpoint
     # previously accepted no engagement_id (union across all tenants) or a

@@ -16,7 +16,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
@@ -24,7 +23,7 @@ import { toast } from 'sonner';
 import { Plus, Copy, Trash2, Pencil, ShieldAlert, Lock } from 'lucide-react';
 import {
     useMarkingProfiles, useCreateMarkingProfile, useUpdateMarkingProfile, useDeleteMarkingProfile,
-    MarkingProfile, MarkingProfileCreate, MarkingLevel, MarkAnchor, MARK_ANCHORS,
+    MarkingProfile, MarkingProfileCreate, MarkingLevel, MarkAnchor,
 } from '@/lib/hooks/use-marking-profiles';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 

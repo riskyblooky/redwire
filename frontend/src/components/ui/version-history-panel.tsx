@@ -7,10 +7,8 @@ import { toast } from 'sonner';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { GitCommitHorizontal, ChevronDown, Clock, User, ArrowRight, History, X, RotateCcw } from 'lucide-react';
-import { UserAvatar } from '@/components/ui/user-avatar';
+import { GitCommitHorizontal, ChevronDown, Clock, User, ArrowRight, History, RotateCcw } from 'lucide-react';
 import { cn, parseUTCDate, timeAgo } from '@/lib/utils';
 import { SEVERITY_BADGE as SEVERITY_COLORS } from '@/lib/severity';
 import { computeLineDiff } from '@/lib/line-diff';
@@ -192,7 +190,7 @@ export function VersionHistoryPanel({ entityType, entityId, currentData, liveEdi
     // Compute which fields differ between snapshot and current
     const diffFields = useMemo(() => {
         if (!selectedVersion) return [];
-        const { snapshot, changed_fields } = selectedVersion;
+        const { changed_fields } = selectedVersion;
         // Show all tracked fields that were part of the change
         return changed_fields;
     }, [selectedVersion]);

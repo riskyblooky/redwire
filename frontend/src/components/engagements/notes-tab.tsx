@@ -20,10 +20,9 @@ import { ResultCount } from '@/components/ui/result-count';
 import { Badge } from '@/components/ui/badge';
 import { cn, parseUTCDate } from '@/lib/utils';
 import {
-    Plus, Trash2, FileText, Search,
-    Clock, User as UserIcon, StickyNote, PenLine, ChevronLeft,
-    Link as LinkIcon, X, Bug, Target, Server, Key, Trash, ExternalLink, Radar,
-    ChevronRight, ChevronDown, Filter, CalendarDays, CornerDownRight,
+    Plus, Trash2, FileText, Search, Clock, User as UserIcon, StickyNote, PenLine, ChevronLeft,
+    Link as LinkIcon, X, Bug, Target, Server, Key, Trash, Radar, ChevronRight, ChevronDown, Filter,
+    CalendarDays, CornerDownRight,
 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';

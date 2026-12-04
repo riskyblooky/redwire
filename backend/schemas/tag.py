@@ -1,7 +1,6 @@
 from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant
 from typing import Optional, Literal
-from datetime import datetime
 
 TagEntityType = Literal["finding", "testcase", "engagement"]
 

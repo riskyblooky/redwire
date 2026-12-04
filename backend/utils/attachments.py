@@ -34,7 +34,6 @@ async def save_bytes_as_evidence(
     """Persist raw bytes as an engagement Evidence attachment. Returns the
     evidence id, or None on failure (never raises)."""
     from models.evidence import Evidence
-    from utils.storage import storage_service
     from utils.uploads import sanitize_original_filename, safe_content_type
     from utils.collaboration import create_activity_log
     try:
@@ -86,7 +85,6 @@ async def save_bytes_as_vault_file(
     credential-bearing sources like spray logs). Returns the vault item id, or
     None on failure (never raises)."""
     from models.vault import VaultItem
-    from utils.storage import storage_service
     from utils.vault_crypto import encrypt_bytes
     from utils.uploads import sanitize_original_filename
     from utils.collaboration import create_activity_log

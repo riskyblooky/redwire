@@ -2,17 +2,16 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query, Response
 from auth.rbac import sees_every_engagement, permission_denied
 from schemas._field_limits import MAX_LIST_LIMIT
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_, func, distinct
+from sqlalchemy import select, or_, func
 from sqlalchemy.orm import selectinload
 
-from typing import List, Optional
+from typing import Optional
 from database import get_db
 from models.user import User
 from models.calendar import CalendarEvent
 from models.engagement import Engagement
-from models.engagement_phase import EngagementPhase
 from models.associations import EngagementAssignment
-from models.skill import UserSkill, Skill, SkillCategory
+from models.skill import UserSkill, Skill
 from schemas.calendar import CalendarEventCreate, CalendarEventUpdate, CalendarEventResponse
 from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission

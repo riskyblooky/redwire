@@ -4,11 +4,9 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
-from typing import List
 import json
 import os
 import zipfile
-import io
 import tempfile
 import logging
 import traceback
@@ -80,12 +78,12 @@ def _evidence_arcname(e) -> str:
 from database import get_db
 from models.user import User
 from models.engagement import Engagement
-from models.finding import Finding, Tag
+from models.finding import Finding
 from models.evidence import Evidence
 from models.testcase import TestCase
 from models.cleanup_artifact import CleanupArtifact
 from models.custom_field_definition import CustomFieldDefinition
-from models.report_layout import ReportLayout, ReportSection, SectionType
+from models.report_layout import ReportLayout, SectionType
 from models.report_theme import ReportTheme
 from models.marking_profile import MarkingProfile
 from schemas.report import ReportConfiguration, ReportFormat

@@ -594,7 +594,7 @@ async def _posture(db: AsyncSession, refresh: bool = False) -> dict:
             checks.append(_check(env.lower(), title, "pass", f"{why} are encrypted with a valid key. Back it up separately from the database.", category="Secrets"))
         except Exception:
             checks.append(_check(env.lower(), title, "fail", f"{env} is missing or not a valid Fernet key.",
-                                 f"Generate one with `python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'`.", "Secrets"))
+                                 "Generate one with `python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'`.", "Secrets"))
 
     from utils.plugin_settings_field_migration import count_legacy_plugin_settings_rows
     secrets_plain = await count_legacy_plugin_settings_rows(db, secrets_only=True)

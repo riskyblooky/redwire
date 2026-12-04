@@ -3,9 +3,9 @@ from auth.rbac import permission_denied
 from utils import listing
 from schemas.page import Page
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_, and_, func, text
+from sqlalchemy import select, func, text
 from sqlalchemy.orm import selectinload
-from typing import List, Optional
+from typing import Optional
 from datetime import datetime
 import logging
 from database import get_db

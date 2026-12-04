@@ -1,7 +1,6 @@
 from pydantic import BaseModel, ConfigDict, Field
 from schemas.base import Instant, read_fields
 from typing import List, Optional
-from datetime import datetime
 from schemas._field_limits import (
     DESCRIPTION,
     UUID_FIELD,

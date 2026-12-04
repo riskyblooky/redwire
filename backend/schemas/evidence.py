@@ -1,6 +1,5 @@
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Any, Optional
-from datetime import datetime
 from schemas._field_limits import DESCRIPTION, ENUM_STR, NAME, SHORT_LABEL, UUID_FIELD
 from schemas.base import Instant, ResponseModel, read_fields
 from schemas.user_ref import UserRef

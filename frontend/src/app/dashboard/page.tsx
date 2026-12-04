@@ -20,10 +20,7 @@ import { useEngagements, useHasPermissionSomewhere } from '@/lib/hooks/use-engag
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import {
-    Shield, Loader2, Zap, Bug, Server, Settings2, Plus, RotateCcw, Save, X,
-    Move, Maximize2, Wifi,
-} from 'lucide-react';
+import { Shield, Zap, Bug, Server, Settings2, Plus, RotateCcw, Save, X, Move, Maximize2, Wifi } from 'lucide-react';
 import { useDashboardStats } from '@/lib/hooks/use-analytics';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { useQueryClient } from '@tanstack/react-query';
@@ -76,7 +73,7 @@ export default function DashboardPage() {
         ? engagements?.find(e => e.id === engagementId)?.name
         : null;
 
-    const { data: stats, isLoading: isStatsLoading } = useDashboardStats(engagementId);
+    const { isLoading: isStatsLoading } = useDashboardStats(engagementId);
 
     // Widget system
     const { data: widgets = [], isLoading: widgetsLoading } = useDashboardWidgets();

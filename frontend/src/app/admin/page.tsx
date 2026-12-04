@@ -43,12 +43,15 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Shield, Users, AlertTriangle, CheckCircle2, XCircle, MoreVertical, Trash2, Pencil, UserMinus, UserCheck, Settings, Check, Key, Clock, Activity, Ticket, Layers, Lock, KeyRound, BookOpen, Brain, Radar, Plus, LayoutGrid, Plug, Mail, History, Info, ListPlus, Filter, Search, X, SlidersHorizontal, ShieldAlert } from 'lucide-react';
+import {
+    Shield, Users, AlertTriangle, CheckCircle2, XCircle, MoreVertical, Trash2, Pencil, UserMinus, UserCheck,
+    Settings, Check, Key, Clock, Ticket, Layers, Lock, KeyRound, BookOpen, Brain, Radar, Plus, LayoutGrid,
+    Plug, Mail, History, ListPlus, Filter, Search, X, SlidersHorizontal, ShieldAlert,
+} from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
     DropdownMenu,
@@ -69,7 +72,7 @@ import { toast } from 'sonner';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useGroups, Group } from '@/lib/hooks/use-admin-permissions';
+import { useGroups } from '@/lib/hooks/use-admin-permissions';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 
@@ -87,9 +90,13 @@ import { ApiTokenManagement } from '@/components/admin/api-token-management';
 import { WordlistManagement } from '@/components/admin/wordlist-management';
 import { AiSettingsManagement } from '@/components/admin/ai-settings';
 import {
-    useSkillCategories, useCreateSkillCategory, useUpdateSkillCategory, useDeleteSkillCategory,
-    useCreateSkill, useUpdateSkill, useDeleteSkill, useSeedSkills,
-    SKILL_LEVELS,
+    useSkillCategories,
+    useCreateSkillCategory,
+    useUpdateSkillCategory,
+    useDeleteSkillCategory,
+    useCreateSkill,
+    useDeleteSkill,
+    useSeedSkills,
 } from '@/lib/hooks/use-skills';
 import type { SkillCategory, Skill } from '@/lib/hooks/use-skills';
 import { WidgetManagement } from '@/components/admin/widget-management';
@@ -135,7 +142,7 @@ export default function AdminPage() {
     const defaultTab = visibleTabs.includes(requestedTab) ? requestedTab : (visibleTabs[0] || 'users');
     const canSeeUsers = show('users');
     const { data: users, isLoading: usersLoading } = useAdminUsers(canSeeUsers);
-    const { data: groups, isLoading: groupsLoading } = useGroups();
+    const { data: groups } = useGroups();
     const { data: adminConfig } = useAdminConfig();
     const sessionTimeoutMinutes = (adminConfig?.session_timeout_hours ?? 24) * 60;
 
@@ -1043,7 +1050,6 @@ function SkillsAdminPanel() {
     const updateCategory = useUpdateSkillCategory();
     const deleteCategory = useDeleteSkillCategory();
     const createSkill = useCreateSkill();
-    const updateSkill = useUpdateSkill();
     const deleteSkill = useDeleteSkill();
     const seedSkills = useSeedSkills();
     // Each action needs its own permission (backend routers/skills.py).

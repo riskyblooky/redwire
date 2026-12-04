@@ -26,9 +26,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import {
-    Search, Briefcase, AlertTriangle, Monitor, ClipboardCheck,
-    Building2, Lock, ArrowRight, FileQuestion, ExternalLink, ChevronDown, StickyNote, MessageSquare,
-    BookOpen, Clock, X, Zap, SortAsc, SortDesc, Sparkles, HelpCircle, ChevronRight, Tag,
+    Search, Briefcase, AlertTriangle, Monitor, ClipboardCheck, Building2, Lock, ArrowRight, FileQuestion,
+    ExternalLink, ChevronDown, StickyNote, MessageSquare, BookOpen, Clock, X, Zap, Sparkles, HelpCircle,
+    ChevronRight, Tag,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Spinner } from '@/components/ui/spinner';
@@ -501,7 +501,6 @@ function SearchInput({ value, onChange, onSubmit, isLoading }: {
 
     const applyAc = (suggestion: string) => {
         const parts = value.split(/\s+/);
-        const last = parts[parts.length - 1];
         if (acPrefix) {
             // Replace the last token's value part
             parts[parts.length - 1] = acPrefix + suggestion + ' ';

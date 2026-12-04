@@ -3,7 +3,6 @@ from utils import listing
 from schemas.page import Page
 from utils.security_events import record_security_event
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.exc import IntegrityError
 import sqlalchemy as sa
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
@@ -14,7 +13,7 @@ from models.user import User, UserRole
 from models.group import Group
 from schemas.user import AdminUserResponse, UserResponse, UserUpdate
 from auth.dependencies import get_current_user, require_global_perm, require_global_perm_read
-from auth.permissions import global_permission_set, group_permission_set, has_global_permission, manageable_user_ids
+from auth.permissions import has_global_permission, manageable_user_ids
 from models.permission import Permission
 
 from schemas.system import AdminConfig, TemporaryPassword
@@ -30,7 +29,6 @@ router = APIRouter(
 from auth.permissions import guard_user_admin_action as _guard_user_admin_action  # noqa: E402
 
 
-from typing import Optional
 
 
 
@@ -348,7 +346,6 @@ async def reset_password(
 
 from models.registration_code import RegistrationCode
 from schemas.registration_code import RegistrationCodeCreate, RegistrationCodeUpdate, RegistrationCodeResponse, RegistrationCodeUserResponse
-import uuid
 
 @router.get("/registration-codes", response_model=Page[RegistrationCodeResponse], dependencies=[Depends(require_global_perm_read(Permission.MANAGE_REGISTRATION_CODES))])
 async def list_registration_codes(

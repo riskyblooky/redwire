@@ -19,7 +19,7 @@ from auth.rbac import require_engagement_perm, require_owned_perm
 from models.permission import Permission
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
 from sqlalchemy.orm import selectinload
-from models.loaders import load, options
+from models.loaders import load
 from utils import status_roles
 
 from schemas.user_ref import user_ref

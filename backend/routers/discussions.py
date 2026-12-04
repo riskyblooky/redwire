@@ -1,9 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Response
 from utils import listing
 from schemas.page import Page
-from schemas._field_limits import MAX_LIST_LIMIT
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, update, delete as sql_delete, or_, and_, false as sa_false
+from sqlalchemy import select, func, or_, and_, false as sa_false
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from database import get_db
@@ -15,9 +14,8 @@ from schemas.discussion import (
     ActivityLogResponse
 )
 from auth.dependencies import get_current_user
-from auth.rbac import permission_denied, require_engagement_perm, require_owned_perm, scope_filter, sees_every_engagement, writes_every_engagement
+from auth.rbac import permission_denied, require_engagement_perm, require_owned_perm, scope_filter, sees_every_engagement
 from models.permission import Permission
-from models.associations import EngagementAssignment
 from datetime import datetime, timedelta
 from utils.collaboration import create_activity_log, broadcast_live
 import logging
@@ -524,7 +522,7 @@ async def create_comment(
             db=db,
             content=comment.content or "",
             actor_id=current_user.id,
-            title=f"You were mentioned in a discussion",
+            title="You were mentioned in a discussion",
             message=f"{current_user.full_name or current_user.username} mentioned you in thread '{thread.title}'",
             link=_comment_deep_link(thread, new_comment.id),
             engagement_id=thread.engagement_id,

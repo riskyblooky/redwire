@@ -13,7 +13,7 @@
 
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
 import { useGlobalPermission, useGlobalPermissions } from '@/lib/hooks/use-permissions';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth-store';
 import {

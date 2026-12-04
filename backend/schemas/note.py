@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant
 from schemas.user_ref import UserRef

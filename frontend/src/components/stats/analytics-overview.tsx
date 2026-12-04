@@ -61,14 +61,10 @@ import {
 import { useEngagementContext } from '@/stores/engagement-store';
 import { useEngagements } from '@/lib/hooks/use-engagements';
 import {
-    BarChart, Bar, PieChart, Pie, Cell,
-    XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Area, AreaChart,
-    RadialBarChart, RadialBar, Legend,
+    BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Area,
+    AreaChart, Legend,
 } from 'recharts';
-import {
-    Activity, FileText, Target, Shield, Users, TrendingUp, BarChart3, UserCheck,
-    ClipboardCheck, Trash2, Briefcase, Clock, Zap, Building2,
-} from 'lucide-react';
+import { Activity, FileText, Target, Shield, Users, TrendingUp, ClipboardCheck, Trash2, Briefcase, Clock, Building2 } from 'lucide-react';
 import { AuthedImg } from '@/lib/hooks/use-authed-image';
 import { SEVERITY_HEX as SEVERITY_COLORS } from '@/lib/severity';
 import { ENGAGEMENT_STATUS_HEX } from '@/lib/engagement-status';
@@ -604,8 +600,6 @@ export default function AnalyticsOverview() {
                                     {tcLoading ? <LoadingPlaceholder /> : (tcStats?.by_category?.length ?? 0) === 0 ? <EmptyState title="No test cases" /> : (
                                         <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2">
                                             {tcStats?.by_category.map((cat) => {
-                                                const execPct = cat.total ? Math.round((cat.executed / cat.total) * 100) : 0;
-                                                const successPct = cat.executed ? Math.round((cat.successful / cat.executed) * 100) : 0;
                                                 return (
                                                     <div key={cat.category} className="space-y-1.5">
                                                         <div className="flex items-center justify-between text-xs">

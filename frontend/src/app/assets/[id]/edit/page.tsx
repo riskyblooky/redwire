@@ -32,7 +32,6 @@ import { ArrowLeft, Save, Plus, Trash2, Network, Pencil, Check, X } from 'lucide
 import { useAsset, useUpdateAsset, useAddAssetPort, useDeleteAssetPort, useUpdateAssetPort } from '@/lib/hooks/use-assets';
 import { Badge } from '@/components/ui/badge';
 import { useEngagements } from '@/lib/hooks/use-engagements';
-import { Asset } from '@/lib/types';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';

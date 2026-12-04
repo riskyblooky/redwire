@@ -1,12 +1,11 @@
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional
-from datetime import datetime
 from schemas._field_limits import (
     DESCRIPTION,
     ENUM_STR,
     NAME,
 )
-from schemas.base import Instant, ResponseModel, Timestamp, WallClock, WallClockTimestamp, read_fields
+from schemas.base import Instant, ResponseModel, WallClock, WallClockTimestamp, read_fields
 
 class CalendarEventBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=NAME)

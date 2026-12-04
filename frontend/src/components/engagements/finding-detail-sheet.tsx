@@ -52,7 +52,6 @@ import DiscussionSection from '@/components/discussions/discussion-section';
 import { EntityClassificationField } from '@/components/marking/entity-classification-field';
 import { buildFindingContext } from '@/lib/ai-entity-context';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import api from '@/lib/api';
 import { useAuthStore } from '@/stores/auth-store';
 import {
     useLinkFindingToTestCase, useUnlinkFindingFromTestCase,

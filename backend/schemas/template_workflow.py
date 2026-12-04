@@ -1,5 +1,4 @@
 """Shared schemas for the template draft/submit/publish workflow."""
-from datetime import datetime
 from typing import Optional
 
 from pydantic import BaseModel, Field

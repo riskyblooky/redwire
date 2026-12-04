@@ -95,9 +95,6 @@ export function TeamTab({ engagement, canManageMembers, onOpenTeamDialog }: Team
                             engagement.assignment_details.map((assignment: any) => {
                                 const u = engagement.assigned_users?.find((user: any) => user.id === assignment.user_id);
                                 const displayName = u?.full_name || u?.username || `User ${assignment.user_id.slice(0, 8)}`;
-                                const initials = u?.full_name
-                                    ? u.full_name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
-                                    : u?.username?.slice(0, 2).toUpperCase() || 'U';
 
                                 return (
                                     <TableRow key={assignment.user_id} className="border-slate-800 hover:bg-slate-800/30">

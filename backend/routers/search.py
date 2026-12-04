@@ -33,7 +33,7 @@ from __future__ import annotations
 import re
 
 from utils.listing import contains_pattern
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, Query
@@ -894,7 +894,7 @@ async def global_search(
                 "subtitle": " · ".join(subtitle_parts) if subtitle_parts else "No contact info",
                 "description": _snippet(row.description),
                 "fields": fields,
-                "url": f"/clients",
+                "url": "/clients",
                 "match_count": _count_matches(fields, text_terms),
             })
         if sort == "relevance":

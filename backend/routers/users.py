@@ -1,15 +1,14 @@
 import logging
-from fastapi import APIRouter, Depends, HTTPException, Response, status, File, UploadFile, Query
+from fastapi import APIRouter, Depends, HTTPException, Response, status, File, UploadFile
 from auth.rbac import permission_denied
 from utils import listing
 from schemas.page import Page
-from schemas._field_limits import MAX_LIST_LIMIT
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
-from typing import List, Optional
+from typing import Optional
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from schemas.user import UserResponse, UserSummary, UserUpdate, UserPasswordUpdate, ALLOWED_THEMES, ALLOWED_PALETTES
 from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission

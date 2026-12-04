@@ -597,7 +597,6 @@ function RuleEditor({
                         <Label className="text-slate-300 text-xs font-medium">When this event happens:</Label>
                         <div className="grid grid-cols-2 gap-2 max-h-[300px] overflow-y-auto pr-1">
                             {triggers.map(t => {
-                                const Icon = TRIGGER_ICONS[t.value] || Zap;
                                 const selected = triggerType === t.value;
                                 return (
                                     <button key={t.value}

@@ -6,19 +6,13 @@ import logging
 import os
 import re
 
-from database import get_db, AsyncSessionLocal
+from database import get_db
 from models.user import User
 from models.permission import Permission
 from auth.permissions import require_global_permission
 from models.wordlist import WordlistEntry, WordlistMeta, WordlistStatus
 from auth.dependencies import get_current_user
-from utils.hash_utils import (
-    compute_all_hashes,
-    compute_ntlm,
-    parse_hash,
-    bloom_service,
-    bloom_capacity_for,
-)
+from utils.hash_utils import compute_all_hashes, compute_ntlm, parse_hash, bloom_service
 from utils.paths import ensure_within
 
 logger = logging.getLogger(__name__)

@@ -4,15 +4,15 @@ Admin endpoints for managing groups, roles, and permissions.
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, delete, func
+from sqlalchemy import select, func
 from typing import List
 from database import get_db
-from auth.dependencies import get_current_user, require_roles, ADMIN_ROLES
+from auth.dependencies import get_current_user
 from auth.permissions import (
     require_global_permission, require_global_permission_or_auditor, global_permission_set,
     engagement_permission_ceiling, holds_every_global_permission,
 )
-from models.user import User, UserRole
+from models.user import User
 from models.group import Group
 from models.engagement_role import EngagementRole
 from models.permission import (

@@ -13,14 +13,14 @@ from pydantic import ValidationError
 
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update, delete, func, and_, cast, Float, Integer, String as SAString, case, extract, text
+from sqlalchemy import select, func, and_, cast, Float, String as SAString, case
 
 from database import get_db
 import schemas.dashboard as dash
 from models.user import User
 from models.dashboard_widget import DashboardWidget
 from models.permission import Permission
-from models.finding import Finding, Severity
+from models.finding import Finding
 from models.engagement import Engagement
 from models.asset import Asset
 from models.testcase import TestCase

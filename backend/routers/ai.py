@@ -6,7 +6,6 @@ Proxies to OpenAI-compatible API with streaming.
 import os
 import logging
 import json
-from typing import List, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
@@ -724,11 +723,7 @@ async def ai_chat(
     import asyncio
     import uuid as _uuid
     from utils.tool_approval import wait_for_approval, ApprovalDecision
-    from utils.token_budget import (
-        compact_if_needed,
-        count_messages_tokens,
-        truncate_tool_result,
-    )
+    from utils.token_budget import compact_if_needed, truncate_tool_result
 
     # GHSA-f4j9-gvm9-frjw follow-up: token-budget compaction settings.
     # Cast at the boundary so the compactor sees real ints regardless

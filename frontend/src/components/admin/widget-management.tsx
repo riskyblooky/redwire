@@ -6,11 +6,10 @@
  * time-series bucketing, multi-series support, and live preview.
  */
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState } from 'react';
 import {
-    useDashboardWidgets, useCreateWidget, useUpdateWidget, useDeleteWidget,
-    useQueryPreview, useQueryPreviewMulti, useQuerySchema, useComputedMetrics,
-    type DashboardWidgetDef, type QueryDefinition, type QuerySchema,
+    useDashboardWidgets, useCreateWidget, useUpdateWidget, useDeleteWidget, useQueryPreview,
+    useQueryPreviewMulti, useQuerySchema, useComputedMetrics, type DashboardWidgetDef, type QueryDefinition,
 } from '@/lib/hooks/use-dashboard-widgets';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
@@ -29,10 +28,8 @@ import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import {
-    LayoutGrid, Plus, Pencil, Eye, Trash2, BarChart3, Play, X, Database,
-    Bug, Target, Server, CheckSquare, Flame, Clock, CalendarDays,
-    TrendingUp, Layers, Filter, ArrowRight, Table2, AlertTriangle,
-    Shield, ClipboardCheck, ChevronDown, ChevronUp, Zap, LineChart,
+    LayoutGrid, Plus, Pencil, Eye, Trash2, BarChart3, Play, X, Database, Bug, Target, Server, CheckSquare,
+    Flame, CalendarDays, TrendingUp, Layers, Filter, Table2, AlertTriangle, Shield, ClipboardCheck, Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
@@ -266,7 +263,7 @@ export function WidgetManagement() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const [previewData, setPreviewData] = useState<any>(null);
     const [previewMode, setPreviewMode] = useState<'chart' | 'table'>('chart');
-    const [builderStep, setBuilderStep] = useState(0); // 0=source 1=metrics 2=filters 3=viz 4=preview
+    const [, setBuilderStep] = useState(0); // 0=source 1=metrics 2=filters 3=viz 4=preview
     // Which sub-query the wizard's fields target. Reset on dialog open /
     // widget-type change so the user isn't editing a deleted sub-query.
     const [activeQueryIdx, setActiveQueryIdx] = useState(0);

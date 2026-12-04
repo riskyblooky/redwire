@@ -324,7 +324,6 @@ export default function ProfilePage() {
         }
     };
 
-    const { setUser } = useAuthStore();
 
     // /uploads/* is auth-only (GHSA-h77m). Fetch the bytes through the
     // shared hook so <img src> gets a usable blob: URL.

@@ -4,12 +4,11 @@ from utils import listing
 from schemas.page import Page
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
-from typing import List, Optional
+from typing import Optional
 from database import get_db
 
-from models.user import User, UserRole
+from models.user import User
 from models.finding import Tag
-from models.associations import FindingTag
 from models.permission import Permission
 from schemas.tag import TagCreate, TagUpdate, TagResponse
 from auth.dependencies import get_current_user

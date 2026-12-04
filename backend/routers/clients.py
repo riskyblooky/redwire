@@ -653,7 +653,7 @@ async def _build_engagement_summaries(client_ids: set[str], db: AsyncSession, *,
         .group_by(Finding.engagement_id, Finding.severity, Finding.status)
     )
 
-    by_eng: Dict[str, Dict] = {
+    by_eng: dict[str, dict] = {
         eid: {
             "by_severity": {s.value: 0 for s in Severity},
             "by_status": {k: 0 for k in statuses.keys},
@@ -732,9 +732,9 @@ async def get_client_stats(
     if not summaries:
         return ClientStatsResponse(client_id=client_id, include_descendants=include_descendants)
 
-    eng_status_counts: Dict[str, int] = {}
-    sev_totals: Dict[str, int] = {}
-    status_totals: Dict[str, int] = {}
+    eng_status_counts: dict[str, int] = {}
+    sev_totals: dict[str, int] = {}
+    status_totals: dict[str, int] = {}
     open_total = 0
     closed_total = 0
     finding_total = 0

@@ -5,7 +5,6 @@ schemas/imports.py — Pydantic models for the import preview/commit flow.
 from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant, Timestamp
 from typing import Optional
-from datetime import datetime
 from schemas._field_limits import (
     CVSS_VECTOR,
     ENUM_STR,

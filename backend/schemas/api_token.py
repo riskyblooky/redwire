@@ -2,7 +2,6 @@
 from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant
 from typing import Optional
-from datetime import datetime
 from schemas.user_ref import UserRef
 
 

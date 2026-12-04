@@ -7,7 +7,6 @@ from sqlalchemy.orm import selectinload
 from database import get_db
 from models.user import User, UserRole
 from auth.jwt import decode_token, is_token_blacklisted
-from typing import Optional
 import hashlib
 import logging
 from datetime import datetime, timedelta
