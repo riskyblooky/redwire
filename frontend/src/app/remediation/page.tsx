@@ -24,7 +24,7 @@
  * cleanup-artifact queries on relevant activity_log events.
  *
  * Config maps: `severityConfig`, `statusConfig` (cleanup statuses: lib/cleanup-status),
- * `ARTIFACT_TYPE_CONFIG`, `CLEANUP_STATUS_ICON`.
+ * `cleanupArtifactType`, `cleanupStatusStyle` (lib/cleanup-status).
  */
 'use client';
 import { userRefName } from '@/lib/user-ref';
@@ -88,7 +88,7 @@ import { SEVERITY_BADGE } from '@/lib/severity';
 import { ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
 import { setAssetRemediation, useRemediationSummary, useUpdateFinding, type FindingUpdate } from '@/lib/hooks/use-findings';
 import { useUpdateCleanupArtifact } from '@/lib/hooks/use-cleanup-artifacts';
-import { cleanupStatusStyle, CLEANUP_STATUS_STYLE } from '@/lib/cleanup-status';
+import { cleanupStatusStyle, CLEANUP_STATUS_STYLE, cleanupArtifactType } from '@/lib/cleanup-status';
 import { Spinner } from '@/components/ui/spinner';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 
@@ -104,22 +104,7 @@ const severityConfig: Record<string, { color: string; bg: string; border: string
 
 
 
-const ARTIFACT_TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string; label: string }> = {
-    SSH_KEY: { icon: Key, label: 'SSH Key', color: 'text-amber-400', bg: 'bg-amber-500/10' },
-    FILE: { icon: FileText, label: 'File', color: 'text-blue-400', bg: 'bg-blue-500/10' },
-    ACCOUNT: { icon: UserCog, label: 'Account', color: 'text-purple-400', bg: 'bg-purple-500/10' },
-    PERMISSION: { icon: ShieldOff, label: 'Permission', color: 'text-rose-400', bg: 'bg-rose-500/10' },
-    BACKDOOR: { icon: Terminal, label: 'Backdoor', color: 'text-red-400', bg: 'bg-red-500/10' },
-    IMPLANT: { icon: Package, label: 'Implant', color: 'text-orange-400', bg: 'bg-orange-500/10' },
-    OTHER: { icon: HelpCircle, label: 'Other', color: 'text-slate-400', bg: 'bg-slate-500/10' },
-};
 
-const CLEANUP_STATUS_ICON: Record<string, any> = {
-    PENDING: Clock,
-    CLEANED: CheckCircle2,
-    PARTIALLY_CLEANED: AlertTriangle,
-    NOT_APPLICABLE: MinusCircle,
-};
 
 // ── Main Component ────────────────────────────────────────────────
 
@@ -738,9 +723,9 @@ export default function RemediationPage() {
                                     <div className="space-y-3">
                                         {cleanupArtifacts.map((ca: any) => {
                                             const csCfg = cleanupStatusStyle(ca.status);
-                                            const typeCfg = ARTIFACT_TYPE_CONFIG[ca.artifact_type] || ARTIFACT_TYPE_CONFIG.OTHER;
+                                            const typeCfg = cleanupArtifactType(ca.artifact_type);
                                             const TypeIcon = typeCfg.icon;
-                                            const StatusIcon = CLEANUP_STATUS_ICON[ca.status] || Clock;
+                                            const StatusIcon = csCfg.icon;
 
                                             return (
                                                 <Card key={ca.id} className="border-slate-800 bg-slate-900/40">

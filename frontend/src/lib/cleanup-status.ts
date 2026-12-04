@@ -1,4 +1,7 @@
-import { AlertTriangle, CheckCircle2, Clock, MinusCircle, type LucideIcon } from 'lucide-react';
+import {
+    AlertTriangle, CheckCircle2, Clock, FileText, HelpCircle, Key, MinusCircle, Package, ShieldOff, Terminal, UserCog,
+    type LucideIcon,
+} from 'lucide-react';
 
 /** Cleanup artifact statuses (backend CleanupStatus) in workflow order. The
  *  one source for every cleanup-status select, badge and chart. */
@@ -44,3 +47,28 @@ export function cleanupStatusStyle(status: string | null | undefined): CleanupSt
 export const CLEANUP_STATUS_HEX: Record<string, string> = {
     PENDING: '#f97316', CLEANED: '#10b981', PARTIALLY_CLEANED: '#f59e0b', NOT_APPLICABLE: '#64748b',
 };
+
+export interface CleanupArtifactTypeStyle {
+    value: string;
+    label: string;
+    icon: LucideIcon;
+    color: string;
+    bg: string;
+    border: string;
+}
+
+/** Cleanup artifact types (backend artifact_type) with their icon and colours:
+ *  the one source for the type select, badges and cards. */
+export const CLEANUP_ARTIFACT_TYPES: CleanupArtifactTypeStyle[] = [
+    { value: 'SSH_KEY',    label: 'SSH Key',    icon: Key,        color: 'text-amber-400',  bg: 'bg-amber-500/10',  border: 'border-amber-500/30' },
+    { value: 'FILE',       label: 'File',       icon: FileText,   color: 'text-blue-400',   bg: 'bg-blue-500/10',   border: 'border-blue-500/30' },
+    { value: 'ACCOUNT',    label: 'Account',    icon: UserCog,    color: 'text-primary',    bg: 'bg-primary/10',    border: 'border-primary/30' },
+    { value: 'PERMISSION', label: 'Permission', icon: ShieldOff,  color: 'text-rose-400',   bg: 'bg-rose-500/10',   border: 'border-rose-500/30' },
+    { value: 'BACKDOOR',   label: 'Backdoor',   icon: Terminal,   color: 'text-red-400',    bg: 'bg-red-500/10',    border: 'border-red-500/30' },
+    { value: 'IMPLANT',    label: 'Implant',    icon: Package,    color: 'text-orange-400', bg: 'bg-orange-500/10', border: 'border-orange-500/30' },
+    { value: 'OTHER',      label: 'Other',      icon: HelpCircle, color: 'text-slate-400',  bg: 'bg-slate-500/10',  border: 'border-slate-500/30' },
+];
+
+export function cleanupArtifactType(type: string | null | undefined): CleanupArtifactTypeStyle {
+    return CLEANUP_ARTIFACT_TYPES.find(t => t.value === type) ?? CLEANUP_ARTIFACT_TYPES[CLEANUP_ARTIFACT_TYPES.length - 1];
+}

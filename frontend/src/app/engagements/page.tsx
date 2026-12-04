@@ -43,7 +43,7 @@ import {
 import { CustomFieldListHeads, CustomFieldListCells } from '@/components/custom-fields/custom-field-list-columns';
 import { MarkingProfilePill } from '@/components/marking/marking-profile-pill';
 import { useMarkingProfiles, type MarkingProfile } from '@/lib/hooks/use-marking-profiles';
-import { Plus, Search, Eye, Edit, Trash2, Briefcase, ArrowUpDown, ArrowUp, ArrowDown, Upload, Download, Users, ArrowRight, CheckCircle2, AlertCircle, MoreHorizontal, Filter, X, KeyRound, Tag as TagIcon } from 'lucide-react';
+import { Plus, Search, Eye, Pencil, Trash2, Briefcase, ArrowUpDown, ArrowUp, ArrowDown, Upload, Download, Users, ArrowRight, CheckCircle2, AlertCircle, MoreVertical, Filter, X, KeyRound, Tag as TagIcon } from 'lucide-react';
 import { useEngagementsPage, useDeleteEngagement } from '@/lib/hooks/use-engagements';
 import { useTags } from '@/lib/hooks/use-findings';
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
@@ -61,6 +61,7 @@ import api, { apiErrorMessage } from '@/lib/api';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
 import { Spinner } from '@/components/ui/spinner';
+import { activate } from '@/lib/a11y';
 
 
 
@@ -90,7 +91,7 @@ const EngagementRow = ({ engagement, handleView, handleEdit, handleDelete, handl
     return (
         <TableRow
             className="border-slate-800 hover:bg-slate-800/50 cursor-pointer transition-colors"
-            onClick={() => handleView(engagement.id)}
+            {...activate(() => handleView(engagement.id))}
         >
             <TableCell className="font-medium text-white">
                 <div>
@@ -153,7 +154,7 @@ const EngagementRow = ({ engagement, handleView, handleEdit, handleDelete, handl
                             className="h-8 w-8 text-slate-400 hover:text-white hover:bg-slate-800"
                             onClick={(e) => e.stopPropagation()}
                         >
-                            <MoreHorizontal className="h-4 w-4" />
+                            <MoreVertical className="h-4 w-4" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
@@ -167,7 +168,7 @@ const EngagementRow = ({ engagement, handleView, handleEdit, handleDelete, handl
                         </DropdownMenuItem>
                         {canEdit && (
                             <DropdownMenuItem onClick={() => handleEdit(engagement.id)}>
-                                <Edit className="h-4 w-4 mr-2" />
+                                <Pencil className="h-4 w-4 mr-2" />
                                 Edit
                             </DropdownMenuItem>
                         )}

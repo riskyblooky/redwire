@@ -79,6 +79,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
+import { activate } from '@/lib/a11y';
 
 interface AttachmentsTabProps {
     engagementId: string;
@@ -103,7 +104,7 @@ const AttachmentRow = ({ item, engagementId, router, getFileIcon, formatSize, ha
         <TableRow
             key={item.id}
             className="border-slate-800 hover:bg-slate-800/30 group cursor-pointer"
-            onClick={() => router.push(`/engagements/${engagementId}/evidence/${item.id}?source=attachments`)}
+            {...activate(() => router.push(`/engagements/${engagementId}/evidence/${item.id}?source=attachments`))}
         >
             <TableCell>
                 <div className="flex items-center gap-3">
@@ -386,7 +387,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
             <CardHeader className="flex flex-row items-center justify-between">
                 <div>
                     <CardTitle className="text-white">Engagement Evidence</CardTitle>
-                    <CardDescription>All attachments associated with this mission</CardDescription>
+                    <CardDescription>All attachments on this engagement</CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
                     <div className="relative w-64 mr-2">

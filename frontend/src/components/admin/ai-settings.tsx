@@ -522,7 +522,7 @@ export function AiSettingsManagement() {
                         {canManage && <Button
                             onClick={handleSaveApiConfig}
                             disabled={updateSettings.isPending || !apiHasChanges}
-                            className="bg-blue-600 hover:bg-blue-500 text-white gap-1.5"
+                            className="gap-1.5"
                         >
                             <Save className="h-3.5 w-3.5" />
                             Save API Config

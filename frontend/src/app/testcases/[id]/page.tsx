@@ -32,7 +32,7 @@ import { Badge } from '@/components/ui/badge';
 import { TagList } from '@/components/ui/tag-list';
 import { Separator } from '@/components/ui/separator';
 import { Label } from '@/components/ui/label';
-import { ArrowLeft, Edit, Trash2, CheckSquare, Play, CheckCircle2, XCircle, MinusCircle, Save, Radar, Bug, X, Lock, Key, Shield, Sparkles, StickyNote, FileText, Terminal, User, Clock, ClipboardCheck, Server, Layers, Plus, ExternalLink, ChevronDown, ChevronRight, Share2 } from 'lucide-react';
+import { ArrowLeft, Pencil, Trash2, CheckSquare, Play, CheckCircle2, XCircle, MinusCircle, Save, Radar, Bug, X, Lock, Key, Shield, Sparkles, StickyNote, FileText, Terminal, User, Clock, ClipboardCheck, Server, Layers, Plus, ExternalLink, ChevronDown, ChevronRight, Share2 } from 'lucide-react';
 import { EvidenceUpload } from '@/components/findings/evidence-upload';
 import { EvidenceCard } from '@/components/findings/evidence-card';
 import { useTestCase, useUpdateTestCase, useDeleteTestCase, useUnlinkFinding, useUnlinkAsset } from '@/lib/hooks/use-testcases';
@@ -209,6 +209,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
 
         try {
             await deleteTestCase.mutateAsync({ id });
+            toast.success('Test case deleted');
             const redirectPath = returnEngagementId
                 ? `/engagements/${returnEngagementId}?tab=${returnTab}`
                 : '/testcases';
@@ -255,7 +256,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                             <ArrowLeft className="h-5 w-5" />
                         </Button>
                         <div>
-                            <div className="flex items-center gap-3">
+                            <h1 className="flex items-center gap-3">
                                 <InlineTextField
                                     value={testcase.title}
                                     canEdit={canEdit}
@@ -263,7 +264,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                                     className="text-3xl font-bold text-white tracking-tight"
                                     placeholder="Test case title"
                                 />
-                            </div>
+                            </h1>
                             <div className="flex items-center gap-2 mt-1">
                                 {(testcase.category || canEdit) && (
                                     <InlineComboboxField
@@ -317,7 +318,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                                     variant="outline"
                                     className="border-slate-700 text-slate-300"
                                 >
-                                    <Edit className="h-4 w-4 mr-2" /> Edit
+                                    <Pencil className="h-4 w-4 mr-2" /> Edit
                                 </Button>
                             )}
                             {canCreateFinding && (
@@ -531,7 +532,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                                                         setActualResult(testcase.actual_result || '');
                                                         setIsExecuting(true);
                                                     }} className="border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800">
-                                                        <Edit className="h-4 w-4 mr-2" />
+                                                        <Pencil className="h-4 w-4 mr-2" />
                                                         Update Result
                                                     </Button>
                                                 )}
@@ -776,15 +777,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                                                         variant="ghost"
                                                         size="icon"
                                                         className="h-6 w-6 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                                                        onClick={async () => {
-                                                            const confirmed = await confirm({
-                                                                title: 'Unlink Finding',
-                                                                description: `Remove the link between this test case and "${finding.title}"?`,
-                                                            });
-                                                            if (confirmed) {
-                                                                unlinkFinding.mutate({ testcaseId: id, findingId: finding.id }, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not unlink the finding')) });
-                                                            }
-                                                        }}
+                                                        onClick={() => unlinkFinding.mutate({ testcaseId: id, findingId: finding.id }, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not unlink the finding')) })}
                                                     >
                                                         <X className="h-3.5 w-3.5" />
                                                     </Button>
@@ -807,15 +800,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                                                             variant="ghost"
                                                             size="icon"
                                                             className="h-6 w-6 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                                                            onClick={async () => {
-                                                                const confirmed = await confirm({
-                                                                    title: 'Unlink Asset',
-                                                                    description: `Remove the link between this test case and "${asset.name}"?`,
-                                                                });
-                                                                if (confirmed) {
-                                                                    unlinkAsset.mutate({ testcaseId: id, assetId: asset.id }, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not unlink the asset')) });
-                                                                }
-                                                            }}
+                                                            onClick={() => unlinkAsset.mutate({ testcaseId: id, assetId: asset.id }, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not unlink the asset')) })}
                                                         >
                                                             <X className="h-3.5 w-3.5" />
                                                         </Button>

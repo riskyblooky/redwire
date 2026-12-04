@@ -53,15 +53,11 @@ import {
 import { Client } from '@/lib/types';
 import Link from 'next/link';
 import { SEVERITY_HEX as SEVERITY_COLORS } from '@/lib/severity';
+import { TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
 
 
 const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const;
 
-const TOOLTIP_STYLE = {
-    contentStyle: { backgroundColor: '#1a2235', border: '1px solid #334155', borderRadius: '8px', color: '#e2e8f0' },
-    itemStyle: { color: '#e2e8f0' },
-    labelStyle: { color: '#94a3b8' },
-};
 
 function fmtDate(s: string | null): string {
     if (!s) return '—';

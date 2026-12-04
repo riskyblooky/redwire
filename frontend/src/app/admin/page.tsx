@@ -48,7 +48,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Shield, Users, AlertTriangle, CheckCircle2, XCircle, MoreVertical, Trash2, Edit, UserMinus, UserCheck, Settings, Check, Key, Clock, Activity, Ticket, Layers, Lock, KeyRound, BookOpen, Brain, Radar, Plus, LayoutGrid, Plug, Mail, History, Info, ListPlus, Filter, Search, X, SlidersHorizontal, ShieldAlert } from 'lucide-react';
+import { Shield, Users, AlertTriangle, CheckCircle2, XCircle, MoreVertical, Trash2, Pencil, UserMinus, UserCheck, Settings, Check, Key, Clock, Activity, Ticket, Layers, Lock, KeyRound, BookOpen, Brain, Radar, Plus, LayoutGrid, Plug, Mail, History, Info, ListPlus, Filter, Search, X, SlidersHorizontal, ShieldAlert } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
     DropdownMenu,
@@ -643,7 +643,7 @@ export default function AdminPage() {
                                                             <DropdownMenuLabel className="text-slate-400 text-xs">{user.username}</DropdownMenuLabel>
                                                             <DropdownMenuSeparator className="bg-slate-800" />
                                                             <DropdownMenuItem onClick={() => handleEditClick(user)} className="gap-2 cursor-pointer">
-                                                                <Edit className="h-3.5 w-3.5 text-indigo-400" />
+                                                                <Pencil className="h-3.5 w-3.5 text-indigo-400" />
                                                                 Edit Groups
                                                             </DropdownMenuItem>
                                                             <DropdownMenuItem onClick={() => handleResetPassword(user.id)} className="gap-2 cursor-pointer">
@@ -1233,7 +1233,7 @@ function SkillsAdminPanel() {
                                             onClick={() => { setEditingCat(cat.id); setEditCatName(cat.name); setEditCatColor(cat.color || '#6366f1'); }}
                                             className="text-slate-500 hover:text-white h-7"
                                         >
-                                            <Edit className="h-3.5 w-3.5" />
+                                            <Pencil className="h-3.5 w-3.5" />
                                         </Button>
                                         <Button
                                             size="sm"

@@ -40,6 +40,7 @@ import {
     Loader2,
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
+import { activate } from '@/lib/a11y';
 
 // ── Main component ────────────────────────────────────────────────
 
@@ -374,7 +375,7 @@ function DeveloperGuide() {
 
     return (
         <Card className="border-slate-800 bg-slate-900/50">
-            <CardHeader className="cursor-pointer" onClick={() => setOpen(!open)}>
+            <CardHeader className="cursor-pointer" {...activate(() => setOpen(!open))}>
                 <CardTitle className="text-white text-base flex items-center gap-2">
                     <BookOpen className="h-5 w-5 text-blue-400" />
                     Plugin Developer Guide

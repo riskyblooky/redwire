@@ -247,7 +247,7 @@ export default function EmailSettings() {
                             )}
                         </Button>
                     </div>
-                    <p className="text-xs text-zinc-500 mt-2">
+                    <p className="text-xs text-slate-500 mt-2">
                         Make sure to save your settings before sending a test email.
                     </p>
                 </CardContent>

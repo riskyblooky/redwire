@@ -21,11 +21,7 @@ import { useColumnVisibility, ColumnDef } from '@/lib/hooks/use-column-visibilit
 import { CustomFieldListHeads, CustomFieldListCells, useCustomFieldListDefs, customFieldColumnDefs } from '@/components/custom-fields/custom-field-list-columns';
 import { ColumnToggle } from '@/components/ui/column-toggle';
 import { useRouter } from 'next/navigation';
-import {
-    Search, Plus, Bug, ArrowUpDown, ArrowUp, ArrowDown,
-    Lock, Sparkles, Server, MoreVertical, Trash2, Edit, MessageSquare,
-    StickyNote, Radar, Settings, Filter, X, Link as LinkIcon, Paperclip, GitBranch, CheckSquare,
-} from 'lucide-react';
+import { Search, Plus, Bug, ArrowUpDown, ArrowUp, ArrowDown, Lock, Sparkles, Server, MoreVertical, Trash2, Pencil, MessageSquare, StickyNote, Radar, Settings, Filter, X, Link as LinkIcon, Paperclip, GitBranch, CheckSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useFindingsPage, useFindingFacets, useDeleteFinding, useTags } from '@/lib/hooks/use-findings';
@@ -89,6 +85,7 @@ import { ChainLinksDialog } from '@/components/engagements/chain-links-section';
 import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { ScoreModelPolicyBadge } from '@/components/findings/score-model-policy-badge';
 import { Spinner } from '@/components/ui/spinner';
+import { activate } from '@/lib/a11y';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -181,7 +178,7 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
             <ConfirmDialog />
             <TableRow
                 className="border-slate-800 hover:bg-slate-800/50 cursor-pointer"
-                onClick={() => onViewDetail ? onViewDetail(finding.id) : router.push(`/findings/${finding.id}?engagementId=${engagementId}&tab=findings`)}
+                {...activate(() => onViewDetail ? onViewDetail(finding.id) : router.push(`/findings/${finding.id}?engagementId=${engagementId}&tab=findings`))}
             >
                 <TableCell className="font-medium text-white">
                     <div className="flex items-center gap-2 min-w-0">
@@ -301,7 +298,7 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
                             <DropdownMenuSeparator className="bg-slate-800" />
                             {canEdit && (
                                 <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); router.push(`/findings/${finding.id}/edit?engagementId=${engagementId}&tab=findings`); }}>
-                                    <Edit className="h-4 w-4 mr-2" />
+                                    <Pencil className="h-4 w-4 mr-2" />
                                     Edit
                                 </DropdownMenuItem>
                             )}
@@ -552,7 +549,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
                         </PopoverContent>
                     </Popover>
                     {canCreateFinding && (
-                        <Button onClick={() => router.push(`/findings/new?engagementId=${engagementId}`)} size="sm" className="bg-red-600 hover:bg-red-700">
+                        <Button onClick={() => router.push(`/findings/new?engagementId=${engagementId}`)} size="sm">
                             <Plus className="h-4 w-4 mr-2" />
                             Add Finding
                         </Button>

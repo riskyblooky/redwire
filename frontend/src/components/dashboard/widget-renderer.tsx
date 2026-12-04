@@ -40,6 +40,7 @@ import { severityHex } from '@/lib/severity';
 import { ACCENT_COLORS, TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
 import { ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_HEX } from '@/lib/engagement-status';
 import { CLEANUP_STATUS_HEX } from '@/lib/cleanup-status';
+import { activate } from '@/lib/a11y';
 
 // Selects the backend scoping model for custom_query widget data. The
 // dashboard leaves the default ('dashboard' → assignment-scoped); a shared
@@ -451,7 +452,7 @@ function ListWidget({ widget, stats, isEditing, onRemove }: {
                         {items.map((e: any) => {
                             const badgeClass = ENGAGEMENT_STATUS_BADGE[e.status] || 'bg-slate-500/10 text-slate-400 border-slate-500/30';
                             return (
-                                <div key={e.id} onClick={() => router.push(`/engagements/${e.id}`)}
+                                <div key={e.id} {...activate(() => router.push(`/engagements/${e.id}`))}
                                     className="flex items-center gap-2.5 p-2.5 rounded-lg hover:bg-slate-800/40 cursor-pointer transition-all group border border-transparent hover:border-slate-700/50">
                                     <div className="flex-1 min-w-0">
                                         <span className="text-sm font-semibold text-white group-hover:text-blue-400 transition-colors truncate block">{e.name}</span>
@@ -480,7 +481,7 @@ function ListWidget({ widget, stats, isEditing, onRemove }: {
                                 ? 'border-red-500/30 text-red-400 bg-red-500/5'
                                 : 'border-orange-500/30 text-orange-400 bg-orange-500/5';
                             return (
-                                <div key={f.id} onClick={() => router.push(`/findings/${f.id}?engagementId=${f.engagement_id}`)}
+                                <div key={f.id} {...activate(() => router.push(`/findings/${f.id}?engagementId=${f.engagement_id}`))}
                                     className="flex items-start gap-2 p-2.5 rounded-lg hover:bg-red-500/5 cursor-pointer transition-all group border border-transparent hover:border-red-500/10">
                                     <div className="flex-1 min-w-0">
                                         <p className="text-sm font-semibold text-white group-hover:text-red-400 transition-colors line-clamp-1">{f.title}</p>
@@ -504,7 +505,7 @@ function ListWidget({ widget, stats, isEditing, onRemove }: {
                 return (
                     <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 space-y-1">
                         {items.map((e: any) => (
-                            <div key={e.id} onClick={() => router.push(`/engagements/${e.id}`)}
+                            <div key={e.id} {...activate(() => router.push(`/engagements/${e.id}`))}
                                 className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-slate-800/40 cursor-pointer transition-all group border border-transparent hover:border-slate-700/50">
                                 <div className="w-9 text-center shrink-0 rounded-lg bg-slate-800/60 py-1">
                                     <div className="text-[8px] font-bold text-slate-500 uppercase leading-tight">

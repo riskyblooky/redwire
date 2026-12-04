@@ -16,18 +16,9 @@ import {
 import { cn, parseUTCDate } from '@/lib/utils';
 import { UserName } from '@/components/ui/user-name';
 import { userRefName } from '@/lib/user-ref';
-import { cleanupStatusStyle } from '@/lib/cleanup-status';
+import { cleanupStatusStyle, cleanupArtifactType } from '@/lib/cleanup-status';
 import { Spinner } from '@/components/ui/spinner';
 
-const ARTIFACT_TYPES: Record<string, { label: string; icon: any; color: string; bg: string; border: string }> = {
-    SSH_KEY: { label: 'SSH Key', icon: Key, color: 'text-amber-400', bg: 'bg-amber-500/10', border: 'border-amber-500/30' },
-    FILE: { label: 'File', icon: FileText, color: 'text-blue-400', bg: 'bg-blue-500/10', border: 'border-blue-500/30' },
-    ACCOUNT: { label: 'Account', icon: UserCog, color: 'text-primary', bg: 'bg-primary/10', border: 'border-primary/30' },
-    PERMISSION: { label: 'Permission', icon: ShieldOff, color: 'text-rose-400', bg: 'bg-rose-500/10', border: 'border-rose-500/30' },
-    BACKDOOR: { label: 'Backdoor', icon: Terminal, color: 'text-red-400', bg: 'bg-red-500/10', border: 'border-red-500/30' },
-    IMPLANT: { label: 'Implant', icon: Package, color: 'text-orange-400', bg: 'bg-orange-500/10', border: 'border-orange-500/30' },
-    OTHER: { label: 'Other', icon: HelpCircle, color: 'text-slate-400', bg: 'bg-slate-500/10', border: 'border-slate-500/30' },
-};
 
 
 interface CleanupDetailModalProps {
@@ -48,7 +39,7 @@ export function CleanupDetailModal({ artifact: partialArtifact, open, onOpenChan
 
     if (!partialArtifact) return null;
 
-    const typeConfig = ARTIFACT_TYPES[artifact?.artifact_type] || ARTIFACT_TYPES.OTHER;
+    const typeConfig = cleanupArtifactType(artifact?.artifact_type);
     const statusConfig = cleanupStatusStyle(artifact?.status);
     const TypeIcon = typeConfig.icon;
     const StatusIcon = statusConfig.icon;

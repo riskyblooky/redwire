@@ -42,11 +42,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { TemplatePickerDialog } from '@/components/ui/template-picker-dialog';
-import {
-    ArrowLeft, Save, Bug, Target, FileText, ListPlus,
-    Terminal, Shield, Layers, Plus, BookOpen, CheckCircle2, Edit, ChevronsUpDown,
-    Calculator, Search, AlertTriangle,
-} from 'lucide-react';
+import { ArrowLeft, Save, Bug, Target, FileText, ListPlus, Terminal, Shield, Layers, Plus, BookOpen, CheckCircle2, Pencil, ChevronsUpDown, Calculator, Search, AlertTriangle } from 'lucide-react';
 import { useFinding, useUpdateFinding, useFindingTemplates, useTags } from '@/lib/hooks/use-findings';
 import { useEngagements } from '@/lib/hooks/use-engagements';
 import { useAssets } from '@/lib/hooks/use-assets';
@@ -455,7 +451,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
                         </Button>
                         <div>
                             <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-                                <Edit className="h-6 w-6 text-blue-500" /> Edit Finding
+                                <Pencil className="h-6 w-6 text-blue-500" /> Edit Finding
                             </h1>
                             <p className="text-slate-400 text-sm mt-0.5 truncate">{finding?.title}</p>
                         </div>

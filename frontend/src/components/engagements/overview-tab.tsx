@@ -16,13 +16,7 @@
 
 import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-    Target, Bug, CheckSquare, Server, FileText, MessageSquare,
-    Edit, Trash2, Users, Calendar, Flag, AlertCircle,
-    TrendingUp, Building2, Eye, Clock, Mail, User,
-    Activity as ActivityIcon, History as HistoryIcon,
-    Upload, Plus,
-} from 'lucide-react';
+import { Target, Bug, CheckSquare, Server, FileText, MessageSquare, Pencil, Trash2, Users, Calendar, Flag, AlertCircle, TrendingUp, Building2, Eye, Clock, Mail, User, Activity as ActivityIcon, History as HistoryIcon, Upload, Plus } from 'lucide-react';
 import { cn, parseUTCDate } from '@/lib/utils';
 import { useFindingsTimeline } from '@/lib/hooks/use-stats';
 import { useEngagementCounts } from '@/lib/hooks/use-engagements';
@@ -184,7 +178,7 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                     )}
                     {canEditEngagement && (
                         <Button onClick={onEdit} variant="outline" className="border-slate-700 bg-slate-800/50 hover:bg-slate-800 text-slate-300">
-                            <Edit className="h-4 w-4 mr-2" />Edit Engagement
+                            <Pencil className="h-4 w-4 mr-2" />Edit Engagement
                         </Button>
                     )}
                     {canDeleteEngagement && (
@@ -318,7 +312,7 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                                     <div className="flex items-center gap-1">
                                         {canEditEngagement && (
                                             <Button aria-label={engagement.client_name ? 'Edit client' : 'Assign client'} variant="ghost" size="icon" className="h-6 w-6 text-slate-500 hover:text-white" onClick={() => setClientPickerOpen(true)} title={engagement.client_name ? 'Edit client' : 'Assign client'}>
-                                                <Edit className="h-3.5 w-3.5" />
+                                                <Pencil className="h-3.5 w-3.5" />
                                             </Button>
                                         )}
                                         {(engagement as any).client && (
@@ -389,7 +383,7 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                         </CardHeader>
                         <CardContent className="pt-4">
                             {(!engagement.assignment_details || engagement.assignment_details.length === 0) ? (
-                                <p className="text-xs text-slate-500 italic text-center py-2">No personnel assigned</p>
+                                <p className="text-xs text-slate-500 italic text-center py-2">No team members assigned</p>
                             ) : (
                                 <div className="space-y-4">
                                     {engagement.assignment_details.slice(0, 4).map((assignment: any) => {
@@ -428,7 +422,7 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                 {/* Main Content Area */}
                 <div className="md:col-span-2 space-y-6">
                     <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs overflow-hidden border-l-4 border-l-primary/40">
-                        <CardHeader><CardTitle className="text-lg font-bold text-white">Project Description</CardTitle></CardHeader>
+                        <CardHeader><CardTitle className="text-lg font-bold text-white">Description</CardTitle></CardHeader>
                         <CardContent>
                             {engagement.description
                                 ? <MarkdownPreview value={engagement.description} />

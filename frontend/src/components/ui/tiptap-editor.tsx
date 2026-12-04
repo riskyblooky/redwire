@@ -49,7 +49,7 @@ import {
     Underline as UnderlineIcon, Highlighter, Palette, Subscript as SubIcon,
     Superscript as SupIcon, AlignLeft, AlignCenter, AlignRight, AlignJustify,
     Table as TableIcon, Trash2, Plus, Minus, Workflow, TextSelect, ListChecks, ChevronsUpDown, Hash,
-    MoreHorizontal, Users, Wifi, WifiOff, Eye, Check, AlertTriangle, Clock, Timer,
+    MoreVertical, Users, Wifi, WifiOff, Eye, Check, AlertTriangle, Clock, Timer,
 } from 'lucide-react';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import Collaboration from '@tiptap/extension-collaboration';
@@ -509,7 +509,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                     onClick={toggleMore}
                     className={cn("h-8 px-2 gap-1 hover:bg-slate-800", showMore ? 'text-blue-400 bg-slate-800' : 'text-slate-400')}
                 >
-                    <MoreHorizontal className="h-4 w-4" />
+                    <MoreVertical className="h-4 w-4" />
                     <span className="text-[11px] font-medium">{showMore ? 'Less' : 'More'}</span>
                 </Button>
 
@@ -837,7 +837,6 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                         <Button
                             type="button"
                             onClick={handleSetLink}
-                            className="bg-blue-600 hover:bg-blue-700"
                         >
                             {linkUrl ? 'Set Link' : 'Remove Link'}
                         </Button>
@@ -885,7 +884,6 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                             type="button"
                             onClick={handleSetImage}
                             disabled={!imageUrl}
-                            className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
                         >
                             Insert Image
                         </Button>

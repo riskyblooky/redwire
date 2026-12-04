@@ -68,13 +68,7 @@ import {
     CommandItem,
     CommandList,
 } from '@/components/ui/command';
-import {
-    ChevronLeft, ChevronRight, Plus, Loader2, Target,
-    Clock, GanttChart, Users, CalendarDays,
-    Sparkles, MoreHorizontal,
-    Edit, Trash2, Play, AlertTriangle, CheckCircle2,
-    Mail, Check, ChevronsUpDown,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Loader2, Target, Clock, GanttChart, Users, CalendarDays, Sparkles, MoreVertical, Pencil, Trash2, Play, AlertTriangle, CheckCircle2, Mail, Check, ChevronsUpDown } from 'lucide-react';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -1291,19 +1285,19 @@ export default function PlanningPage() {
                                                         <Button variant="outline"
                                                             onClick={() => router.push(`/engagements/${selectedEngagement.id}/edit?from=planning`)}
                                                             className="flex-1 border-primary/30 text-primary hover:bg-primary/10 gap-1.5">
-                                                            <Edit className="h-3.5 w-3.5" /> Edit
+                                                            <Pencil className="h-3.5 w-3.5" /> Edit
                                                         </Button>
                                                     )}
                                                     {selectedEngagement.status === ENGAGEMENT_PIPELINE && (
                                                         <DropdownMenu>
                                                             <DropdownMenuTrigger asChild>
                                                                 <Button aria-label="More actions" variant="outline" size="icon" className="border-slate-700 text-slate-400 hover:text-white">
-                                                                    <MoreHorizontal className="h-4 w-4" />
+                                                                    <MoreVertical className="h-4 w-4" />
                                                                 </Button>
                                                             </DropdownMenuTrigger>
                                                             <DropdownMenuContent align="end" className="w-40">
                                                                 <DropdownMenuItem onClick={() => router.push(`/engagements/${selectedEngagement.id}`)}>
-                                                                    <Edit className="h-4 w-4 mr-2" /> Edit
+                                                                    <Pencil className="h-4 w-4 mr-2" /> Edit
                                                                 </DropdownMenuItem>
                                                                 <DropdownMenuSeparator />
                                                                 <DropdownMenuItem onClick={() => handleDelete(selectedEngagement.id)} className="text-red-400 focus:text-red-400">

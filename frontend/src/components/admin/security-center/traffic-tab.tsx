@@ -12,6 +12,7 @@ import {
     CHART, EmptyRow, FlagBadges, HttpStatus, Pager, Panel, StatCard, TD, TH, TOOLTIP_STYLE, WindowPicker,
     ago, agoShort, hourLabel, stamp,
 } from './shared';
+import { activate } from '@/lib/a11y';
 
 const PAGE = 100;
 const WINDOWS = [
@@ -143,7 +144,7 @@ export function TrafficTab({ initialIp }: { initialIp?: string }) {
                             <tbody>
                                 {s.top_ips.length === 0 && <EmptyRow cols={5}>None.</EmptyRow>}
                                 {s.top_ips.map((r) => (
-                                    <tr key={r.ip} className="cursor-pointer hover:bg-accent/40" onClick={() => { setIp(r.ip); reset(); }}>
+                                    <tr key={r.ip} className="cursor-pointer hover:bg-accent/40" {...activate(() => { setIp(r.ip); reset(); })}>
                                         <td className={`${TD} font-mono text-xs`}>{r.ip}</td>
                                         <td className={`${TD} tabular-nums`}>{r.requests}</td>
                                         <td className={`${TD} tabular-nums text-amber-400`}>{r.errors}</td>

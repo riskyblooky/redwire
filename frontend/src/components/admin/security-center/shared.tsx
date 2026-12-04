@@ -5,12 +5,9 @@ import { format, formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { cn, parseUTCDate, timeAgoShort } from '@/lib/utils';
 import type { CheckStatus, EventOutcome } from '@/lib/hooks/use-security-center';
+import { ListPagination } from '@/components/ui/list-pagination';
 
-export const TOOLTIP_STYLE = {
-    contentStyle: { backgroundColor: '#1a2235', border: '1px solid #334155', borderRadius: '8px', color: '#e2e8f0' },
-    itemStyle: { color: '#e2e8f0' },
-    labelStyle: { color: '#94a3b8' },
-};
+export { TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
 
 export const CHART = {
     grid: '#1e293b',
@@ -221,17 +218,14 @@ export function EmptyRow({ cols, children }: { cols: number; children: ReactNode
 export const TH = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-wide text-muted-foreground';
 export const TD = 'px-3 py-2 text-sm align-top';
 
+/** Offset paging for the security-center lists, drawn by the shared
+ *  ListPagination (fixed page size). */
 export function Pager({ offset, limit, total, onChange }: {
     offset: number; limit: number; total: number; onChange: (offset: number) => void;
 }) {
     if (total <= limit) return null;
     return (
-        <div className="flex items-center justify-end gap-2 pt-3 text-xs text-muted-foreground">
-            <span>{offset + 1}–{Math.min(offset + limit, total)} of {total}</span>
-            <button disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - limit))}
-                className="rounded border border-border px-2 py-1 hover:bg-accent disabled:opacity-40">Prev</button>
-            <button disabled={offset + limit >= total} onClick={() => onChange(offset + limit)}
-                className="rounded border border-border px-2 py-1 hover:bg-accent disabled:opacity-40">Next</button>
-        </div>
+        <ListPagination page={Math.floor(offset / limit) + 1} pageSize={limit} total={total}
+            onPageChange={p => onChange((p - 1) * limit)} className="pt-3" />
     );
 }

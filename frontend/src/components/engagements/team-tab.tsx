@@ -1,7 +1,7 @@
 /**
  * team-tab.tsx — Engagement Team Tab
  *
- * Displays the list of personnel assigned to the engagement in a table
+ * Displays the team members assigned to the engagement in a table
  * with columns for name (with avatar), mission role (engagement-specific),
  * and platform role (admin/operator). The "Manage Team" button opens the
  * TeamManagementDialog (rendered at the page level).
@@ -46,7 +46,7 @@ export function TeamTab({ engagement, canManageMembers, onOpenTeamDialog }: Team
         <Card className="border-slate-800 bg-slate-900/50">
             <CardHeader className="flex flex-row items-center justify-between">
                 <div>
-                    <CardTitle className="text-white">Assigned Personnel</CardTitle>
+                    <CardTitle className="text-white">Team</CardTitle>
                     <CardDescription>Team members and their specific mission roles</CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
@@ -79,8 +79,8 @@ export function TeamTab({ engagement, canManageMembers, onOpenTeamDialog }: Team
                 <Table>
                     <TableHeader>
                         <TableRow className="border-slate-800">
-                            <TableHead className="text-slate-400">Personnel</TableHead>
-                            <TableHead className="text-slate-400">Mission Role</TableHead>
+                            <TableHead className="text-slate-400">Member</TableHead>
+                            <TableHead className="text-slate-400">Engagement Role</TableHead>
                             <TableHead className="text-slate-400">Platform Role</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -88,7 +88,7 @@ export function TeamTab({ engagement, canManageMembers, onOpenTeamDialog }: Team
                         {(!engagement.assignment_details || engagement.assignment_details.length === 0) ? (
                             <TableRow>
                                 <TableCell colSpan={3} className="h-24 text-center text-slate-500 italic">
-                                    No personnel assigned to this mission
+                                    No team members assigned to this engagement
                                 </TableCell>
                             </TableRow>
                         ) : (

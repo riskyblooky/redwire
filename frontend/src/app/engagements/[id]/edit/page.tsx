@@ -467,7 +467,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                                     <div className="flex items-center justify-between">
                                         <div>
                                             <CardTitle className="text-white flex items-center gap-2">
-                                                <Users className="h-5 w-5 text-indigo-400" /> Assigned Personnel
+                                                <Users className="h-5 w-5 text-indigo-400" /> Team
                                             </CardTitle>
                                             <CardDescription>Operators and their roles on this engagement</CardDescription>
                                         </div>
@@ -502,7 +502,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                                     ) : (
                                         <div className="flex flex-col items-center justify-center py-14 text-center gap-3">
                                             <Shield className="h-10 w-10 text-slate-700" />
-                                            <p className="text-sm text-slate-500 italic">No personnel assigned.</p>
+                                            <p className="text-sm text-slate-500 italic">No team members assigned.</p>
                                             {canManageMembers && <Button type="button" variant="outline" size="sm"
                                                 onClick={() => setIsTeamDialogOpen(true)}
                                                 className="border-indigo-500/30 bg-indigo-500/10 text-indigo-400 hover:bg-primary/90/20 gap-2 mt-1">

@@ -61,22 +61,12 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import {
     Building2,
     Plus,
     Search,
     ChevronRight,
     ChevronDown,
-    MoreHorizontal,
+    MoreVertical,
     Pencil,
     Trash2,
     GripVertical,
@@ -92,6 +82,7 @@ import {
     ChevronsUpDown,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Client, ClientType } from '@/lib/types';
 import {
     useClientTree,
@@ -235,7 +226,7 @@ function TreeNode({ node, depth, expandedNodes, toggleNode, onEdit, onDelete, on
                             size="icon"
                             className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-white"
                         >
-                            <MoreHorizontal className="h-4 w-4" />
+                            <MoreVertical className="h-4 w-4" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-40">
@@ -325,7 +316,7 @@ export default function ClientsPage() {
     const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
     const [editingClient, setEditingClient] = useState<Client | null>(null);
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-    const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
+    const { confirm, ConfirmDialog } = useConfirmDialog();
     const [viewTarget, setViewTarget] = useState<Client | null>(null);
     const [selectedClient, setSelectedClient] = useState<Client | null>(null);
 
@@ -539,13 +530,15 @@ export default function ClientsPage() {
     };
 
     // Delete client
-    const handleDeleteClient = async () => {
-        if (!deleteTarget) return;
+    const handleDeleteClient = async (target: Client) => {
+        const linked = target.engagement_count > 0
+            ? ` It has ${target.engagement_count} linked engagement${target.engagement_count === 1 ? '' : 's'}: reassign them first.`
+            : '';
+        if (await confirm({ title: 'Delete Client', description: `Delete ${target.name}?${linked}`, confirmLabel: 'Delete' }) !== true) return;
         try {
-            await deleteClient.mutateAsync(deleteTarget.id);
+            await deleteClient.mutateAsync(target.id);
             toast.success('Client deleted');
-            if (selectedClient?.id === deleteTarget.id) setSelectedClient(null);
-            setDeleteTarget(null);
+            if (selectedClient?.id === target.id) setSelectedClient(null);
         } catch (error: any) {
             toast.error(apiErrorMessage(error, 'Failed to delete client'));
         }
@@ -610,7 +603,7 @@ export default function ClientsPage() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 space-y-6 max-w-6xl">
+            <div className="p-6 space-y-6 max-w-6xl mx-auto">
                 {/* Header */}
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -804,7 +797,7 @@ export default function ClientsPage() {
                                         expandedNodes={expandedNodes}
                                         toggleNode={toggleNode}
                                         onEdit={openEditDialog}
-                                        onDelete={setDeleteTarget}
+                                        onDelete={handleDeleteClient}
                                         onView={setViewTarget}
                                         onCreateChild={(parent) => openCreateDialog(parent.id)}
                                         onSelect={setSelectedClient}
@@ -1008,32 +1001,7 @@ export default function ClientsPage() {
                 </DialogContent>
             </Dialog>
 
-            {/* ============ Delete Confirmation ============ */}
-            <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-                <AlertDialogContent className="bg-slate-900 border-slate-800">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle className="text-white">Delete Client</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Are you sure you want to delete <strong className="text-white">{deleteTarget?.name}</strong>?
-                            {deleteTarget && deleteTarget.engagement_count > 0 && (
-                                <span className="block mt-2 text-amber-400">
-                                    ⚠ This client has {deleteTarget.engagement_count} linked engagement(s). You must reassign them first.
-                                </span>
-                            )}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel className="border-slate-700 text-slate-300">Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={handleDeleteClient}
-                            className="bg-red-600 hover:bg-red-700"
-                            disabled={deleteClient.isPending}
-                        >
-                            {deleteClient.isPending ? 'Deleting...' : 'Delete'}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog />
 
 
 

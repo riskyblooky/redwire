@@ -97,6 +97,7 @@ import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { timeAgo } from '@/lib/utils';
 import { Spinner } from '@/components/ui/spinner';
+import { activate } from '@/lib/a11y';
 
 // ── Constants ───────────────────────────────────────────────────
 
@@ -664,7 +665,7 @@ function IntelCard({ item, onView, onDelete, canDelete = false }: { item: IntelI
     const TypeIcon = typeConf.icon;
 
     return (
-        <Card className="border-slate-800 bg-slate-900/50 hover:bg-slate-900/80 transition-colors group cursor-pointer" onClick={onView}>
+        <Card className="border-slate-800 bg-slate-900/50 hover:bg-slate-900/80 transition-colors group cursor-pointer" {...activate(onView)}>
             <CardContent className="flex items-start justify-between p-4">
                 <div className="flex items-start gap-3 min-w-0 flex-1">
                     <div className={`p-2 rounded-lg border ${typeConf.color} shrink-0 mt-0.5`}>

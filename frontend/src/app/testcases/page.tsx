@@ -34,10 +34,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { CustomFieldListHeads, CustomFieldListCells } from '@/components/custom-fields/custom-field-list-columns';
-import {
-    Plus, Search, Eye, Edit, Trash2, CheckSquare, MessageSquare,
-    ChevronRight, ChevronDown, CornerDownRight
-} from 'lucide-react';
+import { Plus, Search, Eye, Pencil, Trash2, CheckSquare, MessageSquare, ChevronRight, ChevronDown, CornerDownRight } from 'lucide-react';
 import { useTestCasesPage, useTestCaseFacets, useDeleteTestCase, buildTestCaseTree, flattenTree, TestCaseTreeNode } from '@/lib/hooks/use-testcases';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
@@ -108,7 +105,7 @@ function TestCaseRowActions({ tc, onDelete, deleting }: { tc: any; onDelete: () 
                     className="text-slate-400 hover:text-white"
                     title="Edit" aria-label="Edit test case"
                 >
-                    <Edit className="h-4 w-4" />
+                    <Pencil className="h-4 w-4" />
                 </Button>
             )}
             {canDelete && (

@@ -107,10 +107,10 @@ export function TeamManagementDialog({ engagement, open, onOpenChange }: TeamMan
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2 text-xl">
                         <Shield className="h-5 w-5 text-primary" />
-                        Manage Mission Team
+                        Manage Engagement Team
                     </DialogTitle>
                     <DialogDescription className="text-slate-400">
-                        Assign personnel and define their operational roles for this mission.
+                        Add team members and set their role on this engagement.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -149,7 +149,7 @@ export function TeamManagementDialog({ engagement, open, onOpenChange }: TeamMan
 
                                         <div className="flex-1 grid grid-cols-2 gap-3 mt-1">
                                             <div className="space-y-1">
-                                                <p className="text-[10px] uppercase font-bold text-slate-500 tracking-widest pl-1">Personnel</p>
+                                                <p className="text-[10px] uppercase font-bold text-slate-500 tracking-widest pl-1">Member</p>
                                                 <Select
                                                     value={assignment.user_id}
                                                     onValueChange={(val) => handleUpdateAssignment(assignment.user_id, 'user_id', val)}
@@ -168,7 +168,7 @@ export function TeamManagementDialog({ engagement, open, onOpenChange }: TeamMan
                                             </div>
 
                                             <div className="space-y-1">
-                                                <p className="text-[10px] uppercase font-bold text-slate-500 tracking-widest pl-1">Mission Role</p>
+                                                <p className="text-[10px] uppercase font-bold text-slate-500 tracking-widest pl-1">Engagement Role</p>
                                                 <Select
                                                     value={assignment.role_id}
                                                     onValueChange={(val) => handleUpdateAssignment(assignment.user_id, 'role_id', val)}
@@ -201,7 +201,7 @@ export function TeamManagementDialog({ engagement, open, onOpenChange }: TeamMan
 
                             {assignments.length === 0 && (
                                 <div className="text-center py-10 border border-dashed border-slate-800 rounded-xl">
-                                    <p className="text-slate-500 text-sm">No personnel assigned to this mission.</p>
+                                    <p className="text-slate-500 text-sm">No team members assigned to this engagement.</p>
                                 </div>
                             )}
                         </div>

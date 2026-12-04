@@ -71,27 +71,17 @@ import DiscussionSection from '@/components/discussions/discussion-section';
 import { useAuthStore } from '@/stores/auth-store';
 import { LinkEntityDialog, LinkedIdMap, LinkResourceType } from '@/components/ui/link-entity-dialog';
 import { EntityClassificationField } from '@/components/marking/entity-classification-field';
-import { cleanupStatusStyle } from '@/lib/cleanup-status';
+import { cleanupStatusStyle, CLEANUP_ARTIFACT_TYPES, CLEANUP_STATUSES, cleanupArtifactType } from '@/lib/cleanup-status';
 import { Spinner } from '@/components/ui/spinner';
+import { activate } from '@/lib/a11y';
 
 interface CleanupTabProps {
     engagementId: string;
 }
 
-const ARTIFACT_TYPES = [
-    { value: 'SSH_KEY', label: 'SSH Key', icon: Key, color: 'text-amber-400', bg: 'bg-amber-500/10', border: 'border-amber-500/30' },
-    { value: 'FILE', label: 'File', icon: FileText, color: 'text-blue-400', bg: 'bg-blue-500/10', border: 'border-blue-500/30' },
-    { value: 'ACCOUNT', label: 'Account', icon: UserCog, color: 'text-primary', bg: 'bg-primary/10', border: 'border-primary/30' },
-    { value: 'PERMISSION', label: 'Permission', icon: ShieldOff, color: 'text-rose-400', bg: 'bg-rose-500/10', border: 'border-rose-500/30' },
-    { value: 'BACKDOOR', label: 'Backdoor', icon: Terminal, color: 'text-red-400', bg: 'bg-red-500/10', border: 'border-red-500/30' },
-    { value: 'IMPLANT', label: 'Implant', icon: Package, color: 'text-orange-400', bg: 'bg-orange-500/10', border: 'border-orange-500/30' },
-    { value: 'OTHER', label: 'Other', icon: HelpCircle, color: 'text-slate-400', bg: 'bg-slate-500/10', border: 'border-slate-500/30' },
-];
 
 
-function getTypeConfig(type: string) {
-    return ARTIFACT_TYPES.find(t => t.value === type) || ARTIFACT_TYPES[ARTIFACT_TYPES.length - 1];
-}
+const getTypeConfig = cleanupArtifactType;
 
 const defaultForm = {
     title: '',
@@ -359,10 +349,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
                             </SelectTrigger>
                             <SelectContent className="bg-slate-900 border-slate-800 text-white">
                                 <SelectItem value="ALL">All Statuses</SelectItem>
-                                <SelectItem value="PENDING">Pending</SelectItem>
-                                <SelectItem value="CLEANED">Cleaned</SelectItem>
-                                <SelectItem value="PARTIALLY_CLEANED">Partially Cleaned</SelectItem>
-                                <SelectItem value="NOT_APPLICABLE">Not Applicable</SelectItem>
+                                {CLEANUP_STATUSES.map(st => <SelectItem key={st.value} value={st.value}>{st.label}</SelectItem>)}
                             </SelectContent>
                         </Select>
                         <ResultCount count={cleanupTotal} total={cleanupFacets?.total} noun="artifact" />
@@ -580,7 +567,7 @@ function ArtifactForm({ form, setForm, engagementId }: { form: typeof defaultFor
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent className="bg-slate-900 border-slate-800 text-white">
-                            {ARTIFACT_TYPES.map(t => (
+                            {CLEANUP_ARTIFACT_TYPES.map(t => (
                                 <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
                             ))}
                         </SelectContent>
@@ -598,10 +585,7 @@ function ArtifactForm({ form, setForm, engagementId }: { form: typeof defaultFor
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent className="bg-slate-900 border-slate-800 text-white">
-                            <SelectItem value="PENDING">Pending</SelectItem>
-                            <SelectItem value="CLEANED">Cleaned</SelectItem>
-                            <SelectItem value="PARTIALLY_CLEANED">Partially Cleaned</SelectItem>
-                            <SelectItem value="NOT_APPLICABLE">Not Applicable</SelectItem>
+                            {CLEANUP_STATUSES.map(st => <SelectItem key={st.value} value={st.value}>{st.label}</SelectItem>)}
                         </SelectContent>
                     </Select>
                 </div>
@@ -677,7 +661,7 @@ function ArtifactRow({
     const nc = noteCount || 0;
 
     return (
-        <tr className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors group cursor-pointer" onClick={() => onView(artifact)}>
+        <tr className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors group cursor-pointer" {...activate(() => onView(artifact))}>
             <td className="px-4 py-3">
                 <div className="flex items-center gap-3">
                     <div className={cn("p-1.5 rounded-lg border", typeConfig.bg, typeConfig.border)}>

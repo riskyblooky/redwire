@@ -44,19 +44,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import {
-    Server,
-    Plus,
-    Search,
-    Loader2,
-    Trash2,
-    MapPin,
-    Wifi,
-    Globe,
-    Monitor,
-    Link2,
-    Edit,
-} from 'lucide-react';
+import { Server, Plus, Search, Loader2, Trash2, MapPin, Wifi, Globe, Monitor, Link2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
     useInfraItems,
@@ -81,6 +69,7 @@ import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { cn, timeAgo } from '@/lib/utils';
 import { copyText } from '@/lib/clipboard';
+import { activate } from '@/lib/a11y';
 
 // ── Constants ───────────────────────────────────────────────────
 
@@ -122,7 +111,7 @@ function InfraCard({ item, onView, onEdit, onDelete, canEdit, canDelete }: {
     return (
         <Card
             className="border-slate-800 bg-slate-900/50 hover:bg-slate-900/80 hover:border-slate-700 transition-all cursor-pointer group"
-            onClick={onView}
+            {...activate(onView)}
         >
             <CardContent className="p-4">
                 <div className="flex items-start justify-between gap-3">
@@ -172,7 +161,7 @@ function InfraCard({ item, onView, onEdit, onDelete, canEdit, canDelete }: {
                                 onClick={e => { e.stopPropagation(); onEdit(); }}
                                 title="Edit"
                             >
-                                <Edit className="h-3.5 w-3.5" />
+                                <Pencil className="h-3.5 w-3.5" />
                             </Button>
                         )}
                         {canDelete && (

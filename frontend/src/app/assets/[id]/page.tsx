@@ -25,7 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { ArrowLeft, Edit, Trash2, FileText, Radar, Skull, EyeOff, CheckCircle, CheckSquare, Sparkles, StickyNote, Server, Target, User, Clock, Lock, Key, Shield, Network, Plus, X, Copy } from 'lucide-react';
+import { ArrowLeft, Pencil, Trash2, FileText, Radar, Skull, EyeOff, CheckCircle, CheckSquare, Sparkles, StickyNote, Server, Target, User, Clock, Lock, Key, Shield, Network, Plus, X, Copy } from 'lucide-react';
 import { useAsset, useDeleteAsset, useUpdateAsset, useAddAssetPort, useDeleteAssetPort } from '@/lib/hooks/use-assets';
 import { useEngagement } from '@/lib/hooks/use-engagements';
 import { toast } from 'sonner';
@@ -168,6 +168,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
 
         try {
             await deleteAsset.mutateAsync(id);
+            toast.success('Asset deleted');
             const redirectPath = returnEngagementId
                 ? `/engagements/${returnEngagementId}?tab=${returnTab}`
                 : '/assets';
@@ -212,7 +213,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
                             <ArrowLeft className="h-5 w-5" />
                         </Button>
                         <div>
-                            <div className="flex items-center gap-3">
+                            <h1 className="flex items-center gap-3">
                                 <InlineTextField
                                     value={asset.name}
                                     canEdit={canEdit}
@@ -220,7 +221,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
                                     className="text-3xl font-bold text-white tracking-tight"
                                     placeholder="Asset name"
                                 />
-                            </div>
+                            </h1>
                             <div className="flex items-center gap-2 mt-1">
                                 <InlineComboboxField
                                     value={asset.asset_type}
@@ -269,7 +270,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
                                     variant="outline"
                                     className="border-slate-700 text-slate-300"
                                 >
-                                    <Edit className="h-4 w-4 mr-2" /> Edit
+                                    <Pencil className="h-4 w-4 mr-2" /> Edit
                                 </Button>
                             )}
                             {canDelete && (

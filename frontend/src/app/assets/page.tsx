@@ -24,9 +24,7 @@ import {
     Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 import { CustomFieldListHeads, CustomFieldListCells } from '@/components/custom-fields/custom-field-list-columns';
-import {
-    Plus, Search, Eye, Edit, Trash2, Server, MessageSquare, ArrowUpDown, ArrowUp, ArrowDown,
-} from 'lucide-react';
+import { Plus, Search, Eye, Pencil, Trash2, Server, MessageSquare, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { useAssetsPage, useDeleteAsset } from '@/lib/hooks/use-assets';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
@@ -39,6 +37,7 @@ import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { Spinner } from '@/components/ui/spinner';
 import { typeBadgeStyle } from '@/lib/type-style';
 import { useTypeColor } from '@/lib/hooks/use-configurable-types';
+import Link from 'next/link';
 
 
 
@@ -60,7 +59,7 @@ function AssetListRow({ asset, handleView, handleEdit, handleDelete, deleteAsset
     return (
         <TableRow key={asset.id} className="border-slate-800 hover:bg-slate-800/50">
             <TableCell className="font-medium text-white">
-                {asset.name}
+                <Link href={`/assets/${asset.id}`} className="hover:text-primary hover:underline underline-offset-4">{asset.name}</Link>
             </TableCell>
             <TableCell>
                 <Badge variant="outline" style={typeBadgeStyle(typeColor(asset.asset_type))}>
@@ -101,7 +100,7 @@ function AssetListRow({ asset, handleView, handleEdit, handleDelete, deleteAsset
                             onClick={() => handleEdit(asset.id)}
                             className="text-slate-400 hover:text-white hover:bg-slate-800"
                         >
-                            <Edit className="h-4 w-4" />
+                            <Pencil className="h-4 w-4" />
                         </Button>
                     )}
                     {canDelete && (

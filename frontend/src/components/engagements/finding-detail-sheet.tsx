@@ -15,29 +15,7 @@ import { Separator } from '@/components/ui/separator';
 import {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog';
-import {
-    Edit,
-    Trash2,
-    FileText,
-    Server,
-    Bug,
-    Sparkles,
-    Lock,
-    CheckSquare,
-    User,
-    Clock,
-    Radar,
-    Layers,
-    Plus,
-    ExternalLink,
-    AlertTriangle,
-    ShieldAlert,
-    Link as LinkIcon,
-    CheckCircle2,
-    Target,
-    Copy,
-    Check,
-} from 'lucide-react';
+import { Pencil, Trash2, FileText, Server, Bug, Sparkles, Lock, CheckSquare, User, Clock, Radar, Layers, Plus, ExternalLink, AlertTriangle, ShieldAlert, Link as LinkIcon, CheckCircle2, Target, Copy, Check } from 'lucide-react';
 import { useFinding, useDeleteFinding, useUpdateFinding, useTags, setAssetRemediation } from '@/lib/hooks/use-findings';
 import { useScoreModelLabel } from '@/lib/hooks/use-scoring';
 import { useFindingReviews } from '@/lib/hooks/use-finding-reviews';
@@ -420,7 +398,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                                             className="border-slate-700 text-slate-300 text-xs h-8"
                                             onClick={() => { onOpenChange(false); router.push(`/findings/${finding.id}/edit?engagementId=${engagementId}&tab=findings`); }}
                                         >
-                                            <Edit className="h-3.5 w-3.5 mr-1.5" /> Edit
+                                            <Pencil className="h-3.5 w-3.5 mr-1.5" /> Edit
                                         </Button>
                                     )}
                                     <div className="ml-auto flex items-center gap-2">

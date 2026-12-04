@@ -8,11 +8,11 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from '@/components/ui/dialog';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
-import { Users, UserCog, Trash2, Edit, Plus, Lock } from 'lucide-react';
+import { Users, UserCog, Trash2, Pencil, Plus, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import { Separator } from '@/components/ui/separator';
 import { apiErrorMessage } from '@/lib/api';
@@ -27,6 +27,7 @@ export function PermissionsManagement() {
     const [createRoleOpen, setCreateRoleOpen] = useState(false);
     const canManageGroups = useGlobalPermission('manage_groups');
     const canManageRoles = useGlobalPermission('manage_engagement_roles');
+    const { confirm, ConfirmDialog } = useConfirmDialog();
 
     const { data: permissionCategories, isLoading: permissionsLoading } = usePermissions();
     const { data: groups, isLoading: groupsLoading } = useGroups();
@@ -76,18 +77,20 @@ export function PermissionsManagement() {
         }
     };
 
-    const handleDeleteGroup = async (groupId: string) => {
+    const handleDeleteGroup = async (group: Group) => {
+        if (await confirm({ title: 'Delete Group', description: `Delete ${group.name}? This can't be undone.`, confirmLabel: 'Delete' }) !== true) return;
         try {
-            await deleteGroup.mutateAsync(groupId);
+            await deleteGroup.mutateAsync(group.id);
             toast.success('Group deleted');
         } catch (error: any) {
             toast.error(apiErrorMessage(error, 'Failed to delete group'));
         }
     };
 
-    const handleDeleteRole = async (roleId: string) => {
+    const handleDeleteRole = async (role: EngagementRole) => {
+        if (await confirm({ title: 'Delete Role', description: `Delete ${role.name}? This can't be undone.`, confirmLabel: 'Delete' }) !== true) return;
         try {
-            await deleteRole.mutateAsync(roleId);
+            await deleteRole.mutateAsync(role.id);
             toast.success('Role deleted');
         } catch (error: any) {
             toast.error(apiErrorMessage(error, 'Failed to delete role'));
@@ -128,6 +131,7 @@ export function PermissionsManagement() {
 
     return (
         <div className="space-y-6">
+            <ConfirmDialog />
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
                 <TabsList className="bg-slate-900/50 border border-slate-800">
                     <TabsTrigger value="groups" className="data-[state=active]:bg-slate-800">
@@ -210,37 +214,17 @@ export function PermissionsManagement() {
                                                 onClick={() => setEditingGroup(group)}
                                                 className="text-slate-400 hover:text-white"
                                             >
-                                                <Edit className="w-4 h-4" />
+                                                <Pencil className="w-4 h-4" />
                                             </Button>
                                             {canManageGroups && !group.is_system && !group.is_default && (
-                                                <AlertDialog>
-                                                    <AlertDialogTrigger asChild>
-                                                        <Button aria-label="Delete"
-                                                            size="icon"
-                                                            variant="ghost"
-                                                            className="text-slate-400 hover:text-red-400"
-                                                        >
-                                                            <Trash2 className="w-4 h-4" />
-                                                        </Button>
-                                                    </AlertDialogTrigger>
-                                                    <AlertDialogContent className="bg-slate-900 border-slate-800">
-                                                        <AlertDialogHeader>
-                                                            <AlertDialogTitle>Delete Group?</AlertDialogTitle>
-                                                            <AlertDialogDescription>
-                                                                Are you sure you want to delete {group.name}? This action cannot be undone.
-                                                            </AlertDialogDescription>
-                                                        </AlertDialogHeader>
-                                                        <AlertDialogFooter>
-                                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                            <AlertDialogAction
-                                                                onClick={() => handleDeleteGroup(group.id)}
-                                                                className="bg-red-600 hover:bg-red-700"
-                                                            >
-                                                                Delete
-                                                            </AlertDialogAction>
-                                                        </AlertDialogFooter>
-                                                    </AlertDialogContent>
-                                                </AlertDialog>
+                                                <Button aria-label="Delete group"
+                                                    size="icon"
+                                                    variant="ghost"
+                                                    className="text-slate-400 hover:text-red-400"
+                                                    onClick={() => handleDeleteGroup(group)}
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                </Button>
                                             )}
                                         </div>
                                     </div>
@@ -325,37 +309,17 @@ export function PermissionsManagement() {
                                                 onClick={() => setEditingRole(role)}
                                                 className="text-slate-400 hover:text-white"
                                             >
-                                                <Edit className="w-4 h-4" />
+                                                <Pencil className="w-4 h-4" />
                                             </Button>
                                             {canManageRoles && (
-                                            <AlertDialog>
-                                                <AlertDialogTrigger asChild>
-                                                    <Button aria-label="Delete"
-                                                        size="icon"
-                                                        variant="ghost"
-                                                        className="text-slate-400 hover:text-red-400"
-                                                    >
-                                                        <Trash2 className="w-4 h-4" />
-                                                    </Button>
-                                                </AlertDialogTrigger>
-                                                <AlertDialogContent className="bg-slate-900 border-slate-800">
-                                                    <AlertDialogHeader>
-                                                        <AlertDialogTitle>Delete Role?</AlertDialogTitle>
-                                                        <AlertDialogDescription>
-                                                            Are you sure you want to delete {role.name}? This action cannot be undone.
-                                                        </AlertDialogDescription>
-                                                    </AlertDialogHeader>
-                                                    <AlertDialogFooter>
-                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                        <AlertDialogAction
-                                                            onClick={() => handleDeleteRole(role.id)}
-                                                            className="bg-red-600 hover:bg-red-700"
-                                                        >
-                                                            Delete
-                                                        </AlertDialogAction>
-                                                    </AlertDialogFooter>
-                                                </AlertDialogContent>
-                                            </AlertDialog>
+                                            <Button aria-label="Delete role"
+                                                size="icon"
+                                                variant="ghost"
+                                                className="text-slate-400 hover:text-red-400"
+                                                onClick={() => handleDeleteRole(role)}
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </Button>
                                             )}
                                         </div>
                                     </div>

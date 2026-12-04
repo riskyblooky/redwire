@@ -11,6 +11,7 @@ import {
     CHART, EmptyRow, OutcomeBadge, Pager, Panel, StatCard, TD, TH, TOOLTIP_STYLE, WindowPicker,
     ago, agoShort, describeEvent, eventLabel, hourLabel, stamp,
 } from './shared';
+import { activate } from '@/lib/a11y';
 
 const TYPE_FILTERS = [
     { value: 'all', label: 'All events' },
@@ -87,7 +88,7 @@ export function SigninsTab({ initialIp }: { initialIp?: string }) {
                         <tbody>
                             {(summary?.top_ips ?? []).length === 0 && <EmptyRow cols={4}>No failures.</EmptyRow>}
                             {summary?.top_ips.map((r) => (
-                                <tr key={r.ip} className="cursor-pointer hover:bg-accent/40" onClick={() => { setIp(r.ip); reset(); }}>
+                                <tr key={r.ip} className="cursor-pointer hover:bg-accent/40" {...activate(() => { setIp(r.ip); reset(); })}>
                                     <td className={`${TD} font-mono text-xs`}>{r.ip}</td>
                                     <td className={`${TD} tabular-nums text-red-400`}>{r.failures}</td>
                                     <td className={`${TD} tabular-nums`}>{r.usernames}</td>
@@ -103,7 +104,7 @@ export function SigninsTab({ initialIp }: { initialIp?: string }) {
                         <tbody>
                             {(summary?.top_usernames ?? []).length === 0 && <EmptyRow cols={4}>No failures.</EmptyRow>}
                             {summary?.top_usernames.map((r) => (
-                                <tr key={r.username} className="cursor-pointer hover:bg-accent/40" onClick={() => { setQ(r.username); reset(); }}>
+                                <tr key={r.username} className="cursor-pointer hover:bg-accent/40" {...activate(() => { setQ(r.username); reset(); })}>
                                     <td className={`${TD} text-xs`}>{r.username}</td>
                                     <td className={`${TD} tabular-nums text-red-400`}>{r.failures}</td>
                                     <td className={`${TD} tabular-nums`}>{r.ips}</td>

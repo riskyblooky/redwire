@@ -39,35 +39,7 @@ import { Progress } from '@/components/ui/progress';
 import {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog';
-import {
-    ArrowLeft,
-    Edit,
-    Trash2,
-    Bug,
-    User,
-    ShieldAlert,
-    AlertTriangle,
-    ExternalLink,
-    CheckCircle2,
-    Clock,
-    Target,
-    Terminal,
-    FileText,
-    Shield,
-    Layers,
-    Share2,
-    Plus,
-    Lock,
-    Key,
-    Sparkles,
-    StickyNote,
-    ClipboardCheck,
-    Radar,
-    ChevronDown,
-    ChevronRight,
-    Copy,
-    Check,
-} from 'lucide-react';
+import { ArrowLeft, Pencil, Trash2, Bug, User, ShieldAlert, AlertTriangle, ExternalLink, CheckCircle2, Clock, Target, Terminal, FileText, Shield, Layers, Share2, Plus, Lock, Key, Sparkles, StickyNote, ClipboardCheck, Radar, ChevronDown, ChevronRight, Copy, Check } from 'lucide-react';
 import { useFinding, useUpdateFinding, useDeleteFinding, useTags, setAssetRemediation, type FindingUpdate } from '@/lib/hooks/use-findings';
 import { useScoreModelLabel } from '@/lib/hooks/use-scoring';
 import { useFindingReviews } from '@/lib/hooks/use-finding-reviews';
@@ -357,6 +329,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
 
         try {
             await deleteFinding.mutateAsync(id);
+            toast.success('Finding deleted');
             const redirectPath = returnEngagementId
                 ? `/engagements/${returnEngagementId}?tab=${returnTab}`
                 : '/findings';
@@ -401,7 +374,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                             <ArrowLeft className="h-5 w-5" />
                         </Button>
                         <div>
-                            <div className="flex items-center gap-3">
+                            <h1 className="flex items-center gap-3">
                                 <InlineTextField
                                     value={finding.title}
                                     canEdit={canEdit}
@@ -409,7 +382,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                                     className="text-3xl font-bold text-white tracking-tight"
                                     placeholder="Finding title"
                                 />
-                            </div>
+                            </h1>
                             <div className="flex items-center gap-2 mt-1">
                                 <InlineSelectField
                                     value={finding.severity}
@@ -458,7 +431,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                                     variant="outline"
                                     className="border-slate-700 text-slate-300"
                                 >
-                                    <Edit className="h-4 w-4 mr-2" /> Edit
+                                    <Pencil className="h-4 w-4 mr-2" /> Edit
                                 </Button>
                             )}
                             {canDelete && (

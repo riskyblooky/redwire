@@ -16,11 +16,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import {
-    Edit, Trash2, FileText, Radar, Skull, EyeOff, CheckCircle,
-    CheckSquare, Sparkles, StickyNote, Server, Target, User, Clock,
-    Lock, Key, Shield, Plus, X, ExternalLink, Link as LinkIcon, Globe, Copy,
-} from 'lucide-react';
+import { Pencil, Trash2, FileText, Radar, Skull, EyeOff, CheckCircle, CheckSquare, Sparkles, StickyNote, Server, Target, User, Clock, Lock, Key, Shield, Plus, X, ExternalLink, Link as LinkIcon, Globe, Copy } from 'lucide-react';
 import { useAsset, useUpdateAsset, useDeleteAsset, useAddAssetPort, useDeleteAssetPort } from '@/lib/hooks/use-assets';
 import { useFindings } from '@/lib/hooks/use-findings';
 import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
@@ -43,6 +39,7 @@ import { useEngagement } from '@/lib/hooks/use-engagements';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCollaboration, useRecordUpdatedRefresh, useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
+import { VersionHistoryPanel } from '@/components/ui/version-history-panel';
 import DiscussionSection from '@/components/discussions/discussion-section';
 import { CleanupDetailModal } from '@/components/engagements/cleanup-detail-modal';
 import { InlineTextField } from '@/components/ui/inline/inline-text-field';
@@ -53,6 +50,7 @@ import { buildAssetContext } from '@/lib/ai-entity-context';
 import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { copyText } from '@/lib/clipboard';
 import { Spinner } from '@/components/ui/spinner';
+import { activate } from '@/lib/a11y';
 
 
 
@@ -283,7 +281,6 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
 
                                 {/* Action buttons */}
                                 <div className="flex items-center gap-2 mt-3 pt-3 border-t border-slate-800/60">
-                                    {activeUsers.length > 0 && <PresenceIndicator users={activeUsers} />}
                                     <Button
                                         size="sm"
                                         variant="outline"
@@ -305,19 +302,23 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
                                                 router.push(`/assets/${asset.id}/edit?engagementId=${engagementId}&tab=assets`);
                                             }}
                                         >
-                                            <Edit className="h-3.5 w-3.5 mr-1.5" /> Edit
+                                            <Pencil className="h-3.5 w-3.5 mr-1.5" /> Edit
                                         </Button>
                                     )}
-                                    {canDelete && (
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            className="border-red-500/20 text-red-400 hover:bg-red-500/10 text-xs h-8 ml-auto"
-                                            onClick={handleDelete}
-                                        >
-                                            <Trash2 className="h-3.5 w-3.5 mr-1.5" /> Delete
-                                        </Button>
-                                    )}
+                                    <div className="ml-auto flex items-center gap-2">
+                                        {activeUsers.length > 0 && <PresenceIndicator users={activeUsers} />}
+                                        <VersionHistoryPanel entityType="asset" entityId={asset.id} currentData={asset} />
+                                        {canDelete && (
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                className="border-red-500/20 text-red-400 hover:bg-red-500/10 text-xs h-8"
+                                                onClick={handleDelete}
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5 mr-1.5" /> Delete
+                                            </Button>
+                                        )}
+                                    </div>
                                 </div>
                             </SheetHeader>
 
@@ -660,7 +661,7 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
                                             </h4>
                                             <div className="space-y-1.5">
                                                 {asset.cleanup_artifacts.map((ca: any) => (
-                                                    <div key={ca.id} onClick={() => setViewCleanup(ca)} className="flex items-center justify-between p-2 bg-slate-900/40 rounded-lg border border-slate-800/60 cursor-pointer hover:border-lime-500/30 hover:bg-lime-500/5 transition-colors">
+                                                    <div key={ca.id} {...activate(() => setViewCleanup(ca))} className="flex items-center justify-between p-2 bg-slate-900/40 rounded-lg border border-slate-800/60 cursor-pointer hover:border-lime-500/30 hover:bg-lime-500/5 transition-colors">
                                                         <div className="flex items-center gap-2">
                                                             <Sparkles className="h-3.5 w-3.5 text-lime-400 shrink-0" />
                                                             <span className="text-xs font-bold text-white truncate">{ca.title}</span>

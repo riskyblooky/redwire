@@ -30,11 +30,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { CustomFieldListHeads, CustomFieldListCells } from '@/components/custom-fields/custom-field-list-columns';
-import {
-    Plus, Search, Eye, Edit, Trash2, Bug, Loader2,
-    AlertTriangle, AlertCircle, Info, ShieldAlert, MessageSquare,
-    ArrowUpDown, ArrowUp, ArrowDown
-} from 'lucide-react';
+import { Plus, Search, Eye, Pencil, Trash2, Bug, Loader2, AlertTriangle, AlertCircle, Info, ShieldAlert, MessageSquare, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { useFindingsPage, useDeleteFinding } from '@/lib/hooks/use-findings';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
@@ -45,6 +41,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
+import Link from 'next/link';
 
 const FindingRow = ({ finding, router, severityColors, getSeverityIcon, handleDelete, isDeleting }: any) => {
     const statuses = useFindingStatuses();
@@ -56,7 +53,7 @@ const FindingRow = ({ finding, router, severityColors, getSeverityIcon, handleDe
             <TableCell className="font-medium text-white pl-6 max-w-sm">
                 <div className="flex flex-col">
                     <span className="flex items-center gap-2">
-                        <span>{finding.title}</span>
+                        <Link href={`/findings/${finding.id}`} className="hover:text-primary hover:underline underline-offset-4">{finding.title}</Link>
                         <ScoreModelPolicyBadge finding={finding} className="shrink-0" />
                     </span>
                     <span className="text-xs text-slate-500 truncate">{finding.description}</span>
@@ -105,7 +102,7 @@ const FindingRow = ({ finding, router, severityColors, getSeverityIcon, handleDe
                             onClick={() => router.push(`/findings/${finding.id}/edit`)}
                             className="text-slate-400 hover:text-white"
                         >
-                            <Edit className="h-4 w-4" />
+                            <Pencil className="h-4 w-4" />
                         </Button>
                     )}
                     {canDelete && (
@@ -240,7 +237,7 @@ function FindingsList() {
                         </h1>
                     </div>
                     {/* Shown when the caller may create a finding on some engagement (picked on the create page). */}
-                    {canCreate && <Button onClick={() => router.push('/findings/new')} className="bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-500/20">
+                    {canCreate && <Button onClick={() => router.push('/findings/new')} className="shadow-lg">
                         <Plus className="h-4 w-4 mr-2" />
                         New Finding
                     </Button>}

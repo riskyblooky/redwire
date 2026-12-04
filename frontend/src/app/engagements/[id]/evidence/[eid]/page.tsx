@@ -478,7 +478,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                 {/* Context & Report Status */}
                                 <div className="flex items-center gap-2 flex-wrap">
                                     <Badge variant="outline" className="text-[10px] uppercase tracking-wider bg-slate-800 text-slate-400 border-slate-700">
-                                        {evidence.finding_id ? 'Finding Attachment' : evidence.testcase_id ? 'Test Case Attachment' : 'Mission Attachment'}
+                                        {evidence.finding_id ? 'Finding Attachment' : evidence.testcase_id ? 'Test Case Attachment' : 'Engagement Attachment'}
                                     </Badge>
                                     <Button
                                         variant="outline"

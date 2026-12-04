@@ -124,6 +124,7 @@ import { useMarkingProfiles } from '@/lib/hooks/use-marking-profiles';
 import { Spinner } from '@/components/ui/spinner';
 import { TemplateStatusBadge } from '@/components/templates/template-status-badge';
 import { LibraryTab, libraryListSpec, type LibraryConfig, type LibraryQuery } from '@/components/templates/library-tab';
+import { activate } from '@/lib/a11y';
 
 // ─── Helper: build tree from flat RunbookItem list ───────────────
 function buildRunbookTree(items: RunbookItem[]): (RunbookItem & { children: any[] })[] {
@@ -482,7 +483,7 @@ function Templates() {
                                                     <TableRow
                                                         key={template.id}
                                                         className="border-slate-800 hover:bg-slate-800/50 cursor-pointer"
-                                                        onClick={() => setViewingRLT(template)}
+                                                        {...activate(() => setViewingRLT(template))}
                                                     >
                                                         <TableCell className="font-medium text-white">{template.name}</TableCell>
                                                         <TableCell className="text-slate-400 max-w-xs truncate">{template.description || '—'}</TableCell>

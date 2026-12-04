@@ -102,9 +102,10 @@ export function Providers({ children }: { children: ReactNode }) {
                 offset="80px"
                 toastOptions={{
                     style: {
-                        background: 'rgb(15 23 42)',       // slate-900
-                        border: '1px solid rgb(30 41 59)', // slate-800
-                        color: 'rgb(226 232 240)',         // slate-200
+                        // The palette's slate scale, so toasts follow the theme.
+                        background: 'var(--color-slate-900)',
+                        border: '1px solid var(--color-slate-800)',
+                        color: 'var(--color-slate-200)',
                     },
                     classNames: {
                         success: 'border-green-800/50! bg-green-950/80!',

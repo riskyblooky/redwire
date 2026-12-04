@@ -10,9 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import {
-    Edit, Trash2, FileText, Server, StickyNote, Bug, Sparkles, Lock, Key, User, Clock, Radar, Terminal, ExternalLink, CheckCircle, XCircle, MinusCircle, X, Play, Save, Plus, Layers, ClipboardCheck, Link as LinkIcon,
-} from 'lucide-react';
+import { Pencil, Trash2, FileText, Server, StickyNote, Bug, Sparkles, Lock, Key, User, Clock, Radar, Terminal, ExternalLink, CheckCircle, XCircle, MinusCircle, X, Play, Save, Plus, Layers, ClipboardCheck, Link as LinkIcon } from 'lucide-react';
 import { useTestCase, useDeleteTestCase, useUpdateTestCase, useUnlinkFinding, useUnlinkAsset } from '@/lib/hooks/use-testcases';
 import { useEngagement } from '@/lib/hooks/use-engagements';
 import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
@@ -459,7 +457,7 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
                                                 canEdit && (
                                                     <div className="flex justify-end">
                                                         <Button variant="outline" size="sm" onClick={() => { setActualResult(testcase.actual_result || ''); setIsExecuting(true); }} className="border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 text-xs h-8">
-                                                            <Edit className="h-3.5 w-3.5 mr-1.5" /> Update Result
+                                                            <Pencil className="h-3.5 w-3.5 mr-1.5" /> Update Result
                                                         </Button>
                                                     </div>
                                                 )
@@ -621,10 +619,7 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
                                                     <Button aria-label="Close"
                                                         variant="ghost" size="icon"
                                                         className="h-6 w-6 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                                                        onClick={async () => {
-                                                            const confirmed = await confirm({ title: 'Unlink Finding', description: `Remove the link between this test case and "${f.title}"?` });
-                                                            if (confirmed) unlinkFinding.mutate({ testcaseId: testcase.id, findingId: f.id }, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not unlink the finding')) });
-                                                        }}
+                                                        onClick={() => unlinkFinding.mutate({ testcaseId: testcase.id, findingId: f.id }, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not unlink the finding')) })}
                                                     >
                                                         <X className="h-3.5 w-3.5" />
                                                     </Button>
@@ -647,10 +642,7 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
                                                         <Button aria-label="Close"
                                                             variant="ghost" size="icon"
                                                             className="h-6 w-6 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                                                            onClick={async () => {
-                                                                const confirmed = await confirm({ title: 'Unlink Asset', description: `Remove the link between this test case and "${asset.name}"?` });
-                                                                if (confirmed) unlinkAsset.mutate({ testcaseId: testcase.id, assetId: asset.id }, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not unlink the asset')) });
-                                                            }}
+                                                            onClick={() => unlinkAsset.mutate({ testcaseId: testcase.id, assetId: asset.id }, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not unlink the asset')) })}
                                                         >
                                                             <X className="h-3.5 w-3.5" />
                                                         </Button>

@@ -74,17 +74,13 @@ import { SEVERITY_HEX as SEVERITY_COLORS } from '@/lib/severity';
 import { ENGAGEMENT_STATUS_HEX } from '@/lib/engagement-status';
 import { CLEANUP_STATUS_HEX } from '@/lib/cleanup-status';
 import { EmptyState } from '@/components/ui/empty-state';
+import { TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
 
 type TimeRange = '7d' | '30d' | '90d' | '180d' | 'custom';
 
 // ─── Shared constants ───
 const ACCENT_COLORS = ['#818cf8', '#3b82f6', '#06b6d4', '#10b981', '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#8b5cf6', '#14b8a6'];
 
-const TOOLTIP_STYLE = {
-    contentStyle: { backgroundColor: '#1a2235', border: '1px solid #334155', borderRadius: '8px', color: '#e2e8f0' },
-    itemStyle: { color: '#e2e8f0' },
-    labelStyle: { color: '#94a3b8' },
-};
 
 /** Cap for growing chart datasets on this page. Recharts silently
  *  degrades once bars overlap or labels collide; keeping a hard cap

@@ -25,9 +25,7 @@ import { useColumnVisibility, ColumnDef } from '@/lib/hooks/use-column-visibilit
 import { CustomFieldListHeads, CustomFieldListCells, useCustomFieldListDefs, customFieldColumnDefs } from '@/components/custom-fields/custom-field-list-columns';
 import { ColumnToggle } from '@/components/ui/column-toggle';
 import { useRouter } from 'next/navigation';
-import {
-    Search, Plus, Bug, ArrowUpDown, ArrowUp, ArrowDown, Lock, Sparkles, Server, MoreVertical, Trash2, Edit, MessageSquare, StickyNote, Radar, Paperclip, CheckSquare, ChevronDown, ChevronRight, CornerDownRight, GripVertical, FolderTree, TreePine, Table2, ArrowUpCircle, GitBranch, Settings, Filter, X,
-} from 'lucide-react';
+import { Search, Plus, Bug, ArrowUpDown, ArrowUp, ArrowDown, Lock, Sparkles, Server, MoreVertical, Trash2, Pencil, MessageSquare, StickyNote, Radar, Paperclip, CheckSquare, ChevronDown, ChevronRight, CornerDownRight, GripVertical, FolderTree, TreePine, Table2, ArrowUpCircle, GitBranch, Settings, Filter, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { ResultCount } from '@/components/ui/result-count';
@@ -333,7 +331,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
 
                             <DropdownMenuSeparator className="bg-slate-800" />
                             {canEdit && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); onMove?.({ id: testcase.id, title: testcase.title, parent_id: testcase.parent_id }); }}><FolderTree className="h-4 w-4 mr-2" />Move in Tree</DropdownMenuItem>}
-                            {canEdit && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); router.push(`/testcases/${testcase.id}/edit?engagementId=${engagementId}&tab=testcases`); }}><Edit className="h-4 w-4 mr-2" />Edit</DropdownMenuItem>}
+                            {canEdit && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); router.push(`/testcases/${testcase.id}/edit?engagementId=${engagementId}&tab=testcases`); }}><Pencil className="h-4 w-4 mr-2" />Edit</DropdownMenuItem>}
                             {canDelete && <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={handleDelete}><Trash2 className="h-4 w-4 mr-2" />Delete</DropdownMenuItem>}
                         </DropdownMenuContent>
                     </DropdownMenu>

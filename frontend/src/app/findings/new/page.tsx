@@ -342,7 +342,7 @@ export default function NewFindingPage() {
                         <Button
                             onClick={handleSubmit}
                             disabled={cannotCreateHere || createFinding.isPending}
-                            className="bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-900/20 px-6"
+                            className="px-6"
                         >
                             {createFinding.isPending ? <Spinner className="mr-2" /> : <Save className="h-4 w-4 mr-2" />}
                             Create Finding
@@ -723,7 +723,7 @@ export default function NewFindingPage() {
                                         disabled={!!engagementIdParam}
                                     >
                                         <SelectTrigger className="bg-slate-950/50 border-slate-800 text-white text-xs h-11">
-                                            <SelectValue placeholder="Project..." />
+                                            <SelectValue placeholder="Engagement..." />
                                         </SelectTrigger>
                                         <SelectContent className="bg-slate-900 border-slate-800 text-white">
                                             {isLoadingEngagements ? <div className="p-4 text-center"><Loader2 className="h-5 w-5 animate-spin mx-auto text-primary" /></div> :

@@ -24,9 +24,7 @@ import { CustomFieldListHeads, CustomFieldListCells, useCustomFieldListDefs, cus
 import { ColumnToggle } from '@/components/ui/column-toggle';
 import { ResultCount } from '@/components/ui/result-count';
 import { useRouter } from 'next/navigation';
-import {
-    Search, Plus, Server, ArrowUpDown, ArrowUp, ArrowDown, User as UserIcon, Sparkles, MoreVertical, Trash2, Edit, MessageSquare, X, StickyNote, Bug, CheckSquare, Filter, Download, Upload, LinkIcon, Radar, Skull, CheckCircle, EyeOff, Lock, Settings,
-} from 'lucide-react';
+import { Search, Plus, Server, ArrowUpDown, ArrowUp, ArrowDown, User as UserIcon, Sparkles, MoreVertical, Trash2, Pencil, MessageSquare, X, StickyNote, Bug, CheckSquare, Filter, Download, Upload, LinkIcon, Radar, Skull, CheckCircle, EyeOff, Lock, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useAssetsPage, useAssetFacets, useEngagementAssetLinks, useUpdateAsset, useDeleteAsset, useAssetPortFilters } from '@/lib/hooks/use-assets';
@@ -359,7 +357,7 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                             <DropdownMenuSeparator className="bg-slate-800" />
                             {canEdit && (
                                 <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); router.push(`/assets/${asset.id}/edit?engagementId=${engagementId}&tab=assets`); }}>
-                                    <Edit className="h-4 w-4 mr-2" />Edit
+                                    <Pencil className="h-4 w-4 mr-2" />Edit
                                 </DropdownMenuItem>
                             )}
                             {canDelete && (
