@@ -625,7 +625,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                     {noteTree.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-10 text-slate-500">
                             <FileText className="h-8 w-8 mb-2 opacity-40" />
-                            <p className="text-xs">{searchQuery || activeFilterCount > 0 ? 'No matching notes' : 'No notes yet'}</p>
+                            <p className="text-xs">{searchQuery || activeFilterCount > 0 ? 'No notes match your search or filters' : 'No notes yet'}</p>
                         </div>
                     ) : (
                         noteTree.map((node) => (

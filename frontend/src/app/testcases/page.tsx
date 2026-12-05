@@ -14,6 +14,9 @@
  */
 'use client';
 
+import { EmptyState } from '@/components/ui/empty-state';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
+import { activate } from '@/lib/a11y';
 import { readPref, writePref } from '@/lib/prefs';
 import { DetectionResultBadge } from '@/components/testcases/detection-result';
 import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
@@ -88,39 +91,12 @@ function TestCaseRowActions({ tc, onDelete, deleting }: { tc: any; onDelete: () 
     const canEdit = useCanEdit(tc.engagement_id, 'testcase', tc.created_by);
     const canDelete = useCanDelete(tc.engagement_id, 'testcase', tc.created_by);
     return (
-        <>
-            {canCreate && (
-                <Button
-                    variant="ghost" size="icon"
-                    onClick={() => router.push(`/testcases/new?parentId=${tc.id}&engagementId=${tc.engagement_id}`)}
-                    className="text-slate-400 hover:text-primary"
-                    title="Add Sub-Test Case" aria-label="Add sub-test case"
-                >
-                    <Plus className="h-4 w-4" />
-                </Button>
-            )}
-            {canEdit && (
-                <Button
-                    variant="ghost" size="icon"
-                    onClick={() => router.push(`/testcases/${tc.id}/edit`)}
-                    className="text-slate-400 hover:text-white"
-                    title="Edit" aria-label="Edit test case"
-                >
-                    <Pencil className="h-4 w-4" />
-                </Button>
-            )}
-            {canDelete && (
-                <Button
-                    variant="ghost" size="icon"
-                    onClick={onDelete}
-                    disabled={deleting}
-                    className="text-slate-400 hover:text-red-400"
-                    title="Delete" aria-label="Delete test case"
-                >
-                    <Trash2 className="h-4 w-4" />
-                </Button>
-            )}
-        </>
+        <RowActionsMenu actions={[
+            { label: 'Open', icon: Eye, onSelect: () => router.push(`/testcases/${tc.id}`) },
+            { label: 'Add sub-test case', icon: Plus, onSelect: () => router.push(`/testcases/new?parentId=${tc.id}&engagementId=${tc.engagement_id}`), hidden: !canCreate },
+            { label: 'Edit', icon: Pencil, onSelect: () => router.push(`/testcases/${tc.id}/edit`), hidden: !canEdit },
+            { label: 'Delete', icon: Trash2, onSelect: onDelete, destructive: true, hidden: !canDelete, disabled: deleting },
+        ]} />
     );
 }
 
@@ -333,8 +309,8 @@ function TestCasesList() {
                                     <TableBody>
                                         {displayRows.length === 0 ? (
                                             <TableRow>
-                                                <TableCell colSpan={7} className="text-center text-slate-400 py-10">
-                                                    No test cases found.
+                                                <TableCell colSpan={7} className="p-0">
+                                                    <EmptyState icon={CheckSquare} title={p.q ? 'No test cases match your search' : 'No test cases yet'} />
                                                 </TableCell>
                                             </TableRow>
                                         ) : (
@@ -346,7 +322,8 @@ function TestCasesList() {
                                                 return (
                                                     <TableRow
                                                         key={tc.id}
-                                                        className="border-slate-800 hover:bg-slate-800/50 group"
+                                                        className="border-slate-800 hover:bg-slate-800/50 group cursor-pointer"
+                                                        {...activate(() => router.push(`/testcases/${tc.id}`))}
                                                     >
                                                         <TableCell
                                                             className="font-medium text-white max-w-xs"
@@ -355,7 +332,7 @@ function TestCasesList() {
                                                             <div className="flex items-center gap-2">
                                                                 {hasChildren ? (
                                                                     <button
-                                                                        onClick={() => toggleExpand(tc.id)}
+                                                                        onClick={(e) => { e.stopPropagation(); toggleExpand(tc.id); }}
                                                                         className="p-0.5 rounded hover:bg-slate-700/50 transition-colors shrink-0"
                                                                     >
                                                                         {isExpanded ? (
@@ -409,14 +386,6 @@ function TestCasesList() {
                                                         <CustomFieldListCells entity="testcase" value={tc.custom_fields} />
                                                         <TableCell className="text-right pr-6">
                                                             <div className="flex justify-end gap-1">
-                                                                <Button aria-label="View"
-                                                                    variant="ghost" size="icon"
-                                                                    onClick={() => router.push(`/testcases/${tc.id}`)}
-                                                                    className="text-slate-400 hover:text-white"
-                                                                    title="View"
-                                                                >
-                                                                    <Eye className="h-4 w-4" />
-                                                                </Button>
                                                                 <TestCaseRowActions
                                                                     tc={tc}
                                                                     onDelete={() => handleDelete(tc.id)}

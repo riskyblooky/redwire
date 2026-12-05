@@ -14,6 +14,7 @@
  */
 'use client';
 
+import { EmptyState } from '@/components/ui/empty-state';
 import { readPref, writePref } from '@/lib/prefs';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { useState, useMemo, useEffect } from 'react';
@@ -673,10 +674,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
                         <Spinner size="lg" className="text-primary" />
                     </div>
                 ) : total === 0 ? (
-                    <div className="text-center py-8 text-slate-400">
-                        <Bug className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                        <p>{search || hasActiveFilters ? 'No findings match your search or filters' : 'No findings yet'}</p>
-                    </div>
+                    <EmptyState icon={Bug} title={search || hasActiveFilters ? 'No findings match your search or filters' : 'No findings yet'} />
                 ) : (
                     <Table>
                         <TableHeader>

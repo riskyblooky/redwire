@@ -1,5 +1,6 @@
 'use client';
 
+import { EmptyState } from '@/components/ui/empty-state';
 import { readPref, writePref } from '@/lib/prefs';
 import { useState, useEffect, useMemo } from 'react';
 import { useVaultItemsPage, useVaultFacets, useCreateVaultItem, useUpdateVaultItem, useDeleteVaultItem, revealVaultItem, downloadVaultFile, VaultItem, VaultItemReveal, useLinkVaultToFinding, useUnlinkVaultFromFinding, useLinkVaultToTestCase, useUnlinkVaultFromTestCase, useLinkVaultToAsset, useUnlinkVaultFromAsset } from '@/lib/hooks/use-vault';
@@ -1303,11 +1304,9 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                         <Spinner size="xl" className="text-indigo-500" />
                     </div>
                 ) : processedItems.length === 0 ? (
-                    <div className="text-center py-20 bg-slate-900/20 border border-dashed border-slate-800 rounded-3xl">
-                        <Shield className="h-16 w-16 mx-auto mb-4 text-slate-700 opacity-50" />
-                        <h3 className="text-lg font-semibold text-slate-400">{!vaultFacets?.total ? 'Vault is empty' : 'No items match filters'}</h3>
-                        <p className="text-slate-500 text-sm mt-1">{!vaultFacets?.total ? 'Start storing sensitive items for the team.' : 'Try adjusting your search or filter.'}</p>
-                    </div>
+                    <EmptyState icon={Shield}
+                        title={!vaultFacets?.total ? 'No vault items yet' : 'No vault items match your search or filters'}
+                        description={!vaultFacets?.total ? 'Start storing sensitive items for the team.' : undefined} />
                 ) : viewMode === 'tile' ? (
                     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                         {processedItems.map((item) => (

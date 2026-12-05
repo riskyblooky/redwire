@@ -11,6 +11,9 @@
  */
 'use client';
 
+import { EmptyState } from '@/components/ui/empty-state';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
+import { activate } from '@/lib/a11y';
 import { readPref, writePref } from '@/lib/prefs';
 import { useHasPermissionSomewhere } from '@/lib/hooks/use-engagements';
 import { useState, useEffect, useMemo, Suspense } from 'react';
@@ -58,9 +61,10 @@ function AssetListRow({ asset, handleView, handleEdit, handleDelete, deleteAsset
     const typeColor = useTypeColor('asset');
 
     return (
-        <TableRow key={asset.id} className="border-slate-800 hover:bg-slate-800/50">
+        <TableRow key={asset.id} className="border-slate-800 hover:bg-slate-800/50 cursor-pointer"
+            {...activate(() => handleView(asset.id))}>
             <TableCell className="font-medium text-white">
-                <Link href={`/assets/${asset.id}`} className="hover:text-primary hover:underline underline-offset-4">{asset.name}</Link>
+                <Link href={`/assets/${asset.id}`} onClick={(e) => e.stopPropagation()} className="hover:text-primary hover:underline underline-offset-4">{asset.name}</Link>
             </TableCell>
             <TableCell>
                 <Badge variant="outline" style={typeBadgeStyle(typeColor(asset.asset_type))}>
@@ -85,41 +89,11 @@ function AssetListRow({ asset, handleView, handleEdit, handleDelete, deleteAsset
             </TableCell>
             <CustomFieldListCells entity="asset" value={asset.custom_fields} />
             <TableCell className="text-right">
-                <div className="flex justify-end gap-2">
-                    <Button aria-label="View asset"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleView(asset.id)}
-                        className="text-slate-400 hover:text-white hover:bg-slate-800"
-                    >
-                        <Eye className="h-4 w-4" />
-                    </Button>
-                    {canEdit && (
-                        <Button aria-label="Edit"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleEdit(asset.id)}
-                            className="text-slate-400 hover:text-white hover:bg-slate-800"
-                        >
-                            <Pencil className="h-4 w-4" />
-                        </Button>
-                    )}
-                    {canDelete && (
-                        <Button aria-label="Delete"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDelete(asset.id)}
-                            disabled={deleteAsset.isPending}
-                            className="text-slate-400 hover:text-red-400 hover:bg-slate-800"
-                        >
-                            {deleteAsset.isPending ? (
-                                <Spinner />
-                            ) : (
-                                <Trash2 className="h-4 w-4" />
-                            )}
-                        </Button>
-                    )}
-                </div>
+                <RowActionsMenu actions={[
+                    { label: 'Open', icon: Eye, onSelect: () => handleView(asset.id) },
+                    { label: 'Edit', icon: Pencil, onSelect: () => handleEdit(asset.id), hidden: !canEdit },
+                    { label: 'Delete', icon: Trash2, onSelect: () => handleDelete(asset.id), destructive: true, hidden: !canDelete, disabled: deleteAsset.isPending },
+                ]} />
             </TableCell>
         </TableRow>
     );
@@ -290,8 +264,8 @@ function AssetsList() {
                                     <TableBody>
                                         {sortedAssets.length === 0 ? (
                                             <TableRow>
-                                                <TableCell colSpan={6} className="text-center text-slate-400 py-10">
-                                                    No assets found. Create your first asset to get started.
+                                                <TableCell colSpan={6} className="p-0">
+                                                    <EmptyState icon={Server} title={p.q ? 'No assets match your search' : 'No assets yet'} />
                                                 </TableCell>
                                             </TableRow>
                                         ) : (

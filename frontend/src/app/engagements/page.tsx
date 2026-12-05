@@ -12,6 +12,7 @@
  */
 'use client';
 
+import { EmptyState } from '@/components/ui/empty-state';
 import { readPref, writePref } from '@/lib/prefs';
 import { Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
@@ -860,8 +861,8 @@ function EngagementsList() {
                                     <TableBody>
                                         {filteredEngagements.length === 0 ? (
                                             <TableRow>
-                                                <TableCell colSpan={7} className="text-center text-slate-400 py-10">
-                                                    {hasActiveFilters ? 'No engagements match your filters.' : 'No engagements found. Create your first engagement to get started.'}
+                                                <TableCell colSpan={7} className="p-0">
+                                                    <EmptyState icon={Briefcase} title={hasActiveFilters ? 'No engagements match your filters' : 'No engagements yet'} />
                                                 </TableCell>
                                             </TableRow>
                                         ) : (

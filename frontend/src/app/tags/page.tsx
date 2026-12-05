@@ -253,7 +253,7 @@ export default function TagsPage() {
                                     </div>
                                 ) : filteredTags.length === 0 ? (
                                     <div className="text-center py-12 text-slate-500">
-                                        {search ? 'No tags match your search' : 'No tags created yet'}
+                                        {search ? 'No tags match your search' : 'No tags yet'}
                                     </div>
                                 ) : (
                                     <div className="rounded-lg border border-slate-800 overflow-hidden">
@@ -363,7 +363,7 @@ export default function TagsPage() {
                                     </div>
                                 ) : filteredTags.length === 0 ? (
                                     <div className="text-center py-12 text-slate-500">
-                                        {search ? 'No tags match your search' : 'No tags created yet'}
+                                        {search ? 'No tags match your search' : 'No tags yet'}
                                     </div>
                                 ) : (
                                     <div className="rounded-lg border border-slate-800 overflow-hidden">
@@ -473,7 +473,7 @@ export default function TagsPage() {
                                     </div>
                                 ) : filteredTags.length === 0 ? (
                                     <div className="text-center py-12 text-slate-500">
-                                        {search ? 'No tags match your search' : 'No tags created yet'}
+                                        {search ? 'No tags match your search' : 'No tags yet'}
                                     </div>
                                 ) : (
                                     <div className="rounded-lg border border-slate-800 overflow-hidden">

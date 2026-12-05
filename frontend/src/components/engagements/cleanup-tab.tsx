@@ -1,5 +1,6 @@
 'use client';
 
+import { EmptyState } from '@/components/ui/empty-state';
 import { readPref, writePref } from '@/lib/prefs';
 import { useState, useMemo, useEffect } from 'react';
 import {
@@ -403,11 +404,9 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
                         <Spinner size="xl" className="text-indigo-500" />
                     </div>
                 ) : filtered.length === 0 ? (
-                    <div className="text-center py-20 bg-slate-900/20 border border-dashed border-slate-800 rounded-3xl">
-                        <Package className="h-16 w-16 mx-auto mb-4 text-slate-700 opacity-50" />
-                        <h3 className="text-lg font-semibold text-slate-400">{totalCount ? 'No artifacts match your search or filter' : 'No cleanup artifacts'}</h3>
-                        <p className="text-slate-500 text-sm mt-1">{totalCount ? 'Try adjusting your search or filter.' : 'Document red team artifacts that require cleanup.'}</p>
-                    </div>
+                    <EmptyState icon={Package}
+                        title={totalCount ? 'No cleanup artifacts match your search or filters' : 'No cleanup artifacts yet'}
+                        description={totalCount ? undefined : 'Document red team artifacts that require cleanup.'} />
                 ) : (
                     <Card className="border-slate-800 bg-slate-900/40 backdrop-blur-xs overflow-hidden">
                         <div className="overflow-x-auto">

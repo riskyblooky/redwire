@@ -17,6 +17,7 @@
  */
 'use client';
 
+import { EmptyState } from '@/components/ui/empty-state';
 import { readPref, writePref } from '@/lib/prefs';
 import { DetectionResultBadge } from '@/components/testcases/detection-result';
 import { useDetectionResults } from '@/lib/hooks/use-detection-results';
@@ -823,7 +824,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                 {isLoading ? (
                     <PageLoader size="lg" className="py-8" />
                 ) : displayTestCases.length === 0 ? (
-                    <div className="text-center py-8 text-slate-400"><CheckSquare className="h-12 w-12 mx-auto mb-4 opacity-50" /><p>{search || hasActiveFilters ? 'No test cases match your search or filters' : 'No test cases defined'}</p></div>
+                    <EmptyState icon={CheckSquare} title={search || hasActiveFilters ? 'No test cases match your search or filters' : 'No test cases yet'} />
                 ) : (
                     <DndContext sensors={tcDndSensors} collisionDetection={closestCenter} onDragStart={handleTcDragStart} onDragEnd={handleTcDragEnd}>
                         {isTreeView && activeDragId && <RootDropZone />}

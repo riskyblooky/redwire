@@ -1,5 +1,6 @@
 'use client';
 
+import { EmptyState } from '@/components/ui/empty-state';
 import { readPref, writePref } from '@/lib/prefs';
 import { useState, useMemo, useEffect } from 'react';
 import { useColumnVisibility, ColumnDef } from '@/lib/hooks/use-column-visibility';
@@ -412,10 +413,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
                         <Spinner size="lg" className="text-primary" />
                     </div>
                 ) : evidence.length === 0 ? (
-                    <div className="text-center py-12 border border-dashed border-slate-800 rounded-xl">
-                        <FileIcon className="h-12 w-12 mx-auto mb-4 text-slate-600 opacity-20" />
-                        <p className="text-slate-500">{ep.q ? 'No attachments match your search.' : 'No attachments found for this engagement.'}</p>
-                    </div>
+                    <EmptyState icon={FileIcon} title={ep.q ? 'No attachments match your search' : 'No attachments yet'} />
                 ) : (
                     <div className="overflow-x-auto">
                         <Table>

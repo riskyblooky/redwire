@@ -11,6 +11,9 @@
  */
 'use client';
 
+import { EmptyState } from '@/components/ui/empty-state';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
+import { activate } from '@/lib/a11y';
 import { readPref, writePref } from '@/lib/prefs';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { useState, useEffect, useMemo, Suspense } from 'react';
@@ -50,11 +53,12 @@ const FindingRow = ({ finding, router, severityColors, getSeverityIcon, handleDe
     const canDelete = useCanDelete(finding.engagement_id, 'finding', finding.created_by);
 
     return (
-        <TableRow key={finding.id} className="border-slate-800 hover:bg-slate-800/50 group">
+        <TableRow key={finding.id} className="border-slate-800 hover:bg-slate-800/50 group cursor-pointer"
+            {...activate(() => router.push(`/findings/${finding.id}`))}>
             <TableCell className="font-medium text-white pl-6 max-w-sm">
                 <div className="flex flex-col">
                     <span className="flex items-center gap-2">
-                        <Link href={`/findings/${finding.id}`} className="hover:text-primary hover:underline underline-offset-4">{finding.title}</Link>
+                        <Link href={`/findings/${finding.id}`} onClick={(e) => e.stopPropagation()} className="hover:text-primary hover:underline underline-offset-4">{finding.title}</Link>
                         <ScoreModelPolicyBadge finding={finding} className="shrink-0" />
                     </span>
                     <span className="text-xs text-slate-500 truncate">{finding.description}</span>
@@ -89,34 +93,11 @@ const FindingRow = ({ finding, router, severityColors, getSeverityIcon, handleDe
             </TableCell>
             <CustomFieldListCells entity="finding" value={finding.custom_fields} />
             <TableCell className="text-right pr-6">
-                <div className="flex justify-end gap-1">
-                    <Button aria-label="View finding"
-                        variant="ghost" size="icon"
-                        onClick={() => router.push(`/findings/${finding.id}`)}
-                        className="text-slate-400 hover:text-white"
-                    >
-                        <Eye className="h-4 w-4" />
-                    </Button>
-                    {canEdit && (
-                        <Button aria-label="Edit"
-                            variant="ghost" size="icon"
-                            onClick={() => router.push(`/findings/${finding.id}/edit`)}
-                            className="text-slate-400 hover:text-white"
-                        >
-                            <Pencil className="h-4 w-4" />
-                        </Button>
-                    )}
-                    {canDelete && (
-                        <Button aria-label="Delete"
-                            variant="ghost" size="icon"
-                            onClick={() => handleDelete(finding.id)}
-                            disabled={isDeleting}
-                            className="text-slate-400 hover:text-red-500"
-                        >
-                            <Trash2 className="h-4 w-4" />
-                        </Button>
-                    )}
-                </div>
+                <RowActionsMenu actions={[
+                    { label: 'Open', icon: Eye, onSelect: () => router.push(`/findings/${finding.id}`) },
+                    { label: 'Edit', icon: Pencil, onSelect: () => router.push(`/findings/${finding.id}/edit`), hidden: !canEdit },
+                    { label: 'Delete', icon: Trash2, onSelect: () => handleDelete(finding.id), destructive: true, hidden: !canDelete, disabled: isDeleting },
+                ]} />
             </TableCell>
         </TableRow>
     );
@@ -319,8 +300,8 @@ function FindingsList() {
                                     <TableBody>
                                         {sortedFindings.length === 0 ? (
                                             <TableRow>
-                                                <TableCell colSpan={7} className="text-center text-slate-400 py-20">
-                                                    No findings matches your search criteria.
+                                                <TableCell colSpan={7} className="p-0">
+                                                    <EmptyState icon={Bug} title={p.q ? 'No findings match your search' : 'No findings yet'} />
                                                 </TableCell>
                                             </TableRow>
                                         ) : (

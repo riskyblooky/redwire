@@ -16,6 +16,7 @@
  */
 'use client';
 
+import { EmptyState } from '@/components/ui/empty-state';
 import { readPref, writePref } from '@/lib/prefs';
 import { fetchAllPages } from '@/lib/fetch-all';
 import { useState, useMemo, useEffect } from 'react';
@@ -811,7 +812,7 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
                 {isLoading ? (
                     <PageLoader size="lg" className="py-8" />
                 ) : assets.length === 0 ? (
-                    <div className="text-center py-8 text-slate-400"><Server className="h-12 w-12 mx-auto mb-4 opacity-50" /><p>{p.q || hasAssetFilters ? 'No assets match the current search or filters' : 'No assets defined'}</p></div>
+                    <EmptyState icon={Server} title={p.q || hasAssetFilters ? 'No assets match your search or filters' : 'No assets yet'} />
                 ) : (
                     <div className="overflow-x-auto">
                         <Table>

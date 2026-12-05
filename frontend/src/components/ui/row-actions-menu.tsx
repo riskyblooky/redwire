@@ -1,0 +1,65 @@
+'use client';
+
+/**
+ * The ⋮ menu at the end of a list row (engagement tabs, global lists): one
+ * look everywhere. Clicks inside never reach the row, whose own click opens
+ * the record. Items with `hidden` are left out; no visible items, no menu.
+ */
+
+import type { LucideIcon } from 'lucide-react';
+import { MoreVertical } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
+
+export interface RowAction {
+    label: string;
+    icon?: LucideIcon;
+    onSelect: () => void;
+    destructive?: boolean;
+    hidden?: boolean;
+    disabled?: boolean;
+}
+
+export function RowActionsMenu({ actions, label = 'More actions' }: { actions: RowAction[]; label?: string }) {
+    const visible = actions.filter((a) => !a.hidden);
+    if (visible.length === 0) return null;
+    const plain = visible.filter((a) => !a.destructive);
+    const destructive = visible.filter((a) => a.destructive);
+    const item = (a: RowAction) => {
+        const Icon = a.icon;
+        return (
+            <DropdownMenuItem
+                key={a.label}
+                disabled={a.disabled}
+                className={cn(a.destructive
+                    ? 'text-red-400 focus:bg-red-500/10 focus:text-red-400'
+                    : 'text-slate-300 focus:bg-slate-800/50 focus:text-white')}
+                onClick={(e) => { e.stopPropagation(); a.onSelect(); }}
+            >
+                {Icon && <Icon className="h-4 w-4 mr-2" />}
+                {a.label}
+            </DropdownMenuItem>
+        );
+    };
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button aria-label={label} variant="ghost" size="icon"
+                    className="h-8 w-8 text-slate-500 hover:text-white"
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => e.stopPropagation()}>
+                    <MoreVertical className="h-4 w-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="bg-slate-900 border-slate-800 text-white" align="end"
+                onClick={(e) => e.stopPropagation()}>
+                {plain.map(item)}
+                {plain.length > 0 && destructive.length > 0 && <DropdownMenuSeparator className="bg-slate-800" />}
+                {destructive.map(item)}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
