@@ -53,6 +53,7 @@ async def backfill_legacy_auth_settings(db: AsyncSession) -> dict:
     """Idempotent walk of ``auth_settings``. Plaintext rows get
     re-encrypted; already-Fernet rows are left alone. Returns a stats
     dict for the caller to log.
+    Commits the caller's session when it re-encrypted anything.
     """
     stats = {
         "rows_checked": 0,

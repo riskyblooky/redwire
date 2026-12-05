@@ -160,3 +160,33 @@ def test_no_silent_broad_excepts():
             if broad and not handled(n) and "# silent:" not in lines[n.lineno - 1]:
                 bad.append(f"{rel}:{n.lineno}")
     assert not bad, f"broad except swallows silently (log it, narrow it, or add '# silent: <why>'): {bad}"
+
+
+def test_committing_helpers_say_so():
+    """Helpers (utils/, auth/, models/) leave the commit to the caller
+    unless their docstring says otherwise (database.get_db). One that
+    calls ``.commit()`` without saying "commit" breaks a caller that
+    expected to roll back or batch its own writes."""
+    import ast
+    bad = []
+    for d in ("utils", "auth", "models"):
+        for p in sorted((ROOT / d).rglob("*.py")):
+            if "__pycache__" in p.parts:
+                continue
+            tree = ast.parse(p.read_text())
+            for fn in ast.walk(tree):
+                if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    continue
+                own = [n for n in ast.walk(fn) if isinstance(n, ast.Call)
+                       and isinstance(n.func, ast.Attribute) and n.func.attr == "commit"]
+                if not own:
+                    continue
+                # A nested function that commits is checked on its own.
+                nested = {id(c) for inner in fn.body for sub in ast.walk(inner)
+                          if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef))
+                          for c in ast.walk(sub)}
+                if all(id(c) in nested for c in own):
+                    continue
+                if "commit" not in (ast.get_docstring(fn) or "").lower():
+                    bad.append(f"{p.relative_to(ROOT).as_posix()}:{fn.lineno} {fn.name}")
+    assert not bad, f"helpers that commit without saying so in their docstring: {bad}"

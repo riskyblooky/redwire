@@ -61,6 +61,7 @@ async def get_site_policy(db: AsyncSession) -> Dict[str, Any]:
 
 
 async def set_site_policy(db: AsyncSession, *, enabled_models, default_model, locked_model, user_id: Optional[str]) -> None:
+    """Save the site scoring-model policy. Commits the caller's session."""
     from models.auth_settings import set_auth_setting
 
     async def _set(key: str, value: str) -> None:

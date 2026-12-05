@@ -53,6 +53,7 @@ async def backfill_legacy_totp_secrets(db: AsyncSession) -> dict:
     row whose value doesn't decrypt under the current TOTP key.
     Wrong-keyed Fernet values are preserved (skipped, not re-
     wrapped). Returns a stats dict for the caller to log.
+    Commits the caller's session when it re-encrypted anything.
     """
     stats = {
         "rows_checked": 0,

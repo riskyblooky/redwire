@@ -57,6 +57,9 @@ async def record_security_event(
     reason: Optional[str] = None,
     details: Optional[dict[str, Any]] = None,
 ) -> None:
+    """Write one security event. Uses and commits its own session, so the
+    event survives the caller's rollback (a refused login rolls back) and
+    never fails the request."""
     if not _enabled:
         return
     try:
@@ -83,7 +86,8 @@ async def record_security_event(
 
 
 async def prune(db, older_than_days: int) -> int:
-    """Delete events older than the retention window; returns rows removed."""
+    """Delete events older than the retention window; returns rows removed.
+    Commits the caller's session."""
     from datetime import datetime, timedelta
     from sqlalchemy import delete
     from models.security_event import SecurityEvent

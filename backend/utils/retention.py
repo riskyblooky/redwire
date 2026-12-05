@@ -33,6 +33,8 @@ def _days(name: str, default: int) -> int:
 
 
 async def prune_once(db) -> dict:
+    """Delete pings, read notifications and activity logs past retention.
+    Commits the caller's session."""
     from models.activity_ping import ActivityPing
     from models.notification import Notification
     from models.discussion import ActivityLog

@@ -147,6 +147,7 @@ async def backfill_legacy_vault_fields(db: AsyncSession) -> dict:
     via raw SQL (so the EncryptedText column type doesn't interfere).
     Wrong-keyed Fernet values are preserved. Returns a stats dict for
     the caller to log.
+    Commits the caller's session when it re-encrypted anything.
     """
     stats = {
         "rows_checked": 0,

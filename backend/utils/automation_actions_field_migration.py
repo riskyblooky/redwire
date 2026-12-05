@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 
 
 async def backfill_legacy_automation_actions(db: AsyncSession) -> dict:
+    """Re-encrypt legacy plaintext rows. Commits the caller's session when it re-encrypted anything."""
     stats = {"rows_checked": 0, "already_encrypted": 0, "re_encrypted": 0, "skipped": 0}
     f = _get_fernet()
 

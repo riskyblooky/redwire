@@ -83,6 +83,7 @@ async def backfill_legacy_vault_blobs(db: AsyncSession) -> dict[str, int]:
 
     Returns a stats dict: ``{checked, already_encrypted, encrypted_now,
     skipped}``. Callers log it.
+    Commits the caller's session when it re-encrypted anything.
     """
     stats = {"checked": 0, "already_encrypted": 0, "encrypted_now": 0, "skipped": 0}
 

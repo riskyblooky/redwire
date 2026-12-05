@@ -32,7 +32,8 @@ async def save_bytes_as_evidence(
     include_in_report: bool = False,
 ) -> Optional[str]:
     """Persist raw bytes as an engagement Evidence attachment. Returns the
-    evidence id, or None on failure (never raises)."""
+    evidence id, or None on failure (never raises). Commits the caller's
+    session (rolls it back on failure)."""
     from models.evidence import Evidence
     from utils.uploads import sanitize_original_filename, safe_content_type
     from utils.collaboration import create_activity_log
@@ -82,7 +83,8 @@ async def save_bytes_as_vault_file(
     description: Optional[str] = None,
 ) -> Optional[str]:
     """Persist raw bytes as a Fernet-encrypted Vault FILE item (for
-    credential-bearing sources like spray logs). Returns the vault item id, or
+    credential-bearing sources like spray logs). Commits the caller's session
+    (rolls it back on failure). Returns the vault item id, or
     None on failure (never raises)."""
     from models.vault import VaultItem
     from utils.vault_crypto import encrypt_bytes

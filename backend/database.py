@@ -40,6 +40,17 @@ class AuditMixin:
 
 # Dependency to get database session
 async def get_db():
+    """Request-scoped session. The route handler owns the transaction and
+    commits it.
+
+    Commit contract for helpers that take a ``db``: they add / flush and
+    leave the commit to the caller, unless their docstring says "Commits
+    the caller's session" (activity log, attachments, backfills, settings
+    writers). Helpers that open their own session say "Uses and commits its
+    own session" (security events, live-edit saves) - their write survives
+    the caller's rollback. tests/test_backend_internals.py checks that every
+    helper that commits says so.
+    """
     async with AsyncSessionLocal() as session:
         try:
             yield session

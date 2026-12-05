@@ -139,7 +139,7 @@ async def save_collab_field(
     resource_type: str, resource_id: str, field: str, content: str, user_id: str,
 ) -> bool:
     """Persist one live-edited field (the caller has checked the user may
-    edit it). Returns False if the record is gone. The first write of a
+    edit it). Uses and commits its own session. Returns False if the record is gone. The first write of a
     live-editing session snapshots the pre-edit state and logs the edit; the
     rest of the session just writes."""
     if field not in COLLAB_FIELDS.get(resource_type, ()):

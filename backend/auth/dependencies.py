@@ -39,6 +39,8 @@ _LAST_USED_RESOLUTION = timedelta(seconds=60)
 
 async def _resolve_api_token(raw: str, db: AsyncSession) -> tuple[User, str]:
     """Look up an API token by its hash and return (user, permission).
+    Commits the caller's session when it bumps ``last_used_at`` (at most once
+    a minute per token).
 
     Raises HTTPException on any failure.
     """

@@ -300,7 +300,7 @@ _register_bus_handlers()
 
 
 async def save_note_content(note_id: str, content: str, user_id: str) -> bool:
-    """Persist note content to the database. False if the note is gone or
+    """Persist note content to the database (its own session, committed). False if the note is gone or
     the write failed (the editor shows "Not saved"), like save_collab_field."""
     try:
         from database import AsyncSessionLocal

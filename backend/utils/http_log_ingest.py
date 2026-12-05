@@ -160,7 +160,8 @@ def _read_and_parse(path: str, offset: int) -> tuple[int, list[dict]]:
 
 
 async def ingest_once(session_factory=None, path: str = LOG_PATH) -> int:
-    """One ingest pass; returns the number of lines stored. No-op when the log
+    """One ingest pass; returns the number of lines stored. Uses and commits
+    its own session. No-op when the log
     file isn't there (dev without the volume, tests) or another worker holds
     the lock."""
     if not os.path.exists(path):
@@ -238,6 +239,7 @@ async def get_retention(db) -> dict:
 
 
 async def set_retention(db, values: dict, user_id: str) -> dict:
+    """Save the retention windows. Commits the caller's session."""
     from models.auth_settings import set_auth_setting
     for k, v in values.items():
         await set_auth_setting(db, _RETENTION_KEYS[k], str(int(v)), user_id)
@@ -246,6 +248,7 @@ async def set_retention(db, values: dict, user_id: str) -> dict:
 
 
 async def prune(session_factory=None) -> dict:
+    """Delete security logs past retention. Uses and commits its own session."""
     from models.security_event import SecurityEvent, HttpRequestLog, HttpTrafficHourly
     if session_factory is None:
         import database
