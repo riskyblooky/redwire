@@ -203,6 +203,7 @@ function FindingsList() {
                     queryClient.invalidateQueries({ queryKey: ['testcases'], refetchType: 'all' });
                 },
             });
+            toast.success('Finding deleted');
             refetch();
         } catch (error: any) {
             console.error('Failed to delete finding:', error);

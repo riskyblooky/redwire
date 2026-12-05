@@ -248,6 +248,7 @@ function TestCasesList() {
             if (!confirmed) return;
             try {
                 await deleteTestCase.mutateAsync({ id });
+                toast.success('Test case deleted');
                 refetch();
             } catch (error: any) {
                 toast.error(getErrorMessage(error, 'Failed to delete test case'));
