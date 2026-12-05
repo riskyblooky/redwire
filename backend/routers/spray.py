@@ -197,7 +197,7 @@ async def commit_spray(
         successful=successful,
         locked_out=locked_out,
         failed=failed,
-        status="imported",
+        status="IMPORTED",
         notes=data.notes,
         imported_from=data.imported_from,
         created_by=current_user.id,

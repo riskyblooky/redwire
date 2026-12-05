@@ -9,7 +9,7 @@ class AttackGraphLayout(Base):
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     engagement_id = Column(String, ForeignKey("engagements.id", ondelete="CASCADE"), nullable=False, index=True)
-    name = Column(String, nullable=False, default="Default")
+    name = Column(String(255), nullable=False, default="Default")
     positions = Column(JSON, nullable=False)  # { "node-id": { "x": number, "y": number } }
     is_active = Column(Boolean, nullable=False, default=False)
     pinned_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)

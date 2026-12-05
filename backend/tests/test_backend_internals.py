@@ -217,3 +217,24 @@ def test_json_is_not_stored_in_text_columns():
             if re.search(r"\b(port_ids|positions)\s*=\s*json\.dumps\(", line):
                 offenders.append(f"{p.relative_to(root)}:{n}")
     assert not offenders, offenders
+
+
+def test_spray_campaign_status_is_uppercase():
+    """Enum-like strings are UPPERCASE (CLAUDE.md); older archives carry
+    lowercase spray statuses, which the model normalises on write."""
+    from models.spray import SprayCampaign
+
+    assert SprayCampaign(status="imported").status == "IMPORTED"
+    assert SprayCampaign(status="MANUAL").status == "MANUAL"
+
+
+def test_version_has_one_source():
+    """backend/version.py is the only version string; the frontend and the
+    MCP server take theirs from the backend at runtime."""
+    import json
+    root = pathlib.Path(__file__).resolve().parents[2]
+    pkg = root / "frontend" / "package.json"
+    if not pkg.exists():  # the dev container mounts backend/ only
+        import pytest
+        pytest.skip("frontend/ not mounted")
+    assert "version" not in json.loads(pkg.read_text())

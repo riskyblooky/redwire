@@ -1,6 +1,6 @@
 from datetime import datetime
 from sqlalchemy import Column, String, Integer, Boolean, DateTime, ForeignKey, Text
-from sqlalchemy.orm import backref, relationship
+from sqlalchemy.orm import backref, relationship, validates
 from database import Base, AuditMixin
 from utils.encrypted_types import EncryptedText
 import uuid
@@ -33,7 +33,7 @@ class SprayCampaign(Base, AuditMixin):
     failed = Column(Integer, default=0)
 
     # Meta
-    status = Column(String(50), default="imported")  # imported / manual
+    status = Column(String(50), default="IMPORTED")  # IMPORTED / MANUAL
     notes = Column(Text, nullable=True)
     imported_from = Column(String(255), nullable=True)  # original filename
 
@@ -44,6 +44,11 @@ class SprayCampaign(Base, AuditMixin):
     engagement = relationship("Engagement", backref=backref("spray_campaigns", passive_deletes="all", lazy="raise"))
     results = relationship("SprayResult", back_populates="campaign", cascade="all, delete-orphan", lazy="raise")
     created_by_user = relationship("User", foreign_keys="SprayCampaign.created_by")
+
+    @validates("status")
+    def _upper_status(self, _key, value):
+        # Older export archives carry the lowercase values.
+        return value.upper() if isinstance(value, str) else value
 
 
 class SprayResult(Base):

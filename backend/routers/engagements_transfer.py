@@ -2152,7 +2152,7 @@ async def import_engagement(
                 id=new_id(agl_data.get("id")) or str(uuid.uuid4()),
                 engagement_id=eng_new_id,
                 **plain(AttackGraphLayout, agl_data, handled={"positions", "name"}),
-                name=agl_data.get("name") if isinstance(agl_data.get("name"), str) and agl_data.get("name") else "Default",
+                name=agl_data.get("name")[:255] if isinstance(agl_data.get("name"), str) and agl_data.get("name") else "Default",
                 positions=remapped_pos,
                 pinned_by=current_user.id,
             ))
