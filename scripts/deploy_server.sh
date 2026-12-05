@@ -69,7 +69,7 @@ start_stack() {
     docker compose up -d --no-deps --force-recreate nginx
 }
 
-# 1.9.10 moved object storage from MinIO to SeaweedFS. On an install that
+# 2.0.0 moved object storage from MinIO to SeaweedFS. On an install that
 # still has MinIO data, copy it (and the profile photos from backend/uploads)
 # into the new store once, before the new backend starts serving, and stop
 # if anything is missing afterwards. backend/migrate_storage.py compares
@@ -92,7 +92,7 @@ migrate_storage_once() {
         return 0
     fi
     echo -e "\n${BLUE}[6a] Copying MinIO objects into SeaweedFS (one-off)...${NC}"
-    # The old minio container (pre-1.9.10 compose) must not run beside the
+    # The old minio container (pre-2.0.0 compose) must not run beside the
     # copy's own MinIO on the same volume.
     docker rm -f redwire-minio >/dev/null 2>&1 || true
     if ! docker image inspect minio/minio:latest >/dev/null 2>&1; then
@@ -255,7 +255,7 @@ if [ -f .env ]; then
         echo -e "${BLUE}Generated a new TOTP_ENCRYPTION_KEY and added it to .env.${NC}"
         NEEDS_ROTATION=1
     fi
-    # 1.9.10 moved object storage from MinIO to SeaweedFS, which takes its
+    # 2.0.0 moved object storage from MinIO to SeaweedFS, which takes its
     # key from S3_ACCESS_KEY / S3_SECRET_KEY. The MinIO password stays in .env
     # for the one-off copy (migrate_storage_once below).
     if [ -z "${S3_SECRET_KEY:-}" ]; then

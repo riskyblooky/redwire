@@ -55,8 +55,8 @@
 #       profile photos) as of the backup. Restore it with the database dump
 #       of the same backup: rows and objects refer to each other.
 #   tar xzf uploads.tar.gz -C backend/
-#       Only files from before 1.9.10 live there (now copied into the store).
-#   A backup from before 1.9.10 has minio.tar.gz instead: restore it into
+#       Only files from before 2.0.0 live there (now copied into the store).
+#   A backup from before 2.0.0 has minio.tar.gz instead: restore it into
 #   the minio_data volume the same way (container redwire-minio-legacy,
 #   `docker compose --profile migrate-storage create minio-legacy`) and let
 #   the next deploy copy it in (delete backups/.storage-migrated-seaweedfs).

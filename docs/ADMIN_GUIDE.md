@@ -204,7 +204,7 @@ Four things need backup. In priority order:
 | 3 | Object store (SeaweedFS) | `seaweedfs_data` Docker volume | Evidence files, generated reports, vault files, intel attachments, profile photos |
 | 4 | `.env` (rest of it) | Install directory | Config only — you can regenerate on install, but you'll lose custom values |
 
-`backup.sh` covers 2 and 3 (plus `backend/uploads`, which holds only files from before 1.9.10). **The keys (1) are
+`backup.sh` covers 2 and 3 (plus `backend/uploads`, which holds only files from before 2.0.0). **The keys (1) are
 not in its backups by default**: store `.env` — or at least the two keys —
 in your team's secret store, away from the database backups. A backup that
 holds both the database and the keys hands every vault secret to whoever
@@ -286,13 +286,13 @@ Don't `pg_restore --clean` over the live database instead: tables the dump
 doesn't know survive it, and the backend then crash-loops re-running the
 migrations that created them.
 
-A backup from before 1.9.10 has `minio.tar.gz` instead of
+A backup from before 2.0.0 has `minio.tar.gz` instead of
 `seaweedfs.tar.gz`. Restore it into the old `minio_data` volume (step 3
 with `docker compose --profile migrate-storage create minio-legacy` and
 `redwire-minio-legacy` / `minio.tar.gz` in place of the seaweedfs names),
 then `rm backups/.storage-migrated-seaweedfs` and run `./deploy_server.sh`,
 which copies it into SeaweedFS as described in
-[Moving to SeaweedFS](#moving-to-seaweedfs-1910).
+[Moving to SeaweedFS](#moving-to-seaweedfs-200).
 
 Verify by logging in as the original admin and opening a vault item whose
 plaintext you know — or run `./backup.sh --verify` on the backup first.
@@ -331,10 +331,10 @@ Downtime during a normal upgrade is ~30–60 seconds while the containers
 restart. Postgres data and the object store are volume-mounted so they
 survive the container swap.
 
-### Moving to SeaweedFS (1.9.10)
+### Moving to SeaweedFS (2.0.0)
 
-1.9.10 replaces MinIO, whose images are no longer published, with
-SeaweedFS (Apache-2.0) as the object store. The first deploy of 1.9.10
+2.0.0 replaces MinIO, whose images are no longer published, with
+SeaweedFS (Apache-2.0) as the object store. The first deploy of 2.0.0
 on an install with MinIO data does the move once, before the new backend
 starts:
 
@@ -392,7 +392,7 @@ containers, recreates the database from the snapshot, puts the
 report healthy. The source tree on disk stays the new release; deploy a
 package again to move forward. Stored files (SeaweedFS) and
 `backend/uploads` are left as they are; a rollback to a release before
-1.9.10 still reads its files from SeaweedFS.
+2.0.0 still reads its files from SeaweedFS.
 
 Don't roll back by checking out an older tag and rebuilding: the older
 backend runs its migrations at start, finds a database revision newer

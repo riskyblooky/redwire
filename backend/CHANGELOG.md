@@ -4,10 +4,10 @@ All notable user-facing changes to RedWire. This file is the source for the
 in-app **What's New** modal and the `/changelog` page — each `## [version] — date`
 section becomes one release entry.
 
-## [1.9.10] — Unreleased
+## [2.0.0] — 2026-12-05
 
 ### Upgrade notes
-- **Object storage moves from MinIO to SeaweedFS** (Apache-2.0; the `minio/minio` image is no longer published, so a fresh install or an image prune broke storage). **Run `./backup.sh` before deploying.** The first deploy of 1.9.10 adds `S3_ACCESS_KEY` / `S3_SECRET_KEY` to `.env`, copies every MinIO object and every profile photo into SeaweedFS with `backend/migrate_storage.py`, and stops unless each one is present with the same size. Nothing is deleted: the `minio_data` volume and `backend/uploads/profile_photos` stay until you remove them (ADMIN_GUIDE › Moving to SeaweedFS). Backups now hold `seaweedfs.tar.gz` instead of `minio.tar.gz`. A `--rollback` to an older release still finds every file. Settings are renamed `MINIO_*` → `S3_*` (`S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `S3_SECURE`).
+- **Object storage moves from MinIO to SeaweedFS** (Apache-2.0; the `minio/minio` image is no longer published, so a fresh install or an image prune broke storage). **Run `./backup.sh` before deploying.** The first deploy of 2.0.0 adds `S3_ACCESS_KEY` / `S3_SECRET_KEY` to `.env`, copies every MinIO object and every profile photo into SeaweedFS with `backend/migrate_storage.py`, and stops unless each one is present with the same size. Nothing is deleted: the `minio_data` volume and `backend/uploads/profile_photos` stay until you remove them (ADMIN_GUIDE › Moving to SeaweedFS). Backups now hold `seaweedfs.tar.gz` instead of `minio.tar.gz`. A `--rollback` to an older release still finds every file. Settings are renamed `MINIO_*` → `S3_*` (`S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `S3_SECURE`).
 
 ### Security
 - **Settings secrets show no characters.** The AI API key used to read back with its first and last four characters, and plugin secrets with their last four; every stored secret now reads as `••••••••`. Sending that mask back on save keeps the stored value on every settings screen and API: the SMTP update used to save the literal mask over the real password when an API client sent the settings back unchanged.

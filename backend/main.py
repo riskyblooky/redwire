@@ -455,7 +455,7 @@ async def _data_error(request: Request, exc: DBAPIError):
 app.add_exception_handler(DBAPIError, _data_error)  # asyncpg raises it as a bare DBAPIError
 
 # GHSA-h77m-pjqc-5cm3: uploads are served by an authenticated route, never
-# a static mount. Since 1.9.10 the only uploads are profile photos, kept in
+# a static mount. Since 2.0.0 the only uploads are profile photos, kept in
 # the object store; the path is the column value, so the URL didn't change.
 # Content-Type comes from the (sniffed, at upload) extension, and the
 # response is still an attachment with nosniff (browsers ignore that for

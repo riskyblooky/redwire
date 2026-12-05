@@ -1,6 +1,6 @@
 """Profile photos live in the object store under ``profile_photos/``.
 
-``User.profile_photo`` keeps its pre-1.9.10 form, ``uploads/profile_photos/
+``User.profile_photo`` keeps its pre-2.0.0 form, ``uploads/profile_photos/
 <uuid>.<ext>``: it doubles as the URL the frontend fetches (``/uploads/...``),
 so neither the API nor the UI changed when the files left the local disk.
 """

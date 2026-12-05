@@ -1,6 +1,6 @@
-"""One-off move to the SeaweedFS object store (1.9.10).
+"""One-off move to the SeaweedFS object store (2.0.0).
 
-Copies every object from the pre-1.9.10 MinIO bucket, and every profile photo
+Copies every object from the pre-2.0.0 MinIO bucket, and every profile photo
 from the local ``uploads/profile_photos`` directory, into the store the
 backend is configured for (S3_*). Then lists both sides and compares them:
 the run succeeds only when every source object and photo is in the store
