@@ -25,6 +25,8 @@ from plugin_loader import plugin_registry
 
 import schemas.plugin as plugin_schemas
 
+from utils.secret_mask import is_masked, mask_secret
+
 router = APIRouter(prefix="/plugins", tags=["plugins"])
 
 
@@ -199,7 +201,7 @@ async def _settings_view(plugin, db: AsyncSession) -> dict:
 
         # Mask secrets
         if schema.get("type") == "secret" and value:
-            display_value = "••••••••" + (value[-4:] if len(value) > 4 else "")
+            display_value = mask_secret(value)
         else:
             display_value = value
 
@@ -233,8 +235,8 @@ async def update_plugin_settings(
         if setting.key not in schema_map:
             continue
 
-        # Skip masked secret values (user didn't change it)
-        if setting.value and setting.value.startswith("••••"):
+        # The mask echoed back keeps the stored value (utils/secret_mask).
+        if is_masked(setting.value):
             continue
 
         is_secret = schema_map[setting.key].get("type") == "secret"

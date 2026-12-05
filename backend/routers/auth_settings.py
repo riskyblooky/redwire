@@ -26,6 +26,8 @@ from schemas.auth_settings import (
 from auth.dependencies import get_current_user, require_roles, ADMIN_ROLES, WRITE_ADMIN_ROLES
 from auth.ldap_auth import test_ldap_connection, authenticate_ldap_with_trace
 
+from utils.secret_mask import is_masked, mask_certificate, mask_secret, submitted_secret
+
 router = APIRouter(prefix="/admin/auth-settings", tags=["admin-auth-settings"])
 
 # Keys grouped by provider. ``ldap_tls_enabled`` is retained in the list
@@ -63,14 +65,9 @@ async def _set_setting(db: AsyncSession, key: str, value: str, user_id: str):
     await set_auth_setting(db, key, value, user_id, is_encrypted=key in ENCRYPTED_KEYS)
 
 
-def _mask(value: str) -> str:
-    """Mask a certificate for API responses: the ends of a PEM let an admin
-    tell which one is set. Never use this for a secret."""
-    if not value:
-        return ""
-    if len(value) <= 8:
-        return "••••••••"
-    return value[:4] + "••••" + value[-4:]
+# Masking contract: utils/secret_mask (secrets show nothing, certificates
+# their ends; a masked value submitted back keeps the stored one).
+_mask = mask_certificate
 
 
 @router.get(
@@ -99,7 +96,7 @@ async def get_auth_settings(
         enabled=raw.get("ldap_enabled", "false").lower() == "true",
         server_url=raw.get("ldap_server_url", ""),
         bind_dn=raw.get("ldap_bind_dn", ""),
-        bind_password="••••••••" if raw.get("ldap_bind_password") else "",
+        bind_password=mask_secret(raw.get("ldap_bind_password")),
         search_base=raw.get("ldap_search_base", ""),
         search_filter=raw.get("ldap_search_filter", "(uid={username})"),
         username_attribute=raw.get("ldap_username_attribute", "uid"),
@@ -154,11 +151,11 @@ async def update_ldap_settings(
     }
 
     # Only update password if a new value is provided (not None / not masked)
-    if settings.bind_password and "••••" not in settings.bind_password:
+    if submitted_secret(settings.bind_password):
         mapping["ldap_bind_password"] = settings.bind_password
 
     # Only update CA cert if a new value is provided
-    if settings.tls_ca_cert and "••••" not in settings.tls_ca_cert:
+    if settings.tls_ca_cert and not is_masked(settings.tls_ca_cert):
         mapping["ldap_tls_ca_cert"] = settings.tls_ca_cert
 
     for key, value in mapping.items():
@@ -190,7 +187,7 @@ async def update_saml_settings(
     }
 
     # Only update cert if a new value is provided
-    if settings.idp_x509_cert and "••••" not in settings.idp_x509_cert:
+    if settings.idp_x509_cert and not is_masked(settings.idp_x509_cert):
         mapping["saml_idp_x509_cert"] = settings.idp_x509_cert
 
     for key, value in mapping.items():
@@ -356,7 +353,7 @@ async def get_smtp_settings(db: AsyncSession = Depends(get_db)):
             host=raw.get("smtp_host", ""),
             port=smtp_port(raw.get("smtp_port")),
             username=raw.get("smtp_username", ""),
-            password="••••••••" if raw.get("smtp_password") else "",
+            password=mask_secret(raw.get("smtp_password")),
             from_email=raw.get("smtp_from_email", ""),
             from_name=raw.get("smtp_from_name", "RedWire"),
             use_tls=raw.get("smtp_use_tls", "true").lower() == "true",
@@ -383,9 +380,12 @@ async def update_smtp_settings(
     for key, value in mapping.items():
         await _set_setting(db, key, value, current_user.id)
 
-    # Only update password if provided (not None)
-    if settings.password is not None:
-        await _set_setting(db, "smtp_password", settings.password, current_user.id)
+    # Only update the password when a new one is sent: None or the mask
+    # echoed back keeps the stored one (an API client's read-modify-write
+    # used to save the literal mask over the real password).
+    new_password = submitted_secret(settings.password)
+    if new_password is not None:
+        await _set_setting(db, "smtp_password", new_password, current_user.id)
 
     await db.commit()
     return await get_smtp_settings(db)

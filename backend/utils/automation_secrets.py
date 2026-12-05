@@ -15,7 +15,7 @@ import copy
 from typing import Any, Optional
 from urllib.parse import urlsplit
 
-MASK = "••••"
+from utils.secret_mask import MASK  # noqa: F401  (re-exported)
 
 
 def is_masked(value: Any) -> bool:

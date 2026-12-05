@@ -7,6 +7,7 @@ section becomes one release entry.
 ## [1.9.10] — Unreleased
 
 ### Security
+- **Settings secrets show no characters.** The AI API key used to read back with its first and last four characters, and plugin secrets with their last four; every stored secret now reads as `••••••••`. Sending that mask back on save keeps the stored value on every settings screen and API: the SMTP update used to save the literal mask over the real password when an API client sent the settings back unchanged.
 - **Automation webhook URLs are treated as secrets.** A rule's actions are encrypted at rest under `VAULT_ENCRYPTION_KEY` (existing rules are encrypted at the next startup, and `rotate_encryption_keys.py` covers them). The API shows a webhook only as `https://host/••••` and its header values as `••••`; saving a rule with the masked URL unchanged keeps the stored one, and a masked value that matches nothing saved is refused. Engagement exports that include webhook rules carry the plaintext-secrets warning, and the Security Center flags rules that aren't encrypted.
 
 ### Fixed

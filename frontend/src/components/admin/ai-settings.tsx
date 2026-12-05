@@ -153,7 +153,7 @@ export function AiSettingsManagement() {
                 ai_request_timeout_seconds: requestTimeout.trim(),
                 ai_streaming_enabled: streamingOn ? 'true' : 'false',
             };
-            if (apiKey && !apiKey.includes('...') && !apiKey.includes('***')) {
+            if (apiKey && !apiKey.includes('••••')) { // the mask echoed back keeps the stored key
                 payload.ai_api_key = apiKey;
             }
             await updateSettings.mutateAsync(payload);

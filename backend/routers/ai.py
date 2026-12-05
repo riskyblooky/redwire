@@ -25,6 +25,8 @@ logger = logging.getLogger(__name__)
 
 import schemas.ai as ai_schemas
 
+from utils.secret_mask import mask_secret, submitted_secret
+
 router = APIRouter(prefix="/ai", tags=["ai"])
 
 # MCP server URL — fixed to Docker service name, overridable via env var
@@ -233,13 +235,10 @@ async def get_ai_settings(
 
 
 def _settings_view(settings: dict) -> dict:
-    api_key = settings.get("ai_api_key", "")
-    masked_key = ""
-    if api_key:
-        masked_key = api_key[:4] + "..." + api_key[-4:] if len(api_key) > 8 else "***"
     return {
         "ai_enabled": settings.get("ai_enabled", "false"),
-        "ai_api_key": masked_key,
+        # utils/secret_mask contract: no characters of the key are shown.
+        "ai_api_key": mask_secret(settings.get("ai_api_key")),
         "ai_api_url": settings.get("ai_api_url", "https://api.openai.com/v1"),
         "ai_default_model": settings.get("ai_default_model", ""),
         # Surface as a string ("true" / "false") to match every other
@@ -269,27 +268,14 @@ async def update_ai_settings(
     db: AsyncSession = Depends(get_db),
 ):
     """Admin only: update AI settings."""
-    from datetime import datetime
+    from models.ai_settings import set_ai_setting
     updates = data.model_dump(exclude_unset=True)
     for key, value in updates.items():
+        if key == "ai_api_key":
+            value = submitted_secret(value)  # the mask echoed back keeps the key
         if value is None:
             continue
-        result = await db.execute(select(AiSetting).where(AiSetting.key == key))
-        existing = result.scalar_one_or_none()
-        if existing:
-            existing.value = value
-            existing.updated_at = datetime.utcnow()
-            existing.updated_by = current_user.id
-            if key == "ai_api_key":
-                existing.is_encrypted = True
-        else:
-            new_setting = AiSetting(
-                key=key,
-                value=value,
-                is_encrypted=(key == "ai_api_key"),
-                updated_by=current_user.id,
-            )
-            db.add(new_setting)
+        await set_ai_setting(db, key, value, current_user.id, is_encrypted=(key == "ai_api_key"))
     await db.commit()
     return _settings_view(await _get_ai_settings(db))
 
