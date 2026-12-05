@@ -192,9 +192,10 @@ async def create_note(
         )
         await db.commit()
     except Exception:
+        logger.warning("note mention notifications failed", exc_info=True)
         try:
             await db.rollback()
-        except Exception:
+        except Exception:  # silent: already handling the failure above
             pass
 
     return _build_note_response(db_note, creator=current_user)

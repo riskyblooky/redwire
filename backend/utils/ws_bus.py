@@ -140,7 +140,7 @@ class WsBus:
             try:
                 await self._redis.delete(_WORKER_PREFIX + WORKER_ID)
                 await self._redis.aclose()
-            except Exception:
+            except Exception:  # silent: shutdown cleanup, best effort
                 pass
         self._redis = None
 
@@ -178,7 +178,7 @@ class WsBus:
                 if pubsub is not None:
                     try:
                         await pubsub.aclose()
-                    except Exception:
+                    except Exception:  # silent: reconnect cleanup, best effort
                         pass
 
     async def _dispatch(self, data) -> None:

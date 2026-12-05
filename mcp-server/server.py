@@ -142,7 +142,8 @@ async def _write_tools_enabled() -> bool:
     try:
         s = await _api_get("/ai/settings/status")
         return bool(s.get("write_tools_enabled", False)) if isinstance(s, dict) else False
-    except Exception:
+    except Exception as e:
+        logger.warning("write-tools toggle unreadable, write tools disabled: %s", e)
         return False
 
 

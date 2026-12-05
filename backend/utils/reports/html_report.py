@@ -99,6 +99,7 @@ class HTMLReportGenerator:
         try:
             html = _markdown_without_raw_html(str(text))
         except Exception:
+            _log.warning("HTML report: markdown render failed, using escaped text", exc_info=True)
             html = '<p>' + _escape_xml(str(text)).replace('\n', '<br/>') + '</p>'
         # Neutralize dangerous URL schemes markdown may emit from links like
         # [x](javascript:…). Our own embedded images (data: URIs) are added by

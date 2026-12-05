@@ -430,7 +430,7 @@ async def _execute_webhook(action: dict, context: Dict[str, Any], rule_name: str
     try:
         parsed = urlparse(url)
         redacted_url = f"{parsed.scheme}://{parsed.netloc}/…" if parsed.netloc else "<invalid-url>"
-    except Exception:
+    except ValueError:
         redacted_url = "<unparseable-url>"
 
     try:

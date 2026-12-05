@@ -592,7 +592,7 @@ async def _posture(db: AsyncSession, refresh: bool = False) -> dict:
             from cryptography.fernet import Fernet
             Fernet(raw.encode())
             checks.append(_check(env.lower(), title, "pass", f"{why} are encrypted with a valid key. Back it up separately from the database.", category="Secrets"))
-        except Exception:
+        except Exception:  # silent: reported as a failing check
             checks.append(_check(env.lower(), title, "fail", f"{env} is missing or not a valid Fernet key.",
                                  "Generate one with `python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'`.", "Secrets"))
 

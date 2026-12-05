@@ -163,6 +163,7 @@ async def activity_heartbeat(
                 ))
                 await db.commit()
             except Exception:
+                logger.warning("activity ping not recorded", exc_info=True)
                 await db.rollback()
 
 

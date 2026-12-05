@@ -245,6 +245,9 @@ async def login(request: Request, credentials: UserLogin, response: Response, db
         settings_result = await db.execute(select(AuthSetting))
         auth_cfg = {s.key: s.value or "" for s in settings_result.scalars().all()}
     except Exception:
+        # LDAP / SAML read as disabled; say so, or SSO users just see
+        # "invalid credentials".
+        logger.exception("login: could not load auth settings; LDAP/SAML treated as disabled")
         await db.rollback()
         auth_cfg = {}
     ldap_enabled = auth_cfg.get("ldap_enabled", "false").lower() == "true"
@@ -1155,6 +1158,7 @@ async def get_auth_providers(db: AsyncSession = Depends(get_db)):
         settings_result = await db.execute(select(AuthSetting))
         cfg = {s.key: s.value or "" for s in settings_result.scalars().all()}
     except Exception:
+        logger.exception("auth providers: could not load auth settings; reporting local only")
         await db.rollback()
         cfg = {}
 

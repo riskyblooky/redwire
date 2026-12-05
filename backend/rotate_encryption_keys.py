@@ -57,6 +57,7 @@ writing anything, unless --allow-undecryptable is given.
 import argparse
 import asyncio
 import base64
+import binascii
 import hashlib
 import os
 import sys
@@ -90,7 +91,7 @@ def looks_like_fernet(raw: bytes) -> bool:
     timestamp + 16-byte IV + ≥16-byte ciphertext + 32-byte HMAC."""
     try:
         data = base64.urlsafe_b64decode(raw)
-    except Exception:
+    except (binascii.Error, ValueError):
         return False
     return len(data) >= 73 and data[0] == 0x80
 

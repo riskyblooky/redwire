@@ -663,7 +663,7 @@ def _resolve_build_info() -> dict:
             )
             if result.returncode == 0:
                 commit = result.stdout.strip()
-        except Exception:
+        except (OSError, subprocess.SubprocessError):
             pass
     return {
         "version": _VER,

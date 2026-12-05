@@ -529,9 +529,10 @@ async def create_comment(
         )
         await db.commit()
     except Exception:
+        logger.warning("discussion mention notifications failed", exc_info=True)
         try:
             await db.rollback()
-        except Exception:
+        except Exception:  # silent: already handling the failure above
             pass
 
     await _broadcast_discussion_update(thread.engagement_id, comment_data.thread_id, "created_comment")
@@ -857,7 +858,7 @@ def _feed_as_dt(v):
         return to_naive_utc(v)
     try:
         return parse_iso_utc(str(v))
-    except Exception:
+    except (ValueError, TypeError):
         return None
 
 

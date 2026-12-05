@@ -66,7 +66,7 @@ async def save_bytes_as_evidence(
         logger.warning("Failed to auto-save import file as evidence: %s", e)
         try:
             await db.rollback()
-        except Exception:
+        except Exception:  # silent: rollback after a failure already being handled
             pass
         return None
 
@@ -116,6 +116,6 @@ async def save_bytes_as_vault_file(
         logger.warning("Failed to auto-save spray log as vault file: %s", e)
         try:
             await db.rollback()
-        except Exception:
+        except Exception:  # silent: rollback after a failure already being handled
             pass
         return None

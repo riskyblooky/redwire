@@ -310,7 +310,7 @@ def _coerce(col, s: str):
     convert varchar → double precision, so we do it here."""
     try:
         py_type = getattr(getattr(col, "type", None), "python_type", None)
-    except Exception:
+    except (NotImplementedError, AttributeError):
         return s
     if py_type is None:
         return s

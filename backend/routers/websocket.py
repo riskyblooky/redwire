@@ -241,7 +241,7 @@ def _content_saved_replier(websocket: WebSocket, save):
         ok = await save(content)
         try:
             await websocket.send_text(json.dumps({"type": "content_saved", "ok": ok}))
-        except Exception:
+        except Exception:  # silent: the client has gone; nothing to tell it
             pass
     return _on_save
 
@@ -273,11 +273,11 @@ async def _presence_recheck_loop(websocket: WebSocket, user_id: str, engagement_
             continue
         try:
             await websocket.send_json({"type": "access_revoked"})
-        except Exception:
+        except Exception:  # silent: the client has gone; nothing to tell it
             pass
         try:
             await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        except Exception:
+        except Exception:  # silent: the client has gone; nothing to tell it
             pass
         return
 
@@ -656,7 +656,7 @@ async def _serve_yjs_room(
             "can_edit": can_edit,
             **(extra_initial or {}),
         }))
-    except Exception:
+    except Exception:  # silent: the client has gone; nothing to tell it
         pass
 
     last_check = _time.monotonic()
@@ -694,7 +694,7 @@ async def _serve_yjs_room(
     async def _send_json(payload: dict) -> None:
         try:
             await websocket.send_text(_json.dumps(payload))
-        except Exception:
+        except Exception:  # silent: the client has gone; nothing to tell it
             pass
 
     async def _recheck_timer() -> None:

@@ -498,7 +498,7 @@ async def _evaluate_automations(db, action, resource_type, context, extra_contex
         tb.print_exc()
         try:
             await db.rollback()
-        except Exception:
+        except Exception:  # silent: rollback after a failure already being handled
             pass
 
 
@@ -592,7 +592,7 @@ async def create_activity_log(
         if not caller_pending:
             try:
                 await db.rollback()
-            except Exception:
+            except Exception:  # silent: rollback after a failure already being handled
                 pass
         return  # Don't run side-effects if we can't even log
 
@@ -959,7 +959,7 @@ def _spawn_close(websocket) -> None:
     async def _close():
         try:
             await asyncio.wait_for(websocket.close(code=1013), _SEND_TIMEOUT_S)
-        except BaseException:
+        except BaseException:  # silent: closing a stalled socket, best effort (incl. cancel)
             pass
     from utils.tasks import spawn
     spawn(_close(), name="ws-close")

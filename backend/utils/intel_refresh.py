@@ -51,7 +51,7 @@ def _parse_date(date_str):
         return None
     try:
         return parse_iso_utc(date_str)
-    except Exception:
+    except (ValueError, TypeError):
         return None
 
 
@@ -61,7 +61,7 @@ def _parse_rss_date(date_str):
     from email.utils import parsedate_to_datetime
     try:
         return to_naive_utc(parsedate_to_datetime(date_str))
-    except Exception:
+    except (ValueError, TypeError):
         return _parse_date(date_str)
 
 

@@ -1141,7 +1141,8 @@ async def mcp_health(
             resp = await client.get(f"{mcp_url}/health")
             resp.raise_for_status()
             return resp.json()
-    except Exception:
+    except Exception as e:
+        logger.debug("MCP health check failed: %s", e)
         return {"status": "offline"}
 
 

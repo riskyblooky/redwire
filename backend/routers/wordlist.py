@@ -353,7 +353,7 @@ def _process_wordlist_sync(file_path: str, meta_id: str):
         if ensure_within(file_path, UPLOAD_DIR):
             try:
                 os.remove(file_path)
-            except Exception:
+            except OSError:
                 pass
         else:
             logger.warning(

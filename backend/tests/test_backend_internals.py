@@ -125,3 +125,38 @@ def test_shared_factories_come_from_tests_factories():
             if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("tests.test_"):
                 bad += [f"{path.name}: {a.name} from {node.module}" for a in node.names if a.name in shared]
     assert not bad, bad
+
+
+def test_no_silent_broad_excepts():
+    """A broad ``except`` (bare / Exception / BaseException) must log,
+    re-raise or use the exception — or say why silence is right with a
+    ``# silent: <reason>`` comment on the except line. Narrow excepts
+    (ValueError, OSError, ...) are deliberate fallbacks and aren't checked.
+    About 60 handlers used to swallow failures with no trace."""
+    import ast
+    log_calls = {"debug", "info", "warning", "warn", "error", "exception", "critical", "log"}
+
+    def handled(h: ast.ExceptHandler) -> bool:
+        for n in ast.walk(ast.Module(body=h.body, type_ignores=[])):
+            if isinstance(n, ast.Raise):
+                return True
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in log_calls:
+                return True
+            if h.name and isinstance(n, ast.Name) and n.id == h.name:
+                return True
+        return False
+
+    bad = []
+    for p in sorted(ROOT.rglob("*.py")):
+        rel = p.relative_to(ROOT).as_posix()
+        if rel.startswith(("tests/", "alembic/")) or "__pycache__" in rel:
+            continue
+        src = p.read_text()
+        lines = src.split("\n")
+        for n in ast.walk(ast.parse(src)):
+            if not isinstance(n, ast.ExceptHandler):
+                continue
+            broad = n.type is None or (isinstance(n.type, ast.Name) and n.type.id in ("Exception", "BaseException"))
+            if broad and not handled(n) and "# silent:" not in lines[n.lineno - 1]:
+                bad.append(f"{rel}:{n.lineno}")
+    assert not bad, f"broad except swallows silently (log it, narrow it, or add '# silent: <why>'): {bad}"

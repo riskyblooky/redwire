@@ -51,7 +51,7 @@ class _OutlineDocTemplate(SimpleDocTemplate):
             # Feed the TableOfContents (resolved over multiBuild passes).
             self.notify('TOCEntry', (level, label, self.page, key))
         except Exception:
-            pass
+            logger.warning("PDF report: outline entry %r not added", label, exc_info=True)
 
 
 def _make_numbered_canvas(font_name: str, color_hex: str, skip_first: bool):

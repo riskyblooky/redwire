@@ -76,7 +76,7 @@ def _extract_host_info(url_str: str) -> tuple[str, str, Optional[int]]:
         host = parsed.hostname or url_str
         port = parsed.port
         return host, "URL", port
-    except Exception:
+    except ValueError:
         return url_str, "URL", None
 
 

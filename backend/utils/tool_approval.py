@@ -65,7 +65,7 @@ def parse_decision(raw: object) -> Optional[ApprovalDecision]:
     if isinstance(raw, bytes):
         try:
             raw = raw.decode("utf-8")
-        except Exception:
+        except UnicodeDecodeError:
             return None
     if not isinstance(raw, str):
         return None

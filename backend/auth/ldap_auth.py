@@ -30,7 +30,7 @@ def _entry_value(entry, attr: str) -> str:
     which became users' email; a multi-valued one stringifies as a list."""
     try:
         a = getattr(entry, attr)
-    except Exception:  # ldap3 raises its own cursor error for unknown attrs
+    except Exception:  # silent: ldap3 raises its own cursor error for unknown attrs
         return ""
     values = getattr(a, "values", None)
     if values is None:

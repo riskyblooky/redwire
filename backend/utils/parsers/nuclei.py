@@ -39,7 +39,7 @@ def _extract_host(host_str: str) -> tuple[str, str, Optional[int]]:
             hostname = parsed.hostname or host_str
             port = parsed.port
             return (hostname, "URL", port)
-        except Exception:
+        except ValueError:
             pass
 
     # [IPv6]:port, or a bare IPv6 address (its colons aren't a port)

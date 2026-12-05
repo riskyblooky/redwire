@@ -81,6 +81,7 @@ async def _resolve_api_token(raw: str, db: AsyncSession) -> tuple[User, str]:
             api_token.last_used_at = now
             await db.commit()
         except Exception:
+            logger.warning("could not record API token last_used_at", exc_info=True)
             await db.rollback()
 
     # Load the owning user

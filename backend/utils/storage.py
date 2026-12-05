@@ -156,9 +156,14 @@ class StorageService:
                 "last_modified": resp.get("LastModified"),
                 "content_type": resp.get("ContentType"),
             }
+        except ClientError as e:
+            # 404 / NoSuchKey: the object isn't there. Anything else is
+            # logged; either way "we can't verify" is the answer callers want.
+            if e.response.get("Error", {}).get("Code") not in ("404", "NoSuchKey", "NotFound"):
+                logger.warning("storage: head_object %s failed: %s", filename, e)
+            return None
         except Exception:
-            # boto raises ClientError with 404 or NoSuchKey — either way,
-            # "we can't verify" is the answer callers care about.
+            logger.warning("storage: head_object %s failed", filename, exc_info=True)
             return None
 
     def get_presigned_url(self, filename: str, expires_in: int = 3600, download_name: str | None = None) -> str:

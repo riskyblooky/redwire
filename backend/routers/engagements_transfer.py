@@ -1465,7 +1465,7 @@ async def import_engagement(
             return v
         try:
             return datetime.fromisoformat(v)
-        except Exception:
+        except (ValueError, TypeError):
             return None
 
     def mapped_user(original_user_id) -> str | None:
@@ -1838,6 +1838,7 @@ async def import_engagement(
             try:
                 await storage_service.upload_file(file_bytes, new_storage_name, content_type=ev_mime)
             except Exception:
+                logger.warning("engagement import: evidence upload failed, row skipped", exc_info=True)
                 # GHSA-rcjp-27mp-v69m: never fall back to the bundle-supplied
                 # path — that would persist an attacker-controlled storage
                 # key pointing at another engagement's object. Skip the row.
@@ -1888,6 +1889,7 @@ async def import_engagement(
                         )
                         uploaded_keys.append(new_vault_path)
                     except Exception:
+                        logger.warning("engagement import: vault file upload failed, file skipped", exc_info=True)
                         # GHSA-rcjp-27mp-v69m: drop the file reference rather
                         # than persisting the attacker-supplied path.
                         new_vault_path = None

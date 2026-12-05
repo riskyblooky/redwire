@@ -250,7 +250,7 @@ def parse_query(q: str) -> Any:
         if not tokens:
             return None
         return Parser(tokens).parse()
-    except Exception:
+    except Exception:  # silent: unparseable query falls back to a plain text search
         # Fallback: treat entire query as a bare text search
         return TextNode(term=q.lower())
 

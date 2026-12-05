@@ -18,6 +18,7 @@ debounced save is claimed by one worker at a time.
 """
 
 import asyncio
+import binascii
 import logging
 import time
 from typing import Dict, Set, Optional
@@ -116,7 +117,7 @@ class YjsRoom:
         for client in self.clients:
             try:
                 await client.send_text(msg)
-            except Exception:
+            except Exception:  # silent: dead socket, dropped below
                 dead.append(client)
         await self._drop_dead(dead)
 
@@ -131,7 +132,7 @@ class YjsRoom:
             yjs_id = self.remove_client(d)
             try:
                 await d.close(code=1011)
-            except Exception:
+            except Exception:  # silent: the client has gone; nothing to tell it
                 pass
             if yjs_id is not None:
                 await self.notify_peer_disconnected(yjs_id)
@@ -176,7 +177,7 @@ class YjsRoom:
                 continue
             try:
                 await client.send_bytes(data)
-            except Exception:
+            except Exception:  # silent: dead socket, dropped below
                 dead.append(client)
 
         await self._drop_dead(dead)
@@ -216,7 +217,7 @@ class YjsRoom:
                 "type": "request_save",
                 "note_id": self.note_id,
             }))
-        except Exception:
+        except Exception:  # silent: the client has gone; nothing to tell it
             pass
 
     @property
@@ -277,7 +278,7 @@ async def _on_remote_frame(payload: dict) -> None:
     from utils.ws_bus import unb64
     try:
         data = unb64(payload.get("data") or "")
-    except Exception:
+    except (binascii.Error, ValueError):
         return
     await room._relay_local(None, data)
 

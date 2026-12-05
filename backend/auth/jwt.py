@@ -159,7 +159,7 @@ def is_session_jwt(token: Optional[str]) -> bool:
     try:
         jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM], options={"verify_exp": False})
         return True
-    except Exception:
+    except JWTError:
         return False
 
 
