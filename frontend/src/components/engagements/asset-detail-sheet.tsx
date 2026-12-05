@@ -1,58 +1,32 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+/**
+ * Asset detail side sheet (engagement Assets tab): a single column of
+ * collapsible sections. Data, handlers and dialogs come from useAssetDetail;
+ * the sections' content is shared with the full page
+ * (components/assets/asset-detail-sections.tsx). Only the layout and the
+ * sheet's navigation (close on navigate) live here.
+ */
+
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { DetailSheetShell, LinkedNoteRows, MetaCreator, MetaDate, MetaRow } from '@/components/engagements/detail-sheet-parts';
+import { DetailSheetShell, LinkedNoteRows } from '@/components/engagements/detail-sheet-parts';
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { Input } from '@/components/ui/input';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
-import { Pencil, Trash2, FileText, Radar, Skull, EyeOff, CheckCircle, CheckSquare, Sparkles, StickyNote, Server, Target, User, Clock, Lock, Key, Shield, Plus, X, ExternalLink, Globe, Copy, Link2 } from 'lucide-react';
-import { useAsset, useUpdateAsset, useDeleteAsset, useAddAssetPort, useDeleteAssetPort } from '@/lib/hooks/use-assets';
-import { useFindings } from '@/lib/hooks/use-findings';
-import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
-import { useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
-import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
+import { Pencil, Trash2, FileText, StickyNote, Server, Target, Clock, Shield, Plus, X, ExternalLink, Globe, Link2 } from 'lucide-react';
 import { CustomFieldsDisplay } from '@/components/custom-fields/custom-fields-display';
 import { CollapsibleSection } from '@/components/ui/collapsible-section';
-import { LinkEntityDialog, LinkedIdMap, LinkResourceType } from '@/components/ui/link-entity-dialog';
-import {
-    useLinkAssetToFinding, useUnlinkAssetFromFinding,
-    useLinkAssetToTestCase, useUnlinkAssetFromTestCase,
-    useLinkAssetToVaultItem, useUnlinkAssetFromVaultItem,
-    useLinkAssetToCleanup, useUnlinkAssetFromCleanup,
-} from '@/lib/hooks/use-entity-links';
-import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
-import Link from 'next/link';
-import api, { apiErrorMessage } from '@/lib/api';
-import { useEngagement } from '@/lib/hooks/use-engagements';
-import { useAuthStore } from '@/stores/auth-store';
-import { useCollaboration, useRecordUpdatedRefresh, useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { VersionHistoryPanel } from '@/components/ui/version-history-panel';
-import DiscussionSection from '@/components/discussions/discussion-section';
-import { CleanupDetailModal } from '@/components/engagements/cleanup-detail-modal';
-import { InlineTextField } from '@/components/ui/inline/inline-text-field';
-import { InlineMarkdownField } from '@/components/ui/inline/inline-markdown-field';
-import { InlineComboboxField, InlineComboboxOption } from '@/components/ui/inline/inline-combobox-field';
-import { useConfigurableTypes, useTypeColor } from '@/lib/hooks/use-configurable-types';
-import { buildAssetContext } from '@/lib/ai-entity-context';
-import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
-import { copyText } from '@/lib/clipboard';
-import { Spinner } from '@/components/ui/spinner';
-import { activate } from '@/lib/a11y';
-
-
+import { useAssetDetail } from '@/components/assets/use-asset-detail';
+import {
+    AssetNameField, AssetTypeField, AssetIdentifierField, AssetMarkdownField, AssetStatusToggles,
+    AssetAddPortForm, AssetPortList, AssetServiceNowItems, AssetLinkButton, AssetLinkedResources,
+    AssetMetadata, AssetDiscussion,
+} from '@/components/assets/asset-detail-sections';
+import { useTypeColor } from '@/lib/hooks/use-configurable-types';
 
 interface AssetDetailSheetProps {
     assetId: string | null;
@@ -65,213 +39,44 @@ interface AssetDetailSheetProps {
 
 export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, nonModal }: AssetDetailSheetProps) {
     const router = useRouter();
-
-    const { data: asset, isLoading } = useAsset(assetId || '');
-    const { data: findings = [] } = useFindings({ engagement_id: engagementId });
-    // Titles only — not every note body.
-    const { data: noteLinks } = useEngagementNoteLinks(engagementId);
-    const { data: engagement } = useEngagement(engagementId);
-    const { data: assetTypes = [] } = useConfigurableTypes('asset');
-    const { user } = useAuthStore();
-
-    const updateAsset = useUpdateAsset();
-    const deleteAsset = useDeleteAsset();
-    const addPort = useAddAssetPort();
-    const deletePort = useDeleteAssetPort();
-
-    const canEdit = useCanEdit(engagementId, 'asset', asset?.created_by);
-    const canDelete = useCanDelete(engagementId, 'asset', asset?.created_by);
-    const { confirm, ConfirmDialog } = useConfirmDialog();
-
-    // Presence + live content refresh (mirrors the full asset page)
-    const onRecordUpdated = useRecordUpdatedRefresh(['assets', assetId || '']);
-    const { activeUsers } = useCollaboration({
-        resourceType: 'asset',
-        resourceId: assetId || '',
-        onMessage: onRecordUpdated,
-        enabled: !!asset && open,
-    });
-    useLiveInvalidate({ types: ['asset'], id: assetId, keys: [['assets', assetId]], enabled: open });
-
-    const [viewCleanup, setViewCleanup] = useState<any>(null);
-
-    const [showAddPort, setShowAddPort] = useState(false);
-    const [newPort, setNewPort] = useState({ port_number: '', protocol: 'TCP' as 'TCP' | 'UDP', service_name: '' });
-    const [linkDialogOpen, setLinkDialogOpen] = useState(false);
-
-    // ServiceNow CMDB enrichment data
-    const [snowData, setSnowData] = useState<any>(null);
-    const [snowLoading, setSnowLoading] = useState(false);
-    useEffect(() => {
-        if (!assetId || !open) { setSnowData(null); return; }
-        let cancelled = false;
-        setSnowLoading(true);
-        // Through the shared axios instance — a bare fetch() carried no
-        // Authorization header, so this always 401'd and never showed data.
-        api.get(`/plugins/servicenow-cmdb/enrichment/${assetId}`)
-            .then(r => { if (!cancelled) setSnowData(r.data?.enrichment ?? null); })
-            .catch(() => { if (!cancelled) setSnowData(null); })
-            .finally(() => { if (!cancelled) setSnowLoading(false); });
-        return () => { cancelled = true; };
-    }, [assetId, open]);
-
-    // Link/unlink hooks
-    const linkFinding = useLinkAssetToFinding();
-    const unlinkFinding = useUnlinkAssetFromFinding();
-    const linkTC = useLinkAssetToTestCase();
-    const unlinkTC = useUnlinkAssetFromTestCase();
-    const linkVault = useLinkAssetToVaultItem();
-    const unlinkVault = useUnlinkAssetFromVaultItem();
-    const linkCleanup = useLinkAssetToCleanup();
-    const unlinkCleanup = useUnlinkAssetFromCleanup();
-
-    const handleEntityLink = async (type: LinkResourceType, resourceId: string) => {
-        if (!asset) return;
-        if (type === 'findings') await linkFinding.mutateAsync({ entityId: asset.id, resourceId });
-        if (type === 'testcases') await linkTC.mutateAsync({ entityId: asset.id, resourceId });
-        if (type === 'vault') await linkVault.mutateAsync({ entityId: asset.id, resourceId });
-        if (type === 'cleanup') await linkCleanup.mutateAsync({ entityId: asset.id, resourceId });
-    };
-    const handleEntityUnlink = async (type: LinkResourceType, resourceId: string) => {
-        if (!asset) return;
-        if (type === 'findings') await unlinkFinding.mutateAsync({ entityId: asset.id, resourceId });
-        if (type === 'testcases') await unlinkTC.mutateAsync({ entityId: asset.id, resourceId });
-        if (type === 'vault') await unlinkVault.mutateAsync({ entityId: asset.id, resourceId });
-        if (type === 'cleanup') await unlinkCleanup.mutateAsync({ entityId: asset.id, resourceId });
-    };
-
-    const assetFindings = asset
-        ? findings.filter((f: any) => f.asset_ids?.includes(asset.id) || f.assets?.some((a: any) => a.id === asset.id))
-        : [];
-
-    const linkedIds: LinkedIdMap = {
-        findings: new Set(assetFindings.map((f: any) => f.id)),
-        testcases: new Set((asset?.testcases ?? []).map((t: any) => t.id)),
-        assets: new Set(),
-        vault: new Set((asset?.vault_items ?? []).map((v: any) => v.id)),
-        cleanup: new Set((asset?.cleanup_artifacts ?? []).map((c: any) => c.id)),
-        intel: new Set(),
-        infra: new Set(),
-    };
-
-    const linkedNotes = asset
-        ? (noteLinks?.asset[asset.id] ?? [])
-        : [];
-
-    // Inline edit: single-field patch through the update hook (PUT is a partial patch)
-    const saveField = async (patch: Record<string, any>) => {
-        if (!asset) return;
-        await updateAsset.mutateAsync({ id: asset.id, ...patch } as any);
-    };
-
-    // Asset types are configurable; a record stores the type's name.
-    const assetTypeOptions: InlineComboboxOption[] = assetTypes.map((t) => ({ value: t.name, label: t.name, color: t.color }));
+    const close = () => onOpenChange(false);
+    const d = useAssetDetail(assetId || '', { engagementId, active: open, onDeleted: close });
+    const { canEdit, saveField } = d;
+    const fieldProps = { canEdit, saveField };
     const typeColor = useTypeColor('asset');
-
-    const handleToggleStatus = async (field: 'is_scanned' | 'is_pwned' | 'in_scope') => {
-        if (!asset) return;
-        try {
-            await updateAsset.mutateAsync({ id: asset.id, [field]: !asset[field] });
-        } catch (error: any) {
-            toast.error(getErrorMessage(error, `Failed to update ${field.replace('_', ' ')}`));
-        }
-    };
-
-    const handleDelete = async () => {
-        if (!asset) return;
-        const confirmed = await confirm({
-            title: 'Delete Asset',
-            description: 'Are you sure you want to delete this asset?',
-        });
-        if (!confirmed) return;
-        try {
-            await deleteAsset.mutateAsync(asset.id);
-            onOpenChange(false);
-            toast.success('Asset deleted');
-        } catch (error: any) {
-            toast.error(getErrorMessage(error, 'Failed to delete asset'));
-        }
-    };
-
-    const handleAddPort = async () => {
-        if (!asset || !newPort.port_number) return;
-        try {
-            await addPort.mutateAsync({
-                assetId: asset.id,
-                port_number: parseInt(newPort.port_number),
-                protocol: newPort.protocol,
-                service_name: newPort.service_name || undefined,
-            });
-            setNewPort({ port_number: '', protocol: 'TCP', service_name: '' });
-            setShowAddPort(false);
-            toast.success('Port added');
-        } catch (error: any) {
-            toast.error(apiErrorMessage(error, 'Failed to add port'));
-        }
-    };
+    const returnQuery = `?engagementId=${engagementId}&tab=assets`;
 
     return (
         <>
-            <ConfirmDialog />
             <DetailSheetShell
                 open={open}
                 onOpenChange={onOpenChange}
                 nonModal={nonModal}
-                record={asset}
-                isLoading={isLoading}
+                record={d.asset}
+                isLoading={d.isLoading}
                 loadingTitle="Loading asset details"
                 accentColor={(asset) => typeColor(asset.asset_type)}
             >
-                {(asset) => (
+                {(asset) => {
+                    const portCount = asset.ports?.length ?? 0;
+                    return (
                     <>
                             {/* Header */}
                             <SheetHeader className="p-5 pb-0">
                                 <div className="flex items-start justify-between gap-3 pr-8">
                                     <div className="min-w-0">
                                         <VisuallyHidden><SheetTitle>{asset.name}</SheetTitle></VisuallyHidden>
-                                        <InlineTextField
-                                            value={asset.name}
-                                            canEdit={canEdit}
-                                            onSave={(v) => saveField({ name: v })}
-                                            className="text-xl font-bold text-white tracking-tight"
-                                            placeholder="Asset name"
-                                        />
+                                        <AssetNameField asset={asset} {...fieldProps} className="text-xl font-bold text-white tracking-tight" />
                                         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                                            <InlineComboboxField
-                                                value={asset.asset_type}
-                                                options={assetTypeOptions}
-                                                canEdit={canEdit}
-                                                onSave={(v) => saveField({ asset_type: v })}
-                                                placeholder="Search types…"
-                                            />
-                                            <span className="inline-flex items-center gap-1">
-                                                <InlineTextField
-                                                    value={asset.identifier}
-                                                    canEdit={canEdit}
-                                                    onSave={(v) => saveField({ identifier: v })}
-                                                    className="text-xs font-mono text-pink-400 bg-slate-800/60 px-2 py-0.5 rounded border border-slate-700/50"
-                                                    placeholder="Identifier"
-                                                />
-                                                <button aria-label="Copy to clipboard"
-                                                    type="button"
-                                                    className="p-1 rounded text-slate-500 hover:text-pink-300 hover:bg-slate-700/60 transition-colors"
-                                                    title="Copy to clipboard"
-                                                    onClick={async () => {
-                                                        if (await copyText(asset.identifier)) {
-                                                            toast.success('Copied to clipboard', { description: asset.identifier });
-                                                        }
-                                                    }}
-                                                >
-                                                    <Copy className="h-3 w-3" />
-                                                </button>
-                                            </span>
-                                            {engagement && (
+                                            <AssetTypeField asset={asset} {...fieldProps} />
+                                            <AssetIdentifierField asset={asset} {...fieldProps} />
+                                            {d.engagement && (
                                                 <Link
-                                                    href={`/engagements/${engagement.id}?tab=assets`}
+                                                    href={`/engagements/${d.engagement.id}?tab=assets`}
                                                     className="text-xs text-primary hover:underline flex items-center gap-1"
-                                                    onClick={() => onOpenChange(false)}
+                                                    onClick={close}
                                                 >
-                                                    <Target className="h-3 w-3" /> {engagement.name}
+                                                    <Target className="h-3 w-3" /> {d.engagement.name}
                                                 </Link>
                                             )}
                                         </div>
@@ -281,38 +86,29 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
                                 {/* Action buttons */}
                                 <div className="flex items-center gap-2 mt-3 pt-3 border-t border-slate-800/60">
                                     <Button
-                                        size="sm"
-                                        variant="outline"
+                                        size="sm" variant="outline"
                                         className="border-slate-700 text-slate-300 text-xs h-8"
-                                        onClick={() => {
-                                            onOpenChange(false);
-                                            router.push(`/assets/${asset.id}?engagementId=${engagementId}&tab=assets`);
-                                        }}
+                                        onClick={() => { close(); router.push(`/assets/${asset.id}${returnQuery}`); }}
                                     >
                                         <ExternalLink className="h-3.5 w-3.5 mr-1.5" /> Full Page
                                     </Button>
                                     {canEdit && (
                                         <Button
-                                            size="sm"
-                                            variant="outline"
+                                            size="sm" variant="outline"
                                             className="border-slate-700 text-slate-300 text-xs h-8"
-                                            onClick={() => {
-                                                onOpenChange(false);
-                                                router.push(`/assets/${asset.id}/edit?engagementId=${engagementId}&tab=assets`);
-                                            }}
+                                            onClick={() => { close(); router.push(`/assets/${asset.id}/edit${returnQuery}`); }}
                                         >
                                             <Pencil className="h-3.5 w-3.5 mr-1.5" /> Edit
                                         </Button>
                                     )}
                                     <div className="ml-auto flex items-center gap-2">
-                                        {activeUsers.length > 0 && <PresenceIndicator users={activeUsers} />}
+                                        {d.activeUsers.length > 0 && <PresenceIndicator users={d.activeUsers} />}
                                         <VersionHistoryPanel entityType="asset" entityId={asset.id} currentData={asset} />
-                                        {canDelete && (
+                                        {d.canDelete && (
                                             <Button
-                                                size="sm"
-                                                variant="outline"
+                                                size="sm" variant="outline"
                                                 className="border-red-500/20 text-red-400 hover:bg-red-500/10 text-xs h-8"
-                                                onClick={handleDelete}
+                                                onClick={d.handleDelete}
                                             >
                                                 <Trash2 className="h-3.5 w-3.5 mr-1.5" /> Delete
                                             </Button>
@@ -324,423 +120,104 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
                             {/* Content */}
                             <div className="flex-1 p-5 space-y-5 overflow-y-auto">
 
-                                {/* Status Toggles */}
                                 <CollapsibleSection title="Status" icon={Shield} iconColor="text-emerald-400">
-                                    <div className="grid grid-cols-3 gap-2">
-                                        {([
-                                            { field: 'is_scanned' as const, label: 'Scanned', icon: Radar, activeColor: 'bg-blue-500/10 border-blue-500/30 text-blue-400', active: asset.is_scanned, sub: asset.is_scanned ? 'Scanned' : 'Not scanned' },
-                                            { field: 'is_pwned' as const, label: 'Pwned', icon: Skull, activeColor: 'bg-red-500/10 border-red-500/30 text-red-400', active: asset.is_pwned, sub: asset.is_pwned ? 'Compromised' : 'Not compromised' },
-                                            { field: 'in_scope' as const, label: 'In Scope', icon: asset.in_scope ? CheckCircle : EyeOff, activeColor: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400', active: asset.in_scope, sub: asset.in_scope ? 'Within scope' : 'Out of scope' },
-                                        ]).map(({ field, label, icon: Icon, activeColor, active, sub }) => (
-                                            <button
-                                                key={field}
-                                                onClick={() => canEdit && handleToggleStatus(field)}
-                                                disabled={!canEdit}
-                                                className={cn(
-                                                    "flex flex-col items-center gap-1 p-3 rounded-lg border transition-all text-center",
-                                                    active ? activeColor : "bg-slate-800/30 border-slate-700/50 text-slate-500",
-                                                    canEdit && "hover:brightness-125 cursor-pointer",
-                                                    !canEdit && "cursor-default opacity-80"
-                                                )}
-                                            >
-                                                <Icon className="h-4 w-4" />
-                                                <span className="text-[10px] font-bold uppercase tracking-wider">{label}</span>
-                                                <span className="text-[8px] opacity-60 leading-tight">{sub}</span>
-                                            </button>
-                                        ))}
-                                    </div>
+                                    <AssetStatusToggles asset={asset} canEdit={canEdit} onToggle={d.toggleStatus} compact />
                                 </CollapsibleSection>
-
                                 <Separator className="bg-slate-800/60" />
 
-                                {/* Description */}
                                 {(asset.description || canEdit) && (
                                     <>
                                         <CollapsibleSection title="Description" icon={FileText} iconColor="text-primary">
-                                            <InlineMarkdownField
-                                                value={asset.description || ''}
-                                                canEdit={canEdit}
-                                                onSave={(v) => saveField({ description: v })}
-                                                resourceType="asset"
-                                                resourceId={asset.id}
-                                                field="description"
-                                                engagementId={engagementId}
-                                                fieldContext={{ resourceType: 'asset', fieldName: 'description', entityContext: buildAssetContext(asset) }}
-                                                previewWrapperClassName="bg-slate-950/30 p-3 rounded-lg border border-slate-800/50"
-                                                emptyText="Double-click to add a description…"
-                                            />
+                                            <AssetMarkdownField asset={asset} {...fieldProps} field="description"
+                                                previewWrapperClassName="bg-slate-950/30 p-3 rounded-lg border border-slate-800/50" />
                                         </CollapsibleSection>
                                         <Separator className="bg-slate-800/60" />
                                     </>
                                 )}
 
-                                {/* Notes */}
                                 {(asset.notes || canEdit) && (
                                     <>
                                         <CollapsibleSection title="Internal Notes" icon={StickyNote} iconColor="text-teal-400">
-                                            <InlineMarkdownField
-                                                value={asset.notes || ''}
-                                                canEdit={canEdit}
-                                                onSave={(v) => saveField({ notes: v })}
-                                                resourceType="asset"
-                                                resourceId={asset.id}
-                                                field="notes"
-                                                engagementId={engagementId}
-                                                fieldContext={{ resourceType: 'asset', fieldName: 'notes', entityContext: buildAssetContext(asset) }}
-                                                previewWrapperClassName="bg-slate-900/40 p-3 rounded-lg border border-slate-800/60"
-                                                emptyText="Double-click to add internal notes…"
-                                            />
+                                            <AssetMarkdownField asset={asset} {...fieldProps} field="notes"
+                                                previewWrapperClassName="bg-slate-900/40 p-3 rounded-lg border border-slate-800/60" />
                                         </CollapsibleSection>
                                         <Separator className="bg-slate-800/60" />
                                     </>
                                 )}
 
-                                {/* Ports */}
                                 <CollapsibleSection
-                                    title={`Ports${(asset.ports?.length ?? 0) > 0 ? ` (${asset.ports?.length})` : ''}`}
+                                    title={`Ports${portCount > 0 ? ` (${portCount})` : ''}`}
                                     icon={Server}
                                     iconColor="text-cyan-400"
                                     right={canEdit && (
                                         <button
-                                            onClick={() => setShowAddPort(!showAddPort)}
+                                            onClick={d.toggleAddPort}
                                             className="text-[10px] text-primary hover:text-primary/80 transition-colors flex items-center gap-0.5"
                                         >
-                                            {showAddPort ? <X className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
-                                            {showAddPort ? 'Cancel' : 'Add'}
+                                            {d.addPortOpen ? <X className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+                                            {d.addPortOpen ? 'Cancel' : 'Add'}
                                         </button>
                                     )}
                                 >
-                                    {showAddPort && (
-                                        <div className="mb-3 p-3 rounded-lg bg-slate-900/40 border border-slate-800/60 space-y-2">
-                                            <div className="flex gap-2">
-                                                <Input
-                                                    type="number" placeholder="Port" min={1} max={65535}
-                                                    value={newPort.port_number}
-                                                    onChange={(e) => setNewPort(p => ({ ...p, port_number: e.target.value }))}
-                                                    className="w-20 h-7 text-xs bg-slate-900 border-slate-700 text-white"
-                                                />
-                                                <Select value={newPort.protocol} onValueChange={(v: 'TCP' | 'UDP') => setNewPort(p => ({ ...p, protocol: v }))}>
-                                                    <SelectTrigger className="w-20 h-7 text-xs bg-slate-900 border-slate-700 text-white">
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                    <SelectContent className="bg-slate-900 border-slate-700">
-                                                        <SelectItem value="TCP">TCP</SelectItem>
-                                                        <SelectItem value="UDP">UDP</SelectItem>
-                                                    </SelectContent>
-                                                </Select>
-                                                <Input
-                                                    placeholder="Service"
-                                                    value={newPort.service_name}
-                                                    onChange={(e) => setNewPort(p => ({ ...p, service_name: e.target.value }))}
-                                                    className="flex-1 h-7 text-xs bg-slate-900 border-slate-700 text-white"
-                                                />
-                                            </div>
-                                            <Button
-                                                size="sm" className="w-full h-7 text-xs bg-primary hover:bg-primary/90"
-                                                disabled={!newPort.port_number || addPort.isPending}
-                                                onClick={handleAddPort}
-                                            >
-                                                {addPort.isPending ? <Spinner size="xs" className="mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
-                                                Add Port
-                                            </Button>
-                                        </div>
-                                    )}
-
-                                    <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                                        {asset.ports && asset.ports.length > 0 ? (
-                                            asset.ports
-                                                .sort((a: any, b: any) => a.port_number - b.port_number)
-                                                .map((port: any) => (
-                                                    <div
-                                                        key={port.id}
-                                                        className="flex items-center justify-between p-2 bg-slate-900/40 rounded-lg border border-slate-800/60 group hover:border-slate-700 transition-colors"
-                                                    >
-                                                        <div className="flex items-center gap-2 min-w-0">
-                                                            <span className="text-xs font-mono font-bold text-cyan-400">{port.port_number}</span>
-                                                            <span className="text-[9px] text-slate-500 uppercase">{port.protocol}</span>
-                                                            {port.service_name && <span className="text-[10px] text-slate-400 truncate">{port.service_name}</span>}
-                                                            {port.version && <span className="text-[9px] text-slate-600 truncate">{port.version}</span>}
-                                                        </div>
-                                                        <div className="flex items-center gap-1.5">
-                                                            <Badge variant="outline" className={cn(
-                                                                "text-[8px] px-1 py-0 h-4 border-none uppercase font-bold",
-                                                                port.state === 'OPEN' ? 'bg-green-500/10 text-green-400' :
-                                                                    port.state === 'FILTERED' ? 'bg-yellow-500/10 text-yellow-400' :
-                                                                        'bg-red-500/10 text-red-400'
-                                                            )}>
-                                                                {port.state}
-                                                            </Badge>
-                                                            {canEdit && (
-                                                                <button aria-label="Remove port"
-                                                                    onClick={async () => {
-                                                                        const confirmed = await confirm({
-                                                                            title: 'Remove Port',
-                                                                            description: `Remove port ${port.port_number}/${port.protocol.toLowerCase()}?`,
-                                                                        });
-                                                                        if (!confirmed) return;
-                                                                        try {
-                                                                            await deletePort.mutateAsync({ assetId: asset.id, portId: port.id });
-                                                                            toast.success('Port removed');
-                                                                        } catch { toast.error('Failed to remove port'); }
-                                                                    }}
-                                                                    className="opacity-0 group-hover:opacity-100 text-slate-600 hover:text-red-400 transition-all"
-                                                                >
-                                                                    <X className="h-3 w-3" />
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                ))
-                                        ) : (
-                                            <div className="text-[10px] text-slate-500 italic p-3 text-center border border-dashed border-slate-800 rounded-lg">
-                                                No ports defined
-                                            </div>
-                                        )}
-                                    </div>
+                                    {d.addPortOpen && <AssetAddPortForm onAdd={d.addPort} isPending={d.isAddingPort} compact />}
+                                    <AssetPortList asset={asset} canEdit={canEdit} onRemove={d.removePort} compact />
                                 </CollapsibleSection>
-
                                 <Separator className="bg-slate-800/60" />
 
-                                {/* ServiceNow CMDB */}
-                                {(snowLoading || (snowData && snowData.results?.length > 0)) && (
+                                {(d.cmdbLoading || d.cmdbItems.length > 0) && (
                                     <>
                                         <CollapsibleSection
-                                            title={`ServiceNow CMDB${snowData?.results?.length > 0 ? ` (${snowData.results.length})` : ''}`}
+                                            title={`ServiceNow CMDB${d.cmdbItems.length > 0 ? ` (${d.cmdbItems.length})` : ''}`}
                                             icon={Globe}
                                             iconColor="text-orange-400"
                                         >
-                                            {snowLoading ? (
-                                                <div className="flex items-center justify-center py-4">
-                                                    <Spinner className="text-primary" />
-                                                </div>
-                                            ) : (
-                                                <div className="space-y-2">
-                                                    {snowData?.results?.map((ci: any, idx: number) => (
-                                                        <div key={ci.sys_id || idx} className="p-3 bg-slate-900/40 rounded-lg border border-slate-800/60 hover:border-orange-500/30 transition-colors space-y-1.5">
-                                                            <div className="flex items-center justify-between">
-                                                                <span className="text-sm font-bold text-white">{ci.name || 'Unnamed CI'}</span>
-                                                                <a
-                                                                    href={ci.link}
-                                                                    target="_blank"
-                                                                    rel="noopener noreferrer"
-                                                                    className="flex items-center gap-1 text-[10px] text-orange-400 hover:text-orange-300 font-medium transition-colors"
-                                                                >
-                                                                    <ExternalLink className="h-3 w-3" />
-                                                                    Open in ServiceNow
-                                                                </a>
-                                                            </div>
-                                                            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
-                                                                {ci.class && <span className="text-slate-400"><span className="text-slate-500">Class:</span> {ci.class}</span>}
-                                                                {ci.ip_address && <span className="text-slate-400"><span className="text-slate-500">IP:</span> {ci.ip_address}</span>}
-                                                                {ci.fqdn && <span className="text-slate-400"><span className="text-slate-500">FQDN:</span> {ci.fqdn}</span>}
-                                                                {ci.status && <span className="text-slate-400"><span className="text-slate-500">Status:</span> {ci.status}</span>}
-                                                                {ci.os && <span className="text-slate-400"><span className="text-slate-500">OS:</span> {ci.os}{ci.os_version ? ` ${ci.os_version}` : ''}</span>}
-                                                                {ci.location && <span className="text-slate-400"><span className="text-slate-500">Location:</span> {ci.location}</span>}
-                                                                {ci.company && <span className="text-slate-400"><span className="text-slate-500">Company:</span> {ci.company}</span>}
-                                                            </div>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            )}
+                                            <AssetServiceNowItems items={d.cmdbItems} loading={d.cmdbLoading} />
                                         </CollapsibleSection>
                                         <Separator className="bg-slate-800/60" />
                                     </>
                                 )}
 
-                                {/* Linked Resources */}
                                 <CollapsibleSection
                                     title="Linked Resources"
                                     icon={Link2}
                                     iconColor="text-indigo-400"
                                     contentClassName="space-y-3"
-                                    right={canEdit && (
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className="h-6 px-2 text-[10px] text-indigo-400 hover:text-indigo-300 hover:bg-primary/90/10 gap-1"
-                                            onClick={() => setLinkDialogOpen(true)}
-                                        >
-                                            <Link2 className="h-3 w-3" />
-                                            + Link
-                                        </Button>
-                                    )}
+                                    right={canEdit ? <AssetLinkButton onClick={d.openLinkDialog} /> : undefined}
                                 >
-
-                                {/* Associated Findings */}
-                                <div>
-                                    <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">
-                                        Associated Findings {assetFindings.length > 0 && <span className="text-slate-600 ml-1">({assetFindings.length})</span>}
-                                    </h4>
-                                    <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                                        {assetFindings.length > 0 ? (
-                                            assetFindings.map((finding: any) => (
-                                                <Link
-                                                    href={`/findings/${finding.id}?engagementId=${engagementId}&tab=assets`}
-                                                    key={finding.id}
-                                                    className="flex items-center justify-between p-2 bg-slate-900/40 rounded-lg border border-slate-800/60 hover:border-slate-700 transition-colors group"
-                                                    onClick={() => onOpenChange(false)}
-                                                >
-                                                    <div className="flex items-center gap-2 min-w-0">
-                                                        <Badge className={cn('text-[8px] uppercase font-bold border px-1 py-0 h-4 shrink-0', severityColors[finding.severity] || severityColors.INFO)}>
-                                                            {finding.severity}
-                                                        </Badge>
-                                                        <span className="text-xs font-bold text-white group-hover:text-primary transition-colors truncate">{finding.title}</span>
-                                                    </div>
-                                                </Link>
-                                            ))
-                                        ) : (
-                                            <div className="text-[10px] text-slate-500 italic p-3 text-center border border-dashed border-slate-800 rounded-lg">
-                                                No findings linked
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-
-                                {/* Linked Test Cases */}
-                                {asset.testcases && asset.testcases.length > 0 && (
-                                    <>
-                                        <Separator className="bg-slate-800/60" />
-                                        <div>
-                                            <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">
-                                                Linked Test Cases <span className="text-slate-600 ml-1">({asset.testcases.length})</span>
-                                            </h4>
-                                            <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                                                {asset.testcases.map((tc: any) => (
-                                                    <Link
-                                                        href={`/testcases/${tc.id}?engagementId=${engagementId}&tab=testcases`}
-                                                        key={tc.id}
-                                                        className="flex items-center gap-2 p-2 bg-slate-900/40 rounded-lg border border-slate-800/60 hover:border-emerald-500/30 transition-colors group"
-                                                        onClick={() => onOpenChange(false)}
-                                                    >
-                                                        <CheckSquare className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                                                        <span className="text-xs font-bold text-white group-hover:text-emerald-300 truncate">{tc.title}</span>
-                                                    </Link>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    </>
-                                )}
-
-                                {/* Linked Vault Items */}
-                                {asset.vault_items && asset.vault_items.length > 0 && (
-                                    <>
-                                        <Separator className="bg-slate-800/60" />
-                                        <div>
-                                            <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">
-                                                Linked Vault Items <span className="text-slate-600 ml-1">({asset.vault_items.length})</span>
-                                            </h4>
-                                            <div className="space-y-1.5">
-                                                {asset.vault_items.map((vi: any) => {
-                                                    const VIcon = vi.item_type === 'CREDENTIAL' ? Lock : vi.item_type === 'KEY' ? Key : Shield;
-                                                    const vColor = vi.item_type === 'CREDENTIAL' ? 'text-amber-400' : vi.item_type === 'KEY' ? 'text-primary' : 'text-emerald-400';
-                                                    return (
-                                                        <Link
-                                                            href={`/engagements/${engagementId}?tab=vault`}
-                                                            key={vi.id}
-                                                            className="flex items-center gap-2 p-2 bg-slate-900/40 rounded-lg border border-slate-800/60 hover:border-amber-500/30 transition-colors group"
-                                                            onClick={() => onOpenChange(false)}
-                                                        >
-                                                            <VIcon className={cn("h-3.5 w-3.5 shrink-0", vColor)} />
-                                                            <span className="text-xs font-bold text-white group-hover:text-amber-300 truncate">{vi.name}</span>
-                                                        </Link>
-                                                    );
-                                                })}
-                                            </div>
-                                        </div>
-                                    </>
-                                )}
-
-                                {/* Linked Cleanup Artifacts */}
-                                {asset.cleanup_artifacts && asset.cleanup_artifacts.length > 0 && (
-                                    <>
-                                        <Separator className="bg-slate-800/60" />
-                                        <div>
-                                            <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">
-                                                Cleanup Artifacts <span className="text-slate-600 ml-1">({asset.cleanup_artifacts.length})</span>
-                                            </h4>
-                                            <div className="space-y-1.5">
-                                                {asset.cleanup_artifacts.map((ca: any) => (
-                                                    <div key={ca.id} {...activate(() => setViewCleanup(ca))} className="flex items-center justify-between p-2 bg-slate-900/40 rounded-lg border border-slate-800/60 cursor-pointer hover:border-lime-500/30 hover:bg-lime-500/5 transition-colors">
-                                                        <div className="flex items-center gap-2">
-                                                            <Sparkles className="h-3.5 w-3.5 text-lime-400 shrink-0" />
-                                                            <span className="text-xs font-bold text-white truncate">{ca.title}</span>
-                                                        </div>
-                                                        <Badge variant="outline" className={cn(
-                                                            "text-[8px] px-1 py-0 h-4 border-none uppercase font-bold",
-                                                            ca.status === 'CLEANED' ? 'bg-green-500/10 text-green-400' : 'bg-amber-500/10 text-amber-400'
-                                                        )}>
-                                                            {ca.status}
-                                                        </Badge>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    </>
-                                )}
-
+                                    <AssetLinkedResources
+                                        asset={asset}
+                                        engagementId={engagementId}
+                                        findings={d.assetFindings}
+                                        onNavigate={close}
+                                    />
                                 </CollapsibleSection>
-
                                 <Separator className="bg-slate-800/60" />
 
                                 <CustomFieldsDisplay entity="asset" value={asset.custom_fields} />
 
-                                {/* Linked Notes */}
-                                {linkedNotes.length > 0 && (
+                                {d.linkedNotes.length > 0 && (
                                     <>
                                         <Separator className="bg-slate-800/60" />
-                                        <CollapsibleSection title={`Linked Notes (${linkedNotes.length})`} icon={StickyNote} iconColor="text-teal-400">
-                                            <LinkedNoteRows notes={linkedNotes} engagementId={engagementId} onNavigate={() => onOpenChange(false)} />
+                                        <CollapsibleSection title={`Linked Notes (${d.linkedNotes.length})`} icon={StickyNote} iconColor="text-teal-400">
+                                            <LinkedNoteRows notes={d.linkedNotes} engagementId={engagementId} onNavigate={close} />
                                         </CollapsibleSection>
                                     </>
                                 )}
-
                                 <Separator className="bg-slate-800/60" />
 
-                                {/* Metadata */}
                                 <CollapsibleSection title="Metadata" icon={Clock} iconColor="text-slate-400" contentClassName="space-y-3">
-                                    <MetaRow icon={User} label="Created By">
-                                        <MetaCreator
-                                            users={engagement?.assigned_users}
-                                            id={asset.created_by}
-                                            username={asset.created_by_username}
-                                            fullName={asset.created_by_full_name}
-                                        />
-                                    </MetaRow>
-                                    <MetaRow icon={Clock} label="Added"><MetaDate value={asset.created_at} /></MetaRow>
+                                    <AssetMetadata asset={asset} users={d.engagement?.assigned_users} />
                                 </CollapsibleSection>
-
                                 <Separator className="bg-slate-800/60" />
 
-                                {/* Discussion */}
-                                <DiscussionSection
-                                    engagementId={engagementId}
-                                    resourceType="asset"
-                                    resourceId={asset.id}
-                                    currentUserId={user?.id}
-                                    users={engagement?.assigned_users}
-                                />
+                                <AssetDiscussion asset={asset} users={d.engagement?.assigned_users} />
                             </div>
                     </>
-                )}
+                    );
+                }}
             </DetailSheetShell>
-            {asset && (
-                <LinkEntityDialog
-                    open={linkDialogOpen}
-                    onOpenChange={setLinkDialogOpen}
-                    engagementId={engagementId}
-                    entityType="asset"
-                    entityId={asset.id}
-                    entityName={asset.name}
-                    linkedIds={linkedIds}
-                    onLink={handleEntityLink}
-                    onUnlink={handleEntityUnlink}
-                />
-            )}
-            <CleanupDetailModal
-                artifact={viewCleanup}
-                open={!!viewCleanup}
-                onOpenChange={(o) => !o && setViewCleanup(null)}
-            />
+
+            {d.dialogs}
         </>
     );
 }
