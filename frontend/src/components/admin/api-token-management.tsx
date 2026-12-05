@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Key, Plus, Trash2, Copy, Check, Eye, EyeOff, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
+import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { apiErrorMessage } from '@/lib/api';
 import { useAdminApiTokens, useCreateAdminApiToken, useRevokeAdminApiToken } from '@/lib/hooks/use-api-tokens';
 import { useUsers } from '@/lib/hooks/use-users';
@@ -28,6 +29,7 @@ export function ApiTokenManagement() {
     const users = allUsers.map(u => ({ id: u.id, username: u.username, full_name: u.full_name ?? '' }));
     const createToken = useCreateAdminApiToken();
     const revokeToken = useRevokeAdminApiToken();
+    const { confirm, ConfirmDialog } = useConfirmDialog();
     const [showCreate, setShowCreate] = useState(false);
     const [newName, setNewName] = useState('');
     const [newPerm, setNewPerm] = useState<'ro' | 'rw'>('ro');
@@ -67,7 +69,9 @@ export function ApiTokenManagement() {
         }
     };
 
-    const handleRevoke = async (id: string) => {
+    const handleRevoke = async (t: { id: string; name: string }) => {
+        if (!await confirm({ title: 'Revoke API Token', description: `Revoke API token "${t.name}"? Anything using it stops working immediately. This cannot be undone.`, confirmLabel: 'Revoke' })) return;
+        const id = t.id;
         try {
             await revokeToken.mutateAsync(id);
             toast.success('Token revoked');
@@ -89,6 +93,8 @@ export function ApiTokenManagement() {
     const tokenPage = useClientPage(visibleTokens, showRevoked);
 
     return (
+        <>
+        <ConfirmDialog />
         <Card className="border-slate-700 bg-slate-800/50">
             <CardHeader>
                 <div className="flex items-center justify-between">
@@ -258,7 +264,7 @@ export function ApiTokenManagement() {
                                             <td className="py-2 px-3 text-slate-500">{t.last_used_at ? formatDate(parseUTCDate(t.last_used_at)) : '—'}</td>
                                             <td className="py-2 px-3 text-right">
                                                 {canManage && t.is_active && (
-                                                    <Button aria-label="Delete" size="icon" variant="ghost" onClick={() => handleRevoke(t.id)} className="text-red-400 hover:text-red-300 h-8 w-8">
+                                                    <Button aria-label="Revoke" size="icon" variant="ghost" onClick={() => handleRevoke(t)} className="text-red-400 hover:text-red-300 h-8 w-8">
                                                         <Trash2 className="h-4 w-4" />
                                                     </Button>
                                                 )}
@@ -273,5 +279,6 @@ export function ApiTokenManagement() {
                 )}
             </CardContent>
         </Card>
+        </>
     );
 }
