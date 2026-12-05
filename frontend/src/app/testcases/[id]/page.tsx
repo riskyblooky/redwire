@@ -64,7 +64,7 @@ import { TECHNIQUE_MAP } from '@/lib/attack-data';
 import {
     useLinkTestCaseToFinding, useUnlinkTestCaseFromFinding, useLinkTestCaseToAsset, useUnlinkTestCaseFromAsset, useLinkTestCaseToVaultItem, useUnlinkTestCaseFromVaultItem, useLinkTestCaseToCleanup, useUnlinkTestCaseFromCleanup,
 } from '@/lib/hooks/use-entity-links';
-import { Link as LinkIcon } from 'lucide-react';
+import { Link2 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTags } from '@/lib/hooks/use-findings';
 import { useConfigurableTypes, useTypeColor } from '@/lib/hooks/use-configurable-types';
@@ -753,7 +753,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                                                 className="h-6 px-2 text-[10px] text-indigo-400 hover:text-indigo-300 hover:bg-primary/90/10 gap-1"
                                                 onClick={() => setLinkDialogOpen(true)}
                                             >
-                                                <LinkIcon className="h-3 w-3" />
+                                                <Link2 className="h-3 w-3" />
                                                 + Link
                                             </Button>
                                         )}

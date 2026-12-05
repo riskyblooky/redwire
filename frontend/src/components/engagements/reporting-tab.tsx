@@ -116,7 +116,7 @@ function InsertZone({ at, onAdd, disabled }: {
             <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-px bg-indigo-500/0 group-hover:bg-indigo-500/40 transition-colors" />
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <button
+                    <button aria-label="Add a section here"
                         className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-5 rounded-full bg-slate-800 border border-slate-700 text-slate-400 opacity-0 group-hover:opacity-100 hover:bg-indigo-500/20 hover:text-indigo-300 hover:border-indigo-500/40 flex items-center justify-center transition-all"
                         title="Add a section here"
                     >
@@ -153,14 +153,14 @@ function ExpandedSectionCard({
     return (
         <div ref={setNodeRef} style={style} className="rounded-lg border border-slate-800 bg-slate-950/30">
             <div className={cn('flex items-center gap-2 p-3', !collapsed && 'border-b border-slate-800/60')}>
-                <button
+                <button aria-label="Drag to reorder"
                     {...attributes}
                     {...listeners}
                     className="p-1 rounded hover:bg-slate-700/50 cursor-grab active:cursor-grabbing text-slate-500 hover:text-slate-300 touch-none"
                 >
                     <GripVertical className="h-4 w-4" />
                 </button>
-                <button
+                <button aria-label="Toggle section"
                     onClick={onToggleCollapse}
                     className="p-1 rounded hover:bg-slate-700/50 text-slate-400 hover:text-white"
                     title={collapsed ? 'Expand section' : 'Collapse section'}
@@ -234,7 +234,7 @@ function SortableSectionCard({
             )}
             onClick={onClick}
         >
-            <button
+            <button aria-label="Drag to reorder"
                 {...attributes}
                 {...listeners}
                 className="p-1 rounded hover:bg-slate-700/50 cursor-grab active:cursor-grabbing text-slate-500 hover:text-slate-300 touch-none"

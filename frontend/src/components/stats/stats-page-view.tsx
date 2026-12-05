@@ -179,7 +179,7 @@ export default function StatsPageView({ page, widgets, canManage, onRename, onDe
                                                         <span className="text-[9px] text-primary font-bold uppercase tracking-wider">Drag</span>
                                                     </div>
                                                 </div>
-                                                <button
+                                                <button aria-label="Remove widget"
                                                     onClick={(e) => { e.stopPropagation(); handleRemoveWidget(item.widget_id); }}
                                                     className="absolute top-1.5 right-1.5 z-20 w-6 h-6 rounded-full bg-red-500/80 hover:bg-red-500 flex items-center justify-center transition-all shadow-lg"
                                                 >

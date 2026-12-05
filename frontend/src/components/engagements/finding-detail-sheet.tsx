@@ -15,7 +15,7 @@ import { Separator } from '@/components/ui/separator';
 import {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog';
-import { Pencil, Trash2, FileText, Server, Bug, Sparkles, Lock, CheckSquare, User, Clock, Radar, Layers, Plus, ExternalLink, AlertTriangle, ShieldAlert, Link as LinkIcon, CheckCircle2, Target, Copy, Check } from 'lucide-react';
+import { Pencil, Trash2, FileText, Server, Bug, Sparkles, Lock, CheckSquare, User, Clock, Radar, Layers, Plus, ExternalLink, AlertTriangle, ShieldAlert, CheckCircle2, Target, Copy, Check, Link2 } from 'lucide-react';
 import { useFinding, useDeleteFinding, useUpdateFinding, useTags, setAssetRemediation } from '@/lib/hooks/use-findings';
 import { useScoreModelLabel } from '@/lib/hooks/use-scoring';
 import { useFindingReviews } from '@/lib/hooks/use-finding-reviews';
@@ -727,7 +727,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                                 {/* Linked Resources — the colored icon carries the type */}
                                 <CollapsibleSection
                                     title="Linked Resources"
-                                    icon={LinkIcon}
+                                    icon={Link2}
                                     iconColor="text-indigo-400"
                                     right={canEdit ? (
                                         <Button
@@ -736,7 +736,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                                             className="h-6 px-2 text-[10px] text-indigo-400 hover:text-indigo-300 hover:bg-primary/90/10 gap-1"
                                             onClick={() => setLinkDialogOpen(true)}
                                         >
-                                            <LinkIcon className="h-3 w-3" />
+                                            <Link2 className="h-3 w-3" />
                                             + Link
                                         </Button>
                                     ) : undefined}

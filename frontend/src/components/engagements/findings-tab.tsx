@@ -21,7 +21,7 @@ import { useColumnVisibility, ColumnDef } from '@/lib/hooks/use-column-visibilit
 import { CustomFieldListHeads, CustomFieldListCells, useCustomFieldListDefs, customFieldColumnDefs } from '@/components/custom-fields/custom-field-list-columns';
 import { ColumnToggle } from '@/components/ui/column-toggle';
 import { useRouter } from 'next/navigation';
-import { Search, Plus, Bug, ArrowUpDown, ArrowUp, ArrowDown, Lock, Sparkles, Server, MoreVertical, Trash2, Pencil, MessageSquare, StickyNote, Radar, Settings, Filter, X, Link as LinkIcon, Paperclip, GitBranch, CheckSquare } from 'lucide-react';
+import { Search, Plus, Bug, ArrowUpDown, ArrowUp, ArrowDown, Lock, Sparkles, Server, MoreVertical, Trash2, Pencil, MessageSquare, StickyNote, Radar, Settings, Filter, X, Paperclip, GitBranch, CheckSquare, Link2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useFindingsPage, useFindingFacets, useDeleteFinding, useTags } from '@/lib/hooks/use-findings';
@@ -261,7 +261,7 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
                         <DropdownMenuContent className="bg-slate-900 border-slate-800 text-white" align="end">
                             {canEdit && (
                             <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); setLinkDialogOpen(true); }}>
-                                <LinkIcon className="h-4 w-4 mr-2" />Link…
+                                <Link2 className="h-4 w-4 mr-2" />Link…
                             </DropdownMenuItem>
                             )}
                             <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); setChainDialogOpen(true); }}>

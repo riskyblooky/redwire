@@ -633,7 +633,7 @@ function EngagementsList() {
                                         className="pl-10 bg-slate-800/50 border-slate-700 text-white"
                                     />
                                     {searchTerm && (
-                                        <button
+                                        <button aria-label="Clear search"
                                             onClick={() => setSearchTerm('')}
                                             className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors"
                                         >

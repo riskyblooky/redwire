@@ -130,7 +130,7 @@ function SortableSectionCard({
             )}
             onClick={onClick}
         >
-            <button
+            <button aria-label="Drag to reorder"
                 {...attributes}
                 {...listeners}
                 className="p-1 rounded hover:bg-slate-700/50 cursor-grab active:cursor-grabbing text-slate-500 hover:text-slate-300 touch-none"

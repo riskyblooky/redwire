@@ -580,7 +580,7 @@ export function WidgetManagement() {
                                         {canManage ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                                     </Button>
                                     {canManage && !w.is_system && (
-                                        <Button size="sm" variant="ghost" onClick={() => handleDelete(w)}
+                                        <Button aria-label="Delete widget" size="sm" variant="ghost" onClick={() => handleDelete(w)}
                                             className="h-7 w-7 p-0 text-slate-400 hover:text-red-400">
                                             <Trash2 className="h-3.5 w-3.5" />
                                         </Button>
@@ -1020,7 +1020,7 @@ export function WidgetManagement() {
                                             />
                                             </fieldset>
                                             {canManage && (
-                                            <button onClick={() => {
+                                            <button aria-label="Remove filter" onClick={() => {
                                                 updateActiveQuery({ filters: activeQuery.filters.filter((_, i) => i !== idx) });
                                                 setPreviewData(null);
                                             }}

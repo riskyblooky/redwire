@@ -138,7 +138,7 @@ export default function ThreadCard({ thread, currentUserId, users, targetComment
                                 </Button>
                             )}
                             {canDelete && (
-                                <Button
+                                <Button aria-label="Delete thread"
                                     variant="ghost"
                                     size="sm"
                                     onClick={(e) => {

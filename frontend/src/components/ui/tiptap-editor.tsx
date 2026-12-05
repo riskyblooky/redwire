@@ -51,7 +51,6 @@ import {
     Code,
     Heading as HeadingIcon,
     Strikethrough,
-    Link as LinkIcon,
     Image as ImageIcon,
     CheckSquare,
     CodeXml,
@@ -81,6 +80,7 @@ import {
     AlertTriangle,
     Clock,
     Timer,
+    Link2,
 } from 'lucide-react';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import Collaboration from '@tiptap/extension-collaboration';
@@ -476,7 +476,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
                     onClick={toggleLink}
                     className={cn("h-8 w-8 hover:bg-slate-800", editor.isActive('link') ? 'text-blue-400 bg-slate-800' : 'text-slate-400')}
                 >
-                    <LinkIcon className="h-4 w-4" />
+                    <Link2 className="h-4 w-4" />
                 </Button>
 
                 <Separator orientation="vertical" className="h-6 bg-slate-700 mx-1" />

@@ -239,7 +239,7 @@ function NotificationsList() {
                                 </button>
                                 <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
                                     {n.is_read ? (
-                                        <button
+                                        <button aria-label="Mark unread"
                                             type="button"
                                             title="Mark unread"
                                             onClick={() => markUnread.mutate(n.id, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not mark the notification unread')) })}
@@ -248,7 +248,7 @@ function NotificationsList() {
                                             <Mail className="h-3.5 w-3.5" />
                                         </button>
                                     ) : (
-                                        <button
+                                        <button aria-label="Mark read"
                                             type="button"
                                             title="Mark read"
                                             onClick={() => markRead.mutate(n.id, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not mark the notification read')) })}
@@ -257,7 +257,7 @@ function NotificationsList() {
                                             <MailOpen className="h-3.5 w-3.5" />
                                         </button>
                                     )}
-                                    <button
+                                    <button aria-label="Delete"
                                         type="button"
                                         title="Delete"
                                         onClick={() => del.mutate(n.id, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not delete the notification')) })}

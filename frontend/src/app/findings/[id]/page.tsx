@@ -83,7 +83,7 @@ import { TECHNIQUE_MAP } from '@/lib/attack-data';
 import {
     useLinkFindingToTestCase, useUnlinkFindingFromTestCase, useLinkFindingToVaultItem, useUnlinkFindingFromVaultItem, useLinkFindingToCleanup, useUnlinkFindingFromCleanup, useLinkAssetToFinding, useUnlinkAssetFromFinding,
 } from '@/lib/hooks/use-entity-links';
-import { Link as LinkIcon } from 'lucide-react';
+import { Link2 } from 'lucide-react';
 import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { Spinner } from '@/components/ui/spinner';
 import { TYPE_FALLBACK_HEX } from '@/lib/type-style';
@@ -887,7 +887,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                                                 className="h-6 px-2 text-[10px] text-indigo-400 hover:text-indigo-300 hover:bg-primary/90/10 gap-1"
                                                 onClick={() => setLinkDialogOpen(true)}
                                             >
-                                                <LinkIcon className="h-3 w-3" />
+                                                <Link2 className="h-3 w-3" />
                                                 + Link
                                             </Button>
                                         )}

@@ -162,7 +162,7 @@ export function TechniquePicker({
                             autoFocus
                         />
                         {search && (
-                            <button onClick={() => setSearch('')} className="text-slate-500 hover:text-slate-300">
+                            <button aria-label="Clear search" onClick={() => setSearch('')} className="text-slate-500 hover:text-slate-300">
                                 <X className="h-4 w-4" />
                             </button>
                         )}
@@ -276,7 +276,7 @@ export function TechniquePicker({
                                 <Shield className="h-3 w-3 shrink-0" />
                                 {tech ? `${tech.id} ${tech.name}` : id}
                                 {!disabled && (
-                                    <button
+                                    <button aria-label="Remove technique"
                                         onClick={(e) => { e.stopPropagation(); removeTechnique(id); }}
                                         className="ml-0.5 rounded-full p-0.5 hover:bg-primary/30 transition-colors"
                                     >

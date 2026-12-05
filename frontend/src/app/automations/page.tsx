@@ -283,18 +283,18 @@ function RuleCard({
                     </div>
                     <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                         {canEdit && <>
-                        <Button
+                        <Button aria-label="Run now"
                             variant="ghost" size="sm" onClick={onRun} disabled={isRunning}
                             className="h-7 w-7 p-0 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10"
                             title="Run now"
                         >
                             <Play className="h-3.5 w-3.5" />
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={onEdit} className="h-7 w-7 p-0 text-slate-400 hover:text-white">
+                        <Button aria-label="Edit rule" variant="ghost" size="sm" onClick={onEdit} className="h-7 w-7 p-0 text-slate-400 hover:text-white">
                             <Pencil className="h-3.5 w-3.5" />
                         </Button>
                         </>}
-                        {canDelete && <Button variant="ghost" size="sm" onClick={onDelete} className="h-7 w-7 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10">
+                        {canDelete && <Button aria-label="Delete rule" variant="ghost" size="sm" onClick={onDelete} className="h-7 w-7 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10">
                             <Trash2 className="h-3.5 w-3.5" />
                         </Button>}
                     </div>
@@ -661,7 +661,7 @@ function RuleEditor({
                                     value={cond.value}
                                     onChange={(v) => updateCondition(i, { value: v })}
                                 />
-                                <Button variant="ghost" size="sm" onClick={() => removeCondition(i)}
+                                <Button aria-label="Remove condition" variant="ghost" size="sm" onClick={() => removeCondition(i)}
                                     className="h-7 w-7 p-0 text-red-400 hover:text-red-300">
                                     <X className="h-3.5 w-3.5" />
                                 </Button>
@@ -684,7 +684,7 @@ function RuleEditor({
                                             <ActionIcon className="h-4 w-4" />
                                             {ACTION_LABELS[action.type] || action.type}
                                         </div>
-                                        <Button variant="ghost" size="sm" onClick={() => removeAction(i)}
+                                        <Button aria-label="Remove action" variant="ghost" size="sm" onClick={() => removeAction(i)}
                                             className="h-7 w-7 p-0 text-red-400">
                                             <X className="h-3.5 w-3.5" />
                                         </Button>

@@ -28,9 +28,34 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import {
-    Lock, Key, Shield, Eye, EyeOff, Copy, Trash2, Plus, MoreVertical, Download, Search, Check, CheckCircle,
-    AlertCircle, FileKey, Bug, CheckSquare, Link as LinkIcon, XCircle, StickyNote, Zap, AlertTriangle, Hash,
-    LayoutGrid, List, ArrowUpDown, Server, Target,
+    Lock,
+    Key,
+    Shield,
+    Eye,
+    EyeOff,
+    Copy,
+    Trash2,
+    Plus,
+    MoreVertical,
+    Download,
+    Search,
+    Check,
+    CheckCircle,
+    AlertCircle,
+    FileKey,
+    Bug,
+    CheckSquare,
+    XCircle,
+    StickyNote,
+    Zap,
+    AlertTriangle,
+    Hash,
+    LayoutGrid,
+    List,
+    ArrowUpDown,
+    Server,
+    Target,
+    Link2,
 } from 'lucide-react';
 import { apiErrorMessage } from '@/lib/api';
 import { cn, parseUTCDate } from '@/lib/utils';
@@ -167,7 +192,7 @@ const VaultItemCard = ({
                                 </DropdownMenuItem>
                             )}
                             <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={() => onLink(item)}>
-                                <LinkIcon className="h-4 w-4 mr-2" />
+                                <Link2 className="h-4 w-4 mr-2" />
                                 Link Resources
                             </DropdownMenuItem>
                             <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={() => setChainOpen(true)}>
@@ -591,7 +616,7 @@ const VaultItemRow = ({
                             </DropdownMenuItem>
                         )}
                         <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={() => onLink(item)}>
-                            <LinkIcon className="h-4 w-4 mr-2" /> Link Resources
+                            <Link2 className="h-4 w-4 mr-2" /> Link Resources
                         </DropdownMenuItem>
                         <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={() => setChainOpen(true)}>
                             <GitBranch className="h-4 w-4 mr-2" /> Attack Chain
@@ -1022,7 +1047,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                             </Select>
                             {/* View toggle */}
                             <div className="flex items-center bg-slate-900/50 border border-slate-800 rounded-lg p-1">
-                                <button
+                                <button aria-label="Tile view"
                                     className={`px-2.5 py-1.5 rounded-md transition-colors ${
                                         viewMode === 'tile' ? 'bg-primary/15 text-primary' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
                                     }`}
@@ -1031,7 +1056,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                                 >
                                     <LayoutGrid className="h-4 w-4" />
                                 </button>
-                                <button
+                                <button aria-label="Table view"
                                     className={`px-2.5 py-1.5 rounded-md transition-colors ${
                                         viewMode === 'table' ? 'bg-primary/15 text-primary' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
                                     }`}

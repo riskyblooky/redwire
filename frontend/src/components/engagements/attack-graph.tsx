@@ -299,7 +299,7 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
                             <BookMarked className="h-3.5 w-3.5 text-indigo-400" />
                             <span className="text-xs font-bold text-white">Saved Layouts</span>
                         </div>
-                        <button onClick={() => setOpen(false)} className="text-slate-500 hover:text-white">
+                        <button aria-label="Close" onClick={() => setOpen(false)} className="text-slate-500 hover:text-white">
                             <X className="h-3.5 w-3.5" />
                         </button>
                     </div>
@@ -340,7 +340,7 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
                                                 onKeyDown={e => { if (e.key === 'Enter') handleRename(layout); if (e.key === 'Escape') setRenamingId(null); }}
                                                 onClick={e => e.stopPropagation()}
                                             />
-                                            <button onClick={(e) => { e.stopPropagation(); handleRename(layout); }} className="text-indigo-400 hover:text-indigo-300">
+                                            <button aria-label="Save name" onClick={(e) => { e.stopPropagation(); handleRename(layout); }} className="text-indigo-400 hover:text-indigo-300">
                                                 <Check className="h-3 w-3" />
                                             </button>
                                         </div>
@@ -359,7 +359,7 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
                                             {layout.is_active && (
                                                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-400">Active</span>
                                             )}
-                                            <button
+                                            <button aria-label="Rename"
                                                 onClick={(e) => { e.stopPropagation(); setRenamingId(layout.id); setRenameValue(layout.name); }}
                                                 className="text-slate-500 hover:text-slate-300 transition-colors"
                                                 title="Rename"
@@ -367,7 +367,7 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
                                                 <Pencil className="h-3 w-3" />
                                             </button>
                                             {layout.name !== 'Default' && (
-                                                <button
+                                                <button aria-label="Delete"
                                                     onClick={(e) => { e.stopPropagation(); handleDelete(layout); }}
                                                     className="text-slate-500 hover:text-red-400 transition-colors"
                                                     title="Delete"
@@ -397,7 +397,7 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
                                 <Button size="sm" className="h-7 text-xs bg-primary hover:bg-primary/90 text-white px-2" onClick={handleSave} disabled={saving}>
                                     {saving ? <Spinner size="xs" /> : 'Save'}
                                 </Button>
-                                <button onClick={() => setShowSave(false)} className="text-slate-500 hover:text-white"><X className="h-3.5 w-3.5" /></button>
+                                <button aria-label="Close" onClick={() => setShowSave(false)} className="text-slate-500 hover:text-white"><X className="h-3.5 w-3.5" /></button>
                             </div>
                         ) : (
                             <Button
@@ -442,7 +442,7 @@ function DetailPanel({ node, onClose, onDeleteAttacker, onConnectAttacker, onDel
                         {type}
                     </span>
                 </div>
-                <button onClick={onClose} className="text-slate-500 hover:text-white transition-colors">
+                <button aria-label="Close" onClick={onClose} className="text-slate-500 hover:text-white transition-colors">
                     <X className="h-4 w-4" />
                 </button>
             </div>
@@ -534,7 +534,7 @@ function DetailPanel({ node, onClose, onDeleteAttacker, onConnectAttacker, onDel
                                                         <div className="w-1.5 h-1.5 rounded-sm flex-shrink-0" style={{ background: targetConfig.border }} />
                                                         <span className="text-[10px] text-slate-300 truncate">{targetLabel}</span>
                                                     </div>
-                                                    <button
+                                                    <button aria-label="Unlink"
                                                         onClick={() => onDeleteEdge?.(data.entityId!, edge.id)}
                                                         className="text-slate-600 hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 flex-shrink-0 ml-1"
                                                         title="Unlink"

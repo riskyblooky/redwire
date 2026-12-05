@@ -46,8 +46,23 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import {
-    Trash2, Plus, MoreVertical, Search, Bug, CheckSquare, Link as LinkIcon, Pencil, Server, Package,
-    CheckCircle2, Clock, AlertTriangle, MapPin, ArrowUpDown, ArrowUp, ArrowDown,
+    Trash2,
+    Plus,
+    MoreVertical,
+    Search,
+    Bug,
+    CheckSquare,
+    Pencil,
+    Server,
+    Package,
+    CheckCircle2,
+    Clock,
+    AlertTriangle,
+    MapPin,
+    ArrowUpDown,
+    ArrowUp,
+    ArrowDown,
+    Link2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -775,7 +790,7 @@ function ArtifactRow({
                             </DropdownMenuItem>
                         )}
                         <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); onLink(artifact); }}>
-                            <LinkIcon className="h-4 w-4 mr-2" />
+                            <Link2 className="h-4 w-4 mr-2" />
                             Link Items
                         </DropdownMenuItem>
                         {canDeleteCleanup && (

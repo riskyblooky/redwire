@@ -400,7 +400,7 @@ export const AnnotationSurface = forwardRef<AnnotationSurfaceHandle, AnnotationS
                 >
                     <div className="flex items-center justify-between mb-1.5">
                         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">New comment</span>
-                        <button type="button" onClick={() => { setComposer(null); setComposerText(''); }} className="text-slate-500 hover:text-white"><X className="h-3.5 w-3.5" /></button>
+                        <button aria-label="Cancel comment" type="button" onClick={() => { setComposer(null); setComposerText(''); }} className="text-slate-500 hover:text-white"><X className="h-3.5 w-3.5" /></button>
                     </div>
                     <p className="text-[11px] italic text-amber-300/80 line-clamp-2 mb-1.5">“{composer.quote}”</p>
                     <Textarea

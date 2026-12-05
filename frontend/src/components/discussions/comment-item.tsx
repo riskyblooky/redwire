@@ -154,7 +154,7 @@ export default function CommentItem({ comment, engagementId, currentUserId, user
                     {/* Actions */}
                     <div className="shrink-0 flex items-start gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                         {canEditComment && !isEditing && (
-                            <Button
+                            <Button aria-label="Edit comment"
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => { setDraft(comment.content || ''); setIsEditing(true); }}
@@ -165,7 +165,7 @@ export default function CommentItem({ comment, engagementId, currentUserId, user
                             </Button>
                         )}
                         {canResolve && (
-                            <Button
+                            <Button aria-label="Resolve"
                                 variant="ghost"
                                 size="sm"
                                 onClick={handleResolve}
@@ -176,7 +176,7 @@ export default function CommentItem({ comment, engagementId, currentUserId, user
                             </Button>
                         )}
                         {canDelete && (
-                            <Button
+                            <Button aria-label="Delete comment"
                                 variant="ghost"
                                 size="sm"
                                 onClick={handleDelete}

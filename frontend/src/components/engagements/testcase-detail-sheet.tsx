@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { Pencil, Trash2, FileText, Server, StickyNote, Bug, Sparkles, Lock, Key, User, Clock, Radar, Terminal, ExternalLink, CheckCircle, XCircle, MinusCircle, X, Play, Save, Plus, Layers, ClipboardCheck, Link as LinkIcon } from 'lucide-react';
+import { Pencil, Trash2, FileText, Server, StickyNote, Bug, Sparkles, Lock, Key, User, Clock, Radar, Terminal, ExternalLink, CheckCircle, XCircle, MinusCircle, X, Play, Save, Plus, Layers, ClipboardCheck, Link2 } from 'lucide-react';
 import { useTestCase, useDeleteTestCase, useUpdateTestCase, useUnlinkFinding, useUnlinkAsset } from '@/lib/hooks/use-testcases';
 import { useEngagement } from '@/lib/hooks/use-engagements';
 import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
@@ -583,7 +583,7 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
                                 {/* Linked Resources — the colored icon carries the type */}
                                 <CollapsibleSection
                                     title="Linked Resources"
-                                    icon={LinkIcon}
+                                    icon={Link2}
                                     iconColor="text-indigo-400"
                                     right={canEdit && (
                                         <Button
@@ -592,7 +592,7 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
                                             className="h-6 px-2 text-[10px] text-indigo-400 hover:text-indigo-300 hover:bg-primary/90/10 gap-1"
                                             onClick={() => setLinkDialogOpen(true)}
                                         >
-                                            <LinkIcon className="h-3 w-3" />
+                                            <Link2 className="h-3 w-3" />
                                             + Link
                                         </Button>
                                     )}

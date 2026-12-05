@@ -139,11 +139,11 @@ export function ChainLinksSection({
                             </div>
                             {canEdit && (
                                 <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                                    <button onClick={() => setNoteEdit(n)}
+                                    <button aria-label="Edit note" onClick={() => setNoteEdit(n)}
                                         className="text-slate-500 hover:text-slate-300 p-0.5" title="Edit note">
                                         <Pencil className="h-3 w-3" />
                                     </button>
-                                    <button onClick={() => handleRemove(n)}
+                                    <button aria-label="Remove link" onClick={() => handleRemove(n)}
                                         className="text-slate-500 hover:text-red-400 p-0.5" title="Remove link">
                                         <X className="h-3 w-3" />
                                     </button>

@@ -14,7 +14,15 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import {
-    Search, Bug, Target, Server, Key, Trash2, CheckCircle, Link as LinkIcon, Radar,
+    Search,
+    Bug,
+    Target,
+    Server,
+    Key,
+    Trash2,
+    CheckCircle,
+    Radar,
+    Link2,
 } from 'lucide-react';
 import { useFindings } from '@/lib/hooks/use-findings';
 import { useTestCases } from '@/lib/hooks/use-testcases';
@@ -356,7 +364,7 @@ function LinkEntityDialogBody({
             <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-[740px] p-0 gap-0 overflow-hidden max-h-[80vh] flex flex-col">
                 <DialogHeader className="px-4 pt-4 pb-3 border-b border-slate-800/60">
                     <DialogTitle className="text-base font-semibold flex items-center gap-2">
-                        <LinkIcon className="h-4 w-4 text-indigo-400" />
+                        <Link2 className="h-4 w-4 text-indigo-400" />
                         Link Items to &ldquo;{entityName}&rdquo;
                     </DialogTitle>
                     <p className="text-xs text-slate-500 mt-0.5">

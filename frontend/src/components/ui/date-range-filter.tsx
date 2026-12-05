@@ -117,7 +117,7 @@ export function DateRangeFilter({ from, to, onChange }: DateRangeFilterProps) {
             </PopoverContent>
         </Popover>
         {active && (
-            <Button
+            <Button aria-label="Clear dates"
                 variant="outline"
                 onClick={clear}
                 title="Clear dates"

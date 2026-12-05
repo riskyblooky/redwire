@@ -552,7 +552,7 @@ function SearchInput({ value, onChange, onSubmit, isLoading }: {
                 />
                 <div className="absolute right-3 top-3 flex items-center gap-1.5">
                     {value && (
-                        <button onClick={() => onChange('')} className="text-slate-600 hover:text-slate-400 transition-colors">
+                        <button aria-label="Clear search" onClick={() => onChange('')} className="text-slate-600 hover:text-slate-400 transition-colors">
                             <X className="h-4 w-4" />
                         </button>
                     )}
@@ -579,7 +579,7 @@ function SearchInput({ value, onChange, onSubmit, isLoading }: {
                             >
                                 <TokenizedLine query={r} />
                             </button>
-                            <button
+                            <button aria-label="Remove from recent searches"
                                 onClick={() => { removeRecent(r); setRecent(getRecent()); }}
                                 className="px-3 py-2 text-slate-700 hover:text-slate-400 opacity-0 group-hover:opacity-100 transition-all"
                             >

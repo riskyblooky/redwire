@@ -231,9 +231,9 @@ export default function CustomFieldsManagement() {
                             <div key={d.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-800 bg-slate-950/40">
                                 {canManage && (
                                 <div className="flex flex-col">
-                                    <button onClick={() => move(i, -1)} disabled={i === 0}
+                                    <button aria-label="Move up" onClick={() => move(i, -1)} disabled={i === 0}
                                         className="text-slate-600 hover:text-slate-300 disabled:opacity-30"><ChevronUp className="h-3.5 w-3.5" /></button>
-                                    <button onClick={() => move(i, 1)} disabled={i === sorted.length - 1}
+                                    <button aria-label="Move down" onClick={() => move(i, 1)} disabled={i === sorted.length - 1}
                                         className="text-slate-600 hover:text-slate-300 disabled:opacity-30"><ChevronDown className="h-3.5 w-3.5" /></button>
                                 </div>
                                 )}

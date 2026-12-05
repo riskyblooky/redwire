@@ -41,7 +41,7 @@ export function UserAssignmentField({ selectedUserIds, onChange }: UserAssignmen
                 {selectedUsers.map(user => (
                     <Badge key={user.id} className="bg-purple-500/10 text-purple-400 border-purple-500/20 py-1 pl-2 pr-1 gap-1">
                         {user.full_name || user.username}
-                        <button
+                        <button aria-label="Remove user"
                             type="button"
                             onClick={() => toggleUser(user.id)}
                             className="hover:bg-primary/20 rounded-full p-0.5"

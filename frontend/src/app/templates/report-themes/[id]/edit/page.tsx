@@ -628,7 +628,7 @@ export default function ReportThemeEditPage() {
                                                     <Upload className="h-3.5 w-3.5 mr-1" /> {coverBackground ? 'Replace' : 'Upload'}
                                                 </Button>
                                                 {coverBackground && (
-                                                    <Button type="button" variant="ghost" size="sm" className="text-red-400" onClick={() => setCoverBackground(null)}>
+                                                    <Button aria-label="Remove cover background" type="button" variant="ghost" size="sm" className="text-red-400" onClick={() => setCoverBackground(null)}>
                                                         <X className="h-3.5 w-3.5" />
                                                     </Button>
                                                 )}

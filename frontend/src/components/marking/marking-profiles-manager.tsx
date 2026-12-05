@@ -193,7 +193,7 @@ export function MarkingProfilesManager() {
                                                 <Button size="sm" variant="outline" onClick={() => openNew(p)} className="border-slate-700 text-slate-300 h-8">
                                                     <Pencil className="h-3.5 w-3.5 mr-1" /> Edit
                                                 </Button>
-                                                <Button size="sm" variant="outline" onClick={() => onDelete(p)} className="border-red-900/50 text-red-400 h-8">
+                                                <Button aria-label="Delete profile" size="sm" variant="outline" onClick={() => onDelete(p)} className="border-red-900/50 text-red-400 h-8">
                                                     <Trash2 className="h-3.5 w-3.5" />
                                                 </Button>
                                             </>
@@ -245,7 +245,7 @@ export function MarkingProfilesManager() {
                                         <Input type="number" value={l.rank} onChange={e => setLevel(i, { rank: parseInt(e.target.value) || 0 })} className="bg-slate-950/50 border-slate-800 h-8 w-16" />
                                         <input type="color" value={l.banner_color} onChange={e => setLevel(i, { banner_color: e.target.value })} className="h-8 w-8 rounded bg-transparent border border-slate-800" title="banner" />
                                         <input type="color" value={l.text_color} onChange={e => setLevel(i, { text_color: e.target.value })} className="h-8 w-8 rounded bg-transparent border border-slate-800" title="text" />
-                                        <Button size="sm" variant="ghost" onClick={() => removeLevel(i)} className="h-8 w-8 p-0 text-red-400"><Trash2 className="h-3.5 w-3.5" /></Button>
+                                        <Button aria-label="Remove level" size="sm" variant="ghost" onClick={() => removeLevel(i)} className="h-8 w-8 p-0 text-red-400"><Trash2 className="h-3.5 w-3.5" /></Button>
                                     </div>
                                 ))}
                             </div>

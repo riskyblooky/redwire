@@ -20,9 +20,28 @@ import { ResultCount } from '@/components/ui/result-count';
 import { Badge } from '@/components/ui/badge';
 import { cn, parseUTCDate } from '@/lib/utils';
 import {
-    Plus, Trash2, FileText, Search, Clock, User as UserIcon, StickyNote, PenLine, ChevronLeft,
-    Link as LinkIcon, X, Bug, Target, Server, Key, Trash, Radar, ChevronRight, ChevronDown, Filter,
-    CalendarDays, CornerDownRight,
+    Plus,
+    Trash2,
+    FileText,
+    Search,
+    Clock,
+    User as UserIcon,
+    StickyNote,
+    PenLine,
+    ChevronLeft,
+    X,
+    Bug,
+    Target,
+    Server,
+    Key,
+    Trash,
+    Radar,
+    ChevronRight,
+    ChevronDown,
+    Filter,
+    CalendarDays,
+    CornerDownRight,
+    Link2,
 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -524,7 +543,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                             </Popover>
 
                             {canCreate && (
-                                <Button
+                                <Button aria-label="New note"
                                     size="sm"
                                     variant="ghost"
                                     className="h-7 px-2 text-teal-400 hover:text-teal-300 hover:bg-teal-500/10"
@@ -543,21 +562,21 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                                 <Badge className="text-[9px] h-4 px-1.5 bg-amber-500/10 text-amber-400 border-amber-500/20 gap-0.5">
                                     <CalendarDays className="h-2.5 w-2.5" />
                                     {filterTime === 'hour' ? 'Last hour' : filterTime === 'today' ? 'Today' : filterTime === 'week' ? 'This week' : 'This month'}
-                                    <button onClick={() => setFilterTime('all')}><X className="h-2 w-2" /></button>
+                                    <button aria-label="Clear time filter" onClick={() => setFilterTime('all')}><X className="h-2 w-2" /></button>
                                 </Badge>
                             )}
                             {filterUser !== 'all' && (
                                 <Badge className="text-[9px] h-4 px-1.5 bg-amber-500/10 text-amber-400 border-amber-500/20 gap-0.5">
                                     <UserIcon className="h-2.5 w-2.5" />
                                     {uniqueUsers.find(([id]) => id === filterUser)?.[1] || 'User'}
-                                    <button onClick={() => setFilterUser('all')}><X className="h-2 w-2" /></button>
+                                    <button aria-label="Clear user filter" onClick={() => setFilterUser('all')}><X className="h-2 w-2" /></button>
                                 </Badge>
                             )}
                             {filterAsset !== 'all' && (
                                 <Badge className="text-[9px] h-4 px-1.5 bg-amber-500/10 text-amber-400 border-amber-500/20 gap-0.5">
                                     <Server className="h-2.5 w-2.5" />
                                     {uniqueAssets.find(([id]) => id === filterAsset)?.[1] || 'Asset'}
-                                    <button onClick={() => setFilterAsset('all')}><X className="h-2 w-2" /></button>
+                                    <button aria-label="Clear asset filter" onClick={() => setFilterAsset('all')}><X className="h-2 w-2" /></button>
                                 </Badge>
                             )}
                         </div>
@@ -649,7 +668,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                         <div className="flex items-center justify-between p-3 border-b border-slate-800/60">
                             <div className="flex items-center gap-2 flex-1">
                                 {!showSidebar && (
-                                    <Button
+                                    <Button aria-label="Show sidebar"
                                         size="sm"
                                         variant="ghost"
                                         className="h-7 w-7 p-0 text-slate-400"
@@ -679,7 +698,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                                     </span>
                                 )}
                                 {canDeleteNote && (
-                                    <Button
+                                    <Button aria-label="Delete note"
                                         size="sm"
                                         variant="ghost"
                                         className="h-7 w-7 p-0 text-slate-500 hover:text-red-400 hover:bg-red-500/10"
@@ -689,7 +708,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                                     </Button>
                                 )}
                                 {showSidebar && (
-                                    <Button
+                                    <Button aria-label="Hide sidebar"
                                         size="sm"
                                         variant="ghost"
                                         className="h-7 w-7 p-0 text-slate-400"
@@ -915,7 +934,7 @@ function NoteTreeNode({
                                 </TooltipProvider>
                                 {totalLinks > 0 && (
                                     <span className="text-[10px] text-teal-500 flex items-center gap-0.5">
-                                        <LinkIcon className="h-2.5 w-2.5" />
+                                        <Link2 className="h-2.5 w-2.5" />
                                         {totalLinks}
                                     </span>
                                 )}
@@ -929,7 +948,7 @@ function NoteTreeNode({
                     </div>
                     <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                         {canCreate && (
-                            <button
+                            <button aria-label="Add sub-note"
                                 onClick={(e) => { e.stopPropagation(); onCreateSubNote(node.id); }}
                                 className="p-0.5 rounded hover:bg-teal-500/20 text-slate-500 hover:text-teal-400"
                                 title="Add sub-note"
@@ -938,7 +957,7 @@ function NoteTreeNode({
                             </button>
                         )}
                         {canDeleteThis && (
-                            <button
+                            <button aria-label="Delete note"
                                 onClick={(e) => { e.stopPropagation(); onDelete(node.id, node.title); }}
                                 className="p-0.5 rounded hover:bg-red-500/20 text-slate-500 hover:text-red-400"
                             >
@@ -1014,7 +1033,7 @@ function LinkedResourcesBar({
     return (
         <div className="flex items-center gap-2 px-4 py-1.5 border-b border-slate-800/40 flex-wrap">
             <span className="text-[11px] text-slate-600 shrink-0 flex items-center gap-1">
-                <LinkIcon className="h-3 w-3" />
+                <Link2 className="h-3 w-3" />
                 Links
             </span>
 
@@ -1038,7 +1057,7 @@ function LinkedResourcesBar({
                     <Bug className="h-2.5 w-2.5" />
                     <span className="max-w-[120px] truncate" title={f.title}>{f.title}</span>
                     {canEditNote && (
-                        <button onClick={(e) => { e.stopPropagation(); onUnlink('findings', f.id); }} className="ml-0.5 hover:text-white">
+                        <button aria-label="Unlink finding" onClick={(e) => { e.stopPropagation(); onUnlink('findings', f.id); }} className="ml-0.5 hover:text-white">
                             <X className="h-2.5 w-2.5" />
                         </button>
                     )}
@@ -1053,7 +1072,7 @@ function LinkedResourcesBar({
                     <Target className="h-2.5 w-2.5" />
                     <span className="max-w-[120px] truncate" title={t.title}>{t.title}</span>
                     {canEditNote && (
-                        <button onClick={(e) => { e.stopPropagation(); onUnlink('testcases', t.id); }} className="ml-0.5 hover:text-white">
+                        <button aria-label="Unlink test case" onClick={(e) => { e.stopPropagation(); onUnlink('testcases', t.id); }} className="ml-0.5 hover:text-white">
                             <X className="h-2.5 w-2.5" />
                         </button>
                     )}
@@ -1068,7 +1087,7 @@ function LinkedResourcesBar({
                     <Server className="h-2.5 w-2.5" />
                     <span className="max-w-[120px] truncate" title={a.title}>{a.title}</span>
                     {canEditNote && (
-                        <button onClick={(e) => { e.stopPropagation(); onUnlink('assets', a.id); }} className="ml-0.5 hover:text-white">
+                        <button aria-label="Unlink asset" onClick={(e) => { e.stopPropagation(); onUnlink('assets', a.id); }} className="ml-0.5 hover:text-white">
                             <X className="h-2.5 w-2.5" />
                         </button>
                     )}
@@ -1081,7 +1100,7 @@ function LinkedResourcesBar({
                     <Key className="h-2.5 w-2.5" />
                     <span className="max-w-[120px] truncate" title={v.name}>{v.name}</span>
                     {canEditNote && (
-                        <button onClick={() => onUnlink('vault', v.id)} className="ml-0.5 hover:text-white">
+                        <button aria-label="Unlink vault item" onClick={() => onUnlink('vault', v.id)} className="ml-0.5 hover:text-white">
                             <X className="h-2.5 w-2.5" />
                         </button>
                     )}
@@ -1094,7 +1113,7 @@ function LinkedResourcesBar({
                     <Trash className="h-2.5 w-2.5" />
                     <span className="max-w-[120px] truncate" title={c.title}>{c.title}</span>
                     {canEditNote && (
-                        <button onClick={() => onUnlink('cleanup', c.id)} className="ml-0.5 hover:text-white">
+                        <button aria-label="Unlink cleanup artifact" onClick={() => onUnlink('cleanup', c.id)} className="ml-0.5 hover:text-white">
                             <X className="h-2.5 w-2.5" />
                         </button>
                     )}
@@ -1109,7 +1128,7 @@ function LinkedResourcesBar({
                     <Radar className="h-2.5 w-2.5" />
                     <span className="max-w-[120px] truncate" title={i.title}>{i.title}</span>
                     {canEditNote && onUnlinkIntel && (
-                        <button onClick={(e) => { e.stopPropagation(); onUnlinkIntel(i.id); }} className="ml-0.5 hover:text-white">
+                        <button aria-label="Unlink intel item" onClick={(e) => { e.stopPropagation(); onUnlinkIntel(i.id); }} className="ml-0.5 hover:text-white">
                             <X className="h-2.5 w-2.5" />
                         </button>
                     )}
@@ -1124,7 +1143,7 @@ function LinkedResourcesBar({
                     <Server className="h-2.5 w-2.5" />
                     <span className="max-w-[120px] truncate" title={i.name}>{i.name}</span>
                     {canEditNote && onUnlinkInfra && (
-                        <button onClick={(e) => { e.stopPropagation(); onUnlinkInfra(i.id); }} className="ml-0.5 hover:text-white">
+                        <button aria-label="Unlink infrastructure item" onClick={(e) => { e.stopPropagation(); onUnlinkInfra(i.id); }} className="ml-0.5 hover:text-white">
                             <X className="h-2.5 w-2.5" />
                         </button>
                     )}

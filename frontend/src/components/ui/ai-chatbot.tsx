@@ -544,7 +544,7 @@ export function AiChatbot() {
         <>
             {/* Floating chat button */}
             {!open && (
-                <button
+                <button aria-label="Open AI assistant"
                     onClick={() => setOpen(true)}
                     className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-gradient-to-br from-primary to-primary/70 text-white shadow-lg shadow-primary/40 hover:shadow-primary/60 hover:scale-105 transition-all duration-200 flex items-center justify-center group"
                 >
@@ -586,7 +586,7 @@ export function AiChatbot() {
                         </div>
                         <div className="flex items-center gap-1">
                             {messages.length > 0 && (
-                                <button
+                                <button aria-label="Clear chat"
                                     onClick={() => { abortRef.current?.abort(); setMessages([]); }}
                                     className="p-1.5 rounded-lg text-slate-500 hover:text-slate-300 hover:bg-slate-800 transition-colors"
                                     title="Clear chat"
@@ -594,14 +594,14 @@ export function AiChatbot() {
                                     <Trash2 className="h-3.5 w-3.5" />
                                 </button>
                             )}
-                            <button
+                            <button aria-label="Minimize"
                                 onClick={() => setOpen(false)}
                                 className="p-1.5 rounded-lg text-slate-500 hover:text-slate-300 hover:bg-slate-800 transition-colors"
                                 title="Minimize"
                             >
                                 <Minus className="h-3.5 w-3.5" />
                             </button>
-                            <button
+                            <button aria-label="Toggle expanded view"
                                 onClick={() => setExpanded(!expanded)}
                                 className="p-1.5 rounded-lg text-slate-500 hover:text-slate-300 hover:bg-slate-800 transition-colors"
                                 title={expanded ? 'Compact' : 'Expand'}
@@ -732,7 +732,7 @@ export function AiChatbot() {
                                 className="flex-1 bg-slate-800/60 border border-slate-700/50 rounded-xl px-3.5 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-primary/50 transition-colors disabled:opacity-50"
                             />
                             {streaming ? (
-                                <button
+                                <button aria-label="Stop"
                                     onClick={handleStop}
                                     title="Stop"
                                     className="p-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white transition-colors shrink-0"
@@ -740,7 +740,7 @@ export function AiChatbot() {
                                     <Square className="h-4 w-4 fill-current" />
                                 </button>
                             ) : (
-                                <button
+                                <button aria-label="Send"
                                     onClick={handleSend}
                                     disabled={!input.trim()}
                                     className="p-2 rounded-xl bg-primary hover:bg-primary/90 text-white disabled:opacity-30 disabled:hover:bg-primary transition-colors shrink-0"

@@ -52,7 +52,7 @@ import { LinkEntityDialog } from '@/components/ui/link-entity-dialog';
 import {
     useLinkAssetToFinding, useUnlinkAssetFromFinding, useLinkAssetToTestCase, useUnlinkAssetFromTestCase, useLinkAssetToCleanup, useUnlinkAssetFromCleanup, useLinkAssetToVaultItem, useUnlinkAssetFromVaultItem,
 } from '@/lib/hooks/use-entity-links';
-import { Link as LinkIcon } from 'lucide-react';
+import { Link2 } from 'lucide-react';
 import { apiErrorMessage } from '@/lib/api';
 import { InlineTextField } from '@/components/ui/inline/inline-text-field';
 import { InlineMarkdownField } from '@/components/ui/inline/inline-markdown-field';
@@ -238,7 +238,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
                                         className="text-xs font-mono text-pink-400 bg-slate-800/60 px-2 py-0.5 rounded border border-slate-700/50"
                                         placeholder="Identifier"
                                     />
-                                    <button
+                                    <button aria-label="Copy to clipboard"
                                         type="button"
                                         className="p-1 rounded text-slate-500 hover:text-pink-300 hover:bg-slate-700/60 transition-colors"
                                         title="Copy to clipboard"
@@ -467,7 +467,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
                                                             {port.state}
                                                         </Badge>
                                                         {canEdit && (
-                                                            <button
+                                                            <button aria-label="Remove port"
                                                                 onClick={async () => {
                                                                     const confirmed = await confirm({
                                                                         title: 'Remove Port',
@@ -607,7 +607,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
                                             className="h-6 px-2 text-[10px] text-indigo-400 hover:text-indigo-300 hover:bg-primary/90/10 gap-1"
                                             onClick={() => setLinkDialogOpen(true)}
                                         >
-                                            <LinkIcon className="h-3 w-3" />
+                                            <Link2 className="h-3 w-3" />
                                             + Link
                                         </Button>
                                     )}

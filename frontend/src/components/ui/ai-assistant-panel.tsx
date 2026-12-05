@@ -262,7 +262,7 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
                                     Clear
                                 </button>
                             )}
-                            <button
+                            <button aria-label="Close"
                                 type="button"
                                 onClick={() => setAiOpen(false)}
                                 className="text-slate-500 hover:text-slate-300 p-0.5 rounded hover:bg-slate-800 transition-colors"
@@ -319,7 +319,7 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
                             <span className="inline-flex items-center gap-1.5 rounded-md border border-violet-500/30 bg-violet-500/10 px-2 py-1 text-[10px] text-violet-300">
                                 <TextSelect className="h-3 w-3" />
                                 Working on selection ({aiSelection.text.length} chars)
-                                <button
+                                <button aria-label="Use the whole field instead"
                                     type="button"
                                     onClick={() => setAiSelection(null)}
                                     className="ml-0.5 text-violet-400/70 hover:text-violet-200"

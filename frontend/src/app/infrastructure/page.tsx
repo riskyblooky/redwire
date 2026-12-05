@@ -585,17 +585,17 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                                 </div>
                                                                 <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
                                                                     {vi.item_type === 'FILE' && (
-                                                                        <button onClick={() => handleDownload(vi)} className="p-1 text-slate-500 hover:text-cyan-400 transition-colors" title="Download">
+                                                                        <button aria-label="Download" onClick={() => handleDownload(vi)} className="p-1 text-slate-500 hover:text-cyan-400 transition-colors" title="Download">
                                                                             <Download className="h-3.5 w-3.5" />
                                                                         </button>
                                                                     )}
                                                                     {canManage && vi.item_type !== 'FILE' && (
-                                                                        <button onClick={() => startEditing(vi)} className="p-1 text-slate-600 hover:text-amber-400 transition-colors" title="Edit">
+                                                                        <button aria-label="Edit" onClick={() => startEditing(vi)} className="p-1 text-slate-600 hover:text-amber-400 transition-colors" title="Edit">
                                                                             <Pencil className="h-3.5 w-3.5" />
                                                                         </button>
                                                                     )}
                                                                     {canManage && (
-                                                                        <button onClick={() => handleDeleteVault(vi)} className="p-1 text-slate-600 hover:text-red-400 transition-colors" title="Delete">
+                                                                        <button aria-label="Delete" onClick={() => handleDeleteVault(vi)} className="p-1 text-slate-600 hover:text-red-400 transition-colors" title="Delete">
                                                                             <Trash2 className="h-3.5 w-3.5" />
                                                                         </button>
                                                                     )}
@@ -609,7 +609,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                                         <div className="mt-2 flex items-center gap-2 text-xs">
                                                                             <span className="text-slate-500 w-16 shrink-0">User</span>
                                                                             <code className="text-slate-300 font-mono bg-slate-900 px-2 py-0.5 rounded flex-1 truncate">{vi.username}</code>
-                                                                            <button onClick={() => copyToClipboard(vi.username!, 'Username')} className="p-1 text-slate-600 hover:text-white">
+                                                                            <button aria-label="Copy username" onClick={() => copyToClipboard(vi.username!, 'Username')} className="p-1 text-slate-600 hover:text-white">
                                                                                 <Copy className="h-3 w-3" />
                                                                             </button>
                                                                         </div>
@@ -623,7 +623,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                                             <button onClick={() => toggleReveal(vi)} className="p-1 text-slate-600 hover:text-white">
                                                                                 {isRevealed ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                                                                             </button>
-                                                                            <button onClick={() => copySecret(vi, 'password', 'Password')} className="p-1 text-slate-600 hover:text-white">
+                                                                            <button aria-label="Copy password" onClick={() => copySecret(vi, 'password', 'Password')} className="p-1 text-slate-600 hover:text-white">
                                                                                 <Copy className="h-3 w-3" />
                                                                             </button>
                                                                         </div>
@@ -638,7 +638,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                                         <div className="mt-2 flex items-center gap-2 text-xs">
                                                                             <span className="text-slate-500 w-16 shrink-0">User</span>
                                                                             <code className="text-slate-300 font-mono bg-slate-900 px-2 py-0.5 rounded flex-1 truncate">{vi.username}</code>
-                                                                            <button onClick={() => copyToClipboard(vi.username!, 'Username')} className="p-1 text-slate-600 hover:text-white">
+                                                                            <button aria-label="Copy username" onClick={() => copyToClipboard(vi.username!, 'Username')} className="p-1 text-slate-600 hover:text-white">
                                                                                 <Copy className="h-3 w-3" />
                                                                             </button>
                                                                         </div>
@@ -651,7 +651,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                                                     <button onClick={() => toggleReveal(vi)} className="p-1 text-slate-600 hover:text-white" title={isRevealed ? 'Hide' : 'Show'}>
                                                                                         {isRevealed ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                                                                                     </button>
-                                                                                    <button onClick={() => copySecret(vi, 'password', 'Key')} className="p-1 text-slate-600 hover:text-white" title="Copy">
+                                                                                    <button aria-label="Copy" onClick={() => copySecret(vi, 'password', 'Key')} className="p-1 text-slate-600 hover:text-white" title="Copy">
                                                                                         <Copy className="h-3 w-3" />
                                                                                     </button>
                                                                                 </div>
@@ -673,7 +673,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                                             <code className="text-slate-300 font-mono bg-slate-900 px-2 py-0.5 rounded flex-1 truncate">
                                                                                 {isRevealed ? secret.note : '••••••••'}
                                                                             </code>
-                                                                            <button onClick={() => copySecret(vi, 'note', 'Passphrase')} className="p-1 text-slate-600 hover:text-white">
+                                                                            <button aria-label="Copy passphrase" onClick={() => copySecret(vi, 'note', 'Passphrase')} className="p-1 text-slate-600 hover:text-white">
                                                                                 <Copy className="h-3 w-3" />
                                                                             </button>
                                                                         </div>
@@ -686,7 +686,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                                 isRevealed ? (
                                                                     <div className="mt-2 flex items-start gap-2">
                                                                         <div className="flex-1 text-xs text-slate-300 whitespace-pre-wrap bg-slate-900/50 p-2 rounded border border-slate-800">{secret.note}</div>
-                                                                        <button onClick={() => toggleReveal(vi)} className="p-1 text-slate-600 hover:text-white" title="Hide">
+                                                                        <button aria-label="Hide" onClick={() => toggleReveal(vi)} className="p-1 text-slate-600 hover:text-white" title="Hide">
                                                                             <EyeOff className="h-3 w-3" />
                                                                         </button>
                                                                     </div>
@@ -873,7 +873,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                                         </Badge>
                                                                     )}
                                                                 </span>
-                                                                <button
+                                                                <button aria-label="Revoke access"
                                                                     onClick={async () => {
                                                                         if (!await confirm({ title: 'Revoke Access', description: `Revoke ${a.display_name || a.username}'s access to this item's vault?`, confirmLabel: 'Revoke' })) return;
                                                                         try {

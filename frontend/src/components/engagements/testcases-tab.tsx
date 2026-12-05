@@ -65,7 +65,7 @@ import {
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuPortal, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Link as LinkIcon } from 'lucide-react';
+import { Link2 } from 'lucide-react';
 import {
     Tooltip as RadixTooltip, TooltipContent as RadixTooltipContent, TooltipProvider as RadixTooltipProvider, TooltipTrigger as RadixTooltipTrigger,
 } from '@/components/ui/tooltip';
@@ -247,7 +247,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
                 <TableCell className="font-medium text-white" style={{ paddingLeft: `${depthPadding}px` }}>
                     <div className="flex items-center gap-1.5">
                         {isDraggable && (
-                            <button {...attributes} {...listeners} className="p-0.5 rounded hover:bg-slate-700/50 cursor-grab active:cursor-grabbing text-slate-600 hover:text-slate-300 transition-colors shrink-0 touch-none opacity-0 group-hover:opacity-100" onClick={(e) => e.stopPropagation()} style={{ opacity: isDragging ? 1 : undefined }}>
+                            <button aria-label="Drag to reorder" {...attributes} {...listeners} className="p-0.5 rounded hover:bg-slate-700/50 cursor-grab active:cursor-grabbing text-slate-600 hover:text-slate-300 transition-colors shrink-0 touch-none opacity-0 group-hover:opacity-100" onClick={(e) => e.stopPropagation()} style={{ opacity: isDragging ? 1 : undefined }}>
                                 <GripVertical className="h-3.5 w-3.5" />
                             </button>
                         )}
@@ -310,7 +310,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
                         <DropdownMenuContent className="bg-slate-900 border-slate-800 text-white" align="end">
                             {canAddSub && <DropdownMenuItem className="text-emerald-400 focus:bg-emerald-500/10 focus:text-emerald-400" onClick={(e) => { e.stopPropagation(); router.push(`/testcases/new?parentId=${testcase.id}&engagementId=${engagementId}`); }}><Plus className="h-4 w-4 mr-2" />Add Sub-Test Case</DropdownMenuItem>}
 
-                            {canEdit && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); setLinkDialogOpen(true); }}><LinkIcon className="h-4 w-4 mr-2" />Link…</DropdownMenuItem>}
+                            {canEdit && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); setLinkDialogOpen(true); }}><Link2 className="h-4 w-4 mr-2" />Link…</DropdownMenuItem>}
                             <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); setChainDialogOpen(true); }}><GitBranch className="h-4 w-4 mr-2" />Attack Chain</DropdownMenuItem>
 
                             {(quick.finding || quick.vault || quick.cleanup || quick.attachment) && (

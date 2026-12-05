@@ -166,7 +166,7 @@ export default function CsvTableEditor({ fileUrl, mimeType, onSave, onCancel }: 
                                             <div className="flex items-center justify-center gap-1">
                                                 {colLabel(c)}
                                                 {colCount > 1 && (
-                                                    <button type="button" onClick={() => deleteCol(c)} title="Delete column"
+                                                    <button aria-label="Delete column" type="button" onClick={() => deleteCol(c)} title="Delete column"
                                                         className="opacity-0 group-hover/col:opacity-100 text-slate-500 hover:text-red-400 transition-opacity">
                                                         <Trash2 className="h-3 w-3" />
                                                     </button>
@@ -183,7 +183,7 @@ export default function CsvTableEditor({ fileUrl, mimeType, onSave, onCancel }: 
                                             <div className="flex items-center justify-center gap-1">
                                                 <span>{r + 1}</span>
                                                 {rows.length > 1 && (
-                                                    <button type="button" onClick={() => deleteRow(r)} title="Delete row"
+                                                    <button aria-label="Delete row" type="button" onClick={() => deleteRow(r)} title="Delete row"
                                                         className="opacity-0 group-hover/row:opacity-100 text-slate-500 hover:text-red-400 transition-opacity">
                                                         <Trash2 className="h-3 w-3" />
                                                     </button>

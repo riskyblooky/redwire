@@ -453,7 +453,7 @@ export default function AdminPage() {
                                                 className="h-9 w-56 bg-slate-950 border-slate-700 pl-8 text-sm text-slate-200 placeholder:text-slate-500"
                                             />
                                             {userSearch && (
-                                                <button onClick={() => setUserSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300" title="Clear search">
+                                                <button aria-label="Clear search" onClick={() => setUserSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300" title="Clear search">
                                                     <X className="h-3.5 w-3.5" />
                                                 </button>
                                             )}
@@ -1215,10 +1215,10 @@ function SkillsAdminPanel() {
                                         className="bg-slate-800 border-slate-700 text-white flex-1 h-8"
                                         onKeyDown={(e) => e.key === 'Enter' && handleUpdateCategory(cat.id)}
                                     />
-                                    <Button size="sm" variant="ghost" onClick={() => handleUpdateCategory(cat.id)} className="text-green-400 h-8">
+                                    <Button aria-label="Save category" size="sm" variant="ghost" onClick={() => handleUpdateCategory(cat.id)} className="text-green-400 h-8">
                                         <Check className="h-4 w-4" />
                                     </Button>
-                                    <Button size="sm" variant="ghost" onClick={() => setEditingCat(null)} className="text-slate-400 h-8">
+                                    <Button aria-label="Cancel" size="sm" variant="ghost" onClick={() => setEditingCat(null)} className="text-slate-400 h-8">
                                         <XCircle className="h-4 w-4" />
                                     </Button>
                                 </div>
@@ -1233,7 +1233,7 @@ function SkillsAdminPanel() {
                                     </CardTitle>
                                     {canManageCategories && (
                                     <div className="flex items-center gap-1">
-                                        <Button
+                                        <Button aria-label="Edit category"
                                             size="sm"
                                             variant="ghost"
                                             onClick={() => { setEditingCat(cat.id); setEditCatName(cat.name); setEditCatColor(cat.color || '#6366f1'); }}
@@ -1241,7 +1241,7 @@ function SkillsAdminPanel() {
                                         >
                                             <Pencil className="h-3.5 w-3.5" />
                                         </Button>
-                                        <Button
+                                        <Button aria-label="Delete category"
                                             size="sm"
                                             variant="ghost"
                                             onClick={() => handleDeleteCategory(cat)}
@@ -1263,7 +1263,7 @@ function SkillsAdminPanel() {
                             >
                                 <span className="text-sm text-white">{skill.name}</span>
                                 {canDeleteSkill && (
-                                <Button
+                                <Button aria-label="Delete skill"
                                     size="sm"
                                     variant="ghost"
                                     onClick={() => handleDeleteSkill(skill)}

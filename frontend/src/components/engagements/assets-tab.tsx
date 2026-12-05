@@ -24,7 +24,7 @@ import { CustomFieldListHeads, CustomFieldListCells, useCustomFieldListDefs, cus
 import { ColumnToggle } from '@/components/ui/column-toggle';
 import { ResultCount } from '@/components/ui/result-count';
 import { useRouter } from 'next/navigation';
-import { Search, Plus, Server, ArrowUpDown, ArrowUp, ArrowDown, User as UserIcon, Sparkles, MoreVertical, Trash2, Pencil, MessageSquare, X, StickyNote, Bug, CheckSquare, Filter, Download, Upload, LinkIcon, Radar, Skull, CheckCircle, EyeOff, Lock, Settings } from 'lucide-react';
+import { Search, Plus, Server, ArrowUpDown, ArrowUp, ArrowDown, User as UserIcon, Sparkles, MoreVertical, Trash2, Pencil, MessageSquare, X, StickyNote, Bug, CheckSquare, Filter, Download, Upload, Radar, Skull, CheckCircle, EyeOff, Lock, Settings, Link2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useAssetsPage, useAssetFacets, useEngagementAssetLinks, useUpdateAsset, useDeleteAsset, useAssetPortFilters } from '@/lib/hooks/use-assets';
@@ -328,7 +328,7 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                         <DropdownMenuContent className="bg-slate-900 border-slate-800 text-white" align="end">
                             {canEdit && (
                             <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); setLinkDialogOpen(true); }}>
-                                <LinkIcon className="h-4 w-4 mr-2" />Link…
+                                <Link2 className="h-4 w-4 mr-2" />Link…
                             </DropdownMenuItem>
                             )}
 

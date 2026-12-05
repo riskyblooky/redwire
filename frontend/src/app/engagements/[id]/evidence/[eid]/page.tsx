@@ -480,7 +480,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                     <div className="flex items-center justify-between">
                                         <Label className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Description</Label>
                                         {!canEdit ? null : !isEditingDescription ? (
-                                            <Button
+                                            <Button aria-label="Edit description"
                                                 variant="ghost"
                                                 size="sm"
                                                 className="h-6 w-6 p-0 text-slate-500 hover:text-white"
@@ -490,7 +490,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                             </Button>
                                         ) : (
                                             <div className="flex items-center gap-1">
-                                                <Button
+                                                <Button aria-label="Save description"
                                                     variant="ghost"
                                                     size="sm"
                                                     className="h-6 w-6 p-0 text-green-400 hover:text-green-300"
@@ -511,7 +511,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                                 >
                                                     <Save className="h-3 w-3" />
                                                 </Button>
-                                                <Button
+                                                <Button aria-label="Cancel"
                                                     variant="ghost"
                                                     size="sm"
                                                     className="h-6 w-6 p-0 text-slate-500 hover:text-slate-300"
@@ -774,7 +774,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                 {isImage && fileUrl && (
                     <Dialog open={isLightboxOpen} onOpenChange={setIsLightboxOpen}>
                         <DialogContent className="max-w-[95vw] w-[95vw] max-h-[95vh] h-[95vh] p-0 bg-black/95 border-slate-800 overflow-hidden flex items-center justify-center">
-                            <button
+                            <button aria-label="Close"
                                 onClick={() => setIsLightboxOpen(false)}
                                 className="absolute top-4 right-4 z-50 h-10 w-10 rounded-full bg-slate-900/80 hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition-colors"
                             >

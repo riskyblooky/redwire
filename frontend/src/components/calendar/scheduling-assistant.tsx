@@ -970,7 +970,7 @@ export function SchedulingAssistant({
                         {/* Suggestions — immediate apply + config popover */}
                         <Popover>
                             <PopoverTrigger asChild>
-                                <Button
+                                <Button aria-label="Suggestion settings"
                                     variant="ghost" size="sm"
                                     className="h-8 w-8 p-0 text-slate-500 hover:text-amber-400 hover:bg-amber-500/10"
                                 >

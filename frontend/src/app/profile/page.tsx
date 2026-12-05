@@ -798,7 +798,7 @@ export default function ProfilePage() {
                                                     >
                                                         {showSecret ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                                                     </Button>
-                                                    <Button
+                                                    <Button aria-label="Copy secret"
                                                         variant="ghost"
                                                         size="sm"
                                                         onClick={async () => { if (await copyText(totpSetup.secret)) toast.success('Secret copied!'); }}
@@ -1451,7 +1451,7 @@ function SkillsTab({ userId }: { userId: string | undefined }) {
                                             <TooltipProvider delayDuration={200}>
                                                 <Tooltip>
                                                     <TooltipTrigger asChild>
-                                                        <button
+                                                        <button aria-label="Toggle focus skill"
                                                             type="button"
                                                             onClick={() => !focusDisabled && toggleFocus(skill.id)}
                                                             disabled={focusDisabled}

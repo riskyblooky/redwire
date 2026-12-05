@@ -16,7 +16,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { Pencil, Trash2, FileText, Radar, Skull, EyeOff, CheckCircle, CheckSquare, Sparkles, StickyNote, Server, Target, User, Clock, Lock, Key, Shield, Plus, X, ExternalLink, Link as LinkIcon, Globe, Copy } from 'lucide-react';
+import { Pencil, Trash2, FileText, Radar, Skull, EyeOff, CheckCircle, CheckSquare, Sparkles, StickyNote, Server, Target, User, Clock, Lock, Key, Shield, Plus, X, ExternalLink, Globe, Copy, Link2 } from 'lucide-react';
 import { useAsset, useUpdateAsset, useDeleteAsset, useAddAssetPort, useDeleteAssetPort } from '@/lib/hooks/use-assets';
 import { useFindings } from '@/lib/hooks/use-findings';
 import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
@@ -252,7 +252,7 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
                                                     className="text-xs font-mono text-pink-400 bg-slate-800/60 px-2 py-0.5 rounded border border-slate-700/50"
                                                     placeholder="Identifier"
                                                 />
-                                                <button
+                                                <button aria-label="Copy to clipboard"
                                                     type="button"
                                                     className="p-1 rounded text-slate-500 hover:text-pink-300 hover:bg-slate-700/60 transition-colors"
                                                     title="Copy to clipboard"
@@ -471,7 +471,7 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
                                                                 {port.state}
                                                             </Badge>
                                                             {canEdit && (
-                                                                <button
+                                                                <button aria-label="Remove port"
                                                                     onClick={async () => {
                                                                         const confirmed = await confirm({
                                                                             title: 'Remove Port',
@@ -550,7 +550,7 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
                                 {/* Linked Resources */}
                                 <CollapsibleSection
                                     title="Linked Resources"
-                                    icon={LinkIcon}
+                                    icon={Link2}
                                     iconColor="text-indigo-400"
                                     contentClassName="space-y-3"
                                     right={canEdit && (
@@ -560,7 +560,7 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
                                             className="h-6 px-2 text-[10px] text-indigo-400 hover:text-indigo-300 hover:bg-primary/90/10 gap-1"
                                             onClick={() => setLinkDialogOpen(true)}
                                         >
-                                            <LinkIcon className="h-3 w-3" />
+                                            <Link2 className="h-3 w-3" />
                                             + Link
                                         </Button>
                                     )}
