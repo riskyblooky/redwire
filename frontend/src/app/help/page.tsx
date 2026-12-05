@@ -3,6 +3,7 @@
 import { Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { useHelpDocs, useHelpDoc } from '@/lib/hooks/use-help';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { Card, CardContent } from '@/components/ui/card';
@@ -22,13 +23,8 @@ function HelpInner() {
 
     return (
         <DashboardLayout>
-            <div className="mx-auto max-w-6xl p-6">
-                <div className="mb-5">
-                    <h1 className="flex items-center gap-2 text-xl font-bold text-white">
-                        <BookOpen className="h-5 w-5 text-blue-400" /> Help &amp; Guides
-                    </h1>
-                    <p className="text-sm text-slate-500">Documentation for using and administering RedWire.</p>
-                </div>
+            <PageShell width="medium">
+                <PageHeader icon={BookOpen} title="Help & Guides" subtitle="Documentation for using and administering RedWire." />
 
                 <div className="grid gap-6 lg:grid-cols-4">
                     {/* Nav */}
@@ -70,7 +66,7 @@ function HelpInner() {
                         </Card>
                     </div>
                 </div>
-            </div>
+            </PageShell>
         </DashboardLayout>
     );
 }

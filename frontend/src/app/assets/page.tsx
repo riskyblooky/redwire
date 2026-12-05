@@ -16,6 +16,7 @@ import { useHasPermissionSomewhere } from '@/lib/hooks/use-engagements';
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -210,20 +211,14 @@ function AssetsList() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 space-y-6">
+            <PageShell>
                 {/* Page Header */}
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="text-3xl font-bold text-white flex items-center gap-3">
-                            <Server className="h-8 w-8 text-primary" />
-                            Assets
-                        </h1>
-                    </div>
+                <PageHeader icon={Server} title="Assets" actions={<>
                     {canCreate && <Button onClick={handleCreate} className="bg-primary hover:bg-primary/90 text-white">
                         <Plus className="h-4 w-4 mr-2" />
                         New Asset
                     </Button>}
-                </div>
+                </>} />
 
                 {/* Search */}
                 <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
@@ -322,7 +317,7 @@ function AssetsList() {
                         )}
                     </CardContent>
                 </Card>
-            </div>
+            </PageShell>
             <ConfirmDialog />
         </DashboardLayout>
     );

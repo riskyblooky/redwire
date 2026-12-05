@@ -14,6 +14,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth-store';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -137,14 +138,9 @@ export default function StatsPage() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 space-y-5">
+            <PageShell>
                 {/* Header */}
-                <div className="flex items-center gap-3">
-                    <h1 className="text-3xl font-bold text-white tracking-tight flex items-center gap-3">
-                        <BarChart3 className="h-8 w-8 text-primary" />
-                        Operations Analytics
-                    </h1>
-                </div>
+                <PageHeader icon={BarChart3} title="Operations Analytics" />
 
                 {/* Top-level tab bar */}
                 <div className="flex items-center gap-2 border-b border-slate-800 pb-2 flex-wrap">
@@ -185,7 +181,7 @@ export default function StatsPage() {
                         onDelete={() => handleDelete(activePage)}
                     />
                 ) : null}
-            </div>
+            </PageShell>
 
             <ConfirmDialog />
 

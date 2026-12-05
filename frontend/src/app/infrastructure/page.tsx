@@ -20,6 +20,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import api, { apiErrorMessage } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -1087,24 +1088,16 @@ function Infrastructure() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 space-y-6">
+            <PageShell>
                 {/* Page Header */}
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div>
-                            <h1 className="text-3xl font-bold text-white tracking-tight flex items-center gap-3">
-                                <Server className="h-8 w-8 text-primary" />
-                                Infrastructure
-                            </h1>
-                        </div>
-                    </div>
+                <PageHeader icon={Server} title="Infrastructure" actions={<>
                     {canCreate && (
                         <Button onClick={openCreate} className="bg-primary hover:bg-primary/90 text-white gap-2">
                             <Plus className="h-4 w-4" />
                             Add Infrastructure
                         </Button>
                     )}
-                </div>
+                </>} />
 
                 {/* Filters */}
                 <div className="flex items-center gap-3 flex-wrap">
@@ -1188,7 +1181,7 @@ function Infrastructure() {
                     page={p.page} pageSize={p.size} total={totalItems} isFetching={isFetching}
                     onPageChange={(n) => setP({ page: n })} onPageSizeChange={(n) => setP({ size: n })}
                 />
-            </div>
+            </PageShell>
 
             {/* ── Create Dialog ─────────────────────────────────── */}
             <Dialog open={createOpen} onOpenChange={(o) => { if (!o) closeDialog(); }}>

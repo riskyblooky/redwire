@@ -18,6 +18,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useEngagementContext } from '@/stores/engagement-store';
 import { useEngagements, useHasPermissionSomewhere } from '@/lib/hooks/use-engagements';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Shield, Zap, Bug, Server, Settings2, Plus, RotateCcw, Save, X, Move, Maximize2, Wifi } from 'lucide-react';
@@ -181,36 +182,33 @@ export default function DashboardPage() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 space-y-5 max-w-7xl mx-auto">
+            <PageShell width="wide">
 
                 {/* ── Header + Quick Actions ── */}
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
-                    <div>
-                        <h1 className="text-3xl font-bold text-white tracking-tight flex items-center gap-3">
-                            <Shield className="h-8 w-8 text-primary" />
-                            Welcome back, {user?.full_name || user?.username}
-                        </h1>
-                        <div className="flex items-center gap-3 ml-11 mt-1">
-                            <p className="text-slate-500 text-sm flex items-center gap-2">
-                                <span className="relative flex h-2 w-2">
-                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-                                    <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
-                                </span>
-                                All systems operational
-                            </p>
-                            {wsGlobalConnected && (
-                                <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-400/70 uppercase tracking-wider">
-                                    <Wifi className="h-3 w-3" /> Live
-                                </span>
-                            )}
-                            {scopedEngagementName && (
-                                <Badge className="bg-purple-500/10 text-purple-400 border-purple-500/20 text-[10px]">
-                                    Scoped: {scopedEngagementName}
-                                </Badge>
-                            )}
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-2 flex-wrap">
+                <PageHeader
+                    icon={Shield}
+                    title={`Welcome back, ${user?.full_name || user?.username}`}
+                    subtitle={<div className="flex items-center gap-3">
+                        <p className="text-slate-500 text-sm flex items-center gap-2">
+                            <span className="relative flex h-2 w-2">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+                                <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
+                            </span>
+                            All systems operational
+                        </p>
+                        {wsGlobalConnected && (
+                            <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-400/70 uppercase tracking-wider">
+                                <Wifi className="h-3 w-3" /> Live
+                            </span>
+                        )}
+                        {scopedEngagementName && (
+                            <Badge className="bg-purple-500/10 text-purple-400 border-purple-500/20 text-[10px]">
+                                Scoped: {scopedEngagementName}
+                            </Badge>
+                        )}
+
+                    </div>}
+                    actions={<>
                         {isEditing ? (
                             <>
                                 <Button size="sm" variant="outline" onClick={() => setPickerOpen(true)}
@@ -243,8 +241,9 @@ export default function DashboardPage() {
                                 </Button>
                             </>
                         )}
-                    </div>
-                </div>
+
+                    </>}
+                />
 
                 {isEditing && (
                     <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-primary/5 border border-primary/20">
@@ -312,7 +311,7 @@ export default function DashboardPage() {
                         </DashboardGrid>
                     )}
                 </div>
-            </div>
+            </PageShell>
 
             {/* Widget Picker Dialog */}
             <WidgetPicker

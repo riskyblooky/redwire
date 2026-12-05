@@ -29,6 +29,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -638,17 +639,9 @@ export default function PlanningPage() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 space-y-6">
+            <PageShell>
                 {/* Header */}
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div>
-                            <h1 className="text-3xl font-bold text-white tracking-tight flex items-center gap-3">
-                                <GanttChart className="h-8 w-8 text-primary" />
-                                Planning
-                            </h1>
-                        </div>
-                    </div>
+                <PageHeader icon={GanttChart} title="Planning" actions={<>
                     <div className="flex items-center gap-3">
                         <div className="flex bg-slate-900 border border-slate-800 rounded-lg overflow-hidden">
                             <Button aria-label="Previous" variant="ghost" size="icon" onClick={prevMonth} disabled={timelineView === 'gantt' && !!(customRange?.start && customRange?.end)} className="text-slate-400 hover:text-white border-r border-slate-800 rounded-none h-9 w-9 disabled:opacity-30">
@@ -668,7 +661,7 @@ export default function PlanningPage() {
                             Propose Engagement
                         </Button>
                     </div>
-                </div>
+                </>} />
 
                 {/* Metrics */}
                 <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
@@ -1413,7 +1406,7 @@ export default function PlanningPage() {
                         </form>
                     </DialogContent>
                 </Dialog>
-            </div>
+            </PageShell>
         </DashboardLayout>
     );
 }

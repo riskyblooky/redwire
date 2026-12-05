@@ -23,6 +23,7 @@ import { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { UserName } from '@/components/ui/user-name';
 import { useSearchParams } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { useEngagements } from '@/lib/hooks/use-engagements';
 import { usePermission } from '@/lib/hooks/use-permissions';
 import {
@@ -453,17 +454,12 @@ export default function ImportsPage() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 max-w-6xl mx-auto space-y-6">
+            <PageShell width="medium">
                 {/* Header */}
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="text-3xl font-bold text-white tracking-tight flex items-center gap-3">
-                            <Upload className="h-8 w-8 text-primary" />
-                            Import Scanner Output
-                        </h1>
-                    </div>
+                <PageHeader icon={Upload} title="Import Scanner Output" actions={<>
                     <StepIndicator current={step} />
-                </div>
+
+                </>} />
 
                 {/* ═══ Step 0: Upload ═══ */}
                 {step === 0 && (
@@ -1054,7 +1050,7 @@ export default function ImportsPage() {
                         </div>
                     </div>
                 )}
-            </div>
+            </PageShell>
         </DashboardLayout>
     );
 }

@@ -23,6 +23,7 @@
 import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -295,219 +296,210 @@ export default function CalendarPage() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 space-y-6">
+            <PageShell>
                 {/* Header */}
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div>
-                            <h1 className="text-3xl font-bold text-white tracking-tight flex items-center gap-3">
-                                <CalendarIcon className="h-8 w-8 text-primary" />
-                                Calendar
-                            </h1>
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                        {/* View mode: Day | Week | Month | Gantt */}
-                        <div className="flex bg-slate-900 border border-slate-800 rounded-lg overflow-hidden">
-                            {([
-                                { id: 'day' as const, label: 'Day', icon: CalendarIcon },
-                                { id: 'week' as const, label: 'Week', icon: LayoutGrid },
-                                { id: 'month' as const, label: 'Month', icon: LayoutGrid },
-                                { id: 'gantt' as const, label: 'Gantt', icon: GanttChart },
-                            ]).map((mode, i) => (
-                                <button
-                                    key={mode.id}
-                                    onClick={() => setViewMode(mode.id)}
-                                    className={cn(
-                                        'flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors',
-                                        i > 0 && 'border-l border-slate-800',
-                                        viewMode === mode.id
-                                            ? 'bg-primary/15 text-primary'
-                                            : 'text-slate-400 hover:text-white',
-                                    )}
-                                >
-                                    <mode.icon className="h-3.5 w-3.5" />
-                                    {mode.label}
-                                </button>
-                            ))}
-                        </div>
-
-                        {/* View My Calendar button */}
-                        <Button
-                            variant={isMyCalendar ? 'default' : 'outline'}
-                            size="sm"
-                            className={isMyCalendar
-                                ? 'bg-primary hover:bg-primary/90 text-white gap-1.5'
-                                : 'border-slate-800 bg-slate-900 text-slate-300 hover:text-white gap-1.5'}
-                            onClick={handleToggleMyCalendar}
-                        >
-                            <Eye className="h-3.5 w-3.5" />
-                            My Calendar
-                        </Button>
-
-                        {/* Team filter badge */}
-                        {filterUserIds.length > 0 && !isMyCalendar && (
-                            <Badge
-                                className="bg-indigo-500/10 text-indigo-400 border-indigo-500/20 gap-1 cursor-pointer hover:bg-indigo-500/20 transition-colors"
-                                onClick={() => setFilterUserIds([])}
-                            >
-                                <Users className="h-3 w-3" />
-                                {filterUserIds.length} filtered
-                                <span className="ml-1 text-indigo-300">×</span>
-                            </Badge>
-                        )}
-
-                        {/* Range nav — label + step scales with view */}
-                        <div className="flex bg-slate-900 border border-slate-800 rounded-lg overflow-hidden">
-                            <Button aria-label="Previous" variant="ghost" size="icon" onClick={prevMonth} className="text-slate-400 hover:text-white border-r border-slate-800 rounded-none h-9 w-9">
-                                <ChevronLeft className="h-4 w-4" />
-                            </Button>
+                <PageHeader icon={CalendarIcon} title="Calendar" actions={<>
+                    {/* View mode: Day | Week | Month | Gantt */}
+                    <div className="flex bg-slate-900 border border-slate-800 rounded-lg overflow-hidden">
+                        {([
+                            { id: 'day' as const, label: 'Day', icon: CalendarIcon },
+                            { id: 'week' as const, label: 'Week', icon: LayoutGrid },
+                            { id: 'month' as const, label: 'Month', icon: LayoutGrid },
+                            { id: 'gantt' as const, label: 'Gantt', icon: GanttChart },
+                        ]).map((mode, i) => (
                             <button
-                                onClick={() => setCurrentDate(new Date())}
-                                className="px-4 flex items-center justify-center font-medium text-white min-w-[180px] text-sm hover:bg-slate-800/50 transition-colors"
-                                title="Jump to today"
+                                key={mode.id}
+                                onClick={() => setViewMode(mode.id)}
+                                className={cn(
+                                    'flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors',
+                                    i > 0 && 'border-l border-slate-800',
+                                    viewMode === mode.id
+                                        ? 'bg-primary/15 text-primary'
+                                        : 'text-slate-400 hover:text-white',
+                                )}
                             >
-                                {navLabel}
+                                <mode.icon className="h-3.5 w-3.5" />
+                                {mode.label}
                             </button>
-                            <Button aria-label="Next" variant="ghost" size="icon" onClick={nextMonth} className="text-slate-400 hover:text-white border-l border-slate-800 rounded-none h-9 w-9">
-                                <ChevronRight className="h-4 w-4" />
-                            </Button>
-                        </div>
-
-                        {/* New Event */}
-                        <Dialog open={isDialogOpen} onOpenChange={(open) => {
-                            // Without calendar_create only an out-of-office block can be added.
-                            if (open && !canCreateEvents && newEvent.event_type !== 'OOO') {
-                                setNewEvent({ ...newEvent, event_type: 'OOO', title: `${currentUser?.full_name || currentUser?.username || ''} - OoO` });
-                            }
-                            setIsDialogOpen(open);
-                        }}>
-                            <DialogTrigger asChild>
-                                <Button size="sm" className="bg-primary hover:bg-primary/90">
-                                    <Plus className="h-4 w-4 mr-2" /> New Event
-                                </Button>
-                            </DialogTrigger>
-                            <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-[425px]">
-                                <form onSubmit={handleCreateEvent}>
-                                    <DialogHeader>
-                                        <DialogTitle>Create Calendar Event</DialogTitle>
-                                    </DialogHeader>
-                                    <div className="grid gap-4 py-4">
-                                        {/* Event Type Toggle */}
-                                        <div className="space-y-2">
-                                            <Label>Event Type</Label>
-                                            <div className="flex gap-2">
-                                                {canCreateEvents && <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant={newEvent.event_type === 'EVENT' ? 'default' : 'outline'}
-                                                    className={newEvent.event_type === 'EVENT'
-                                                        ? 'bg-primary hover:bg-primary/90 text-white flex-1'
-                                                        : 'border-slate-700 text-slate-400 hover:text-white flex-1'}
-                                                    onClick={() => setNewEvent({ ...newEvent, event_type: 'EVENT', title: newEvent.event_type === 'OOO' ? '' : newEvent.title })}
-                                                >
-                                                    <Clock className="h-3.5 w-3.5 mr-1.5" />
-                                                    Ops Event
-                                                </Button>}
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant={newEvent.event_type === 'OOO' ? 'default' : 'outline'}
-                                                    className={newEvent.event_type === 'OOO'
-                                                        ? 'bg-red-600 hover:bg-red-700 text-white flex-1'
-                                                        : 'border-slate-700 text-slate-400 hover:text-white flex-1'}
-                                                    onClick={() => setNewEvent({ ...newEvent, event_type: 'OOO', title: `${currentUser?.full_name || currentUser?.username || ''} - OoO` })}
-                                                >
-                                                    <TreePalm className="h-3.5 w-3.5 mr-1.5" />
-                                                    Out of Office
-                                                </Button>
-                                            </div>
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label>Title</Label>
-                                            <Input value={newEvent.title} onChange={e => setNewEvent({ ...newEvent, title: e.target.value })} placeholder={newEvent.event_type === 'OOO' ? 'Out of Office' : 'e.g., Daily Standup'} className="bg-slate-800 border-slate-700" required />
-                                        </div>
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <div className="space-y-2">
-                                                <Label>Start</Label>
-                                                <Input type="datetime-local" value={newEvent.start_time} onChange={e => setNewEvent({ ...newEvent, start_time: e.target.value })} className="bg-slate-800 border-slate-700 text-xs" required />
-                                            </div>
-                                            <div className="space-y-2">
-                                                <Label>End</Label>
-                                                <Input type="datetime-local" value={newEvent.end_time} onChange={e => setNewEvent({ ...newEvent, end_time: e.target.value })} className="bg-slate-800 border-slate-700 text-xs" required />
-                                            </div>
-                                        </div>
-                                        {newEvent.event_type === 'EVENT' && (
-                                            <div className="space-y-2">
-                                                <Label>Description</Label>
-                                                <Textarea value={newEvent.description} onChange={e => setNewEvent({ ...newEvent, description: e.target.value })} placeholder="Notes..." className="bg-slate-800 border-slate-700" />
-                                            </div>
-                                        )}
-                                    </div>
-                                    <DialogFooter>
-                                        <Button type="submit" className={newEvent.event_type === 'OOO' ? 'bg-red-600 hover:bg-red-700' : 'bg-primary hover:bg-primary/90'} disabled={createEvent.isPending}>
-                                            {newEvent.event_type === 'OOO' ? 'Add OOO' : 'Add Event'}
-                                        </Button>
-                                    </DialogFooter>
-                                </form>
-                            </DialogContent>
-                        </Dialog>
-
-                        {/* Find Engagement */}
-                        <Popover open={isSearchOpen} onOpenChange={setIsSearchOpen}>
-                            <PopoverTrigger asChild>
-                                <Button
-                                    variant="outline" role="combobox"
-                                    aria-expanded={isSearchOpen}
-                                    className="w-[200px] justify-between border-slate-800 bg-slate-900 text-slate-300 hover:text-white"
-                                >
-                                    <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
-                                    Find Engagement...
-                                </Button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-[300px] p-0 bg-slate-900 border-slate-800">
-                                <Command className="bg-slate-900 border-none">
-                                    <CommandInput placeholder="Search engagements..." className="text-white bg-slate-900" />
-                                    <CommandList>
-                                        <CommandEmpty>No engagement found.</CommandEmpty>
-                                        <CommandGroup>
-                                            {allEngagements.map((eng) => (
-                                                <CommandItem
-                                                    key={eng.id}
-                                                    value={`${eng.name} ${eng.client_name}`}
-                                                    onSelect={() => {
-                                                        if (eng.start_date) {
-                                                            setCurrentMonth(parseISO(eng.start_date));
-                                                        }
-                                                        setSelectedEvent({
-                                                            id: eng.id,
-                                                            title: `${eng.name} (${eng.client_name})`,
-                                                            description: eng.description,
-                                                            start: eng.start_date,
-                                                            end: eng.end_date,
-                                                            type: 'engagement',
-                                                            color: 'purple',
-                                                            status: eng.status,
-                                                            assigned_users: eng.assigned_users
-                                                        });
-                                                        setIsSearchOpen(false);
-                                                    }}
-                                                    className="text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer p-2 flex flex-col items-start gap-1"
-                                                >
-                                                    <div className="flex items-center gap-2">
-                                                        <Target className="h-3.5 w-3.5 text-purple-400" />
-                                                        <span className="font-bold">{eng.name}</span>
-                                                    </div>
-                                                    <span className="text-[10px] text-slate-500 ml-5">{eng.client_name}</span>
-                                                </CommandItem>
-                                            ))}
-                                        </CommandGroup>
-                                    </CommandList>
-                                </Command>
-                            </PopoverContent>
-                        </Popover>
+                        ))}
                     </div>
-                </div>
+
+                    {/* View My Calendar button */}
+                    <Button
+                        variant={isMyCalendar ? 'default' : 'outline'}
+                        size="sm"
+                        className={isMyCalendar
+                            ? 'bg-primary hover:bg-primary/90 text-white gap-1.5'
+                            : 'border-slate-800 bg-slate-900 text-slate-300 hover:text-white gap-1.5'}
+                        onClick={handleToggleMyCalendar}
+                    >
+                        <Eye className="h-3.5 w-3.5" />
+                        My Calendar
+                    </Button>
+
+                    {/* Team filter badge */}
+                    {filterUserIds.length > 0 && !isMyCalendar && (
+                        <Badge
+                            className="bg-indigo-500/10 text-indigo-400 border-indigo-500/20 gap-1 cursor-pointer hover:bg-indigo-500/20 transition-colors"
+                            onClick={() => setFilterUserIds([])}
+                        >
+                            <Users className="h-3 w-3" />
+                            {filterUserIds.length} filtered
+                            <span className="ml-1 text-indigo-300">×</span>
+                        </Badge>
+                    )}
+
+                    {/* Range nav — label + step scales with view */}
+                    <div className="flex bg-slate-900 border border-slate-800 rounded-lg overflow-hidden">
+                        <Button aria-label="Previous" variant="ghost" size="icon" onClick={prevMonth} className="text-slate-400 hover:text-white border-r border-slate-800 rounded-none h-9 w-9">
+                            <ChevronLeft className="h-4 w-4" />
+                        </Button>
+                        <button
+                            onClick={() => setCurrentDate(new Date())}
+                            className="px-4 flex items-center justify-center font-medium text-white min-w-[180px] text-sm hover:bg-slate-800/50 transition-colors"
+                            title="Jump to today"
+                        >
+                            {navLabel}
+                        </button>
+                        <Button aria-label="Next" variant="ghost" size="icon" onClick={nextMonth} className="text-slate-400 hover:text-white border-l border-slate-800 rounded-none h-9 w-9">
+                            <ChevronRight className="h-4 w-4" />
+                        </Button>
+                    </div>
+
+                    {/* New Event */}
+                    <Dialog open={isDialogOpen} onOpenChange={(open) => {
+                        // Without calendar_create only an out-of-office block can be added.
+                        if (open && !canCreateEvents && newEvent.event_type !== 'OOO') {
+                            setNewEvent({ ...newEvent, event_type: 'OOO', title: `${currentUser?.full_name || currentUser?.username || ''} - OoO` });
+                        }
+                        setIsDialogOpen(open);
+                    }}>
+                        <DialogTrigger asChild>
+                            <Button size="sm" className="bg-primary hover:bg-primary/90">
+                                <Plus className="h-4 w-4 mr-2" /> New Event
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-[425px]">
+                            <form onSubmit={handleCreateEvent}>
+                                <DialogHeader>
+                                    <DialogTitle>Create Calendar Event</DialogTitle>
+                                </DialogHeader>
+                                <div className="grid gap-4 py-4">
+                                    {/* Event Type Toggle */}
+                                    <div className="space-y-2">
+                                        <Label>Event Type</Label>
+                                        <div className="flex gap-2">
+                                            {canCreateEvents && <Button
+                                                type="button"
+                                                size="sm"
+                                                variant={newEvent.event_type === 'EVENT' ? 'default' : 'outline'}
+                                                className={newEvent.event_type === 'EVENT'
+                                                    ? 'bg-primary hover:bg-primary/90 text-white flex-1'
+                                                    : 'border-slate-700 text-slate-400 hover:text-white flex-1'}
+                                                onClick={() => setNewEvent({ ...newEvent, event_type: 'EVENT', title: newEvent.event_type === 'OOO' ? '' : newEvent.title })}
+                                            >
+                                                <Clock className="h-3.5 w-3.5 mr-1.5" />
+                                                Ops Event
+                                            </Button>}
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant={newEvent.event_type === 'OOO' ? 'default' : 'outline'}
+                                                className={newEvent.event_type === 'OOO'
+                                                    ? 'bg-red-600 hover:bg-red-700 text-white flex-1'
+                                                    : 'border-slate-700 text-slate-400 hover:text-white flex-1'}
+                                                onClick={() => setNewEvent({ ...newEvent, event_type: 'OOO', title: `${currentUser?.full_name || currentUser?.username || ''} - OoO` })}
+                                            >
+                                                <TreePalm className="h-3.5 w-3.5 mr-1.5" />
+                                                Out of Office
+                                            </Button>
+                                        </div>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Title</Label>
+                                        <Input value={newEvent.title} onChange={e => setNewEvent({ ...newEvent, title: e.target.value })} placeholder={newEvent.event_type === 'OOO' ? 'Out of Office' : 'e.g., Daily Standup'} className="bg-slate-800 border-slate-700" required />
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="space-y-2">
+                                            <Label>Start</Label>
+                                            <Input type="datetime-local" value={newEvent.start_time} onChange={e => setNewEvent({ ...newEvent, start_time: e.target.value })} className="bg-slate-800 border-slate-700 text-xs" required />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label>End</Label>
+                                            <Input type="datetime-local" value={newEvent.end_time} onChange={e => setNewEvent({ ...newEvent, end_time: e.target.value })} className="bg-slate-800 border-slate-700 text-xs" required />
+                                        </div>
+                                    </div>
+                                    {newEvent.event_type === 'EVENT' && (
+                                        <div className="space-y-2">
+                                            <Label>Description</Label>
+                                            <Textarea value={newEvent.description} onChange={e => setNewEvent({ ...newEvent, description: e.target.value })} placeholder="Notes..." className="bg-slate-800 border-slate-700" />
+                                        </div>
+                                    )}
+                                </div>
+                                <DialogFooter>
+                                    <Button type="submit" className={newEvent.event_type === 'OOO' ? 'bg-red-600 hover:bg-red-700' : 'bg-primary hover:bg-primary/90'} disabled={createEvent.isPending}>
+                                        {newEvent.event_type === 'OOO' ? 'Add OOO' : 'Add Event'}
+                                    </Button>
+                                </DialogFooter>
+                            </form>
+                        </DialogContent>
+                    </Dialog>
+
+                    {/* Find Engagement */}
+                    <Popover open={isSearchOpen} onOpenChange={setIsSearchOpen}>
+                        <PopoverTrigger asChild>
+                            <Button
+                                variant="outline" role="combobox"
+                                aria-expanded={isSearchOpen}
+                                className="w-[200px] justify-between border-slate-800 bg-slate-900 text-slate-300 hover:text-white"
+                            >
+                                <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
+                                Find Engagement...
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[300px] p-0 bg-slate-900 border-slate-800">
+                            <Command className="bg-slate-900 border-none">
+                                <CommandInput placeholder="Search engagements..." className="text-white bg-slate-900" />
+                                <CommandList>
+                                    <CommandEmpty>No engagement found.</CommandEmpty>
+                                    <CommandGroup>
+                                        {allEngagements.map((eng) => (
+                                            <CommandItem
+                                                key={eng.id}
+                                                value={`${eng.name} ${eng.client_name}`}
+                                                onSelect={() => {
+                                                    if (eng.start_date) {
+                                                        setCurrentMonth(parseISO(eng.start_date));
+                                                    }
+                                                    setSelectedEvent({
+                                                        id: eng.id,
+                                                        title: `${eng.name} (${eng.client_name})`,
+                                                        description: eng.description,
+                                                        start: eng.start_date,
+                                                        end: eng.end_date,
+                                                        type: 'engagement',
+                                                        color: 'purple',
+                                                        status: eng.status,
+                                                        assigned_users: eng.assigned_users
+                                                    });
+                                                    setIsSearchOpen(false);
+                                                }}
+                                                className="text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer p-2 flex flex-col items-start gap-1"
+                                            >
+                                                <div className="flex items-center gap-2">
+                                                    <Target className="h-3.5 w-3.5 text-purple-400" />
+                                                    <span className="font-bold">{eng.name}</span>
+                                                </div>
+                                                <span className="text-[10px] text-slate-500 ml-5">{eng.client_name}</span>
+                                            </CommandItem>
+                                        ))}
+                                    </CommandGroup>
+                                </CommandList>
+                            </Command>
+                        </PopoverContent>
+                    </Popover>
+
+                </>} />
 
                 {/* Management Metrics Strip */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -830,7 +822,7 @@ export default function CalendarPage() {
                         </Card>
                     </div>
                 </div>
-            </div>
+            </PageShell>
             <ConfirmDialog />
         </DashboardLayout>
     );

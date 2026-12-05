@@ -31,6 +31,7 @@ import { userRefName } from '@/lib/user-ref';
 
 import { useState, useMemo } from 'react';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -259,18 +260,9 @@ export default function RemediationPage() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 space-y-6 w-full">
+            <PageShell>
                 {/* Header */}
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div>
-                            <h1 className="text-3xl font-bold text-white flex items-center gap-3">
-                                <ClipboardCheck className="h-8 w-8 text-primary" />
-                                Remediation
-                            </h1>
-                        </div>
-                    </div>
-                </div>
+                <PageHeader icon={ClipboardCheck} title="Remediation" />
 
                 {/* Engagement Selector */}
                 <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-md">
@@ -820,7 +812,7 @@ export default function RemediationPage() {
                         </Tabs>
                     </>
                 )}
-            </div>
+            </PageShell>
 
             {/* Remediation Prompt Dialog */}
             <Dialog open={!!remediatePrompt} onOpenChange={(open) => !open && setRemediatePrompt(null)}>

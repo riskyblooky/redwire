@@ -18,6 +18,7 @@
 
 import { useState, useMemo, useCallback } from 'react';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -586,15 +587,9 @@ export default function ClientsPage() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 space-y-6 max-w-6xl mx-auto">
+            <PageShell width="medium">
                 {/* Header */}
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <h1 className="text-3xl font-bold text-white flex items-center gap-3">
-                            <Building2 className="h-8 w-8 text-primary" />
-                            Client Registry
-                        </h1>
-                    </div>
+                <PageHeader icon={Building2} title="Client Registry" actions={<>
                     <div className="flex items-center gap-2">
                         {canManage && <Button
                             onClick={() => openCreateDialog()}
@@ -604,7 +599,7 @@ export default function ClientsPage() {
                             New Client
                         </Button>}
                     </div>
-                </div>
+                </>} />
 
                 {/* Stats Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -805,7 +800,7 @@ export default function ClientsPage() {
                     client={selectedClient}
                     hasDescendants={!!selectedClient && (flatClients?.some(c => c.parent_id === selectedClient.id) ?? false)}
                 />
-            </div>
+            </PageShell>
 
             {/* ============ Create/Edit Client Dialog ============ */}
             <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>

@@ -29,6 +29,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { parseUTCDate } from '@/lib/utils';
 import { displayName } from '@/lib/display-name';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import {
     Zap, Plus, Trash2, Search, ArrowRight, Bell, Globe, Mail, Users, Shield,
     Settings, Activity, FileText, AlertTriangle, CheckCircle, Pencil, X, Play,
@@ -952,25 +953,14 @@ export default function AutomationsPage() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 max-w-6xl mx-auto">
+            <PageShell width="medium">
                 {/* Header */}
-                <div className="flex items-center justify-between mb-6">
-                    <div className="flex items-center gap-3">
-                        <div>
-                            <h1 className="text-3xl font-bold text-white flex items-center gap-3">
-                                <Zap className="h-8 w-8 text-primary" />
-                                Automations
-                            </h1>
-                            <p className="text-sm text-slate-400">
-                                {(rules || []).length} rule{(rules || []).length !== 1 ? 's' : ''} • {enabledCount} active
-                            </p>
-                        </div>
-                    </div>
+                <PageHeader icon={Zap} title="Automations" subtitle={<>{(rules || []).length} rule{(rules || []).length !== 1 ? 's' : ''} • {enabledCount} active</>} actions={<>
                     {canCreate && <Button onClick={handleCreate} className="bg-primary hover:bg-primary/90 text-white gap-2">
                         <Plus className="h-4 w-4" />
                         {scope === 'personal' ? 'New Personal Rule' : 'New Rule'}
                     </Button>}
-                </div>
+                </>} />
 
                 {/* Scope tabs */}
                 <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-lg p-1 w-fit mb-4">
@@ -1045,7 +1035,7 @@ export default function AutomationsPage() {
                 )}
 
                 <ConfirmDialog />
-            </div>
+            </PageShell>
         </DashboardLayout>
     );
 }

@@ -16,6 +16,7 @@ import { readPref, writePref } from '@/lib/prefs';
 import { Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -576,15 +577,9 @@ function EngagementsList() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 space-y-6">
+            <PageShell>
                 {/* Page Header */}
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="text-3xl font-bold text-white flex items-center gap-3">
-                            <Briefcase className="h-8 w-8 text-primary" />
-                            Engagements
-                        </h1>
-                    </div>
+                <PageHeader icon={Briefcase} title="Engagements" actions={<>
                     <div className="flex items-center gap-2">
                         <input
                             ref={importInputRef}
@@ -614,7 +609,7 @@ function EngagementsList() {
                         </Button>
                         </>}
                     </div>
-                </div>
+                </>} />
 
                 {/* Filters and Search */}
                 <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
@@ -1040,7 +1035,7 @@ function EngagementsList() {
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
-            </div>
+            </PageShell>
         </DashboardLayout>
     );
 }

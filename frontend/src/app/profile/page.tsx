@@ -30,6 +30,7 @@
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { useAuthedImageUrl } from '@/lib/hooks/use-authed-image';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -331,16 +332,9 @@ export default function ProfilePage() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 space-y-6">
+            <PageShell>
                 {/* Page Header */}
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="text-3xl font-bold text-white tracking-tight flex items-center gap-3">
-                            <User className="h-8 w-8 text-primary" />
-                            User Profile
-                        </h1>
-                    </div>
-                </div>
+                <PageHeader icon={User} title="User Profile" />
 
                 {/* Tab Navigation */}
                 <div className="flex items-center gap-1 bg-slate-900/50 border border-slate-800 rounded-xl p-1 w-fit">
@@ -911,7 +905,7 @@ export default function ProfilePage() {
                         <NotificationSettingsCard />
                     </div>
                 )}
-            </div>
+            </PageShell>
 
             {/* ═══════ RECOVERY CODES MODAL ═══════ */}
             {/* Shown once after 2FA enrollment or regeneration. Blocks until

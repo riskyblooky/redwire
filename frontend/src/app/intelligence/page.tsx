@@ -24,6 +24,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -195,17 +196,9 @@ function Intelligence() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 space-y-6">
+            <PageShell>
                 {/* Page Header */}
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div>
-                            <h1 className="text-3xl font-bold text-white flex items-center gap-3">
-                                <Radar className="h-8 w-8 text-primary" />
-                                Intelligence
-                            </h1>
-                        </div>
-                    </div>
+                <PageHeader icon={Radar} title="Intelligence" actions={<>
                     <div className="flex items-center gap-2">
                         {canManageFeeds && (
                         <Button
@@ -234,7 +227,7 @@ function Intelligence() {
                         </Button>
                         )}
                     </div>
-                </div>
+                </>} />
 
                 {/* Tabs */}
                 <div className="flex gap-1 bg-slate-900/50 border border-slate-800 rounded-lg p-1 w-fit">
@@ -432,7 +425,7 @@ function Intelligence() {
                         )}
                     </div>
                 )}
-            </div>
+            </PageShell>
 
             {/* ── Create Intel Dialog ─────────────────────────────── */}
             <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>

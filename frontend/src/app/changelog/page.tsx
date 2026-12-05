@@ -2,6 +2,7 @@
 
 import { ScrollText } from 'lucide-react';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { useChangelog } from '@/lib/hooks/use-changelog';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -13,15 +14,12 @@ export default function ChangelogPage() {
 
     return (
         <DashboardLayout>
-            <div className="mx-auto max-w-3xl space-y-4 p-6">
-                <div>
-                    <h1 className="flex items-center gap-3 text-3xl font-bold text-white">
-                        <ScrollText className="h-8 w-8 text-primary" /> Changelog
-                    </h1>
-                    {data?.current_version && (
-                        <p className="text-sm text-slate-500">Currently running v{data.current_version}</p>
-                    )}
-                </div>
+            <PageShell width="prose">
+                <PageHeader
+                    icon={ScrollText}
+                    title="Changelog"
+                    subtitle={data?.current_version ? `Currently running v${data.current_version}` : undefined}
+                />
 
                 {isLoading ? (
                     <PageLoader className="py-16" />
@@ -47,7 +45,7 @@ export default function ChangelogPage() {
                         ))}
                     </div>
                 )}
-            </div>
+            </PageShell>
         </DashboardLayout>
     );
 }

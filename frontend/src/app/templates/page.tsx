@@ -78,6 +78,7 @@ import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialo
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { relevanceComparator } from '@/lib/search-relevance';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { TECHNIQUE_MAP } from '@/lib/attack-data';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -358,22 +359,16 @@ function Templates() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 space-y-6 max-w-7xl mx-auto">
+            <PageShell width="wide">
                 {/* Page Header */}
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="text-3xl font-bold text-white flex items-center gap-3">
-                            <BookOpen className="h-8 w-8 text-primary" />
-                            Templates
-                        </h1>
-                    </div>
+                <PageHeader icon={BookOpen} title="Templates" actions={<>
                     {!canManage && (
                         <Badge variant="outline" className="bg-amber-500/10 text-amber-400 border-amber-500/20 gap-1.5">
                             <ShieldAlert className="h-3.5 w-3.5" />
                             View Only
                         </Badge>
                     )}
-                </div>
+                </>} />
 
                 {/* Tabs */}
                 <Tabs value={tabState.tab} onValueChange={(tab) => setTabState({ tab })} className="space-y-4">
@@ -952,7 +947,7 @@ function Templates() {
                 </Dialog>
 
                 <ConfirmDialog />
-            </div>
+            </PageShell>
         </DashboardLayout>
     );
 }

@@ -29,6 +29,7 @@ import { useTags, useCreateTag, useUpdateTag, useDeleteTag, Tag } from '@/lib/ho
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { relevanceComparator } from '@/lib/search-relevance';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -182,22 +183,16 @@ export default function TagsPage() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 space-y-6 max-w-7xl mx-auto">
+            <PageShell width="wide">
                 {/* Page Header */}
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="text-3xl font-bold text-white flex items-center gap-3">
-                            <TagsIcon className="h-8 w-8 text-primary" />
-                            Tags
-                        </h1>
-                    </div>
+                <PageHeader icon={TagsIcon} title="Tags" actions={<>
                     {!canManage && (
                         <Badge variant="outline" className="bg-amber-500/10 text-amber-400 border-amber-500/20 gap-1.5">
                             <ShieldAlert className="h-3.5 w-3.5" />
                             View Only
                         </Badge>
                     )}
-                </div>
+                </>} />
 
                 {/* Tabs */}
                 <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as keyof typeof TAB_TO_TYPE)} className="space-y-4">
@@ -549,7 +544,7 @@ export default function TagsPage() {
                         </Card>
                     </TabsContent>
                 </Tabs>
-            </div>
+            </PageShell>
 
             {/* ─── Create Dialog ─── */}
             <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>

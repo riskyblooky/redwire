@@ -21,6 +21,7 @@ import { readJsonPref, writeJsonPref } from '@/lib/prefs';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { useGlobalSearch, SearchResultCategory, SearchResultItem } from '@/lib/hooks/use-search';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -654,25 +655,19 @@ function SearchPageContent() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 max-w-5xl mx-auto space-y-5">
+            <PageShell width="narrow">
                 {/* Header */}
-                <div className="flex items-start justify-between">
-                    <div>
-                        <div className="flex items-center gap-3 mb-1">
-                            <Search className="h-8 w-8 text-primary" />
-                            <h1 className="text-3xl font-bold text-white">Advanced Search</h1>
-                        </div>
-                        <p className="text-sm text-slate-400 ml-11">
-                            Boolean operators · Field dorks · Quoted phrases · Cross-resource search
-                        </p>
-                    </div>
-                    {urlQuery && !isLoading && data && (
+                <PageHeader
+                    icon={Search}
+                    title="Advanced Search"
+                    subtitle="Boolean operators · Field dorks · Quoted phrases · Cross-resource search"
+                    actions={urlQuery && !isLoading && data ? (
                         <div className="text-right shrink-0">
                             <p className="text-lg font-bold text-white">{totalResults}</p>
                             <p className="text-xs text-slate-500">results</p>
                         </div>
-                    )}
-                </div>
+                    ) : undefined}
+                />
 
                 {/* Search Input */}
                 <SearchInput
@@ -812,7 +807,7 @@ function SearchPageContent() {
                     open={!!previewItem}
                     onClose={() => { setPreviewItem(null); setPreviewCategory(null); }}
                 />
-            </div>
+            </PageShell>
         </DashboardLayout>
     );
 }

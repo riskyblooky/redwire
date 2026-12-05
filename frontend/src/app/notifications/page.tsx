@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import {
     useNotificationsBrowse, useMarkRead, useMarkUnread, useMarkAllRead,
     useClearAllNotifications, useDeleteNotification, useNotificationPreferences,
@@ -103,37 +104,30 @@ function NotificationsList() {
 
     return (
         <DashboardLayout>
-            <div className="mx-auto max-w-5xl space-y-4 p-6">
+            <PageShell width="narrow">
                 {/* Header */}
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <h1 className="flex items-center gap-3 text-3xl font-bold text-white">
-                            <Bell className="h-8 w-8 text-primary" /> Notifications
-                        </h1>
-                        <p className="text-sm text-slate-500">{total} total</p>
-                    </div>
-                    <div className="flex gap-2">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="gap-1.5 border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white"
-                            onClick={() => markAllRead.mutate(undefined, { onSuccess: () => toast.success('All notifications marked read'), onError: (e) => toast.error(apiErrorMessage(e, 'Could not mark notifications read')) })}
-                        >
-                            <CheckCheck className="h-3.5 w-3.5" /> Mark all read
-                        </Button>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="gap-1.5 border-red-500/30 bg-slate-900 text-red-400 hover:bg-red-500/10 hover:text-red-300"
-                            onClick={async () => {
-                                if (!await confirm({ title: 'Clear All Notifications', description: 'Delete all your notifications? This cannot be undone.', confirmLabel: 'Clear' })) return;
-                                clearAll.mutate(undefined, { onSuccess: () => toast.success('Notifications cleared'), onError: (e) => toast.error(apiErrorMessage(e, 'Could not clear notifications')) });
-                            }}
-                        >
-                            <Trash2 className="h-3.5 w-3.5" /> Clear all
-                        </Button>
-                    </div>
-                </div>
+                <PageHeader icon={Bell} title="Notifications" subtitle={`${total} total`} actions={<>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5 border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white"
+                        onClick={() => markAllRead.mutate(undefined, { onSuccess: () => toast.success('All notifications marked read'), onError: (e) => toast.error(apiErrorMessage(e, 'Could not mark notifications read')) })}
+                    >
+                        <CheckCheck className="h-3.5 w-3.5" /> Mark all read
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5 border-red-500/30 bg-slate-900 text-red-400 hover:bg-red-500/10 hover:text-red-300"
+                        onClick={async () => {
+                            if (!await confirm({ title: 'Clear All Notifications', description: 'Delete all your notifications? This cannot be undone.', confirmLabel: 'Clear' })) return;
+                            clearAll.mutate(undefined, { onSuccess: () => toast.success('Notifications cleared'), onError: (e) => toast.error(apiErrorMessage(e, 'Could not clear notifications')) });
+                        }}
+                    >
+                        <Trash2 className="h-3.5 w-3.5" /> Clear all
+                    </Button>
+
+                </>} />
 
                 {/* Filters */}
                 <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-800/50 bg-slate-950/30 p-3">
@@ -275,7 +269,7 @@ function NotificationsList() {
                     page={p.page} pageSize={p.size} total={total} isFetching={isFetching}
                     onPageChange={(n) => setP({ page: n })} onPageSizeChange={(n) => setP({ size: n })}
                 />
-            </div>
+            </PageShell>
             <ConfirmDialog />
         </DashboardLayout>
     );
