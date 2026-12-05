@@ -33,7 +33,7 @@ from models.markdown_image import MarkdownImage
 from models.engagement import Engagement
 from models.permission import Permission
 from auth.dependencies import get_current_user
-from auth.rbac import has_engagement_perm
+from auth.rbac import has_engagement_perm, permission_denied
 from utils import storage_tx
 from utils.storage import storage_service
 from utils.uploads import sanitize_original_filename
@@ -66,10 +66,7 @@ _EXT_FALLBACK = {
 async def _check_engagement_view(user: User, engagement_id: str, db: AsyncSession) -> None:
     """Raise 403 unless user has view access to the engagement."""
     if not await has_engagement_perm(user, engagement_id, Permission.ENGAGEMENT_VIEW, db):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You don't have permission to access this engagement",
-        )
+        raise permission_denied(Permission.ENGAGEMENT_VIEW, "view this engagement's images")
 
 
 async def _check_engagement_write(user: User, engagement_id: str, db: AsyncSession) -> None:

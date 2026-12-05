@@ -143,7 +143,7 @@ async def list_rules(
         filters = [AutomationRule.owner_user_id == current_user.id]
     else:
         if not await has_global_permission(current_user, Permission.AUTOMATION_VIEW, db):
-            raise HTTPException(status_code=403, detail="You don't have permission to view automations")
+            raise permission_denied(Permission.AUTOMATION_VIEW, "view org automation rules")
         filters = [AutomationRule.owner_user_id.is_(None)]
     if trigger_type:
         filters.append(AutomationRule.trigger_type.in_(trigger_type))
@@ -211,7 +211,7 @@ async def create_rule(
 
     # ── Org rule path (existing semantics) ────────────────────────────
     if not await has_global_permission(current_user, Permission.AUTOMATION_CREATE, db):
-        raise HTTPException(status_code=403, detail="You don't have permission to create automations")
+        raise permission_denied(Permission.AUTOMATION_CREATE, "create org automation rules")
 
     # GHSA-jvcx-44v2-gc9m: gate the rule's scope.
     is_admin = writes_every_engagement(current_user)
