@@ -9,7 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { ChevronDown, ChevronUp, CheckCircle2, MessageSquare, Trash2, Quote as QuoteIcon } from 'lucide-react';
 import CommentItem from './comment-item';
 import NewCommentForm from './new-comment-form';
-import { useConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
+import { toast } from 'sonner';
 import { fieldLabel } from './field-labels';
 import { Spinner } from '@/components/ui/spinner';
 
@@ -58,10 +59,14 @@ export default function ThreadCard({ thread, currentUserId, users, targetComment
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
     const handleToggleResolved = async () => {
-        await updateThread.mutateAsync({
-            id: thread.id,
-            is_resolved: !thread.is_resolved,
-        });
+        try {
+            await updateThread.mutateAsync({
+                id: thread.id,
+                is_resolved: !thread.is_resolved,
+            });
+        } catch (error) {
+            toast.error(getErrorMessage(error, 'Failed to update thread'));
+        }
     };
 
     const handleDelete = async () => {
@@ -70,7 +75,11 @@ export default function ThreadCard({ thread, currentUserId, users, targetComment
             description: `Delete thread "${thread.title}" and all its comments?`,
         });
         if (!confirmed) return;
-        await deleteThread.mutateAsync(thread.id);
+        try {
+            await deleteThread.mutateAsync(thread.id);
+        } catch (error) {
+            toast.error(getErrorMessage(error, 'Failed to delete thread'));
+        }
     };
 
 

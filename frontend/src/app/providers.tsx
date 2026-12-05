@@ -82,12 +82,35 @@ const queryClient = new QueryClient({
     },
 });
 
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
+import { isAxiosError } from 'axios';
+import { getErrorMessage } from '@/lib/api';
+
+/**
+ * Safety net for a request nobody handled: an awaited mutateAsync / api call
+ * without a catch used to fail silently. Fires only for rejections no code
+ * caught, so a site that catches and toasts never toasts twice. 401 is left
+ * to the refresh / logout flow; cancelled requests are not errors.
+ */
+function UnhandledRequestErrors() {
+    useEffect(() => {
+        const onRejection = (event: PromiseRejectionEvent) => {
+            const err = event.reason;
+            if (!isAxiosError(err) || err.code === 'ERR_CANCELED' || err.response?.status === 401) return;
+            event.preventDefault();
+            toast.error(getErrorMessage(err, 'Something went wrong. Please try again.'));
+        };
+        window.addEventListener('unhandledrejection', onRejection);
+        return () => window.removeEventListener('unhandledrejection', onRejection);
+    }, []);
+    return null;
+}
 
 export function Providers({ children }: { children: ReactNode }) {
     return (
         <QueryClientProvider client={queryClient}>
             <ThemeApplier />
+            <UnhandledRequestErrors />
             <AuthGuard>
                 {children}
                 <AiChatbot />
