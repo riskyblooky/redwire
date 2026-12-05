@@ -22,6 +22,8 @@
  */
 'use client';
 
+import { Tabs } from '@/components/ui/tabs';
+import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
 import { Suspense, useEffect, useState } from 'react';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
@@ -230,26 +232,13 @@ function Intelligence() {
                 </>} />
 
                 {/* Tabs */}
-                <div className="flex gap-1 bg-slate-900/50 border border-slate-800 rounded-lg p-1 w-fit">
-                    {tabs.map(tab => (
-                        <button
-                            key={tab.key}
-                            onClick={() => setActiveTab(tab.key)}
-                            className={`px-4 py-2 rounded-md text-sm font-medium transition-all flex items-center gap-2 ${
-                                activeTab === tab.key
-                                    ? 'bg-primary/15 text-primary shadow-sm'
-                                    : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
-                            }`}
-                        >
-                            {tab.label}
-                            <span className={`text-xs px-1.5 py-0.5 rounded-full ${
-                                activeTab === tab.key ? 'bg-primary/20 text-primary' : 'bg-slate-700/50 text-slate-500'
-                            }`}>
-                                {tab.count}
-                            </span>
-                        </button>
-                    ))}
-                </div>
+                <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)}>
+                    <SubTabsList>
+                        {tabs.map(tab => (
+                            <SubTabsTrigger key={tab.key} value={tab.key} count={tab.count}>{tab.label}</SubTabsTrigger>
+                        ))}
+                    </SubTabsList>
+                </Tabs>
 
                 {/* ── Intel Items Tab ─────────────────────────────── */}
                 {activeTab === 'items' && (

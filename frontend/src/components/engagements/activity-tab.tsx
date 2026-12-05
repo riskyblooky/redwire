@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
 import { Rss, Table as TableIcon } from 'lucide-react';
 import { LogsTab } from './logs-tab';
 import { ActivityFeedTab } from './activity-feed-tab';
@@ -16,22 +17,10 @@ export function ActivityTab({ engagementId }: { engagementId: string }) {
 
     return (
         <Tabs value={sub} onValueChange={(v) => setSub(v as 'feed' | 'log')} className="space-y-4">
-            <TabsList className="bg-slate-950/40 border border-slate-800/60 p-1 h-auto rounded-lg gap-0.5">
-                <TabsTrigger
-                    value="feed"
-                    className="px-3 h-8 rounded-md text-xs font-semibold border border-transparent data-[state=active]:bg-orange-500/10 data-[state=active]:text-orange-400 data-[state=active]:border-orange-500/30 hover:text-orange-400/80 transition-colors"
-                >
-                    <Rss className="h-3.5 w-3.5 mr-1.5" />
-                    Feed
-                </TabsTrigger>
-                <TabsTrigger
-                    value="log"
-                    className="px-3 h-8 rounded-md text-xs font-semibold border border-transparent data-[state=active]:bg-orange-500/10 data-[state=active]:text-orange-400 data-[state=active]:border-orange-500/30 hover:text-orange-400/80 transition-colors"
-                >
-                    <TableIcon className="h-3.5 w-3.5 mr-1.5" />
-                    Log
-                </TabsTrigger>
-            </TabsList>
+            <SubTabsList>
+                <SubTabsTrigger value="feed" tone="orange" icon={Rss}>Feed</SubTabsTrigger>
+                <SubTabsTrigger value="log" tone="orange" icon={TableIcon}>Log</SubTabsTrigger>
+            </SubTabsList>
 
             <TabsContent value="feed" className="mt-0 focus-visible:outline-hidden focus-visible:ring-0">
                 <ActivityFeedTab engagementId={engagementId} />

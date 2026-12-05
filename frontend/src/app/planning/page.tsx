@@ -26,6 +26,8 @@
  */
 'use client';
 
+import { Tabs } from '@/components/ui/tabs';
+import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
 import { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
@@ -710,26 +712,12 @@ export default function PlanningPage() {
                 </div>
 
                 {/* Tabs */}
-                <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-lg p-1 w-fit">
-                    {([
-                        { id: 'timeline' as TabType, label: 'Timeline', icon: GanttChart },
-                        { id: 'scheduling' as TabType, label: 'Scheduling', icon: Users },
-                    ]).map(tab => (
-                        <button
-                            key={tab.id}
-                            onClick={() => setActiveTab(tab.id)}
-                            className={cn(
-                                'flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors',
-                                activeTab === tab.id
-                                    ? 'bg-primary/15 text-primary'
-                                    : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
-                            )}
-                        >
-                            <tab.icon className="h-4 w-4" />
-                            {tab.label}
-                        </button>
-                    ))}
-                </div>
+                <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabType)}>
+                    <SubTabsList>
+                        <SubTabsTrigger value="timeline" icon={GanttChart}>Timeline</SubTabsTrigger>
+                        <SubTabsTrigger value="scheduling" icon={Users}>Scheduling</SubTabsTrigger>
+                    </SubTabsList>
+                </Tabs>
 
                 {/* ═══════ TIMELINE TAB ═══════ */}
                 {activeTab === 'timeline' && (

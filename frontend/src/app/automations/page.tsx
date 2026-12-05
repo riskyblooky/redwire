@@ -22,6 +22,8 @@
  */
 'use client';
 
+import { Tabs } from '@/components/ui/tabs';
+import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
 import { useState } from 'react';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useClientPage } from '@/lib/client-page';
@@ -963,30 +965,12 @@ export default function AutomationsPage() {
                 </>} />
 
                 {/* Scope tabs */}
-                <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-lg p-1 w-fit mb-4">
-                    {canViewOrg && <button
-                        onClick={() => { setScope('org'); setSearch(''); }}
-                        className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${scope === 'org'
-                            ? 'bg-primary/15 text-primary'
-                            : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
-                            }`}
-                    >
-                        <Shield className="h-4 w-4" />
-                        Org Rules
-                        <span className="text-[10px] text-slate-500">({(orgRules || []).length})</span>
-                    </button>}
-                    <button
-                        onClick={() => { setScope('personal'); setSearch(''); }}
-                        className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${scope === 'personal'
-                            ? 'bg-primary/15 text-primary'
-                            : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
-                            }`}
-                    >
-                        <Bell className="h-4 w-4" />
-                        My Rules
-                        <span className="text-[10px] text-slate-500">({(personalRules || []).length})</span>
-                    </button>
-                </div>
+                <Tabs value={scope} onValueChange={(v) => { setScope(v as typeof scope); setSearch(''); }} className="mb-4">
+                    <SubTabsList>
+                        {canViewOrg && <SubTabsTrigger value="org" icon={Shield} count={(orgRules || []).length}>Org Rules</SubTabsTrigger>}
+                        <SubTabsTrigger value="personal" icon={Bell} count={(personalRules || []).length}>My Rules</SubTabsTrigger>
+                    </SubTabsList>
+                </Tabs>
 
                 {/* Search */}
                 {(rules || []).length > 0 && (

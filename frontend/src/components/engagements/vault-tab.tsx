@@ -59,6 +59,8 @@ import {
 } from 'lucide-react';
 import { apiErrorMessage } from '@/lib/api';
 import { cn, parseUTCDate } from '@/lib/utils';
+import { Tabs } from '@/components/ui/tabs';
+import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
 import { LinkTooltip } from '@/components/ui/link-tooltip';
 import {
     DropdownMenu,
@@ -987,31 +989,13 @@ export function VaultTab({ engagementId }: VaultTabProps) {
 
     return (
         <>
-            {/* Sub-tab switcher */}
-            <div className="flex items-center gap-1 mb-5 bg-slate-900/50 border border-slate-800 rounded-lg p-1 w-fit">
-                <button
-                    className={cn(
-                        'px-4 py-2 rounded-md text-xs font-semibold transition-colors flex items-center gap-2',
-                        subTab === 'secrets'
-                            ? 'bg-primary/15 text-primary'
-                            : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
-                    )}
-                    onClick={() => setSubTab('secrets')}
-                >
-                    <Lock className="h-3.5 w-3.5" /> Secrets
-                </button>
-                <button
-                    className={cn(
-                        'px-4 py-2 rounded-md text-xs font-semibold transition-colors flex items-center gap-2',
-                        subTab === 'spray'
-                            ? 'bg-primary/15 text-primary'
-                            : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
-                    )}
-                    onClick={() => setSubTab('spray')}
-                >
-                    <Target className="h-3.5 w-3.5" /> Spray Tracker
-                </button>
-            </div>
+            {/* Sub-tab switcher (shared sub-tab look; content renders below) */}
+            <Tabs value={subTab} onValueChange={(v) => setSubTab(v as 'secrets' | 'spray')} className="mb-4">
+                <SubTabsList>
+                    <SubTabsTrigger value="secrets" tone="amber" icon={Lock}>Secrets</SubTabsTrigger>
+                    <SubTabsTrigger value="spray" tone="amber" icon={Target}>Spray Tracker</SubTabsTrigger>
+                </SubTabsList>
+            </Tabs>
 
             {subTab === 'spray' ? (
                 <SprayTracker engagementId={engagementId} />

@@ -30,6 +30,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
 import {
     ArrowLeft,
     FileText,
@@ -237,7 +238,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
         <DashboardLayout>
             <div className="p-6 space-y-6">
                 <EngagementMarkingBanner engagement={engagement} />
-                <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full space-y-6">
+                <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full space-y-4">
                 {/* Header */}
                 <div className="flex items-center justify-between gap-4 flex-wrap">
                     <div className="flex items-center gap-4">
@@ -301,7 +302,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                         {showTab('assets') && (
                             <TabsTrigger
                                 value="assets"
-                                className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-blue-500/10 data-[state=active]:text-blue-400 data-[state=active]:border-blue-500/30 hover:border-blue-500/20 hover:text-blue-400/80 border border-transparent transition-all duration-300 group"
+                                className="rounded-lg px-3 py-2 data-[state=active]:bg-blue-500/10 data-[state=active]:text-blue-400 data-[state=active]:border-blue-500/30 hover:border-blue-500/20 hover:text-blue-400/80 border border-transparent transition-all duration-300 group"
                             >
                                 <Server className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
                                 <span className="font-semibold">Assets</span>
@@ -315,7 +316,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                         {showTab('testcases') && (
                             <TabsTrigger
                                 value="testcases"
-                                className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-emerald-500/10 data-[state=active]:text-emerald-400 data-[state=active]:border-emerald-500/30 hover:border-emerald-500/20 hover:text-emerald-400/80 border border-transparent transition-all duration-300 group"
+                                className="rounded-lg px-3 py-2 data-[state=active]:bg-emerald-500/10 data-[state=active]:text-emerald-400 data-[state=active]:border-emerald-500/30 hover:border-emerald-500/20 hover:text-emerald-400/80 border border-transparent transition-all duration-300 group"
                             >
                                 <CheckSquare className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
                                 <span className="font-semibold">Test Cases</span>
@@ -329,7 +330,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                         {showTab('findings') && (
                             <TabsTrigger
                                 value="findings"
-                                className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-red-500/10 data-[state=active]:text-red-400 data-[state=active]:border-red-500/30 hover:border-red-500/20 hover:text-red-400/80 border border-transparent transition-all duration-300 group"
+                                className="rounded-lg px-3 py-2 data-[state=active]:bg-red-500/10 data-[state=active]:text-red-400 data-[state=active]:border-red-500/30 hover:border-red-500/20 hover:text-red-400/80 border border-transparent transition-all duration-300 group"
                             >
                                 <Bug className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
                                 <span className="font-semibold">Findings</span>
@@ -343,7 +344,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                         {showTab('attack') && (
                             <TabsTrigger
                                 value="attack"
-                                className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-violet-500/10 data-[state=active]:text-violet-400 data-[state=active]:border-violet-500/30 hover:border-violet-500/20 hover:text-violet-400/80 border border-transparent transition-all duration-300 group"
+                                className="rounded-lg px-3 py-2 data-[state=active]:bg-violet-500/10 data-[state=active]:text-violet-400 data-[state=active]:border-violet-500/30 hover:border-violet-500/20 hover:text-violet-400/80 border border-transparent transition-all duration-300 group"
                             >
                                 <Shield className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
                                 <span className="font-semibold">ATT&amp;CK</span>
@@ -357,7 +358,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                         {showTab('notes') && (
                             <TabsTrigger
                                 value="notes"
-                                className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-teal-500/10 data-[state=active]:text-teal-400 data-[state=active]:border-teal-500/30 hover:border-teal-500/20 hover:text-teal-400/80 border border-transparent transition-all duration-300 group"
+                                className="rounded-lg px-3 py-2 data-[state=active]:bg-teal-500/10 data-[state=active]:text-teal-400 data-[state=active]:border-teal-500/30 hover:border-teal-500/20 hover:text-teal-400/80 border border-transparent transition-all duration-300 group"
                             >
                                 <StickyNote className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
                                 <span className="font-semibold">Notes</span>
@@ -371,7 +372,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                         {showTab('vault') && (
                             <TabsTrigger
                                 value="vault"
-                                className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 data-[state=active]:border-amber-500/30 hover:border-amber-500/20 hover:text-amber-400/80 border border-transparent transition-all duration-300 group"
+                                className="rounded-lg px-3 py-2 data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 data-[state=active]:border-amber-500/30 hover:border-amber-500/20 hover:text-amber-400/80 border border-transparent transition-all duration-300 group"
                             >
                                 <Lock className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
                                 <span className="font-semibold">Vault</span>
@@ -385,7 +386,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                         {showTab('attachments') && (
                             <TabsTrigger
                                 value="attachments"
-                                className="flex-1 min-w-[150px] rounded-lg py-2.5 data-[state=active]:bg-pink-500/10 data-[state=active]:text-pink-400 data-[state=active]:border-pink-500/30 hover:border-pink-500/20 hover:text-pink-400/80 border border-transparent transition-all duration-300 group"
+                                className="rounded-lg px-3 py-2 data-[state=active]:bg-pink-500/10 data-[state=active]:text-pink-400 data-[state=active]:border-pink-500/30 hover:border-pink-500/20 hover:text-pink-400/80 border border-transparent transition-all duration-300 group"
                             >
                                 <Paperclip className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
                                 <span className="font-semibold">Attachments</span>
@@ -399,7 +400,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                         {showTab('cleanup') && (
                             <TabsTrigger
                                 value="cleanup"
-                                className="flex-1 min-w-[150px] rounded-lg py-2.5 data-[state=active]:bg-lime-500/10 data-[state=active]:text-lime-400 data-[state=active]:border-lime-500/30 hover:border-lime-500/20 hover:text-lime-400/80 border border-transparent transition-all duration-300 group"
+                                className="rounded-lg px-3 py-2 data-[state=active]:bg-lime-500/10 data-[state=active]:text-lime-400 data-[state=active]:border-lime-500/30 hover:border-lime-500/20 hover:text-lime-400/80 border border-transparent transition-all duration-300 group"
                             >
                                 <Sparkles className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
                                 <span className="font-semibold">Cleanup</span>
@@ -413,7 +414,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                         {showTab('reporting') && (
                             <TabsTrigger
                                 value="reporting"
-                                className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-cyan-500/10 data-[state=active]:text-cyan-400 data-[state=active]:border-cyan-500/30 hover:border-cyan-500/20 hover:text-cyan-400/80 border border-transparent transition-all duration-300 group"
+                                className="rounded-lg px-3 py-2 data-[state=active]:bg-cyan-500/10 data-[state=active]:text-cyan-400 data-[state=active]:border-cyan-500/30 hover:border-cyan-500/20 hover:text-cyan-400/80 border border-transparent transition-all duration-300 group"
                             >
                                 <FileText className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
                                 <span className="font-semibold">Reporting</span>
@@ -431,7 +432,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                                 <TabsTrigger
                                     key={`plugin-tab-${entry.plugin_slug}-${entry.component}`}
                                     value={`plugin:${entry.plugin_slug}:${entry.component}`}
-                                    className="flex-1 min-w-[130px] rounded-lg py-2.5 data-[state=active]:bg-emerald-500/10 data-[state=active]:text-emerald-400 data-[state=active]:border-emerald-500/30 hover:border-emerald-500/20 hover:text-emerald-400/80 border border-transparent transition-all duration-300 group"
+                                    className="rounded-lg px-3 py-2 data-[state=active]:bg-emerald-500/10 data-[state=active]:text-emerald-400 data-[state=active]:border-emerald-500/30 hover:border-emerald-500/20 hover:text-emerald-400/80 border border-transparent transition-all duration-300 group"
                                 >
                                     <span className="font-semibold">{entry.label ?? entry.component}</span>
                                 </TabsTrigger>
@@ -439,28 +440,28 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                         />
                     </TabsList>
 
-                    <TabsContent value="logs" className="mt-6 focus-visible:outline-hidden focus-visible:ring-0">
+                    <TabsContent value="logs" className="mt-0 focus-visible:outline-hidden focus-visible:ring-0">
                         <ActivityTab engagementId={id} />
                     </TabsContent>
 
-                    <TabsContent value="reporting" className="mt-8 focus-visible:outline-hidden focus-visible:ring-0">
+                    <TabsContent value="reporting" className="mt-0 focus-visible:outline-hidden focus-visible:ring-0">
                         <ReportingTab engagementId={id} engagementName={engagement.name} />
                     </TabsContent>
 
-                    <TabsContent value="vault" className="mt-8 focus-visible:outline-hidden focus-visible:ring-0">
+                    <TabsContent value="vault" className="mt-0 focus-visible:outline-hidden focus-visible:ring-0">
                         <VaultTab engagementId={id} />
                     </TabsContent>
 
-                    <TabsContent value="cleanup" className="mt-8 focus-visible:outline-hidden focus-visible:ring-0">
+                    <TabsContent value="cleanup" className="mt-0 focus-visible:outline-hidden focus-visible:ring-0">
                         <CleanupTab engagementId={id} />
                     </TabsContent>
 
-                    <TabsContent value="notes" className="mt-8 focus-visible:outline-hidden focus-visible:ring-0">
+                    <TabsContent value="notes" className="mt-0 focus-visible:outline-hidden focus-visible:ring-0">
                         <NotesTab engagementId={id} initialNoteId={searchParams?.get('noteId')} />
                     </TabsContent>
 
                     {/* Overview Tab */}
-                    <TabsContent value="overview" className="mt-8 focus-visible:outline-hidden focus-visible:ring-0">
+                    <TabsContent value="overview" className="mt-0 focus-visible:outline-hidden focus-visible:ring-0">
                         <OverviewTab
                             engagement={engagement}
                             engagementId={id}
@@ -474,7 +475,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                     </TabsContent>
 
                     {/* Findings Tab */}
-                    <TabsContent value="findings" className="mt-6 focus-visible:outline-hidden focus-visible:ring-0">
+                    <TabsContent value="findings" className="mt-0 focus-visible:outline-hidden focus-visible:ring-0">
                         <FindingsTab
                             engagementId={id}
                             onAddVaultItem={handleOpenVaultCreate}
@@ -483,34 +484,16 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                     </TabsContent>
 
                     {/* ATT&CK Tab — heatmap split between findings and testcases */}
-                    <TabsContent value="attack" className="mt-6 focus-visible:outline-hidden focus-visible:ring-0">
+                    <TabsContent value="attack" className="mt-0 focus-visible:outline-hidden focus-visible:ring-0">
                         <Tabs defaultValue="findings" className="space-y-4">
-                            <TabsList className="bg-slate-950/40 border border-slate-800/60 p-1 h-auto rounded-lg gap-0.5 w-fit">
-                                <TabsTrigger
-                                    value="findings"
-                                    className="px-3 h-8 rounded-md text-xs font-semibold border border-transparent data-[state=active]:bg-red-500/10 data-[state=active]:text-red-400 data-[state=active]:border-red-500/30 hover:text-red-400/80 transition-colors"
-                                >
-                                    <Bug className="h-3.5 w-3.5 mr-1.5" />
+                            <SubTabsList>
+                                <SubTabsTrigger value="findings" tone="red" icon={Bug} count={coverage?.mapped_findings || undefined}>
                                     Findings
-                                    {coverage && coverage.mapped_findings > 0 && (
-                                        <Badge variant="secondary" className="ml-1.5 bg-red-500/20 text-red-400 border-none px-1.5 h-4 text-[10px]">
-                                            {coverage.mapped_findings}
-                                        </Badge>
-                                    )}
-                                </TabsTrigger>
-                                <TabsTrigger
-                                    value="testcases"
-                                    className="px-3 h-8 rounded-md text-xs font-semibold border border-transparent data-[state=active]:bg-emerald-500/10 data-[state=active]:text-emerald-400 data-[state=active]:border-emerald-500/30 hover:text-emerald-400/80 transition-colors"
-                                >
-                                    <CheckSquare className="h-3.5 w-3.5 mr-1.5" />
+                                </SubTabsTrigger>
+                                <SubTabsTrigger value="testcases" tone="emerald" icon={CheckSquare} count={coverage?.mapped_testcases || undefined}>
                                     Test Cases
-                                    {coverage && coverage.mapped_testcases > 0 && (
-                                        <Badge variant="secondary" className="ml-1.5 bg-emerald-500/20 text-emerald-400 border-none px-1.5 h-4 text-[10px]">
-                                            {coverage.mapped_testcases}
-                                        </Badge>
-                                    )}
-                                </TabsTrigger>
-                            </TabsList>
+                                </SubTabsTrigger>
+                            </SubTabsList>
 
                             <TabsContent value="findings" className="focus-visible:outline-hidden focus-visible:ring-0">
                                 <AttackTab engagementId={id} source="finding" />
@@ -523,7 +506,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                     </TabsContent>
 
                     {/* Assets Tab */}
-                    <TabsContent value="assets" className="mt-6">
+                    <TabsContent value="assets" className="mt-0">
                         <AssetsTab
                             engagementId={id}
                             onAddCleanup={handleOpenCleanupCreate}
@@ -532,7 +515,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                     </TabsContent>
 
                     {/* Test Cases Tab */}
-                    <TabsContent value="testcases" className="mt-6">
+                    <TabsContent value="testcases" className="mt-0">
                         <TestCasesTab
                             engagementId={id}
                             onAddVaultItem={handleOpenVaultCreate}
@@ -541,7 +524,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                     </TabsContent>
 
                     {/* Team Tab */}
-                    <TabsContent value="team" className="mt-6">
+                    <TabsContent value="team" className="mt-0">
                         <TeamTab
                             engagement={engagement}
                             canManageMembers={canManageMembers}
@@ -550,7 +533,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                     </TabsContent>
 
 
-                    <TabsContent value="attachments" className="mt-6 focus-visible:outline-hidden focus-visible:ring-0">
+                    <TabsContent value="attachments" className="mt-0 focus-visible:outline-hidden focus-visible:ring-0">
                         <AttachmentsTab engagementId={id} />
                     </TabsContent>
                     {/* Plugin-registered tab content. The wrapper picks
@@ -566,7 +549,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                             <TabsContent
                                 key={`plugin-content-${entry.plugin_slug}-${entry.component}`}
                                 value={`plugin:${entry.plugin_slug}:${entry.component}`}
-                                className="mt-6 focus-visible:outline-hidden focus-visible:ring-0"
+                                className="mt-0 focus-visible:outline-hidden focus-visible:ring-0"
                             >
                                 {node}
                             </TabsContent>
