@@ -27,7 +27,7 @@ import { Badge } from '@/components/ui/badge';
 import { LinkedEntitiesList } from '@/components/ui/linked-entities-list';
 import { Input } from '@/components/ui/input';
 import { FileDropzone, SelectedFileCard } from '@/components/ui/file-dropzone';
-import { MAX_VAULT_FILE_BYTES } from '@/lib/upload-limits';
+import { useUploadLimits } from '@/lib/hooks/use-upload-limits';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
@@ -54,8 +54,7 @@ import {
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
-import { useCollaboration } from '@/lib/hooks/use-collaboration';
-import { useQueryClient } from '@tanstack/react-query';
+import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
@@ -222,6 +221,7 @@ const VAULT_TYPE_CONFIG: Record<string, { icon: any; label: string; color: strin
 // ── Detail Dialog ───────────────────────────────────────────────
 
 function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () => void }) {
+    const uploadLimits = useUploadLimits();
     const { data: item, isLoading } = useInfraItem(itemId);
     const unlinkInfra = useUnlinkInfra();
 
@@ -805,7 +805,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                             !selectedFile ? (
                                                                 <FileDropzone
                                                                     onFiles={files => setSelectedFile(files[0])}
-                                                                    maxSizeBytes={MAX_VAULT_FILE_BYTES}
+                                                                    maxSizeBytes={uploadLimits.vault_file}
                                                                     compact
                                                                     hint="Keys, certs, or configs"
                                                                 />
@@ -1000,16 +1000,7 @@ function Infrastructure() {
 
     // Live updates: infra is a shared global resource — refresh when any user
     // creates/edits/deletes an item (broadcast to dashboard/global).
-    const infraQueryClient = useQueryClient();
-    useCollaboration({
-        resourceType: 'dashboard',
-        resourceId: 'global',
-        onMessage: (data) => {
-            if (data.type === 'infra_updated') {
-                infraQueryClient.invalidateQueries({ queryKey: ['infra-items'] });
-            }
-        },
-    });
+    useLiveInvalidate({ events: ['infra_updated'], keys: [['infra-items']] });
 
     const { data: infraTypes = [] } = useConfigurableTypes('infra');
 

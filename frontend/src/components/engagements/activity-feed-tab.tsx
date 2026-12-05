@@ -148,7 +148,7 @@ function ChangeRow({ change }: { change: FeedChange }) {
 function FeedCard({ item, engagementId }: { item: FeedItem; engagementId: string }) {
     const Icon = resourceTypeIcons[item.resource_type?.toLowerCase()] || History;
     const link = feedLink(item, engagementId);
-    const isThread = item.resource_type?.toLowerCase() === 'comment';
+    const isThread = ['comment', 'thread'].includes(item.resource_type?.toLowerCase() ?? '');
     const clickable = !!link || (isThread && !!item.resource_id);
     const go = () => {
         if (link) window.location.assign(link);

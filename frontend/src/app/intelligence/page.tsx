@@ -108,7 +108,7 @@ function Intelligence() {
     const [addFeedOpen, setAddFeedOpen] = useState(false);
 
     // ── Live updates via WebSocket ───────────────────────────────
-    useLiveInvalidate({ types: ['intel_item', 'intel_feed'], keys: [['intel-items'], ['intel-feeds']] });
+    useLiveInvalidate({ events: ['intel_updated'], keys: [['intel-items'], ['intel-feeds']] });
 
     const { data: intelTypes = [] } = useConfigurableTypes('intel');
 

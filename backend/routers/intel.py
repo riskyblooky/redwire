@@ -40,6 +40,8 @@ from utils.uploads import (
 import logging
 from utils import storage_tx
 from utils.timeutil import to_naive_utc
+from utils.collaboration import broadcast_live
+
 logger = logging.getLogger(__name__)
 
 from schemas.page import Page
@@ -52,6 +54,12 @@ router = APIRouter(prefix="/intel", tags=["intelligence"])
 
 
 # ── Intel Items CRUD ─────────────────────────────────────────────
+
+
+async def _notify_intel_change():
+    """Live 'intel changed' nudge so open Intelligence pages refresh. Intel
+    is global, so like infra it goes to dashboard/global; it carries no data."""
+    await broadcast_live("dashboard", "global", "intel_updated")
 
 @router.get("/items", response_model=Page[IntelItemResponse])
 async def list_intel_items(
@@ -117,6 +125,7 @@ async def create_intel_item(
     item = IntelItem(**item_data, created_by=current_user.id)
     db.add(item)
     await db.commit()
+    await _notify_intel_change()
     await db.refresh(item)
     return item
 
@@ -201,6 +210,7 @@ async def update_intel_item(
         setattr(item, field, value)
 
     await db.commit()
+    await _notify_intel_change()
     await db.refresh(item)
     return item
 
@@ -230,6 +240,7 @@ async def delete_intel_item(
     await _delete_attachment_objects_after_commit(db, IntelAttachment.intel_item_id == item.id)
     await db.delete(item)
     await db.commit()
+    await _notify_intel_change()
 
 
 # ── Linking ──────────────────────────────────────────────────────
@@ -301,6 +312,7 @@ async def link_intel_item(
         raise HTTPException(status_code=400, detail="entity_type must be 'finding', 'testcase', or 'note'")
 
     await db.commit()
+    await _notify_intel_change()
 
 
 @router.delete("/items/{intel_item_id}/links/{entity_type}/{entity_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -349,6 +361,7 @@ async def unlink_intel_item(
 
     await db.delete(link)
     await db.commit()
+    await _notify_intel_change()
 
 
 @router.get("/by-entity", response_model=List[IntelItemResponse])
@@ -434,6 +447,7 @@ async def upload_intel_attachments(
         created.append(attachment)
 
     await db.commit()
+    await _notify_intel_change()
     for att in created:
         await db.refresh(att)
 
@@ -499,6 +513,7 @@ async def delete_intel_attachment(
     storage_tx.delete_after_commit(db, attachment.filename)  # once the row is gone
     await db.delete(attachment)
     await db.commit()
+    await _notify_intel_change()
 
 
 # ── Intel Feeds ──────────────────────────────────────────────────
@@ -526,6 +541,7 @@ async def create_feed(
     feed = IntelFeed(**data.model_dump(), created_by=current_user.id)
     db.add(feed)
     await db.commit()
+    await _notify_intel_change()
     await db.refresh(feed)
     return feed
 
@@ -549,6 +565,7 @@ async def update_feed(
     for field, value in sent_fields(data, required=("name", "url", "feed_type", "enabled", "verify_tls")).items():
         setattr(feed, field, value)
     await db.commit()
+    await _notify_intel_change()
     await db.refresh(feed)
     return feed
 
@@ -570,6 +587,7 @@ async def delete_feed(
         db, IntelAttachment.intel_item_id.in_(select(IntelItem.id).where(IntelItem.feed_id == feed.id)))
     await db.delete(feed)
     await db.commit()
+    await _notify_intel_change()
 
 
 # ── Feed Refresh (RSS fetching) ──────────────────────────────────
@@ -583,4 +601,6 @@ async def refresh_feeds(
     await require_global_permission(Permission.INTEL_MANAGE_FEEDS, current_user, db)
     from utils.intel_refresh import refresh_enabled_feeds
     total_new, processed = await refresh_enabled_feeds(db)
+    if total_new:
+        await _notify_intel_change()
     return {"new_items": total_new, "feeds_processed": processed}

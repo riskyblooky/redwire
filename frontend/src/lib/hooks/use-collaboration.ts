@@ -288,23 +288,29 @@ export function useRecordUpdatedRefresh(queryKey: readonly unknown[]) {
  * Refetch queries when a matching change lands on the activity firehose
  * (dashboard/global `activity_log` events). `types` limits it to those
  * resource types (lower-case), `id` to one record; with neither, any
- * logged change refreshes `keys`.
+ * logged change refreshes `keys`. `events` also matches plain live nudges
+ * by message type (`infra_updated`, `intel_updated`) for global resources
+ * that don't write the engagement activity log.
  */
-export function useLiveInvalidate({ types, id, keys, enabled = true }: {
+export function useLiveInvalidate({ types, id, keys, events, enabled = true }: {
     types?: readonly string[];
     id?: string | null;
     keys: readonly QueryKey[];
+    events?: readonly string[];
     enabled?: boolean;
 }) {
     const queryClient = useQueryClient();
-    const rule = useRef({ types, id, keys });
-    rule.current = { types, id, keys };
+    const rule = useRef({ types, id, keys, events });
+    rule.current = { types, id, keys, events };
     const onMessage = useCallback((data: LiveMessage) => {
+        const { types: t, id: rid, keys: k, events: ev } = rule.current;
+        const refresh = () => k.forEach(queryKey => queryClient.invalidateQueries({ queryKey }));
+        if (ev && ev.includes(String(data?.type))) return refresh();
         if (data?.type !== 'activity_log') return;
-        const { types: t, id: rid, keys: k } = rule.current;
+        if (ev && !t) return;
         if (t && !t.includes(String(data.resource_type || '').toLowerCase())) return;
         if (rid && data.resource_id !== rid) return;
-        k.forEach(queryKey => queryClient.invalidateQueries({ queryKey }));
+        refresh();
     }, [queryClient]);
     useCollaboration({ resourceType: 'dashboard', resourceId: 'global', enabled, onMessage });
 }

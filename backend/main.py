@@ -22,7 +22,7 @@ from database import Base, engine
 import utils.storage_tx  # noqa: F401  registers the session events that keep storage in step
 
 # Import routers
-from routers import auth, engagements, engagements_transfer, findings, users, assets, testcases, calendar, analytics, reports, admin, websocket, stats, templates, discussions, evidence, vault, testcase_templates, permissions, notes, tags, runbooks, report_layouts, report_layout_templates, report_themes, marking_profiles, clients, cleanup_artifacts, auth_settings, api_tokens, configurable_types, search, attack_graph, chain_links, wordlist, notifications, automations, ai, intel, infra, skills, dashboard_widgets, stats_pages, custom_fields, changelog, scoring, finding_statuses, detection_results, template_workflow, plugins as plugins_router
+from routers import auth, engagements, engagements_transfer, findings, users, assets, testcases, calendar, analytics, reports, admin, websocket, stats, templates, discussions, evidence, vault, testcase_templates, permissions, notes, tags, runbooks, report_layouts, report_layout_templates, report_themes, marking_profiles, clients, cleanup_artifacts, auth_settings, api_tokens, configurable_types, search, attack_graph, chain_links, wordlist, notifications, automations, ai, intel, infra, skills, dashboard_widgets, stats_pages, custom_fields, changelog, upload_limits, scoring, finding_statuses, detection_results, template_workflow, plugins as plugins_router
 from routers import imports as imports_router
 from routers import spray as spray_router
 from routers import help as help_router
@@ -118,6 +118,7 @@ openapi_tags = [
 
     # ── In-app docs ───────────────────────────────────────────────────
     {"name": "changelog", "description": "In-app release notes and the per-user \"seen up to\" marker"},
+    {"name": "upload-limits", "description": "Upload size caps the server enforces, for client-side checks"},
     {"name": "help", "description": "In-app Markdown help guides"},
 ]
 
@@ -148,6 +149,9 @@ async def _refresh_intel_feeds_background():
             async with AsyncSessionLocal() as db:
                 total_new, processed = await refresh_enabled_feeds(db)
                 logger.info(f"[Intel] Auto-refresh complete: {total_new} new items from {processed} feeds")
+            if total_new:
+                from routers.intel import _notify_intel_change
+                await _notify_intel_change()
         except Exception as e:
             logger.warning(f"[Intel] Background refresh error: {e}")
 
@@ -519,6 +523,7 @@ app.add_middleware(AdminAuditMiddleware)
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(changelog.router)
+app.include_router(upload_limits.router)
 app.include_router(help_router.router)
 app.include_router(admin.router)
 app.include_router(security_center_router.router)

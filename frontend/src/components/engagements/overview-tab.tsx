@@ -16,7 +16,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Target, Bug, CheckSquare, Server, FileText, MessageSquare, Pencil, Trash2, Users, Calendar, Flag, AlertCircle, TrendingUp, Building2, Eye, Clock, Mail, User, Activity as ActivityIcon, History as HistoryIcon, Upload, Plus } from 'lucide-react';
+import { Target, CheckSquare, FileText, Pencil, Trash2, Users, Calendar, Flag, AlertCircle, TrendingUp, Building2, Eye, Clock, Mail, User, Activity as ActivityIcon, History as HistoryIcon, Upload, Plus } from 'lucide-react';
 import { cn, parseUTCDate } from '@/lib/utils';
 import { useFindingsTimeline } from '@/lib/hooks/use-stats';
 import { useEngagementCounts } from '@/lib/hooks/use-engagements';
@@ -43,38 +43,15 @@ import { ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { useRecentActivity, type ActivityLog as DiscussionActivityLog } from '@/lib/hooks/use-discussions';
 import { resourceLink } from '@/lib/resource-link';
+import { resourceTypeIcons, resourceTypeColors, openThreadFromLog } from './logs-tab';
 import { formatDayMonth } from '@/lib/dates';
 
 // Types
-type ActivityLog = DiscussionActivityLog & { finding_id?: string };
+type ActivityLog = DiscussionActivityLog;
 
-/** Icon and color mappings for activity log resource types. */
-const resourceTypeIcons: Record<string, any> = {
-    engagement: Target,
-    finding: Bug,
-    asset: Server,
-    testcase: CheckSquare,
-    evidence: FileText,
-    comment: MessageSquare,
-};
-
-const resourceTypeColors: Record<string, string> = {
-    engagement: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20',
-    finding: 'bg-red-500/10 text-red-400 border-red-500/20',
-    asset: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-    testcase: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-    evidence: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-    comment: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
-};
-
-/** Builds a client-side route for an activity log entry based on its resource type. */
-const getResourceLink = (activity: any) => {
-    const type = activity.resource_type?.toLowerCase() || activity.type?.toLowerCase();
-    const resourceId = activity.resource_id;
-    const engagementId = activity.engagement_id;
-    if (type === 'comment') return `/findings/${activity.finding_id || resourceId}?engagementId=${engagementId}#discussion`;
-    return resourceLink(type, resourceId, engagementId);
-};
+/** Where an activity row opens. Comment / thread rows carry the thread id,
+ *  resolved on click by openThreadFromLog (see the logs tab). */
+const isThreadLog = (type?: string) => type === 'comment' || type === 'thread';
 
 /**
  * OverviewTab — Main component for the engagement overview.
@@ -485,9 +462,15 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                                 {activities.length > 0 ? activities.map((activity: ActivityLog) => {
                                     const type = activity.resource_type?.toLowerCase();
                                     const Icon = resourceTypeIcons[type] || HistoryIcon;
-                                    const link = getResourceLink(activity);
+                                    const thread = isThreadLog(type) && !!activity.resource_id;
+                                    const link = thread ? null : resourceLink(type, activity.resource_id, activity.engagement_id);
+                                    const clickable = !!link || thread;
+                                    const open = () => {
+                                        if (link) router.push(link);
+                                        else if (thread) openThreadFromLog(activity.resource_id!, engagementId);
+                                    };
                                     return (
-                                        <div key={activity.id} className={cn("flex items-start gap-4 pb-4 border-b border-slate-800/50 last:border-0 last:pb-0 group transition-all duration-200", link && "cursor-pointer hover:bg-slate-800/20 -mx-2 px-2 rounded-lg")} onClick={() => link && router.push(link)}>
+                                        <div key={activity.id} className={cn("flex items-start gap-4 pb-4 border-b border-slate-800/50 last:border-0 last:pb-0 group transition-all duration-200", clickable && "cursor-pointer hover:bg-slate-800/20 -mx-2 px-2 rounded-lg")} onClick={() => clickable && open()}>
                                             <div className={`w-8 h-8 rounded-md flex items-center justify-center border shrink-0 ${resourceTypeColors[type] || 'bg-slate-800 text-slate-400 border-slate-700'}`}><Icon className="h-4 w-4" /></div>
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center justify-between gap-2">

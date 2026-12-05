@@ -132,6 +132,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                 if (rt === 'testcase')  queryClient.invalidateQueries({ queryKey: ['testcases'] });
                 if (rt === 'evidence')  queryClient.invalidateQueries({ queryKey: ['engagements', id, 'evidence'] });
                 if (rt === 'engagement') queryClient.invalidateQueries({ queryKey: ['engagements', id] });
+                if (rt === 'vault')     queryClient.invalidateQueries({ queryKey: ['engagements', id, 'vault'] });
                 // Any resource change can move a tab badge — refresh the counts.
                 queryClient.invalidateQueries({ queryKey: ['engagements', id, 'counts'] });
                 // Refresh activity log tab
