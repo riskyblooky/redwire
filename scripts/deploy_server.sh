@@ -102,7 +102,7 @@ migrate_storage_once() {
     fi
     docker compose up -d --wait seaweedfs
     docker compose --profile migrate-storage up -d --no-deps minio-legacy
-    for i in $(seq 1 30); do
+    for _ in $(seq 1 30); do
         docker compose --profile migrate-storage exec -T minio-legacy curl -sf http://localhost:9000/minio/health/ready >/dev/null 2>&1 && break
         sleep 2
     done
