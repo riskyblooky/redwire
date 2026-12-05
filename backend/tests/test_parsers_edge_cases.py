@@ -1,10 +1,7 @@
-"""Smaller parser fixes: nuclei vector / IPv6 / extra ports, nmap
-closed|filtered, httpx out-of-range port, non-UTF-8 asset CSV."""
+"""Scanner parser edge cases: nuclei, nmap, httpx, asset CSV encodings."""
 
 from __future__ import annotations
-
 import json
-
 from utils.parsers import httpx as httpx_parser, nmap, nuclei
 
 

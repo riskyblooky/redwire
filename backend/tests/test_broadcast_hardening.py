@@ -19,12 +19,13 @@ Two properties this file pins:
 """
 
 from __future__ import annotations
-
 import asyncio
-
 import pytest
-
+import uuid
 from utils.collaboration import ConnectionManager
+from sqlalchemy import select
+from models.discussion import ActivityLog
+from tests.factories import _make_engagement, _make_finding
 
 
 def _run(coro):
@@ -167,3 +168,53 @@ def test_purge_collapses_empty_channels():
     assert "n-1" not in mgr.active_connections.get("note", {})
     # And since "note" had only n-1, the whole resource_type should be gone too.
     assert "note" not in mgr.active_connections
+
+
+async def test_activity_log_without_engagement_not_broadcast(db_session, make_user, monkeypatch):
+    from utils import collaboration
+    calls = []
+
+    async def fake_broadcast(*a, **kw):
+        calls.append(a)
+    monkeypatch.setattr(collaboration.manager, "broadcast_to_resource", fake_broadcast)
+    u = await make_user()
+    await collaboration.create_activity_log(db_session, engagement_id=None, user_id=u.id,
+                                            action="regenerated_recovery_codes", resource_type="user",
+                                            resource_id=u.id)
+    assert calls == []
+    rows = (await db_session.execute(select(ActivityLog).where(ActivityLog.user_id == u.id))).scalars().all()
+    assert len(rows) == 1  # still audited
+
+
+def u():
+    return str(uuid.uuid4())
+
+
+async def test_infra_link_and_vault_writes_nudge_open_pages(client, db_session, make_user, authenticate_as, monkeypatch):
+    import routers.infra as infra
+    from models.infra_item import InfraItem
+    sent = []
+
+    async def capture(resource, rid, payload, **kw):
+        sent.append(payload.get("type"))
+    from utils.collaboration import manager
+    monkeypatch.setattr(manager, "broadcast_to_resource", capture)
+    eng = await _make_engagement(db_session)
+    finding = await _make_finding(db_session, eng)
+    item = InfraItem(id=u(), name="redirector", infra_type="OTHER")
+    db_session.add(item)
+    await db_session.flush()
+    authenticate_as(await make_user(role="admin"))
+
+    async def nudged(call):
+        sent.clear()
+        r = await call
+        assert r.status_code < 300, r.text
+        assert sent == ["infra_updated"], sent
+        return r
+    await nudged(client.post(f"/infra/items/{item.id}/links/finding/{finding.id}"))
+    await nudged(client.delete(f"/infra/items/{item.id}/links/finding/{finding.id}"))
+    vi = (await nudged(client.post(f"/infra/items/{item.id}/vault",
+                                   json={"name": "ssh key", "item_type": "NOTE", "content": "x"}))).json()
+    await nudged(client.put(f"/infra/items/{item.id}/vault/{vi['id']}", json={"name": "ssh key 2"}))
+    await nudged(client.delete(f"/infra/items/{item.id}/vault/{vi['id']}"))

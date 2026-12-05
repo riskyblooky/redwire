@@ -4,11 +4,10 @@ operator's dashboard shows (platform-wide counts with identifiers stripped
 in global mode; only their own engagements in scoped mode)."""
 
 from __future__ import annotations
-
 import pytest
 from sqlalchemy import delete, select
-
 from tests.factories import _make_engagement, _make_finding
+
 
 URL = "/admin/settings/stats-scope-mode"
 
@@ -90,3 +89,11 @@ async def test_mode_changes_an_unassigned_operators_dashboard(client, db_session
     stats = await operator_stats()
     assert stats["findings"]["total"] == 0 and stats["top_findings"] == [], \
         "scoped mode shows only the operator's own engagements"
+
+
+async def test_stats_scope_mode_put_returns_the_mode(client, make_user, authenticate_as):
+    authenticate_as(await make_user(role="admin"))
+    r = await client.put("/admin/settings/stats-scope-mode", json={"mode": "scoped"})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"mode": "scoped"}
+    assert (await client.get("/admin/settings/stats-scope-mode")).json()["mode"] == "scoped"

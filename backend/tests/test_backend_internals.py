@@ -108,22 +108,34 @@ def test_admin_guide_copies_match():
     assert (ROOT / "help" / "admin.md").read_text() == guide.read_text()
 
 
-def test_shared_factories_come_from_tests_factories():
-    """Model factories live in tests/factories.py; a test module must not import
-    one from another test module (that couples suites to each other's files)."""
+def test_test_modules_dont_import_each_other():
+    """Shared helpers live in tests/factories.py, report_factories.py,
+    transfer_factories.py, samples.py or ws_fakes.py; a test module never
+    imports from another test module (that couples suites to each other's
+    files and has produced circular imports)."""
     import ast
     from pathlib import Path
 
-    tests_dir = Path(__file__).parent
-    shared = {
-        n.name for n in ast.parse((tests_dir / "factories.py").read_text()).body
-        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-    }
     bad = []
-    for path in tests_dir.glob("test_*.py"):
+    for path in Path(__file__).parent.glob("test_*.py"):
         for node in ast.walk(ast.parse(path.read_text())):
-            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("tests.test_"):
-                bad += [f"{path.name}: {a.name} from {node.module}" for a in node.names if a.name in shared]
+            if isinstance(node, ast.ImportFrom) and re.match(r"(tests\.)?test_", node.module or ""):
+                bad.append(f"{path.name}: from {node.module}")
+    assert not bad, bad
+
+
+def test_test_files_are_named_for_what_they_cover():
+    """Name a test file after the behaviour it covers, not the advisory,
+    release or review round that produced it (GHSA ids, 1_9_8, review_...)."""
+    from pathlib import Path
+
+    pattern = re.compile(
+        r"_\d+_\d+_\d+"                               # release numbers
+        r"|^test_(review|followups?|rollup)_"           # review rounds
+        r"|_(rollup|followups?|fixes|phase\d+)\b"
+        r"|^test_[0-9a-z]{4}_(cluster|deferred|rollup)" # advisory ids
+    )
+    bad = sorted(p.name for p in Path(__file__).parent.glob("test_*.py") if pattern.search(p.stem))
     assert not bad, bad
 
 

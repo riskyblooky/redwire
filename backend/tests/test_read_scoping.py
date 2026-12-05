@@ -1,12 +1,8 @@
-"""Engagement-scoping regressions from the 2026-11-08 review: links and
-restores that skipped the checks their sibling endpoints already make."""
+"""Read scoping: lists, restores and links stay inside what the caller can view."""
 
 from __future__ import annotations
-
 import uuid
-
 import pytest
-
 from tests.factories import _assign, _make_engagement, _make_engagement_role, _make_finding
 
 
@@ -18,7 +14,6 @@ async def _artifact(db, engagement, created_by=None):
     await db.flush()
     return a
 
-
 async def _asset(db, engagement):
     from models.asset import Asset
     a = Asset(id=str(uuid.uuid4()), engagement_id=engagement.id, name="dc01", identifier="10.0.0.5",
@@ -27,8 +22,22 @@ async def _asset(db, engagement):
     await db.flush()
     return a
 
+async def _version(db, finding, **snap):
+    from models.version_history import VersionHistory
+    v = VersionHistory(id=str(uuid.uuid4()), entity_type="finding", entity_id=finding.id, version=1,
+                       snapshot={"title": "old title", **snap}, changed_fields=["title"])
+    db.add(v)
+    await db.flush()
+    return v
 
-# ── #3 cleanup artifact links ────────────────────────────────────────────
+@pytest.fixture
+async def member_without_finding_view(db_session, make_user):
+    eng = await _make_engagement(db_session)
+    user = await make_user()
+    await _assign(db_session, user, eng, await _make_engagement_role(db_session, ["engagement_view", "note_view"]))
+    finding = await _make_finding(db_session, eng, title="ZZsecretADCS finding")
+    return user, eng, finding
+
 
 async def test_cleanup_link_rejects_other_engagement(client, db_session, make_user, authenticate_as):
     mine, theirs = await _make_engagement(db_session), await _make_engagement(db_session)
@@ -42,17 +51,6 @@ async def test_cleanup_link_rejects_other_engagement(client, db_session, make_us
     assert r.status_code == 400
     own = await _make_finding(db_session, mine)
     assert (await client.post(f"/cleanup-artifacts/{art.id}/findings/{own.id}")).status_code == 204
-
-
-# ── #4 finding version restore ───────────────────────────────────────────
-
-async def _version(db, finding, **snap):
-    from models.version_history import VersionHistory
-    v = VersionHistory(id=str(uuid.uuid4()), entity_type="finding", entity_id=finding.id, version=1,
-                       snapshot={"title": "old title", **snap}, changed_fields=["title"])
-    db.add(v)
-    await db.flush()
-    return v
 
 
 async def test_restore_needs_edit_any_on_others_finding(client, db_session, make_user, authenticate_as):
@@ -77,17 +75,6 @@ async def test_author_cannot_restore_to_verified(client, db_session, make_user, 
     verified = await _version(db_session, f, status="VERIFIED")
     r = await client.post(f"/findings/{f.id}/versions/{verified.id}/restore")
     assert r.status_code == 403 and "Confirmed" in r.json()["detail"]
-
-
-# ── #6 lists / search / feed need the per-resource view permission ───────
-
-@pytest.fixture
-async def member_without_finding_view(db_session, make_user):
-    eng = await _make_engagement(db_session)
-    user = await make_user()
-    await _assign(db_session, user, eng, await _make_engagement_role(db_session, ["engagement_view", "note_view"]))
-    finding = await _make_finding(db_session, eng, title="ZZsecretADCS finding")
-    return user, eng, finding
 
 
 async def test_finding_list_and_search_need_finding_view(client, db_session, member_without_finding_view,
@@ -147,8 +134,6 @@ async def test_engagement_evidence_list_needs_evidence_view(client, db_session, 
     assert (await client.get(f"/engagements/{eng.id}/evidence")).status_code == 403
 
 
-# ── #7 intel item linked entities ────────────────────────────────────────
-
 async def test_intel_detail_hides_and_unlink_guards_other_engagements(client, db_session, make_user,
                                                                       authenticate_as):
     from models.associations import IntelItemFinding
@@ -177,8 +162,6 @@ async def test_intel_detail_hides_and_unlink_guards_other_engagements(client, db
     r = await client.delete(f"/intel/items/{item.id}/links/finding/{hidden.id}")
     assert r.status_code == 404  # a record you can't see answers as missing
 
-
-# ── #9 attack-graph attacker edges ───────────────────────────────────────
 
 async def test_attacker_edges_need_attacker_in_path_engagement(client, db_session, make_user, authenticate_as):
     from sqlalchemy import select

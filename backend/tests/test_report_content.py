@@ -8,19 +8,19 @@ section). These tests pin the document and check the formats agree on it.
 """
 
 from __future__ import annotations
-
-
 from models.report_layout import SectionType
 from utils.reports.content import build_report_document
 from utils.reports import HTMLReportGenerator, MarkdownReportGenerator, PDFReportGenerator
-from tests.report_factories import _engagement, _evidence, _finding, _payload, _profile, _section, _tc
-
-
-_SECTIONS = [
-    _section(SectionType.TEXT, "Intro"),
-    _section(SectionType.FINDINGS, "Findings"),
-    _section(SectionType.TESTCASES, "Tests"),
-]
+from tests.report_factories import (
+    _SECTIONS,
+    _engagement,
+    _evidence,
+    _finding,
+    _payload,
+    _profile,
+    _section,
+    _tc,
+)
 
 
 def test_findings_ordered_with_shared_ids_and_fields():

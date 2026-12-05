@@ -15,19 +15,16 @@ Drives the real handlers through the httpx ``client`` fixture as an admin
 """
 
 from __future__ import annotations
-
 import uuid
-
-import pytest
-
 from sqlalchemy import select
-
 from models.engagement import Engagement
 from models.finding import Finding, Severity, FindingStatus
 from models.vault import VaultItem
 from models.chain_link import ChainLink
 from models.associations import FindingTestCase
+from tests import factories
 from tests.factories import _make_testcase
+from models.discussion import ActivityLog
 
 
 async def _make_engagement(db, name="Chain Eng") -> Engagement:
@@ -60,7 +57,6 @@ async def _make_vault(db, engagement_id, name="DC creds") -> VaultItem:
     return v
 
 
-@pytest.mark.asyncio
 async def test_create_and_read_chain_edge(client, db_session, make_user, authenticate_as):
     admin = await make_user(role="admin")
     authenticate_as(admin)
@@ -94,7 +90,6 @@ async def test_create_and_read_chain_edge(client, db_session, make_user, authent
     assert u["downstream"] == []
 
 
-@pytest.mark.asyncio
 async def test_testcase_to_testcase_rejected(client, db_session, make_user, authenticate_as):
     admin = await make_user(role="admin")
     authenticate_as(admin)
@@ -110,7 +105,6 @@ async def test_testcase_to_testcase_rejected(client, db_session, make_user, auth
     assert "tree" in resp.json()["detail"].lower()
 
 
-@pytest.mark.asyncio
 async def test_self_loop_rejected(client, db_session, make_user, authenticate_as):
     admin = await make_user(role="admin")
     authenticate_as(admin)
@@ -124,7 +118,6 @@ async def test_self_loop_rejected(client, db_session, make_user, authenticate_as
     assert resp.status_code == 400
 
 
-@pytest.mark.asyncio
 async def test_cross_engagement_rejected(client, db_session, make_user, authenticate_as):
     admin = await make_user(role="admin")
     authenticate_as(admin)
@@ -141,7 +134,6 @@ async def test_cross_engagement_rejected(client, db_session, make_user, authenti
     assert "different engagement" in resp.json()["detail"].lower()
 
 
-@pytest.mark.asyncio
 async def test_duplicate_and_inverse_conflict(client, db_session, make_user, authenticate_as):
     admin = await make_user(role="admin")
     authenticate_as(admin)
@@ -164,7 +156,6 @@ async def test_duplicate_and_inverse_conflict(client, db_session, make_user, aut
     assert (await client.post(f"/engagements/{eng.id}/chain-links", json=inverse)).status_code == 409
 
 
-@pytest.mark.asyncio
 async def test_flat_link_surfaces_as_candidate_then_promotes(client, db_session, make_user, authenticate_as):
     admin = await make_user(role="admin")
     authenticate_as(admin)
@@ -195,7 +186,6 @@ async def test_flat_link_surfaces_as_candidate_then_promotes(client, db_session,
     assert r2["candidates"] == []
 
 
-@pytest.mark.asyncio
 async def test_for_entity_rejects_foreign_entity(client, db_session, make_user, authenticate_as):
     """The for-entity endpoint must not leak another engagement's flat-linked
     items as candidates (the entity has to belong to the URL engagement)."""
@@ -213,7 +203,6 @@ async def test_for_entity_rejects_foreign_entity(client, db_session, make_user, 
     assert r.status_code == 404
 
 
-@pytest.mark.asyncio
 async def test_graph_dedup_is_direction_aware(client, db_session, make_user):
     """The grey 'discovered' edge (testcase→finding) is suppressed only when a
     chain edge runs the SAME direction; an opposite-direction chain leaves it."""
@@ -253,7 +242,6 @@ async def test_graph_dedup_is_direction_aware(client, db_session, make_user):
     assert n_discovered(await get_attack_graph(eng.id, db_session, admin)) == 0
 
 
-@pytest.mark.asyncio
 async def test_delete_finding_sweeps_chain(client, db_session, make_user, authenticate_as):
     admin = await make_user(role="admin")
     authenticate_as(admin)
@@ -282,7 +270,6 @@ async def test_delete_finding_sweeps_chain(client, db_session, make_user, authen
     assert n_after == 0
 
 
-@pytest.mark.asyncio
 async def test_longer_loop_rejected(client, db_session, make_user, authenticate_as):
     """testcase → finding → vault → (back to) testcase would close a loop of
     three; the inverse check only caught two. A branch that doesn't loop
@@ -305,3 +292,19 @@ async def test_longer_loop_rejected(client, db_session, make_user, authenticate_
     assert r.status_code == 409
     assert "loop" in r.json()["detail"]
     assert (await link("vault_item", v.id, "finding", f2.id)).status_code == 201
+
+
+async def test_chain_link_update_and_delete_logged(client, db_session, make_user, authenticate_as):
+    authenticate_as(await make_user(role="admin"))
+    eng = await factories._make_engagement(db_session)
+    f = await factories._make_finding(db_session, eng)
+    tc = await factories._make_testcase(db_session, eng.id)
+    r = await client.post(f"/engagements/{eng.id}/chain-links", json={
+        "source_type": "finding", "source_id": f.id, "target_type": "testcase", "target_id": tc.id})
+    link_id = r.json()["id"]
+    r = await client.put(f"/engagements/{eng.id}/chain-links/{link_id}", json={"note": "n2"})
+    assert r.status_code == 200 and r.json()["note"] == "n2", r.text
+    assert (await client.delete(f"/engagements/{eng.id}/chain-links/{link_id}")).status_code == 204
+    actions = set((await db_session.execute(select(ActivityLog.action).where(
+        ActivityLog.engagement_id == eng.id))).scalars().all())
+    assert {"linked_chain", "updated_chain", "unlinked_chain"} <= actions

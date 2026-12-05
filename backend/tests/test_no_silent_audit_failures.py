@@ -3,9 +3,9 @@ around create_activity_log (or around the rollback that follows one).
 Best-effort is fine; silent is not."""
 
 from __future__ import annotations
-
 import ast
 from pathlib import Path
+
 
 BACKEND = Path(__file__).resolve().parent.parent
 
@@ -39,3 +39,16 @@ def test_activity_log_failures_are_logged():
                 if broad and _silent(h):
                     offenders.append(f"{rel}:{h.lineno}")
     assert not offenders, f"log the failure (logger.warning(..., exc_info=True)): {offenders}"
+
+
+async def test_activity_log_failure_never_reaches_the_caller(db_session, monkeypatch):
+    from utils import collaboration
+    from tests.factories import _make_engagement
+    eng = await _make_engagement(db_session)
+
+    def _insert_fails(*a, **k):
+        raise RuntimeError("activity log down")
+    monkeypatch.setattr(collaboration, "ActivityLog", _insert_fails)
+    await collaboration.create_activity_log(db_session, engagement_id=eng.id, user_id=None,
+                                            action="applied_runbook", resource_type="testcase",
+                                            resource_id="r1", resource_name="AD")

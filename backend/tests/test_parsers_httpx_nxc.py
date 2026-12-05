@@ -1,10 +1,13 @@
 """Scanner-import parsers for httpx (JSONL) and NetExec/nxc (console + --log)."""
 
+from __future__ import annotations
 import json
-
 import pytest
-
 from utils.parsers import detect_and_parse
+from sqlalchemy import select
+from tests.factories import _make_engagement
+from tests.samples import NXC_LOG
+
 
 NXC_CONSOLE = b"""\
 SMB         10.0.0.5        445    DC01             [*] Windows Server 2019 Standard 17763 x64 (name:DC01) (domain:lab.local) (signing:True) (SMBv1:False)
@@ -13,12 +16,6 @@ SMB         10.0.0.7        445    WS01             [*] Windows 10 Build 19041 x
 SMB         10.0.0.6        445    FS01             [+] lab.local\\svc_backup:Summer2025! (Pwn3d!)
 SMB         10.0.0.7        445    WS01             [-] lab.local\\svc_backup:Summer2025! STATUS_LOGON_FAILURE
 SMB         10.0.0.6        445    FS01             Share           Permissions     Remark
-"""
-
-NXC_LOG = b"""\
-[2026-11-04 10:00:00]> /usr/bin/nxc rdp 10.0.0.0/24 -u admin -p Hunter2! --log nxc.log
-2026-11-04 10:00:01 | rdp.py:120 - INFO - RDP         10.0.0.7        3389   WS01             [*] Windows 10 Build 19041 (name:WS01) (domain:lab.local) (nla:False)
-2026-11-04 10:00:01 | ssh.py:60 - INFO - SSH         10.0.0.9        22     10.0.0.9         [*] SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.1
 """
 
 
@@ -101,3 +98,19 @@ def test_nuclei_still_detected():
     row = {"template-id": "tech-detect", "info": {"name": "Tech", "severity": "info"},
            "host": "https://a.example.com", "matched-at": "https://a.example.com"}
     assert detect_and_parse(_jsonl([row]), "nuclei.jsonl").source_tool == "nuclei"
+
+
+async def test_nxc_import_keeps_the_command_line(client, db_session, make_user, authenticate_as):
+    """The parser stores the (redacted) command under "command"; the import
+    only read "args", nmap's key."""
+    from models.scan_import import ScanImport
+    admin = await make_user(role="admin")
+    eng = await _make_engagement(db_session)
+    authenticate_as(admin)
+
+    r = await client.post("/imports/commit", data={"engagement_id": eng.id},
+                          files={"file": ("nxc.log", NXC_LOG, "text/plain")})
+
+    assert r.status_code == 200, r.text
+    cmd = (await db_session.execute(select(ScanImport.command).where(ScanImport.engagement_id == eng.id))).scalar_one()
+    assert cmd and "nxc" in cmd and "Hunter2" not in cmd

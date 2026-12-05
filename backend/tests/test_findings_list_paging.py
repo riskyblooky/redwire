@@ -3,12 +3,9 @@ findings tab offers, ranked search (whole matches above partial ones),
 sorting with a stable tiebreaker, and /findings/facets."""
 
 from __future__ import annotations
-
 import uuid
-from datetime import datetime, timedelta
-
 import pytest
-
+from datetime import datetime, timedelta
 from models.finding import FindingStatus, Severity
 from tests.factories import _assign, _make_engagement, _make_engagement_role, _make_finding
 
@@ -115,3 +112,20 @@ async def test_facets_and_scope(client, db_session, make_user, authenticate_as, 
     # Without engagement_id the list is scoped: nothing from e.
     r = await client.get("/findings", params={"q": "domain"})
     assert _titles(r) == []
+
+
+async def test_finding_list_filters_by_severity_and_status(client, db_session, make_user, authenticate_as):
+    eng = await _make_engagement(db_session)
+    high = await _make_finding(db_session, eng, severity=Severity.HIGH, status=FindingStatus.OPEN)
+    low = await _make_finding(db_session, eng, severity=Severity.LOW, status=FindingStatus.VERIFIED)
+    authenticate_as(await make_user(role="admin"))
+
+    def ids(r):
+        assert r.status_code == 200, r.text
+        return {f["id"] for f in r.json()["items"]}
+
+    base = f"/findings?engagement_id={eng.id}"
+    assert ids(await client.get(base)) == {high.id, low.id}
+    assert ids(await client.get(f"{base}&severity=HIGH")) == {high.id}
+    assert ids(await client.get(f"{base}&status=VERIFIED")) == {low.id}
+    assert ids(await client.get(f"{base}&severity=HIGH&status=VERIFIED")) == set()

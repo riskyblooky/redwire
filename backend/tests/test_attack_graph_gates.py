@@ -3,8 +3,8 @@ the same checks thirteen times): view lets the read-bypass roles in,
 edits need the write-bypass roles or the engagement permission."""
 
 from __future__ import annotations
-
 import uuid
+from types import SimpleNamespace
 
 
 async def _engagement(db, owner):
@@ -31,3 +31,27 @@ async def test_attack_graph_gates(client, db_session, make_user, authenticate_as
 
     authenticate_as(await make_user(role="team_lead"))
     assert (await client.post(f"/engagements/{eid}/attack-graph/layouts", json=layout)).status_code in (200, 201)
+
+
+def _graph_self(findings, testcases, cleanup=()):
+    return SimpleNamespace(
+        findings=findings, testcases=testcases, cleanup_artifacts=list(cleanup),
+        _display_ids=lambda: ({}, {}),
+        _graph_status=lambda _t: "executed",
+        _resolved_chain=lambda: ([], [], set()),
+    )
+
+
+def test_attack_graph_drops_edges_to_filtered_out_findings():
+    from utils.reports import PDFReportGenerator as G
+    kept = SimpleNamespace(id="f-kept", title="kept", severity="HIGH", assets=[])
+    dropped = SimpleNamespace(id="f-dropped", title="filtered out", severity="LOW", assets=[])
+    tc = SimpleNamespace(id="t1", title="tc", parent_id=None, findings=[kept, dropped])
+    ca = SimpleNamespace(title="artifact", assets=[], findings=[dropped])
+    nodes, edges = G._build_full_graph(_graph_self([kept], [tc], [ca]))
+    ids = {n["id"] for n in nodes}
+    assert all(e["s"] in ids and e["t"] in ids for e in edges)
+    layer = G._layer_nodes(nodes, edges)  # raised KeyError before
+    assert layer["f-kept"] > layer["t1"]
+    # And layering alone tolerates a dangling edge.
+    assert G._layer_nodes(nodes, edges + [{"s": "t1", "t": "nope", "kind": "discovered"}]) == layer

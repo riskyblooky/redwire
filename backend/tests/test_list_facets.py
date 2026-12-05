@@ -1,10 +1,7 @@
-"""The vault and cleanup facets (the type chips' and stat cards' counts,
-independent of the list's page) and the filters those lists gained."""
+"""List facets (type chips, stat cards) for vault and cleanup, and their filters."""
 
 from __future__ import annotations
-
 import uuid
-
 from models.cleanup_artifact import CleanupArtifact, CleanupArtifactStatus
 from models.vault import VaultItem
 from tests.factories import _assign, _make_engagement, _make_engagement_role

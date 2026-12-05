@@ -3,9 +3,8 @@ to yourself — but only within that engagement; bad user / role ids and
 duplicate entries are a 400, not a 500."""
 
 from __future__ import annotations
-
+import uuid
 from sqlalchemy import select
-
 from tests.factories import _assign, _make_engagement, _make_engagement_role
 
 
@@ -52,3 +51,21 @@ async def test_member_manager_cannot_touch_other_engagements(client, db_session,
     authenticate_as(manager)
     r = await client.put(f"/engagements/{other.id}", json={"assignments": [{"user_id": manager.id, "role_id": role.id}]})
     assert r.status_code == 403
+
+
+def u():
+    return str(uuid.uuid4())
+
+
+async def test_initial_team_is_notified_on_create(client, db_session, make_user, authenticate_as):
+    from sqlalchemy import select
+    from models.notification import Notification
+    admin, teammate = await make_user(role="admin"), await make_user()
+    authenticate_as(admin)
+    r = await client.post("/engagements", json={"name": f"Op {u()[:8]}", "client_name": "ACME", "engagement_type": "PENTEST",
+                                               "start_date": "2026-12-01T00:00:00", "assigned_user_ids": [teammate.id, admin.id]})
+    assert r.status_code == 201, r.text
+    rows = (await db_session.execute(select(Notification).where(
+        Notification.engagement_id == r.json()["id"], Notification.event_type == "engagement_assigned"))).scalars().all()
+    assert [n.user_id for n in rows] == [teammate.id]
+    assert rows[0].link == f"/engagements/{r.json()['id']}"

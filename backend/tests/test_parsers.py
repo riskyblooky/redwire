@@ -17,21 +17,16 @@ XML samples are also a smoke test that entity expansion stays disabled.
 """
 
 from __future__ import annotations
-
 import pytest
-
 from utils.parsers import (
     detect_and_parse,
     ParsedImportData,
+    nmap as nmap_parser,
+    nessus as nessus_parser,
+    burp as burp_parser,
+    nuclei as nuclei_parser,
 )
-from utils.parsers import nmap as nmap_parser
-from utils.parsers import nessus as nessus_parser
-from utils.parsers import burp as burp_parser
-from utils.parsers import nuclei as nuclei_parser
-
-
-def _b(s: str) -> bytes:
-    return s.encode("utf-8")
+from tests.samples import _b, _BURP_XML
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -205,35 +200,6 @@ def test_nessus_malformed_xml_is_graceful():
 # Burp
 # ═══════════════════════════════════════════════════════════════════
 
-_BURP_XML = """<?xml version="1.0"?>
-<issues>
-  <issue>
-    <name>Cross-site scripting (reflected)</name>
-    <host ip="10.0.0.20">https://shop.example.com</host>
-    <path>/search</path>
-    <location>/search parameter q</location>
-    <severity>High</severity>
-    <confidence>Certain</confidence>
-    <issueBackground>&lt;p&gt;XSS lets an attacker run script.&lt;/p&gt;</issueBackground>
-    <issueDetail>The value of the &lt;b&gt;q&lt;/b&gt; parameter is reflected.</issueDetail>
-    <remediationBackground>Encode output.</remediationBackground>
-    <references>
-      <reference><url>https://portswigger.net/xss</url></reference>
-    </references>
-  </issue>
-  <issue>
-    <name>Cross-site scripting (reflected)</name>
-    <host ip="10.0.0.21">https://api.example.com</host>
-    <path>/q</path>
-    <severity>High</severity>
-  </issue>
-  <issue>
-    <name>Information disclosure</name>
-    <host ip="10.0.0.20">https://shop.example.com</host>
-    <severity>Information</severity>
-  </issue>
-</issues>"""
-
 
 def test_burp_findings_and_severity_map():
     r = burp_parser.parse(_b(_BURP_XML))
@@ -393,3 +359,27 @@ def test_detect_burp_with_a_long_inline_dtd():
 def test_detect_unknown_xml_is_rejected_not_sent_to_nmap():
     with pytest.raises(ValueError, match="Unrecognised XML"):
         detect_and_parse(b'<?xml version="1.0"?><!-- c --><zaproot/>', "x.xml")
+
+
+SPRAY_LOG = """\
+SMB   10.0.0.5   445  DC01   [*] Windows Server 2019 (name:DC01) (domain:lab.local)
+SMB   10.0.0.5   445  DC01   [-] lab.local\\alice:Summer2025! STATUS_LOGON_FAILURE
+SMB   10.0.0.5   445  DC01   [+] lab.local\\bob:Winter 2025 (Pwn3d!)
+SMB   10.0.0.5   445  DC01   [+] lab.local\\guest:
+SMB   10.0.0.5   445  DC01   [-] Domain: lab.local
+SMB   10.0.0.5   445  DC01   [+] Error: could not enumerate shares
+SSH   dc02.lab.local 22  dc02  [+] pi:raspberry  Linux - Shell access!
+SSH   fe80::1    22  fe80::1 [-] pi:wrong
+"""
+
+
+def test_spray_parser_keeps_real_credentials_only():
+    from utils.parsers.netexec import parse_netexec_log
+    got = {(r.target_host, r.username, r.password, r.result) for r in parse_netexec_log(SPRAY_LOG).results}
+    assert got == {
+        ("10.0.0.5", "alice", "Summer2025!", "failed"),
+        ("10.0.0.5", "bob", "Winter 2025", "success_admin"),
+        ("10.0.0.5", "guest", "", "success"),
+        ("dc02.lab.local", "pi", "raspberry", "success"),
+        ("fe80::1", "pi", "wrong", "failed"),
+    }

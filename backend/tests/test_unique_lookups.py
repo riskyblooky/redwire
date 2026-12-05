@@ -3,10 +3,8 @@ writers keep within them (recurring cause: check-then-insert without a
 constraint, then scalar_one_or_none() 500s once a duplicate exists)."""
 
 from __future__ import annotations
-
 import uuid
 from datetime import datetime
-
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -74,8 +72,7 @@ async def test_integrity_handler_maps_known_constraints_to_409():
 
 async def test_reimporting_an_archive_numbers_the_name(client, db_session, make_user, authenticate_as):
     from models.engagement import Engagement
-    from tests.test_engagement_transfer_extras import _export, _import
-    from tests.test_engagement_transfer_roundtrip import _seed
+    from tests.transfer_factories import _export, _import, _seed
     admin = await make_user(role="admin")
     eng = await _seed(db_session, (await make_user(), await make_user()))
     eng_id, name = eng.id, eng.name

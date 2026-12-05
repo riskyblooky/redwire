@@ -1,13 +1,23 @@
-"""1.7.0 small follow-ups: library-scope markdown images, and the
-dashboard:global feed reaching admins / VIEW_ALL_ENGAGEMENTS holders."""
+"""Markdown image uploads: library vs engagement scope, write gate, size cap."""
 
 from __future__ import annotations
-
 import uuid
-
 import pytest
-
+from tests.factories import _assign, _make_engagement, _make_engagement_role
 from models.engagement import Engagement
+
+
+async def test_markdown_upload_needs_write(client, db_session, make_user, authenticate_as):
+    eng = await _make_engagement(db_session)
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+    for perms, ok in ((["engagement_view", "finding_view"], False), (["engagement_view", "finding_edit"], True)):
+        u = await make_user(role="operator")
+        await _assign(db_session, u, eng, await _make_engagement_role(db_session, perms))
+        authenticate_as(u)
+        r = await client.post("/markdown-images", data={"engagement_id": eng.id},
+                              files={"file": ("a.png", png, "image/png")})
+        assert (r.status_code == 403) is (not ok), (perms, r.status_code, r.text)
+
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 
@@ -72,28 +82,6 @@ async def test_engagement_image_still_gated(client, db_session, make_user, authe
     outsider = await make_user(role="operator", username=f"eimg_op_{uuid.uuid4().hex[:6]}")
     authenticate_as(outsider)
     assert (await client.get(f"/markdown-images/{up.json()['id']}")).status_code == 403
-
-
-async def test_can_view_engagement_three_tiers(db_session, make_user, monkeypatch):
-    import auth.permissions as perms
-    from auth.rbac import can_view_engagement
-
-    admin = await make_user(role="admin", username=f"cv_ad_{uuid.uuid4().hex[:6]}")
-    lead = await make_user(role="operator", username=f"cv_va_{uuid.uuid4().hex[:6]}")
-    plain = await make_user(role="operator", username=f"cv_op_{uuid.uuid4().hex[:6]}")
-    eng = await _engagement(db_session, admin)
-
-    async def _global(user, permission, db):
-        return user.id == lead.id
-    monkeypatch.setattr(perms, "has_global_permission", _global)
-
-    assert await can_view_engagement(admin.id, eng.id, db_session) is True
-    assert await can_view_engagement(lead.id, eng.id, db_session) is True   # VIEW_ALL_ENGAGEMENTS
-    assert await can_view_engagement(plain.id, eng.id, db_session) is False
-
-    admin.is_active = False
-    await db_session.flush()
-    assert await can_view_engagement(admin.id, eng.id, db_session) is False
 
 
 async def test_image_upload_reads_capped(client, make_user, authenticate_as, mem_storage, monkeypatch):

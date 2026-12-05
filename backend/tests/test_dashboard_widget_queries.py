@@ -1,11 +1,13 @@
 """Custom-query widgets: enum labels, newest time buckets, relative prior ranges."""
 
 from __future__ import annotations
-
+import pytest
 from datetime import datetime, timedelta
-
 from models.finding import Severity
 from tests.factories import _make_engagement, _make_finding
+from types import SimpleNamespace
+from sqlalchemy import select
+
 
 PREVIEW = "/dashboard/widgets/query-preview"
 
@@ -89,3 +91,11 @@ async def test_custom_range_bare_end_date_includes_that_day_and_bad_dates_are_40
     assert z.status_code == 200, z.text
     bad = await total("yesterday", None)
     assert bad.status_code == 400 and "date_start" in bad.json()["detail"]
+
+
+@pytest.mark.parametrize("table,parent", [("spray_results", "spray_campaigns"), ("comments", "threads")])
+def test_widget_scope_child_tables(table, parent):
+    from routers.dashboard_widgets import _TABLE_MAP, _apply_assignment_scope
+    q = _apply_assignment_scope(select(_TABLE_MAP[table]), SimpleNamespace(table=table), SimpleNamespace(id="u1"))
+    sql = str(q)
+    assert parent in sql and "engagement_assignments" in sql

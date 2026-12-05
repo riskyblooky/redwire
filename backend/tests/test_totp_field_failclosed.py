@@ -16,18 +16,15 @@ message.
 """
 
 from __future__ import annotations
-
 import logging
 import os
-
-import pytest
 from cryptography.fernet import Fernet
+from auth.crypto import decrypt_totp_secret, encrypt_totp_secret, _get_fernet
+from utils.totp_field_migration import _FERNET_PREFIX, _is_decryptable
+
 
 # Make sure a TOTP key is available before importing crypto.
 os.environ.setdefault("TOTP_ENCRYPTION_KEY", Fernet.generate_key().decode())
-
-from auth.crypto import decrypt_totp_secret, encrypt_totp_secret, _get_fernet
-from utils.totp_field_migration import _FERNET_PREFIX, _is_decryptable
 
 
 # ── decrypt_totp_secret: fail-closed contract ────────────────────────
@@ -130,3 +127,11 @@ class TestFernetPrefix:
         # collide with the Fernet prefix — this is why the "not
         # startswith gAAAAA" branch reliably identifies plaintext.
         assert not "JBSWY3DPEHPK3PXP".startswith(_FERNET_PREFIX)
+
+
+def test_totp_code_against_a_missing_secret_is_just_invalid():
+    """decrypt_totp_secret returns None for an undecryptable secret; every
+    caller passed that on and got a TypeError (a 500 at login)."""
+    from auth.totp import verify_totp_code
+    assert verify_totp_code(None, "123456") is None
+    assert verify_totp_code("", "123456") is None

@@ -12,12 +12,9 @@ membership 403s regardless of mode.
 """
 
 from __future__ import annotations
-
+import pytest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
-
-import pytest
-
 from auth import rbac
 from auth.rbac import apply_stats_scope, get_stats_scope_mode
 from models.user import UserRole
@@ -68,7 +65,6 @@ def _no_global_view_grant(monkeypatch):
 # ── admin always sees everything ─────────────────────────────────────
 
 
-@pytest.mark.asyncio
 async def test_admin_no_engagement_returns_global_no_strip():
     """Admin asking for global stats: full data, never stripped."""
     db = _FakeDb([])  # no DB lookups expected
@@ -79,7 +75,6 @@ async def test_admin_no_engagement_returns_global_no_strip():
     assert strip is False
 
 
-@pytest.mark.asyncio
 async def test_admin_with_engagement_no_strip():
     db = _FakeDb([])
     is_admin, _subq, strip = await apply_stats_scope(
@@ -89,7 +84,6 @@ async def test_admin_with_engagement_no_strip():
     assert strip is False
 
 
-@pytest.mark.asyncio
 async def test_team_lead_treated_as_admin():
     """TEAM_LEAD is in _ADMIN_ROLES — bypasses both the membership
     check and the mode toggle. Same posture as ADMIN."""
@@ -101,7 +95,6 @@ async def test_team_lead_treated_as_admin():
     assert strip is False
 
 
-@pytest.mark.asyncio
 async def test_read_only_admin_treated_as_admin():
     db = _FakeDb([])
     is_admin, _subq, strip = await apply_stats_scope(
@@ -114,7 +107,6 @@ async def test_read_only_admin_treated_as_admin():
 # ── engagement_id path: membership check + 403 ──────────────────────
 
 
-@pytest.mark.asyncio
 async def test_non_admin_with_engagement_id_member_loads_scoped():
     """Non-admin who pins an engagement they're on: scoped to that
     engagement, mode is irrelevant, never strips."""
@@ -128,7 +120,6 @@ async def test_non_admin_with_engagement_id_member_loads_scoped():
     assert strip is False
 
 
-@pytest.mark.asyncio
 async def test_group_view_all_engagements_treated_as_admin(monkeypatch):
     """A non-admin holding a group-granted VIEW_ALL_ENGAGEMENTS (e.g. the Team
     Leads group) gets admin scoping — no membership check, no 403."""
@@ -142,7 +133,6 @@ async def test_group_view_all_engagements_treated_as_admin(monkeypatch):
     assert strip is False
 
 
-@pytest.mark.asyncio
 async def test_non_admin_with_engagement_id_non_member_403s():
     """The GHSA-ffmc invariant: a non-admin asking for an engagement
     they're not on must always 403 — regardless of toggle mode."""
@@ -156,7 +146,6 @@ async def test_non_admin_with_engagement_id_non_member_403s():
     assert exc.value.status_code == 403
 
 
-@pytest.mark.asyncio
 async def test_non_admin_engagement_403_even_in_global_mode(monkeypatch):
     """Mode is global — but engagement_id was supplied for one the
     user isn't on. Must STILL 403, because pinning an engagement is
@@ -178,7 +167,6 @@ async def test_non_admin_engagement_403_even_in_global_mode(monkeypatch):
 # ── mode toggle for the no-engagement-id path ───────────────────────
 
 
-@pytest.mark.asyncio
 async def test_non_admin_global_mode_returns_admin_effective_and_strips(monkeypatch):
     """The whole point of the toggle: non-admin + no engagement_id +
     mode=global → scope filter bypassed AND strip flag set so the
@@ -196,7 +184,6 @@ async def test_non_admin_global_mode_returns_admin_effective_and_strips(monkeypa
     assert strip is True     # but handler must null out names
 
 
-@pytest.mark.asyncio
 async def test_non_admin_scoped_mode_returns_non_admin_no_strip(monkeypatch):
     """Scoped mode preserves the GHSA-ffmc posture exactly — caller
     sees only their assigned engagements, identifiers stay (their
@@ -217,7 +204,6 @@ async def test_non_admin_scoped_mode_returns_non_admin_no_strip(monkeypatch):
 # ── get_stats_scope_mode ─────────────────────────────────────────────
 
 
-@pytest.mark.asyncio
 async def test_get_mode_defaults_to_global_when_unset():
     """No AuthSetting row exists — default to global so a fresh
     install behaves the way the operator intent flag implies."""
@@ -225,13 +211,11 @@ async def test_get_mode_defaults_to_global_when_unset():
     assert await get_stats_scope_mode(db) == "global"
 
 
-@pytest.mark.asyncio
 async def test_get_mode_returns_scoped_when_set():
     db = _FakeDb(["scoped"])
     assert await get_stats_scope_mode(db) == "scoped"
 
 
-@pytest.mark.asyncio
 async def test_get_mode_normalises_whitespace_and_case():
     """A stray newline or capitalisation shouldn't lock the page out
     by silently falling through to the default."""
@@ -239,7 +223,6 @@ async def test_get_mode_normalises_whitespace_and_case():
     assert await get_stats_scope_mode(db) == "global"
 
 
-@pytest.mark.asyncio
 async def test_get_mode_falls_back_on_unknown_value():
     """Typo / corrupted value MUST fall back to the default rather
     than fail-closed to nothing — stats should never 500 because
@@ -248,7 +231,6 @@ async def test_get_mode_falls_back_on_unknown_value():
     assert await get_stats_scope_mode(db) == "global"
 
 
-@pytest.mark.asyncio
 async def test_get_mode_falls_back_on_empty_string():
     db = _FakeDb([""])
     assert await get_stats_scope_mode(db) == "global"

@@ -2,13 +2,10 @@
 frames that carry content schedule a save."""
 
 from __future__ import annotations
-
 import uuid
+import pytest
 from contextlib import asynccontextmanager
 from datetime import datetime
-
-import pytest
-
 from tests.factories import _make_engagement
 
 
@@ -76,7 +73,7 @@ async def test_missing_note_reports_not_saved(note_db, make_user):
 @pytest.mark.parametrize("carries_update, schedules", [(False, False), (True, True)])
 async def test_only_content_frames_schedule_a_save(carries_update, schedules, monkeypatch):
     from utils import ws_bus, yjs_server
-    from tests.test_ws_fanout import FakeWS, RecordingBus
+    from tests.ws_fakes import FakeWS, RecordingBus
 
     monkeypatch.setattr(ws_bus, "bus", RecordingBus())
     note = f"n-{uuid.uuid4().hex[:6]}"
@@ -97,9 +94,8 @@ async def test_only_content_frames_schedule_a_save(carries_update, schedules, mo
 async def test_save_is_requested_from_the_client_that_edited(monkeypatch):
     """Not from whichever client happens to be first: one that just joined
     may still hold an empty placeholder and send that back as the note."""
-    import json
     from utils import ws_bus, yjs_server
-    from tests.test_ws_fanout import FakeWS, RecordingBus
+    from tests.ws_fakes import FakeWS, RecordingBus
 
     bus = RecordingBus()
 

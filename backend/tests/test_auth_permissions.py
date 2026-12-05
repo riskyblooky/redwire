@@ -20,16 +20,12 @@ Contracts pinned:
 """
 
 from __future__ import annotations
-
 import pytest
-
+import uuid
 from tests.conftest import FakeDb, FakeScalarResult, make_fake_user
-
-from auth.permissions import (
-    _is_read_permission,
-    has_global_permission,
-)
+from auth.permissions import _is_read_permission, has_global_permission
 from models.permission import Permission
+from models.engagement import Engagement
 
 
 # ── _is_read_permission ───────────────────────────────────────────────────
@@ -117,3 +113,33 @@ async def test_group_without_grant_denies_global_permission():
 # get_user_engagement_permissions was a second engagement-permission engine;
 # its set form is auth.rbac.engagement_permissions, covered (against
 # has_engagement_perm) by tests/test_engagement_permissions_set.py.
+
+
+async def _engagement(db, owner):
+    eng = Engagement(id=str(uuid.uuid4()), name="Img Test", client_name="ACME",
+                     engagement_type="external_pentest", created_by=owner.id)
+    db.add(eng)
+    await db.flush()
+    return eng
+
+
+async def test_can_view_engagement_three_tiers(db_session, make_user, monkeypatch):
+    import auth.permissions as perms
+    from auth.rbac import can_view_engagement
+
+    admin = await make_user(role="admin", username=f"cv_ad_{uuid.uuid4().hex[:6]}")
+    lead = await make_user(role="operator", username=f"cv_va_{uuid.uuid4().hex[:6]}")
+    plain = await make_user(role="operator", username=f"cv_op_{uuid.uuid4().hex[:6]}")
+    eng = await _engagement(db_session, admin)
+
+    async def _global(user, permission, db):
+        return user.id == lead.id
+    monkeypatch.setattr(perms, "has_global_permission", _global)
+
+    assert await can_view_engagement(admin.id, eng.id, db_session) is True
+    assert await can_view_engagement(lead.id, eng.id, db_session) is True   # VIEW_ALL_ENGAGEMENTS
+    assert await can_view_engagement(plain.id, eng.id, db_session) is False
+
+    admin.is_active = False
+    await db_session.flush()
+    assert await can_view_engagement(admin.id, eng.id, db_session) is False

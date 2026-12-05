@@ -4,11 +4,10 @@ success for an object it couldn't have deleted. A new DELETE endpoint is
 covered without editing this test."""
 
 from __future__ import annotations
-
 import uuid
-
-import pytest
 from fastapi.routing import APIRoute
+from tests.factories import _make_engagement, _make_finding
+
 
 # Deletes that are idempotent on purpose (removing "mine" / a link / a
 # per-user setting that may not exist is a no-op, not an error).
@@ -61,3 +60,29 @@ async def test_deleting_nothing_never_errors_or_succeeds(client, make_user, auth
             phantom.append(f"{r.path}: {resp.status_code}")
     assert not errors, "5xx deleting a nonexistent object:\n" + "\n".join(errors)
     assert not phantom, "reported success deleting a nonexistent object:\n" + "\n".join(phantom)
+
+
+def u():
+    return str(uuid.uuid4())
+
+
+async def test_unlinking_a_missing_link_is_404_everywhere(client, db_session, make_user, authenticate_as):
+    from models.asset import Asset
+    from models.cleanup_artifact import CleanupArtifact
+    from models.testcase import TestCase
+    from models.vault import VaultItem
+    eng = await _make_engagement(db_session)
+    finding = await _make_finding(db_session, eng)
+    vault = VaultItem(id=u(), engagement_id=eng.id, name="v", item_type="CREDENTIAL")
+    cleanup = CleanupArtifact(id=u(), engagement_id=eng.id, title="c", artifact_type="FILE")
+    tc = TestCase(id=u(), engagement_id=eng.id, title="t", category="Recon", description="d")
+    asset = Asset(id=u(), engagement_id=eng.id, name="dc01", asset_type="Host", identifier="10.0.0.1")
+    db_session.add_all([vault, cleanup, tc, asset])
+    await db_session.flush()
+    authenticate_as(await make_user(role="admin"))
+    for base in (f"/vault/{vault.id}", f"/cleanup-artifacts/{cleanup.id}"):
+        for other in (f"findings/{finding.id}", f"testcases/{tc.id}", f"assets/{asset.id}"):
+            r = await client.delete(f"{base}/{other}")
+            assert r.status_code == 404 and r.json()["detail"] == "Link not found", (base, other, r.text)
+            assert (await client.post(f"{base}/{other}")).status_code == 204
+            assert (await client.delete(f"{base}/{other}")).status_code == 204

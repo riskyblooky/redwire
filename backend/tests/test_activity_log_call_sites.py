@@ -2,12 +2,11 @@
 and never commits or rolls back a caller's pending work."""
 
 from __future__ import annotations
-
 import ast
 import uuid
 from pathlib import Path
-
 from sqlalchemy import select
+
 
 _WRITES = {"add", "add_all", "delete", "flush", "merge"}
 _SQL_WRITES = {"delete", "update", "insert", "sa_delete", "_sa_delete", "sa_update", "_sa_update", "_delete"}
@@ -148,3 +147,24 @@ async def test_failed_delete_is_not_logged(client, db_session, make_user, authen
     logged = (await db_session.execute(select(ActivityLog).where(
         ActivityLog.action == "deleted_spray", ActivityLog.resource_id == camp_id))).scalars().all()
     assert logged == []
+
+
+def test_audit_actions_are_verb_resource():
+    """Every logged action is ``<verb>_<resource>`` (``created_comment``,
+    ``uploaded_evidence``), so the automation catalog, the feed buckets and
+    the plugin events all read it the same way. Bare verbs (``uploaded``,
+    ``commented``, ``created``) and ``asset_un-remediated`` were the outliers."""
+    import pathlib
+    import re
+    root = pathlib.Path(__file__).resolve().parent.parent
+    bad = []
+    for path in [*root.glob("routers/*.py"), *root.glob("utils/*.py"), *root.glob("plugins/**/*.py")]:
+        text = path.read_text()
+        calls = [text[i:i + 1500] for i in (m.end() for m in re.finditer(r"create_activity_log\(", text))]
+        for m in (re.search(r'\baction=(f?)"([^"]+)"', c) for c in calls):
+            if m is None:
+                continue
+            value = re.sub(r"\{[^}]+\}", "x", m.group(2)) if m.group(1) else m.group(2)
+            if not re.fullmatch(r"[a-z]+_[a-z_]+", value):
+                bad.append(f"{path.name}: {m.group(2)}")
+    assert not bad, bad

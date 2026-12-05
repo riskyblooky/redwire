@@ -1,40 +1,10 @@
-"""GHSA-7x2f-ff7r-h388 cluster A — input caps on unbounded fields.
-
-Three sub-issues shipped:
-
-  #9  (CWE-770) `limit=` on 9 list endpoints now capped at
-      `MAX_LIST_LIMIT`. Pin the constant + one representative endpoint
-      shape so a future refactor can't silently drop the bound.
-  #10 (CWE-770) Attack-graph `positions` dict rejected over
-      `MAX_GRAPH_NODES` entries. Pin at the handler-adjacent boundary
-      (unit-level test — the handler is thin and its cap check is a
-      pure len() comparison).
-  #13 (CWE-770) Runbook `items[]` capped at `MAX_RUNBOOK_ITEMS`. Pin
-      via Pydantic validation on the schema — the router applies no
-      additional check because Pydantic rejects before the handler
-      body runs.
-"""
+"""Caps on unbounded inputs: list limits, runbook item counts, graph positions."""
 
 from __future__ import annotations
-
-import os
-
 import pytest
 from pydantic import ValidationError
-from cryptography.fernet import Fernet
-
-os.environ.setdefault("TOTP_ENCRYPTION_KEY", Fernet.generate_key().decode())
-os.environ.setdefault("VAULT_ENCRYPTION_KEY", Fernet.generate_key().decode())
-
-from schemas._field_limits import (
-    MAX_GRAPH_NODES,
-    MAX_LIST_LIMIT,
-    MAX_RUNBOOK_ITEMS,
-)
+from schemas._field_limits import MAX_GRAPH_NODES, MAX_LIST_LIMIT, MAX_RUNBOOK_ITEMS
 from schemas.runbook import RunbookCreate, RunbookItemCreate, RunbookUpdate
-
-
-# ── Cap constants pinned ─────────────────────────────────────────────
 
 
 class TestCapValues:
@@ -50,9 +20,6 @@ class TestCapValues:
 
     def test_max_graph_nodes_sane(self):
         assert 500 <= MAX_GRAPH_NODES <= 100_000
-
-
-# ── Issue 13: runbook items[] cap ────────────────────────────────────
 
 
 class TestRunbookItemsCap:
@@ -87,9 +54,6 @@ class TestRunbookItemsCap:
             RunbookUpdate(items=items)
 
 
-# ── Issue 10: graph positions cap ────────────────────────────────────
-
-
 class TestGraphPositionsCap:
     """The handler check is `if len(positions) > MAX_GRAPH_NODES:
     raise HTTPException(400)`. Test the pure predicate at unit level
@@ -110,9 +74,6 @@ class TestGraphPositionsCap:
         # medium-sized red-team scenarios. Pin the floor here so a
         # well-meaning "smaller default is safer" edit gets caught.
         assert MAX_GRAPH_NODES >= 500
-
-
-# ── Issue 9: MAX_LIST_LIMIT propagation ──────────────────────────────
 
 
 class TestListLimitPropagation:

@@ -2,11 +2,8 @@
 comments stay, with the author reference cleared."""
 
 from __future__ import annotations
-
 import uuid
-
 from sqlalchemy import select
-
 from tests.factories import _make_engagement
 
 
@@ -103,3 +100,41 @@ async def test_delete_user_leaves_children_to_the_database(client, db_session, m
     rows = (await db_session.execute(select(Finding.created_by).where(Finding.id.in_(ids))
                                      .execution_options(populate_existing=True))).scalars().all()
     assert rows == [None, None, None]
+
+
+async def test_user_with_api_token_can_be_deleted(client, db_session, make_user, authenticate_as):
+    from sqlalchemy import select
+    from models.api_token import ApiToken
+    gone = await make_user()
+    db_session.add(ApiToken(name="ci", token_hash=uuid.uuid4().hex * 2, token_prefix="rw_test",
+                            permission="ro", user_id=gone.id))
+    await db_session.flush()
+    await db_session.refresh(gone, ["api_tokens"])  # loaded collection: the case the ORM used to null out
+
+    authenticate_as(await make_user(role="admin"))
+    assert (await client.delete(f"/admin/users/{gone.id}")).status_code == 204
+    left = (await db_session.execute(select(ApiToken).where(ApiToken.user_id == gone.id))).scalars().all()
+    assert left == []
+
+
+async def test_lists_survive_their_creator_being_deleted(client, db_session, make_user, authenticate_as):
+    from models.testcase import TestCase
+    from models.testcase_template import TestCaseTemplate
+    from models.vault import VaultItem
+    eng = await _make_engagement(db_session)
+    gone = await make_user()
+    db_session.add_all([
+        TestCase(id=str(uuid.uuid4()), engagement_id=eng.id, title="tc", category="Recon",
+                 description="d", created_by=gone.id),
+        VaultItem(id=str(uuid.uuid4()), engagement_id=eng.id, name="cred", item_type="password",
+                  created_by=gone.id),
+        TestCaseTemplate(id=str(uuid.uuid4()), title="tpl", category="Recon", description="d",
+                         created_by=gone.id),
+    ])
+    await db_session.flush()
+
+    authenticate_as(await make_user(role="admin"))
+    assert (await client.delete(f"/admin/users/{gone.id}")).status_code == 204
+    for url in (f"/testcases?engagement_id={eng.id}", f"/vault?engagement_id={eng.id}", "/testcase-templates"):
+        r = await client.get(url)
+        assert r.status_code == 200, (url, r.text)

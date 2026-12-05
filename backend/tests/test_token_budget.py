@@ -11,11 +11,8 @@ context the user expects to be preserved).
 """
 
 from __future__ import annotations
-
-from unittest.mock import AsyncMock, MagicMock, patch
-
 import pytest
-
+from unittest.mock import AsyncMock
 from utils import token_budget
 from utils.token_budget import (
     _summary_cache_key,
@@ -156,7 +153,6 @@ def test_split_includes_tool_messages_in_their_turn():
 # ── compact_if_needed ────────────────────────────────────────────────
 
 
-@pytest.mark.asyncio
 async def test_compact_below_threshold_is_noop():
     """Short conversation under the threshold — must NOT fire
     compaction. Returns the input unchanged with fired=False."""
@@ -173,7 +169,6 @@ async def test_compact_below_threshold_is_noop():
     assert stats["summarized_count"] == 0
 
 
-@pytest.mark.asyncio
 async def test_compact_above_threshold_fires_and_replaces_prefix(monkeypatch):
     """The trigger path — long convo over threshold goes through the
     summarizer, swaps prefix for the summary, preserves system + tail."""
@@ -211,7 +206,6 @@ async def test_compact_above_threshold_fires_and_replaces_prefix(monkeypatch):
     assert result[1]["content"] == "[Earlier: stub summary]"
 
 
-@pytest.mark.asyncio
 async def test_compact_uses_cached_summary_when_available(monkeypatch):
     """Same source prefix → cache hit → no LLM call. Critical for
     cost — without this every tool-use round inside one chat turn
@@ -238,7 +232,6 @@ async def test_compact_uses_cached_summary_when_available(monkeypatch):
     assert any(m.get("content") == "[cached summary]" for m in result)
 
 
-@pytest.mark.asyncio
 async def test_compact_handles_short_convo_above_threshold(monkeypatch):
     """A short-but-bloated conversation (e.g. one massive user message)
     can be over the threshold even though it has fewer turns than the

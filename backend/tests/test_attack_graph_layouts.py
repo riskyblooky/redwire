@@ -1,10 +1,7 @@
-"""Legacy layout PUT is size-capped like the named-layout routes, and the
-layout list keeps layouts whose pinning user was deleted."""
+"""Attack-graph layouts: size caps and orphaned pinning users."""
 
 from __future__ import annotations
-
 import uuid
-
 from models.attack_graph_layout import AttackGraphLayout
 from schemas._field_limits import MAX_GRAPH_NODES
 from tests.factories import _make_engagement

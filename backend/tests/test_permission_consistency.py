@@ -1,13 +1,7 @@
-"""Permission consistency fixes (1.9.8): the READ_ONLY role writes nothing,
-group view-all sees every client, client grants don't list engagements that
-refuse to open, the auditor reads manage-gated lists, one gate per token
-revoke, the workflow bypass is a grantable permission, and an explicit
-engagement the caller can't see is refused rather than answered empty."""
+"""Permission checks agree across sibling routes."""
 
 from __future__ import annotations
-
 import uuid
-
 from models.finding import FindingStatus
 from tests.factories import _assign, _make_engagement, _make_engagement_role, _make_finding
 
@@ -21,7 +15,6 @@ async def _grant(db, user, *perms):
     db.add(GroupPermissions(group_id=g.id, permissions=list(perms)))
     await db.execute(user_groups.insert().values(user_id=user.id, group_id=g.id))
     await db.flush()
-
 
 async def _client(db, name="Acme"):
     from models.client import Client

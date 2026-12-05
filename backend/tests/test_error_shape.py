@@ -3,10 +3,12 @@ names the permission (auth.rbac.permission_denied), and an unexpected
 exception's text stays in the log instead of the response."""
 
 from __future__ import annotations
-
 import ast
 import pathlib
 import re
+import uuid
+from tests.factories import _make_engagement
+
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCES = sorted([*ROOT.glob("routers/*.py"), *ROOT.glob("auth/*.py"), *ROOT.glob("utils/**/*.py")])
@@ -59,3 +61,30 @@ def test_unexpected_exception_text_isnt_returned():
                             if (rel, fn.name) not in probes:
                                 leaks.append(f"{rel}:{c.lineno} ({fn.name})")
     assert not leaks, leaks
+
+
+async def _vault_item(db, **fields):
+    from models.vault import VaultItem
+    eng = await _make_engagement(db)
+    item = VaultItem(id=str(uuid.uuid4()), engagement_id=eng.id, name="v", **fields)
+    db.add(item)
+    await db.flush()
+    return item
+
+
+async def test_vault_update_500_does_not_reflect_the_exception(client, db_session, make_user, authenticate_as, monkeypatch):
+    from routers import vault
+
+    def _boom(*a, **k):
+        raise RuntimeError('duplicate key value violates "vault_items_pkey" (password)=(hunter2)')
+    monkeypatch.setattr(vault, "build_change_summary", _boom)
+
+    admin = await make_user(role="admin")
+    item = await _vault_item(db_session, item_type="CREDENTIAL", username="u", password="p")
+    authenticate_as(admin)
+
+    r = await client.put(f"/vault/{item.id}", json={"name": "renamed"})
+
+    assert r.status_code == 500
+    assert r.json() == {"detail": "Internal server error updating vault item."}
+    assert "hunter2" not in r.text and "RuntimeError" not in r.text

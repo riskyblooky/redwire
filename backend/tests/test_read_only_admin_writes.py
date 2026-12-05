@@ -5,12 +5,9 @@ layouts, scan imports, the link/unlink helpers, cleanup-artifact edits and
 infra-vault management."""
 
 from __future__ import annotations
-
 import uuid
-
 import pytest
 from fastapi import HTTPException
-
 from models.asset import Asset
 from models.cleanup_artifact import CleanupArtifact
 from models.engagement import Engagement
@@ -19,6 +16,8 @@ from models.infra_item import InfraItem
 from models.note import Note
 from models.report_layout import ReportLayout
 from models.testcase import TestCase
+from models.evidence import Evidence
+from tests.factories import _make_engagement, _make_finding
 
 
 @pytest.fixture
@@ -87,3 +86,15 @@ async def test_report_layout_save_refused_but_readable(client, world, authentica
     assert (await client.get(f"/engagements/{eng}/report-layouts")).status_code == 200
     r = await client.put(f"/engagements/{eng}/report-layouts/{layout}", json={"name": "hijacked", "sections": []})
     assert r.status_code == 403
+
+
+async def test_ro_admin_reads(client, db_session, make_user, authenticate_as):
+    eng = await _make_engagement(db_session)
+    f = await _make_finding(db_session, eng)
+    ev = Evidence(id=str(uuid.uuid4()), finding_id=f.id, engagement_id=eng.id, filename="x.png",
+                  original_filename="x.png", file_path="x.png", file_size=1, mime_type="image/png")
+    db_session.add(ev)
+    await db_session.flush()
+    authenticate_as(await make_user(role="read_only_admin"))
+    assert (await client.post(f"/evidence/{ev.id}/download-token")).status_code == 200
+    assert (await client.get("/imports/scans", params={"engagement_id": eng.id})).status_code == 200

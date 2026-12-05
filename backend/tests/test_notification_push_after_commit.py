@@ -2,10 +2,10 @@
 and is dropped when the transaction rolls back."""
 
 from __future__ import annotations
-
 import asyncio
-
 from utils import collaboration
+from sqlalchemy import select
+from tests.factories import _make_engagement
 
 
 def _capture(monkeypatch):
@@ -57,3 +57,33 @@ async def test_site_muted_event_is_stored_read_and_not_pushed(db_session, make_u
     await asyncio.sleep(0.05)
     assert muted.is_read is True and loud.is_read is False
     assert [m["notification"]["id"] for _, _, m in sent] == [loud.id]
+
+
+def _boom(*a, **k):
+    raise RuntimeError("notification backend down")
+
+
+async def test_create_finding_survives_notification_failure(client, db_session, make_user, authenticate_as, monkeypatch):
+    from models.finding import Finding
+    from utils import collaboration
+    monkeypatch.setattr(collaboration, "notify_engagement_users", _boom)
+    e = await _make_engagement(db_session)
+    admin = await make_user(role="admin")
+    await db_session.commit()
+    authenticate_as(admin)
+    r = await client.post("/findings", json={"engagement_id": e.id, "title": "kept", "severity": "LOW",
+                                             "description": "d"})
+    assert r.status_code in (200, 201), r.text
+    assert (await db_session.execute(select(Finding).where(Finding.id == r.json()["id"]))).scalar_one()
+
+
+async def test_engagement_status_change_survives_notification_failure(client, db_session, make_user, authenticate_as, monkeypatch):
+    from utils import collaboration
+    monkeypatch.setattr(collaboration, "notify_engagement_users", _boom)
+    e = await _make_engagement(db_session)
+    admin = await make_user(role="admin")
+    await db_session.commit()
+    authenticate_as(admin)
+    r = await client.put(f"/engagements/{e.id}", json={"status": "SCOPING"})
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "SCOPING"

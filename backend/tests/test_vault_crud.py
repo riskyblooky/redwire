@@ -4,13 +4,12 @@ vault_view and is audited. Editing or deleting another member's item needs
 the *_ANY permission; a member without vault_view sees nothing."""
 
 from __future__ import annotations
-
 import sqlalchemy as sa
-from sqlalchemy import select
-
 import pytest
-
+import uuid
+from sqlalchemy import select
 from tests.factories import _assign, _make_engagement, _make_engagement_role
+
 
 SECRET = "Hunter2!-not-in-any-response"
 
@@ -104,3 +103,17 @@ async def test_list_is_scoped_to_the_engagement(client, db_session, authenticate
     await _create(client, eng)
     assert (await client.get("/vault", params={"engagement_id": other.id})).status_code == 403
     assert (await client.post("/vault", json={"engagement_id": other.id, "name": "x", "item_type": "Credential"})).status_code == 403
+
+
+async def test_vault_items_cannot_be_retyped_to_or_from_file(client, db_session, make_user, authenticate_as):
+    from models.vault import VaultItem
+    admin = await make_user(role="admin")
+    eng = await _make_engagement(db_session)
+    file_item = VaultItem(id=str(uuid.uuid4()), engagement_id=eng.id, name="f", item_type="FILE", created_by=admin.id)
+    cred = VaultItem(id=str(uuid.uuid4()), engagement_id=eng.id, name="c", item_type="CREDENTIAL", created_by=admin.id)
+    db_session.add_all([file_item, cred])
+    await db_session.flush()
+    authenticate_as(admin)
+
+    assert (await client.put(f"/vault/{file_item.id}", json={"item_type": "CREDENTIAL"})).status_code == 400
+    assert (await client.put(f"/vault/{cred.id}", json={"item_type": "FILE"})).status_code == 400

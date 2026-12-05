@@ -3,14 +3,14 @@ the per-library require-review policy, status display settings, and the
 reviewer / author notifications (plus the finding notify_reviewers role)."""
 
 from __future__ import annotations
-
 import uuid
-
 from sqlalchemy import select
-
 from models.notification import Notification
 from models.permission import Permission
 from tests.factories import _assign, _grant, _make_engagement, _make_engagement_role, _make_finding
+from models.engagement import Engagement, EngagementStatus
+from models.template_status import TemplateStatus
+from models.testcase_template import TestCaseTemplate
 
 
 async def _notes(db, user, event_type):
@@ -183,3 +183,45 @@ async def test_in_review_notifies_engagement_reviewers(client, db_session, make_
     assert len(await _notes(db_session, reviewer, "finding_review_requested")) == 1
     for u in (author, blind, outsider):
         assert await _notes(db_session, u, "finding_review_requested") == []
+
+
+S = EngagementStatus
+
+
+async def _engagement(db, owner, status=S.IN_PROGRESS):
+    eng = Engagement(id=str(uuid.uuid4()), name="Status Test", client_name="ACME",
+                     engagement_type="external_pentest", status=status, created_by=owner.id)
+    db.add(eng)
+    await db.flush()
+    return eng
+
+
+async def test_approved_runbook_applies_frozen_content(client, db_session, make_user, authenticate_as):
+    from models.testcase import TestCase
+
+    admin = await make_user(role="admin", username=f"rb_ad_{uuid.uuid4().hex[:6]}")
+    authenticate_as(admin)
+    tmpl = TestCaseTemplate(id=str(uuid.uuid4()), title="Kerberoast", category="Exploitation",
+                            description="original body", steps="1. GetUserSPNs",
+                            status=TemplateStatus.PUBLISHED, created_by=admin.id)
+    db_session.add(tmpl)
+    await db_session.flush()
+
+    rb = await client.post("/runbooks", json={"name": "AD sweep", "items": [
+        {"temp_key": "a", "template_id": tmpl.id, "sort_order": 0}]})
+    assert rb.status_code == 201, rb.text
+    rid = rb.json()["id"]
+    appr = await client.post(f"/runbooks/{rid}/approve", json={})
+    assert appr.status_code == 200, appr.text
+    assert appr.json()["items"][0]["frozen_at"] is not None
+
+    # Template is later unpublished and edited — the approved runbook is unaffected.
+    tmpl.status = TemplateStatus.DRAFT
+    tmpl.description = "tampered body"
+    await db_session.flush()
+
+    eng = await _engagement(db_session, admin)
+    applied = await client.post(f"/runbooks/{rid}/apply/{eng.id}")
+    assert applied.status_code == 204, applied.text
+    tc = (await db_session.execute(select(TestCase).where(TestCase.engagement_id == eng.id))).scalar_one()
+    assert tc.description == "original body"

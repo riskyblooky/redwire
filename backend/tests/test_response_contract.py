@@ -13,15 +13,13 @@
 """
 
 from __future__ import annotations
-
 import re
 import uuid
-
 from fastapi.routing import APIRoute
 from starlette.responses import JSONResponse
-
 from main import app
 from models.engagement import Engagement
+from tests.factories import _make_engagement, _make_finding
 
 
 def _app_routes():
@@ -107,3 +105,33 @@ def test_schema_names_are_unique_and_conventional():
     bad = [n for n in names if "__" in n and not n.startswith("Body_")]
     bad += [n for n in names if n.endswith("Out")]
     assert not bad, bad
+
+
+async def test_reads_dont_reapply_input_limits(client, db_session, make_user, authenticate_as):
+    """A stored value outside today's input limits (an empty description
+    from an import, an over-long legacy text) still reads back: response
+    models carry the fields, not the create-time checks."""
+    eng = await _make_engagement(db_session)
+    f = await _make_finding(db_session, eng)
+    f.description = ""
+    f.impact = "x" * 70000
+    await db_session.flush()
+    authenticate_as(await make_user(role="admin"))
+    r = await client.get(f"/findings/{f.id}")
+    assert r.status_code == 200, r.text
+    assert r.json()["description"] == "" and len(r.json()["impact"]) == 70000
+
+
+def test_response_models_carry_no_input_limits():
+    import main  # noqa: F401  (registers every schema)
+    from fastapi.routing import APIRoute
+    from pydantic import BaseModel
+    limited = set()
+    for r in main.app.routes:
+        model = getattr(r, "response_model", None) if isinstance(r, APIRoute) else None
+        model = getattr(model, "__args__", [model])[-1] if hasattr(model, "__args__") else model
+        if isinstance(model, type) and issubclass(model, BaseModel) and model.__name__.endswith("Response"):
+            for base in model.__mro__[1:]:
+                if isinstance(base, type) and issubclass(base, BaseModel) and base.__name__.endswith(("Base", "Create")):
+                    limited.add(f"{model.__name__}({base.__name__})")
+    assert not limited, "inherit schemas.base.read_fields(Base) instead: " + ", ".join(sorted(limited))

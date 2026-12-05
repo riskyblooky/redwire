@@ -10,17 +10,14 @@ one whose rows linger fails the sweep.
 """
 
 from __future__ import annotations
-
 import uuid
-
 import pytest
 from sqlalchemy import select, text
-
 from models.asset import Asset
 from models.chain_link import ChainLink
 from models.cleanup_artifact import CleanupArtifact
 from models.discussion import ActivityLog, Comment, Thread
-from models.engagement import Engagement
+from models.engagement import Engagement, EngagementStatus
 from models.evidence import Evidence
 from models.note import Note
 from models.spray import SprayCampaign, SprayResult
@@ -94,3 +91,41 @@ async def test_engagement_delete_leaves_nothing_behind(client, db_session, make_
 
     # The evidence object is queued for storage cleanup.
     assert "k1.png" in deleted_keys
+
+
+S = EngagementStatus
+
+
+async def _engagement(db, owner, status=S.IN_PROGRESS):
+    eng = Engagement(id=str(uuid.uuid4()), name="Status Test", client_name="ACME",
+                     engagement_type="external_pentest", status=status, created_by=owner.id)
+    db.add(eng)
+    await db.flush()
+    return eng
+
+
+async def test_deleted_engagement_logs_survive_and_group(client, db_session, make_user, authenticate_as):
+    admin = await make_user(role="admin", username=f"dl_ad_{uuid.uuid4().hex[:6]}")
+    authenticate_as(admin)
+    eng = await _engagement(db_session, admin)
+    db_session.add(ActivityLog(engagement_id=eng.id, user_id=admin.id, action="created",
+                               resource_type="finding", resource_id="f1", resource_name="SQLi"))
+    await db_session.flush()
+
+    resp = await client.delete(f"/engagements/{eng.id}")
+    assert resp.status_code == 204, resp.text
+
+    groups = (await client.get("/admin/deleted-engagement-logs")).json()["items"]
+    mine = next(g for g in groups if g["engagement_id"] == eng.id)
+    assert mine["engagement_name"] == "Status Test"
+    assert mine["deleted_by"] == admin.username
+    assert mine["log_count"] == 2
+
+    rows = (await client.get(f"/admin/deleted-engagement-logs/{eng.id}")).json()["items"]
+    assert [r["action"] for r in rows] == ["created", "deleted_engagement"]
+
+
+async def test_deleted_engagement_logs_forbidden_for_operator(client, make_user, authenticate_as):
+    op = await make_user(role="operator", username=f"dl_op_{uuid.uuid4().hex[:6]}")
+    authenticate_as(op)
+    assert (await client.get("/admin/deleted-engagement-logs")).status_code == 403

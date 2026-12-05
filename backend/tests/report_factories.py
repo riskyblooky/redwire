@@ -4,10 +4,10 @@ profile, plus ``_payload`` to read the interactive HTML report's embedded
 data. Shared by the report content / HTML / PDF / JSON-export tests."""
 
 from __future__ import annotations
-
 import json
 import re
 import uuid
+from models.report_layout import SectionType
 from types import SimpleNamespace
 
 
@@ -71,3 +71,10 @@ def _payload(html: str) -> dict:
     m = re.search(r"window\.__REPORT__ = (\{.*?\});\n", html, re.S)
     assert m, "report payload not embedded"
     return json.loads(m.group(1).replace("<\\/", "</"))
+
+
+_SECTIONS = [
+    _section(SectionType.TEXT, "Intro"),
+    _section(SectionType.FINDINGS, "Findings"),
+    _section(SectionType.TESTCASES, "Tests"),
+]

@@ -3,51 +3,13 @@ delivery incl. the dashboard:global membership gate, cluster-wide presence,
 and Y.js frame relay."""
 
 from __future__ import annotations
-
 import json
 import os
 import uuid
-
 import pytest
-
 from utils import ws_bus
 from utils.collaboration import ConnectionManager
-
-
-class FakeWS:
-    def __init__(self):
-        self.text: list[str] = []
-        self.bytes: list[bytes] = []
-
-    async def send_text(self, m):
-        self.text.append(m)
-
-    async def send_bytes(self, b):
-        self.bytes.append(b)
-
-
-class RecordingBus:
-    """Stands in for the Redis bus: records publishes, serves presence."""
-    active = True
-
-    def __init__(self, presence=None):
-        self.published = []
-        self.presence = presence
-
-    async def publish(self, kind, payload):
-        self.published.append((kind, json.loads(json.dumps(payload))))
-
-    async def presence_add(self, *a):
-        pass
-
-    async def presence_remove(self, *a):
-        pass
-
-    async def presence_list(self, *a):
-        return self.presence
-
-    async def claim(self, *a):
-        return True
+from tests.ws_fakes import FakeWS, RecordingBus
 
 
 async def test_dispatch_ignores_own_worker_and_routes_by_kind():

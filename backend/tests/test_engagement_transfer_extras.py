@@ -3,30 +3,18 @@ membership, and the sections added in manifest 1.3 (inline images, spray,
 scan history, automation rules)."""
 
 from __future__ import annotations
-
 import json
 import uuid
-
+import io
+import zipfile
 from sqlalchemy import select
-
 from models.finding import Finding
-from tests.test_engagement_transfer_roundtrip import _rows, _seed
+from tests.transfer_factories import _export, _import, _rows, _seed
+from tests.factories import _make_engagement
+
 
 PNG = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
        b"\x00\x00\x00\rIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82")
-
-
-async def _export(client, eng_id):
-    r = await client.get(f"/engagements/{eng_id}/export")
-    assert r.status_code == 200, r.text
-    return r.content
-
-
-async def _import(client, blob, mapping=None):
-    r = await client.post("/engagements/import", data={"user_mapping": json.dumps(mapping or {})},
-                          files={"file": ("e.zip", blob, "application/zip")})
-    assert r.status_code == 201, r.text
-    return r.json()["id"]
 
 
 async def test_preview_suggests_local_users_by_id_then_username(client, db_session, make_user, authenticate_as):
@@ -214,3 +202,57 @@ async def test_missing_files_are_reported_on_export_and_import(client, db_sessio
                             files={"file": ("e.zip", exp.content, "application/zip")})
     assert imp.status_code == 201, imp.text
     assert {"kind": "evidence", "name": "gone.png"} in imp.json()["skipped_files"]
+
+
+def _retarget(archive: bytes, mutate) -> bytes:
+    """Apply ``mutate`` to the archive's data JSON and re-sign the manifest
+    the way the export does, so the import's integrity check passes."""
+    from routers.engagements_transfer import _compute_root_digest, _sha256_hex
+
+    src = zipfile.ZipFile(io.BytesIO(archive))
+    members = {n: src.read(n) for n in src.namelist() if n != "manifest.json"}
+    manifest = json.loads(src.read("manifest.json"))
+    [name] = [n for n, b in members.items() if n.endswith(".json") and b'"threads"' in b]
+    data = json.loads(members[name])
+    mutate(data)
+    members[name] = json.dumps(data).encode()
+    manifest["digests"] = {n: _sha256_hex(members[n]) for n in sorted(members)}
+    manifest["root_digest"] = _compute_root_digest(manifest["digests"])
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as zf:
+        zf.writestr("manifest.json", json.dumps(manifest, indent=2, sort_keys=True))
+        for n in sorted(members):
+            zf.writestr(n, members[n])
+    return out.getvalue()
+
+
+async def test_import_coerces_unknown_resource_types(client, db_session, make_user, authenticate_as):
+    from models.discussion import ActivityLog, Thread
+
+    admin = await make_user(role="admin")
+    eng = await _make_engagement(db_session)
+    db_session.add(Thread(id=str(uuid.uuid4()), engagement_id=eng.id, resource_type="finding",
+                          title="t", created_by=admin.id))
+    db_session.add(ActivityLog(id=str(uuid.uuid4()), engagement_id=eng.id, user_id=admin.id,
+                               action="x", resource_type="finding", resource_id="r"))
+    await db_session.flush()
+    authenticate_as(admin)
+
+    exp = await client.get(f"/engagements/{eng.id}/export")
+    assert exp.status_code == 200, exp.text
+
+    def poison(data):
+        assert data["threads"] and data["activity_logs"]
+        for row in data["threads"] + data["activity_logs"]:
+            row["resource_type"] = "<script>"
+    imp = await client.post("/engagements/import",
+                            files={"file": ("e.zip", _retarget(exp.content, poison), "application/zip")})
+    assert imp.status_code == 201, imp.text
+    new_id = imp.json()["id"]
+
+    threads = (await db_session.execute(select(Thread.resource_type).where(Thread.engagement_id == new_id))).scalars().all()
+    logs = (await db_session.execute(
+        select(ActivityLog.resource_type).where(ActivityLog.engagement_id == new_id, ActivityLog.action == "x")
+    )).scalars().all()
+    assert threads == ["engagement"]
+    assert logs == ["engagement"]

@@ -2,14 +2,14 @@
 (highlight anchor included) through engagement export → import."""
 
 from __future__ import annotations
-
 import uuid
-
+import pytest
 from sqlalchemy import select
-
 from models.discussion import Thread
 from models.engagement import Engagement
 from routers.engagements_transfer import _import_anchor
+from tests.factories import _assign, _make_engagement, _make_engagement_role
+
 
 ANCHOR = {"field": "description", "quote": "the quote", "prefix": "before ", "suffix": " after", "occurrence": 1}
 
@@ -101,3 +101,42 @@ def test_import_anchor_validation():
     bad = _import_anchor({**row, "anchor_occurrence": -3, "anchor_status": "x"}, "finding")
     assert bad["anchor_occurrence"] == 0 and bad["anchor_status"] == "active"
     assert _import_anchor({**row, "anchor_occurrence": True}, "finding")["anchor_occurrence"] == 0
+
+
+async def _thread_row(db, eng, creator):
+    from models.discussion import Thread
+    t = Thread(id=str(uuid.uuid4()), engagement_id=eng.id, resource_type="engagement",
+               title="t", created_by=creator.id)
+    db.add(t)
+    await db.flush()
+    return t
+
+
+@pytest.mark.parametrize("method, suffix, body", [
+    ("put", "", {"title": "edited"}),
+    ("post", "/resolve", None),
+])
+async def test_ex_member_creator_cannot_change_thread(method, suffix, body, client, db_session, make_user, authenticate_as):
+    eng = await _make_engagement(db_session)
+    creator = await make_user(role="operator")
+    thread = await _thread_row(db_session, eng, creator)
+    authenticate_as(creator)
+
+    r = await client.request(method.upper(), f"/discussions/threads/{thread.id}{suffix}", json=body)
+
+    assert r.status_code == 403
+
+
+async def test_member_creator_can_resolve_thread(client, db_session, make_user, authenticate_as):
+    eng = await _make_engagement(db_session)
+    creator = await make_user(role="operator")
+    # discussion_edit is needed, creator or not (test_evidence_ex_member).
+    await _assign(db_session, creator, eng, await _make_engagement_role(
+        db_session, ["engagement_view", "discussion_view", "discussion_edit"]))
+    thread = await _thread_row(db_session, eng, creator)
+    authenticate_as(creator)
+
+    r = await client.post(f"/discussions/threads/{thread.id}/resolve")
+
+    assert r.status_code == 200, r.text
+    assert r.json()["is_resolved"] is True

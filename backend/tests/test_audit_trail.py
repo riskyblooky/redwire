@@ -1,13 +1,8 @@
-"""Audit trail gaps (1.9.8): links log from either side, comment edits /
-resolves / deletes and port changes log, a deleted thread is typed THREAD,
-and org-wide catalogue writes reach the admin audit."""
+"""Audit-trail coverage: link, comment, port and catalogue writes."""
 
 from __future__ import annotations
-
 import uuid
-
 from sqlalchemy import select
-
 from tests.factories import _make_engagement, _make_finding
 
 

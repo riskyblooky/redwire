@@ -15,13 +15,12 @@ at the schema layer, not by adding case-by-case bounds in handlers.
 """
 
 from __future__ import annotations
-
 import importlib
 import pkgutil
-from typing import Iterable, get_args, get_origin, Union
-
 import pytest
+from typing import Iterable, get_args, get_origin, Union
 from pydantic import BaseModel
+from tests.factories import _make_engagement
 
 
 # Models whose names match one of these substrings are treated as response-
@@ -194,3 +193,13 @@ def test_every_request_str_field_has_max_length():
             "Pydantic string fields missing max_length "
             "(GHSA-82jh / GHSA-8r3m hardening discipline):\n  " + pretty
         )
+
+
+async def test_note_title_cap_matches_the_column(client, db_session, make_user, authenticate_as):
+    eng = await _make_engagement(db_session)
+    authenticate_as(await make_user(role="admin"))
+    r = await client.post(f"/engagements/{eng.id}/notes", json={"title": "x" * 256})
+    assert r.status_code == 422, r.text
+    r = await client.post(f"/engagements/{eng.id}/notes", json={"title": "x" * 255})
+    assert r.status_code == 201, r.text
+    assert (await client.put(f"/notes/{r.json()['id']}", json={"title": "y" * 256})).status_code == 422

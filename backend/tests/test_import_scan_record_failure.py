@@ -3,13 +3,10 @@ swallowed without a rollback, leaving the session failed so the raw-file
 attachment after it broke too (and the import returned a 500)."""
 
 from __future__ import annotations
-
 import uuid
-
 from sqlalchemy import select
-
 from tests.factories import _make_engagement
-from tests.test_parsers_httpx_nxc import NXC_LOG
+from tests.samples import NXC_LOG
 
 
 async def test_import_survives_scan_record_failure(client, db_session, make_user, authenticate_as, monkeypatch):

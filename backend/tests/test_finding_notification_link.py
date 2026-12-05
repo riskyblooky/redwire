@@ -2,9 +2,7 @@
 to /engagements/{id}/findings/{id}, a route the frontend doesn't have."""
 
 from __future__ import annotations
-
 from sqlalchemy import select
-
 from tests.factories import _assign, _make_engagement, _make_engagement_role
 
 
@@ -26,3 +24,25 @@ async def test_new_finding_notification_opens_the_finding(client, db_session, ma
     links = (await db_session.execute(select(Notification.link).where(
         Notification.user_id == teammate.id, Notification.event_type == "finding_created"))).scalars().all()
     assert links == [f"/findings/{finding_id}?engagementId={eng.id}"]
+
+
+def test_comment_and_automation_links_agree():
+    from types import SimpleNamespace
+    from routers.discussions import _comment_deep_link
+    from utils.automation_engine import _build_resource_link
+    cases = {
+        ("finding", "f1"): "/findings/f1?engagementId=e1",
+        ("testcase", "t1"): "/testcases/t1?engagementId=e1",
+        ("asset", "a1"): "/assets/a1?engagementId=e1",
+        ("note", "n1"): "/engagements/e1?tab=notes&noteId=n1",
+        ("vault", "v1"): "/engagements/e1?tab=vault",
+        ("cleanup_artifact", "c1"): "/engagements/e1?tab=cleanup",
+        ("report_section", "s1"): "/engagements/e1?tab=reporting&sectionId=s1",
+        ("evidence", "x1"): "/engagements/e1?tab=overview",
+    }
+    for (rt, rid), want in cases.items():
+        assert _build_resource_link({"resource_type": rt, "resource_id": rid, "engagement_id": "e1"}) == want, rt
+        thread = SimpleNamespace(resource_type=rt, resource_id=rid, engagement_id="e1")
+        assert _comment_deep_link(thread, "k") == want + ("&" if "?" in want else "?") + "commentId=k", rt
+    assert _build_resource_link({"resource_type": "engagement", "resource_id": "e1"}) == "/engagements/e1?tab=overview"
+    assert _build_resource_link({}) is None

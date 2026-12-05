@@ -6,11 +6,10 @@ can't write, revocation and expiry take effect on the next request, a
 deactivated owner's tokens stop working, and the admin endpoints are gated."""
 
 from __future__ import annotations
-
 import hashlib
 from datetime import datetime, timedelta
-
 from sqlalchemy import select
+
 
 PW = "Sup3rSecret!pw"
 
@@ -124,3 +123,12 @@ async def test_admin_endpoints_are_gated(client, make_user, bearer):
         "an admin's leaked token can't mint tokens for other users"
     assert (await client.post("/admin/api-tokens", headers=bearer(admin),
                               json={**body, "user_id": "00000000-0000-0000-0000-000000000000"})).status_code == 404
+
+
+def test_api_token_expiry_offset_is_converted_not_dropped():
+    from datetime import datetime, timedelta, timezone
+    from routers.api_tokens import _naive_utc
+    plus5 = datetime(2026, 6, 1, 12, 0, tzinfo=timezone(timedelta(hours=5)))
+    assert _naive_utc(plus5) == datetime(2026, 6, 1, 7, 0)
+    assert _naive_utc(datetime(2026, 6, 1, 12, 0)) == datetime(2026, 6, 1, 12, 0)
+    assert _naive_utc(None) is None

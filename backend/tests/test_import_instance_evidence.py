@@ -3,12 +3,10 @@ per-host evidence (port / location and the scanner's output) survives the
 merge in the finding's technical details."""
 
 from __future__ import annotations
-
 from sqlalchemy import select
-
 from tests.factories import _make_engagement
-from tests.test_parsers import _BURP_XML, _b
-from tests.test_review_imports import _nuclei
+from tests.samples import _BURP_XML, _b, _nuclei
+
 
 _NESSUS = """<?xml version="1.0"?>
 <NessusClientData_v2><Report name="r">

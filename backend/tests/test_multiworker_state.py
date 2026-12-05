@@ -2,11 +2,9 @@
 storage, the cluster claim lock, and the shared wordlist Bloom filter."""
 
 from __future__ import annotations
-
 import uuid
-
 import pytest
-
+import asyncio
 from utils import cluster, hash_utils
 from utils.hash_utils import BloomFilter, bloom_service
 
@@ -136,3 +134,27 @@ async def test_plugin_toggle_publishes_to_other_workers(client, make_user, authe
         assert published == [("plugin_toggle", {"id": pid, "enabled": not orig})]
     finally:
         plugin.manifest.enabled = orig
+
+
+async def test_ws_bus_retries_until_redis_is_up(monkeypatch):
+    from utils import ws_bus as wb
+    monkeypatch.setenv("WS_FANOUT", "true")
+    bus = wb.WsBus()
+    attempts = []
+    activated = asyncio.Event()
+
+    async def fake_connect():
+        attempts.append(1)
+        return object() if len(attempts) >= 3 else None
+
+    async def fake_activate(client):
+        bus._redis = client
+        activated.set()
+
+    monkeypatch.setattr(bus, "_connect", fake_connect)
+    monkeypatch.setattr(bus, "_activate", fake_activate)
+    monkeypatch.setattr(wb, "_RETRY_BASE_S", 0.0)
+    await bus.start()
+    await asyncio.wait_for(activated.wait(), 2)
+    assert len(attempts) == 3 and bus.active
+    bus._tasks = []

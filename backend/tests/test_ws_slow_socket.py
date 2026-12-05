@@ -3,14 +3,12 @@ concurrently, each bounded, and a socket that times out is dropped and
 closed while everyone else still gets the message promptly."""
 
 from __future__ import annotations
-
 import asyncio
 import json
 import time
-
 from utils import collaboration, ws_bus
 from utils.collaboration import ConnectionManager
-from tests.test_ws_fanout import FakeWS, RecordingBus
+from tests.ws_fakes import FakeWS, RecordingBus
 
 
 class StuckWS(FakeWS):

@@ -4,12 +4,11 @@ a refused move is a 403 naming the permission, not a silently dropped field
 (GHSA-rh65-78qj-3mg2 follow-up)."""
 
 from __future__ import annotations
-
 import uuid
-
 from models.client import Client
 from models.permission import Permission
 from tests.factories import _assign, _grant, _make_engagement, _make_engagement_role
+from sqlalchemy import select
 
 
 async def _setup(db_session, make_user, authenticate_as, *global_perms):
@@ -43,3 +42,22 @@ async def test_manage_clients_holder_can_move(client, db_session, make_user, aut
     r = await client.put(f"/engagements/{eng.id}", json={"client_id": b.id})
     assert r.status_code == 200, r.text
     assert r.json()["client_id"] == b.id
+
+
+async def test_client_rename_reaches_its_engagements(client, db_session, make_user, authenticate_as):
+    from models.client import Client
+    from models.engagement import Engagement
+    admin = await make_user(role="admin")
+    c = Client(id=str(uuid.uuid4()), name=f"Old {uuid.uuid4().hex[:6]}")
+    db_session.add(c)
+    await db_session.flush()
+    eng = await _make_engagement(db_session, client_id=c.id, client_name=c.name)
+    authenticate_as(admin)
+    new = f"New {uuid.uuid4().hex[:6]}"
+
+    r = await client.put(f"/clients/{c.id}", json={"name": new})
+
+    assert r.status_code == 200, r.text
+    name = (await db_session.execute(select(Engagement.client_name).where(Engagement.id == eng.id)
+                                     .execution_options(populate_existing=True))).scalar_one()
+    assert name == new

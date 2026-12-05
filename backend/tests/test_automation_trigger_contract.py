@@ -9,10 +9,9 @@ evaluate_rules is replaced with a recorder, so this checks the names and
 contexts handed to the engine, not rule matching (test_match_condition_*)."""
 
 from __future__ import annotations
-
 import pytest
-
-from tests.factories import _make_engagement_role
+from tests.factories import _make_engagement_role, _make_engagement
+from models.permission import Permission
 
 
 @pytest.fixture
@@ -135,3 +134,64 @@ async def test_status_triggers_fire_only_on_a_transition(client, db_session, mak
     _ok(await client.put(f"/findings/{fid}", json={"status": "IN_REVIEW"}))
     changed = [c for t, c in fired if t == "finding_status_changed"]
     assert len(changed) == 1 and changed[0]["changes"]["status"] == {"old": "OPEN", "new": "IN_REVIEW"}
+
+
+@pytest.fixture
+def rule_triggers(monkeypatch):
+    """Triggers passed to the automation engine (automations run inline in tests)."""
+    seen: list[str] = []
+
+    async def _capture(db, trigger, context):
+        seen.append(trigger)
+
+    import utils.automation_engine as ae
+    monkeypatch.setattr(ae, "evaluate_rules", _capture)
+    return seen
+
+
+async def test_comment_and_execution_triggers_fire(db_session, rule_triggers):
+    from utils.collaboration import create_activity_log
+    eng = await _make_engagement(db_session)
+    await create_activity_log(db_session, engagement_id=eng.id, user_id=None, action="created_comment",
+                              resource_type="comment", resource_id="c1", resource_name="x")
+    await create_activity_log(db_session, engagement_id=eng.id, user_id=None, action="updated_testcase",
+                              resource_type="testcase", resource_id="t1", resource_name="x",
+                              extra_context={"changes": {"is_executed": {"old": False, "new": True}}})
+    # Un-executing is not an execution.
+    await create_activity_log(db_session, engagement_id=eng.id, user_id=None, action="updated_testcase",
+                              resource_type="testcase", resource_id="t1", resource_name="x",
+                              extra_context={"changes": {"is_executed": {"old": True, "new": False}}})
+    assert rule_triggers.count("created_comment") == 1
+    assert rule_triggers.count("executed_testcase") == 1
+
+
+async def test_team_changes_fire_assigned_and_removed_user(client, db_session, make_user, authenticate_as, rule_triggers):
+    eng = await _make_engagement(db_session)
+    member = await make_user(role="operator")
+    role = await _make_engagement_role(db_session, [Permission.ENGAGEMENT_VIEW.value])
+    authenticate_as(await make_user(role="admin"))
+
+    r = await client.put(f"/engagements/{eng.id}", json={"assignments": [{"user_id": member.id, "role_id": role.id}]})
+    assert r.status_code == 200, r.text
+    assert rule_triggers.count("assigned_user") == 1 and "removed_user" not in rule_triggers
+
+    # Resaving the same team is not a change.
+    r = await client.put(f"/engagements/{eng.id}", json={"assignments": [{"user_id": member.id, "role_id": role.id}]})
+    assert r.status_code == 200, r.text
+    assert rule_triggers.count("assigned_user") == 1
+
+    r = await client.put(f"/engagements/{eng.id}", json={"assignments": []})
+    assert r.status_code == 200, r.text
+    assert rule_triggers.count("removed_user") == 1
+
+
+def test_every_catalog_trigger_has_an_emitter():
+    """A rule-editor trigger nothing emits is a rule that silently never runs."""
+    import re
+    from pathlib import Path
+    from models.automation import TRIGGER_TYPES  # noqa: F401  (name checked below)
+    src = "\n".join(p.read_text() for p in Path(".").glob("routers/*.py")) + Path("utils/collaboration.py").read_text()
+    for trigger in TRIGGER_TYPES:
+        if trigger == "manual" or trigger.endswith("_status_changed"):
+            continue  # run-now button; status triggers are derived in collaboration.py
+        assert re.search(rf'["\']{trigger}["\']', src), f"no code path emits trigger {trigger!r}"

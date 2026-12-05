@@ -3,19 +3,18 @@ deleted stays deleted across restarts;
 one failing seeder doesn't stop the others."""
 
 from __future__ import annotations
-
 import contextlib
 import json
-
 import pytest
-from sqlalchemy import select
-
 import seed_defaults
 import seed_permissions
+from sqlalchemy import select
 from models.auth_settings import AuthSetting
 from models.configurable_type import ConfigurableType
 from models.finding import Tag
 from models.group import Group
+from models.engagement_role import EngagementRole
+from models.permission import EngagementRolePermissions, GroupPermissions
 
 
 @pytest.fixture
@@ -112,3 +111,43 @@ async def test_deleted_non_system_group_stays_deleted_system_group_returns(same_
     await seed_permissions.seed_default_groups_and_roles()
     names = {g.name for g in (await db.execute(select(Group))).scalars()}
     assert "Default" in names and "Read-Only Users" not in names
+
+
+async def test_seed_revisions_apply_once_and_additively(db_session):
+    from seed_permissions import SEED_REVISION_KEY, SEED_REVISIONS, apply_seed_revisions
+
+    for name in ("Team Leads",):
+        if not (await db_session.execute(select(Group).where(Group.name == name))).scalar_one_or_none():
+            g = Group(name=name, description="t")
+            db_session.add(g)
+            await db_session.flush()
+            db_session.add(GroupPermissions(group_id=g.id, permissions=["manage_users"]))
+    role = (await db_session.execute(select(EngagementRole).where(EngagementRole.name == "Operator"))).scalar_one_or_none()
+    if role is None:
+        role = EngagementRole(name="Operator", description="t")
+        db_session.add(role)
+        await db_session.flush()
+        db_session.add(EngagementRolePermissions(role_id=role.id, permissions=["finding_view"]))
+    existing = await db_session.get(AuthSetting, SEED_REVISION_KEY)
+    if existing:
+        await db_session.delete(existing)
+    await db_session.flush()
+
+    latest = max(r["revision"] for r in SEED_REVISIONS)
+    assert await apply_seed_revisions(db_session) == latest
+    await db_session.flush()
+
+    tl = (await db_session.execute(select(Group).where(Group.name == "Team Leads"))).scalar_one()
+    tl_perms = (await db_session.execute(select(GroupPermissions).where(GroupPermissions.group_id == tl.id))).scalar_one()
+    assert "manage_marking_profiles" in tl_perms.permissions
+    assert "manage_users" in tl_perms.permissions  # untouched
+    op_perms = (await db_session.execute(
+        select(EngagementRolePermissions).where(EngagementRolePermissions.role_id == role.id))).scalar_one()
+    assert "evidence_edit" in op_perms.permissions
+
+    # An admin revokes it afterwards: a later boot must not re-grant it.
+    tl_perms.permissions = [p for p in tl_perms.permissions if p != "manage_marking_profiles"]
+    await db_session.flush()
+    assert await apply_seed_revisions(db_session) == latest
+    await db_session.flush()
+    assert "manage_marking_profiles" not in tl_perms.permissions
