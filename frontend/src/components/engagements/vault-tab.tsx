@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { FileDropzone, SelectedFileCard } from '@/components/ui/file-dropzone';
-import { MAX_VAULT_FILE_BYTES } from '@/lib/upload-limits';
+import { useUploadLimits } from '@/lib/hooks/use-upload-limits';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -59,7 +59,7 @@ import {
     Link2,
 } from 'lucide-react';
 import { apiErrorMessage } from '@/lib/api';
-import { cn, parseUTCDate } from '@/lib/utils';
+import { parseUTCDate } from '@/lib/utils';
 import { Tabs } from '@/components/ui/tabs';
 import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
 import { LinkTooltip } from '@/components/ui/link-tooltip';
@@ -669,6 +669,7 @@ const VAULT_SORT = {
 } as const;
 
 export function VaultTab({ engagementId }: VaultTabProps) {
+    const uploadLimits = useUploadLimits();
     // View state lives in the URL (v_-prefixed: the engagement page hosts
     // several lists).
     const [vp, setVp] = useListParams(VAULT_SPEC, 'v_');
@@ -1172,7 +1173,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                                     {!selectedFile ? (
                                         <FileDropzone
                                             onFiles={(files) => setSelectedFile(files[0])}
-                                            maxSizeBytes={MAX_VAULT_FILE_BYTES}
+                                            maxSizeBytes={uploadLimits.vault_file}
                                             disabled={isSubmitting}
                                             compact
                                             hint="Keys, certs, configs, or any secret file"

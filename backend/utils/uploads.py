@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 # engagements.py), so they live here rather than being redeclared per
 # router — a per-router copy would drift the moment one is tuned.
 #
-# The frontend mirrors these in `frontend/src/lib/upload-limits.ts` purely
+# The frontend reads these from GET /upload-limits (routers/upload_limits.py)
 # to raise an early toast; the server stays the authority.
 MAX_EVIDENCE_BYTES = int(os.getenv("EVIDENCE_MAX_BYTES", str(100 * 1024 * 1024)))
 MAX_INTEL_ATTACHMENT_BYTES = int(

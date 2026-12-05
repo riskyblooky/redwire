@@ -9,7 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Paperclip, UploadCloud } from 'lucide-react';
 import { useUploadEvidence } from '@/lib/hooks/use-evidence';
 import { FileDropzone, SelectedFileCard } from '@/components/ui/file-dropzone';
-import { MAX_EVIDENCE_BYTES } from '@/lib/upload-limits';
+import { useUploadLimits } from '@/lib/hooks/use-upload-limits';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { Spinner } from '@/components/ui/spinner';
@@ -37,6 +37,7 @@ export function AttachmentQuickAddDialog({
     testcaseId,
     entityName,
 }: AttachmentQuickAddDialogProps) {
+    const uploadLimits = useUploadLimits();
     const [file, setFile] = useState<File | null>(null);
     const [description, setDescription] = useState('');
     const [includeInReport, setIncludeInReport] = useState(true);
@@ -81,7 +82,7 @@ export function AttachmentQuickAddDialog({
                     {!file ? (
                         <FileDropzone
                             onFiles={(files) => setFile(files[0])}
-                            maxSizeBytes={MAX_EVIDENCE_BYTES}
+                            maxSizeBytes={uploadLimits.evidence}
                             disabled={upload.isPending}
                             compact
                             hint="Images, documents, or any artifact"

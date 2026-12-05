@@ -6,7 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { UploadCloud } from 'lucide-react';
 import { useUploadEvidence } from '@/lib/hooks/use-evidence';
 import { FileDropzone, SelectedFileCard } from '@/components/ui/file-dropzone';
-import { MAX_EVIDENCE_BYTES } from '@/lib/upload-limits';
+import { useUploadLimits } from '@/lib/hooks/use-upload-limits';
 import { toast } from 'sonner';
 import { Spinner } from '@/components/ui/spinner';
 
@@ -21,6 +21,7 @@ interface StagedFile {
 }
 
 export function EvidenceUpload({ findingId, testcaseId }: EvidenceUploadProps) {
+    const uploadLimits = useUploadLimits();
     const [staged, setStaged] = useState<StagedFile[]>([]);
     const [includeInReport, setIncludeInReport] = useState(true);
     const uploadMutation = useUploadEvidence({ findingId, testcaseId });
@@ -73,7 +74,7 @@ export function EvidenceUpload({ findingId, testcaseId }: EvidenceUploadProps) {
             <FileDropzone
                 onFiles={addFiles}
                 multiple
-                maxSizeBytes={MAX_EVIDENCE_BYTES}
+                maxSizeBytes={uploadLimits.evidence}
                 disabled={uploadMutation.isPending}
                 hint="Screenshots, PDFs, logs, or payload files"
             />

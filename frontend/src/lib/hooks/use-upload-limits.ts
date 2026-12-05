@@ -1,18 +1,39 @@
 /**
  * Client-side upload size gates.
  *
- * These MIRROR the server caps enforced by `read_upload_capped()` in
- * `backend/utils/uploads.py`. They exist only so the user gets an
- * immediate, named toast instead of a round-trip 413 after uploading
- * 80 MB — the server remains the authority. If you change a value here,
- * change the matching constant in the router that owns the endpoint.
+ * The server enforces these caps (`read_upload_capped()` in
+ * `backend/utils/uploads.py`; env-tunable) and reports them at
+ * GET /upload-limits. The browser checks them only so the user gets an
+ * immediate, named toast instead of a 413 after uploading the whole file.
+ * The defaults below are the server's own defaults, used until the request
+ * resolves or if it fails.
  */
 
-/** findings / testcases / engagements `/evidence` — matches MAX_EVIDENCE_BYTES. */
-export const MAX_EVIDENCE_BYTES = 100 * 1024 * 1024; // 100 MB
+import { useQuery } from '@tanstack/react-query';
+import api from '@/lib/api';
 
-/** `/intel/items/{id}/attachments` — matches MAX_INTEL_ATTACHMENT_BYTES. */
-export const MAX_INTEL_ATTACHMENT_BYTES = 50 * 1024 * 1024; // 50 MB
+export interface UploadLimits {
+    /** findings / testcases / engagements `/evidence` (EVIDENCE_MAX_BYTES). */
+    evidence: number;
+    /** `/intel/items/{id}/attachments` (INTEL_ATTACHMENT_MAX_BYTES). */
+    intel_attachment: number;
+    /** `/vault/upload`, `/infra/items/{id}/vault/upload` (VAULT_FILE_MAX_BYTES). */
+    vault_file: number;
+}
 
-/** `/vault/upload` and `/infra/items/{id}/vault/upload` — matches MAX_VAULT_FILE_BYTES. */
-export const MAX_VAULT_FILE_BYTES = 25 * 1024 * 1024; // 25 MB
+export const DEFAULT_UPLOAD_LIMITS: UploadLimits = {
+    evidence: 100 * 1024 * 1024,
+    intel_attachment: 50 * 1024 * 1024,
+    vault_file: 25 * 1024 * 1024,
+};
+
+/** The server's upload caps (fixed for the process lifetime, so fetched once). */
+export function useUploadLimits(): UploadLimits {
+    const { data } = useQuery({
+        queryKey: ['upload-limits'],
+        queryFn: async () => (await api.get<UploadLimits>('/upload-limits')).data,
+        staleTime: Infinity,
+        retry: false,
+    });
+    return data ?? DEFAULT_UPLOAD_LIMITS;
+}

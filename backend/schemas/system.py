@@ -62,3 +62,10 @@ class TemplateUsage(ResponseModel):
     """After POST /<templates>/{id}/use: the template's new usage count."""
     id: str
     usage_count: int
+
+
+class UploadLimits(ResponseModel):
+    """Per-kind upload caps in bytes, as the server enforces them."""
+    evidence: int
+    intel_attachment: int
+    vault_file: int

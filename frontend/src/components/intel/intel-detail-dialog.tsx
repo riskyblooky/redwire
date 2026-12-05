@@ -2,7 +2,7 @@
 
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { FileDropzone, formatFileSize } from '@/components/ui/file-dropzone';
-import { MAX_INTEL_ATTACHMENT_BYTES } from '@/lib/upload-limits';
+import { useUploadLimits } from '@/lib/hooks/use-upload-limits';
 
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -65,6 +65,7 @@ interface IntelDetailDialogProps {
 }
 
 export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
+    const uploadLimits = useUploadLimits();
     const { data: item, isLoading } = useIntelItem(itemId);
     const unlinkIntel = useUnlinkIntel();
     const uploadAttachment = useUploadIntelAttachment();
@@ -223,7 +224,7 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
                                 <FileDropzone
                                     onFiles={handleFileUpload}
                                     multiple
-                                    maxSizeBytes={MAX_INTEL_ATTACHMENT_BYTES}
+                                    maxSizeBytes={uploadLimits.intel_attachment}
                                     disabled={uploadAttachment.isPending}
                                     compact
                                     hint="Reports, IOCs, samples, or screenshots"

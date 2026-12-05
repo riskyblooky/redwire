@@ -66,7 +66,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { FileDropzone, SelectedFileCard } from '@/components/ui/file-dropzone';
-import { MAX_EVIDENCE_BYTES } from '@/lib/upload-limits';
+import { useUploadLimits } from '@/lib/hooks/use-upload-limits';
 import { Textarea } from '@/components/ui/textarea';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { EvidenceLinkDialog } from '@/components/engagements/evidence-link-dialog';
@@ -271,6 +271,7 @@ function attachmentListSpec() {
 }
 
 export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
+    const uploadLimits = useUploadLimits();
     const router = useRouter();
     // View state lives in the URL (e_-prefixed: the engagement page hosts
     // several lists); the sort default is the last one this browser used.
@@ -486,7 +487,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
                             {!uploadFile ? (
                                 <FileDropzone
                                     onFiles={(files) => setUploadFile(files[0])}
-                                    maxSizeBytes={MAX_EVIDENCE_BYTES}
+                                    maxSizeBytes={uploadLimits.evidence}
                                     disabled={uploadEvidence.isPending}
                                     compact
                                     hint="Scope, RoE, notes, or any artifact"
