@@ -13,15 +13,15 @@ logger = logging.getLogger(__name__)
 
 class StorageService:
     def __init__(self):
-        self.endpoint = os.getenv("MINIO_ENDPOINT", "minio:9000")
-        self.access_key = os.getenv("MINIO_ACCESS_KEY", "minioadmin")
-        self.secret_key = os.getenv("MINIO_SECRET_KEY", "minioadmin")
-        self.bucket_name = os.getenv("MINIO_BUCKET", "redwire-evidence")
-        self.secure = os.getenv("MINIO_SECURE", "false").lower() == "true"
+        self.endpoint = os.getenv("S3_ENDPOINT") or "seaweedfs:8333"
+        self.access_key = os.getenv("S3_ACCESS_KEY") or "redwire"
+        self.secret_key = os.getenv("S3_SECRET_KEY") or ""
+        self.bucket_name = os.getenv("S3_BUCKET") or "redwire-evidence"
+        self.secure = (os.getenv("S3_SECURE") or "false").lower() == "true"
         
         # SigV4 and path-style explicitly: one host, no bucket DNS, and no
         # legacy SigV2 (which botocore still picks for some S3 calls when
-        # left to its default, and which stores other than MinIO refuse).
+        # left to its default, and which SeaweedFS refuses).
         self.s3 = boto3.client(
             's3',
             endpoint_url=f"{'https' if self.secure else 'http'}://{self.endpoint}",
@@ -34,25 +34,25 @@ class StorageService:
         self._ensure_bucket_exists()
 
     def _ensure_bucket_exists(self):
-        """Ensure the configured bucket exists in MinIO.
+        """Ensure the configured bucket exists in the object store.
 
         Three failure classes we split on:
           - Bucket doesn't exist yet → create it.
-          - MinIO rejects our credentials (403 / AccessDenied /
+          - The store rejects our credentials (403 / AccessDenied /
             InvalidAccessKeyId / SignatureDoesNotMatch) → persistent,
             no point retrying. Fail loud on startup so the operator
             sees the mismatch immediately rather than only when
             someone tries to upload evidence and every request 500s.
-          - Transient (endpoint unreachable, network hiccup, MinIO
+          - Transient (endpoint unreachable, network hiccup, store
             still finalising its root credential after volume init)
             → retry with backoff.
 
         Previously this printed non-404 errors and swallowed them,
         letting the backend boot with a broken storage layer — every
-        subsequent upload then failed with HTTP 500 wrapping a MinIO
+        subsequent upload then failed with HTTP 500 wrapping an object-store
         error that pointed nowhere useful. Prefer crash-loop with a
         clear message over silent-broken."""
-        # 403-shaped codes from AWS S3 / MinIO indicating creds don't
+        # 403-shaped codes from S3 stores indicating creds don't
         # match. Retrying with the same creds won't help.
         CRED_MISMATCH = {
             'AccessDenied', 'InvalidAccessKeyId',
@@ -79,23 +79,16 @@ class StorageService:
                         raise
                 if code in CRED_MISMATCH:
                     raise RuntimeError(
-                        f"MinIO rejected the backend's credentials ({code}). "
-                        f"MINIO_ACCESS_KEY / MINIO_SECRET_KEY in .env do not "
-                        f"match the MinIO container's root user. If .env was "
-                        f"regenerated after a prior deploy, the minio_data "
-                        f"volume still carries the old root credential — "
-                        f"either restore .env to match, or wipe the minio "
-                        f"volume so it re-inits under the current .env: "
-                        f"`docker compose rm -sf minio && docker volume rm "
-                        f"redwire_minio_data && docker compose up -d minio`. "
-                        f"(Do NOT run `docker compose down -v` — that removes "
-                        f"the postgres volume too.)"
+                        f"The object store rejected the backend's credentials ({code}). "
+                        f"The backend and the seaweedfs container both take "
+                        f"S3_ACCESS_KEY / S3_SECRET_KEY from .env; recreate both "
+                        f"after changing them: `docker compose up -d seaweedfs backend`."
                     )
                 logger.warning(f"Bucket check failed (attempt {attempt}/{attempts}): "
                       f"{code} — retrying in {delay}s")
             except (EndpointConnectionError, BotoCoreError) as e:
                 last_error = type(e).__name__
-                logger.warning(f"MinIO unreachable (attempt {attempt}/{attempts}): "
+                logger.warning(f"Object store unreachable (attempt {attempt}/{attempts}): "
                       f"{last_error} — retrying in {delay}s")
             time.sleep(delay)
             delay = min(delay * 2, 15)
@@ -103,12 +96,12 @@ class StorageService:
         raise RuntimeError(
             f"Could not verify or create bucket '{self.bucket_name}' after "
             f"{attempts} attempts (last error: {last_error}). Check "
-            f"MINIO_ENDPOINT and that the MinIO container is running and "
-            f"reachable from the backend."
+            f"S3_ENDPOINT and that the object store (seaweedfs) is running "
+            f"and reachable from the backend."
         )
 
     async def upload_file(self, file_content: bytes, filename: str, content_type: Optional[str] = None) -> str:
-        """Upload a file to MinIO and return its storage key/path."""
+        """Upload a file to the object store and return its storage key/path."""
         extra_args = {}
         if content_type:
             extra_args['ContentType'] = content_type
@@ -127,13 +120,13 @@ class StorageService:
         return filename
 
     async def download_file(self, filename: str) -> bytes:
-        """Download a file from MinIO."""
+        """Download a file from the object store."""
         file_obj = io.BytesIO()
         await asyncio.to_thread(self.s3.download_fileobj, self.bucket_name, filename, file_obj)
         return file_obj.getvalue()
 
     async def delete_file(self, filename: str):
-        """Delete a file from MinIO."""
+        """Delete a file from the object store."""
         await asyncio.to_thread(self.s3.delete_object, Bucket=self.bucket_name, Key=filename)
 
     async def head_object(self, filename: str) -> Optional[dict]:
@@ -143,7 +136,7 @@ class StorageService:
 
         Used at the evidence-export size cap to cross-check the recorded
         ``Evidence.file_size`` against the actual object size — an
-        operator with direct MinIO access could have swapped in a
+        operator with direct object-store access could have swapped in a
         larger file after upload (GHSA-q8q6-22jx-7rjj follow-up)."""
         try:
             resp = await asyncio.to_thread(self.s3.head_object, Bucket=self.bucket_name, Key=filename)
@@ -164,7 +157,7 @@ class StorageService:
             return None
 
     async def get_file_stream(self, filename: str, chunk_size: int = 64 * 1024):
-        """Stream a file from MinIO as an async iterator of chunks, each read
+        """Stream a file from the object store as an async iterator of chunks, each read
         in a worker thread. A missing key raises here, before any bytes."""
         response = await asyncio.to_thread(self.s3.get_object, Bucket=self.bucket_name, Key=filename)
         body = response['Body']

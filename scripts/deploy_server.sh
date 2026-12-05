@@ -69,6 +69,55 @@ start_stack() {
     docker compose up -d --no-deps --force-recreate nginx
 }
 
+# 1.9.10 moved object storage from MinIO to SeaweedFS. On an install that
+# still has MinIO data, copy it (and the profile photos from backend/uploads)
+# into the new store once, before the new backend starts serving, and stop
+# if anything is missing afterwards. backend/migrate_storage.py compares
+# object counts and sizes; nothing is deleted on either side, so the
+# minio_data volume stays as the way back until you remove it by hand.
+STORAGE_MARK="backups/.storage-migrated-seaweedfs"
+migrate_storage_once() {
+    [ -f "$STORAGE_MARK" ] && return 0
+    local project vol
+    project=$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"])')
+    vol=$(docker volume ls -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.volume=minio_data")
+    if [ -z "$vol" ]; then
+        if [ -n "$(ls -A backend/uploads/profile_photos 2>/dev/null)" ]; then
+            echo -e "\n${BLUE}[6a] Moving profile photos into the object store...${NC}"
+            docker compose up -d --wait seaweedfs
+            docker compose run --rm --no-deps backend python migrate_storage.py --no-minio || {
+                echo -e "${RED}Profile photo copy incomplete (see above); rerun the deploy.${NC}"; exit 1; }
+        fi
+        mkdir -p backups && touch "$STORAGE_MARK"
+        return 0
+    fi
+    echo -e "\n${BLUE}[6a] Copying MinIO objects into SeaweedFS (one-off)...${NC}"
+    # The old minio container (pre-1.9.10 compose) must not run beside the
+    # copy's own MinIO on the same volume.
+    docker rm -f redwire-minio >/dev/null 2>&1 || true
+    if ! docker image inspect minio/minio:latest >/dev/null 2>&1; then
+        echo -e "${RED}minio/minio:latest isn't on this host and can no longer be pulled, so the old data can't be read here.${NC}"
+        echo "  Load the image from another host (docker save/load) and rerun the deploy."
+        exit 1
+    fi
+    docker compose up -d --wait seaweedfs
+    docker compose --profile migrate-storage up -d --no-deps minio-legacy
+    for i in $(seq 1 30); do
+        docker compose --profile migrate-storage exec -T minio-legacy curl -sf http://localhost:9000/minio/health/ready >/dev/null 2>&1 && break
+        sleep 2
+    done
+    if docker compose run --rm --no-deps -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD -e MINIO_BUCKET backend python migrate_storage.py; then
+        docker compose --profile migrate-storage rm -sf minio-legacy
+        mkdir -p backups && touch "$STORAGE_MARK"
+        echo -e "${GREEN}Object storage moved to SeaweedFS. The old minio_data volume is kept; remove it once you're satisfied:${NC}"
+        echo "  docker volume rm $vol"
+    else
+        docker compose --profile migrate-storage rm -sf minio-legacy
+        echo -e "${RED}The copy is incomplete (see above). Nothing was deleted; rerun the deploy, or ./deploy_server.sh --rollback.${NC}"
+        exit 1
+    fi
+}
+
 rollback() {
     if [ ! -f "$ROLLBACK_DIR/db.dump" ]; then
         echo -e "${RED}No rollback point ($ROLLBACK_DIR/db.dump). One is recorded by each deploy that starts from a healthy install.${NC}"
@@ -206,6 +255,15 @@ if [ -f .env ]; then
         echo -e "${BLUE}Generated a new TOTP_ENCRYPTION_KEY and added it to .env.${NC}"
         NEEDS_ROTATION=1
     fi
+    # 1.9.10 moved object storage from MinIO to SeaweedFS, which takes its
+    # key from S3_ACCESS_KEY / S3_SECRET_KEY. The MinIO password stays in .env
+    # for the one-off copy (migrate_storage_once below).
+    if [ -z "${S3_SECRET_KEY:-}" ]; then
+        S3_SECRET_KEY=$(openssl rand -hex 32)
+        printf 'S3_ACCESS_KEY=redwire\nS3_SECRET_KEY=%s\n' "$S3_SECRET_KEY" >> .env
+        export S3_ACCESS_KEY=redwire S3_SECRET_KEY
+        echo -e "${BLUE}Generated S3_SECRET_KEY for the SeaweedFS object store and added it to .env.${NC}"
+    fi
     if [ "$NEEDS_ROTATION" -eq 1 ]; then
         mkdir -p backups && touch "$REKEY_MARK"
     elif [ -f "$REKEY_MARK" ]; then
@@ -213,7 +271,7 @@ if [ -f .env ]; then
         NEEDS_ROTATION=1
     fi
     if [ "$NEEDS_ROTATION" -eq 1 ]; then
-        echo -e "${RED}IMPORTANT: a new encryption key was generated. Back up Postgres + MinIO${NC}"
+        echo -e "${RED}IMPORTANT: a new encryption key was generated. Back up Postgres + the object store${NC}"
         echo -e "${RED}and save the new key(s) from .env. Do NOT change JWT_SECRET until the${NC}"
         echo -e "${RED}re-key step below completes, or existing vault/TOTP data is lost.${NC}"
     fi
@@ -237,7 +295,7 @@ else
     echo "Generating secure passwords..."
     POSTGRES_PASSWORD=$(openssl rand -hex 32)
     REDIS_PASSWORD=$(openssl rand -hex 32)
-    MINIO_PASSWORD=$(openssl rand -hex 32)
+    S3_SECRET_KEY=$(openssl rand -hex 32)
     JWT_SECRET=$(openssl rand -hex 32)
     # FERNET_GEN defined above. Fresh install has no data, so no rotation needed.
     VAULT_ENCRYPTION_KEY=$(python3 -c "$FERNET_GEN")
@@ -250,8 +308,8 @@ POSTGRES_USER=redwire
 POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
 POSTGRES_DB=redwire
 REDIS_PASSWORD=${REDIS_PASSWORD}
-MINIO_ROOT_USER=minioadmin
-MINIO_ROOT_PASSWORD=${MINIO_PASSWORD}
+S3_ACCESS_KEY=redwire
+S3_SECRET_KEY=${S3_SECRET_KEY}
 JWT_SECRET=${JWT_SECRET}
 NEXT_PUBLIC_API_URL=https://${DOMAIN_NAME}/api
 CORS_ORIGINS=https://${DOMAIN_NAME}
@@ -274,7 +332,7 @@ Admin Password:       ${ADMIN_PASSWORD}
 
 Postgres DB Password: ${POSTGRES_PASSWORD}
 Redis Password:       ${REDIS_PASSWORD}
-MinIO Root Password:  ${MINIO_PASSWORD}
+Object store key:     ${S3_SECRET_KEY}
 JWT Secret:           ${JWT_SECRET}
 Vault Encryption Key: ${VAULT_ENCRYPTION_KEY}
 TOTP Encryption Key:  ${TOTP_ENCRYPTION_KEY}
@@ -463,6 +521,7 @@ if [ "$OFFLINE" -eq 1 ]; then
     fi
     echo "Loading Docker images from redwire_images.tar..."
     docker load -i redwire_images.tar
+    migrate_storage_once
     echo "Bringing services up (no build) and waiting for them to be healthy..."
     start_stack --no-build
 else
@@ -477,6 +536,7 @@ else
     docker compose build \
         --build-arg GIT_COMMIT="$GIT_COMMIT" \
         --build-arg BUILD_TIME="$BUILD_TIME"
+    migrate_storage_once
     echo "Starting services and waiting for them to be healthy..."
     start_stack
 fi

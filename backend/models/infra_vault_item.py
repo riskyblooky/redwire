@@ -32,7 +32,7 @@ class InfraVaultItem(Base, AuditMixin):
     # Generic content / Note — encrypted at rest.
     note = Column(EncryptedText, nullable=True)
 
-    # File fields (stored in MinIO)
+    # File fields (in the object store)
     file_path = Column(String(500), nullable=True, info={"encrypted_object": "vault"})  # object body is Fernet-encrypted
     filename = Column(String(255), nullable=True)
 

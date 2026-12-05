@@ -4,7 +4,7 @@ lock (utils/cluster), before the app serves traffic.
 Each encryption backfill re-encrypts rows written before a column became
 encrypted at rest, so the fail-closed decrypt paths never meet legacy
 plaintext. All are idempotent: once nothing is pending the count query is the
-only cost. A failure is logged and skipped so a stuck MinIO or one bad table
+only cost. A failure is logged and skipped so a stuck object store or one bad table
 can't keep the app from booting; the next boot retries.
 
 Run by hand (same idempotency): ``python -m utils.startup_backfills``.

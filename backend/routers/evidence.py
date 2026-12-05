@@ -532,7 +532,7 @@ async def download_evidence(
             headers={"Content-Disposition": content_disposition_attachment(evidence.original_filename)}
         )
     except Exception as e:
-        # Check for MinIO/S3 missing file error
+        # Check for object store missing file error
         error_str = str(e)
         if "NoSuchKey" in error_str or "404" in error_str:
             raise HTTPException(

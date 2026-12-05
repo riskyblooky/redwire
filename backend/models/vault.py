@@ -27,7 +27,7 @@ class VaultItem(Base, AuditMixin):
 
     description = Column(Text, nullable=True)
 
-    # Tracking flag for the MinIO blob's at-rest encryption state.
+    # Tracking flag for the stored blob's at-rest encryption state.
     # 0 = legacy plaintext (pre-RDW-057) — startup backfill will encrypt
     #     and re-upload it on next boot.
     # 1 = encrypted with the current VAULT_ENCRYPTION_KEY scheme (Fernet).

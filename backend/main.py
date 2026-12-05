@@ -454,93 +454,40 @@ async def _data_error(request: Request, exc: DBAPIError):
 
 app.add_exception_handler(DBAPIError, _data_error)  # asyncpg raises it as a bare DBAPIError
 
-# Create uploads directory if it doesn't exist
-os.makedirs("uploads/profile_photos", exist_ok=True)
-
-# GHSA-h77m-pjqc-5cm3: replace the StaticFiles mount (served pre-auth, with
-# Content-Type derived from extension → stored XSS) with an authenticated
-# FastAPI route. Every fetch requires get_current_user; the resolved path
-# must stay inside the uploads root; Content-Disposition is always
-# 'attachment' (browsers ignore that for <img> tags so legitimate profile
-# photos still render in the UI). Content-Type is from a small allow-list
-# of image MIMEs; everything else gets application/octet-stream so a legacy
-# .html upload cannot execute even when an authenticated user fetches it.
+# GHSA-h77m-pjqc-5cm3: uploads are served by an authenticated route, never
+# a static mount. Since 1.9.10 the only uploads are profile photos, kept in
+# the object store; the path is the column value, so the URL didn't change.
+# Content-Type comes from the (sniffed, at upload) extension, and the
+# response is still an attachment with nosniff (browsers ignore that for
+# <img>, so avatars render).
 from fastapi import Depends as _h77m_Depends, HTTPException as _h77m_HTTPException
-from database import get_db as _h77m_get_db
-from fastapi.responses import FileResponse as _h77m_FileResponse
+from fastapi.responses import StreamingResponse as _h77m_StreamingResponse
+from botocore.exceptions import ClientError as _h77m_ClientError
 from auth.dependencies import get_current_user as _h77m_get_current_user
-from models.user import UserRole as _h77m_UserRole
-
-_UPLOADS_ROOT = os.path.realpath("uploads")
-_UPLOADS_MIME_BY_EXT = {
-    ".png": "image/png",
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".gif": "image/gif",
-    ".webp": "image/webp",
-}
+from utils.profile_photos import MIME_BY_EXT as _PHOTO_MIME, photo_key as _photo_key
 
 
-@app.get("/uploads/{path:path}", include_in_schema=False, response_class=_h77m_FileResponse)
-async def _serve_upload(path: str, _user=_h77m_Depends(_h77m_get_current_user),
-                        _h77m_db=_h77m_Depends(_h77m_get_db)):
-    """Authenticated, traversal-safe upload server with attachment disposition.
-
-    GHSA-h77m-pjqc-5cm3 landed the authentication gate. This block adds
-    per-subdirectory authorization on top so a leaked URL from one
-    subsystem doesn't grant cross-subsystem read to any authenticated
-    caller:
-
-      uploads/wordlists/*      — admin / read-only-admin / team-lead only.
-                                 The wordlist router gates *upload* on the
-                                 same triplet; matching *fetch* to that
-                                 keeps the surface consistent.
-      uploads/profile_photos/* — any authenticated user. The team picker
-                                 renders every user's avatar, so this
-                                 stays open to any signed-in caller.
-      uploads/<other>          — any authenticated user (unchanged
-                                 default). Add a subdir-specific rule
-                                 here when a new upload category ships.
-    """
-    target = os.path.realpath(os.path.join(_UPLOADS_ROOT, path))
-    if not (target == _UPLOADS_ROOT or target.startswith(_UPLOADS_ROOT + os.sep)):
+@app.get("/uploads/{path:path}", include_in_schema=False, response_class=_h77m_StreamingResponse)
+async def _serve_upload(path: str, _user=_h77m_Depends(_h77m_get_current_user)):
+    """A profile photo, to any signed-in user (the team picker shows every
+    avatar). Anything that isn't a photo key is a 404."""
+    key = _photo_key(path)
+    if key is None:
         raise _h77m_HTTPException(status_code=404, detail="Not found")
-
-    # First path segment inside uploads/ selects the policy. Realpath
-    # already blocked traversal; here we're just categorizing.
-    # Order matters: role check runs BEFORE the file-exists check so an
-    # unauthorized caller can't probe filenames by observing the
-    # 404-vs-403 difference.
-    rel = os.path.relpath(target, _UPLOADS_ROOT).replace(os.sep, "/")
-    first_segment = rel.split("/", 1)[0] if "/" in rel else rel
-    if first_segment == "wordlists":
-        # The manage permission, like the wordlist routes (read-only admins
-        # can read it too); not a role list.
-        from auth.permissions import has_global_permission as _h77m_hgp
-        from models.permission import Permission as _h77m_Permission
-        if _user.role != _h77m_UserRole.READ_ONLY_ADMIN and not await _h77m_hgp(
-                _user, _h77m_Permission.WORDLIST_MANAGE, _h77m_db):
-            raise _h77m_HTTPException(status_code=403, detail="Insufficient permissions. You need the 'wordlist_manage' permission to download wordlists.")
-
-    if not os.path.isfile(target):
+    from utils.storage import storage_service
+    try:
+        stream = await storage_service.get_file_stream(key)
+    except _h77m_ClientError as e:
+        if e.response.get("Error", {}).get("Code") not in ("NoSuchKey", "404"):
+            logger.warning("Profile photo %s unreadable: %s", key, e)
         raise _h77m_HTTPException(status_code=404, detail="Not found")
-
-    ext = os.path.splitext(target)[1].lower()
-    media_type = _UPLOADS_MIME_BY_EXT.get(ext, "application/octet-stream")
-    resp_headers = {"X-Content-Type-Options": "nosniff"}
-    if first_segment == "profile_photos":
-        # Avatars are rendered in bulk (one per table row / mention / presence
-        # dot) and their filename is a fresh UUID on every upload — a changed
-        # photo is a new URL — so the browser can cache them across reloads
-        # without going stale. `private`: the route is auth-gated, never a
-        # shared/CDN cache.
-        resp_headers["Cache-Control"] = "private, max-age=86400, immutable"
-    return _h77m_FileResponse(
-        target,
-        media_type=media_type,
-        filename=os.path.basename(target),
-        headers=resp_headers,
-    )
+    return _h77m_StreamingResponse(stream, media_type=_PHOTO_MIME[os.path.splitext(key)[1]], headers={
+        "Content-Disposition": f'attachment; filename="{key.rsplit("/", 1)[1]}"',
+        "X-Content-Type-Options": "nosniff",
+        # A changed photo is a new UUID, so the avatar can be cached across
+        # reloads; private: the route is auth-gated, never a shared cache.
+        "Cache-Control": "private, max-age=86400, immutable",
+    })
 
 # Configure CORS
 origins = config.cors_origins()

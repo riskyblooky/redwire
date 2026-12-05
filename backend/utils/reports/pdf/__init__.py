@@ -17,7 +17,7 @@ of the report, so a change to one part stays in one file:
 from reportlab import rl_config
 
 # Defence-in-depth: the PDF code never asks ReportLab to fetch a URL — every
-# Image() flowable is built from a BytesIO we filled ourselves (MinIO download
+# Image() flowable is built from a BytesIO we filled ourselves (object-store download
 # or markdown-image resolver). Locking trustedSchemes/trustedHosts down means
 # that even if a future change lets unescaped user text reach Paragraph(), an
 # `<img src="http://…">` / `file://…` in that text cannot make the report

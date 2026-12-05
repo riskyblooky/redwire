@@ -51,26 +51,52 @@ services:
       - redwire-network
     restart: always
 
-  minio:
-    image: minio/minio:latest
+  # Object store (S3 API on :8333, internal only). Evidence, vault files and
+  # intel attachments live here. The key is taken from .env at every start
+  # (AWS_* variables become its admin identity), so the backend and the store
+  # can't drift apart. Volumes stop growing at 2 GB and new ones are added
+  # (-volume.max=0 sizes the count from free disk); smaller volumes mean less
+  # scratch space when deleted files are compacted away.
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.56
     mem_limit: 512m
-    container_name: redwire-minio
+    container_name: redwire-seaweedfs
     logging: *default-logging
-    command: server /data --console-address ":9001"
+    command: ["server", "-dir=/data", "-ip.bind=0.0.0.0", "-s3", "-s3.port=8333",
+              "-master.volumeSizeLimitMB=2048", "-volume.max=0"]
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
-
+      # Go's GC otherwise lets the heap grow past mem_limit under a burst of
+      # uploads (seen at ~730 MB after a 320 MB copy) and the store is OOM-killed.
+      GOMEMLIMIT: 400MiB
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-redwire}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env (deploy_server.sh adds it)}
     volumes:
-      - minio_data:/data
+      - seaweedfs_data:/data
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
       interval: 30s
-      timeout: 20s
+      timeout: 10s
       retries: 3
+      start_period: 20s
     networks:
       - redwire-network
     restart: always
+
+  # The pre-1.9.10 MinIO, only for copying its objects into seaweedfs once
+  # (deploy_server.sh runs backend/migrate_storage.py). Never started otherwise; the minio/minio
+  # image is no longer published, so this works only where it is cached.
+  minio-legacy:
+    image: minio/minio:latest
+    profiles: ["migrate-storage"]
+    container_name: redwire-minio-legacy
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
+    volumes:
+      - minio_data:/data
+    networks:
+      - redwire-network
 
   backend:
     build:
@@ -98,11 +124,16 @@ services:
       JWT_ALGORITHM: HS256
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
       REFRESH_TOKEN_EXPIRE_HOURS: ${REFRESH_TOKEN_EXPIRE_HOURS:-24}
-      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-minio:9000}
-      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
-      MINIO_BUCKET: ${MINIO_BUCKET:-redwire-evidence}
-      MINIO_SECURE: ${MINIO_SECURE:-false}
+      S3_ENDPOINT: seaweedfs:8333
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-redwire}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env (deploy_server.sh adds it)}
+      S3_BUCKET: ${S3_BUCKET:-redwire-evidence}
+      # Read only by pre-1.9.10 backend images, so `deploy_server.sh --rollback`
+      # past the storage move still finds every file (in seaweedfs).
+      MINIO_ENDPOINT: seaweedfs:8333
+      MINIO_ACCESS_KEY: ${S3_ACCESS_KEY:-redwire}
+      MINIO_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env (deploy_server.sh adds it)}
+      MINIO_BUCKET: ${S3_BUCKET:-redwire-evidence}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       # Public URLs for SAML (entity id / ACS), password-reset and
       # notification links. Without these they fell back to localhost.
@@ -122,11 +153,10 @@ services:
       ACTIVITY_LOG_RETENTION_DAYS: ${ACTIVITY_LOG_RETENTION_DAYS:-}     # 0 = keep the audit log forever
 
     volumes:
-      # Persist backend/uploads/ across container rebuilds. profile
-      # photos and wordlist uploads are written here as regular files
-      # (evidence + vault files go to MinIO, not disk). Without this
-      # mount they live only on the container's writable layer and
-      # `docker compose build backend` + `up -d` wipes them.
+      # backend/uploads/ holds only files from before 1.9.10 (profile
+      # photos, since copied into the object store by migrate_storage.py,
+      # which reads them through this mount). Everything stored now goes to
+      # the object store; the app writes nothing here any more.
       #
       # Bind-mount to the host — the directory sits next to the
       # compose file at ./backend/uploads and shows up on the host
@@ -149,7 +179,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio:
+      seaweedfs:
         condition: service_healthy
     # No volume mount for source code in production
     # `alembic upgrade head` runs first so a fresh `docker compose up`
@@ -289,6 +319,9 @@ volumes:
   nginx_logs:
   postgres_data:
   redis_data:
+  seaweedfs_data:
+  # Pre-1.9.10 MinIO data: kept (not deleted) after the copy into seaweedfs,
+  # as the way back until you remove it by hand.
   minio_data:
 
 networks:

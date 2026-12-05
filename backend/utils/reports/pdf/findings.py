@@ -209,7 +209,7 @@ class FindingsMixin:
     # ── Evidence helpers ──────────────────────────────────────────
 
     def _fetch_file_bytes(self, filename: str) -> Optional[bytes]:
-        """Synchronously download a file from MinIO via the underlying boto3 client."""
+        """Synchronously download a file from the object store via the underlying boto3 client."""
         if self.storage is None:
             return None
         try:

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# RedWire backup — database, MinIO objects and backend/uploads.
+# RedWire backup — database, object store (SeaweedFS) and backend/uploads.
 #
 # Usage (from the install dir, next to docker-compose.yml):
 #   ./backup.sh                 full backup into backups/<timestamp>/
@@ -28,8 +28,9 @@
 #
 # A run writes into <stamp>.partial/ and renames it only when every part
 # was written and checked, so a failed run never counts toward BACKUP_KEEP.
-# MinIO is stopped while its volume is archived, for a consistent copy, and
-# started again right after (uploads fail for those seconds). Not paused:
+# The object store is stopped while its volume is archived, for a consistent
+# copy of its volumes and filer metadata together, and started again right
+# after (uploads and downloads fail for those seconds). Not paused:
 # Docker stops running a paused container's health checks for good, so it
 # would stay "unhealthy" after the unpause.
 #
@@ -46,15 +47,25 @@
 #       Don't pg_restore --clean over the live database instead: tables the
 #       dump doesn't know survive it, and the backend then crash-loops
 #       re-running migrations that created them.
-#   docker compose stop minio
-#   docker run --rm --volumes-from redwire-minio -v "$PWD":/in alpine \
-#       sh -c 'rm -rf /data/* && tar xzf /in/minio.tar.gz -C /data'
+#   docker compose stop seaweedfs
+#   docker run --rm --volumes-from redwire-seaweedfs -v "$PWD":/in alpine \
+#       sh -c 'rm -rf /data/* && tar xzf /in/seaweedfs.tar.gz -C /data'
+#   docker compose start seaweedfs
+#       Puts back every stored file (evidence, vault files, attachments,
+#       profile photos) as of the backup. Restore it with the database dump
+#       of the same backup: rows and objects refer to each other.
 #   tar xzf uploads.tar.gz -C backend/
+#       Only files from before 1.9.10 live there (now copied into the store).
+#   A backup from before 1.9.10 has minio.tar.gz instead: restore it into
+#   the minio_data volume the same way (container redwire-minio-legacy,
+#   `docker compose --profile migrate-storage create minio-legacy`) and let
+#   the next deploy copy it in (delete backups/.storage-migrated-seaweedfs).
 set -euo pipefail
 
 # This script's absolute path, before the cd below (the cron line runs it
 # from wherever it lives: the install root, or scripts/ in a git clone).
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+STORE=redwire-seaweedfs   # the object store container
 cd "$(dirname "$0")"
 # Works both from the install root (deploy package) and from scripts/ (git clone).
 [ -f docker-compose.yml ] || cd ..
@@ -202,7 +213,7 @@ if [ "$MODE" = verify ]; then
         bad "pg_restore failed"
     fi
 
-    for a in minio.tar.gz uploads.tar.gz; do
+    for a in seaweedfs.tar.gz minio.tar.gz uploads.tar.gz; do
         [ -f "$VDIR/$a" ] || continue
         if gzip -t "$VDIR/$a" 2>/dev/null; then log "  $a: ok"; else bad "$a is corrupt"; fi
     done
@@ -224,14 +235,14 @@ find "$BACKUP_DIR" -maxdepth 1 -name '*.partial' -type d -exec rm -rf {} + 2>/de
 
 # ── Disk check: need the estimated size ×1.5 + 1 GB free ───────────────
 db_bytes=$(docker exec redwire-db psql -U "$PGUSER_" -d "$PGDB_" -Atc "select pg_database_size(current_database())")
-minio_bytes=0; uploads_bytes=0
+store_bytes=0; uploads_bytes=0
 if [ "$MODE" = full ]; then
-    if docker inspect redwire-minio >/dev/null 2>&1; then
-        minio_bytes=$(docker run --rm --volumes-from redwire-minio:ro alpine du -sb /data | cut -f1)
+    if docker inspect "$STORE" >/dev/null 2>&1; then
+        store_bytes=$(docker run --rm --volumes-from "$STORE":ro alpine du -sb /data | cut -f1)
     fi
     [ -d backend/uploads ] && uploads_bytes=$(du -sb backend/uploads | cut -f1)
 fi
-need=$(( (db_bytes + minio_bytes + uploads_bytes) * 3 / 2 + 1073741824 ))
+need=$(( (db_bytes + store_bytes + uploads_bytes) * 3 / 2 + 1073741824 ))
 free=$(( $(df -Pk "$BACKUP_DIR" | awk 'NR==2 {print $4}') * 1024 ))
 if [ "$free" -lt "$need" ]; then
     log "ABORT: $(( free / 1048576 )) MB free in $BACKUP_DIR, need ~$(( need / 1048576 )) MB"
@@ -242,9 +253,9 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 SUFFIX=""; [ "$MODE" = db ] && SUFFIX="-predeploy"
 FINAL="$BACKUP_DIR/$STAMP$SUFFIX"
 OUT="$FINAL.partial"
-MINIO_STOPPED=""
+STORE_STOPPED=""
 on_exit() {
-    [ -n "$MINIO_STOPPED" ] && docker start redwire-minio >/dev/null 2>&1 || true
+    [ -n "$STORE_STOPPED" ] && docker start "$STORE" >/dev/null 2>&1 || true
     [ -n "$OUT" ] && [ -d "$OUT" ] && { log "backup failed — removing $OUT"; rm -rf "$OUT"; }
     # Never the trap's own status: falling off the end with OUT="" made a
     # successful run exit 1 (the last test above).
@@ -263,17 +274,17 @@ docker exec redwire-db psql -U "$PGUSER_" -d "$PGDB_" -Atc "select version_num f
 key_fingerprints > "$OUT/keys.sha256"
 
 if [ "$MODE" = full ]; then
-    if docker inspect redwire-minio >/dev/null 2>&1; then
-        log "minio → minio.tar.gz (MinIO stopped meanwhile)"
-        if docker inspect -f '{{.State.Running}}' redwire-minio 2>/dev/null | grep -q true; then
-            MINIO_STOPPED=1; docker stop -t 30 redwire-minio >/dev/null
+    if docker inspect "$STORE" >/dev/null 2>&1; then
+        log "object store → seaweedfs.tar.gz (store stopped meanwhile)"
+        if docker inspect -f '{{.State.Running}}' "$STORE" 2>/dev/null | grep -q true; then
+            STORE_STOPPED=1; docker stop -t 30 "$STORE" >/dev/null
         fi
         # Stream to the host so the file gets our umask/owner (written
         # inside the container it would be root-owned and 0644).
-        docker run --rm --volumes-from redwire-minio:ro alpine \
-            tar czf - -C /data . > "$OUT/minio.tar.gz"
-        if [ -n "$MINIO_STOPPED" ]; then docker start redwire-minio >/dev/null; MINIO_STOPPED=""; fi
-        gzip -t "$OUT/minio.tar.gz" || { log "minio.tar.gz does not read back"; exit 5; }
+        docker run --rm --volumes-from "$STORE":ro alpine \
+            tar czf - -C /data . > "$OUT/seaweedfs.tar.gz"
+        if [ -n "$STORE_STOPPED" ]; then docker start "$STORE" >/dev/null; STORE_STOPPED=""; fi
+        gzip -t "$OUT/seaweedfs.tar.gz" || { log "seaweedfs.tar.gz does not read back"; exit 5; }
     fi
     if [ -d backend/uploads ]; then
         log "uploads → uploads.tar.gz"

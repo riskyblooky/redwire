@@ -14,8 +14,9 @@ from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission
 from models.permission import Permission
 from auth.password import get_password_hash_async, verify_password_async
-from utils.paths import ensure_within
 from utils.uploads import read_upload_capped
+from utils import storage_tx
+from utils.profile_photos import MIME_BY_EXT, photo_key, photo_value
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +26,7 @@ router = APIRouter(prefix="/users", tags=["users"])
 
 # GHSA-h77m-pjqc-5cm3: profile-photo upload hardening.
 # Allow-list, size cap, and magic-byte sniff so a client can never
-# land an executable extension or HTML body in uploads/profile_photos.
+# store an executable extension or HTML body as a profile photo.
 import os as _h77m_os
 
 _PROFILE_PHOTO_MAX_BYTES = int(
@@ -50,6 +51,14 @@ def _sniff_image_ext(head: bytes) -> "str | None":
     if len(head) >= 12 and head[0:4] == b"RIFF" and head[8:12] == b"WEBP":
         return ".webp"
     return None
+
+async def _reloaded(db: AsyncSession, user_id: str) -> User:
+    """The user as UserResponse reads it, after a commit: a plain refresh
+    leaves groups (lazy="raise") and column properties unloaded."""
+    return (await db.execute(
+        select(User).options(selectinload(User.groups)).where(User.id == user_id)
+        .execution_options(populate_existing=True))).scalar_one()
+
 
 @router.get("/me", response_model=UserResponse)
 async def get_current_user_info(
@@ -268,9 +277,7 @@ async def update_current_user(
         await end_all_sessions(db, current_user.id)
     else:
         await db.commit()
-    await db.refresh(current_user)
-
-    return current_user
+    return await _reloaded(db, current_user.id)
 
 @router.put("/me/password", status_code=status.HTTP_204_NO_CONTENT)
 async def change_password(
@@ -365,49 +372,19 @@ async def upload_profile_photo(
             detail="Profile photo content is not a recognized image (PNG/JPEG/GIF/WebP).",
         )
 
-    # Create uploads directory if it doesn't exist
-    upload_dir = "uploads/profile_photos"
-    os.makedirs(upload_dir, exist_ok=True)
-
-    # Generate unique filename — sniffed extension, not the client's claim.
-    # GHSA-h77m-pjqc-5cm3 follow-up: was `<user-uuid>_<file-uuid><ext>` which
-    # leaked the user's primary key in any URL the file surfaced through.
-    # Single UUID is sufficient — collision resistance is fine, and the
-    # per-directory auth + owner-check on /uploads already scopes access.
-    # Old rows keep the dual-UUID form until the next photo change; no
-    # rewrite migration needed because the previous filename still
-    # resolves via `current_user.profile_photo` on GET.
-    filename = f"{uuid.uuid4()}{sniffed_ext}"
-    file_path = os.path.join(upload_dir, filename)
-
-    # Save file (off the event loop: a photo can be megabytes)
-    def _write() -> None:
-        with open(file_path, "wb") as f:
-            f.write(content)
-    import asyncio
-    await asyncio.to_thread(_write)
-    
-    # Delete old photo if it exists *and* resolves inside the uploads tree.
-    # A non-conforming value means either pre-patch corruption or a
-    # bypass attempt; log and skip rather than honouring it.
-    if current_user.profile_photo and os.path.exists(current_user.profile_photo):
-        if ensure_within(current_user.profile_photo, upload_dir):
-            try:
-                os.remove(current_user.profile_photo)
-            except Exception as e:
-                logger.warning("Error removing old profile photo: %s", e)
-        else:
-            logger.warning(
-                "Refusing to remove profile photo path outside upload dir: %s",
-                current_user.profile_photo,
-            )
+    # Stored in the object store; the key is a fresh UUID per upload (so a
+    # changed photo is a new URL and the avatar can be cached), with the
+    # sniffed extension, not the client's claim. Tied to the transaction:
+    # a failed commit removes the new object, and the old one is deleted
+    # only once the new value is saved.
+    key = f"profile_photos/{uuid.uuid4()}{sniffed_ext}"
+    await storage_tx.upload(db, content, key, MIME_BY_EXT[sniffed_ext])
+    storage_tx.delete_after_commit(db, photo_key(current_user.profile_photo))
 
     # Update user record
-    current_user.profile_photo = file_path
+    current_user.profile_photo = photo_value(key)
     await db.commit()
-    await db.refresh(current_user)
-    
-    return current_user
+    return await _reloaded(db, current_user.id)
 
 @router.get("", response_model=Page[UserSummary])
 async def get_users(

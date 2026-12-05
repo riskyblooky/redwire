@@ -122,7 +122,7 @@ async def test_intel_attachment_key_ignores_the_upload_filename(client, db_sessi
 
 
 def test_storage_client_signs_sigv4_path_style(monkeypatch):
-    """Stores other than MinIO refuse legacy SigV2, which botocore still picks
+    """SeaweedFS refuses legacy SigV2, which botocore still picks
     for some S3 calls when left to its default."""
     from utils.storage import StorageService
 

@@ -34,7 +34,7 @@ cryptography>=41.0.0
 # Redis
 redis==5.0.1
 
-# S3/MinIO (boto3 S3 client is used for MinIO — minio package not needed)
+# S3 object store (SeaweedFS) via the boto3 S3 client
 boto3==1.34.34
 
 # Report Generation

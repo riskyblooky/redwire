@@ -45,7 +45,7 @@ from utils.vault_access_log import should_log_vault_access
 # EncryptedText on InfraVaultItem handles vault-secret column crypt
 # transparently — encrypt_vault_fields / decrypt_vault_item are no
 # longer needed in this router. encrypt_bytes / decrypt_bytes still
-# wrap the MinIO blob (separate at-rest layer for FILE-type vault items).
+# wrap the stored blob (separate at-rest layer for FILE-type vault items).
 from utils.vault_crypto import encrypt_bytes, decrypt_bytes
 from utils.storage import storage_service
 from utils.uploads import MAX_VAULT_FILE_BYTES, read_upload_capped, content_disposition_attachment
@@ -274,7 +274,7 @@ async def delete_infra_item(
     The FK on `infra_vault_items.infra_item_id` is declared with
     ``ondelete=CASCADE`` (GHSA-jw3p-gjp8-2cf3), so the parent delete
     drops the child credential rows automatically. The CASCADE only
-    reaches the database rows, not the MinIO objects that back
+    reaches the database rows, not the stored objects that back
     FILE-type vault entries — so we enumerate the child `file_path`s
     and best-effort delete those objects FIRST, before the cascade
     fires (RDW-115, follow-up to GHSA-58q3-f33p-w84m).
@@ -285,7 +285,7 @@ async def delete_infra_item(
     if not item:
         raise HTTPException(status_code=404, detail="Infra item not found")
 
-    # Best-effort cleanup of any vault-item files in MinIO before the
+    # Best-effort cleanup of any vault-item stored files before the
     # DB cascade drops the rows. Failures are logged but don't block
     # the delete — the DB rows are the source of truth.
     child_files = await db.execute(
@@ -557,7 +557,7 @@ async def upload_infra_vault_file(
     if not infra:
         raise HTTPException(status_code=404, detail="Infra item not found")
 
-    # Fernet-encrypt before upload so files in MinIO are protected at
+    # Fernet-encrypt before upload so stored files are protected at
     # rest the same way other vault columns are protected in Postgres
     # (RDW-057). Force application/octet-stream + .enc suffix so the
     # ciphertext blob isn't mis-advertised by a downstream content-type.
@@ -816,7 +816,7 @@ async def delete_infra_vault_item(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Delete a vault item. Also removes file from MinIO if it's a file type."""
+    """Delete a vault item. Also removes its stored file if it's a file type."""
     await _check_vault_access(infra_item_id, current_user, db, require_manage=True)
 
     result = await db.execute(

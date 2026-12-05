@@ -355,7 +355,7 @@ async def _do_generate_report(
 
     # Pre-fetch markdown-image rows for this engagement so the PDF
     # generator can resolve inline `<img src="/api/markdown-images/...">`
-    # references to MinIO storage keys without further DB access.
+    # references to object-store keys without further DB access.
     from models.markdown_image import MarkdownImage
     md_img_result = await db.execute(
         # Library images too: findings created from templates carry them.
@@ -626,13 +626,13 @@ async def _do_generate_report(
                 # Download and bundle evidence files
                 if config.include_evidence:
                     # GHSA-q8q6-22jx-7rjj: sum recorded file sizes from the DB row
-                    # before any MinIO round-trip. include_in_report mirrors what
+                    # before any object-store round-trip. include_in_report mirrors what
                     # the loops below will write, so the cap matches what the
                     # archive would otherwise have grown to.
                     #
                     # Defense-in-depth over the recorded size: HEAD each object
                     # first and use ``max(recorded, actual)``. An operator with
-                    # direct MinIO access could have swapped in a larger file
+                    # direct object-store access could have swapped in a larger file
                     # after upload, defeating the cap if we trusted the DB
                     # value alone. One HEAD per file is cheap (metadata only,
                     # no body transfer); missing objects return None and
@@ -705,7 +705,7 @@ async def _do_generate_report(
                             except Exception:
                                 logger.warning("Evidence %s left out of the export: download failed", e.id, exc_info=True)
         except Exception:
-            # Anything that escapes the build phase (DB read, MinIO outage,
+            # Anything that escapes the build phase (DB read, object-store outage,
             # HTTPException for cap breach) — release the tempfile before
             # the exception unwinds the request.
             spooled.close()
@@ -769,11 +769,11 @@ async def save_report_to_engagement(
     file_size = len(content)
     filename = sanitize_original_filename(filename, "report")
 
-    # 4. Upload to MinIO
+    # 4. Upload to the object store
     ext = os.path.splitext(filename)[1] if filename else ""
     storage_filename = f"{uuid.uuid4()}{ext}"
     # GHSA-h77m-pjqc-5cm3 follow-up: server-derived MIME, not the client's
-    # Content-Type header. Stored on MinIO and on the Evidence row that
+    # Content-Type header. Stored in the object store and on the Evidence row that
     # the frontend reads for inline-preview decisions.
     safe_mime = safe_content_type(filename)
     try:

@@ -10,7 +10,7 @@ class IntelAttachment(Base):
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     intel_item_id = Column(String, ForeignKey("intel_items.id", ondelete="CASCADE"), nullable=False, index=True)
-    filename = Column(String(500), nullable=False)  # Storage key in MinIO
+    filename = Column(String(500), nullable=False)  # Object-store key
     original_filename = Column(String(255), nullable=False)
     file_size = Column(Integer, nullable=False)  # Size in bytes
     mime_type = Column(String(100), nullable=True)

@@ -1,6 +1,6 @@
 """Keep object storage in step with the database transaction.
 
-MinIO writes aren't transactional, so two shapes went wrong:
+Object-store writes aren't transactional, so two shapes went wrong:
 
 - **upload, then commit**: when the commit (or anything between) failed,
   the object stayed in the bucket with no row pointing at it;

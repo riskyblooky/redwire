@@ -222,7 +222,7 @@ async def upload_vault_file(
     # Authorization Check
     await require_engagement_perm(current_user, engagement_id, Permission.VAULT_CREATE, db, action="upload files to the vault")
 
-    # Upload file to MinIO. Encrypt the content with the vault Fernet key
+    # Upload file to the object store. Encrypt the content with the vault Fernet key
     # so files in object storage are protected at rest the same way the
     # username/password/note fields are protected in Postgres (RDW-057).
     # Force application/octet-stream + .enc suffix so any future direct
@@ -531,7 +531,7 @@ async def download_vault_file(
             details=f"Downloaded vault file: {item.filename}"
         )
 
-    # Stream from MinIO. decrypt_bytes falls back to the raw payload
+    # Stream from the object store. decrypt_bytes falls back to the raw payload
     # if the stored blob isn't Fernet-shaped — covers legacy plaintext
     # files uploaded before RDW-057 shipped.
     try:

@@ -35,23 +35,41 @@ services:
     networks:
       - redwire-network
 
-  minio:
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.56
+    container_name: redwire-seaweedfs
+    command: ["server", "-dir=/data", "-ip.bind=0.0.0.0", "-s3", "-s3.port=8333",
+              "-master.volumeSizeLimitMB=2048", "-volume.max=0"]
+    environment:
+      # Go's GC otherwise lets the heap grow past mem_limit under a burst of
+      # uploads (seen at ~730 MB after a 320 MB copy) and the store is OOM-killed.
+      GOMEMLIMIT: 400MiB
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-redwire}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-redwire-dev-secret}
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - seaweedfs_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks:
+      - redwire-network
+
+  # Old MinIO, for trying the one-off copy into seaweedfs (profile only).
+  minio-legacy:
     image: minio/minio:latest
-    container_name: redwire-minio
-    command: server /data --console-address ":9001"
+    profiles: ["migrate-storage"]
+    container_name: redwire-minio-legacy
+    command: server /data
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
-    ports:
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
     volumes:
       - minio_data:/data
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 30s
-      timeout: 20s
-      retries: 3
     networks:
       - redwire-network
 
@@ -76,11 +94,10 @@ services:
       JWT_ALGORITHM: HS256
       ACCESS_TOKEN_EXPIRE_MINUTES: 30
       REFRESH_TOKEN_EXPIRE_HOURS: 24
-      MINIO_ENDPOINT: minio:9000
-      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
-      MINIO_BUCKET: redwire-evidence
-      MINIO_SECURE: "false"
+      S3_ENDPOINT: seaweedfs:8333
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-redwire}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-redwire-dev-secret}
+      S3_BUCKET: redwire-evidence
       VAULT_ENCRYPTION_KEY: ${VAULT_ENCRYPTION_KEY:-rupaeC7vJHXImS7rk3ICKHqhlTLfiwAnf0BRbKfVsAo=}
       TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:-pJiT9KvIAZarxuTHGlmb4kEoXh3XcitCRRR1VOAIJoA=}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:8080,https://localhost:8443}
@@ -95,7 +112,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio:
+      seaweedfs:
         condition: service_healthy
     volumes:
       - ./backend:/app
@@ -211,6 +228,7 @@ volumes:
   nginx_logs:
   postgres_data:
   redis_data:
+  seaweedfs_data:
   minio_data:
   frontend_node_modules:
   frontend_next_cache:

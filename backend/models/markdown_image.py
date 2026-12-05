@@ -7,7 +7,7 @@ import uuid
 class MarkdownImage(Base):
     """Image referenced inline by a markdown editor.
 
-    Image bytes live in MinIO under `markdown/<id>.<ext>`. The DB row is
+    Image bytes live in the object store under `markdown/<id>.<ext>`. The DB row is
     the access-control gate: GET /markdown-images/{id} verifies the
     caller has view access to the engagement before streaming bytes.
 

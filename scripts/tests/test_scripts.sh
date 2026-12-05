@@ -23,7 +23,7 @@ echo "$*" >> "$FAKE_ROOT/docker.log"
 case "$*" in
     "inspect -f {{.State.Running}} redwire-db") [ "${FAKE_DB_RUNNING:-1}" = 1 ] && echo true ;;
     "inspect -f {{.State.Running}} redwire-backend") echo false ;;
-    "inspect redwire-minio") exit 1 ;;
+    "inspect redwire-seaweedfs") exit 1 ;;
     *"pg_database_size"*) echo 1000 ;;
     *"pg_dump"*) printf 'PGDMP-fake' ;;
     *"pg_restore -l"*) cat >/dev/null; [ "${FAKE_RESTORE_FAIL:-0}" = 1 ] && exit 1 ;;

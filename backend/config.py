@@ -2,7 +2,7 @@
 
 Each is a function read at call time, not a module constant, so a value set
 after import (a test's monkeypatch, a reloaded worker) is seen. Settings
-that a single module owns (MinIO credentials in utils/storage.py, the vault
+that a single module owns (object-store credentials in utils/storage.py, the vault
 and TOTP keys in their crypto modules) stay there.
 """
 

@@ -2,7 +2,7 @@
 
 GHSA-3r7j-7h5r-gxgx Issue 3 follow-up. RDW-057 wired Fernet encryption
 into the vault file-upload path; any blob uploaded *before* that fix
-sits in MinIO as plaintext. The download path's ``decrypt_bytes``
+sits in the object store as plaintext. The download path's ``decrypt_bytes``
 fallback handles them transparently — but they're still readable to
 anyone with direct bucket access (misconfigured policy, leaked
 storage credentials, server-side file-read primitive).
@@ -14,7 +14,7 @@ already Fernet ciphertext, re-upload to the same storage key, bump
 the flag to 1. Idempotent — safe to re-run; once all rows are at
 version 1 the helper returns immediately.
 
-Skip + log on any per-row error (unreadable from MinIO, missing
+Skip + log on any per-row error (unreadable from the object store, missing
 object, bucket access denied, …). An unreachable blob is already
 broken from the user's perspective — the helper shouldn't abort the
 whole boot loop trying to fix it.
@@ -73,7 +73,7 @@ async def backfill_legacy_vault_blobs(db: AsyncSession) -> dict[str, int]:
     """Walk every ``vault_items`` row at ``encryption_version=0`` with a
     non-NULL ``file_path``. For each:
 
-      1. Download the MinIO blob.
+      1. Download the stored blob.
       2. If already Fernet-shaped: just bump ``encryption_version`` to 1.
       3. Otherwise: encrypt, re-upload to the same storage key, then
          bump the flag.
@@ -110,7 +110,7 @@ async def backfill_legacy_vault_blobs(db: AsyncSession) -> dict[str, int]:
         if blob is None:
             logger.warning(
                 "vault-encryption backfill: skipping row %s (file_path=%r): "
-                "MinIO returned None",
+                "object store returned None",
                 row.id, row.file_path,
             )
             stats["skipped"] += 1

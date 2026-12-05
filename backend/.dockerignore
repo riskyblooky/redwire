@@ -1,7 +1,7 @@
 # Keep runtime data, secrets and dev artefacts out of the backend image.
 # (Dev bind-mounts ./backend over /app, so tests still run there.)
 
-# Runtime data — bind-mounted / in MinIO, never baked in
+# Runtime data — bind-mounted / in the object store, never baked in
 uploads/
 evidence/
 

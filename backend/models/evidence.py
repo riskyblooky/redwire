@@ -13,7 +13,7 @@ class Evidence(Base, AuditMixin):
     engagement_id = Column(String, ForeignKey("engagements.id", ondelete="CASCADE"), nullable=True, index=True)
     filename = Column(String(255), nullable=False)
     original_filename = Column(String(255), nullable=False)
-    file_path = Column(String(500), nullable=False)  # Path/key in MinIO
+    file_path = Column(String(500), nullable=False)  # Object-store key
     file_size = Column(Integer, nullable=False)  # Size in bytes
     mime_type = Column(String(100))
     description = Column(String(500))

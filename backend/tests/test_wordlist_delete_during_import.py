@@ -62,7 +62,6 @@ def test_import_stops_and_cleans_up(tmp_path, monkeypatch):
     added = []
     monkeypatch.setattr(wl.bloom_service, "add_many", lambda pws: added.extend(pws))
     monkeypatch.setattr(wl, "compute_all_hashes", lambda p: {"ntlm": "", "md5": "", "sha1": ""})
-    monkeypatch.setattr(wl, "ensure_within", lambda *a: False)
 
     # batch_size is a local (10000); a 25-line file is one final batch.
     wl._process_wordlist_sync(str(f), "meta-1")

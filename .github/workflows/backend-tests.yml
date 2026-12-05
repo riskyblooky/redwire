@@ -37,9 +37,9 @@ jobs:
       WS_FANOUT: "false"
       REDIS_URL: redis://localhost:6379/0
       # Several modules create the evidence bucket at import time.
-      MINIO_ENDPOINT: localhost:9000
-      MINIO_ACCESS_KEY: ci-minio
-      MINIO_SECRET_KEY: ci-minio-secret
+      S3_ENDPOINT: localhost:8333
+      S3_ACCESS_KEY: ci-s3
+      S3_SECRET_KEY: ci-s3-secret
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -47,18 +47,18 @@ jobs:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: backend/requirements.txt
-      # A service container can't be given MinIO's `server` command. MinIO
-      # no longer publishes images (minio/minio is gone from Docker Hub), so
-      # CI uses pgsty/minio, a maintained community build with the same CLI.
-      - name: Start MinIO
+      # The object store prod runs (same pinned image). A service container
+      # can't be given its `server` command, so it is started here.
+      - name: Start SeaweedFS
         run: |
-          docker run -d --name minio -p 9000:9000 \
-            -e MINIO_ROOT_USER=ci-minio -e MINIO_ROOT_PASSWORD=ci-minio-secret \
-            pgsty/minio:latest server /data
-          for i in $(seq 1 30); do curl -sf http://localhost:9000/minio/health/live && break; sleep 2; done
-          # The loop alone ended "successfully" even when MinIO never came up,
-          # and the failure surfaced later as unrelated test errors.
-          curl -sf http://localhost:9000/minio/health/live || { echo "MinIO did not become healthy"; docker logs minio; exit 1; }
+          docker run -d --name seaweedfs -p 8333:8333 \
+            -e AWS_ACCESS_KEY_ID=ci-s3 -e AWS_SECRET_ACCESS_KEY=ci-s3-secret \
+            chrislusf/seaweedfs:4.56 server -dir=/data -ip.bind=0.0.0.0 -s3 -s3.port=8333 \
+            -master.volumeSizeLimitMB=2048 -volume.max=0
+          for i in $(seq 1 30); do curl -sf http://localhost:8333/healthz && break; sleep 2; done
+          # The loop alone ends "successfully" even when the store never came
+          # up; the failure would surface later as unrelated test errors.
+          curl -sf http://localhost:8333/healthz || { echo "SeaweedFS did not become healthy"; docker logs seaweedfs; exit 1; }
       - name: Install dependencies
         working-directory: backend
         run: pip install -r requirements.txt

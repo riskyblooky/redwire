@@ -3,7 +3,7 @@
 The backend fetches user-supplied URLs in a few places (threat-intel feeds,
 automation webhooks). Without validation those features can be turned into a
 server-side request forgery primitive against docker-internal services
-(minio/redis/the backend itself), cloud instance-metadata (169.254.169.254),
+(seaweedfs/redis/the backend itself), cloud instance-metadata (169.254.169.254),
 or the deployment LAN.
 
 `validate_outbound_url` requires an http(s) scheme and resolves the host,

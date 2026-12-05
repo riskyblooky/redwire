@@ -16,7 +16,7 @@ two modes via env vars:
       VAULT_ENCRYPTION_KEY / TOTP_ENCRYPTION_KEY. JWT_SECRET is not consulted.
 
 Run order on an upgrade or rotation:
-  1. Back up Postgres AND MinIO.
+  1. Back up Postgres AND the object store.
   2. Generate new keys: python3 scripts/generate_encryption_keys.py
   3. Set the new keys in the environment (VAULT_ENCRYPTION_KEY,
      TOTP_ENCRYPTION_KEY). For mode (b), also set OLD_VAULT_ENCRYPTION_KEY
@@ -80,7 +80,7 @@ VAULT_DB_FIELDS = {
     "plugin_settings": ("id", ("value",)),
     "automation_rules": ("id", ("actions",)),
 }
-# MinIO-backed file columns (object key in column, Fernet-encrypted body)
+# Object-store-backed file columns (object key in column, Fernet-encrypted body)
 VAULT_FILE_TABLES = ("vault_items", "infra_vault_items")
 # ── Columns encrypted with the TOTP key ──
 TOTP_DB_FIELDS = {"users": ("id", ("totp_secret",))}
@@ -156,16 +156,9 @@ def rekey_str(val, new_f: Fernet, old_f: Fernet, st: Stats, where: str = ""):
 
 
 def _s3_client():
-    import boto3
-    endpoint = os.getenv("MINIO_ENDPOINT", "minio:9000")
-    secure = os.getenv("MINIO_SECURE", "false").lower() == "true"
-    return boto3.client(
-        "s3",
-        endpoint_url=f"{'https' if secure else 'http'}://{endpoint}",
-        aws_access_key_id=os.getenv("MINIO_ACCESS_KEY", "minioadmin"),
-        aws_secret_access_key=os.getenv("MINIO_SECRET_KEY", "minioadmin"),
-        region_name="us-east-1",
-    )
+    """Same client settings as utils/storage.StorageService."""
+    from utils.storage import storage_service
+    return storage_service.s3
 
 
 async def migrate_db_fields(conn, fields_map, new_f, old_f, dry_run, quiet=False) -> list[str]:
@@ -281,7 +274,7 @@ async def main():
     print(f"  totp  old key: {totp_src}")
 
     dsn = os.getenv("DATABASE_URL", "").replace("postgresql+asyncpg://", "postgresql://")
-    bucket = os.getenv("MINIO_BUCKET", "redwire-evidence")
+    bucket = (os.getenv("S3_BUCKET") or "redwire-evidence")
 
     mode = "DRY RUN (no writes)" if args.dry_run else "LIVE (rewriting data)"
     print("=" * 70)
@@ -296,7 +289,7 @@ async def main():
 
     # Preflight: read everything, write nothing. A Fernet token that opens
     # under neither key means the OLD key is wrong — stop before touching
-    # anything (MinIO writes can't be rolled back with the DB).
+    # anything (Object-store writes can't be rolled back with the DB).
     bad = await migrate_db_fields(conn, VAULT_DB_FIELDS, new_vault_f, old_vault_f, True, quiet=True)
     bad += await migrate_db_fields(conn, TOTP_DB_FIELDS, new_totp_f, old_totp_f, True, quiet=True)
     for table, keys in file_keys.items():
@@ -325,9 +318,9 @@ async def main():
     except _Rollback:
         pass
 
-    # MinIO files (vault key) — outside the DB transaction. Safe to re-run if
+    # object-store files (vault key) — outside the DB transaction. Safe to re-run if
     # this part is interrupted: re-keyed objects are skipped as already-new.
-    print("\nVault-key MinIO files:")
+    print("\nVault-key object-store files:")
     for table, keys in file_keys.items():
         st = migrate_minio_files(keys, new_vault_f, old_vault_f, args.dry_run, bucket)
         print(st.line(f"{table} files"))
@@ -350,7 +343,7 @@ async def verify() -> int:
         print(f"A key is not a valid Fernet key: {e}")
         return 1
     dsn = os.getenv("DATABASE_URL", "").replace("postgresql+asyncpg://", "postgresql://")
-    bucket = os.getenv("MINIO_BUCKET", "redwire-evidence")
+    bucket = (os.getenv("S3_BUCKET") or "redwire-evidence")
     print("Verifying encrypted data against the current keys (read only)")
     conn = await asyncpg.connect(dsn)
     try:
@@ -360,7 +353,7 @@ async def verify() -> int:
         bad = await migrate_db_fields(conn, VAULT_DB_FIELDS, vault_f, vault_f, True)
         print("\nTOTP-key DB fields:")
         bad += await migrate_db_fields(conn, TOTP_DB_FIELDS, totp_f, totp_f, True)
-        print("\nVault-key MinIO files:")
+        print("\nVault-key object-store files:")
         for table in VAULT_FILE_TABLES:
             keys_ = [r["file_path"] for r in await conn.fetch(
                 f"SELECT file_path FROM {table} WHERE file_path IS NOT NULL")]  # nosec: static table name

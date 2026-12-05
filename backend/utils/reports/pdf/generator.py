@@ -80,7 +80,7 @@ class PDFReportGenerator(MarkingMixin, StylesMixin, CoverMixin, OverviewMixin, F
 
         Accepts /api/markdown-images/<id>, /markdown-images/<id>, or just
         <id>; pulls the storage_key from the pre-loaded map and downloads
-        from MinIO.
+        from the object store.
         """
         if not src or self.storage is None:
             return None

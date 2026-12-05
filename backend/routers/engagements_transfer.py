@@ -1121,7 +1121,7 @@ async def export_engagement(
             members[f"attachments/{m.storage_key}"] = file_bytes
 
         # attachments — vault files
-        # GHSA-3r7j-7h5r-gxgx Issue 3 follow-up: MinIO blob may be
+        # GHSA-3r7j-7h5r-gxgx Issue 3 follow-up: stored blob may be
         # Fernet ciphertext (vault items uploaded post-RDW-057) or
         # legacy plaintext. Always run through decrypt_bytes — it
         # passes plaintext through untouched and decrypts ciphertext.
@@ -1882,7 +1882,7 @@ async def import_engagement(
                     try:
                         # GHSA-3r7j-7h5r-gxgx Issue 3 follow-up: the archive
                         # carries plaintext; encrypt under THIS instance's
-                        # VAULT_ENCRYPTION_KEY before persisting to MinIO.
+                        # VAULT_ENCRYPTION_KEY before persisting to the object store.
                         from utils.vault_crypto import encrypt_bytes as _encrypt_vault_bytes
                         await storage_service.upload_file(
                             _encrypt_vault_bytes(file_bytes), new_vault_path,

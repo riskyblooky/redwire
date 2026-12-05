@@ -1,4 +1,4 @@
-"""Remove the MinIO objects behind rows a delete is about to cascade away.
+"""Remove the stored objects behind rows a delete is about to cascade away.
 
 Deleting an engagement or finding removes the Evidence / VaultItem /
 MarkdownImage rows through ORM or FK cascades, but the stored objects

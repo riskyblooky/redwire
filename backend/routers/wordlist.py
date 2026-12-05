@@ -5,6 +5,7 @@ from sqlalchemy import select, func, delete
 import logging
 import os
 import re
+import tempfile
 
 from database import get_db
 from models.user import User
@@ -13,7 +14,6 @@ from auth.permissions import require_global_permission
 from models.wordlist import WordlistEntry, WordlistMeta, WordlistStatus
 from auth.dependencies import get_current_user
 from utils.hash_utils import compute_all_hashes, compute_ntlm, parse_hash, bloom_service
-from utils.paths import ensure_within
 
 logger = logging.getLogger(__name__)
 from schemas.user_ref import user_ref
@@ -23,8 +23,8 @@ router = APIRouter(prefix="/wordlist", tags=["wordlist"])
 
 from utils.tasks import spawn_thread
 
-UPLOAD_DIR = "uploads/wordlists"
-os.makedirs(UPLOAD_DIR, exist_ok=True)
+# An upload is staged in a temp file only until its import has run (the rows
+# land in Postgres); nothing about a wordlist is kept on disk or in storage.
 
 
 # ── Request/Response Schemas ──
@@ -186,12 +186,13 @@ async def upload_wordlist(
     # granted to a group, and no default group has it.
     await require_global_permission(Permission.WORDLIST_MANAGE, current_user, db)
 
-    # Allow-list sanitiser — keep alphanumerics, dot, underscore, hyphen.
-    # Strip leading dots so a filename like ".bashrc" cannot land as a
-    # dotfile on disk. Empty result falls back to "wordlist.txt".
+    # The display name: alphanumerics, dot, underscore, hyphen, no leading
+    # dots; empty falls back to "wordlist.txt". The staged file is a temp
+    # file whose name the client doesn't influence.
     raw_name = file.filename or "wordlist.txt"
     safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", raw_name).lstrip(".") or "wordlist.txt"
-    file_path = os.path.join(UPLOAD_DIR, f"{os.urandom(8).hex()}_{safe_name}")
+    fd, file_path = tempfile.mkstemp(prefix="rw-wordlist-", suffix=".txt")
+    os.close(fd)
     # Copy to disk in a worker thread, in chunks: reading the whole upload
     # into memory and writing it from the event loop stalled every other
     # request on this worker for the length of a large wordlist.
@@ -350,16 +351,10 @@ def _process_wordlist_sync(file_path: str, meta_id: str):
         except Exception:
             logger.warning("could not mark wordlist import failed", exc_info=True)
     finally:
-        if ensure_within(file_path, UPLOAD_DIR):
-            try:
-                os.remove(file_path)
-            except OSError:
-                pass
-        else:
-            logger.warning(
-                "Refusing to remove wordlist path outside upload dir: %s",
-                file_path,
-            )
+        try:
+            os.remove(file_path)
+        except OSError:
+            pass
         sync_engine.dispose()
 
 

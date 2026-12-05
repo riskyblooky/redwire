@@ -32,7 +32,7 @@ flowchart TD
     nginx -->|"/api/*"| backend["backend: FastAPI :8000"]
     backend --> postgres["postgres :5432"]
     backend --> redis["redis :6379"]
-    backend --> minio["minio :9000"]
+    backend --> seaweedfs["seaweedfs (S3) :8333"]
     backend --> mcp["mcp-server :3001"]
     backend --> plugins["plugins (in-service)"]
 ```
@@ -44,7 +44,7 @@ flowchart TD
 | 80 | nginx | ACME HTTP-01 + 301 redirect to HTTPS |
 | 443 | nginx | The one public port. TLS terminated here. |
 
-Everything else (Postgres, Redis, MinIO, MCP, backend, frontend) is
+Everything else (Postgres, Redis, SeaweedFS, MCP, backend, frontend) is
 network-internal and unreachable from outside the host. This is by
 design — do not add `ports:` mappings for those services in prod.
 
@@ -55,7 +55,7 @@ design — do not add `ports:` mappings for those services in prod.
 | 5432 | postgres | Direct DB access (`psql`, DBeaver) |
 | 6379 | redis | Direct Redis access |
 | 8000 | backend | Bypass nginx during backend work |
-| 9000 / 9001 | minio / minio-console | Bucket admin UI |
+| 8333 | seaweedfs | S3 API (`aws s3 --endpoint-url http://127.0.0.1:8333 ls s3://redwire-evidence`) |
 | 3001 | mcp-server | MCP SSE endpoint |
 | 8080 / 8443 | nginx (dev) | Test the full nginx flow locally |
 
@@ -78,7 +78,7 @@ The script:
    password (blank → random hex).
 2. **Generates** cryptographically-strong random values for every secret
    in `.env`:
-   - `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `MINIO_ROOT_PASSWORD`, `JWT_SECRET` — each 32 random bytes as hex.
+   - `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `S3_SECRET_KEY`, `JWT_SECRET` — each 32 random bytes as hex.
    - `VAULT_ENCRYPTION_KEY`, `TOTP_ENCRYPTION_KEY` — real **Fernet** keys (44-char base64). Hex values will NOT work for these.
 3. **Writes** `.env` and `credentials_DO_NOT_SHARE.txt` at mode `0600`.
 4. **Builds and starts** every service via `docker-compose.yml`.
@@ -201,10 +201,10 @@ Four things need backup. In priority order:
 |---|---|---|---|
 | 1 | `VAULT_ENCRYPTION_KEY` + `TOTP_ENCRYPTION_KEY` | `.env` | Every vault credential, every automation rule's actions + every user's TOTP secret becomes unrecoverable. There is no admin override for lost-key decrypt. |
 | 2 | Postgres data | `postgres_data` Docker volume | All engagements, findings, users, audit trail, settings |
-| 3 | MinIO evidence bucket | `minio_data` Docker volume | Uploaded evidence files, generated reports, plugin assets |
+| 3 | Object store (SeaweedFS) | `seaweedfs_data` Docker volume | Evidence files, generated reports, vault files, intel attachments, profile photos |
 | 4 | `.env` (rest of it) | Install directory | Config only — you can regenerate on install, but you'll lose custom values |
 
-`backup.sh` covers 2 and 3 (plus `backend/uploads`). **The keys (1) are
+`backup.sh` covers 2 and 3 (plus `backend/uploads`, which holds only files from before 1.9.10). **The keys (1) are
 not in its backups by default**: store `.env` — or at least the two keys —
 in your team's secret store, away from the database backups. A backup that
 holds both the database and the keys hands every vault secret to whoever
@@ -216,11 +216,12 @@ gets a copy of it.
 every deploy) with two jobs, run from the install directory:
 
 - **Daily 03:30 — backup.** Writes `backups/<timestamp>/` (owner-only
-  permissions): `db.dump` (Postgres, custom format), `minio.tar.gz`,
+  permissions): `db.dump` (Postgres, custom format), `seaweedfs.tar.gz`,
   `uploads.tar.gz`, `alembic_version.txt` and `keys.sha256` (fingerprints
-  of the two encryption keys — not the keys). MinIO is stopped for the
-  seconds its volume takes to archive, so the copy is consistent; uploads
-  made in that window fail and can be retried. A run writes into
+  of the two encryption keys — not the keys). The object store is stopped
+  for the seconds its volume takes to archive (about 20 s per 300 MB), so
+  its files and their index are copied together; uploads and downloads in
+  that window fail and can be retried. A run writes into
   `<timestamp>.partial/` and renames it only once every part is written and
   reads back, so a failed run leaves nothing behind and never pushes a good
   backup out of retention. The newest 7 are kept.
@@ -269,10 +270,11 @@ chmod 600 .env
 #    restores the dump into it.
 ./backup.sh --restore-db backups/<timestamp>/db.dump
 
-# 3. MinIO objects and uploads (MinIO stopped while its data is replaced)
-docker compose stop minio
-docker run --rm --volumes-from redwire-minio -v "$PWD/backups/<timestamp>":/in alpine \
-    sh -c 'rm -rf /data/* && tar xzf /in/minio.tar.gz -C /data'
+# 3. Stored files, from the same backup as the dump (rows and files refer
+#    to each other). The store is stopped while its data is replaced.
+docker compose stop seaweedfs
+docker run --rm --volumes-from redwire-seaweedfs -v "$PWD/backups/<timestamp>":/in alpine \
+    sh -c 'rm -rf /data/* && tar xzf /in/seaweedfs.tar.gz -C /data'
 tar xzf backups/<timestamp>/uploads.tar.gz -C backend/
 
 # 4. Start everything (images of the backup's version or newer — newer
@@ -283,6 +285,14 @@ docker compose up -d --wait
 Don't `pg_restore --clean` over the live database instead: tables the dump
 doesn't know survive it, and the backend then crash-loops re-running the
 migrations that created them.
+
+A backup from before 1.9.10 has `minio.tar.gz` instead of
+`seaweedfs.tar.gz`. Restore it into the old `minio_data` volume (step 3
+with `docker compose --profile migrate-storage create minio-legacy` and
+`redwire-minio-legacy` / `minio.tar.gz` in place of the seaweedfs names),
+then `rm backups/.storage-migrated-seaweedfs` and run `./deploy_server.sh`,
+which copies it into SeaweedFS as described in
+[Moving to SeaweedFS](#moving-to-seaweedfs-1910).
 
 Verify by logging in as the original admin and opening a vault item whose
 plaintext you know — or run `./backup.sh --verify` on the backup first.
@@ -305,6 +315,7 @@ The script:
 
 - Preserves your existing `.env` (does NOT prompt again).
 - Adds any newly-required secret keys if they're missing (currently
+  `S3_SECRET_KEY` for the object store, and
   `VAULT_ENCRYPTION_KEY` / `TOTP_ENCRYPTION_KEY` — this is what makes
   upgrades from pre-1.2 installs safe; if it generates new keys it also
   runs `rotate_encryption_keys.py` to migrate existing data onto them).
@@ -317,8 +328,51 @@ The script:
   up, the script prints its state and logs and stops.
 
 Downtime during a normal upgrade is ~30–60 seconds while the containers
-restart. Postgres data + MinIO buckets are volume-mounted so they
+restart. Postgres data and the object store are volume-mounted so they
 survive the container swap.
+
+### Moving to SeaweedFS (1.9.10)
+
+1.9.10 replaces MinIO, whose images are no longer published, with
+SeaweedFS (Apache-2.0) as the object store. The first deploy of 1.9.10
+on an install with MinIO data does the move once, before the new backend
+starts:
+
+1. Back up first: `./backup.sh` (the deploy's own snapshot covers only
+   the database).
+2. `./deploy_server.sh` adds `S3_ACCESS_KEY` / `S3_SECRET_KEY` to `.env`,
+   removes the old `redwire-minio` container, serves the `minio_data`
+   volume through a temporary `minio-legacy` container (from the
+   `minio/minio` image already on the host), and runs
+   `backend/migrate_storage.py`. That copies every object, plus the
+   profile photos from `backend/uploads/profile_photos`, then lists both
+   sides and stops the deploy unless every object is present with the
+   same size. It prints the counts:
+   ```
+   MinIO:  2872 objects, 318.9 MB
+   Photos: 8 files, 0.2 MB
+   Copied 2880, already there 0.
+   Store:  2880 objects, 319.1 MB; 2880/2880 source objects present with the same size (...)
+   OK: every object and photo is in the store.
+   ```
+   The copy runs at about 15 MB/s. A stopped or failed run can be
+   repeated (the deploy reruns it); files already copied are skipped.
+3. Nothing is deleted. Once you've checked evidence downloads and avatars,
+   remove the old data: `docker volume rm <project>_minio_data` (the
+   deploy prints the name) and `backend/uploads/profile_photos`. The
+   `MINIO_ROOT_*` lines in `.env` are then unused.
+
+To repeat the copy by hand:
+
+```bash
+docker compose --profile migrate-storage up -d minio-legacy
+docker compose run --rm --no-deps -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD backend python migrate_storage.py
+docker compose --profile migrate-storage rm -sf minio-legacy
+```
+
+(`--verify-only` compares without copying.) SeaweedFS stores files in
+2 GB volume files, adding more as it fills; space from deleted files is
+reclaimed in the background.
 
 ### Rolling back
 
@@ -336,8 +390,9 @@ nothing written since the deploy is lost for good), stops the app
 containers, recreates the database from the snapshot, puts the
 `:previous` images back on `:latest` and starts them, waiting until they
 report healthy. The source tree on disk stays the new release; deploy a
-package again to move forward. Uploaded files in MinIO and
-`backend/uploads` are left as they are.
+package again to move forward. Stored files (SeaweedFS) and
+`backend/uploads` are left as they are; a rollback to a release before
+1.9.10 still reads its files from SeaweedFS.
 
 Don't roll back by checking out an older tag and rebuilding: the older
 backend runs its migrations at start, finds a database revision newer
@@ -375,7 +430,7 @@ docker exec -it redwire-db psql -U redwire -d redwire -c \
     "UPDATE users SET hashed_password='<hash from above>' WHERE username='admin';"
 ```
 
-### Postgres / Redis / MinIO passwords
+### Postgres / Redis / object store passwords
 
 These are stored in `.env` and read by both Compose (to init the
 service) and the backend (to connect). Change one at a time:
@@ -388,6 +443,10 @@ docker compose up -d --force-recreate redis backend
 
 Both services need to restart together — old backend + new Redis (or
 vice versa) means the backend can't authenticate.
+
+The object store takes its key from `.env` at every start, so rotating
+`S3_SECRET_KEY` is the same: edit it, then
+`docker compose up -d --force-recreate seaweedfs backend`.
 
 ### `JWT_SECRET`
 
@@ -415,7 +474,7 @@ it keeps writing under the old key, and those rows would be unreadable
 afterwards.
 
 ```bash
-# 1. Back up first (database, MinIO and .env).
+# 1. Back up first (database, object store and .env).
 ./backup.sh
 
 # 2. Generate new keys and note the current ones.
