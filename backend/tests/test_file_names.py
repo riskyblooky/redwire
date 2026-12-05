@@ -77,7 +77,7 @@ def test_presigned_download_uses_a_safe_original_name(monkeypatch):
         def generate_presigned_url(self, op, Params, ExpiresIn):
             seen.update(Params)
             return "http://x/y"
-    monkeypatch.setattr(storage_service, "s3", _S3(), raising=False)
+    monkeypatch.setattr(storage_service, "_presigner", _S3(), raising=False)
     storage_service.get_presigned_url("intel/i/k.pdf", download_name='rep"ort\r\n é.pdf')
     cd = seen["ResponseContentDisposition"]
     assert '"' not in cd.split('filename="', 1)[1].rstrip('"').split('";')[0]
@@ -103,3 +103,20 @@ async def test_intel_attachment_key_ignores_the_upload_filename(client, db_sessi
     att = (await db_session.execute(select(IntelAttachment).where(IntelAttachment.intel_item_id == item.id))).scalar_one()
     assert att.filename.startswith(f"intel/{item.id}/") and att.filename.endswith(".txt")
     assert ".." not in att.filename and " " not in att.filename and '"' not in att.filename
+
+
+def test_presigned_urls_are_sigv4_and_signed_for_the_browser_host(monkeypatch):
+    """SigV4 (stores other than MinIO refuse SigV2 links that carry a
+    response-content-disposition), signed for MINIO_EXTERNAL_ENDPOINT: SigV4
+    covers the host, so swapping it after signing would break the link."""
+    from urllib.parse import parse_qs, urlparse
+    from utils.storage import StorageService
+
+    monkeypatch.setattr(StorageService, "_ensure_bucket_exists", lambda self: None)
+    monkeypatch.setenv("MINIO_ENDPOINT", "store:8333")
+    monkeypatch.setenv("MINIO_EXTERNAL_ENDPOINT", "files.example.test")
+    url = urlparse(StorageService().get_presigned_url("e/1/report.pdf", download_name="Report.pdf"))
+    q = parse_qs(url.query)
+    assert url.netloc == "files.example.test" and url.path == "/redwire-evidence/e/1/report.pdf"
+    assert q["X-Amz-Algorithm"] == ["AWS4-HMAC-SHA256"] and "AWSAccessKeyId" not in q
+    assert q["response-content-disposition"] == ['attachment; filename="Report.pdf"']

@@ -2,6 +2,7 @@ import asyncio
 import os
 import time
 import boto3
+from botocore.config import Config as BotoConfig
 from botocore.exceptions import ClientError, EndpointConnectionError, BotoCoreError
 from typing import Optional
 import io
@@ -25,15 +26,24 @@ class StorageService:
         self.bucket_name = os.getenv("MINIO_BUCKET", "redwire-evidence")
         self.secure = os.getenv("MINIO_SECURE", "false").lower() == "true"
         
-        # Initialize S3 client
-        self.s3 = boto3.client(
-            's3',
-            endpoint_url=f"{'https' if self.secure else 'http'}://{self.endpoint}",
-            aws_access_key_id=self.access_key,
-            aws_secret_access_key=self.secret_key,
-            region_name='us-east-1' # Minio doesn't strictly need this but boto3 does
-        )
-        
+        # SigV4 everywhere, presigned URLs included: left to its default,
+        # botocore presigns S3 GETs with legacy SigV2, which S3 stores other
+        # than MinIO reject once a response-* override (our download filename)
+        # is in the URL. Path-style: one host, no bucket DNS.
+        def _client(endpoint):
+            return boto3.client(
+                's3',
+                endpoint_url=f"{'https' if self.secure else 'http'}://{endpoint}",
+                aws_access_key_id=self.access_key,
+                aws_secret_access_key=self.secret_key,
+                region_name='us-east-1',  # the store ignores it; SigV4 needs one
+                config=BotoConfig(signature_version="s3v4", s3={"addressing_style": "path"}),
+            )
+        self.s3 = _client(self.endpoint)
+        # SigV4 signs the host, so a URL for the browser is signed for the
+        # host the browser will use (signing makes no network call).
+        self._presigner = _client(self.external_endpoint) if self.external_endpoint != self.endpoint else self.s3
+
         self._ensure_bucket_exists()
 
     def _ensure_bucket_exists(self):
@@ -189,7 +199,7 @@ class StorageService:
         disposition = f'attachment; filename="{ascii_name}"'
         if ascii_name != name:
             disposition += f"; filename*=UTF-8''{_quote(name[:200], safe='')}"
-        url = self.s3.generate_presigned_url(
+        url = self._presigner.generate_presigned_url(
             'get_object',
             Params={
                 'Bucket': self.bucket_name,
@@ -198,13 +208,6 @@ class StorageService:
             },
             ExpiresIn=expires_in,
         )
-        
-        # If external endpoint is different from internal, swap it
-        if self.external_endpoint != self.endpoint:
-            internal_prefix = f"{'https' if self.secure else 'http'}://{self.endpoint}"
-            external_prefix = f"{'https' if self.secure else 'http'}://{self.external_endpoint}"
-            url = url.replace(internal_prefix, external_prefix)
-            
         return url
 
     async def get_file_stream(self, filename: str, chunk_size: int = 64 * 1024):
