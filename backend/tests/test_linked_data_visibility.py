@@ -204,3 +204,44 @@ async def test_activity_of_an_unseen_engagement_is_refused(client, make_user, au
         assert r.status_code == 403 and "engagement_view" in r.json()["detail"], (path, r.text)
     authenticate_as(member)
     assert (await client.get("/discussions/activity/feed", params={"engagement_id": eng.id})).status_code == 200
+
+
+async def test_note_link_routes_need_view_of_the_far_record(client, db_session, make_user, authenticate_as, world):
+    """Notes follow the same rule as every other engagement record: editing
+    the note isn't enough to link a vault item or test case you can't see."""
+    from models.note import Note
+    eng, finding, vault, tc, member, full = world
+    editor = await make_user()
+    note = Note(id=str(uuid.uuid4()), engagement_id=eng.id, title="n", content="", created_by=editor.id)
+    db_session.add(note)
+    await _assign(db_session, editor, eng, await _make_engagement_role(
+        db_session, ["engagement_view", "note_view", "note_edit", "finding_view"]))
+    await db_session.commit()
+    authenticate_as(editor)
+    for path, other in ((f"/notes/{note.id}/vault-items/{vault.id}", "Vault item"),
+                        (f"/notes/{note.id}/testcases/{tc.id}", "Test case")):
+        r = await client.post(path)
+        assert r.status_code == 404 and r.json()["detail"] == f"{other} not found", (path, r.text)
+        assert (await client.delete(path)).status_code == 404
+    assert (await client.post(f"/notes/{note.id}/findings/{finding.id}")).status_code == 204
+
+
+def test_every_engagement_link_route_checks_the_far_record():
+    """Each /{record}/<collection>/{other_id} link route on an engagement
+    record carries linked_record_view (infra / intel links are global items
+    and check can_view_record in the handler; chain links check both ends)."""
+    import main
+    from utils.link_visibility import _LINK_TARGETS, linked_record_view
+    missing = []
+    for r in main.app.routes:
+        path = getattr(r, "path", "")
+        methods = getattr(r, "methods", set()) or set()
+        last = path.rsplit("{", 1)[-1].rstrip("}") if path.endswith("}") else ""
+        if not ({"POST", "DELETE"} & methods) or last not in _LINK_TARGETS or path.count("{") != 2:
+            continue
+        if path.startswith(("/infra", "/intel")):
+            continue
+        deps = [d.call for d in r.dependant.dependencies]
+        if linked_record_view not in deps:
+            missing.append(f"{sorted(methods)} {path}")
+    assert not missing, missing

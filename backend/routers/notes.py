@@ -28,6 +28,8 @@ from utils.audit_links import log_link_change
 
 from schemas.user_ref import user_ref
 
+from utils.link_visibility import linked_record_view
+
 router = APIRouter(tags=["notes"])
 
 
@@ -367,7 +369,7 @@ async def _get_note_with_perm_check(note_id: str, db: AsyncSession, current_user
 
 # ── Findings ──
 
-@router.post("/notes/{note_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/notes/{note_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_note_to_finding(note_id: str, finding_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Link a note to a finding. Returns 409 if already linked."""
     note = await _get_note_with_perm_check(note_id, db, current_user)
@@ -384,7 +386,7 @@ async def link_note_to_finding(note_id: str, finding_id: str, db: AsyncSession =
     await log_link_change(db, current_user, note, "note", linked=True, other_type="finding", other_id=finding_id)
 
 
-@router.delete("/notes/{note_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/notes/{note_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_note_from_finding(note_id: str, finding_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between a note and a finding."""
     note = await _get_note_with_perm_check(note_id, db, current_user)
@@ -399,7 +401,7 @@ async def unlink_note_from_finding(note_id: str, finding_id: str, db: AsyncSessi
 
 # ── Test Cases ──
 
-@router.post("/notes/{note_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/notes/{note_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_note_to_testcase(note_id: str, testcase_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Link a note to a test case. Returns 409 if already linked."""
     note = await _get_note_with_perm_check(note_id, db, current_user)
@@ -416,7 +418,7 @@ async def link_note_to_testcase(note_id: str, testcase_id: str, db: AsyncSession
     await log_link_change(db, current_user, note, "note", linked=True, other_type="testcase", other_id=testcase_id)
 
 
-@router.delete("/notes/{note_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/notes/{note_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_note_from_testcase(note_id: str, testcase_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between a note and a test case."""
     note = await _get_note_with_perm_check(note_id, db, current_user)
@@ -431,7 +433,7 @@ async def unlink_note_from_testcase(note_id: str, testcase_id: str, db: AsyncSes
 
 # ── Assets ──
 
-@router.post("/notes/{note_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/notes/{note_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_note_to_asset(note_id: str, asset_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Link a note to an asset. Returns 409 if already linked."""
     note = await _get_note_with_perm_check(note_id, db, current_user)
@@ -448,7 +450,7 @@ async def link_note_to_asset(note_id: str, asset_id: str, db: AsyncSession = Dep
     await log_link_change(db, current_user, note, "note", linked=True, other_type="asset", other_id=asset_id)
 
 
-@router.delete("/notes/{note_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/notes/{note_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_note_from_asset(note_id: str, asset_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between a note and an asset."""
     note = await _get_note_with_perm_check(note_id, db, current_user)
@@ -463,7 +465,7 @@ async def unlink_note_from_asset(note_id: str, asset_id: str, db: AsyncSession =
 
 # ── Vault Items ──
 
-@router.post("/notes/{note_id}/vault-items/{vault_item_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/notes/{note_id}/vault-items/{vault_item_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_note_to_vault_item(note_id: str, vault_item_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Link a note to a vault item. Returns 409 if already linked."""
     note = await _get_note_with_perm_check(note_id, db, current_user)
@@ -480,7 +482,7 @@ async def link_note_to_vault_item(note_id: str, vault_item_id: str, db: AsyncSes
     await log_link_change(db, current_user, note, "note", linked=True, other_type="vault_item", other_id=vault_item_id)
 
 
-@router.delete("/notes/{note_id}/vault-items/{vault_item_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/notes/{note_id}/vault-items/{vault_item_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_note_from_vault_item(note_id: str, vault_item_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between a note and a vault item."""
     note = await _get_note_with_perm_check(note_id, db, current_user)
@@ -495,7 +497,7 @@ async def unlink_note_from_vault_item(note_id: str, vault_item_id: str, db: Asyn
 
 # ── Cleanup Artifacts ──
 
-@router.post("/notes/{note_id}/cleanup-artifacts/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/notes/{note_id}/cleanup-artifacts/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_note_to_cleanup_artifact(note_id: str, cleanup_artifact_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Link a note to a cleanup artifact. Returns 409 if already linked."""
     note = await _get_note_with_perm_check(note_id, db, current_user)
@@ -512,7 +514,7 @@ async def link_note_to_cleanup_artifact(note_id: str, cleanup_artifact_id: str, 
     await log_link_change(db, current_user, note, "note", linked=True, other_type="cleanup_artifact", other_id=cleanup_artifact_id)
 
 
-@router.delete("/notes/{note_id}/cleanup-artifacts/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/notes/{note_id}/cleanup-artifacts/{cleanup_artifact_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_note_from_cleanup_artifact(note_id: str, cleanup_artifact_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Remove the link between a note and a cleanup artifact."""
     note = await _get_note_with_perm_check(note_id, db, current_user)
