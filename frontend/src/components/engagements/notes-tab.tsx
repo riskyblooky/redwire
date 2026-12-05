@@ -434,7 +434,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
     }
 
     return (
-        <div className="flex h-[calc(100vh-340px)] min-h-[300px] gap-4 animate-in fade-in slide-in-from-bottom-2 duration-500 overflow-hidden">
+        <div className="flex h-[calc(100vh-340px)] min-h-[300px] gap-4 overflow-hidden">
             <ConfirmDialog />
 
             {/* Sidebar - Note list */}

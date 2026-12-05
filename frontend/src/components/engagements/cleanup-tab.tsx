@@ -305,7 +305,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
     // ============================================================
     return (
         <>
-            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
+            <div className="space-y-6">
                 {/* Stats Bar */}
                 <div className="grid grid-cols-3 gap-4">
                     <Card className="border-slate-800 bg-slate-900/40 backdrop-blur-xs">

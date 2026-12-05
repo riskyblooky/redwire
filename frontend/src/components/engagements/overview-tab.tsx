@@ -136,7 +136,7 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
 
     return (
         <>
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
+        <div className="space-y-6">
             {/* Header Actions */}
             <div className="flex items-center justify-between bg-slate-900/40 p-4 rounded-xl border border-slate-800 backdrop-blur-xs">
                 <div className="flex items-center gap-4">

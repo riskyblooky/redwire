@@ -100,10 +100,15 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
         setActiveTab(tab);
     }, [searchParams]);
 
+    // Switch at once and record the tab in the URL with the history API:
+    // router.push ran a full route navigation (a server round trip, ~800 ms)
+    // before the new tab rendered. Next syncs useSearchParams with
+    // pushState, so Back still returns to the previous tab.
     const handleTabChange = (tab: string) => {
+        setActiveTab(tab);
         const params = new URLSearchParams(searchParams?.toString() || "");
         params.set('tab', tab);
-        router.push(`?${params.toString()}`, { scroll: false });
+        window.history.pushState(null, '', `?${params.toString()}`);
     };
 
     const { data: engagement, isLoading: isLoadingEngagement, error } = useEngagement(id as string);

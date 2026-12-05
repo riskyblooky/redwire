@@ -201,7 +201,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
     return (
         <>
             <ConfirmDialog />
-            <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-500">
+            <div className="space-y-4">
                 {/* Header */}
                 <div className="flex items-center justify-between">
                     <div>
@@ -621,7 +621,7 @@ function CampaignDetail({
     }
 
     return (
-        <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
+        <div className="space-y-4">
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">

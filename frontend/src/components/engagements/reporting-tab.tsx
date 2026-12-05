@@ -950,7 +950,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     const selectedSection = selectedSectionIdx !== null ? sections[selectedSectionIdx] : null;
 
     return (
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
+        <div className="space-y-6">
             {/* ─── Presence ─── */}
             {activeUsers.length > 0 && (
                 <div className="flex justify-end">

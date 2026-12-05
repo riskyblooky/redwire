@@ -1017,7 +1017,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                 <SprayTracker engagementId={engagementId} />
             ) : (
             <>
-            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
+            <div className="space-y-6">
                 {/* Toolbar */}
                 <div className="flex flex-col gap-3">
                     {/* Row 1: search + sort + view toggle */}
