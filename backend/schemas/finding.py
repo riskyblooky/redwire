@@ -296,11 +296,6 @@ class RemediationSummary(ResponseModel):
     cleanup_artifacts: list[RemediationCleanup]
 
 
-class PresignedUrl(ResponseModel):
-    url: str
-
-
-
 class FindingReviewCreate(BaseModel):
     status: str = Field(..., max_length=ENUM_STR, description="APPROVED | CHANGES_REQUESTED")
 

@@ -14,35 +14,22 @@ logger = logging.getLogger(__name__)
 class StorageService:
     def __init__(self):
         self.endpoint = os.getenv("MINIO_ENDPOINT", "minio:9000")
-        # Fall back to the internal endpoint when unset OR set to an
-        # empty string. The compose file uses ``${VAR:-}`` which yields
-        # "" when VAR isn't in .env — treat that as "not provided" so
-        # presigned URLs come back with the internal `minio:9000` host
-        # rather than a URL missing its authority (which is subtler
-        # and worse to debug).
-        self.external_endpoint = os.getenv("MINIO_EXTERNAL_ENDPOINT") or self.endpoint
         self.access_key = os.getenv("MINIO_ACCESS_KEY", "minioadmin")
         self.secret_key = os.getenv("MINIO_SECRET_KEY", "minioadmin")
         self.bucket_name = os.getenv("MINIO_BUCKET", "redwire-evidence")
         self.secure = os.getenv("MINIO_SECURE", "false").lower() == "true"
         
-        # SigV4 everywhere, presigned URLs included: left to its default,
-        # botocore presigns S3 GETs with legacy SigV2, which S3 stores other
-        # than MinIO reject once a response-* override (our download filename)
-        # is in the URL. Path-style: one host, no bucket DNS.
-        def _client(endpoint):
-            return boto3.client(
-                's3',
-                endpoint_url=f"{'https' if self.secure else 'http'}://{endpoint}",
-                aws_access_key_id=self.access_key,
-                aws_secret_access_key=self.secret_key,
-                region_name='us-east-1',  # the store ignores it; SigV4 needs one
-                config=BotoConfig(signature_version="s3v4", s3={"addressing_style": "path"}),
-            )
-        self.s3 = _client(self.endpoint)
-        # SigV4 signs the host, so a URL for the browser is signed for the
-        # host the browser will use (signing makes no network call).
-        self._presigner = _client(self.external_endpoint) if self.external_endpoint != self.endpoint else self.s3
+        # SigV4 and path-style explicitly: one host, no bucket DNS, and no
+        # legacy SigV2 (which botocore still picks for some S3 calls when
+        # left to its default, and which stores other than MinIO refuse).
+        self.s3 = boto3.client(
+            's3',
+            endpoint_url=f"{'https' if self.secure else 'http'}://{self.endpoint}",
+            aws_access_key_id=self.access_key,
+            aws_secret_access_key=self.secret_key,
+            region_name='us-east-1',  # the store ignores it; SigV4 needs one
+            config=BotoConfig(signature_version="s3v4", s3={"addressing_style": "path"}),
+        )
 
         self._ensure_bucket_exists()
 
@@ -175,40 +162,6 @@ class StorageService:
         except Exception:
             logger.warning("storage: head_object %s failed", filename, exc_info=True)
             return None
-
-    def get_presigned_url(self, filename: str, expires_in: int = 3600, download_name: str | None = None) -> str:
-        """Generate a presigned URL for a file.
-
-        GHSA-h77m-pjqc-5cm3: force ``Content-Disposition: attachment`` on
-        the presigned response so MinIO instructs the browser to download
-        the object rather than render it inline. Closes stored-XSS via a
-        ``text/html`` (or ``image/svg+xml``) Content-Type that the
-        uploader may have supplied at upload time. The original
-        ``Content-Type`` is left intact for clients that explicitly want
-        the bytes.
-        """
-        # The download is named ``download_name`` when given (the user's
-        # original filename), else the key's basename; either way the
-        # quoted name is reduced to safe ASCII, and the full name goes in
-        # the RFC 5987 ``filename*`` form.
-        import os as _os
-        import re as _re
-        from urllib.parse import quote as _quote
-        name = _os.path.basename(download_name or filename) or "download"
-        ascii_name = _re.sub(r'[^A-Za-z0-9._ -]', "_", name)[:200] or "download"
-        disposition = f'attachment; filename="{ascii_name}"'
-        if ascii_name != name:
-            disposition += f"; filename*=UTF-8''{_quote(name[:200], safe='')}"
-        url = self._presigner.generate_presigned_url(
-            'get_object',
-            Params={
-                'Bucket': self.bucket_name,
-                'Key': filename,
-                'ResponseContentDisposition': disposition,
-            },
-            ExpiresIn=expires_in,
-        )
-        return url
 
     async def get_file_stream(self, filename: str, chunk_size: int = 64 * 1024):
         """Stream a file from MinIO as an async iterator of chunks, each read

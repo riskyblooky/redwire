@@ -29,7 +29,6 @@ logger = logging.getLogger(__name__)
 
 from fastapi.responses import StreamingResponse
 from schemas.evidence import DownloadToken, ExifData, ExifStripped
-from schemas.finding import PresignedUrl
 
 router = APIRouter(prefix="/evidence", tags=["evidence"])
 
@@ -420,27 +419,6 @@ async def replace_evidence_file(
     )
 
     return evidence
-
-@router.get("/{evidence_id}/url", response_model=PresignedUrl)
-async def get_evidence_presigned_url(
-    evidence_id: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """Generate a presigned URL for an evidence file (generic)."""
-    result = await db.execute(select(Evidence).where(Evidence.id == evidence_id))
-    evidence = result.scalar_one_or_none()
-    
-    if not evidence:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Evidence not found"
-        )
-    
-    await _require_evidence_perm(db, evidence, current_user, Permission.EVIDENCE_VIEW, action="access this file")
-            
-    url = storage_service.get_presigned_url(evidence.filename)
-    return {"url": url}
 
 # Query-param authentication for the download endpoint. The frontend
 # attaches the JWT to ?token=... because <img src> and window.open

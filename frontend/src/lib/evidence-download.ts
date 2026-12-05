@@ -12,9 +12,3 @@ export async function getEvidenceDownloadUrl(evidenceId: string, cacheBust = fal
     const bust = cacheBust ? `&t=${Date.now()}` : '';
     return `${API_URL}/evidence/${evidenceId}/download?token=${data.token}${bust}`;
 }
-
-/** A short-lived presigned storage URL for an evidence file (opens in a new tab). */
-export async function getEvidenceUrl(evidenceId: string): Promise<string> {
-    const { data } = await api.get<{ url: string }>(`/evidence/${evidenceId}/url`);
-    return data.url;
-}

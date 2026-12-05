@@ -165,11 +165,6 @@ class IntelLinkRequest(BaseModel):
 
 
 
-class AttachmentUrl(ResponseModel):
-    url: str  # presigned, short-lived
-    filename: str
-
-
 class FeedRefresh(ResponseModel):
     new_items: int
     feeds_processed: int

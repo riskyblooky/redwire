@@ -30,6 +30,7 @@ import {
 import { useIntelItem, useUnlinkIntel, useUploadIntelAttachment, useDeleteIntelAttachment } from '@/lib/hooks/use-intel';
 import { toast } from 'sonner';
 import api from '@/lib/api';
+import { downloadBlob, filenameFromDisposition } from '@/lib/download';
 import { SEVERITY_BADGE } from '@/lib/severity';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -103,10 +104,10 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
         }
     };
 
-    const handleDownload = async (attachmentId: string) => {
+    const handleDownload = async (attachmentId: string, fallbackName: string) => {
         try {
-            const { data } = await api.get(`/intel/items/${itemId}/attachments/${attachmentId}/url`);
-            window.open(data.url, '_blank');
+            const res = await api.get<Blob>(`/intel/items/${itemId}/attachments/${attachmentId}/download`, { responseType: 'blob' });
+            downloadBlob(res.data, filenameFromDisposition(res.headers['content-disposition'], fallbackName));
         } catch {
             toast.error('Download failed');
         }
@@ -191,7 +192,7 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
                                                     variant="ghost"
                                                     size="icon"
                                                     className="h-6 w-6 text-slate-500 hover:text-cyan-400"
-                                                    onClick={() => handleDownload(att.id)}
+                                                    onClick={() => handleDownload(att.id, att.original_filename)}
                                                 >
                                                     <Download className="h-3 w-3" />
                                                 </Button>

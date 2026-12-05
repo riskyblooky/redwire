@@ -28,8 +28,11 @@ from schemas.intel import (
     IntelLinkRequest, IntelLinkedEntitySummary, IntelAttachmentResponse,
 )
 from utils.storage import storage_service
+from botocore.exceptions import ClientError
+from fastapi.responses import StreamingResponse
 from utils.uploads import (
     MAX_INTEL_ATTACHMENT_BYTES,
+    content_disposition_attachment,
     read_upload_capped,
     sanitize_original_filename,
 )
@@ -42,10 +45,7 @@ logger = logging.getLogger(__name__)
 from schemas.page import Page
 
 
-from schemas.intel import (
-    AttachmentUrl,
-    FeedRefresh,
-)
+from schemas.intel import FeedRefresh
 
 
 router = APIRouter(prefix="/intel", tags=["intelligence"])
@@ -440,14 +440,16 @@ async def upload_intel_attachments(
     return created
 
 
-@router.get("/items/{intel_item_id}/attachments/{attachment_id}/url", response_model=AttachmentUrl)
+@router.get("/items/{intel_item_id}/attachments/{attachment_id}/download", response_class=StreamingResponse,
+            responses={200: {"content": {"application/octet-stream": {}}, "description": "The file (its own MIME type)"}})
 async def download_intel_attachment(
     intel_item_id: str,
     attachment_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Get a presigned download URL for an intel attachment."""
+    """Download an intel attachment, streamed through the backend (the object
+    store is never reachable from the browser)."""
     await require_global_permission(Permission.INTEL_VIEW, current_user, db)
 
     result = await db.execute(
@@ -460,8 +462,18 @@ async def download_intel_attachment(
     if not attachment:
         raise HTTPException(status_code=404, detail="Attachment not found")
 
-    url = storage_service.get_presigned_url(attachment.filename, download_name=attachment.original_filename)
-    return {"url": url, "filename": attachment.original_filename}
+    try:
+        stream = await storage_service.get_file_stream(attachment.filename)
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") in ("NoSuchKey", "404"):
+            raise HTTPException(status_code=404, detail="File not found in storage")
+        logger.warning("intel attachment %s: storage read failed: %s", attachment.id, e)
+        raise HTTPException(status_code=500, detail="Failed to download file")
+    return StreamingResponse(
+        stream,
+        media_type=attachment.mime_type or "application/octet-stream",
+        headers={"Content-Disposition": content_disposition_attachment(attachment.original_filename)},
+    )
 
 
 @router.delete("/items/{intel_item_id}/attachments/{attachment_id}", status_code=status.HTTP_204_NO_CONTENT)

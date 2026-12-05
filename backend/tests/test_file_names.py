@@ -69,20 +69,36 @@ async def test_vault_download_header_is_sanitised(client, db_session, make_user,
     assert cd.startswith('attachment; filename="evil_.txtX-Injected: yes"')
 
 
-def test_presigned_download_uses_a_safe_original_name(monkeypatch):
+async def test_intel_attachment_downloads_stream_with_a_safe_name(client, db_session, make_user, authenticate_as, monkeypatch):
+    """Intel attachments stream through the backend like evidence (the store
+    is never browser-facing), named from the sanitised original filename."""
+    from models.intel_attachment import IntelAttachment
+    from models.intel_item import IntelItem
     from utils.storage import storage_service
-    seen = {}
 
-    class _S3:
-        def generate_presigned_url(self, op, Params, ExpiresIn):
-            seen.update(Params)
-            return "http://x/y"
-    monkeypatch.setattr(storage_service, "_presigner", _S3(), raising=False)
-    storage_service.get_presigned_url("intel/i/k.pdf", download_name='rep"ort\r\n é.pdf')
-    cd = seen["ResponseContentDisposition"]
+    async def _stream(key):
+        async def gen():
+            yield b"payload"
+        return gen()
+    monkeypatch.setattr(storage_service, "get_file_stream", _stream)
+    admin = await make_user(role="admin")
+    item = IntelItem(title="t", created_by=admin.id)
+    db_session.add(item)
+    await db_session.flush()
+    att = IntelAttachment(intel_item_id=item.id, filename=f"intel/{item.id}/k.pdf",
+                          original_filename='rep"ort\r\n é.pdf', mime_type="application/pdf",
+                          file_size=7, created_by=admin.id)
+    db_session.add(att)
+    await db_session.commit()
+    authenticate_as(admin)
+    r = await client.get(f"/intel/items/{item.id}/attachments/{att.id}/download")
+    assert r.status_code == 200 and r.content == b"payload"
+    assert r.headers["content-type"] == "application/pdf"
+    cd = r.headers["content-disposition"]
     assert '"' not in cd.split('filename="', 1)[1].rstrip('"').split('";')[0]
-    assert "\r" not in cd and "\n" not in cd
-    assert "filename*=UTF-8''" in cd
+    assert "\r" not in cd and "\n" not in cd and "filename*=UTF-8''" in cd
+    other = await client.get(f"/intel/items/{item.id}/attachments/nope/download")
+    assert other.status_code == 404
 
 
 async def test_intel_attachment_key_ignores_the_upload_filename(client, db_session, make_user, authenticate_as, monkeypatch):
@@ -105,18 +121,11 @@ async def test_intel_attachment_key_ignores_the_upload_filename(client, db_sessi
     assert ".." not in att.filename and " " not in att.filename and '"' not in att.filename
 
 
-def test_presigned_urls_are_sigv4_and_signed_for_the_browser_host(monkeypatch):
-    """SigV4 (stores other than MinIO refuse SigV2 links that carry a
-    response-content-disposition), signed for MINIO_EXTERNAL_ENDPOINT: SigV4
-    covers the host, so swapping it after signing would break the link."""
-    from urllib.parse import parse_qs, urlparse
+def test_storage_client_signs_sigv4_path_style(monkeypatch):
+    """Stores other than MinIO refuse legacy SigV2, which botocore still picks
+    for some S3 calls when left to its default."""
     from utils.storage import StorageService
 
     monkeypatch.setattr(StorageService, "_ensure_bucket_exists", lambda self: None)
-    monkeypatch.setenv("MINIO_ENDPOINT", "store:8333")
-    monkeypatch.setenv("MINIO_EXTERNAL_ENDPOINT", "files.example.test")
-    url = urlparse(StorageService().get_presigned_url("e/1/report.pdf", download_name="Report.pdf"))
-    q = parse_qs(url.query)
-    assert url.netloc == "files.example.test" and url.path == "/redwire-evidence/e/1/report.pdf"
-    assert q["X-Amz-Algorithm"] == ["AWS4-HMAC-SHA256"] and "AWSAccessKeyId" not in q
-    assert q["response-content-disposition"] == ['attachment; filename="Report.pdf"']
+    cfg = StorageService().s3.meta.config
+    assert cfg.signature_version == "s3v4" and cfg.s3 == {"addressing_style": "path"}
