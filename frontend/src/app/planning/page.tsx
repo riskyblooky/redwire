@@ -68,7 +68,7 @@ import {
     CommandItem,
     CommandList,
 } from '@/components/ui/command';
-import { ChevronLeft, ChevronRight, Plus, Loader2, Target, Clock, GanttChart, Users, CalendarDays, Sparkles, MoreVertical, Pencil, Trash2, Play, AlertTriangle, CheckCircle2, Mail, Check, ChevronsUpDown } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Target, Clock, GanttChart, Users, CalendarDays, Sparkles, MoreVertical, Pencil, Trash2, Play, AlertTriangle, CheckCircle2, Mail, Check, ChevronsUpDown } from 'lucide-react';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -829,7 +829,7 @@ export default function PlanningPage() {
                             <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-md overflow-hidden">
                                 {isLoading && (
                                     <div className="absolute inset-0 bg-slate-950/20 backdrop-blur-xs z-10 flex items-center justify-center">
-                                        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                                        <Spinner size="xl" className="text-primary" />
                                     </div>
                                 )}
                                 <CardContent className="p-0">

@@ -16,7 +16,7 @@ import { Save, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import TiptapEditor from '@/components/ui/tiptap-editor';
-import { Spinner } from '@/components/ui/spinner';
+import { Spinner, PageLoader } from '@/components/ui/spinner';
 
 /** Text files we hand to the markdown editor. Deliberately narrow: prose/notes,
  *  not structured formats a markdown round-trip would corrupt. */
@@ -85,7 +85,7 @@ export default function TextFileEditor({ fileUrl, mimeType, engagementId, onSave
     return (
         <div className="flex h-full w-full flex-col self-stretch">
             {loading ? (
-                <div className="flex flex-1 items-center justify-center text-slate-500"><Spinner size="lg" /></div>
+                <PageLoader size="lg" />
             ) : error ? (
                 <div className="flex flex-1 items-center justify-center text-slate-400 text-sm">{error}</div>
             ) : (

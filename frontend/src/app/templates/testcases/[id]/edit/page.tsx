@@ -46,6 +46,7 @@ import {
     ClipboardList,
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
+import { UnsavedBadge } from '@/components/ui/unsaved-badge';
 
 const TEST_CASE_CATEGORIES = [
     { value: 'RECONNAISSANCE', label: 'Reconnaissance' },
@@ -304,10 +305,7 @@ export default function TestCaseTemplateEditPage() {
                     : 'h-0 overflow-hidden border-transparent opacity-0 pointer-events-none'
             )}>
                 <div className="px-6 py-3 flex items-center justify-between gap-4 w-full max-w-5xl mx-auto">
-                    <div className="flex items-center gap-2 text-sm text-amber-400">
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                        <span>Unsaved changes</span>
-                    </div>
+                    <UnsavedBadge />
                     <div className="flex items-center gap-2">
                         <Button variant="ghost" size="sm" onClick={() => navigateWithGuard(backPath)} className="text-slate-400 hover:text-white">
                             Discard

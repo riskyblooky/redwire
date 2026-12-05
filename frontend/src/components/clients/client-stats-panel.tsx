@@ -24,7 +24,6 @@ import {
     Briefcase,
     Building2,
     GitCompare,
-    Loader2,
     ShieldAlert,
     TrendingDown,
     TrendingUp,
@@ -54,6 +53,7 @@ import { Client } from '@/lib/types';
 import Link from 'next/link';
 import { SEVERITY_HEX as SEVERITY_COLORS } from '@/lib/severity';
 import { TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
+import { Spinner } from '@/components/ui/spinner';
 
 
 const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const;
@@ -165,7 +165,7 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
                     <TabsContent value="overview" className="space-y-4">
                         {statsLoading ? (
                             <div className="flex items-center justify-center py-12 text-slate-500">
-                                <Loader2 className="h-5 w-5 animate-spin" />
+                                <Spinner size="lg" className="text-primary" />
                             </div>
                         ) : !stats ? null : (
                             <>
@@ -227,7 +227,7 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
 
                         {engsLoading ? (
                             <div className="flex items-center justify-center py-8 text-slate-500">
-                                <Loader2 className="h-5 w-5 animate-spin" />
+                                <Spinner size="lg" className="text-primary" />
                             </div>
                         ) : !engagements || engagements.length === 0 ? (
                             <div className="text-center py-12 text-sm text-slate-500">No engagements for this client yet.</div>
@@ -250,7 +250,7 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
                     <TabsContent value="trends" className="space-y-4">
                         {engsLoading ? (
                             <div className="flex items-center justify-center py-12 text-slate-500">
-                                <Loader2 className="h-5 w-5 animate-spin" />
+                                <Spinner size="lg" className="text-primary" />
                             </div>
                         ) : !engagements || engagements.length === 0 ? (
                             <div className="text-center py-12 text-sm text-slate-500">
@@ -487,7 +487,7 @@ function CompareModal({ open, onOpenChange, a, b }: { open: boolean; onOpenChang
                 </DialogHeader>
                 {isLoading || !data ? (
                     <div className="py-12 flex items-center justify-center text-slate-500">
-                        <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading comparison…
+                        <Spinner size="lg" className="mr-2 text-primary" /> Loading comparison…
                     </div>
                 ) : (
                     <div className="space-y-4 pt-2">

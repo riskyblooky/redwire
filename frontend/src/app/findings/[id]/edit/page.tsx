@@ -67,7 +67,8 @@ import { CustomFieldsForm } from '@/components/custom-fields/custom-fields-form'
 import { useCustomFieldDefs } from '@/lib/hooks/use-custom-fields';
 import { apiErrorMessage } from '@/lib/api';
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
-import { Spinner } from '@/components/ui/spinner';
+import { Spinner, PageLoader } from '@/components/ui/spinner';
+import { UnsavedBadge } from '@/components/ui/unsaved-badge';
 
 const severities = [
     { value: 'CRITICAL', label: 'Critical', color: 'text-red-500 bg-red-500/10 border-red-500/20' },
@@ -819,7 +820,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
                                     </Label>
                                     <div className="grid grid-cols-1 gap-1.5 max-h-[200px] overflow-y-auto pr-2 custom-scrollbar">
                                         {isLoadingTags ? (
-                                            <div className="py-4 text-center"><Spinner className="mx-auto text-slate-600" /></div>
+                                            <PageLoader size="md" className="py-4" />
                                         ) : (
                                             tags.map(tag => (
                                                 <div
@@ -874,10 +875,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
                     : 'h-0 overflow-hidden border-transparent opacity-0 pointer-events-none'
             )}>
                 <div className="px-6 pr-20 py-3 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-2 text-sm text-amber-400">
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                        <span>Unsaved changes</span>
-                    </div>
+                    <UnsavedBadge />
                     <div className="flex items-center gap-2">
                         <Button
                             variant="ghost" size="sm"

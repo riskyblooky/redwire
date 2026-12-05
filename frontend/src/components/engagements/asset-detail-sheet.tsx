@@ -220,7 +220,6 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
                 record={asset}
                 isLoading={isLoading}
                 loadingTitle="Loading asset details"
-                spinnerClassName="text-primary"
                 accentColor={(asset) => typeColor(asset.asset_type)}
             >
                 {(asset) => (

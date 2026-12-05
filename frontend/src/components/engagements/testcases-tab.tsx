@@ -90,7 +90,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { apiErrorMessage } from '@/lib/api';
-import { Spinner } from '@/components/ui/spinner';
+import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { testcaseCategoryIcon, typeBadgeStyle } from '@/lib/type-style';
 
 // ── Constants ────────────────────────────────────────────────────────
@@ -820,7 +820,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
 
             <CardContent>
                 {isLoading ? (
-                    <div className="flex justify-center py-8"><Spinner size="lg" className="text-primary" /></div>
+                    <PageLoader size="lg" className="py-8" />
                 ) : displayTestCases.length === 0 ? (
                     <div className="text-center py-8 text-slate-400"><CheckSquare className="h-12 w-12 mx-auto mb-4 opacity-50" /><p>{search || hasActiveFilters ? 'No test cases match your search or filters' : 'No test cases defined'}</p></div>
                 ) : (

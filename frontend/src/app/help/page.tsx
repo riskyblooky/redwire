@@ -6,9 +6,9 @@ import DashboardLayout from '@/components/layout/dashboard-layout';
 import { useHelpDocs, useHelpDoc } from '@/lib/hooks/use-help';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { Card, CardContent } from '@/components/ui/card';
-import { BookOpen, Loader2, Shield } from 'lucide-react';
+import { BookOpen, Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Spinner } from '@/components/ui/spinner';
+import { PageLoader } from '@/components/ui/spinner';
 
 function HelpInner() {
     const searchParams = useSearchParams();
@@ -34,7 +34,7 @@ function HelpInner() {
                     {/* Nav */}
                     <div className="space-y-1.5 lg:col-span-1">
                         {loadingDocs ? (
-                            <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-slate-500" /></div>
+                            <PageLoader size="lg" className="py-8" />
                         ) : (
                             docs.map(d => (
                                 <button
@@ -62,7 +62,7 @@ function HelpInner() {
                         <Card className="border-slate-800 bg-slate-900/50">
                             <CardContent className="p-6">
                                 {loadingDoc || !doc ? (
-                                    <div className="flex justify-center py-16"><Spinner size="xl" className="text-primary" /></div>
+                                    <PageLoader className="py-16" />
                                 ) : (
                                     <MarkdownPreview value={doc.content} />
                                 )}

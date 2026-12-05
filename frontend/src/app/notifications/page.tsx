@@ -29,7 +29,7 @@ import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { Spinner } from '@/components/ui/spinner';
+import { PageLoader } from '@/components/ui/spinner';
 
 const EVENT_ICON: Record<string, string> = {
     engagement_assigned: '👥',
@@ -195,7 +195,7 @@ function NotificationsList() {
 
                 {/* List */}
                 {isLoading ? (
-                    <div className="flex justify-center py-16"><Spinner size="xl" className="text-primary" /></div>
+                    <PageLoader className="py-16" />
                 ) : items.length === 0 ? (
                     <Card className="border-slate-800 bg-slate-900/50">
                         <CardContent className="py-16 text-center">

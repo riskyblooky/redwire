@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Save, X, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
-import { Spinner } from '@/components/ui/spinner';
+import { Spinner, PageLoader } from '@/components/ui/spinner';
 
 export function isCsv(mimeType?: string | null, filename?: string | null): boolean {
     const ext = (filename?.split('.').pop() || '').toLowerCase();
@@ -141,7 +141,7 @@ export default function CsvTableEditor({ fileUrl, mimeType, onSave, onCancel }: 
     return (
         <div className="flex h-full w-full flex-col self-stretch">
             {loading ? (
-                <div className="flex flex-1 items-center justify-center text-slate-500"><Spinner size="lg" /></div>
+                <PageLoader size="lg" />
             ) : error ? (
                 <div className="flex flex-1 items-center justify-center text-slate-400 text-sm">{error}</div>
             ) : (

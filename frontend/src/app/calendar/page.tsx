@@ -39,9 +39,23 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import {
-    ChevronLeft, ChevronRight, Plus, Calendar as CalendarIcon,
-    Loader2, Target, Clock, Trash2, Info, Users, Search, Eye,
-    UserCheck, AlertTriangle, Activity, TreePalm, GanttChart, LayoutGrid,
+    ChevronLeft,
+    ChevronRight,
+    Plus,
+    Calendar as CalendarIcon,
+    Target,
+    Clock,
+    Trash2,
+    Info,
+    Users,
+    Search,
+    Eye,
+    UserCheck,
+    AlertTriangle,
+    Activity,
+    TreePalm,
+    GanttChart,
+    LayoutGrid,
 } from 'lucide-react';
 import { PersonalGanttView } from '@/components/calendar/personal-gantt';
 import { DayView } from '@/components/calendar/day-view';
@@ -89,6 +103,7 @@ const ENGAGEMENT_DEFAULT_TILE = 'bg-purple-500/10 border-purple-500/20 text-purp
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { Spinner } from '@/components/ui/spinner';
 
 export default function CalendarPage() {
     const router = useRouter();
@@ -583,7 +598,7 @@ export default function CalendarPage() {
                         <div className="relative">
                             {isLoading && (
                                 <div className="absolute inset-0 bg-slate-950/20 backdrop-blur-xs z-10 flex items-center justify-center rounded-lg">
-                                    <Loader2 className="h-10 w-10 animate-spin text-blue-500" />
+                                    <Spinner size="xl" className="text-primary" />
                                 </div>
                             )}
                             {viewMode === 'day' && (

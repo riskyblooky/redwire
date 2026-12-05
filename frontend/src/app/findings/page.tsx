@@ -30,7 +30,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { CustomFieldListHeads, CustomFieldListCells } from '@/components/custom-fields/custom-field-list-columns';
-import { Plus, Search, Eye, Pencil, Trash2, Bug, Loader2, AlertTriangle, AlertCircle, Info, ShieldAlert, MessageSquare, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { Plus, Search, Eye, Pencil, Trash2, Bug, AlertTriangle, AlertCircle, Info, ShieldAlert, MessageSquare, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { useFindingsPage, useDeleteFinding } from '@/lib/hooks/use-findings';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
@@ -123,6 +123,7 @@ const FindingRow = ({ finding, router, severityColors, getSeverityIcon, handleDe
 import { toast } from 'sonner';
 import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { ScoreModelPolicyBadge } from '@/components/findings/score-model-policy-badge';
+import { Spinner } from '@/components/ui/spinner';
 
 
 
@@ -269,7 +270,7 @@ function FindingsList() {
                     <CardContent className="px-0">
                         {isLoading ? (
                             <div className="flex items-center justify-center py-20">
-                                <Loader2 className="h-10 w-10 animate-spin text-red-500" />
+                                <Spinner size="xl" className="text-primary" />
                             </div>
                         ) : error ? (
                             <div className="text-center py-20 text-red-400">

@@ -6,11 +6,12 @@ import { useComments, useUpdateThread, useDeleteThread } from '@/lib/hooks/use-d
 import { useCanDelete, usePermission } from '@/lib/hooks/use-permissions';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ChevronDown, ChevronUp, CheckCircle2, MessageSquare, Loader2, Trash2, Quote as QuoteIcon } from 'lucide-react';
+import { ChevronDown, ChevronUp, CheckCircle2, MessageSquare, Trash2, Quote as QuoteIcon } from 'lucide-react';
 import CommentItem from './comment-item';
 import NewCommentForm from './new-comment-form';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { fieldLabel } from './field-labels';
+import { Spinner } from '@/components/ui/spinner';
 
 interface ThreadCardProps {
     thread: Thread;
@@ -171,7 +172,7 @@ export default function ThreadCard({ thread, currentUserId, users, targetComment
                         <div className="p-4 space-y-3 bg-slate-950/30">
                             {isLoading ? (
                                 <div className="flex items-center justify-center py-8">
-                                    <Loader2 className="h-5 w-5 animate-spin text-slate-500" />
+                                    <Spinner size="lg" className="text-primary" />
                                 </div>
                             ) : comments.length > 0 ? (
                                 <div className="space-y-2">

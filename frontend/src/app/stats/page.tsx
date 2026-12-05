@@ -24,7 +24,7 @@ import { BarChart3, Plus, LayoutDashboard } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
-import { RedWireSpinner } from '@/components/ui/redwire-spinner';
+import { PageLoader } from '@/components/ui/spinner';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useDashboardWidgets } from '@/lib/hooks/use-dashboard-widgets';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
@@ -129,7 +129,7 @@ export default function StatsPage() {
     };
 
     if (authLoading || pagesLoading || widgetsLoading) {
-        return <RedWireSpinner message="Loading analytics" />;
+        return <DashboardLayout><PageLoader label="Loading analytics" className="min-h-[60vh]" /></DashboardLayout>;
     }
     if (!isAuthenticated) return null;
 

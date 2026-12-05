@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth-store';
 import { apiErrorMessage, establishSession } from '@/lib/api';
 import { takeSsoNext } from '@/lib/login-redirect';
-import { Loader2 } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 
 /**
  * SSO Callback Page
@@ -200,7 +200,7 @@ export default function SSOCallbackPage() {
     return (
         <div className="min-h-screen flex items-center justify-center bg-slate-950">
             <div className="text-center">
-                <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-4" />
+                <Spinner size="xl" className="mx-auto mb-4 text-primary" />
                 <p className="text-slate-400 text-sm">Completing sign-in...</p>
             </div>
         </div>

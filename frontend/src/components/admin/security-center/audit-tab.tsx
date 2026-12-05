@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Loader2, Save } from 'lucide-react';
+import { Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,6 +10,7 @@ import {
     Retention, useSecurityEvents, useSecuritySettings, useSensitiveActivity, useUpdateSecuritySettings,
 } from '@/lib/hooks/use-security-center';
 import { EmptyRow, Pager, Panel, TD, TH, WindowPicker, ago, describeEvent, eventLabel, stamp } from './shared';
+import { Spinner } from '@/components/ui/spinner';
 
 const PAGE = 50;
 const WINDOWS = [
@@ -60,7 +61,7 @@ function RetentionSettings({ canManage }: { canManage: boolean }) {
                                 toast.error(apiErrorMessage(e, 'Save failed'));
                             }
                         }}>
-                        {update.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />} Save
+                        {update.isPending ? <Spinner size="sm" className="mr-1.5" /> : <Save className="mr-1.5 h-3.5 w-3.5" />} Save
                     </Button>
                 )}
             </div>

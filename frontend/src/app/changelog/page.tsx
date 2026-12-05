@@ -6,7 +6,7 @@ import { useChangelog } from '@/lib/hooks/use-changelog';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
-import { Spinner } from '@/components/ui/spinner';
+import { PageLoader } from '@/components/ui/spinner';
 
 export default function ChangelogPage() {
     const { data, isLoading } = useChangelog();
@@ -24,7 +24,7 @@ export default function ChangelogPage() {
                 </div>
 
                 {isLoading ? (
-                    <div className="flex justify-center py-16"><Spinner size="xl" className="text-primary" /></div>
+                    <PageLoader className="py-16" />
                 ) : !data || data.entries.length === 0 ? (
                     <Card className="border-slate-800 bg-slate-900/50">
                         <CardContent className="py-16 text-center text-slate-500">No release notes yet.</CardContent>

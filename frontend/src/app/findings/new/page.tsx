@@ -38,8 +38,18 @@ import {
 } from '@/components/ui/select';
 import { TemplatePickerDialog } from '@/components/ui/template-picker-dialog';
 import {
-    ArrowLeft, Save, Loader2, Bug, Target, FileText, Terminal, Shield, BookOpen, CheckCircle2, Search,
-    Calculator, ListPlus,
+    ArrowLeft,
+    Save,
+    Bug,
+    Target,
+    FileText,
+    Terminal,
+    Shield,
+    BookOpen,
+    CheckCircle2,
+    Search,
+    Calculator,
+    ListPlus,
 } from 'lucide-react';
 import { useCreateFinding, useTags } from '@/lib/hooks/use-findings';
 import { useEngagements } from '@/lib/hooks/use-engagements';
@@ -56,7 +66,7 @@ import { useCustomFieldDefs } from '@/lib/hooks/use-custom-fields';
 import { apiErrorMessage } from '@/lib/api';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Spinner } from '@/components/ui/spinner';
+import { Spinner, PageLoader } from '@/components/ui/spinner';
 
 const severities = [
     { value: 'CRITICAL', label: 'Critical', color: 'text-red-500 bg-red-500/10 border-red-500/20' },
@@ -723,7 +733,7 @@ export default function NewFindingPage() {
                                             <SelectValue placeholder="Engagement..." />
                                         </SelectTrigger>
                                         <SelectContent className="bg-slate-900 border-slate-800 text-white">
-                                            {isLoadingEngagements ? <div className="p-4 text-center"><Loader2 className="h-5 w-5 animate-spin mx-auto text-primary" /></div> :
+                                            {isLoadingEngagements ? <PageLoader size="lg" className="p-4" /> :
                                                 engagements.map((eng) => <SelectItem key={eng.id} value={eng.id}>{eng.name}</SelectItem>)}
                                         </SelectContent>
                                     </Select>
@@ -738,7 +748,7 @@ export default function NewFindingPage() {
                                     </Label>
                                     <div className="grid grid-cols-1 gap-1.5 max-h-[200px] overflow-y-auto pr-2 custom-scrollbar">
                                         {isLoadingTags ? (
-                                            <div className="py-4 text-center"><Spinner className="mx-auto text-slate-600" /></div>
+                                            <PageLoader size="md" className="py-4" />
                                         ) : (
                                             tags.map(tag => (
                                                 <div

@@ -83,13 +83,13 @@ import { AnnotationSurface, type AnnotationSurfaceHandle } from '@/components/di
 import { ReportSectionThreads } from '@/components/engagements/report-section-threads';
 import { downloadBlob } from '@/lib/download';
 import { cleanupStatusStyle } from '@/lib/cleanup-status';
-import { Spinner } from '@/components/ui/spinner';
+import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 
 const TiptapEditor = dynamic(() => import('@/components/ui/tiptap-editor'), { ssr: false });
 const AttackGraph = dynamic(
     () => import('@/components/engagements/attack-graph').then(m => ({ default: m.AttackGraph })),
-    { ssr: false, loading: () => <div className="h-[300px] flex items-center justify-center text-slate-500"><Spinner size="lg" /></div> }
+    { ssr: false, loading: () => <PageLoader size="lg" /> }
 );
 
 function newLocalId() {

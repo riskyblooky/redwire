@@ -2,10 +2,11 @@
 
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
-import { Loader2, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CheckStatus, useRefreshPosture, useSecurityPosture } from '@/lib/hooks/use-security-center';
 import { CheckBadge, Panel, ago } from './shared';
+import { PageLoader } from '@/components/ui/spinner';
 
 const ORDER: Record<CheckStatus, number> = { fail: 0, warn: 1, info: 2, pass: 3 };
 const CATEGORIES = ['Secrets', 'Accounts', 'Identity', 'Platform', 'Configuration'];
@@ -13,7 +14,7 @@ const CATEGORIES = ['Secrets', 'Accounts', 'Identity', 'Platform', 'Configuratio
 export function PostureTab() {
     const { data, isLoading } = useSecurityPosture();
     const refresh = useRefreshPosture();
-    if (isLoading || !data) return <div className="flex justify-center p-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
+    if (isLoading || !data) return <PageLoader size="lg" className="p-12" />;
 
     const groups = CATEGORIES
         .map((c) => ({ name: c, checks: data.checks.filter((k) => k.category === c).sort((a, b) => ORDER[a.status] - ORDER[b.status]) }))

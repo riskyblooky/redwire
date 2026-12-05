@@ -14,10 +14,11 @@ import "@uiw/react-markdown-preview/markdown.css";
 // Dynamic import for Tiptap editor to prevent SSR issues
 const TiptapEditor = dynamic(() => import("./tiptap-editor"), {
     ssr: false,
-    loading: () => <div className="h-[300px] w-full bg-slate-900/50 animate-pulse rounded-lg border border-slate-800" />
+    loading: () => <Skeleton className="h-[300px] w-full" />
 });
 
 import MDPreview from "./markdown-preview-wrapper";
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface MarkdownEditorProps {
     value: string;
@@ -54,7 +55,7 @@ export function MarkdownEditor({ value, onChange, placeholder, disabled, minHeig
     }, []);
 
     if (!mounted) {
-        return <div className="h-[300px] w-full bg-slate-900/50 animate-pulse rounded-lg border border-slate-800" />;
+        return <Skeleton className="h-[300px] w-full" />;
     }
 
     return (

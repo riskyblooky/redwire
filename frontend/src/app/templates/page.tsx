@@ -121,7 +121,7 @@ import {
 } from 'lucide-react';
 import { MarkingProfilesManager } from '@/components/marking/marking-profiles-manager';
 import { useMarkingProfiles } from '@/lib/hooks/use-marking-profiles';
-import { Spinner } from '@/components/ui/spinner';
+import { PageLoader } from '@/components/ui/spinner';
 import { TemplateStatusBadge } from '@/components/templates/template-status-badge';
 import { LibraryTab, libraryListSpec, type LibraryConfig, type LibraryQuery } from '@/components/templates/library-tab';
 import { activate } from '@/lib/a11y';
@@ -461,7 +461,7 @@ function Templates() {
                             </CardHeader>
                             <CardContent>
                                 {rltLoading ? (
-                                    <div className="flex items-center justify-center py-12"><Spinner size="lg" className="text-slate-500" /></div>
+                                    <PageLoader size="lg" />
                                 ) : filteredRLT.length === 0 ? (
                                     <div className="text-center py-12">
                                         <LayoutTemplate className="h-10 w-10 text-slate-700 mx-auto mb-3" />
@@ -557,7 +557,7 @@ function Templates() {
                             </CardHeader>
                             <CardContent>
                                 {rtLoading ? (
-                                    <div className="flex items-center justify-center py-12"><Spinner size="lg" className="text-slate-500" /></div>
+                                    <PageLoader size="lg" />
                                 ) : filteredRT.length === 0 ? (
                                     <div className="text-center py-12">
                                         <Palette className="h-10 w-10 text-slate-700 mx-auto mb-3" />

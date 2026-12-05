@@ -9,12 +9,13 @@
 
 import { useEffect, type ComponentType, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Loader2, StickyNote } from 'lucide-react';
+import { StickyNote } from 'lucide-react';
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { UserName } from '@/components/ui/user-name';
 import { cn, parseUTCDate } from '@/lib/utils';
+import { Spinner } from '@/components/ui/spinner';
 import { TYPE_FALLBACK_HEX } from '@/lib/type-style';
 
 /**
@@ -45,7 +46,6 @@ interface DetailSheetShellProps<T> {
     isLoading?: boolean;
     /** Screen-reader title while loading, e.g. "Loading asset details". */
     loadingTitle: string;
-    spinnerClassName?: string;
     /** Background class of the bar across the top (severity, type, category). */
     accent?: (record: T) => string | undefined;
     /** Colour of that bar instead (a configured type's hex colour). */
@@ -56,7 +56,7 @@ interface DetailSheetShellProps<T> {
 }
 
 export function DetailSheetShell<T>({
-    open, onOpenChange, nonModal, record, isLoading, loadingTitle, spinnerClassName, accent, accentColor, children,
+    open, onOpenChange, nonModal, record, isLoading, loadingTitle, accent, accentColor, children,
 }: DetailSheetShellProps<T>) {
     useNonModalScrollUnlock(nonModal, open);
     return (
@@ -69,7 +69,7 @@ export function DetailSheetShell<T>({
                 {isLoading || record == null ? (
                     <div className="flex items-center justify-center h-full">
                         <VisuallyHidden><SheetTitle>{loadingTitle}</SheetTitle></VisuallyHidden>
-                        <Loader2 className={cn('h-8 w-8 animate-spin', spinnerClassName || 'text-primary')} />
+                        <Spinner size="xl" label={loadingTitle} className="text-primary" />
                     </div>
                 ) : (
                     <div className="flex flex-col h-full">

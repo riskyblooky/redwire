@@ -1,18 +1,19 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronRight, History, Loader2 } from 'lucide-react';
+import { ChevronRight, History } from 'lucide-react';
 import { useDeletedEngagementLogEntries, useDeletedEngagementLogs } from '@/lib/hooks/use-admin';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { PageLoader } from '@/components/ui/spinner';
 
 
 const fmt = (d?: string | null) => (d ? new Date(d + (d.endsWith('Z') ? '' : 'Z')).toLocaleString() : '—');
 
 function GroupRows({ engagementId }: { engagementId: string }) {
     const { data = [], isLoading } = useDeletedEngagementLogEntries(engagementId);
-    if (isLoading) return <div className="py-4 text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin text-slate-500" /></div>;
+    if (isLoading) return <PageLoader size="md" className="py-4" />;
     return (
         <div className="max-h-[420px] overflow-auto">
             <table className="w-full text-xs">
@@ -62,7 +63,7 @@ export function DeletedEngagementLogs() {
             </CardHeader>
             <CardContent className="space-y-2">
                 {isLoading ? (
-                    <div className="py-8 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-slate-500" /></div>
+                    <PageLoader size="lg" className="py-8" />
                 ) : groups.length === 0 ? (
                     <p className="py-8 text-center text-sm text-slate-500">No deleted engagements.</p>
                 ) : groups.map((g) => (

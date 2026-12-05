@@ -44,7 +44,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { Server, Plus, Search, Loader2, Trash2, MapPin, Wifi, Globe, Monitor, Link2 } from 'lucide-react';
+import { Server, Plus, Search, Trash2, MapPin, Wifi, Globe, Monitor, Link2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
     useInfraItems, useInfraItem, useCreateInfraItem, useUpdateInfraItem, useDeleteInfraItem, useUnlinkInfra,
@@ -469,7 +469,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                         {/* Vault Items */}
                                         {vaultLoading ? (
                                             <div className="flex items-center justify-center py-4">
-                                                <Loader2 className="h-5 w-5 animate-spin text-amber-400" />
+                                                <Spinner size="lg" className="text-primary" />
                                             </div>
                                         ) : vaultItems.length === 0 ? (
                                             <p className="text-xs text-slate-500 italic py-3 text-center border border-dashed border-slate-800 rounded-lg">

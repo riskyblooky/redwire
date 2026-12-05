@@ -41,11 +41,46 @@ import { trackPosition } from '@/lib/editor-position';
 import { useAuthStore } from '@/stores/auth-store';
 
 import {
-    Bold, Italic, List as ListIcon, ListOrdered, Quote, Undo, Redo, Code, Heading as HeadingIcon,
-    Strikethrough, Link as LinkIcon, Image as ImageIcon, CheckSquare, CodeXml, ChevronDown, Loader2,
-    Underline as UnderlineIcon, Highlighter, Palette, Subscript as SubIcon, Superscript as SupIcon, AlignLeft,
-    AlignCenter, AlignRight, AlignJustify, Table as TableIcon, Trash2, Plus, Minus, Workflow, ChevronsUpDown,
-    Hash, MoreVertical, Users, Wifi, WifiOff, Eye, Check, AlertTriangle, Clock, Timer,
+    Bold,
+    Italic,
+    List as ListIcon,
+    ListOrdered,
+    Quote,
+    Undo,
+    Redo,
+    Code,
+    Heading as HeadingIcon,
+    Strikethrough,
+    Link as LinkIcon,
+    Image as ImageIcon,
+    CheckSquare,
+    CodeXml,
+    ChevronDown,
+    Underline as UnderlineIcon,
+    Highlighter,
+    Palette,
+    Subscript as SubIcon,
+    Superscript as SupIcon,
+    AlignLeft,
+    AlignCenter,
+    AlignRight,
+    AlignJustify,
+    Table as TableIcon,
+    Trash2,
+    Plus,
+    Minus,
+    Workflow,
+    ChevronsUpDown,
+    Hash,
+    MoreVertical,
+    Users,
+    Wifi,
+    WifiOff,
+    Eye,
+    Check,
+    AlertTriangle,
+    Clock,
+    Timer,
 } from 'lucide-react';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import Collaboration from '@tiptap/extension-collaboration';
@@ -1394,7 +1429,7 @@ export default function TiptapEditor({ value, onChange, placeholder, disabled, m
                     </div>
                 ) : (
                     <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-950/60">
-                        <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                        <Spinner size="lg" className="text-primary" />
                     </div>
                 ))}
                 <EditorContent editor={editor} />

@@ -29,7 +29,6 @@ import {
     Shield,
     UserPlus,
     X,
-    Loader2,
     Users,
 } from 'lucide-react';
 import { Client, ClientType } from '@/lib/types';
@@ -337,7 +336,7 @@ export function ClientDetailModal({
                                 {/* Direct access users */}
                                 {accessLoading ? (
                                     <div className="flex justify-center py-3">
-                                        <Loader2 className="h-5 w-5 animate-spin text-slate-500" />
+                                        <Spinner size="lg" className="text-primary" />
                                     </div>
                                 ) : directAccess.length > 0 ? (
                                     <div className="space-y-1">

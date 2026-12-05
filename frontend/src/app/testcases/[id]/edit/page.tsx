@@ -60,7 +60,8 @@ import { EngagementWriteGate, ownedPermission } from '@/components/auth/engageme
 import { useAuthStore } from '@/stores/auth-store';
 import { apiErrorMessage } from '@/lib/api';
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
-import { Spinner } from '@/components/ui/spinner';
+import { Spinner, PageLoader } from '@/components/ui/spinner';
+import { UnsavedBadge } from '@/components/ui/unsaved-badge';
 
 
 export default function EditTestCasePage({ params }: { params: Promise<{ id: string }> }) {
@@ -471,7 +472,7 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
                                 </div>
                                 <div className="grid grid-cols-1 gap-1.5 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
                                     {isLoadingTags ? (
-                                        <div className="py-4 text-center"><Spinner className="mx-auto text-slate-600" /></div>
+                                        <PageLoader size="md" className="py-4" />
                                     ) : tags.length === 0 ? (
                                         <p className="text-xs text-slate-500 text-center py-4">No tags created yet.</p>
                                     ) : (
@@ -552,10 +553,7 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
                     : 'h-0 overflow-hidden border-transparent opacity-0 pointer-events-none'
             )}>
                 <div className="px-6 pr-20 py-3 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-2 text-sm text-amber-400">
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                        <span>Unsaved changes</span>
-                    </div>
+                    <UnsavedBadge />
                     <div className="flex items-center gap-2">
                         <Button
                             variant="ghost" size="sm"

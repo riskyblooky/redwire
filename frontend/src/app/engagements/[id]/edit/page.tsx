@@ -55,6 +55,7 @@ import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { apiErrorMessage } from '@/lib/api';
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
 import { Spinner } from '@/components/ui/spinner';
+import { UnsavedBadge } from '@/components/ui/unsaved-badge';
 
 const EMPTY_DETAILS = {
     name: '', client_name: '', client_id: '', description: '',
@@ -307,10 +308,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                         <p className="text-slate-400 text-sm mt-0.5 truncate">{engagement.name}</p>
                     </div>
                     {hasUnsaved && (
-                        <span className="text-xs text-amber-400 flex items-center gap-1.5 shrink-0">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                            Unsaved changes
-                        </span>
+                        <UnsavedBadge size="xs" />
                     )}
                 </div>
                 <TabsList className="flex w-full justify-start bg-transparent border-0 rounded-none p-0 h-auto px-6 gap-0">
@@ -529,10 +527,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                     : 'h-0 overflow-hidden border-transparent opacity-0 pointer-events-none'
             )}>
                 <div className="px-6 py-3 flex items-center justify-between gap-4 max-w-7xl">
-                    <div className="flex items-center gap-2 text-sm text-amber-400">
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                        <span>{dirtyParts.map(p => p.label).join(' + ')} has unsaved changes</span>
-                    </div>
+                    <UnsavedBadge>{dirtyParts.map(p => p.label).join(' + ')} has unsaved changes</UnsavedBadge>
                     <div className="flex items-center gap-2">
                         <Button variant="ghost" size="sm" onClick={handleDiscard} disabled={saving}
                             className="text-slate-400 hover:text-white">

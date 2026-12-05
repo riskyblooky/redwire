@@ -30,7 +30,7 @@ import {
 } from '@/lib/hooks/use-dashboard-widgets';
 import WidgetRenderer from '@/components/dashboard/widget-renderer';
 import WidgetPicker from '@/components/dashboard/widget-picker';
-import { RedWireSpinner } from '@/components/ui/redwire-spinner';
+import { PageLoader } from '@/components/ui/spinner';
 import { SIZE_SPANS, layoutToRGL, rglToLayout } from '@/lib/widget-layout';
 import { loginUrlForCurrentPage } from '@/lib/login-redirect';
 
@@ -171,7 +171,7 @@ export default function DashboardPage() {
     }, [isEditing]);
 
     if (isAuthLoading || isStatsLoading || widgetsLoading || layoutLoading) {
-        return <RedWireSpinner message="Synchronizing ops data" />;
+        return <DashboardLayout><PageLoader label="Synchronizing ops data" className="min-h-[60vh]" /></DashboardLayout>;
     }
 
     if (!isAuthenticated) return null;

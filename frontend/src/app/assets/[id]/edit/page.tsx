@@ -46,6 +46,7 @@ import { VersionHistoryPanel } from '@/components/ui/version-history-panel';
 import { EditLockBanner } from '@/components/collaboration/edit-lock-banner';
 import { collabFieldPath } from '@/components/discussions/annotation-surface';
 import { Spinner } from '@/components/ui/spinner';
+import { UnsavedBadge } from '@/components/ui/unsaved-badge';
 
 
 export default function EditAssetPage({ params }: { params: Promise<{ id: string }> }) {
@@ -647,10 +648,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
                     : 'h-0 overflow-hidden border-transparent opacity-0 pointer-events-none'
             )}>
                 <div className="px-6 pr-20 py-3 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-2 text-sm text-amber-400">
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                        <span>Unsaved changes</span>
-                    </div>
+                    <UnsavedBadge />
                     <div className="flex items-center gap-2">
                         <Button
                             variant="ghost" size="sm"

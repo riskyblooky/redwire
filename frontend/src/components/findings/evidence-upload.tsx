@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Loader2, UploadCloud } from 'lucide-react';
+import { UploadCloud } from 'lucide-react';
 import { useUploadEvidence } from '@/lib/hooks/use-evidence';
 import { FileDropzone, SelectedFileCard } from '@/components/ui/file-dropzone';
 import { MAX_EVIDENCE_BYTES } from '@/lib/upload-limits';
 import { toast } from 'sonner';
+import { Spinner } from '@/components/ui/spinner';
 
 interface EvidenceUploadProps {
     findingId?: string;
@@ -107,7 +108,7 @@ export function EvidenceUpload({ findingId, testcaseId }: EvidenceUploadProps) {
                     >
                         {uploadMutation.isPending ? (
                             <>
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                <Spinner className="mr-2" />
                                 Uploading…
                             </>
                         ) : (

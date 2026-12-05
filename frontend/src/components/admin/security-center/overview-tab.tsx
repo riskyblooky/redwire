@@ -1,15 +1,16 @@
 'use client';
 
-import { AlertTriangle, CheckCircle2, Loader2, Lock } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Lock } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useSecurityOverview } from '@/lib/hooks/use-security-center';
 import { cn } from '@/lib/utils';
 import { CHART, Panel, StatCard, TOOLTIP_STYLE, hourLabel } from './shared';
 import type { SecurityNav } from './index';
+import { PageLoader } from '@/components/ui/spinner';
 
 export function SecurityOverviewTab({ nav }: { nav: SecurityNav }) {
     const { data, isLoading, isError } = useSecurityOverview();
-    if (isLoading) return <div className="flex justify-center p-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
+    if (isLoading) return <PageLoader size="lg" className="p-12" />;
     if (isError || !data) return <p className="p-6 text-sm text-red-400">Couldn&apos;t load the security overview.</p>;
 
     const { signins, traffic, posture, attention, tls } = data;

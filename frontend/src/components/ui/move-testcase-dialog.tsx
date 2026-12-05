@@ -10,8 +10,9 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Search, FolderTree, Loader2, ChevronRight, ChevronDown, CornerDownRight, Home, Check } from 'lucide-react';
+import { Search, FolderTree, ChevronRight, ChevronDown, CornerDownRight, Home, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Spinner } from '@/components/ui/spinner';
 
 export interface MoveTestCaseItem {
     id: string;
@@ -272,7 +273,7 @@ export function MoveTestCaseDialog({
 
                     {isMoving ? (
                         <div className="flex flex-col items-center justify-center py-12">
-                            <Loader2 className="h-5 w-5 animate-spin text-indigo-400 mb-2" />
+                            <Spinner size="lg" className="mb-2 text-primary" />
                             <p className="text-slate-500 text-sm">Moving test case...</p>
                         </div>
                     ) : filteredFlat ? (

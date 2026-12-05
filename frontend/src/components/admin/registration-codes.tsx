@@ -38,7 +38,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
-import { Loader2, Plus, Trash2, Copy, Check, Users } from 'lucide-react';
+import { Plus, Trash2, Copy, Check, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { copyText } from '@/lib/clipboard';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
@@ -161,7 +161,7 @@ export function RegistrationCodeManagement() {
                         <DialogFooter>
                             <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
                             <Button type="submit" onClick={handleCreate} disabled={createMutation.isPending}>
-                                {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                {createMutation.isPending && <Spinner className="mr-2" />}
                                 Create Code
                             </Button>
                         </DialogFooter>

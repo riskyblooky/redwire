@@ -45,7 +45,7 @@ import { CustomFieldsForm } from '@/components/custom-fields/custom-fields-form'
 import { apiErrorMessage } from '@/lib/api';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Spinner } from '@/components/ui/spinner';
+import { Spinner, PageLoader } from '@/components/ui/spinner';
 
 
 export default function NewTestCasePage() {
@@ -214,7 +214,7 @@ export default function NewTestCasePage() {
                                         </SelectTrigger>
                                         <SelectContent className="bg-slate-900 border-slate-800 text-white">
                                             {isLoadingEngagements ? (
-                                                <div className="p-2 flex justify-center"><Spinner /></div>
+                                                <PageLoader size="md" className="p-2" />
                                             ) : (
                                                 engagements.map((eng) => (
                                                     <SelectItem key={eng.id} value={eng.id}>{eng.name}</SelectItem>
@@ -320,7 +320,7 @@ export default function NewTestCasePage() {
                                 </div>
                                 <div className="grid grid-cols-1 gap-1.5 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
                                     {isLoadingTags ? (
-                                        <div className="py-4 text-center"><Spinner className="mx-auto text-slate-600" /></div>
+                                        <PageLoader size="md" className="py-4" />
                                     ) : tags.length === 0 ? (
                                         <p className="text-xs text-slate-500 text-center py-4">No tags created yet.</p>
                                     ) : (

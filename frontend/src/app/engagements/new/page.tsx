@@ -35,6 +35,7 @@ import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { apiErrorMessage } from '@/lib/api';
 import { ENGAGEMENT_STATUSES, ENGAGEMENT_PIPELINE } from '@/lib/engagement-status';
 import { Spinner } from '@/components/ui/spinner';
+import { UnsavedBadge } from '@/components/ui/unsaved-badge';
 
 
 // A new engagement starts at Scoping or later.
@@ -119,10 +120,7 @@ export default function NewEngagementPage() {
                         <p className="text-slate-400 text-sm mt-0.5 truncate">Define a new security testing engagement</p>
                     </div>
                     {hasUnsaved && (
-                        <span className="text-xs text-amber-400 flex items-center gap-1.5 shrink-0">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                            Unsaved changes
-                        </span>
+                        <UnsavedBadge size="xs" />
                     )}
                 </div>
                 <TabsList className="flex w-full justify-start bg-transparent border-0 rounded-none p-0 h-auto px-6 gap-0">
@@ -246,10 +244,7 @@ export default function NewEngagementPage() {
                 <div className="px-6 py-3 flex items-center justify-between gap-4 max-w-7xl">
                     <div className="flex items-center gap-2 text-sm">
                         {hasUnsaved ? (
-                            <span className="text-amber-400 flex items-center gap-2">
-                                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                                Unsaved changes
-                            </span>
+                            <UnsavedBadge />
                         ) : (
                             <span className="text-slate-500">Fill in the required fields to create</span>
                         )}

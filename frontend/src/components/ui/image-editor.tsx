@@ -21,7 +21,6 @@ import {
     Redo2,
     Save,
     X,
-    Loader2,
     Type,
     Eraser,
 } from 'lucide-react';
@@ -479,7 +478,7 @@ export default function ImageEditor({ open, onClose, imageUrl, onSave, filename 
                 <div ref={containerRef} className="flex-1 relative overflow-hidden bg-[#0a0a0f] flex items-center justify-center">
                     {!imageLoaded ? (
                         <div className="flex flex-col items-center gap-3">
-                            <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                            <Spinner size="xl" className="text-primary" />
                             <p className="text-sm text-slate-500">Loading image…</p>
                         </div>
                     ) : (

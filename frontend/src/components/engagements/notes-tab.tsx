@@ -29,7 +29,7 @@ import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import dynamic from 'next/dynamic';
 const CollaborativeEditor = dynamic(() => import('@/components/ui/collaborative-editor'), {
     ssr: false,
-    loading: () => <div className="h-[300px] w-full bg-slate-900/50 animate-pulse rounded-lg border border-slate-800" />,
+    loading: () => <Skeleton className="h-[300px] w-full" />,
 });
 import { useAuthStore } from '@/stores/auth-store';
 import { LinkNoteDialog } from '@/components/ui/link-note-dialog';
@@ -41,6 +41,7 @@ import { useInfraByEntity, useUnlinkInfra } from '@/lib/hooks/use-infra';
 import { IntelDetailDialog } from '@/components/intel/intel-detail-dialog';
 import { userRefName } from '@/lib/user-ref';
 import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface NotesTabProps {
     engagementId: string;

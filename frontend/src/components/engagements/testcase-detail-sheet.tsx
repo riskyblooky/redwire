@@ -219,7 +219,6 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
                 record={testcase}
                 isLoading={isLoading}
                 loadingTitle="Loading test case details"
-                spinnerClassName="text-emerald-400"
                 accentColor={(tc) => typeColor(tc.category)}
             >
                 {(testcase) => (

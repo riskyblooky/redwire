@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Ban, Loader2, LogOut, ShieldAlert, ShieldCheck, XCircle } from 'lucide-react';
+import { Ban, LogOut, ShieldAlert, ShieldCheck, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ import {
 import { useAuthStore } from '@/stores/auth-store';
 import { cn } from '@/lib/utils';
 import { EmptyRow, Panel, StatCard, TD, TH, ago } from './shared';
+import { PageLoader } from '@/components/ui/spinner';
 
 type UserFilter = 'all' | 'privileged' | 'no_mfa' | 'dormant' | 'failing' | 'disabled';
 
@@ -88,7 +89,7 @@ export function AccountsTab({ canManage }: { canManage: boolean }) {
         }) === true) await run(() => disableUser.mutateAsync(u.id), `${u.username} disabled`);
     };
 
-    if (isLoading) return <div className="flex justify-center p-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
+    if (isLoading) return <PageLoader size="lg" className="p-12" />;
 
     return (
         <div className="space-y-4">

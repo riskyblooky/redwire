@@ -27,7 +27,7 @@ import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { DateRangeFilter } from '@/components/ui/date-range-filter';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { useEngagement } from '@/lib/hooks/use-engagements';
-import { Spinner } from '@/components/ui/spinner';
+import { PageLoader } from '@/components/ui/spinner';
 import { resourceLink } from '@/lib/resource-link';
 
 type FeedChange = ActivityFeedChange;
@@ -343,7 +343,7 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
 
                 {/* Feed */}
                 {isLoading ? (
-                    <div className="flex justify-center py-12"><Spinner size="xl" className="text-primary" /></div>
+                    <PageLoader />
                 ) : items.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-slate-800 py-12 text-center">
                         <History className="mx-auto mb-4 h-12 w-12 text-slate-600 opacity-20" />

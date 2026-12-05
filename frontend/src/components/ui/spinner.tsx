@@ -24,3 +24,15 @@ export function Spinner({ size = 'md', className, label }: { size?: SpinnerSize;
         />
     );
 }
+
+/**
+ * A section or page that is loading: a centred primary-colour spinner,
+ * announced to screen readers. RedWireSpinner stays the app boot screen.
+ */
+export function PageLoader({ label = 'Loading', size = 'xl', className }: { label?: string; size?: SpinnerSize; className?: string }) {
+    return (
+        <div className={cn('flex items-center justify-center py-12', className)}>
+            <Spinner size={size} label={label} className="text-primary" />
+        </div>
+    );
+}

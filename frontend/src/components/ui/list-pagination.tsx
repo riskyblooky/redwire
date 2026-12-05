@@ -1,10 +1,11 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 import { PAGE_SIZES } from '@/lib/list-params';
+import { Spinner } from '@/components/ui/spinner';
 
 export { PAGE_SIZES };
 
@@ -37,7 +38,7 @@ export function ListPagination({
         <div className={cn('flex flex-wrap items-center justify-between gap-3 pt-4 text-xs text-muted-foreground', className)}>
             <span className="tabular-nums" aria-live="polite">
                 {first}–{last} of {total}
-                {isFetching && <Loader2 className="ml-2 inline h-3 w-3 animate-spin" />}
+                {isFetching && <Spinner size="xs" className="ml-2 inline" />}
             </span>
             <div className="flex items-center gap-3">
                 {onPageSizeChange && (

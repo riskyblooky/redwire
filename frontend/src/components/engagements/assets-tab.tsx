@@ -70,7 +70,7 @@ import {
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { Spinner } from '@/components/ui/spinner';
+import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { assetTypeIcon, typeBadgeStyle } from '@/lib/type-style';
 
 // ── Constants ────────────────────────────────────────────────────────
@@ -808,7 +808,7 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
 
             <CardContent>
                 {isLoading ? (
-                    <div className="flex justify-center py-8"><Spinner size="lg" className="text-primary" /></div>
+                    <PageLoader size="lg" className="py-8" />
                 ) : assets.length === 0 ? (
                     <div className="text-center py-8 text-slate-400"><Server className="h-12 w-12 mx-auto mb-4 opacity-50" /><p>{p.q || hasAssetFilters ? 'No assets match the current search or filters' : 'No assets defined'}</p></div>
                 ) : (

@@ -22,8 +22,18 @@ import {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from '@/components/ui/dialog';
 import {
-    Plus, Pencil, Trash2, Loader2, ChevronUp, ChevronDown, ListPlus,
-    Server, ClipboardCheck, Bug, Building2, Briefcase, EyeOff,
+    Plus,
+    Pencil,
+    Trash2,
+    ChevronUp,
+    ChevronDown,
+    ListPlus,
+    Server,
+    ClipboardCheck,
+    Bug,
+    Building2,
+    Briefcase,
+    EyeOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
@@ -35,7 +45,7 @@ import {
     useDeleteCustomFieldDef, useReorderCustomFieldDefs,
     type CustomFieldEntity, type CustomFieldDef, type CustomFieldType,
 } from '@/lib/hooks/use-custom-fields';
-import { Spinner } from '@/components/ui/spinner';
+import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 
 const ENTITIES: { key: CustomFieldEntity; label: string; icon: React.ElementType }[] = [
@@ -210,7 +220,7 @@ export default function CustomFieldsManagement() {
 
                 {/* Field list */}
                 {isLoading ? (
-                    <div className="py-10 text-center"><Loader2 className="h-5 w-5 animate-spin mx-auto text-slate-600" /></div>
+                    <PageLoader size="lg" className="py-10" />
                 ) : sorted.length === 0 ? (
                     <p className="text-sm text-slate-500 text-center py-10 border border-dashed border-slate-800 rounded-lg">
                         No custom fields for {ENTITIES.find(e => e.key === entity)?.label} yet.

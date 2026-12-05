@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
 
 /**
  * Client-side Mermaid renderer. `mermaid` is a heavy dependency (SVG layout
@@ -116,7 +117,7 @@ export function MermaidDiagram({ chart, className }: MermaidDiagramProps) {
 
     if (loading) {
         return (
-            <div className={cn('my-2 h-16 w-full animate-pulse rounded-lg border border-slate-800 bg-slate-900/40', className)} />
+            <Skeleton className={cn('my-2 h-16 w-full', className)} />
         );
     }
 

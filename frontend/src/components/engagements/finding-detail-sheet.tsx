@@ -316,7 +316,6 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                 record={finding}
                 isLoading={isLoading}
                 loadingTitle="Loading finding details"
-                spinnerClassName="text-red-400"
                 accent={(finding) => severityAccent[finding.severity]}
             >
                 {(finding) => (

@@ -33,12 +33,23 @@ import {
 } from '@/components/ui/command';
 import { cn, parseDateOnly } from '@/lib/utils';
 import {
-    Users, Loader2, Clock,
+    Users,
+    Clock,
     Target,
-    Sparkles, Calendar as CalendarIcon, ArrowRight,
-    Check, ChevronsUpDown,
-    ArrowUpDown, SortAsc, UserMinus, UserPlus, CircleDot,
-    Save, Shield, Settings, Radar,
+    Sparkles,
+    Calendar as CalendarIcon,
+    ArrowRight,
+    Check,
+    ChevronsUpDown,
+    ArrowUpDown,
+    SortAsc,
+    UserMinus,
+    UserPlus,
+    CircleDot,
+    Save,
+    Shield,
+    Settings,
+    Radar,
 } from 'lucide-react';
 import { useTeamAvailability } from '@/lib/hooks/use-calendar';
 import { useEngagements, useUpdateEngagement } from '@/lib/hooks/use-engagements';
@@ -687,7 +698,7 @@ export function SchedulingAssistant({
                 {/* Availability Grid */}
                 {isLoading ? (
                     <div className="flex items-center justify-center py-6">
-                        <Loader2 className="h-5 w-5 text-indigo-400 animate-spin" />
+                        <Spinner size="lg" className="text-primary" />
                     </div>
                 ) : (
                     <div className="space-y-1">

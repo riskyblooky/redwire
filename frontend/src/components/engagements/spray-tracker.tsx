@@ -20,8 +20,24 @@ import {
     DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 import {
-    Upload, CheckCircle, XCircle, Lock, Shield, Crown, Trash2, ArrowLeft, Search, Eye, EyeOff, ChevronRight,
-    AlertTriangle, Server, Target, FileText, Vault, KeyRound, Loader2,
+    Upload,
+    CheckCircle,
+    XCircle,
+    Lock,
+    Shield,
+    Crown,
+    Trash2,
+    ArrowLeft,
+    Search,
+    Eye,
+    EyeOff,
+    ChevronRight,
+    AlertTriangle,
+    Server,
+    Target,
+    FileText,
+    Vault,
+    KeyRound,
 } from 'lucide-react';
 import { cn, parseUTCDate } from '@/lib/utils';
 import Link from 'next/link';
@@ -355,7 +371,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                             >
                                 {importSpray.isPending ? (
                                     <div className="flex flex-col items-center gap-3">
-                                        <Loader2 className="h-10 w-10 text-indigo-400 animate-spin" />
+                                        <Spinner size="xl" className="text-primary" />
                                         <p className="text-sm text-slate-300">Parsing log file...</p>
                                     </div>
                                 ) : (

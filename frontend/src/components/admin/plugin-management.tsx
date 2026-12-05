@@ -19,8 +19,18 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import {
-    Plug, Settings, Globe, Zap, LayoutGrid, Navigation, Save, AlertTriangle, CheckCircle2, Code2, FolderOpen,
-    BookOpen, Loader2,
+    Plug,
+    Settings,
+    Globe,
+    Zap,
+    LayoutGrid,
+    Navigation,
+    Save,
+    AlertTriangle,
+    CheckCircle2,
+    Code2,
+    FolderOpen,
+    BookOpen,
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
@@ -277,7 +287,7 @@ function PluginSettingsForm({ pluginId, canManage }: { pluginId: string; canMana
     }
 
     if (isLoading) {
-        return <Loader2 className="h-5 w-5 animate-spin text-slate-400 mx-auto" />;
+        return <Spinner size="lg" className="mx-auto text-primary" />;
     }
 
     if (!data) return null;
