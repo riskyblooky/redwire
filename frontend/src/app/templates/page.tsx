@@ -724,7 +724,7 @@ function Templates() {
                                     (viewingFT.status === 'PUBLISHED' && canManageFT);
                                 if (!canEditDialog) return null;
                                 return (
-                                    <Button
+                                    <Button type="submit"
                                         className="bg-primary hover:bg-primary/90 text-white"
                                         onClick={() => { setViewingFT(null); router.push(`/templates/findings/${viewingFT.id}/edit`); }}
                                     >
@@ -813,7 +813,7 @@ function Templates() {
                                     (viewingTC.status === 'PUBLISHED' && canManageTCT);
                                 if (!canEditDialog) return null;
                                 return (
-                                    <Button
+                                    <Button type="submit"
                                         className="bg-primary hover:bg-primary/90 text-white"
                                         onClick={() => { setViewingTC(null); router.push(`/templates/testcases/${viewingTC.id}/edit`); }}
                                     >
@@ -885,7 +885,7 @@ function Templates() {
                                     (viewingRB.status === 'PUBLISHED' && canManageRB);
                                 if (!canEditDialog) return null;
                                 return (
-                                    <Button
+                                    <Button type="submit"
                                         className="bg-primary hover:bg-primary/90 text-white"
                                         onClick={() => { setViewingRB(null); router.push(`/templates/runbooks/${viewingRB.id}/edit`); }}
                                     >
@@ -940,7 +940,7 @@ function Templates() {
                         <DialogFooter>
                             <Button variant="ghost" onClick={() => setViewingRLT(null)}>Close</Button>
                             {canManageRLT && viewingRLT && (
-                                <Button
+                                <Button type="submit"
                                     className="bg-primary hover:bg-primary/90 text-white"
                                     onClick={() => { setViewingRLT(null); router.push(`/templates/report-layouts/${viewingRLT.id}/edit`); }}
                                 >

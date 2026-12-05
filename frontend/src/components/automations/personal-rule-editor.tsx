@@ -353,7 +353,7 @@ export function PersonalRuleEditor({
                     <Button variant="outline" onClick={onClose} className="border-slate-700">
                         Cancel
                     </Button>
-                    <Button
+                    <Button type="submit"
                         onClick={handleSave}
                         disabled={createRule.isPending || updateRule.isPending}
                         className="bg-primary hover:bg-primary/90"

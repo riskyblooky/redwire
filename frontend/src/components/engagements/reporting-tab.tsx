@@ -1665,7 +1665,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                     </div>
                     <DialogFooter>
                         <Button variant="ghost" onClick={() => setSaveTemplateDialogOpen(false)}>Cancel</Button>
-                        <Button
+                        <Button type="submit"
                             onClick={handleSaveAsTemplate}
                             disabled={!templateName.trim() || saveAsTemplate.isPending}
                             className="bg-primary hover:bg-primary/90"
@@ -1701,7 +1701,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                     </div>
                     <DialogFooter>
                         <Button variant="ghost" onClick={() => setNewLayoutDialogOpen(false)}>Cancel</Button>
-                        <Button
+                        <Button type="submit"
                             onClick={handleCreateNewLayout}
                             disabled={!newLayoutName.trim() || createLayout.isPending}
                             className="bg-primary hover:bg-primary/90"
@@ -1815,7 +1815,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                 )}
                                 Save to Engagement
                             </Button>
-                            <Button
+                            <Button type="submit"
                                 onClick={handlePreviewDownload}
                                 className="bg-primary hover:bg-primary/90 text-white gap-1.5 shadow-lg shadow-primary/20"
                             >

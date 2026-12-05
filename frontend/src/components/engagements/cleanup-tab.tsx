@@ -373,7 +373,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
                                 <ArtifactForm form={form} setForm={setForm} engagementId={engagementId} />
                                 <DialogFooter>
                                     <Button variant="ghost" onClick={() => setIsAddOpen(false)} disabled={isSubmitting}>Cancel</Button>
-                                    <Button className="bg-primary hover:bg-primary/90" onClick={handleCreate} disabled={isSubmitting}>
+                                    <Button type="submit" className="bg-primary hover:bg-primary/90" onClick={handleCreate} disabled={isSubmitting}>
                                         {isSubmitting ? <Spinner /> : 'Create'}
                                     </Button>
                                 </DialogFooter>
@@ -505,7 +505,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
                     <ArtifactForm form={form} setForm={setForm} engagementId={engagementId} />
                     <DialogFooter>
                         <Button variant="ghost" onClick={() => setIsEditOpen(false)} disabled={isSubmitting}>Cancel</Button>
-                        <Button className="bg-primary hover:bg-primary/90" onClick={handleUpdate} disabled={isSubmitting}>
+                        <Button type="submit" className="bg-primary hover:bg-primary/90" onClick={handleUpdate} disabled={isSubmitting}>
                             {isSubmitting ? <Spinner /> : 'Update'}
                         </Button>
                     </DialogFooter>

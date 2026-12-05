@@ -299,7 +299,7 @@ export function MarkingProfilesManager() {
                     </div>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setOpen(false)} className="border-slate-700 text-slate-300">Cancel</Button>
-                        <Button onClick={save} disabled={createMut.isPending || updateMut.isPending} className="bg-primary hover:bg-primary/90 text-white">Save</Button>
+                        <Button type="submit" onClick={save} disabled={createMut.isPending || updateMut.isPending} className="bg-primary hover:bg-primary/90 text-white">Save</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>

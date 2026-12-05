@@ -972,7 +972,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                         <Button variant="ghost" className="text-slate-400 hover:text-white" onClick={() => setShowRemediatePrompt(false)}>
                             Not Now
                         </Button>
-                        <Button className="bg-green-600 hover:bg-green-500 text-white" onClick={() => markRemediated.mutate()} disabled={markRemediated.isPending}>
+                        <Button type="submit" className="bg-green-600 hover:bg-green-500 text-white" onClick={() => markRemediated.mutate()} disabled={markRemediated.isPending}>
                             {markRemediated.isPending ? (<><Spinner className="mr-2" /> Updating...</>) : `Mark as ${remediationLabel}`}
                         </Button>
                     </DialogFooter>
@@ -995,7 +995,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                         <Button variant="ghost" className="text-slate-400 hover:text-white" onClick={() => setShowStatusRemediatePrompt(false)}>
                             Cancel
                         </Button>
-                        <Button className="bg-green-600 hover:bg-green-500 text-white" onClick={() => markAllAssetsAndRemediate.mutate()} disabled={markAllAssetsAndRemediate.isPending}>
+                        <Button type="submit" className="bg-green-600 hover:bg-green-500 text-white" onClick={() => markAllAssetsAndRemediate.mutate()} disabled={markAllAssetsAndRemediate.isPending}>
                             {markAllAssetsAndRemediate.isPending ? (<><Spinner className="mr-2" /> Remediating...</>) : 'Mark All & Remediate'}
                         </Button>
                     </DialogFooter>

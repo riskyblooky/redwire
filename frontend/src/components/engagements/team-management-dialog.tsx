@@ -210,7 +210,7 @@ export function TeamManagementDialog({ engagement, open, onOpenChange }: TeamMan
                     <Button variant="ghost" onClick={() => onOpenChange(false)} className="text-slate-400 hover:text-white hover:bg-slate-800">
                         Cancel
                     </Button>
-                    <Button
+                    <Button type="submit"
                         onClick={handleSave}
                         disabled={updateEngagement.isPending}
                         className="bg-primary hover:bg-primary/90 min-w-[120px]"

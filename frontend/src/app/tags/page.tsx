@@ -618,7 +618,7 @@ export default function TagsPage() {
                         <Button variant="ghost" onClick={() => setIsCreateOpen(false)} className="text-slate-400">
                             Cancel
                         </Button>
-                        <Button
+                        <Button type="submit"
                             onClick={handleCreate}
                             disabled={!newName.trim() || createTag.isPending}
                             className="bg-primary hover:bg-primary/90 text-white"
@@ -696,7 +696,7 @@ export default function TagsPage() {
                         <Button variant="ghost" onClick={() => setEditingTag(null)} className="text-slate-400">
                             Cancel
                         </Button>
-                        <Button
+                        <Button type="submit"
                             onClick={handleUpdate}
                             disabled={!editName.trim() || updateTag.isPending}
                             className="bg-primary hover:bg-primary/90 text-white"

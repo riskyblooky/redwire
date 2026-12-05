@@ -253,7 +253,7 @@ export function EngagementExportModal({
                     ) : (
                         <>
                             <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
-                            <Button onClick={handleExport} disabled={disabled}>
+                            <Button type="submit" onClick={handleExport} disabled={disabled}>
                                 {busy ? <Spinner className="mr-2" /> : <Download className="h-4 w-4 mr-2" />}
                                 {showPwSection && passphrase ? 'Download encrypted archive' : 'Download archive'}
                             </Button>

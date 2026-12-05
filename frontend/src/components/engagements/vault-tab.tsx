@@ -1202,7 +1202,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                             <Button variant="ghost" onClick={() => setIsAddDialogOpen(false)} disabled={isSubmitting}>
                                 Cancel
                             </Button>
-                            <Button
+                            <Button type="submit"
                                 className="bg-primary hover:bg-primary/90"
                                 onClick={handleAddItem}
                                 disabled={isSubmitting || !newItem.name.trim()}
@@ -1280,7 +1280,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                                 <Button variant="ghost" onClick={() => setIsEditDialogOpen(false)} disabled={isSubmitting}>
                                     Cancel
                                 </Button>
-                                <Button className="bg-primary hover:bg-primary/90" onClick={handleUpdateItem} disabled={isSubmitting}>
+                                <Button type="submit" className="bg-primary hover:bg-primary/90" onClick={handleUpdateItem} disabled={isSubmitting}>
                                     {isSubmitting ? <Spinner /> : 'Update Item'}
                                 </Button>
                             </DialogFooter>

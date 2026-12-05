@@ -635,7 +635,7 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
                     {Object.values(exportColumns).filter(Boolean).length === 0 && <p className="text-xs text-amber-400">Select at least one column.</p>}
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setShowExportDialog(false)} className="border-slate-700 text-slate-300">Cancel</Button>
-                        <Button
+                        <Button type="submit"
                             onClick={async () => {
                                 const selectedCols = Object.entries(exportColumns).filter(([, v]) => v).map(([k]) => k);
                                 if (selectedCols.length === 0) return;

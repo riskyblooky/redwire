@@ -343,7 +343,7 @@ function PreviewModal({ item, category, terms, open, onClose }: {
 
                 <DialogFooter>
                     <Button variant="ghost" onClick={onClose} className="text-slate-400">Close</Button>
-                    <Button asChild className="bg-primary hover:bg-primary/90">
+                    <Button type="submit" asChild className="bg-primary hover:bg-primary/90">
                         <Link href={item.url} className="flex items-center gap-2">
                             <ExternalLink className="h-4 w-4" />
                             Go to {meta.singularLabel}

@@ -426,7 +426,7 @@ function ChainPickerDialog({
 
                 <DialogFooter className="px-4 py-2 border-t border-slate-800/60">
                     <Button variant="outline" className="border-slate-700 text-slate-400 hover:text-white" onClick={() => onOpenChange(false)}>Cancel</Button>
-                    <Button className="bg-primary hover:bg-primary/90 text-white" onClick={handleSubmit} disabled={saving || !selected}>
+                    <Button type="submit" className="bg-primary hover:bg-primary/90 text-white" onClick={handleSubmit} disabled={saving || !selected}>
                         {saving ? <><Spinner className="mr-1" /> Adding…</> : 'Add to chain'}
                     </Button>
                 </DialogFooter>
@@ -472,7 +472,7 @@ function ChainNoteDialog({ open, onOpenChange, engagementId, neighbor }: {
                     className="w-full bg-slate-800/50 border border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary resize-none" />
                 <DialogFooter>
                     <Button variant="outline" className="border-slate-700 text-slate-400 hover:text-white" onClick={() => onOpenChange(false)}>Cancel</Button>
-                    <Button className="bg-primary hover:bg-primary/90 text-white" onClick={handleSave} disabled={saving}>
+                    <Button type="submit" className="bg-primary hover:bg-primary/90 text-white" onClick={handleSave} disabled={saving}>
                         {saving ? <><Spinner className="mr-1" /> Saving…</> : 'Save note'}
                     </Button>
                 </DialogFooter>

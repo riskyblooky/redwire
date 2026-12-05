@@ -160,7 +160,7 @@ export function RegistrationCodeManagement() {
                         </div>
                         <DialogFooter>
                             <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
-                            <Button onClick={handleCreate} disabled={createMutation.isPending}>
+                            <Button type="submit" onClick={handleCreate} disabled={createMutation.isPending}>
                                 {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                 Create Code
                             </Button>

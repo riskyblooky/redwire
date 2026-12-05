@@ -157,7 +157,7 @@ export function QuickCreateVaultDialog({ engagementId, target, open, onOpenChang
 
                 <DialogFooter>
                     <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-                    <Button
+                    <Button type="submit"
                         onClick={handleCreate}
                         disabled={!item.name || isCreating}
                         className="bg-amber-600 hover:bg-amber-500 text-white"
@@ -278,7 +278,7 @@ export function QuickCreateCleanupDialog({ engagementId, target, open, onOpenCha
                 </div>
                 <DialogFooter>
                     <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isCreating}>Cancel</Button>
-                    <Button
+                    <Button type="submit"
                         className="bg-lime-600 hover:bg-lime-500 text-white"
                         onClick={handleCreate}
                         disabled={!item.title || isCreating}

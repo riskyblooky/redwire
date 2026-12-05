@@ -1102,7 +1102,7 @@ export function WidgetManagement() {
                         <Button variant="outline" onClick={() => setDialogOpen(false)}
                             className="border-slate-700 text-slate-300">{canManage ? 'Cancel' : 'Close'}</Button>
                         {canManage && (
-                        <Button onClick={handleSave}
+                        <Button type="submit" onClick={handleSave}
                             disabled={!form.name || createWidget.isPending || updateWidget.isPending}
                             className="bg-primary hover:bg-primary/90 text-white">
                             {editingId ? 'Update' : 'Create'}

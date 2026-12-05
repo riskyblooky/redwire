@@ -200,7 +200,7 @@ export function EngagementImportPreviewModal({
 
                 <DialogFooter>
                     <Button variant="outline" onClick={onCancel} disabled={isImporting}>Cancel</Button>
-                    <Button onClick={onConfirm} disabled={isImporting}>
+                    <Button type="submit" onClick={onConfirm} disabled={isImporting}>
                         <Upload className="h-4 w-4 mr-2" />
                         {totalUsers > 0 ? 'Continue to user mapping' : 'Import engagement'}
                     </Button>

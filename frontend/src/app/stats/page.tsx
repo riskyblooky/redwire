@@ -213,7 +213,7 @@ export default function StatsPage() {
                     </div>
                     <DialogFooter>
                         <Button variant="ghost" onClick={() => setDialogOpen(false)} disabled={dialogBusy}>Cancel</Button>
-                        <Button onClick={submitDialog} disabled={!dialogName.trim() || dialogBusy}
+                        <Button type="submit" onClick={submitDialog} disabled={!dialogName.trim() || dialogBusy}
                             className="bg-primary hover:bg-primary/90 text-primary-foreground">
                             {dialogBusy ? <Spinner className="mr-2" /> : null}
                             {dialogMode === 'create' ? 'Create' : 'Save'}

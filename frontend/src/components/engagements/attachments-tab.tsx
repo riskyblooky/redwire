@@ -518,7 +518,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
                         <Button variant="ghost" onClick={() => setIsUploadDialogOpen(false)}>
                             Cancel
                         </Button>
-                        <Button
+                        <Button type="submit"
                             onClick={handleUpload}
                             disabled={!uploadFile || uploadEvidence.isPending}
                             className="bg-primary hover:bg-primary/90"

@@ -851,11 +851,11 @@ function RuleEditor({
                     <div className="flex gap-2">
                         <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
                         {step < 2 ? (
-                            <Button onClick={() => setStep(step + 1)} className="bg-primary hover:bg-primary/90 text-white gap-1">
+                            <Button type="submit" onClick={() => setStep(step + 1)} className="bg-primary hover:bg-primary/90 text-white gap-1">
                                 Next <ArrowRight className="h-3.5 w-3.5" />
                             </Button>
                         ) : (
-                            <Button onClick={handleSave} disabled={createRule.isPending || updateRule.isPending}
+                            <Button type="submit" onClick={handleSave} disabled={createRule.isPending || updateRule.isPending}
                                 className="bg-primary hover:bg-primary/90 text-white gap-1">
                                 <Zap className="h-3.5 w-3.5" />
                                 {isEditing ? 'Save Changes' : 'Create Rule'}

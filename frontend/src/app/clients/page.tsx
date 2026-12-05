@@ -969,7 +969,7 @@ export default function ClientsPage() {
                         >
                             Cancel
                         </Button>
-                        <Button
+                        <Button type="submit"
                             onClick={handleSaveClient}
                             disabled={!formData.name.trim() || createClient.isPending || updateClient.isPending}
                             className="bg-primary hover:bg-primary/90 text-white"

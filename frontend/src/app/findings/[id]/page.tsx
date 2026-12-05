@@ -1077,7 +1077,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                         >
                             Not Now
                         </Button>
-                        <Button
+                        <Button type="submit"
                             className="bg-green-600 hover:bg-green-500 text-white"
                             onClick={() => markRemediated.mutate()}
                             disabled={markRemediated.isPending}
@@ -1112,7 +1112,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                         >
                             Cancel
                         </Button>
-                        <Button
+                        <Button type="submit"
                             className="bg-green-600 hover:bg-green-500 text-white"
                             onClick={() => markAllAssetsAndRemediate.mutate()}
                             disabled={markAllAssetsAndRemediate.isPending}

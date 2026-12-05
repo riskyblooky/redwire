@@ -138,7 +138,7 @@ export function EngagementClientDialog({
 
                 <DialogFooter>
                     <Button variant="outline" className="border-slate-700 text-slate-400 hover:text-white" onClick={() => onOpenChange(false)}>Cancel</Button>
-                    <Button className="bg-primary hover:bg-primary/90 text-white" onClick={handleSave} disabled={saving || !canSave}>
+                    <Button type="submit" className="bg-primary hover:bg-primary/90 text-white" onClick={handleSave} disabled={saving || !canSave}>
                         {saving ? <><Spinner className="mr-1" /> Saving…</> : 'Save'}
                     </Button>
                 </DialogFooter>

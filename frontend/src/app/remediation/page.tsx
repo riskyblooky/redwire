@@ -842,7 +842,7 @@ export default function RemediationPage() {
                         >
                             Not Now
                         </Button>
-                        <Button
+                        <Button type="submit"
                             className="bg-green-600 hover:bg-green-500 text-white"
                             onClick={() => remediatePrompt && updateFindingStatus.mutate(remediatePrompt.findingId)}
                             disabled={updateFindingStatus.isPending}

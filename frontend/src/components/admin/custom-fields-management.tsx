@@ -334,7 +334,7 @@ export default function CustomFieldsManagement() {
                     <DialogFooter>
                         <Button variant="ghost" onClick={() => setDialogOpen(false)} disabled={busy}>Cancel</Button>
                         {canManage && (
-                        <Button onClick={submit} disabled={!draft.label.trim() || busy}
+                        <Button type="submit" onClick={submit} disabled={!draft.label.trim() || busy}
                             className="bg-primary hover:bg-primary/90 text-primary-foreground">
                             {busy ? <Spinner className="mr-2" /> : null}
                             {draft.id ? 'Save' : 'Create'}

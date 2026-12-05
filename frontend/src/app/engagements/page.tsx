@@ -960,7 +960,7 @@ function EngagementsList() {
                                 setImportPassphrase('');
                                 setImportFile(null);
                             }}>Cancel</Button>
-                            <Button onClick={handleImportPwSubmit} disabled={importPassphrase.length < 16}>
+                            <Button type="submit" onClick={handleImportPwSubmit} disabled={importPassphrase.length < 16}>
                                 Decrypt &amp; preview
                             </Button>
                         </DialogFooter>
@@ -1026,7 +1026,7 @@ function EngagementsList() {
                             >
                                 Cancel
                             </Button>
-                            <Button
+                            <Button type="submit"
                                 onClick={handleConfirmImportWithMapping}
                                 disabled={isImporting}
                                 className="bg-primary hover:bg-primary/90 text-white"

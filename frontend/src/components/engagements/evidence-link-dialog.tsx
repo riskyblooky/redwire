@@ -194,7 +194,7 @@ export function EvidenceLinkDialog({ open, onOpenChange, engagementId, evidence,
                     </span>
                     <div className="flex gap-2">
                         <Button variant="outline" className="border-slate-700 text-slate-400 hover:text-white" onClick={() => onOpenChange(false)}>Cancel</Button>
-                        <Button className="bg-primary hover:bg-primary/90 text-white" onClick={handleApply} disabled={isApplying}>
+                        <Button type="submit" className="bg-primary hover:bg-primary/90 text-white" onClick={handleApply} disabled={isApplying}>
                             {isApplying ? <><Spinner className="mr-1" /> Saving...</> : 'Save'}
                         </Button>
                     </div>
