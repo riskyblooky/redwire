@@ -92,26 +92,27 @@ class User(Base):
     # deleting a user leaves the children to the database instead of loading
     # all of them (every finding they ever wrote...) to null or delete one by one.
     findings = relationship("Finding", back_populates="created_by_user", foreign_keys="Finding.created_by",
-                            passive_deletes=True)
+                            passive_deletes=True, lazy="raise")
     created_engagements = relationship("Engagement", back_populates="created_by_user",
-                                       foreign_keys="Engagement.created_by", passive_deletes=True)
+                                       foreign_keys="Engagement.created_by", passive_deletes=True, lazy="raise")
     assignment_details = relationship("EngagementAssignment", back_populates="user", cascade="all, delete-orphan",
-                                      passive_deletes=True)
+                                      passive_deletes=True, lazy="raise")
     assigned_engagements = relationship(
         "Engagement", 
         secondary="engagement_assignments", 
         primaryjoin="User.id == EngagementAssignment.user_id",
         secondaryjoin="EngagementAssignment.engagement_id == Engagement.id",
         back_populates="assigned_users", 
-        viewonly=True
+        viewonly=True,
+        lazy="raise",
     )
-    groups = relationship("Group", secondary=user_groups, back_populates="users", passive_deletes=True)
+    groups = relationship("Group", secondary=user_groups, back_populates="users", passive_deletes=True, lazy="raise")
     calendar_events = relationship("CalendarEvent", back_populates="created_by_user",
-                                   foreign_keys="CalendarEvent.created_by", passive_deletes=True)
+                                   foreign_keys="CalendarEvent.created_by", passive_deletes=True, lazy="raise")
     registration_code = relationship("RegistrationCode", foreign_keys=[registration_code_id])
     client_access = relationship("ClientUserAccess", foreign_keys="ClientUserAccess.user_id",
-                                 cascade="all, delete-orphan", passive_deletes=True)
-    skills = relationship("UserSkill", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
+                                 cascade="all, delete-orphan", passive_deletes=True, lazy="raise")
+    skills = relationship("UserSkill", back_populates="user", cascade="all, delete-orphan", passive_deletes=True, lazy="raise")
 
     @property
     def totp_secret_plain(self) -> Optional[str]:

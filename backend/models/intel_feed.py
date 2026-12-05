@@ -23,4 +23,4 @@ class IntelFeed(Base):
 
     # Relationships
     author = relationship("User", foreign_keys=[created_by])
-    items = relationship("IntelItem", back_populates="feed", cascade="all, delete-orphan")
+    items = relationship("IntelItem", back_populates="feed", cascade="all, delete-orphan", lazy="raise")

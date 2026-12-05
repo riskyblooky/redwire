@@ -1,7 +1,6 @@
 from fastapi import status, APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete as sa_delete
-import json
 from datetime import datetime
 from database import get_db
 from models.user import User
@@ -59,14 +58,11 @@ async def _node_types_seen(user: User, engagement_id: str, db: AsyncSession) -> 
     return seen
 
 
-def _merge_hidden_positions(stored: str | None, positions: dict, seen: set) -> dict:
+def _merge_hidden_positions(stored, positions: dict, seen: set) -> dict:
     """New positions, plus the stored ones of nodes the saver can't see
     (node ids are "<type>-<uuid>"), so a restricted editor saving the layout
     doesn't throw away where everyone else's hidden nodes were."""
-    try:
-        old = json.loads(stored) if stored else {}
-    except (TypeError, ValueError):
-        old = {}
+    old = stored or {}
     if not isinstance(old, dict):
         return positions
     kept = {k: v for k, v in old.items() if k.split("-", 1)[0] not in seen and k not in positions}
@@ -465,7 +461,7 @@ async def get_attack_graph(
     pinned_by = None
     pinned_at = None
     if saved_layout:
-        pinned_positions = json.loads(saved_layout.positions)
+        pinned_positions = saved_layout.positions
         if isinstance(pinned_positions, dict):
             pinned_positions = {k: v for k, v in pinned_positions.items() if k in shown}
         pinned_by = saved_layout.pinned_by
@@ -547,7 +543,7 @@ async def create_attack_graph_layout(
     layout = AttackGraphLayout(
         engagement_id=engagement_id,
         name=name,
-        positions=json.dumps(positions),
+        positions=positions,
         is_active=make_active,
         pinned_by=current_user.id,
         pinned_at=datetime.utcnow(),
@@ -597,7 +593,7 @@ async def update_attack_graph_layout(
     if "positions" in sent:
         positions = body.positions
         seen = await _node_types_seen(current_user, engagement_id, db)
-        layout.positions = json.dumps(_merge_hidden_positions(layout.positions, positions, seen))
+        layout.positions = (_merge_hidden_positions(layout.positions, positions, seen))
         layout.pinned_by = current_user.id
         layout.pinned_at = datetime.utcnow()
 
@@ -734,7 +730,7 @@ async def save_attack_graph_layout(
     existing = result.scalar_one_or_none()
     if existing:
         seen = await _node_types_seen(current_user, engagement_id, db)
-        existing.positions = json.dumps(_merge_hidden_positions(existing.positions, positions, seen))
+        existing.positions = (_merge_hidden_positions(existing.positions, positions, seen))
         existing.pinned_by = current_user.id
         existing.pinned_at = datetime.utcnow()
         existing.is_active = True
@@ -743,7 +739,7 @@ async def save_attack_graph_layout(
         layout = AttackGraphLayout(
             engagement_id=engagement_id,
             name="Default",
-            positions=json.dumps(positions),
+            positions=positions,
             is_active=True,
             pinned_by=current_user.id,
         )

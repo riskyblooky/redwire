@@ -30,5 +30,5 @@ class ApiToken(Base):
     # CASCADE. Without it, deleting a user made the ORM null this NOT NULL
     # column first, so a user who ever had a token couldn't be deleted.
     user = relationship("User", foreign_keys=[user_id],
-                        backref=backref("api_tokens", passive_deletes="all"))
+                        backref=backref("api_tokens", passive_deletes="all", lazy="raise"))
     creator = relationship("User", foreign_keys=[created_by])

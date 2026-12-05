@@ -49,7 +49,7 @@ class Thread(Base):
     # Relationships
     engagement = relationship("Engagement", back_populates="threads", foreign_keys="Thread.engagement_id")
     author = relationship("User", foreign_keys="Thread.created_by")
-    comments = relationship("Comment", back_populates="thread", cascade="all, delete-orphan")
+    comments = relationship("Comment", back_populates="thread", cascade="all, delete-orphan", lazy="raise")
 
 class Comment(Base):
     __tablename__ = "comments"

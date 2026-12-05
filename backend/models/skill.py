@@ -13,7 +13,7 @@ class SkillCategory(Base):
     color = Column(String(7), nullable=True, default="#6366f1")
     sort_order = Column(Integer, nullable=False, default=0)
 
-    skills = relationship("Skill", back_populates="category", cascade="all, delete-orphan", order_by="Skill.sort_order")
+    skills = relationship("Skill", back_populates="category", cascade="all, delete-orphan", order_by="Skill.sort_order", lazy="raise")
 
 
 class Skill(Base):

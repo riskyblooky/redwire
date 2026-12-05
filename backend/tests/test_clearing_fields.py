@@ -4,7 +4,6 @@ null for a required field is a 422 rather than a 500."""
 
 from __future__ import annotations
 
-import json
 import uuid
 from datetime import datetime
 
@@ -32,7 +31,7 @@ async def _finding_with_port(db):
     db.add_all([port, finding])
     await db.flush()
     await db.execute(FindingAsset.__table__.insert().values(
-        finding_id=finding.id, asset_id=asset.id, port_ids=json.dumps([port.id])))
+        finding_id=finding.id, asset_id=asset.id, port_ids=[port.id]))
     await db.flush()
     return finding.id, asset.id
 

@@ -1,8 +1,7 @@
-from sqlalchemy import Column, String, ForeignKey, Table, Text, Boolean, DateTime
+from sqlalchemy import JSON, Column, String, ForeignKey, Table, Text, Boolean, DateTime
 from sqlalchemy.orm import relationship
 from database import Base
 from datetime import datetime
-import json
 
 
 class ClientUserAccess(Base):
@@ -31,20 +30,18 @@ class FindingAsset(Base):
     
     finding_id = Column(String, ForeignKey("findings.id", ondelete="CASCADE"), primary_key=True)
     asset_id = Column(String, ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True, index=True)
-    port_ids = Column(Text, nullable=True)  # JSON array of port IDs
+    port_ids = Column(JSON(none_as_null=True), nullable=True)  # list of AssetPort ids; NULL = whole asset
     remediated = Column(Boolean, default=False, nullable=False)
     remediated_at = Column(DateTime, nullable=True)
     remediated_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
 
     @property
     def parsed_port_ids(self) -> list[str] | None:
-        """Parse port_ids JSON string into a list, returning None on failure."""
-        if not self.port_ids:
+        """port_ids as a list of strings, or None for "the whole asset"."""
+        ids = self.port_ids
+        if not isinstance(ids, list):
             return None
-        try:
-            return json.loads(self.port_ids)
-        except (json.JSONDecodeError, TypeError):
-            return None
+        return [x for x in ids if isinstance(x, str)] or None
 
 class FindingTag(Base):
     __tablename__ = "finding_tags"
@@ -114,17 +111,15 @@ class TestCaseAsset(Base):
 
     testcase_id = Column(String, ForeignKey("testcases.id", ondelete="CASCADE"), primary_key=True)
     asset_id = Column(String, ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True, index=True)
-    port_ids = Column(Text, nullable=True)  # JSON array of port IDs
+    port_ids = Column(JSON(none_as_null=True), nullable=True)  # list of AssetPort ids; NULL = whole asset
 
     @property
     def parsed_port_ids(self) -> list[str] | None:
-        """Parse port_ids JSON string into a list, returning None on failure."""
-        if not self.port_ids:
+        """port_ids as a list of strings, or None for "the whole asset"."""
+        ids = self.port_ids
+        if not isinstance(ids, list):
             return None
-        try:
-            return json.loads(self.port_ids)
-        except (json.JSONDecodeError, TypeError):
-            return None
+        return [x for x in ids if isinstance(x, str)] or None
 
 class NoteAsset(Base):
     __tablename__ = "note_assets"

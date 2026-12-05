@@ -1496,9 +1496,10 @@ async def import_engagement(
             return f"{prefix}-{nid}" if nid else None
         return None
 
-    def remap_port_ids(raw) -> str | None:
+    def remap_port_ids(raw) -> list[str] | None:
         """port_ids is a JSON list of AssetPort ids; they were copied verbatim
-        and pointed at the source instance's ports."""
+        and pointed at the source instance's ports. Older archives carry
+        the list as a JSON string."""
         try:
             ids = json.loads(raw) if isinstance(raw, str) else raw
         except (TypeError, ValueError):
@@ -1506,7 +1507,7 @@ async def import_engagement(
         if not isinstance(ids, list):
             return None
         out = [nid for nid in (remap(x) for x in ids if isinstance(x, str)) if nid]
-        return json.dumps(out) if out else None
+        return out or None
 
     async def local_id(model, oid) -> str | None:
         """Keep a reference to an instance-level record (client, marking
@@ -2152,7 +2153,7 @@ async def import_engagement(
                 engagement_id=eng_new_id,
                 **plain(AttackGraphLayout, agl_data, handled={"positions", "name"}),
                 name=agl_data.get("name") if isinstance(agl_data.get("name"), str) and agl_data.get("name") else "Default",
-                positions=json.dumps(remapped_pos),
+                positions=remapped_pos,
                 pinned_by=current_user.id,
             ))
         await db.flush()

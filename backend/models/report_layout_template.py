@@ -18,6 +18,7 @@ class ReportLayoutTemplate(Base, AuditMixin):
         back_populates="template",
         cascade="all, delete-orphan",
         order_by="ReportLayoutTemplateSection.sort_order",
+        lazy="raise",
     )
     created_by_user = relationship("User", foreign_keys="ReportLayoutTemplate.created_by")
     updated_by_user = relationship("User", foreign_keys="ReportLayoutTemplate.updated_by")

@@ -95,9 +95,9 @@ async def _seed(db, users):
     db.add_all([
         EngagementTag(engagement_id=eng.id, tag_id=etag.id),
         FindingTag(finding_id=finding.id, tag_id=ftag.id),
-        FindingAsset(finding_id=finding.id, asset_id=asset.id, port_ids=json.dumps([port.id]),
+        FindingAsset(finding_id=finding.id, asset_id=asset.id, port_ids=[port.id],
                      remediated=True, remediated_at=datetime(2026, 1, 2), remediated_by=reviewer.id),
-        TestCaseAsset(testcase_id=child.id, asset_id=asset.id, port_ids=json.dumps([port.id])),
+        TestCaseAsset(testcase_id=child.id, asset_id=asset.id, port_ids=[port.id]),
         FindingAttackTechnique(finding_id=finding.id, technique_id="T1557.001"),
         TestCaseAttackTechnique(testcase_id=child.id, technique_id="T1046"),
         VaultItemAsset(vault_item_id=vault.id, asset_id=asset.id),
@@ -107,9 +107,9 @@ async def _seed(db, users):
         AttackerNodeEdge(id=u(), attacker_node_id=attacker.id, target_node_id=f"testcase-{parent.id}",
                          target_node_type="testcase"),
         AttackGraphLayout(id=u(), engagement_id=eng.id, name="Pinned", is_active=True,
-                          positions=json.dumps({f"testcase-{parent.id}": {"x": 1, "y": 2},
+                          positions={f"testcase-{parent.id}": {"x": 1, "y": 2},
                                                 f"attacker-{attacker.id}": {"x": 3, "y": 4},
-                                                "testcase-not-in-archive": {"x": 0, "y": 0}})),
+                                                "testcase-not-in-archive": {"x": 0, "y": 0}}),
         ReportSection(id=u(), report_layout_id=layout.id, section_type="text", title="Intro", content="hi",
                       sort_order=1, page_break_before=True, classification_level="SECRET"),
         EngagementPhase(id=u(), engagement_id=eng.id, phase_name="SCOPING", sort_order=1,
@@ -184,10 +184,10 @@ async def test_export_import_round_trip(client, db_session, make_user, authentic
 
     # Port links point at the imported port, remediation keeps its author.
     [fa] = await new(FindingAsset, finding_id=nf.id)
-    assert json.loads(fa.port_ids) == [nport.id] and fa.asset_id == na.id
+    assert fa.port_ids == [nport.id] and fa.asset_id == na.id
     assert fa.remediated and fa.remediated_by == reviewer.id
     [tca] = await new(TestCaseAsset, testcase_id=tcs["child"].id)
-    assert json.loads(tca.port_ids) == [nport.id]
+    assert tca.port_ids == [nport.id]
 
     # Tags matched by (name, entity type).
     [ft] = await new(FindingTag, finding_id=nf.id)
@@ -207,7 +207,7 @@ async def test_export_import_round_trip(client, db_session, make_user, authentic
     [edge] = await new(AttackerNodeEdge, attacker_node_id=natt.id)
     assert edge.target_node_id == f"testcase-{tcs['parent'].id}"
     [lay] = await new(AttackGraphLayout, engagement_id=new_id)
-    assert json.loads(lay.positions) == {f"testcase-{tcs['parent'].id}": {"x": 1, "y": 2},
+    assert lay.positions == {f"testcase-{tcs['parent'].id}": {"x": 1, "y": 2},
                                          f"attacker-{natt.id}": {"x": 3, "y": 4}}
 
     # Report section flags.

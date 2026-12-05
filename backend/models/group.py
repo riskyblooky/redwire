@@ -24,5 +24,5 @@ class Group(Base):
     is_default = Column(Boolean, default=False, nullable=False, server_default="false")
 
     # Relationships
-    users = relationship("User", secondary=user_groups, back_populates="groups")
-    permission_set = relationship("GroupPermissions", uselist=False, back_populates="group", cascade="all, delete-orphan")
+    users = relationship("User", secondary=user_groups, back_populates="groups", lazy="raise")
+    permission_set = relationship("GroupPermissions", uselist=False, back_populates="group", cascade="all, delete-orphan", lazy="raise")

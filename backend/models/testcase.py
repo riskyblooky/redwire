@@ -35,7 +35,7 @@ class TestCase(Base, AuditMixin):
 
     # Relationships
     engagement = relationship("Engagement", back_populates="testcases")
-    parent = relationship("TestCase", remote_side=[id], backref="children")
+    parent = relationship("TestCase", remote_side=[id], backref=backref("children", lazy="raise"))
     assets = relationship("Asset", secondary="testcase_assets", backref=backref("testcases", lazy="raise"), lazy="raise")
     tags = relationship("Tag", secondary="testcase_tags", backref=backref("testcases", lazy="raise"), lazy="raise")
     evidence = relationship("Evidence", back_populates="testcase", lazy="raise")

@@ -190,3 +190,30 @@ def test_committing_helpers_say_so():
                 if "commit" not in (ast.get_docstring(fn) or "").lower():
                     bad.append(f"{p.relative_to(ROOT).as_posix()}:{fn.lineno} {fn.name}")
     assert not bad, f"helpers that commit without saying so in their docstring: {bad}"
+
+
+def test_collection_relationships_never_lazy_load():
+    """Every collection relationship is lazy="raise" (or eager), so a code
+    path that forgot its selectinload fails loudly in tests instead of with
+    MissingGreenlet in an async handler - or N+1 queries in a sync one."""
+    import main  # noqa: F401 - registers every model
+    from database import Base
+
+    ok = {"raise", "raise_on_sql", "selectin", "joined", "noload", "write_only"}
+    lazy = sorted(
+        f"{m.class_.__name__}.{r.key} (lazy={r.lazy})"
+        for m in Base.registry.mappers for r in m.relationships
+        if r.uselist and r.lazy not in ok
+    )
+    assert not lazy, "collection relationships without lazy=\"raise\": " + ", ".join(lazy)
+
+
+def test_json_is_not_stored_in_text_columns():
+    """Structured values use JSON columns; no json.dumps into a model column."""
+    root = pathlib.Path(__file__).resolve().parents[1]
+    offenders = []
+    for p in sorted((root / "routers").rglob("*.py")) + sorted((root / "utils").rglob("*.py")):
+        for n, line in enumerate(p.read_text().splitlines(), 1):
+            if re.search(r"\b(port_ids|positions)\s*=\s*json\.dumps\(", line):
+                offenders.append(f"{p.relative_to(root)}:{n}")
+    assert not offenders, offenders

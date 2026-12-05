@@ -1,5 +1,5 @@
 from sqlalchemy import Column, String, Text, Integer, ForeignKey, DateTime, Enum as SQLEnum
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import relationship, backref
 from database import Base, AuditMixin
 from models.template_status import TemplateStatus
 import uuid
@@ -32,7 +32,7 @@ class Runbook(Base, AuditMixin):
     usage_count = Column(Integer, nullable=False, default=0, server_default='0')
 
     # Relationships
-    items = relationship("RunbookItem", back_populates="runbook", cascade="all, delete-orphan", order_by="RunbookItem.sort_order")
+    items = relationship("RunbookItem", back_populates="runbook", cascade="all, delete-orphan", order_by="RunbookItem.sort_order", lazy="raise")
     created_by_user = relationship("User", foreign_keys="Runbook.created_by")
     updated_by_user = relationship("User", foreign_keys="Runbook.updated_by")
     published_by_user = relationship("User", foreign_keys="Runbook.published_by")
@@ -61,4 +61,4 @@ class RunbookItem(Base):
     # Relationships
     runbook = relationship("Runbook", back_populates="items")
     template = relationship("TestCaseTemplate", lazy="raise")
-    parent = relationship("RunbookItem", remote_side=[id], backref="children")
+    parent = relationship("RunbookItem", remote_side=[id], backref=backref("children", lazy="raise"))

@@ -18,7 +18,7 @@ async def test_legacy_put_capped_and_orphan_layout_listed(client, db_session, ma
     assert r.status_code == 422, r.status_code
 
     db_session.add(AttackGraphLayout(id=str(uuid.uuid4()), engagement_id=eng.id, name="Old",
-                                     positions='{"a": {"x": 1, "y": 1}}', pinned_by=None))
+                                     positions={"a": {"x": 1, "y": 1}}, pinned_by=None))
     await db_session.flush()
     listed = (await client.get(f"/engagements/{eng.id}/attack-graph/layouts")).json()
     assert [(l["name"], l["pinned_by_username"]) for l in listed] == [("Old", None)]

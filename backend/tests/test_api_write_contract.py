@@ -9,7 +9,6 @@
 from __future__ import annotations
 
 import ast
-import json
 import re
 import uuid
 from pathlib import Path
@@ -91,7 +90,7 @@ async def test_testcase_asset_link_and_ports(client, db_session, make_user, auth
     assert (await client.put(base, json={"port_ids": ["p2"]})).status_code == 204
     link = (await db_session.execute(select(TestCaseAsset).where(TestCaseAsset.testcase_id == t.id))).scalar_one()
     await db_session.refresh(link)
-    assert json.loads(link.port_ids) == ["p2"]
+    assert link.port_ids == ["p2"]
     assert (await client.delete(base)).status_code == 204
 
 

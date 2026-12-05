@@ -12,4 +12,4 @@ class EngagementRole(Base):
 
     # Relationships
     # Note: Assignments will be handled in the engagement_assignments table/model
-    permission_set = relationship("EngagementRolePermissions", uselist=False, back_populates="role", cascade="all, delete-orphan")
+    permission_set = relationship("EngagementRolePermissions", uselist=False, back_populates="role", cascade="all, delete-orphan", lazy="raise")

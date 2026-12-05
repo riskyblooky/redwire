@@ -2,7 +2,6 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query, Response, 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from models.loaders import load, options
-import json
 from typing import List, Literal, Optional
 from datetime import date, datetime
 from utils import listing
@@ -820,7 +819,7 @@ async def link_asset_to_testcase(
         raise HTTPException(status_code=409, detail="Already linked")
 
     link = TestCaseAsset(testcase_id=testcase_id, asset_id=asset_id,
-                         port_ids=_port_ids_json(body.port_ids if body else None))
+                         port_ids=_port_ids(body.port_ids if body else None))
     db.add(link)
     await db.commit()
 
@@ -837,8 +836,8 @@ async def link_asset_to_testcase(
     )
 
 
-def _port_ids_json(port_ids):
-    return json.dumps(list(dict.fromkeys(port_ids))) if port_ids else None
+def _port_ids(port_ids):
+    return list(dict.fromkeys(port_ids)) if port_ids else None
 
 
 @router.put("/{testcase_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -858,7 +857,7 @@ async def set_testcase_asset_ports(
     )).scalar_one_or_none()
     if not link:
         raise HTTPException(status_code=404, detail="Link not found")
-    link.port_ids = _port_ids_json(body.port_ids)
+    link.port_ids = _port_ids(body.port_ids)
     await db.commit()
     await create_activity_log(
         db, engagement_id=testcase.engagement_id, user_id=current_user.id,

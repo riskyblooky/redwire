@@ -29,6 +29,7 @@ class ReportLayout(Base, AuditMixin):
         back_populates="report_layout",
         cascade="all, delete-orphan",
         order_by="ReportSection.sort_order",
+        lazy="raise",
     )
     engagement = relationship("Engagement")
     created_by_user = relationship("User", foreign_keys="ReportLayout.created_by")

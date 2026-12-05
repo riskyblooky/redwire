@@ -8,7 +8,6 @@ from utils import listing
 from schemas.page import Page
 from typing import List, Optional
 from datetime import date, datetime
-import json
 import logging
 from database import get_db
 
@@ -573,7 +572,7 @@ async def create_finding(
                 await db.execute(
                     FindingAsset.__table__.update()
                     .where(FindingAsset.finding_id == new_finding.id, FindingAsset.asset_id == aid)
-                    .values(port_ids=json.dumps(pids))
+                    .values(port_ids=list(pids))
                 )
     await db.commit()
 
@@ -789,7 +788,7 @@ async def update_finding(
             await db.execute(
                 FindingAsset.__table__.update()
                 .where(FindingAsset.finding_id == finding.id, FindingAsset.asset_id == aid)
-                .values(port_ids=json.dumps(pids) if pids else None)
+                .values(port_ids=list(pids) if pids else None)
             )
     await db.commit()
     # Re-read with what the response shows (a plain refresh would leave the

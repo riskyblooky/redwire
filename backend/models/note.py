@@ -23,7 +23,7 @@ class Note(Base):
     author = relationship("User", foreign_keys="Note.created_by")
     last_editor = relationship("User", foreign_keys="Note.updated_by")
     parent = relationship("Note", remote_side="Note.id", foreign_keys="Note.parent_id", back_populates="children")
-    children = relationship("Note", back_populates="parent", foreign_keys="Note.parent_id")
+    children = relationship("Note", back_populates="parent", foreign_keys="Note.parent_id", lazy="raise")
 
     # Linked resources
     findings = relationship("Finding", secondary="note_findings", lazy="raise")
