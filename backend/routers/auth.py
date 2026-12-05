@@ -221,6 +221,8 @@ async def register(request: Request, user_data: UserCreate, db: AsyncSession = D
         )
     
     await db.commit()
+    await record_security_event("register", request=request, user=new_user,
+                                details={"registration_code_id": reg_code.id})
     from utils.event_bus import emit_user_created
     await emit_user_created(new_user, "registration")
     

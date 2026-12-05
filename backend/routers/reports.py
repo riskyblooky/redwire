@@ -377,6 +377,18 @@ async def _do_generate_report(
     # so a report that then failed (or was refused as too large) was still
     # announced as generated. The payload omits the bytes, which can be huge.
     async def _announce_generated():
+        # Audit trail: who pulled which report out of the engagement.
+        from utils.collaboration import create_activity_log
+        await create_activity_log(
+            db,
+            engagement_id=engagement.id,
+            user_id=current_user.id,
+            action="generated_report",
+            resource_type="report",
+            resource_id=layout.id,
+            resource_name=getattr(layout, "name", None),
+            details=f"Generated {config.report_format.value} report ({len(findings)} findings)",
+        )
         try:
             from utils.event_bus import event_bus
             await event_bus.emit("report.generated", {

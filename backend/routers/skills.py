@@ -456,6 +456,12 @@ async def set_engagement_skills(
         db.add(EngagementSkill(engagement_id=engagement_id, skill_id=s.skill_id, min_level=s.min_level))
 
     await db.commit()
+    from utils.collaboration import create_activity_log
+    await create_activity_log(
+        db, engagement_id=engagement_id, user_id=current_user.id,
+        action="updated_skill_requirements", resource_type="engagement", resource_id=engagement_id,
+        details=f"Set {len(skills)} required skill(s)",
+    )
 
     # Return updated
     result = await db.execute(

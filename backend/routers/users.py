@@ -1,5 +1,5 @@
 import logging
-from fastapi import APIRouter, Depends, HTTPException, Response, status, File, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status, File, UploadFile
 from auth.rbac import permission_denied
 from utils import listing
 from schemas.page import Page
@@ -20,6 +20,8 @@ from utils.profile_photos import MIME_BY_EXT, photo_key, photo_value
 
 logger = logging.getLogger(__name__)
 
+
+from utils.security_events import record_security_event
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -178,6 +180,7 @@ async def activity_heartbeat(
 
 @router.put("/me", response_model=UserResponse)
 async def update_current_user(
+    request: Request,
     user_data: UserUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
@@ -275,12 +278,17 @@ async def update_current_user(
         # GHSA-hc9w-hggj-r52w.
         from auth.sessions import end_all_sessions
         await end_all_sessions(db, current_user.id)
+        # The reset identity changed: as visible in Security Center as an
+        # admin editing the account.
+        await record_security_event("user_updated", request=request, user=current_user, actor=current_user,
+                                    reason="Email changed (self-service)", details={"fields": ["email"]})
     else:
         await db.commit()
     return await _reloaded(db, current_user.id)
 
 @router.put("/me/password", status_code=status.HTTP_204_NO_CONTENT)
 async def change_password(
+    request: Request,
     password_data: UserPasswordUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
@@ -321,6 +329,8 @@ async def change_password(
     # Ends API tokens too: a stolen session could have minted an rw_ token.
     from auth.sessions import end_all_sessions
     await end_all_sessions(db, current_user.id)
+    await record_security_event("password_changed", request=request, user=current_user,
+                                details={"forced": False})
 
     return None
 
