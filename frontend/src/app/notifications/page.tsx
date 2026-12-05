@@ -31,6 +31,7 @@ import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { PageLoader } from '@/components/ui/spinner';
+import { formatDateTime } from '@/lib/dates';
 
 const EVENT_ICON: Record<string, string> = {
     engagement_assigned: '👥',
@@ -226,7 +227,7 @@ function NotificationsList() {
                                         {n.actor && (
                                             <span className="flex items-center gap-1"><UserIcon className="h-3 w-3" />{userRefName(n, 'actor')}</span>
                                         )}
-                                        <span title={parseUTCDate(n.created_at).toLocaleString()}>
+                                        <span title={formatDateTime(parseUTCDate(n.created_at))}>
                                             {formatDistanceToNow(parseUTCDate(n.created_at), { addSuffix: true })}
                                         </span>
                                     </div>

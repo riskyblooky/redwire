@@ -45,6 +45,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { SEVERITY_BADGE as SEV_COLORS } from '@/lib/severity';
 import { copyText } from '@/lib/clipboard';
 import { Spinner } from '@/components/ui/spinner';
+import { formatDate, formatDateTime } from '@/lib/dates';
 
 /* ── Severity badge helper ──────────────────────────────────────── */
 
@@ -243,9 +244,9 @@ function ScanHistoryRow({ scan }: { scan: ScanImport }) {
                 <span className="truncate text-xs text-slate-300" title={scan.filename || undefined}>{scan.filename || 'scan'}</span>
                 <span className="ml-auto shrink-0 text-[11px] text-slate-500">{counts}</span>
                 {scan.created_at && (
-                    <span className="hidden shrink-0 items-center gap-1 text-[11px] text-slate-600 sm:flex" title={parseUTCDate(scan.created_at).toLocaleString()}>
+                    <span className="hidden shrink-0 items-center gap-1 text-[11px] text-slate-600 sm:flex" title={formatDateTime(parseUTCDate(scan.created_at))}>
                         <Clock className="h-3 w-3" />
-                        {parseUTCDate(scan.created_at).toLocaleDateString()}
+                        {formatDate(parseUTCDate(scan.created_at))}
                     </span>
                 )}
             </button>
@@ -254,7 +255,7 @@ function ScanHistoryRow({ scan }: { scan: ScanImport }) {
                     <ScanMeta fields={metaFromScan(scan)} />
                     <div className="mt-2 text-[11px] text-slate-600">
                         Imported by <UserName name={scan.created_by_full_name} username={scan.created_by_username} fallback="unknown" />
-                        {scan.created_at && ` · ${parseUTCDate(scan.created_at).toLocaleString()}`}
+                        {scan.created_at && ` · ${formatDateTime(parseUTCDate(scan.created_at))}`}
                     </div>
                 </div>
             )}

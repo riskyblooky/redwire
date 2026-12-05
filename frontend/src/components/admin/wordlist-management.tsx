@@ -29,6 +29,7 @@ import { toast } from 'sonner';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { Spinner } from '@/components/ui/spinner';
+import { formatDate } from '@/lib/dates';
 
 export function WordlistManagement() {
     const { data: status, isLoading } = useWordlistStatus();
@@ -278,7 +279,7 @@ export function WordlistManagement() {
                                         </TableCell>
                                         <TableCell>
                                             <span className="text-slate-400 text-sm">
-                                                {parseUTCDate(wl.created_at).toLocaleDateString()}
+                                                {formatDate(parseUTCDate(wl.created_at))}
                                             </span>
                                         </TableCell>
                                         <TableCell className="text-right">

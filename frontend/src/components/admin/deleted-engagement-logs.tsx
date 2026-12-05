@@ -7,9 +7,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { PageLoader } from '@/components/ui/spinner';
+import { formatDateTime } from '@/lib/dates';
 
 
-const fmt = (d?: string | null) => (d ? new Date(d + (d.endsWith('Z') ? '' : 'Z')).toLocaleString() : '—');
+const fmt = (d?: string | null) => (d ? formatDateTime(new Date(d + (d.endsWith('Z') ? '' : 'Z'))) : '—');
 
 function GroupRows({ engagementId }: { engagementId: string }) {
     const { data = [], isLoading } = useDeletedEngagementLogEntries(engagementId);

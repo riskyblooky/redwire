@@ -49,6 +49,7 @@ import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { useEngagement } from '@/lib/hooks/use-engagements';
 import { Spinner } from '@/components/ui/spinner';
 import { resourceLink } from '@/lib/resource-link';
+import { formatDateTime } from '@/lib/dates';
 
 interface LogsTabProps {
     engagementId: string;
@@ -274,7 +275,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                                             }}
                                         >
                                             <TableCell className="text-xs text-slate-500 font-mono whitespace-nowrap">
-                                                {parseUTCDate(log.created_at).toLocaleString()}
+                                                {formatDateTime(parseUTCDate(log.created_at))}
                                                 <div className="text-[10px] opacity-60">
                                                     {formatDistanceToNow(parseUTCDate(log.created_at), { addSuffix: true })}
                                                 </div>

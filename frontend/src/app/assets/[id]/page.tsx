@@ -62,6 +62,7 @@ import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { copyText } from '@/lib/clipboard';
 import { Spinner } from '@/components/ui/spinner';
 import { TYPE_FALLBACK_HEX } from '@/lib/type-style';
+import { formatDateTime } from '@/lib/dates';
 
 
 
@@ -739,7 +740,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
                                         <span className="text-slate-500 flex items-center gap-1.5 font-bold uppercase tracking-tighter">
                                             <Clock className="h-3 w-3" /> Added
                                         </span>
-                                        <span className="text-slate-300">{parseUTCDate(asset.created_at).toLocaleString()}</span>
+                                        <span className="text-slate-300">{formatDateTime(parseUTCDate(asset.created_at))}</span>
                                     </div>
                                 </div>
                             </CardContent>

@@ -47,9 +47,8 @@ import DiscussionSection from '@/components/discussions/discussion-section';
 import { ResourceType } from '@/lib/hooks/use-discussions';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
-import { format } from 'date-fns';
 import { toast } from 'sonner';
-import { cn, parseUTCDate } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { Textarea } from '@/components/ui/textarea';
 import { Pencil, Save, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -58,6 +57,7 @@ import { PresenceIndicator } from '@/components/collaboration/presence-indicator
 import { EntityClassificationField } from '@/components/marking/entity-classification-field';
 import { Spinner } from '@/components/ui/spinner';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
+import { formatDateTime } from '@/lib/dates';
 
 export default function EvidenceDetailPage({ params }: { params: Promise<{ id: string; eid: string }> }) {
     const { id, eid } = useParams(params);
@@ -576,7 +576,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                         <div>
                                             <p className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Date Added</p>
                                             <p className="text-sm text-slate-200">
-                                                {format(parseUTCDate(evidence.created_at), 'PPPp')}
+                                                {formatDateTime(evidence.created_at)}
                                             </p>
                                         </div>
                                     </div>

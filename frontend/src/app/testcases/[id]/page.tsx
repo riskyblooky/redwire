@@ -76,6 +76,7 @@ import { InlineTagsField } from '@/components/ui/inline/inline-tags-field';
 import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { Spinner } from '@/components/ui/spinner';
 import { TYPE_FALLBACK_HEX } from '@/lib/type-style';
+import { formatDateTime } from '@/lib/dates';
 
 
 export default function TestCaseDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -918,7 +919,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                                             <span className="text-slate-500 flex items-center gap-1.5 font-bold uppercase tracking-tighter">
                                                 <Clock className="h-3 w-3" /> Created
                                             </span>
-                                            <span className="text-slate-300">{parseUTCDate(testcase.created_at).toLocaleString()}</span>
+                                            <span className="text-slate-300">{formatDateTime(parseUTCDate(testcase.created_at))}</span>
                                         </div>
                                     </div>
                                 </div>

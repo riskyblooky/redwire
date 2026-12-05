@@ -46,6 +46,7 @@ import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { submitOnEnter } from '@/lib/submit-on-enter';
+import { formatDate } from '@/lib/dates';
 
 export function RegistrationCodeManagement() {
     const canManage = useGlobalPermission('manage_registration_codes');
@@ -240,7 +241,7 @@ export function RegistrationCodeManagement() {
                                             </TableCell>
                                             )}
                                             <TableCell className="text-slate-400 text-xs">
-                                                {parseUTCDate(code.created_at).toLocaleDateString()}
+                                                {formatDate(parseUTCDate(code.created_at))}
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 <div className="flex items-center justify-end gap-1">
@@ -310,7 +311,7 @@ export function RegistrationCodeManagement() {
                                             <p className="text-xs text-slate-400">{user.email}</p>
                                         </div>
                                         <span className="text-[10px] text-slate-500 font-mono">
-                                            {parseUTCDate(user.created_at).toLocaleDateString()}
+                                            {formatDate(parseUTCDate(user.created_at))}
                                         </span>
                                     </div>
                                 ))}

@@ -62,6 +62,7 @@ import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
 import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
+import { formatDate } from '@/lib/dates';
 
 
 
@@ -139,10 +140,10 @@ const EngagementRow = ({ engagement, handleView, handleEdit, handleDelete, handl
                 <MarkingProfilePill profile={markingProfile} defaultLevel={engagement.default_classification_level} />
             </TableCell>
             <TableCell className="text-slate-300 text-sm">
-                {engagement.start_date ? new Date(engagement.start_date).toLocaleDateString() : <span className="text-slate-500">—</span>}
+                {engagement.start_date ? formatDate(new Date(engagement.start_date)) : <span className="text-slate-500">—</span>}
             </TableCell>
             <TableCell className="text-slate-300 text-sm">
-                {engagement.end_date ? new Date(engagement.end_date).toLocaleDateString() : <span className="text-slate-500">—</span>}
+                {engagement.end_date ? formatDate(new Date(engagement.end_date)) : <span className="text-slate-500">—</span>}
             </TableCell>
             <CustomFieldListCells entity="engagement" value={engagement.custom_fields} />
             <TableCell className="text-right">

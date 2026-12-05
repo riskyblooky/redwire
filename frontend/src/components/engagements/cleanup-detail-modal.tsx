@@ -15,6 +15,7 @@ import { UserName } from '@/components/ui/user-name';
 import { userRefName } from '@/lib/user-ref';
 import { cleanupStatusStyle, cleanupArtifactType } from '@/lib/cleanup-status';
 import { Spinner } from '@/components/ui/spinner';
+import { formatDateTime } from '@/lib/dates';
 
 
 
@@ -162,7 +163,7 @@ export function CleanupDetailModal({ artifact: partialArtifact, open, onOpenChan
                                 </div>
                                 <div className="flex items-center gap-1.5 text-slate-500">
                                     <Calendar className="h-3 w-3" />
-                                    <span>{artifact?.created_at ? parseUTCDate(artifact.created_at).toLocaleString() : '—'}</span>
+                                    <span>{artifact?.created_at ? formatDateTime(parseUTCDate(artifact.created_at)) : '—'}</span>
                                 </div>
                             </div>
                             {artifact?.cleaned_at && (
@@ -174,7 +175,7 @@ export function CleanupDetailModal({ artifact: partialArtifact, open, onOpenChan
                                     </div>
                                     <div className="flex items-center gap-1.5 text-slate-500">
                                         <Calendar className="h-3 w-3" />
-                                        <span>{parseUTCDate(artifact.cleaned_at).toLocaleString()}</span>
+                                        <span>{formatDateTime(parseUTCDate(artifact.cleaned_at))}</span>
                                     </div>
                                 </div>
                             )}

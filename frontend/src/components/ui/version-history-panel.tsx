@@ -13,6 +13,7 @@ import { cn, parseUTCDate, timeAgo } from '@/lib/utils';
 import { SEVERITY_BADGE as SEVERITY_COLORS } from '@/lib/severity';
 import { computeLineDiff } from '@/lib/line-diff';
 import { Spinner } from '@/components/ui/spinner';
+import { formatDateTime } from '@/lib/dates';
 
 // Human-readable field labels
 const FIELD_LABELS: Record<string, string> = {
@@ -301,7 +302,7 @@ export function VersionHistoryPanel({ entityType, entityId, currentData, liveEdi
                                 </span>
                                 <span className="flex items-center gap-1">
                                     <Clock className="h-3 w-3" />
-                                    {parseUTCDate(selectedVersion.created_at).toLocaleString()}
+                                    {formatDateTime(parseUTCDate(selectedVersion.created_at))}
                                 </span>
                             </div>
                         )}

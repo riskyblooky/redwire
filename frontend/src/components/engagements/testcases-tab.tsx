@@ -92,6 +92,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { apiErrorMessage } from '@/lib/api';
 import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { testcaseCategoryIcon, typeBadgeStyle } from '@/lib/type-style';
+import { formatDateTime } from '@/lib/dates';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -279,7 +280,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
                             <RadixTooltipTrigger asChild>
                                 <span className="cursor-default">{formatDistanceToNow(parseUTCDate(testcase.created_at), { addSuffix: true })}</span>
                             </RadixTooltipTrigger>
-                            <RadixTooltipContent side="top"><span className="text-xs">{parseUTCDate(testcase.created_at).toLocaleString()}</span></RadixTooltipContent>
+                            <RadixTooltipContent side="top"><span className="text-xs">{formatDateTime(parseUTCDate(testcase.created_at))}</span></RadixTooltipContent>
                         </RadixTooltip>
                     </RadixTooltipProvider>
                 </TableCell>}

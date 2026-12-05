@@ -39,6 +39,7 @@ import { TEMPLATE_STATUS_ORDER, type TemplateLibrary } from '@/lib/template-stat
 import type { TemplateStatus } from '@/lib/types';
 import { cn, parseUTCDate } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
+import { formatDate } from '@/lib/dates';
 
 /** What every library row has. */
 export interface LibraryItem {
@@ -442,7 +443,7 @@ export function LibraryTab<T extends LibraryItem>({
                                             <TableCell className="text-slate-400 text-xs tabular-nums">{item.usage_count ?? 0}</TableCell>
                                             <TableCell className="hidden lg:table-cell text-slate-400 text-xs whitespace-nowrap">
                                                 {item.updated_at
-                                                    ? parseUTCDate(item.updated_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+                                                    ? formatDate(parseUTCDate(item.updated_at))
                                                     : '—'}
                                             </TableCell>
                                             {c.extraColumn && <TableCell className={c.extraColumn.className}>{c.extraColumn.cell(item)}</TableCell>}

@@ -85,7 +85,7 @@ const FindingRow = ({ finding, router, severityColors, getSeverityIcon, handleDe
                 {finding.assets && finding.assets.length > 0 ? finding.assets[0].name : '—'}
             </TableCell>
             <TableCell className="text-slate-400 text-sm">
-                {parseUTCDate(finding.created_at).toLocaleDateString()}
+                {formatDate(parseUTCDate(finding.created_at))}
             </TableCell>
             <CustomFieldListCells entity="finding" value={finding.custom_fields} />
             <TableCell className="text-right pr-6">
@@ -125,6 +125,7 @@ import { toast } from 'sonner';
 import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { ScoreModelPolicyBadge } from '@/components/findings/score-model-policy-badge';
 import { Spinner } from '@/components/ui/spinner';
+import { formatDate } from '@/lib/dates';
 
 
 

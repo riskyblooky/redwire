@@ -19,6 +19,7 @@ import { useClientPage } from '@/lib/client-page';
 import { copyText } from '@/lib/clipboard';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
+import { formatDate } from '@/lib/dates';
 
 export function ApiTokenManagement() {
     const canManage = useGlobalPermission('api_token_manage');
@@ -253,8 +254,8 @@ export function ApiTokenManagement() {
                                                     <Badge variant="destructive" className="text-xs">Revoked</Badge>
                                                 )}
                                             </td>
-                                            <td className="py-2 px-3 text-slate-500">{parseUTCDate(t.created_at).toLocaleDateString()}</td>
-                                            <td className="py-2 px-3 text-slate-500">{t.last_used_at ? parseUTCDate(t.last_used_at).toLocaleDateString() : '—'}</td>
+                                            <td className="py-2 px-3 text-slate-500">{formatDate(parseUTCDate(t.created_at))}</td>
+                                            <td className="py-2 px-3 text-slate-500">{t.last_used_at ? formatDate(parseUTCDate(t.last_used_at)) : '—'}</td>
                                             <td className="py-2 px-3 text-right">
                                                 {canManage && t.is_active && (
                                                     <Button aria-label="Delete" size="icon" variant="ghost" onClick={() => handleRevoke(t.id)} className="text-red-400 hover:text-red-300 h-8 w-8">

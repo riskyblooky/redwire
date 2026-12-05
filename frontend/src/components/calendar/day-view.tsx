@@ -28,6 +28,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Target, Clock, TreePalm } from 'lucide-react';
 import type { FeedItem } from '@/lib/hooks/use-calendar';
+import { formatTime } from '@/lib/dates';
 
 const HOUR_HEIGHT = 44; // px per hour
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -266,9 +267,9 @@ export function DayView({ currentDate, feed, onSelect, selectedId }: DayViewProp
                                             <span className="truncate">{item.title}</span>
                                         </div>
                                         <div className="text-[9px] opacity-70 mt-0.5">
-                                            {format(parseISO(item.start), 'h:mma').toLowerCase()}
+                                            {formatTime(parseISO(item.start))}
                                             {' – '}
-                                            {format(parseISO(item.end), 'h:mma').toLowerCase()}
+                                            {formatTime(parseISO(item.end))}
                                         </div>
                                     </button>
                                 );

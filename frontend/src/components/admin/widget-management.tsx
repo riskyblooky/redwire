@@ -40,6 +40,7 @@ import {
 import { ACCENT_COLORS, TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
 import { parseDateOnly } from '@/lib/utils';
 import { submitOnEnter } from '@/lib/submit-on-enter';
+import { formatDate, formatDayMonth } from '@/lib/dates';
 
 // ── Constants ──────────────────────────────────────────────────────
 
@@ -1139,7 +1140,7 @@ function PreviewChart({ data, chartType }: { data: any; chartType: string }) {
                         }} />
                     <YAxis stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 9 }} allowDecimals={false} />
                     <Tooltip {...TOOLTIP_STYLE}
-                        labelFormatter={v => v ? parseDateOnly(v).toLocaleDateString() : ''} />
+                        labelFormatter={v => v ? formatDate(parseDateOnly(v)) : ''} />
                     <Legend
                         verticalAlign="bottom" iconType="circle" iconSize={8}
                         wrapperStyle={{ fontSize: '10px', paddingTop: '4px' }}
@@ -1182,7 +1183,7 @@ function PreviewChart({ data, chartType }: { data: any; chartType: string }) {
                         }} />
                     <YAxis stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 9 }} allowDecimals={false} />
                     <Tooltip {...TOOLTIP_STYLE}
-                        labelFormatter={v => v ? parseDateOnly(v).toLocaleDateString() : ''} />
+                        labelFormatter={v => v ? formatDate(parseDateOnly(v)) : ''} />
                     <Area type="monotone" dataKey="value" stroke="#818cf8" strokeWidth={2}
                         fill="url(#prevGrad)" dot={{ fill: '#818cf8', r: 2 }} />
                 </AreaChart>
@@ -1525,7 +1526,7 @@ function CompositePreview({ data, chartType, seriesLabels }: { data: any; chartT
                     <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                     <XAxis
                         dataKey="date"
-                        tickFormatter={(v: string) => v ? parseDateOnly(v).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}
+                        tickFormatter={(v: string) => v ? formatDayMonth(parseDateOnly(v)) : ''}
                         stroke="#94a3b8"
                         tick={{ fill: '#94a3b8', fontSize: 9 }}
                     />

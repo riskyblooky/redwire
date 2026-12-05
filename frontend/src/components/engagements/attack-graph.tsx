@@ -40,6 +40,7 @@ import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { userRefName } from '@/lib/user-ref';
 import { downloadText } from '@/lib/download';
 import { Spinner } from '@/components/ui/spinner';
+import { formatDate } from '@/lib/dates';
 
 
 // ── Dagre Layout ──
@@ -348,7 +349,7 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
                                         <div className="flex-1 min-w-0">
                                             <p className={`text-xs font-medium truncate ${layout.is_active ? 'text-indigo-300' : 'text-white'}`}>{layout.name}</p>
                                             <p className="text-[10px] text-slate-500">
-                                                {userRefName(layout, 'pinned_by')} · {parseUTCDate(layout.pinned_at).toLocaleDateString()}
+                                                {userRefName(layout, 'pinned_by')} · {formatDate(parseUTCDate(layout.pinned_at))}
                                             </p>
                                         </div>
                                     )}

@@ -85,6 +85,7 @@ import { downloadBlob } from '@/lib/download';
 import { cleanupStatusStyle } from '@/lib/cleanup-status';
 import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { submitOnEnter } from '@/lib/submit-on-enter';
+import { formatTime } from '@/lib/dates';
 
 const TiptapEditor = dynamic(() => import('@/components/ui/tiptap-editor'), { ssr: false });
 const AttackGraph = dynamic(
@@ -871,7 +872,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                 testcase_ids: selectedTestcaseIds ? Array.from(selectedTestcaseIds) : undefined,
                 cleanup_ids: selectedCleanupIds ? Array.from(selectedCleanupIds) : undefined,
             });
-            setLastGenerated(new Date().toLocaleTimeString());
+            setLastGenerated(formatTime(new Date()));
 
             if (result.markingWarnings && result.markingWarnings > 0) {
                 toast.warning(`${result.markingWarnings} portion(s) are using the inherited default classification`, {

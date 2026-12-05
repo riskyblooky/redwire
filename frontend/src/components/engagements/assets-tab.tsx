@@ -72,6 +72,7 @@ import {
 } from '@/components/ui/select';
 import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { assetTypeIcon, typeBadgeStyle } from '@/lib/type-style';
+import { formatDateTime } from '@/lib/dates';
 
 // ── Constants ────────────────────────────────────────────────────────
 /** "IP Address" / "ip_address" → IP_ADDRESS: stored types are the configured
@@ -301,7 +302,7 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                             <RadixTooltipTrigger asChild>
                                 <span className="cursor-default">{formatDistanceToNow(parseUTCDate(asset.created_at), { addSuffix: true })}</span>
                             </RadixTooltipTrigger>
-                            <RadixTooltipContent side="top"><span className="text-xs">{parseUTCDate(asset.created_at).toLocaleString()}</span></RadixTooltipContent>
+                            <RadixTooltipContent side="top"><span className="text-xs">{formatDateTime(parseUTCDate(asset.created_at))}</span></RadixTooltipContent>
                         </RadixTooltip>
                     </RadixTooltipProvider>
                 </TableCell>}

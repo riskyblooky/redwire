@@ -45,6 +45,7 @@ import { usePermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { apiErrorMessage } from '@/lib/api';
 import { Spinner } from '@/components/ui/spinner';
+import { formatDate } from '@/lib/dates';
 
 interface SprayTrackerProps {
     engagementId: string;
@@ -313,7 +314,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                                             <span className="text-slate-500">✕ {campaign.failed}</span>
                                         </div>
                                         <span className="text-[9px] text-slate-600">
-                                            {parseUTCDate(campaign.created_at).toLocaleDateString()}
+                                            {formatDate(parseUTCDate(campaign.created_at))}
                                         </span>
                                     </div>
                                 </CardContent>

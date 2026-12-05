@@ -7,6 +7,7 @@ import {
     Upload, ShieldAlert, CheckCircle2, AlertCircle, Briefcase, Bug, Server, ListChecks,
     Paperclip, KeyRound, StickyNote, Brush, MessageSquare, Network, FileText, Fingerprint,
 } from 'lucide-react';
+import { formatDate } from '@/lib/dates';
 
 export interface ImportPreview {
     engagement_name: string;
@@ -50,7 +51,7 @@ const COUNT_ROWS: Array<{ key: string; label: string; Icon: any }> = [
 
 function fmtDate(s?: string | null) {
     if (!s) return '—';
-    try { return new Date(s).toLocaleDateString(); } catch { return s; }
+    try { return formatDate(new Date(s)); } catch { return s; }
 }
 
 export function EngagementImportPreviewModal({

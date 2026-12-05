@@ -86,6 +86,7 @@ import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { ScoreModelPolicyBadge } from '@/components/findings/score-model-policy-badge';
 import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
+import { formatDateTime } from '@/lib/dates';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -226,7 +227,7 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
                             <RadixTooltipTrigger asChild>
                                 <span className="cursor-default">{formatDistanceToNow(parseUTCDate(finding.created_at), { addSuffix: true })}</span>
                             </RadixTooltipTrigger>
-                            <RadixTooltipContent side="top"><span className="text-xs">{parseUTCDate(finding.created_at).toLocaleString()}</span></RadixTooltipContent>
+                            <RadixTooltipContent side="top"><span className="text-xs">{formatDateTime(parseUTCDate(finding.created_at))}</span></RadixTooltipContent>
                         </RadixTooltip>
                     </RadixTooltipProvider>
                 </TableCell>}

@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ResultCount } from '@/components/ui/result-count';
 import { Badge } from '@/components/ui/badge';
-import { cn, parseUTCDate } from '@/lib/utils';
+import { cn, parseUTCDate, timeAgo } from '@/lib/utils';
 import {
     Plus,
     Trash2,
@@ -395,19 +395,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
         ).entries()
     );
 
-    const formatDate = (dateStr: string) => {
-        const d = parseUTCDate(dateStr);
-        const now = new Date();
-        const diff = now.getTime() - d.getTime();
-        const mins = Math.floor(diff / 60000);
-        if (mins < 1) return 'just now';
-        if (mins < 60) return `${mins}m ago`;
-        const hours = Math.floor(mins / 60);
-        if (hours < 24) return `${hours}h ago`;
-        const days = Math.floor(hours / 24);
-        if (days < 7) return `${days}d ago`;
-        return d.toLocaleDateString();
-    };
+    const formatDate = (dateStr: string) => timeAgo(dateStr, 7);
 
     const clearFilters = () => {
         setFilterTime('all');

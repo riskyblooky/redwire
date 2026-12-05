@@ -71,6 +71,7 @@ import { ENGAGEMENT_STATUS_HEX } from '@/lib/engagement-status';
 import { CLEANUP_STATUS_HEX } from '@/lib/cleanup-status';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
+import { formatDayMonth } from '@/lib/dates';
 
 type TimeRange = '7d' | '30d' | '90d' | '180d' | 'custom';
 
@@ -297,7 +298,7 @@ export default function AnalyticsOverview() {
                                             </defs>
                                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                                             <XAxis dataKey="date" stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }}
-                                                tickFormatter={v => parseDateOnly(String(v).slice(0, 10)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} />
+                                                tickFormatter={v => formatDayMonth(parseDateOnly(String(v).slice(0, 10)))} />
                                             <YAxis stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }} allowDecimals={false} />
                                             <Tooltip {...TOOLTIP_STYLE} labelFormatter={v => parseDateOnly(String(v).slice(0, 10)).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} />
                                             <Area type="monotone" dataKey="count" stroke="#818cf8" strokeWidth={2} fill="url(#colorCount)" dot={{ fill: '#818cf8', r: 3 }} activeDot={{ r: 5 }} />
@@ -908,7 +909,7 @@ export default function AnalyticsOverview() {
                                                             <span className="text-slate-600">/{op.testcases_total}</span>
                                                         </td>
                                                         <td className="py-2.5 px-3 text-slate-500">
-                                                            {op.last_active ? parseUTCDate(op.last_active).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}
+                                                            {op.last_active ? formatDayMonth(parseUTCDate(op.last_active)) : '—'}
                                                         </td>
                                                     </tr>
                                                     );

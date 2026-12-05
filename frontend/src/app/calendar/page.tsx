@@ -105,6 +105,7 @@ import { UserAvatar } from '@/components/ui/user-avatar';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { Spinner } from '@/components/ui/spinner';
+import { formatDateTime } from '@/lib/dates';
 
 export default function CalendarPage() {
     const router = useRouter();
@@ -731,7 +732,7 @@ export default function CalendarPage() {
                                         <div className="space-y-3 text-sm">
                                             <div className="flex items-center gap-2 text-slate-400">
                                                 <Clock className="h-4 w-4" />
-                                                <span>{format(parseISO(selectedEvent.start), 'MMM d, HH:mm')} - {format(parseISO(selectedEvent.end), 'MMM d, HH:mm')}</span>
+                                                <span>{formatDateTime(parseISO(selectedEvent.start))} - {formatDateTime(parseISO(selectedEvent.end))}</span>
                                             </div>
                                             {selectedEvent.description && (
                                                 <p className="text-slate-400 bg-slate-950 p-3 rounded border border-slate-800 leading-relaxed">

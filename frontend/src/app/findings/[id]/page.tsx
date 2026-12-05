@@ -87,6 +87,7 @@ import { Link2 } from 'lucide-react';
 import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { Spinner } from '@/components/ui/spinner';
 import { TYPE_FALLBACK_HEX } from '@/lib/type-style';
+import { formatDateTime } from '@/lib/dates';
 
 
 
@@ -999,7 +1000,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                                     <span className="text-slate-500 flex items-center gap-1.5 font-bold uppercase tracking-tighter">
                                         <Clock className="h-3 w-3" /> Logged
                                     </span>
-                                    <span className="text-slate-300">{parseUTCDate(finding.created_at).toLocaleString()}</span>
+                                    <span className="text-slate-300">{formatDateTime(parseUTCDate(finding.created_at))}</span>
                                 </div>
                             </div>
                         </Card>

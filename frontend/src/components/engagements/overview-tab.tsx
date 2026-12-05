@@ -43,6 +43,7 @@ import { ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { useRecentActivity, type ActivityLog as DiscussionActivityLog } from '@/lib/hooks/use-discussions';
 import { resourceLink } from '@/lib/resource-link';
+import { formatDayMonth } from '@/lib/dates';
 
 // Types
 type ActivityLog = DiscussionActivityLog & { finding_id?: string };
@@ -280,9 +281,9 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                                             <div key={ph.id} className="flex items-center justify-between gap-2">
                                                 <span className="text-sm text-white">{ENGAGEMENT_STATUS_LABELS[ph.phase_name] || ph.phase_name}</span>
                                                 <span className="text-xs text-slate-400 tabular-nums whitespace-nowrap">
-                                                    {ph.planned_start ? new Date(ph.planned_start).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '—'}
+                                                    {ph.planned_start ? formatDayMonth(new Date(ph.planned_start)) : '—'}
                                                     {' – '}
-                                                    {ph.planned_end ? new Date(ph.planned_end).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '—'}
+                                                    {ph.planned_end ? formatDayMonth(new Date(ph.planned_end)) : '—'}
                                                 </span>
                                             </div>
                                         ))}

@@ -115,6 +115,7 @@ import {
 } from '@/components/ui/tabs';
 import { copyText } from '@/lib/clipboard';
 import { Spinner } from '@/components/ui/spinner';
+import { formatDateTime } from '@/lib/dates';
 
 // Platform-role badge styling. Covers every UserRole so the users table shows
 // the real role (Operator / Team Lead / …) instead of a generic "User".
@@ -628,7 +629,7 @@ export default function AdminPage() {
                                                     <div className="flex flex-col gap-0.5">
                                                         <span>{format(parseUTCDate(user.created_at), 'MMM d, yyyy')}</span>
                                                         <span className="text-[10px] text-slate-500 italic">
-                                                            Login: {user.last_login ? format(parseUTCDate(user.last_login), 'HH:mm') : 'Never'}
+                                                            Login: {user.last_login ? formatDateTime(user.last_login) : 'Never'}
                                                         </span>
                                                     </div>
                                                 </TableCell>

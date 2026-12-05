@@ -54,6 +54,7 @@ import Link from 'next/link';
 import { SEVERITY_HEX as SEVERITY_COLORS } from '@/lib/severity';
 import { TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
 import { Spinner } from '@/components/ui/spinner';
+import { formatDate } from '@/lib/dates';
 
 
 const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const;
@@ -61,7 +62,7 @@ const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const;
 
 function fmtDate(s: string | null): string {
     if (!s) return '—';
-    return new Date(s).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    return formatDate(new Date(s));
 }
 
 function fmtMttr(days: number | null): string {

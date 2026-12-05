@@ -29,6 +29,7 @@ import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { useEngagement } from '@/lib/hooks/use-engagements';
 import { PageLoader } from '@/components/ui/spinner';
 import { resourceLink } from '@/lib/resource-link';
+import { formatDateTime } from '@/lib/dates';
 
 type FeedChange = ActivityFeedChange;
 type FeedItem = ActivityFeedItem;
@@ -181,8 +182,8 @@ function FeedCard({ item, engagementId }: { item: FeedItem; engagementId: string
                         >
                             {item.resource_name || 'Unknown'}
                         </button>
-                        <span className="ml-auto whitespace-nowrap text-[11px] text-slate-500" title={parseUTCDate(item.created_at).toLocaleString()}>
-                            {parseUTCDate(item.created_at).toLocaleString()}
+                        <span className="ml-auto whitespace-nowrap text-[11px] text-slate-500" title={formatDateTime(parseUTCDate(item.created_at))}>
+                            {formatDateTime(parseUTCDate(item.created_at))}
                             <span className="ml-1.5 opacity-60">· {formatDistanceToNow(parseUTCDate(item.created_at), { addSuffix: true })}</span>
                         </span>
                     </div>

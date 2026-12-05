@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { Target, Clock, TreePalm } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import type { FeedItem } from '@/lib/hooks/use-calendar';
+import { formatDateTime } from '@/lib/dates';
 
 const PHASE_STYLE: Record<string, { tile: string; label: string }> = {
     SCOPING: { tile: 'bg-cyan-500/10 border-cyan-500/20 text-cyan-300 border-l-cyan-500', label: 'Scoping' },
@@ -78,9 +79,9 @@ export function DayEventsPopover({
                                     <span className="font-bold truncate flex-1">{event.title}</span>
                                 </div>
                                 <div className="text-[9px] opacity-70 mt-0.5 ml-4.5">
-                                    {format(parseISO(event.start), 'MMM d, h:mma').toLowerCase()}
+                                    {formatDateTime(parseISO(event.start))}
                                     {' – '}
-                                    {format(parseISO(event.end), 'MMM d, h:mma').toLowerCase()}
+                                    {formatDateTime(parseISO(event.end))}
                                 </div>
                             </button>
                         );

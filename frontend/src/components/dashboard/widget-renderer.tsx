@@ -39,6 +39,7 @@ import { ACCENT_COLORS, TOOLTIP_STYLE } from '@/components/dashboard/chart-style
 import { ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_HEX } from '@/lib/engagement-status';
 import { CLEANUP_STATUS_HEX } from '@/lib/cleanup-status';
 import { activate } from '@/lib/a11y';
+import { formatDayMonth } from '@/lib/dates';
 
 // Selects the backend scoping model for custom_query widget data. The
 // dashboard leaves the default ('dashboard' → assignment-scoped); a shared
@@ -360,7 +361,7 @@ function AreaChartWidget({ widget, isEditing, onRemove }: {
                             <XAxis dataKey={xKey} stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }}
                                 tickFormatter={v => {
                                     if (!v) return '';
-                                    try { return parseDateOnly(String(v).slice(0, 10)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } catch { return v; }
+                                    try { return formatDayMonth(parseDateOnly(String(v).slice(0, 10))); } catch { return v; }
                                 }} />
                             <YAxis stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }} allowDecimals={false}
                                 tickFormatter={(v: number) => formatValue(v)} />

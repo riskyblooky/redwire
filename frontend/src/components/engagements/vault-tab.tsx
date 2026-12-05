@@ -80,6 +80,7 @@ import { copyText } from '@/lib/clipboard';
 import { downloadBlob } from '@/lib/download';
 import { Spinner } from '@/components/ui/spinner';
 import { submitOnEnter } from '@/lib/submit-on-enter';
+import { formatDateTime } from '@/lib/dates';
 
 interface VaultTabProps {
     engagementId: string;
@@ -231,7 +232,7 @@ const VaultItemCard = ({
                             </TooltipContent>
                         </Tooltip>
                     </TooltipProvider>
-                    • {parseUTCDate(item.created_at).toLocaleString()}
+                    • {formatDateTime(parseUTCDate(item.created_at))}
                 </CardDescription>
             </CardHeader>
 
@@ -601,7 +602,7 @@ const VaultItemRow = ({
             </div>
             {/* Date + time */}
             <div className="w-40 flex-shrink-0 text-[10px] text-slate-500">
-                {parseUTCDate(item.created_at).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'medium' })}
+                {formatDateTime(parseUTCDate(item.created_at))}
             </div>
             {/* Actions */}
             <div className="flex-shrink-0">

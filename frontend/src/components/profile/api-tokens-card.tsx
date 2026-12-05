@@ -14,6 +14,7 @@ import { useMyApiTokens, useCreateMyApiToken, useRevokeMyApiToken } from '@/lib/
 import { useAuthStore } from '@/stores/auth-store';
 import { copyText } from '@/lib/clipboard';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
+import { formatDate } from '@/lib/dates';
 
 export function ApiTokensCard() {
     const { user } = useAuthStore();
@@ -251,9 +252,9 @@ export function ApiTokensCard() {
                                     </div>
                                     <div className="text-xs text-slate-500 mt-1 space-x-3">
                                         <span>{t.token_prefix}...</span>
-                                        <span>Created {parseUTCDate(t.created_at).toLocaleDateString()}</span>
-                                        {t.last_used_at && <span>Last used {parseUTCDate(t.last_used_at).toLocaleDateString()}</span>}
-                                        {t.expires_at && <span>Expires {parseUTCDate(t.expires_at).toLocaleDateString()}</span>}
+                                        <span>Created {formatDate(parseUTCDate(t.created_at))}</span>
+                                        {t.last_used_at && <span>Last used {formatDate(parseUTCDate(t.last_used_at))}</span>}
+                                        {t.expires_at && <span>Expires {formatDate(parseUTCDate(t.expires_at))}</span>}
                                     </div>
                                 </div>
                                 {t.is_active && (

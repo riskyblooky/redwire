@@ -17,6 +17,7 @@ import { UserName } from '@/components/ui/user-name';
 import { cn, parseUTCDate } from '@/lib/utils';
 import { Spinner } from '@/components/ui/spinner';
 import { TYPE_FALLBACK_HEX } from '@/lib/type-style';
+import { formatDateTime } from '@/lib/dates';
 
 /**
  * Radix Dialog locks body scroll even with modal={false}. While a non-modal
@@ -122,7 +123,7 @@ export function MetaRow({ icon: Icon, label, children }: {
 }
 
 export function MetaDate({ value }: { value: string }) {
-    return <span className="text-slate-300">{parseUTCDate(value).toLocaleString()}</span>;
+    return <span className="text-slate-300">{formatDateTime(parseUTCDate(value))}</span>;
 }
 
 /** Avatar + name of a record's creator. ``avatarUser`` overrides the
