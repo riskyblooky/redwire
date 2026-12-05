@@ -939,7 +939,7 @@ async def totp_verify_setup(
     if matched_step is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or already-used TOTP code. Please try again.",
+            detail="Invalid or already-used two-factor authentication code",
         )
     current_user.totp_last_timestep = matched_step
 
@@ -1026,7 +1026,7 @@ async def totp_disable(
     if matched_step is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or already-used TOTP code",
+            detail="Invalid or already-used two-factor authentication code",
         )
     current_user.totp_last_timestep = matched_step
 
@@ -1105,7 +1105,7 @@ async def regenerate_recovery_codes(
     if matched_step is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or already-used TOTP code",
+            detail="Invalid or already-used two-factor authentication code",
         )
     current_user.totp_last_timestep = matched_step
 
