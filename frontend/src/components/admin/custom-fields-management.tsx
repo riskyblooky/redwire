@@ -48,12 +48,15 @@ import {
 import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 
-const ENTITIES: { key: CustomFieldEntity; label: string; icon: React.ElementType }[] = [
-    { key: 'engagement', label: 'Engagements', icon: Briefcase },
-    { key: 'finding', label: 'Findings', icon: Bug },
-    { key: 'asset', label: 'Assets', icon: Server },
-    { key: 'testcase', label: 'Test Cases', icon: ClipboardCheck },
-    { key: 'client', label: 'Clients', icon: Building2 },
+/** `inList`: the entity's list views render custom-field columns.
+ *  `inReport`: generated reports print the fields (findings only today).
+ *  The matching switch is offered only where it does something. */
+const ENTITIES: { key: CustomFieldEntity; label: string; icon: React.ElementType; inList: boolean; inReport: boolean }[] = [
+    { key: 'engagement', label: 'Engagements', icon: Briefcase, inList: true, inReport: false },
+    { key: 'finding', label: 'Findings', icon: Bug, inList: true, inReport: true },
+    { key: 'asset', label: 'Assets', icon: Server, inList: true, inReport: false },
+    { key: 'testcase', label: 'Test Cases', icon: ClipboardCheck, inList: true, inReport: false },
+    { key: 'client', label: 'Clients', icon: Building2, inList: false, inReport: false },
 ];
 
 const FIELD_TYPES: { value: CustomFieldType; label: string }[] = [
@@ -89,6 +92,7 @@ const emptyDraft = (): DraftState => ({
 
 export default function CustomFieldsManagement() {
     const [entity, setEntity] = useState<CustomFieldEntity>('finding');
+    const caps = ENTITIES.find(e => e.key === entity) ?? ENTITIES[1];
     const [dialogOpen, setDialogOpen] = useState(false);
     const [draft, setDraft] = useState<DraftState>(emptyDraft());
     const { confirm, ConfirmDialog } = useConfirmDialog();
@@ -248,8 +252,8 @@ export default function CustomFieldsManagement() {
                                             {FIELD_TYPES.find(t => t.value === d.field_type)?.label || d.field_type}
                                         </Badge>
                                         {d.required && <Badge className="text-[9px] bg-red-500/10 text-red-400 border-red-500/30">Required</Badge>}
-                                        {d.show_in_list && <Badge className="text-[9px] bg-blue-500/10 text-blue-400 border-blue-500/30">In list</Badge>}
-                                        {d.show_in_report && <Badge className="text-[9px] bg-emerald-500/10 text-emerald-400 border-emerald-500/30">In report</Badge>}
+                                        {caps.inList && d.show_in_list && <Badge className="text-[9px] bg-blue-500/10 text-blue-400 border-blue-500/30">In list</Badge>}
+                                        {caps.inReport && d.show_in_report && <Badge className="text-[9px] bg-emerald-500/10 text-emerald-400 border-emerald-500/30">In report</Badge>}
                                     </div>
                                 </div>
                                 <Button aria-label="Edit" size="icon" variant="ghost" className="h-8 w-8 text-slate-500 hover:text-white" onClick={() => openEdit(d)}>
@@ -324,14 +328,18 @@ export default function CustomFieldsManagement() {
                         )}
 
                         <div className="space-y-2 pt-1">
-                            <label className="flex items-center justify-between text-sm text-slate-300">
-                                Show as a column in the list view
-                                <Switch checked={draft.show_in_list} onCheckedChange={v => setDraft({ ...draft, show_in_list: v })} disabled={!canManage} />
-                            </label>
-                            <label className="flex items-center justify-between text-sm text-slate-300">
-                                Include in generated reports
-                                <Switch checked={draft.show_in_report} onCheckedChange={v => setDraft({ ...draft, show_in_report: v })} disabled={!canManage} />
-                            </label>
+                            {caps.inList && (
+                                <label className="flex items-center justify-between text-sm text-slate-300">
+                                    Show as a column in the list view
+                                    <Switch checked={draft.show_in_list} onCheckedChange={v => setDraft({ ...draft, show_in_list: v })} disabled={!canManage} />
+                                </label>
+                            )}
+                            {caps.inReport && (
+                                <label className="flex items-center justify-between text-sm text-slate-300">
+                                    Include in generated reports
+                                    <Switch checked={draft.show_in_report} onCheckedChange={v => setDraft({ ...draft, show_in_report: v })} disabled={!canManage} />
+                                </label>
+                            )}
                             {draft.id && (
                                 <label className="flex items-center justify-between text-sm text-slate-300">
                                     Active (uncheck to hide without deleting)

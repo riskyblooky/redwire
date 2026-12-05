@@ -16,7 +16,7 @@ import { useGlobalPermission, useGlobalPermissions } from '@/lib/hooks/use-permi
 import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth-store';
-import { useFindingTemplate, useCreateFindingTemplate, useUpdateFindingTemplate } from '@/lib/hooks/use-findings';
+import { useFindingTemplate, useCreateFindingTemplate, useUpdateFindingTemplate } from '@/lib/hooks/use-finding-templates';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { MarkdownEditor } from '@/components/ui/markdown-editor';
 import { Button } from '@/components/ui/button';

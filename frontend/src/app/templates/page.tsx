@@ -42,7 +42,7 @@ import {
     useArchiveFindingTemplate,
     useUnarchiveFindingTemplate,
     FindingTemplate,
-} from '@/lib/hooks/use-findings';
+} from '@/lib/hooks/use-finding-templates';
 import {
     useTestCaseTemplatesPaged,
     useDeleteTestCaseTemplate,
