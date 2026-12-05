@@ -54,6 +54,8 @@ import { useGenerateReport, useSaveReportToEngagement, type GenerateReportResult
 import { usePermission } from '@/lib/hooks/use-permissions';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
 import {
     useReportLayouts,
     useCreateReportLayout,
@@ -378,7 +380,6 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     const [newLayoutName, setNewLayoutName] = useState('');
 
     const { confirm, ConfirmDialog } = useConfirmDialog();
-    const [attackGraphExpanded, setAttackGraphExpanded] = useState(false);
 
     // ── DnD sensors ──
     const sensors = useSensors(
@@ -952,42 +953,18 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
 
     return (
         <div className="space-y-6">
-            {/* ─── Presence ─── */}
-            {activeUsers.length > 0 && (
-                <div className="flex justify-end">
-                    <PresenceIndicator users={activeUsers} />
-                </div>
-            )}
+            <Tabs defaultValue="report" className="space-y-4">
+                <SubTabsList>
+                    <SubTabsTrigger value="report" tone="cyan" icon={LayoutTemplate}>Report</SubTabsTrigger>
+                    <SubTabsTrigger value="graph" tone="cyan" icon={Network}>Attack Graph</SubTabsTrigger>
+                </SubTabsList>
 
-            {/* ─── Attack Graph ─── */}
-            <Card className="border-slate-800 bg-slate-900/40 backdrop-blur-md overflow-hidden relative">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-rose-500/5 rounded-full blur-3xl -mr-32 -mt-32" />
-                <CardHeader
-                    className="cursor-pointer select-none"
-                    onClick={() => setAttackGraphExpanded(!attackGraphExpanded)}
-                >
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20">
-                                <Network className="h-5 w-5 text-rose-400" />
-                            </div>
-                            <div>
-                                <CardTitle className="text-xl font-bold text-white">Attack Graph</CardTitle>
-                                <CardDescription className="text-slate-400">
-                                    Visual map of assets, test cases, findings & cleanup items
-                                </CardDescription>
-                            </div>
-                        </div>
-                        <ChevronDown className={`h-5 w-5 text-slate-500 transition-transform duration-200 ${attackGraphExpanded ? '' : '-rotate-90'}`} />
-                    </div>
-                </CardHeader>
-                {attackGraphExpanded && (
-                    <CardContent className="relative">
-                        <AttackGraph engagementId={engagementId} />
-                    </CardContent>
-                )}
-            </Card>
+            {/* ─── Attack Graph (its own sub-tab, mounted only when open) ─── */}
+            <TabsContent value="graph" className="mt-0">
+                <AttackGraph engagementId={engagementId} />
+            </TabsContent>
 
+            <TabsContent value="report" className="mt-0 space-y-6">
             {/* ─── Report Builder ─── */}
             <Card className="border-slate-800 bg-slate-900/40 backdrop-blur-md overflow-hidden relative">
                 <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/5 rounded-full blur-3xl -mr-32 -mt-32" />
@@ -1004,8 +981,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                 </CardDescription>
                             </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                        </div>
+                        {activeUsers.length > 0 && <PresenceIndicator users={activeUsers} />}
                     </div>
                 </CardHeader>
                 <CardContent className="space-y-4 relative">
@@ -1588,7 +1564,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                         <div className="space-y-3">
                             <h5 className="text-[10px] font-bold text-slate-500 uppercase">Quick Tips</h5>
                             <ul className="space-y-2 text-xs text-slate-400">
-                                <li className="flex items-start gap-2"><CheckCircle className="h-3 w-3 text-emerald-500 mt-0.5 shrink-0" /> Build your layout above with text sections for intro, scope, conclusion, etc.</li>
+                                <li className="flex items-start gap-2"><CheckCircle className="h-3 w-3 text-emerald-500 mt-0.5 shrink-0" /> Build your layout with text sections for intro, scope, conclusion, etc.</li>
                                 <li className="flex items-start gap-2"><CheckCircle className="h-3 w-3 text-emerald-500 mt-0.5 shrink-0" /> Add a Findings placeholder where findings should appear.</li>
                                 <li className="flex items-start gap-2"><CheckCircle className="h-3 w-3 text-emerald-500 mt-0.5 shrink-0" /> Save layouts as templates for reuse across engagements.</li>
                             </ul>
@@ -1596,6 +1572,9 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                     </CardContent>
                 </Card>
             </div>
+
+            </TabsContent>
+            </Tabs>
 
             {/* ─── Import Template Dialog ─── */}
             <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
