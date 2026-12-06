@@ -252,15 +252,15 @@ def test_generate_renders_benign_finding_fields():
 def test_generate_with_no_findings():
     data = _payload(_html_gen(findings=[]).generate())
     assert data["findings"] == []
-    assert data["risk"]["rating"] == "INFO"
+    assert data["risk"]["rating"] is None and data["risk"]["score"] is None
 
 
 def test_generate_cleanup_note_escaped_server_side():
     ca = SimpleNamespace(title="<script>ca</script>", artifact_type="backdoor", status="removed",
                          location="<img src=x onerror=1>", description="<b>note</b>", cleanup_notes=None,
                          findings=[], assets=[], classification_level=None, classification_suffix=None)
-    data = _payload(_html_gen(cleanup=[ca]).generate())
-    assert data["cleanup"][0]["note"] == "&lt;b&gt;note&lt;/b&gt;"
+    data = _payload(_html_gen(cleanup=[ca], sections=[_section(SectionType.CLEANUP_ARTIFACTS, "Cleanup")]).generate())
+    assert data["cleanup"][0]["note"] == "<p>&lt;b&gt;note&lt;/b&gt;</p>"
 
 
 # Fields that carry author/scanner-controlled plain text. Interpolating any of

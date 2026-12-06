@@ -28,7 +28,7 @@ _DROP_CONTENT = {'script', 'style', 'iframe', 'object', 'embed', 'template',
 
 # Footnote anchors only: a free-form id could clobber the report's own
 # elements (#lightbox, #fsearch …) that its script looks up by id.
-_ID_RE = re.compile(r'^fn(?:ref)?:[\w.-]{1,64}$')
+_ID_RE = re.compile(r'^fn(?:ref)?[:-][\w.:-]{1,64}$')
 _CLASS_RE = re.compile(r'^(?:language-[\w+#.-]{1,32}|footnote(?:-ref|-backref)?)$')
 _ALIGN_RE = re.compile(r'^\s*text-align:\s*(?:left|right|center)\s*;?\s*$', re.I)
 _DATA_IMAGE_RE = re.compile(r'^data:image/(?:png|jpe?g|gif|webp|bmp);base64,[A-Za-z0-9+/=\s]+$', re.I)

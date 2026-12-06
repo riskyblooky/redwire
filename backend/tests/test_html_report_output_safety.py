@@ -79,7 +79,8 @@ def test_embedded_markdown_images_survive(monkeypatch):
 def test_markdown_structure_is_kept():
     out = _md("| a | b |\n|:-:|---|\n| 1 | 2 |\n\nnote[^1]\n\n[^1]: foot\n\n```python\nx<1\n```")
     assert "<table>" in out and 'style="text-align: center;"' in out
-    assert 'href="#fn:1"' in out and 'id="fn:1"' in out and 'target' not in out.split("footnote-ref")[1][:80]
+    ref = re.search(r'href="#(fn-\d+-1)"', out)
+    assert ref and f'id="{ref.group(1)}"' in out and 'target' not in out.split("footnote-ref")[1][:80]
     assert '<code class="language-python">x&lt;1' in out
 
 

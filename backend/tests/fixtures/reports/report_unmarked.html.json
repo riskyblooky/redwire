@@ -22,24 +22,28 @@
   "chain": [],
   "cleanup": [
     {
-      "asset": "dc01",
-      "finding": null,
+      "assets": [
+        "dc01"
+      ],
+      "findings": [],
       "group": "open",
       "mark": "",
-      "note": "Beacon dropped during lateral movement.",
-      "owner": "",
+      "mc": null,
+      "note": "<p>Beacon dropped during lateral movement.</p>",
+      "notes": "",
       "status": "Pending",
       "sys": "C:\\Windows\\Temp\\a.exe",
       "t": "Implant on dc01",
       "type": "File"
     },
     {
-      "asset": null,
-      "finding": null,
+      "assets": [],
+      "findings": [],
       "group": "remediated",
       "mark": "",
-      "note": "Created for the spray.",
-      "owner": "",
+      "mc": null,
+      "note": "<p>Created for the spray.</p>",
+      "notes": "",
       "status": "Cleaned",
       "sys": "CORP\\rw_test",
       "t": "Test account",
@@ -52,21 +56,22 @@
         "portal.acme.test",
         "dc01"
       ],
-      "biz": "",
+      "cat": "Injection",
       "custom": [],
       "cvss": 9.8,
-      "cwe": "Injection",
       "desc": "<p>The <strong>q</strong> parameter is concatenated into SQL.</p>\n<ul>\n<li>union-based</li>\n<li>time-based</li>\n</ul>",
       "ev": [],
       "id": "F01",
       "impact": "<p>Full read of the <code>users</code> table.</p>",
       "mark": "",
+      "mc": null,
       "model": "CVSS 3.1",
       "num": true,
       "outcome": "",
       "refs_html": "<p>https://owasp.org/www-community/attacks/SQL_Injection</p>",
       "remed": "<p>Use parameterised queries.</p>",
       "sev": "critical",
+      "slabel": "Draft",
       "status": "open",
       "steps": "<ol>\n<li>Send <code>q='</code></li>\n<li>Observe the error</li>\n</ol>",
       "tech": "<pre><code class=\"language-sql\">SELECT * FROM items WHERE name LIKE '%{q}%'\n</code></pre>",
@@ -77,21 +82,22 @@
       "assets": [
         "dc01"
       ],
-      "biz": "",
+      "cat": "",
       "custom": [],
       "cvss": 0,
-      "cwe": "",
       "desc": "<p>SPN set on a user account with a weak password &amp; no AES.</p>",
       "ev": [],
       "id": "F02",
       "impact": "",
       "mark": "",
+      "mc": null,
       "model": "CVSS 3.1",
       "num": true,
       "outcome": "",
       "refs_html": "",
       "remed": "<p>Rotate to a gMSA.</p>",
       "sev": "high",
+      "slabel": "Confirmed",
       "status": "open",
       "steps": "",
       "tech": "",
@@ -102,21 +108,22 @@
       "assets": [
         "dc01"
       ],
-      "biz": "",
+      "cat": "",
       "custom": [],
       "cvss": 0,
-      "cwe": "",
       "desc": "<p>Relay is possible.</p>",
       "ev": [],
       "id": "F03",
       "impact": "",
       "mark": "",
+      "mc": null,
       "model": "CVSS 3.1",
       "num": true,
       "outcome": "",
       "refs_html": "",
       "remed": "",
       "sev": "medium",
+      "slabel": "Draft",
       "status": "open",
       "steps": "",
       "tech": "",
@@ -127,21 +134,22 @@
       "assets": [
         "portal.acme.test"
       ],
-      "biz": "",
+      "cat": "",
       "custom": [],
       "cvss": 0,
-      "cwe": "",
       "desc": "<p>No <code>Strict-Transport-Security</code> header.</p>",
       "ev": [],
       "id": "F04",
       "impact": "",
       "mark": "",
+      "mc": null,
       "model": "CVSS 3.1",
       "num": true,
       "outcome": "",
       "refs_html": "",
       "remed": "",
       "sev": "low",
+      "slabel": "Draft",
       "status": "open",
       "steps": "",
       "tech": "",
@@ -152,21 +160,22 @@
       "assets": [
         "portal.acme.test"
       ],
-      "biz": "",
+      "cat": "",
       "custom": [],
       "cvss": 0,
-      "cwe": "",
       "desc": "<p>The <code>Server</code> header discloses <em>nginx 1.24.0</em>.</p>",
       "ev": [],
       "id": "F05",
       "impact": "",
       "mark": "",
+      "mc": null,
       "model": "CVSS 3.1",
       "num": true,
       "outcome": "",
       "refs_html": "",
       "remed": "",
       "sev": "info",
+      "slabel": "Fix Pending Retest",
       "status": "progress",
       "steps": "",
       "tech": "",
@@ -177,6 +186,7 @@
   "marking": {},
   "meta": {
     "client": "ACME <Corp>",
+    "date": "November 28, 2026",
     "engagement": "Op Nightfall",
     "fields": [
       [
@@ -190,13 +200,13 @@
         null
       ],
       [
-        "Prepared by",
-        "RedWire",
+        "Date",
+        "November 28, 2026",
         null
       ],
       [
         "Findings",
-        "5 confirmed",
+        "5",
         null
       ],
       [
@@ -205,62 +215,78 @@
         null
       ]
     ],
+    "footer": "",
     "ref": "",
-    "summary": "",
-    "title": "Red Team Assessment Report"
+    "subtitle": "",
+    "title": "Red Team Assessment Report",
+    "version": "2.1.0"
   },
-  "narrative": {
-    "objectives_html": "",
-    "scope_html": "",
-    "sections": [
-      {
-        "html": "<p>ACME engaged us for <strong>two weeks</strong>. &lt;script&gt;alert(1)&lt;/script&gt; Key risks:</p>\n<ol>\n<li>Injection</li>\n<li>AD hygiene</li>\n</ol>",
-        "mark": "",
-        "title": "Executive Summary"
-      },
-      {
-        "html": "<table>\n<thead>\n<tr>\n<th>Tool</th>\n<th>Version</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>nmap</td>\n<td>7.94</td>\n</tr>\n</tbody>\n</table>",
-        "mark": "",
-        "title": "Appendix"
-      }
-    ]
-  },
+  "pages": [
+    {
+      "html": "<table>\n<thead>\n<tr>\n<th>Tool</th>\n<th>Version</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>nmap</td>\n<td>7.94</td>\n</tr>\n</tbody>\n</table>",
+      "mark": "",
+      "mc": null,
+      "title": "Appendix"
+    }
+  ],
   "risk": {
-    "caption": "Overall risk posture · driven by SQL injection in search",
+    "model": "CVSS 3.1",
+    "n": 5,
     "rating": "CRITICAL",
-    "score": 9.8,
-    "subtitle": "5 findings confirmed across this engagement.",
-    "summary_html": ""
+    "score": 9.8
+  },
+  "summary": {
+    "html": "<p>ACME engaged us for <strong>two weeks</strong>. &lt;script&gt;alert(1)&lt;/script&gt; Key risks:</p>\n<ol>\n<li>Injection</li>\n<li>AD hygiene</li>\n</ol>",
+    "mark": "",
+    "mc": null,
+    "title": "Executive Summary"
+  },
+  "tcStats": {
+    "detected": 0,
+    "executed": 2,
+    "failed": 1,
+    "passed": 1,
+    "total": 3
   },
   "testcases": [
     {
       "actual": "",
+      "assets": [],
+      "cat": "Ad",
       "desc": "<p>Request TGS for SPN accounts.</p>",
       "expected": "",
       "finds": [],
       "id": "T1",
       "label": "Kerberoasting",
       "mark": "",
+      "mc": null,
       "notes": "",
+      "num": "1",
       "parent": null,
       "status": "Not Executed",
       "steps": ""
     },
     {
       "actual": "",
+      "assets": [],
+      "cat": "Web",
       "desc": "",
       "expected": "",
       "finds": [],
       "id": "T2",
       "label": "Input validation",
       "mark": "",
+      "mc": null,
       "notes": "",
+      "num": "2",
       "parent": null,
       "status": "Fail",
       "steps": ""
     },
     {
       "actual": "",
+      "assets": [],
+      "cat": "Web",
       "desc": "",
       "expected": "",
       "finds": [
@@ -269,10 +295,42 @@
       "id": "T3",
       "label": "SQLi in search",
       "mark": "",
+      "mc": null,
       "notes": "",
+      "num": "2.1",
       "parent": "T2",
       "status": "Pass",
       "steps": "<p>Fuzz <code>q</code></p>"
+    }
+  ],
+  "theme": {
+    "brand": null,
+    "graph": true,
+    "logo": null,
+    "sev": {}
+  },
+  "toc": [
+    {
+      "mark": "",
+      "mc": null,
+      "title": "Findings",
+      "view": "findings"
+    },
+    {
+      "mark": "",
+      "mc": null,
+      "title": "Test Cases",
+      "view": "testcases"
+    },
+    {
+      "mark": "",
+      "mc": null,
+      "title": "Cleanup",
+      "view": "cleanup"
+    },
+    {
+      "title": "Appendix",
+      "view": "page-0"
     }
   ]
 }
