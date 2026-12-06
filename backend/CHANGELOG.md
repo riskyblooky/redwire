@@ -4,6 +4,34 @@ All notable user-facing changes to RedWire. This file is the source for the
 in-app **What's New** modal and the `/changelog` page — each `## [version] — date`
 section becomes one release entry.
 
+## [2.1.0] — 2026-12-05
+
+### Security
+- **Linking a note to a record needs view of that record.** The ten note link routes (findings, assets, test cases, vault items, cleanup artifacts) only checked that you could edit the note, so you could link or unlink a vault item or test case you couldn't see, and the response showed whether a hidden record existed. They now check the far record like every other link route, and a test fails if a new engagement link route skips the check.
+
+### Added
+- **More actions reach the audit trail.** Changing your own password records a *Password changed* security event and changing your own email a *User changed* one (as an admin edit does); self-registration records *Registration*. Generating a report (any format) and setting an engagement's required skills write an activity-log entry.
+- **Reporting tab › Attack Graph** is its own sub-tab, shown expanded; the "who's watching" indicator sits in the Report Builder header.
+- `GET /upload-limits` returns the evidence, intel attachment and vault file size caps the server enforces.
+- `MARKDOWN_IMAGE_MAX_BYTES` (default 10 MiB) sets the cap on images pasted into markdown editors, next to the other upload caps.
+
+### Fixed
+- **Engagement tabs switch instantly.** A tab click waited on a full route navigation (~800 ms of the old tab on screen) and six tab bodies faded in over 500 ms; tabs now paint on the first frame, and Back and reload keep the tab.
+- **Uploads above the default size are no longer refused in the browser.** Raising `EVIDENCE_MAX_BYTES` (or the intel / vault caps) took effect on the server, but the browser still stopped files at the built-in default; it now asks the server.
+- **Live refresh:** the Intelligence page now refreshes when someone else changes an item or a feed brings in new ones, and the engagement Vault tab when a vault item changes.
+- **Recent activity on the Overview tab** opened comment entries at a broken finding link; they now open the thread, as the Logs tab does.
+- **A failed request nothing else handled now shows an error toast** instead of failing silently. Resolving or deleting a discussion thread reports its own failures.
+- **Revoking a service token asks first**, and deleting from the global Findings / Test Cases lists confirms with a toast.
+- **Intel attachments get their content type from the file extension**, not the type the browser claimed.
+- A wrong two-factor code reads the same everywhere ("Invalid or already-used two-factor authentication code"), and automation / markdown-image refusals name the permission that's missing.
+
+### Changed
+- **One date and time format, from your browser's locale** ("Nov 28, 2026, 12:18 AM"); the clock follows your system's 12/24-hour setting. The admin user list shows the date of the last login, not only the time. Security Center logs keep their sortable format with seconds.
+- **Lists behave alike.** On the global Findings, Assets and Test Cases lists and the engagement tabs, clicking a row opens the record, row actions live in a ⋮ menu, and empty lists say "No … yet" or "No … match your filters".
+- **Finding, asset and test case details look and act the same in the side sheet and on the full page** (one implementation behind both); linked assets are listed by name.
+- **One sub-tab size** across the app, and a tighter engagement tab bar with natural-width tabs.
+- The custom-field settings offer "Include in generated reports" only for findings (the only entity reports print) and "Show as a column" for every entity except clients.
+
 ## [2.0.0] — 2026-12-05
 
 ### Upgrade notes
