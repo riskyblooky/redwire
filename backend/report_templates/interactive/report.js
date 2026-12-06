@@ -402,11 +402,11 @@ function cvssBreak(vec){ if(!vec||vec==='—') return ''; const map={AV:'Attack 
  $('#classif-card').hidden=false;
  $('#classif-card').insertAdjacentHTML('beforeend',`<label class="ceilctl">Show portions at or below <select class="selct" id="ceilsel"><option value="">Everything, as issued</option>${L.map(l=>`<option value="${esc(l[0])}"${CEIL&&CEIL.abbr===l[0]?' selected':''}>${esc(l[1])}</option>`).join('')}</select></label>
    <p class="sub" style="margin:8px 0 0">Hides higher-classified portions on screen and in print, and recomputes the banner. Everything stays inside this file, so this does not make the file releasable at a lower level.</p>`);
- $('#ceilsel').onchange=e=>{ try{ location.search=e.target.value?('?ceiling='+encodeURIComponent(e.target.value)):''; }catch(err){} };
+ $('#ceilsel').onchange=e=>{ try{ const u=new URL(location.href); if(e.target.value) u.searchParams.set('ceiling',e.target.value); else u.searchParams.delete('ceiling'); location.href=u.href; }catch(err){} };
 })();
 if(CEIL){ const h=CEIL.hid, parts=[[h.findings,'finding'],[h.evidence,'evidence file'],[h.testcases,'test case'],[h.cleanup,'cleanup artifact'],[h.sections,'section']].filter(x=>x[0]).map(x=>plural(x[0],x[1]));
  $('#main').insertAdjacentHTML('afterbegin',`<div class="ceilnote" role="note"><b>Showing portions at or below ${esc(CEIL.name)}.</b> ${parts.length?`Hidden: ${esc(parts.join(', '))}. They are still inside this file, so the file itself remains ${esc(CEIL.issued||'as issued')}.`:'Nothing is hidden at this level.'} <a href="#" id="ceiloff">Show everything</a></div>`);
- $('#ceiloff').addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); try{ location.search=''; }catch(err){} }, true); }
+ $('#ceiloff').addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); try{ const u=new URL(location.href); u.searchParams.delete('ceiling'); location.href=u.href; }catch(err){} }, true); }
 
 /* ===== findings: built once, filtered and re-ordered in place ===== */
 let sevFilter=new Set(), openOnly=false, sortBy='id', q='', stFilter=null, cmpOnly=false;
@@ -422,7 +422,7 @@ function findingHTML(f){
  if(f.steps) secs.push(`<div class="fsec depth-tech"><span class="lbl">Steps to reproduce</span><div class="md">${f.steps}</div></div>`);
  if(f.tech) secs.push(`<div class="fsec depth-tech"><span class="lbl">Technical detail</span><div class="md">${f.tech}</div></div>`);
  {const evi=(f.ev||[]).map((e,i)=>({...e,_i:i})).filter(e=>e.img), evf=(f.ev||[]).filter(e=>!e.img);
- if(evi.length) secs.push(`<div class="fsec"><span class="lbl">Evidence</span><div class="ev-thumbs">${evi.map(e=>`<figure class="ev-thumb" role="button" tabindex="0" data-ev data-fid="${esc(f.id)}" data-ei="${e._i}" style="margin:0"><img src="${e.img}" alt="${esc(e.cap||'Evidence')}"><figcaption class="cap">${pm(e)}${esc(e.cap||f.id)}${e.fn?`<br><span class="mono">${esc(e.fn)}</span>`:''}</figcaption></figure>`).join('')}</div></div>`);
+ if(evi.length) secs.push(`<div class="fsec"><span class="lbl">Evidence</span><div class="ev-thumbs">${evi.map(e=>`<figure class="ev-thumb" role="button" tabindex="0" data-ev data-fid="${esc(f.id)}" data-ei="${e._i}" style="margin:0"><img src="${e.th||e.img}" alt="${esc(e.cap||'Evidence')}"><figcaption class="cap">${pm(e)}${esc(e.cap||f.id)}${e.fn?`<br><span class="mono">${esc(e.fn)}</span>`:''}</figcaption></figure>`).join('')}</div></div>`);
  if(evf.length) secs.push(`<div class="fsec"><span class="lbl">Attached files</span><div class="assettags">${evf.map(e=>`<span class="atag">${pm(e)}${esc(e.file)}${e.cap&&e.cap!==e.file?' — '+esc(e.cap):''}</span>`).join('')}</div></div>`);}
  if(f.remed) secs.push(`<div class="fsec remed"><span class="lbl" style="color:var(--ok)">Remediation</span><div class="md">${f.remed}</div></div>`);
  if(f.refs_html) secs.push(`<div class="fsec"><span class="lbl">References</span><div class="md">${f.refs_html}</div></div>`);
@@ -496,7 +496,7 @@ if($('#assettable')) $('#assettable').innerHTML=`<thead><tr><th>${pm(MK.agg)}Ass
 })();
 
 /* ===== evidence gallery ===== */
-if($('#gallery')) $('#gallery').innerHTML=IMAGES.map(({e,f,i})=>`<figure class="gcard" role="button" tabindex="0" data-ev data-fid="${esc(f.id)}" data-ei="${i}" style="margin:0"><img src="${e.img}" alt="${esc(e.cap||'Evidence')}"><figcaption class="gm"><div class="gt">${pm(e)}${esc(f.id)}</div><div class="gs">${esc(e.cap||f.title)}</div></figcaption></figure>`).join('');
+if($('#gallery')) $('#gallery').innerHTML=IMAGES.map(({e,f,i})=>`<figure class="gcard" role="button" tabindex="0" data-ev data-fid="${esc(f.id)}" data-ei="${i}" style="margin:0"><img src="${e.th||e.img}" alt="${esc(e.cap||'Evidence')}"><figcaption class="gm"><div class="gt">${pm(e)}${esc(f.id)}</div><div class="gs">${esc(e.cap||f.title)}</div></figcaption></figure>`).join('');
 
 /* ===== attack narrative ===== */
 if(HAS.has('attack')){
@@ -604,7 +604,7 @@ window.addEventListener('hashchange',()=>{ const h=readHash(); if(h!==lastRoute)
 let lbReturn=null, lbSet=[], lbAt=0;
 function evOf(fig){ const f=FMAP[fig.dataset.fid]; return f?{f,e:(f.ev||[])[+fig.dataset.ei]}:null; }
 function lbShow(k){ lbAt=(k+lbSet.length)%lbSet.length; const fig=lbSet[lbAt], im=fig.querySelector('img'), x=evOf(fig);
- const big=document.createElement('img'); big.src=im.getAttribute('src'); big.alt=im.alt; big.title='Select to zoom'; $('#lbimg').replaceChildren(big);
+ const big=document.createElement('img'); big.src=(x&&x.e&&x.e.img)||im.getAttribute('src'); big.alt=im.alt; big.title='Select to zoom'; $('#lbimg').replaceChildren(big);
  $('#lightbox').classList.remove('zoom');
  const e=x&&x.e, f=x&&x.f;
  $('#lbcap').innerHTML=e?`<div>${pm(e)}${esc(e.cap||f.id)}</div><div class="lb-meta">${e.fn?`<span class="mono">${esc(e.fn)}</span>`:''}${e.sz!=null?`<span>${esc(fmtBytes(e.sz))}</span>`:''}${e.sha?`<span class="mono" title="SHA-256 ${esc(e.sha)}">SHA-256 ${esc(e.sha.slice(0,16))}…</span>`:''}<span>Used in <button type="button" class="lb-link" data-open="${esc(f.id)}">${esc(f.id)} · ${esc(f.title)}</button></span></div>`
@@ -652,16 +652,24 @@ if($('#fsearch')){
 }
 
 /* audience lens: how much technical depth is shown on screen (print shows all) */
-function setAud(a){document.body.dataset.audience=a; $$('.aud button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.aud===a));
+const LENSES=['exec','security','dev'];
+function urlParam(k){ try{ return new URLSearchParams(location.search).get(k)||''; }catch(e){ return ''; } }
+// Rewrites the query in place (no reload) so the link and a reload keep the
+// lens; refused at an opaque origin (the app's preview), where it's skipped.
+function setUrlParam(k,v){ try{ const u=new URL(location.href); if(v) u.searchParams.set(k,v); else u.searchParams.delete(k); history.replaceState(history.state,'',u.href); }catch(e){} }
+function setAud(a,remember){ if(!LENSES.includes(a)) a='exec'; if(remember) setUrlParam('lens',a==='exec'?'':a);
+ document.body.dataset.audience=a; $$('.aud button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.aud===a));
  const note=$('#lensnote'); if(!note) return; const n=$$('#flist .depth-tech').length;
  note.hidden=!(a==='exec'&&n);
  note.innerHTML=`The Executive view hides technical detail: ${plural(n,'section')} (scores, steps to reproduce, technical notes). <button type="button" class="linkbtn" data-aud-set="security">Show everything</button>. Printing always includes it.`;}
-$$('.aud button').forEach(b=>b.onclick=()=>setAud(b.dataset.aud));
-setAud('exec');
+$$('.aud button').forEach(b=>b.onclick=()=>setAud(b.dataset.aud,true));
+setAud(urlParam('lens'));
 $('#themebtn').onclick=()=>{const r=document.documentElement; r.dataset.reportTheme=r.dataset.reportTheme==='light'?'dark':'light';};
 
 /* print: every finding's attack path drawn (they are otherwise drawn on first open) */
-function preparePrint(){ Object.values(FNODES).forEach(ensureFpath); document.querySelectorAll('details.gtext').forEach(d=>d.open=true); }
+function preparePrint(){ Object.values(FNODES).forEach(ensureFpath);
+ // paper gets the full images, not the tile thumbnails
+ document.querySelectorAll('[data-ev]').forEach(fig=>{ const x=evOf(fig), im=fig.querySelector('img'); if(x&&x.e&&x.e.img&&im&&im.getAttribute('src')!==x.e.img) im.src=x.e.img; }); document.querySelectorAll('details.gtext').forEach(d=>d.open=true); }
 window.addEventListener('beforeprint',preparePrint);
 try{ matchMedia('print').addEventListener('change',m=>{ if(m.matches) preparePrint(); }); }catch(e){}
 
@@ -827,7 +835,7 @@ if($('#fchips')){
   <div class="trackbar" id="trackbar"><span id="trackstat"></span><span class="tb-btns"><button type="button" class="btn" id="tx-csv">Export CSV</button><button type="button" class="btn" id="tx-json">Export JSON</button><button type="button" class="btn" id="tx-imp">Import…</button><input type="file" id="tx-file" accept=".json,application/json" hidden></span></div>`);
  $('#tx-csv').onclick=exportCSV; $('#tx-json').onclick=exportJSON; $('#tx-imp').onclick=()=>$('#tx-file').click();
  $('#tx-file').onchange=e=>{ const fl=e.target.files&&e.target.files[0]; if(!fl) return; const rd=new FileReader(); rd.onload=()=>importTracking(String(rd.result)); rd.readAsText(fl); e.target.value=''; };
- $('#lensnote').addEventListener('click',e=>{ const b=e.target.closest('[data-aud-set]'); if(b) setAud(b.dataset.audSet); });
+ $('#lensnote').addEventListener('click',e=>{ const b=e.target.closest('[data-aud-set]'); if(b) setAud(b.dataset.audSet,true); });
  trackSummary(); setAud(document.body.dataset.audience||'exec');
 }
 

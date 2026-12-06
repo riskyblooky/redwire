@@ -212,3 +212,34 @@ def test_viewer_assembles_from_its_sources():
         assert marker not in page, marker
     assert page.count("@font-face") == 4 and page.count("<script>") == 1
     assert page.count("/*__REPORT_DATA__*/") == 1
+
+
+def _png(w, h):
+    import io
+    import random
+    from PIL import Image
+    rnd = random.Random(1)   # noise: compresses badly, like a real screenshot
+    im = Image.frombytes("RGB", (w, h), bytes(rnd.getrandbits(8) for _ in range(w * h * 3)))
+    out = io.BytesIO()
+    im.save(out, "PNG")
+    return out.getvalue()
+
+
+def test_large_evidence_images_get_a_thumbnail_small_ones_dont():
+    from types import SimpleNamespace
+    big, small = _png(1400, 900), _png(200, 120)
+    blobs = {"big": big, "small": small, "junk": b"\x89PNG not really"}
+
+    class _S3:
+        def download_fileobj(self, bucket, key, buf):
+            buf.write(blobs[key])
+
+    ev = [_evidence(filename=k, mime_type="image/png", original_filename=f"{k}.png") for k in blobs]
+    gen = _gen([_section(SectionType.FINDINGS, "F")], [_finding("A", evidence=ev)])
+    gen.storage = SimpleNamespace(s3=_S3(), bucket_name="b")
+    b, s, j = _payload(gen.generate())["findings"][0]["ev"]
+    assert b["th"].startswith("data:image/webp;base64,") and len(b["th"]) < len(b["img"]) / 4
+    assert b["img"].startswith("data:image/png;base64,")      # full image still embedded, once
+    assert "th" not in s and "th" not in j and j["img"]       # small or unreadable: tile shows the image
+    # the thumbnail is within the payload's embed budget accounting
+    assert gen._embedded > len(big) + len(small)

@@ -24,6 +24,32 @@ HTML_REPORT_MAX_EMBED_BYTES = int(os.getenv('HTML_REPORT_MAX_EMBED_BYTES', str(5
 
 _SEV_KEYS = ('critical', 'high', 'medium', 'low', 'info')
 
+# Evidence thumbnails: an image larger than this (either side, in px, or in
+# bytes) also gets a small WebP copy for the gallery and finding tiles; the
+# lightbox and print use the full image, embedded once.
+THUMB_PX = 640
+THUMB_MIN_BYTES = 120 * 1024
+
+
+def _thumbnail(raw: bytes):
+    """A WebP thumbnail of an image, or None when the image is already small
+    or can't be read (then the full image is shown in the tile, as before)."""
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(raw)) as im:
+            if max(im.size) <= THUMB_PX and len(raw) <= THUMB_MIN_BYTES:
+                return None
+            im.thumbnail((THUMB_PX, THUMB_PX))
+            if im.mode not in ('RGB', 'RGBA'):
+                im = im.convert('RGBA' if 'transparency' in im.info or im.mode in ('LA', 'PA') else 'RGB')
+            out = io.BytesIO()
+            im.save(out, 'WEBP', quality=78, method=4)
+    except (OSError, ValueError, Image.DecompressionBombError) as exc:
+        _log.warning('HTML report: no thumbnail for an evidence image (%s); the tile shows the full image', exc)
+        return None
+    data = out.getvalue()
+    return data if len(data) < len(raw) else None
+
 
 def _color(value):
     """A colour safe to put in a style attribute, or None."""
@@ -178,7 +204,9 @@ class HTMLReportGenerator:
         return getattr(self.theme, key, None) if self.theme is not None else None
 
     # ── images ────────────────────────────────────────────────────
-    def _data_uri(self, storage_key, content_type=None):
+    def _data_uri(self, storage_key, content_type=None, thumb=False):
+        """The image as a data: URI (cached per key, within the embed budget).
+        With ``thumb``, also makes its thumbnail; see ``_thumb_uri``."""
         if not self.storage or not storage_key:
             return None
         cache = self.__dict__.setdefault('_uri_cache', {})
@@ -201,6 +229,12 @@ class HTMLReportGenerator:
             # mime is not trusted to be a bare image type.
             mime = content_type if _IMAGE_MIME_RE.match(content_type or '') else 'image/png'
             uri = f'data:{mime};base64,{b64}'
+            if thumb:
+                small = _thumbnail(raw)
+                if small and self._embedded + len(small) <= HTML_REPORT_MAX_EMBED_BYTES:
+                    self._embedded += len(small)
+                    self.__dict__.setdefault('_thumbs', {})[storage_key] = (
+                        'data:image/webp;base64,' + base64.b64encode(small).decode('ascii'))
         except Exception as exc:
             _log.warning(f'HTML: could not embed image {storage_key!r}: {exc}')
             uri = None
@@ -262,10 +296,13 @@ class HTMLReportGenerator:
                 item = {'cap': e.description or e.filename, **_mk(e.mark)}
                 if show_files and e.filename and e.description:
                     item['fn'] = e.filename
-                uri = self._data_uri(e.storage_key, e.mime) if e.is_image else None
+                uri = self._data_uri(e.storage_key, e.mime, thumb=True) if e.is_image else None
                 digest = self.__dict__.get('_digests', {}).get(e.storage_key) if uri else None
                 if uri:
                     ev.append({**item, 'img': uri, 'sha': digest[0], 'sz': digest[1]})
+                    th = self.__dict__.get('_thumbs', {}).get(e.storage_key)
+                    if th:
+                        ev[-1]['th'] = th
                 else:
                     # Non-image evidence (or an image that couldn't be read
                     # or is over the size budget) is listed by name.
