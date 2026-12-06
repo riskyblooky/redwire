@@ -63,31 +63,41 @@ TOC.forEach(t=>{
 const HAS=new Set(VIEWS.map(v=>v.view));
 
 /* ===== attack graph — same node/edge shape as GET /{eng}/attack-graph ===== */
-const BIG_GRAPH=FINDINGS.length>30;
+/* Scanner imports bring dozens of findings tied to an asset and nothing
+   else. An asset with more than GROUP_AT such "loose" findings shows them as
+   one group node ("12 findings") instead of a column of boxes. */
+const GROUP_AT=3;
 function buildGraph(){
  const nodes=[], edges=[], aid={};
- const withAssets=!BIG_GRAPH;
  TC.forEach(t=>nodes.push({id:t.id,type:'testcase',label:t.label,status:t.status,finds:t.finds||[]}));
  FINDINGS.forEach(f=>nodes.push({id:f.id,type:'finding',label:f.title,sev:f.sev,score:scoreTxt(f),model:f.model,cat:f.cat,slabel:f.slabel}));
- if(withAssets) ASSETS.forEach((a,i)=>{aid[a.n]='A'+i; nodes.push({id:'A'+i,type:'asset',label:a.n,atype:a.type});});
+ ASSETS.forEach((a,i)=>{aid[a.n]='A'+i; nodes.push({id:'A'+i,type:'asset',label:a.n,atype:a.type});});
  CLEANUP.forEach((c,i)=>{const src=(c.assets||[]).map(a=>aid[a]).filter(Boolean).concat((c.findings||[]).filter(x=>FMAP[x]));
    if(!src.length) return; nodes.push({id:'C'+i,type:'cleanup',label:c.t,cstatus:c.status,csys:c.sys,ci:i});
    src.forEach(s=>edges.push({s,t:'C'+i,kind:'cleanup'}));});
  TC.forEach(t=>{ if(t.parent) edges.push({s:t.parent,t:t.id,kind:'subtest'}); (t.finds||[]).forEach(fid=>edges.push({s:t.id,t:fid,kind:'discovered'})); });
- if(withAssets) FINDINGS.forEach(f=>f.assets.forEach(an=>{ if(aid[an]) edges.push({s:f.id,t:aid[an],kind:'impacts'}); }));
  CHAIN_VAULT.forEach(v=>nodes.push({id:v.id,type:'vault',label:v.label,vtype:v.itype}));
  if(CHAIN.length){const cd=new Set(CHAIN.map(c=>c.s+'>'+c.t));
    for(let i=edges.length-1;i>=0;i--){const e=edges[i]; if(e.kind==='discovered'&&cd.has(e.s+'>'+e.t))edges.splice(i,1);}}
  CHAIN.forEach(c=>edges.push({s:c.s,t:c.t,kind:'chain',note:c.note}));
- // This is a picture of connections: nodes with none are left out (they
- // are all on their own pages).
+ // findings connected to something other than their assets keep their own node
+ const tied=new Set(edges.flatMap(e=>[e.s,e.t]));
+ const loose={}; FINDINGS.forEach(f=>{ if(!tied.has(f.id)) f.assets.forEach(an=>{ if(aid[an]) (loose[an]=loose[an]||[]).push(f); }); });
+ const grouped=new Set();
+ Object.entries(loose).forEach(([an,fs])=>{ if(fs.length<=GROUP_AT) return;
+   const id='G-'+aid[an], sevs={}; fs.forEach(f=>{sevs[f.sev]=(sevs[f.sev]||0)+1; grouped.add(f.id+'>'+an);});
+   const top=SEV_ORDER.find(k=>sevs[k]);
+   nodes.push({id,type:'group',label:plural(fs.length,'finding'),sev:top,sevs,asset:an,ids:fs.map(f=>f.id)});
+   edges.push({s:id,t:aid[an],kind:'impacts'}); });
+ FINDINGS.forEach(f=>f.assets.forEach(an=>{ if(aid[an]&&!grouped.has(f.id+'>'+an)) edges.push({s:f.id,t:aid[an],kind:'impacts'}); }));
+ // a picture of connections: nodes with none are left out (they are all on their own pages)
  const ids=new Set(nodes.map(n=>n.id)), live=edges.filter(e=>ids.has(e.s)&&ids.has(e.t));
  const linked=new Set(live.flatMap(e=>[e.s,e.t]));
  return {nodes:nodes.filter(n=>linked.has(n.id)),edges:live};
 }
-const gType=n=>n.type==='finding'?`var(--sev-${n.sev})`:n.type==='testcase'?'var(--ent-testcase)':n.type==='asset'?'var(--ent-asset)':n.type==='vault'?'var(--ent-vault)':'var(--ent-cleanup)';
-const gIcon=n=>n.type==='finding'?`var(--sev-${n.sev})`:n.type==='testcase'?(n.status==='Fail'?'var(--sev-critical)':n.status==='Pass'?'var(--ok)':n.status==='Executed'?'var(--ink-muted)':'var(--ink-faint)'):n.type==='asset'?'var(--ent-asset)':n.type==='vault'?'var(--ent-vault)':'var(--ent-cleanup)';
-const EDGE_STYLE={subtest:'stroke:var(--ink-faint);stroke-width:1.5',discovered:'stroke:var(--brand);stroke-width:2',impacts:'stroke:var(--sev-low);stroke-width:1.5;stroke-dasharray:4 4',cleanup:'stroke:var(--warn);stroke-width:1.5;stroke-dasharray:2 4',chain:'stroke:#818cf8;stroke-width:3'};
+const gType=n=>(n.type==='finding'||n.type==='group')?`var(--sev-${n.sev})`:n.type==='testcase'?'var(--ent-testcase)':n.type==='asset'?'var(--ent-asset)':n.type==='vault'?'var(--ent-vault)':'var(--ent-cleanup)';
+const gIcon=n=>(n.type==='finding'||n.type==='group')?`var(--sev-${n.sev})`:n.type==='testcase'?(n.status==='Fail'?'var(--sev-critical)':n.status==='Pass'?'var(--ok)':n.status==='Executed'?'var(--ink-muted)':'var(--ink-faint)'):n.type==='asset'?'var(--ent-asset)':n.type==='vault'?'var(--ent-vault)':'var(--ent-cleanup)';
+const EDGE_STYLE={subtest:'stroke:var(--ink-faint);stroke-width:1',discovered:'stroke:var(--brand);stroke-width:2.25',impacts:'stroke:var(--sev-low);stroke-width:1.5;stroke-dasharray:4 4',cleanup:'stroke:var(--warn);stroke-width:1.5;stroke-dasharray:2 4',chain:'stroke:#818cf8;stroke-width:3'};
 function renderGraph(el,g,compact){
  const NW=compact?150:176, NH=compact?38:46, COLW=NW+(compact?48:66), ROWH=NH+(compact?14:20);
  const byId=Object.fromEntries(g.nodes.map(n=>[n.id,n]));
@@ -105,13 +115,13 @@ function renderGraph(el,g,compact){
    return `<path d="M${sx},${sy} C${mx},${sy} ${mx},${ty} ${tx},${ty}" fill="none" style="${EDGE_STYLE[e.kind]}" data-s="${esc(e.s)}" data-t="${esc(e.t)}" class="gedge"/>`;}).join('');
  const max=compact?20:24;
  const gn=g.nodes.map(n=>{const p=pos[n.id]; const lbl=n.label.length>max?n.label.slice(0,max-1)+'…':n.label;
-   const sub=n.type==='finding'?(n.sev.toUpperCase()+' · '+n.id):n.type==='testcase'?n.status:n.type==='vault'?(n.vtype||'Vault item'):n.type;
-   const icn=n.type==='finding'?'bug':n.type==='testcase'?'check-square':n.type==='asset'?'server':n.type==='vault'?'key':'trash-2';
+   const sub=n.type==='finding'?(n.sev.toUpperCase()+' · '+n.id):n.type==='group'?SEV_ORDER.filter(k=>n.sevs[k]).map(k=>n.sevs[k]+' '+k).join(' · '):n.type==='testcase'?n.status:n.type==='vault'?(n.vtype||'Vault item'):n.type;
+   const icn=(n.type==='finding'||n.type==='group')?'bug':n.type==='testcase'?'check-square':n.type==='asset'?'server':n.type==='vault'?'key':'trash-2';
    return `<g transform="translate(${p.x},${p.y})" class="gnode gnode-${n.type}" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.type+': '+n.label)}"><title>${esc(n.label)}</title>
      <rect width="${NW}" height="${NH}" rx="9" class="gbox"/><rect width="4" height="${NH}" rx="2" fill="${gType(n)}"/>
      <svg x="13" y="${NH/2-8}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${gIcon(n)}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[icn]}</svg>
      <text x="37" y="${NH/2-2}" class="gn-t">${esc(lbl)}</text><text x="37" y="${NH/2+12}" class="gn-s">${esc(sub)}</text></g>`;}).join('');
- el.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="agraph" role="img" aria-label="Attack graph">${epaths}${gn}</svg>`;
+ el.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="agraph" role="group" aria-label="Attack graph: ${g.nodes.length} nodes, ${g.edges.length} connections" data-w="${W}" data-h="${H}">${epaths}${gn}</svg>`;
  const nmap=Object.fromEntries(g.nodes.map(n=>[n.id,n]));
  el.querySelectorAll('.gnode').forEach(nd=>{const n=nmap[nd.dataset.id];
    nd.onmouseenter=ev=>{hiGraph(el,nd.dataset.id); showTip(n,ev.clientX,ev.clientY);};
@@ -162,6 +172,9 @@ function nodeInfo(n){
  if(n.type==='asset'){const cnt=FINDINGS.filter(f=>f.assets.includes(n.label)).length;
    return {icon:'server',color:'var(--ent-asset)',title:n.label,tag:'Asset',rows:[['Type',n.atype||'—'],['Findings',cnt+' affecting']],
      action:{label:'Open asset →',hash:'assets/'+encodeURIComponent(n.label)}};}
+ if(n.type==='group') return {icon:'bug',color:`var(--sev-${n.sev})`,title:n.label+' on '+n.asset,tag:'Findings linked only to this asset',
+   rows:SEV_ORDER.filter(k=>n.sevs[k]).map(k=>[cap1(k),n.sevs[k]]).concat([['Findings',n.ids.slice(0,8).join(', ')+(n.ids.length>8?' …':'')]]),
+   action:{label:'Open asset →',hash:'assets/'+encodeURIComponent(n.asset)}};
  if(n.type==='vault') return {icon:'key',color:'var(--ent-vault)',title:n.label,tag:'Vault item',rows:[['Type',n.vtype||'—']],action:null};
  return {icon:'trash-2',color:'var(--ent-cleanup)',title:n.label,tag:'Cleanup artifact',rows:[['Status',n.cstatus||'—'],['Location',n.csys||'—']],
    action:{label:'Go to cleanup →',hash:'cleanup/'+n.ci}};
@@ -188,12 +201,36 @@ function showPop(n,anchor){ensureTP(); const info=nodeInfo(n);
  (gpop.querySelector('.gp-btn')||gpop.querySelector('.gp-close')).focus();}
 function hidePop(){ensureTP(); if(gpop.hidden)return; gpop.hidden=true; if(popReturn&&popReturn.focus)popReturn.focus(); popReturn=null;}
 function enablePan(el){ if(!el||el.dataset.pan)return; el.dataset.pan='1'; let down=false,moved=false,sx,sy,sl,st;
- el.addEventListener('mousedown',e=>{ if(e.button!==0)return; down=true;moved=false;sx=e.clientX;sy=e.clientY;sl=el.scrollLeft;st=el.scrollTop; });
- window.addEventListener('mousemove',e=>{ if(!down)return; const dx=e.clientX-sx,dy=e.clientY-sy;
+ el.addEventListener('pointerdown',e=>{ if(e.pointerType==='touch'||e.button!==0)return; down=true;moved=false;sx=e.clientX;sy=e.clientY;sl=el.scrollLeft;st=el.scrollTop; });
+ window.addEventListener('pointermove',e=>{ if(!down)return; const dx=e.clientX-sx,dy=e.clientY-sy;
    if(!moved&&Math.abs(dx)+Math.abs(dy)>4){moved=true; el.classList.add('grabbing'); hideTip();}
    if(moved){el.scrollLeft=sl-dx; el.scrollTop=st-dy;} });
- window.addEventListener('mouseup',()=>{ if(down){down=false; el.classList.remove('grabbing'); if(moved){el._noclick=1; setTimeout(()=>el._noclick=0,40);}} });
+ window.addEventListener('pointerup',()=>{ if(down){down=false; el.classList.remove('grabbing'); if(moved){el._noclick=1; setTimeout(()=>el._noclick=0,40);}} });
  el.addEventListener('click',e=>{ if(el._noclick){e.stopPropagation(); e.preventDefault();} },true);
+ // keyboard: arrows pan the focused graph, + / - zoom, 0 fits
+ el.addEventListener('keydown',e=>{ if(e.target!==el)return; const k=e.key, step=80;
+   if(k==='ArrowLeft'){el.scrollLeft-=step;} else if(k==='ArrowRight'){el.scrollLeft+=step;}
+   else if(k==='ArrowUp'){el.scrollTop-=step;} else if(k==='ArrowDown'){el.scrollTop+=step;}
+   else if(k==='+'||k==='='){zoomGraph(el,1.25);} else if(k==='-'){zoomGraph(el,0.8);} else if(k==='0'){zoomGraph(el,0);} else return;
+   e.preventDefault(); });
+ // ctrl/cmd + wheel zooms (plain wheel scrolls as usual)
+ el.addEventListener('wheel',e=>{ if(!(e.ctrlKey||e.metaKey))return; e.preventDefault(); zoomGraph(el,e.deltaY<0?1.15:0.87); },{passive:false});
+}
+/* zoom: factor multiplies the current scale; 0 fits the graph to the box */
+function zoomGraph(wrap,factor){ const svg=wrap.querySelector('svg.agraph'); if(!svg)return;
+ const W=+svg.dataset.w, H=+svg.dataset.h, cur=+(svg.dataset.z||1);
+ const fit=Math.min(1,(wrap.clientWidth-20)/W);
+ const z=factor===0?fit:Math.max(Math.min(fit,0.2),Math.min(3,cur*factor));
+ const cx=(wrap.scrollLeft+wrap.clientWidth/2)/cur, cy=(wrap.scrollTop+wrap.clientHeight/2)/cur;
+ svg.dataset.z=z; svg.setAttribute('width',Math.round(W*z)); svg.setAttribute('height',Math.round(H*z));
+ wrap.scrollLeft=cx*z-wrap.clientWidth/2; wrap.scrollTop=cy*z-wrap.clientHeight/2;
+ const lbl=wrap.parentElement.querySelector('.gz-level'); if(lbl) lbl.textContent=Math.round(z*100)+'%';
+}
+/* the same connections as text, for screen readers and for checking by eye */
+function graphText(g){ const byId=Object.fromEntries(g.nodes.map(n=>[n.id,n]));
+ const name=id=>{const n=byId[id]; if(!n)return id; return n.type==='finding'?n.id+' '+n.label:n.type==='group'?n.label+' ('+n.ids.join(', ')+')':n.label;}; // escaped by the caller
+ const verb={subtest:'has subtest',discovered:'discovered',impacts:'affects',cleanup:'left cleanup artifact',chain:'led to'};
+ return g.edges.map(e=>`<li>${esc(name(e.s))} <b>${verb[e.kind]||e.kind}</b> ${esc(name(e.t))}${e.note?` — ${esc(e.note)}`:''}</li>`).join('');
 }
 
 function cvssBreak(vec){ if(!vec||vec==='—') return ''; const map={AV:'Attack Vector',AC:'Complexity',PR:'Privileges',UI:'User Interaction',S:'Scope',C:'Confidentiality',I:'Integrity',A:'Availability'};
@@ -264,6 +301,7 @@ function cvssBreak(vec){ if(!vec||vec==='—') return ''; const map={AV:'Attack 
    $('.risk-cap').textContent=`Highest severity among ${plural(total,'finding')}`; }
  else { rw.textContent='No findings'; rw.style.color='var(--ok)'; $('.risk-cap').textContent='Nothing was reported in this engagement.'; }
  $('#riskscore').innerHTML=RISK.score!=null?`${esc(RISK.model||'Score')} up to <b>${(+RISK.score).toFixed(1)}</b>`:'';
+ $('#sevbar').setAttribute('role','img'); $('#sevbar').setAttribute('aria-label','Severity mix: '+SEV_ORDER.filter(k=>counts[k]).map(k=>counts[k]+' '+k).join(', '));
  $('#sevbar').innerHTML=SEV_ORDER.filter(k=>counts[k]).map(k=>`<span style="width:${counts[k]/total*100}%;background:var(--sev-${k})" title="${counts[k]} ${k}"></span>`).join('');
  $('#sevlegend').innerHTML=SEV_ORDER.filter(k=>counts[k]).map(k=>`<span class="sl"><i style="background:var(--sev-${k})"></i>${cap1(k)} <b>${counts[k]}</b></span>`).join('');
  const fixed=FINDINGS.filter(f=>f.status==='remediated').length, ts=R.tcStats;
@@ -275,7 +313,7 @@ function cvssBreak(vec){ if(!vec||vec==='—') return ''; const map={AV:'Attack 
  $$('#ov-charts h3, #toprisk-card h3').forEach(h=>h.insertAdjacentHTML('afterbegin',agg));
  const rows=ASSETS.map(a=>({n:a.n,total:Object.values(a.sevs).reduce((x,y)=>x+y,0),sevs:a.sevs})).sort((x,y)=>y.total-x.total).slice(0,12);
  const max=Math.max(1,...rows.map(r=>r.total));
- $('#assetbars').innerHTML=rows.length?rows.map(r=>`<div class="abar" role="button" tabindex="0" data-jump-asset="${esc(r.n)}"><div class="ab-top"><span class="ab-name mono">${esc(r.n)}</span><span class="ab-ct tnum">${plural(r.total,'finding')}</span></div><div class="ab-track">${SEV_ORDER.filter(k=>r.sevs[k]).map(k=>`<span style="width:${r.sevs[k]/max*100}%;background:var(--sev-${k})" title="${r.sevs[k]} ${k}"></span>`).join('')}</div></div>`).join(''):'<div class="sub" style="margin:0">No assets are linked to these findings.</div>';
+ $('#assetbars').innerHTML=rows.length?rows.map(r=>`<div class="abar" role="button" tabindex="0" data-jump-asset="${esc(r.n)}"><div class="ab-top"><span class="ab-name mono">${esc(r.n)}</span><span class="ab-ct tnum">${plural(r.total,'finding')}</span></div><span class="sr-only">${esc(SEV_ORDER.filter(k=>r.sevs[k]).map(k=>r.sevs[k]+' '+k).join(', '))}</span><div class="ab-track" aria-hidden="true">${SEV_ORDER.filter(k=>r.sevs[k]).map(k=>`<span style="width:${r.sevs[k]/max*100}%;background:var(--sev-${k})" title="${r.sevs[k]} ${k}"></span>`).join('')}</div></div>`).join(''):'<div class="sub" style="margin:0">No assets are linked to these findings.</div>';
  const bar=(label,n,of,color,txt,lc)=>`<div class="bar"><span class="bl"${lc?` style="color:${lc}"`:''}>${label}</span><div class="track"><div class="fill" style="width:${of?Math.round(100*n/of):0}%;background:${color}"></div></div><span class="bv tnum">${txt}</span></div>`;
  const pct=n=>total?Math.round(100*n/total):0, by=g=>FINDINGS.filter(f=>f.status===g).length;
  const prog=by('progress'), acc=by('accepted'), open=total-fixed-prog-acc;
@@ -372,9 +410,14 @@ if($('#gallery')) $('#gallery').innerHTML=IMAGES.map(({e,f})=>`<figure class="gc
 
 /* ===== attack narrative ===== */
 if(HAS.has('attack')){
- if(BIG_GRAPH) $('#attack-sub').textContent='The test-case → finding graph for this engagement, with attack chains. Assets are left out at this size; see the Assets page. Hover or focus a node to trace its path.';
  const G=buildGraph();
- if(G.edges.length) renderGraph($('#agraph-full'),G,false);
+ if(G.edges.length){ renderGraph($('#agraph-full'),G,false);
+   const wrap=$('#agraph-full').closest('.graphwrap');
+   wrap.insertAdjacentHTML('beforebegin',`<div class="gzoom" role="group" aria-label="Zoom"><button type="button" data-z="0.8" aria-label="Zoom out">−</button><span class="gz-level" aria-live="polite">100%</span><button type="button" data-z="1.25" aria-label="Zoom in">+</button><button type="button" data-z="0">Fit</button><button type="button" data-z="reset">100%</button><span class="hint">drag, arrow keys or ctrl+wheel</span></div>`);
+   wrap.previousElementSibling.addEventListener('click',e=>{const b=e.target.closest('[data-z]'); if(!b)return; const svg=wrap.querySelector('svg.agraph');
+     if(b.dataset.z==='reset') zoomGraph(wrap,1/(+(svg.dataset.z||1))); else zoomGraph(wrap,+b.dataset.z);});
+   if(G.nodes.length>40) requestAnimationFrame(()=>zoomGraph(wrap,0));
+   $('#chain-h').insertAdjacentHTML('beforebegin',`<details class="gtext"><summary>The graph as text (${plural(G.edges.length,'connection')})</summary><ul>${graphText(G)}</ul></details>`); }
  else { const w=$('#agraph-full').closest('.graphwrap'); w.outerHTML='<div class="card pad sub" style="margin:0">No connections between test cases, findings and assets are recorded for this engagement.</div>'; $$('#attack .glegend').forEach(x=>x.remove()); }
  if(!CHAIN.length){ $('#chain-card').remove(); $('#chain-h').remove(); }
  else {
@@ -454,8 +497,9 @@ setAud('exec');
 $('#themebtn').onclick=()=>{const r=document.documentElement; r.dataset.reportTheme=r.dataset.reportTheme==='light'?'dark':'light';};
 
 /* print: every finding's attack path drawn (they are otherwise drawn on first open) */
-function preparePrint(){ Object.values(FNODES).forEach(ensureFpath); }
+function preparePrint(){ Object.values(FNODES).forEach(ensureFpath); document.querySelectorAll('details.gtext').forEach(d=>d.open=true); }
 window.addEventListener('beforeprint',preparePrint);
+try{ matchMedia('print').addEventListener('change',e=>{ if(e.matches) preparePrint(); }); }catch(e){}
 try{ matchMedia('print').addEventListener('change',m=>{ if(m.matches) preparePrint(); }); }catch(e){}
 
 stampIcons();
