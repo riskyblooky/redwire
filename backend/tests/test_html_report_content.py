@@ -183,3 +183,12 @@ def test_theme_logo_and_colours_are_used_only_when_valid():
     assert data["meta"]["subtitle"] == "Q4 test" and data["meta"]["footer"] == "ACME internal"
     svg = SimpleNamespace(logo_base64=base64.b64encode(b"<svg onload=x>").decode())
     assert _payload(_gen([_section(SectionType.FINDINGS, "F")], theme=svg).generate())["theme"]["logo"] is None
+
+
+def test_viewer_assembles_from_its_sources():
+    from utils.reports.html_template import assembled_template
+    page = assembled_template()
+    for marker in ("__REPORT_CSS__", "__REPORT_JS__", "__FONT_FACES__", "__LOGO_DATA_URI__"):
+        assert marker not in page, marker
+    assert page.count("@font-face") == 4 and page.count("<script>") == 1
+    assert page.count("/*__REPORT_DATA__*/") == 1

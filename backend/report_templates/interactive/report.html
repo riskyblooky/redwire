@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>RedWire Report</title>
+<link rel="icon" type="image/png" href="__LOGO_DATA_URI__">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style id="fonts">__FONT_FACES__</style>
+<style>
+__REPORT_CSS__</style>
+
+<noscript><div class="noscript card">This report is an interactive document and needs JavaScript to display its contents. Open it in a current web browser, or ask the sender for the PDF edition.</div></noscript>
+
+<div class="tlp" id="banner-top" hidden></div>
+
+<header>
+  <div class="hd-in">
+    <div class="brand">
+      <img class="logo" alt="" id="hdlogo">
+      <div><div class="t1"></div><div class="t2"></div></div>
+    </div>
+    <div class="hd-spacer"></div>
+    <div class="aud" role="group" aria-label="Level of detail">
+      <button type="button" data-aud="exec" aria-pressed="true" title="Executive: summary and remediation"><i data-ic="bar-chart"></i>Executive</button>
+      <button type="button" data-aud="security" aria-pressed="false" title="Security: full technical detail"><i data-ic="shield"></i>Security</button>
+      <button type="button" data-aud="dev" aria-pressed="false" title="Developer: remediation first, full detail"><i data-ic="code"></i>Developer</button>
+    </div>
+    <button type="button" class="iconbtn" id="themebtn" title="Toggle light / dark" aria-label="Toggle light or dark theme">
+      <i class="moon" data-ic="moon"></i>
+      <i class="sun" data-ic="sun"></i>
+    </button>
+  </div>
+</header>
+
+<div class="pw">
+<div class="pw-head"><div class="tlp tlp-print"></div></div>
+<div class="pw-body">
+<div class="shell">
+  <nav class="side" aria-label="Report contents" id="sidenav"></nav>
+
+  <main id="main">
+    <div class="printcover" id="printcover"></div>
+
+    <!-- ============ OVERVIEW ============ -->
+    <section class="view active first-print" id="overview" aria-labelledby="h-overview">
+      <div class="eyebrow">Overview</div>
+      <h2 class="page-h" id="h-overview">Engagement at a glance</h2>
+      <p class="sub" id="ov-sub"></p>
+
+      <div class="hero" id="hero">
+        <div class="card riskcard" id="riskcard">
+          <div>
+            <div class="risk-word"></div>
+            <div class="risk-cap"></div>
+            <div class="risk-score" id="riskscore"></div>
+          </div>
+          <div class="md" id="ov-summary"></div>
+          <div class="risk-sevbar">
+            <div class="sevbar-track" id="sevbar"></div>
+            <div class="sevbar-legend" id="sevlegend"></div>
+          </div>
+          <div class="risk-metrics" id="risk-metrics"></div>
+        </div>
+        <div class="card pad metacard">
+          <div class="meta-grid" id="metagrid"></div>
+        </div>
+      </div>
+
+      <div class="tiles" id="tiles"></div>
+
+      <div class="two" id="ov-charts">
+        <div class="card pad">
+          <div class="ch-h"><h3>Exposure by asset</h3><span class="hint">findings per system</span></div>
+          <div class="assetbars" id="assetbars"></div>
+        </div>
+        <div class="card pad">
+          <div class="ch-h"><h3>Remediation status</h3><span class="hint" id="remedhint"></span></div>
+          <div class="bars" id="remedbars"></div>
+          <div class="ch-h" style="margin-top:20px"><h3>Remediated by severity</h3><span class="hint">remediated / total</span></div>
+          <div class="bars" id="retestbars"></div>
+        </div>
+      </div>
+
+      <div class="card pad" id="toprisk-card" style="margin-top:16px">
+        <div class="ch-h"><h3>Top risks</h3><span class="hint">highest scored</span></div>
+        <div class="toprisk" id="toprisk"></div>
+      </div>
+
+      <div class="card pad" id="classif-card" style="margin-top:16px" hidden>
+        <div class="ch-h"><h3>Classification</h3></div>
+        <div class="mlegend" id="mlegend"></div>
+        <div class="dist-block" id="mdist"></div>
+      </div>
+    </section>
+
+    <!-- ============ FINDINGS ============ -->
+    <section class="view" id="findings" aria-labelledby="h-findings">
+      <div class="eyebrow">Findings</div>
+      <h2 class="page-h" id="h-findings">Findings</h2>
+      <p class="sub">Each finding with its rating, status and affected assets. Expand one for the detail, evidence and recommended fix; the detail level follows the switch at the top.</p>
+      <div class="toolbar">
+        <label class="search"><i data-ic="search"></i><span class="sr-only">Search findings</span><input id="fsearch" type="search" placeholder="Search findings, assets, categories…"></label>
+        <label><span class="sr-only">Sort findings</span><select class="selct" id="fsort"><option value="id">Sort: Report order</option><option value="sev">Sort: Severity</option><option value="cvss">Sort: Score</option><option value="status">Sort: Status</option></select></label>
+      </div>
+      <div class="fchips" id="fchips" role="group" aria-label="Filter findings">
+        <button type="button" class="fchip" data-sev="critical" aria-pressed="false">Critical</button>
+        <button type="button" class="fchip" data-sev="high" aria-pressed="false">High</button>
+        <button type="button" class="fchip" data-sev="medium" aria-pressed="false">Medium</button>
+        <button type="button" class="fchip" data-sev="low" aria-pressed="false">Low</button>
+        <button type="button" class="fchip" data-sev="info" aria-pressed="false">Info</button>
+        <button type="button" class="fchip" data-status="open" aria-pressed="false" style="margin-left:6px">Unresolved only</button>
+      </div>
+      <p class="sr-only" id="fcount" aria-live="polite"></p>
+      <div class="flist" id="flist"></div>
+    </section>
+
+    <!-- ============ TEST CASES ============ -->
+    <section class="view" id="testcases" aria-labelledby="h-testcases">
+      <div class="eyebrow">Test Cases</div>
+      <h2 class="page-h" id="h-testcases">Test cases</h2>
+      <p class="sub">The tests in this engagement, by area, with their result. Passed tests show where controls held.</p>
+      <div class="tiles" id="tc-tiles" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
+      <div class="card pad"><div id="tclist"></div></div>
+    </section>
+
+    <!-- ============ ATTACK NARRATIVE ============ -->
+    <section class="view" id="attack" aria-labelledby="h-attack">
+      <div class="eyebrow">Attack Narrative</div>
+      <h2 class="page-h" id="h-attack">How the findings connect</h2>
+      <p class="sub" id="attack-sub">The test-case → finding → asset graph for this engagement. Hover or focus a node to trace its path; select a finding to open it.</p>
+      <div class="graphwrap" tabindex="0" aria-label="Attack graph (scrollable)"><div id="agraph-full"></div></div>
+      <div class="glegend">
+        <span class="lgtitle">Nodes</span>
+        <span class="lgi"><i data-ic="check-square" style="color:var(--ent-testcase)"></i>Test case</span>
+        <span class="lgi"><i data-ic="bug" style="color:var(--sev-critical)"></i>Finding</span>
+        <span class="lgi"><i data-ic="server" style="color:var(--ent-asset)"></i>Asset</span>
+        <span class="lgi"><i data-ic="trash-2" style="color:var(--ent-cleanup)"></i>Cleanup artifact</span>
+      </div>
+      <div class="glegend">
+        <span class="lgtitle">Edges</span>
+        <span class="lgi"><span class="ln" style="color:var(--ink-faint)"></span>Subtest (solid grey)</span>
+        <span class="lgi"><span class="ln" style="color:var(--brand)"></span>Discovered (solid)</span>
+        <span class="lgi"><span class="ln" style="border-top-style:dashed;color:var(--sev-low)"></span>Impacts asset (dashed)</span>
+        <span class="lgi"><span class="ln" style="border-top-style:dotted;color:var(--warn)"></span>Cleanup (dotted)</span>
+        <span class="lgi"><span class="ln" style="color:#818cf8;border-top-width:3px"></span>Attack chain (bold)</span>
+      </div>
+      <h3 style="margin:28px 0 12px; font-size:16px" id="chain-h">The chain, in words</h3>
+      <div class="card pad" id="chain-card">
+        <ol class="chain" id="chain" style="list-style:none; padding:0; margin:6px 0 0"></ol>
+      </div>
+    </section>
+
+    <!-- ============ ASSETS ============ -->
+    <section class="view" id="assets" aria-labelledby="h-assets">
+      <div class="eyebrow">Assets</div>
+      <h2 class="page-h" id="h-assets">Affected assets</h2>
+      <p class="sub">Systems with at least one finding in this report, and their exposure.</p>
+      <div class="tbl-wrap">
+        <table class="data" id="assettable"></table>
+      </div>
+    </section>
+
+    <!-- ============ EVIDENCE ============ -->
+    <section class="view" id="evidence" aria-labelledby="h-evidence">
+      <div class="eyebrow">Evidence</div>
+      <h2 class="page-h" id="h-evidence">Evidence gallery</h2>
+      <p class="sub">Images attached to the findings in this report. Select one to enlarge.</p>
+      <div class="gallery" id="gallery"></div>
+    </section>
+
+    <!-- ============ CLEANUP ============ -->
+    <section class="view" id="cleanup" aria-labelledby="h-cleanup">
+      <div class="eyebrow">Cleanup</div>
+      <h2 class="page-h" id="h-cleanup">Cleanup artifacts</h2>
+      <p class="sub">Artifacts created during testing, where they are, and whether they have been removed. Confirm each one is gone.</p>
+      <div class="tbl-wrap">
+        <table class="data" id="cleantable"></table>
+      </div>
+    </section>
+
+    <div id="pages"></div>
+  </main>
+</div>
+</div>
+<div class="pw-foot"><div class="tlp tlp-print"></div></div>
+</div>
+
+<div class="bottombar" id="bottombar">
+  <div class="tlp tlp-bottom" id="banner-bottom" hidden></div>
+  <div class="footer" id="footer"></div>
+</div>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lbcap"><button type="button" class="lb-close" id="lbclose" aria-label="Close image">✕</button><div class="lb-in"><div id="lbimg"></div><div class="lb-cap" id="lbcap"></div></div></div>
+<div id="gtip" class="gtip" hidden></div>
+<div id="gpop" class="gpop" role="dialog" aria-label="Graph node" hidden></div>
+
+<script>
+/*__REPORT_DATA__*/
+__REPORT_JS__</script>

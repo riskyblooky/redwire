@@ -424,11 +424,8 @@ class HTMLReportGenerator:
         embedded as data URIs)."""
         import json as _json
         data = self._build_report_data()
-        # backend/report_templates — this file is backend/utils/reports/html_report.py
-        tmpl_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-                                 'report_templates', 'interactive', 'report.template.html')
-        with open(tmpl_path, 'r', encoding='utf-8') as fh:
-            tmpl = fh.read()
+        from utils.reports.html_template import assembled_template
+        tmpl = assembled_template()
         # Every "<" is written as < (the same string to JSON and JS), so
         # no field can end the <script> element ("</script") or put the HTML
         # parser into its double-escaped state ("<!--" then "<script"), where

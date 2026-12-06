@@ -216,7 +216,7 @@ def test_md_empty_returns_empty():
 # template sink escapes via esc() (pinned statically below, and verified in a
 # browser when the template was fixed).
 
-_TEMPLATE = Path(html_report.__file__).resolve().parents[2] / "report_templates" / "interactive" / "report.template.html"
+_TEMPLATE = Path(html_report.__file__).resolve().parents[2] / "report_templates" / "interactive" / "report.js"
 
 
 
