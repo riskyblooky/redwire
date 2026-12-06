@@ -31,8 +31,12 @@ def _color(value):
 
 
 def _mk(mark):
-    """A portion mark for the payload: token + its level colour."""
-    return {'mark': mark.token, 'mc': _color(mark.color) if mark.token else None}
+    """A portion mark for the payload: token + its level colour, and the
+    level itself ('lv') for the viewer's "at or below" filter."""
+    out = {'mark': mark.token, 'mc': _color(mark.color) if mark.token else None}
+    if mark.level:
+        out['lv'] = mark.level
+    return out
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -269,7 +273,8 @@ class HTMLReportGenerator:
                                'sz': getattr(e.src, 'file_size', None)})
             src, si = f.src, f.score
             findings.append({
-                'id': f.ref, 'sev': f.severity.lower(), 'status': f.status_group,
+                'id': f.ref, 'uid': str(getattr(src, 'id', '') or ''),
+                'sev': f.severity.lower(), 'status': f.status_group,
                 'slabel': self.finding_statuses.label(f.status) or _title_case(f.status) or 'Open',
                 # 'cvss' stays numeric for sorting (nominal for categorical
                 # models); 'num' says whether it is a real score to display.
@@ -292,6 +297,7 @@ class HTMLReportGenerator:
             src = t.src
             testcases.append({
                 'id': t.ref, 'num': t.number, 'label': t.title, 'status': t.status_label,
+                'st': t.status, 'ex': bool(getattr(src, 'is_executed', None)),
                 'cat': _title_case(t.category) if t.category else '', 'assets': t.assets,
                 **_mk(t.mark), 'parent': t.parent_ref,
                 'finds': [x.ref for x in t.findings if x.ref] if f_items else [],
@@ -333,7 +339,8 @@ class HTMLReportGenerator:
             'n': len(f_items),
         }
         tc_stats = {'total': len(t_items), 'executed': ts['executed'], 'passed': ts['passed'],
-                    'failed': ts['failed'], 'detected': ts['detected']} if t_items else None
+                    'failed': ts['failed'], 'detected': ts['detected'], 'partial': ts['partial'],
+                    'missed': ts['missed'], 'detection': doc.shows_detection} if t_items else None
 
         # Marking: banner colours, legend, and marks for page headings and
         # aggregates (the highest portion they summarise, as in the PDF tables).
@@ -347,6 +354,13 @@ class HTMLReportGenerator:
                            if m and m.show_legend else []),
                 'heading': _mk(doc.structural_mark),
                 'agg': _mk(doc.table_mark([f.mark for f in f_items]) if f_items else doc.default_mark),
+                # The ladder, lowest first: [abbr, banner text, rank, bg, fg]. The
+                # viewer's "at or below" filter recomputes the banner from it,
+                # never lower than the engagement default ('floor').
+                'levels': (sorted([[abbr, full or abbr, m._rank(abbr), _color(bg), _color(fg)]
+                                   for abbr, full, bg, fg in m.legend_entries()], key=lambda x: x[2])
+                           if m else []),
+                'floor': doc.default_mark.level or doc.banner.level,
             }
 
         # Layout → table of contents. One executive-summary TEXT section (its

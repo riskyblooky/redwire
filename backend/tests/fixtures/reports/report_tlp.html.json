@@ -27,6 +27,7 @@
       ],
       "findings": [],
       "group": "open",
+      "lv": "GREEN",
       "mark": "TLP:GREEN",
       "mc": "#33FF00",
       "note": "<p>Beacon dropped during lateral movement.</p>",
@@ -40,6 +41,7 @@
       "assets": [],
       "findings": [],
       "group": "remediated",
+      "lv": "GREEN",
       "mark": "TLP:GREEN",
       "mc": "#33FF00",
       "note": "<p>Created for the spray.</p>",
@@ -63,6 +65,7 @@
       "ev": [],
       "id": "F01",
       "impact": "<p>Full read of the <code>users</code> table.</p>",
+      "lv": "AMBER",
       "mark": "TLP:AMBER",
       "mc": "#FFC000",
       "model": "CVSS 3.1",
@@ -76,6 +79,7 @@
       "steps": "<ol>\n<li>Send <code>q='</code></li>\n<li>Observe the error</li>\n</ol>",
       "tech": "<pre><code class=\"language-sql\">SELECT * FROM items WHERE name LIKE '%{q}%'\n</code></pre>",
       "title": "SQL injection in search",
+      "uid": "f-1",
       "vec": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
     },
     {
@@ -89,6 +93,7 @@
       "ev": [],
       "id": "F02",
       "impact": "",
+      "lv": "GREEN",
       "mark": "TLP:GREEN",
       "mc": "#33FF00",
       "model": "CVSS 3.1",
@@ -102,6 +107,7 @@
       "steps": "",
       "tech": "",
       "title": "Kerberoastable service account <svc_sql>",
+      "uid": "f-2",
       "vec": "—"
     },
     {
@@ -115,6 +121,7 @@
       "ev": [],
       "id": "F03",
       "impact": "",
+      "lv": "GREEN",
       "mark": "TLP:GREEN",
       "mc": "#33FF00",
       "model": "CVSS 3.1",
@@ -128,6 +135,7 @@
       "steps": "",
       "tech": "",
       "title": "SMB signing not required",
+      "uid": "f-4",
       "vec": "—"
     },
     {
@@ -141,6 +149,7 @@
       "ev": [],
       "id": "F04",
       "impact": "",
+      "lv": "GREEN",
       "mark": "TLP:GREEN",
       "mc": "#33FF00",
       "model": "CVSS 3.1",
@@ -154,6 +163,7 @@
       "steps": "",
       "tech": "",
       "title": "Missing HSTS",
+      "uid": "f-5",
       "vec": "—"
     },
     {
@@ -167,6 +177,7 @@
       "ev": [],
       "id": "F05",
       "impact": "",
+      "lv": "CLEAR",
       "mark": "TLP:CLEAR",
       "mc": "#FFFFFF",
       "model": "CVSS 3.1",
@@ -180,11 +191,13 @@
       "steps": "",
       "tech": "",
       "title": "Verbose server banner",
+      "uid": "f-3",
       "vec": "—"
     }
   ],
   "marking": {
     "agg": {
+      "lv": "AMBER",
       "mark": "TLP:AMBER",
       "mc": "#FFC000"
     },
@@ -192,7 +205,9 @@
     "bg": "#FFC000",
     "dist": "",
     "fg": "#000000",
+    "floor": "GREEN",
     "heading": {
+      "lv": "CLEAR",
       "mark": "TLP:CLEAR",
       "mc": "#FFFFFF"
     },
@@ -214,6 +229,36 @@
       ],
       [
         "RED",
+        "#FF0033",
+        "#FFFFFF"
+      ]
+    ],
+    "levels": [
+      [
+        "CLEAR",
+        "CLEAR",
+        0,
+        "#FFFFFF",
+        "#000000"
+      ],
+      [
+        "GREEN",
+        "GREEN",
+        1,
+        "#33FF00",
+        "#000000"
+      ],
+      [
+        "AMBER",
+        "AMBER",
+        2,
+        "#FFC000",
+        "#000000"
+      ],
+      [
+        "RED",
+        "RED",
+        3,
         "#FF0033",
         "#FFFFFF"
       ]
@@ -264,6 +309,7 @@
   "pages": [
     {
       "html": "<table>\n<thead>\n<tr>\n<th>Tool</th>\n<th>Version</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>nmap</td>\n<td>7.94</td>\n</tr>\n</tbody>\n</table>",
+      "lv": "CLEAR",
       "mark": "TLP:CLEAR",
       "mc": "#FFFFFF",
       "title": "Appendix"
@@ -277,14 +323,18 @@
   },
   "summary": {
     "html": "<p>ACME engaged us for <strong>two weeks</strong>. &lt;script&gt;alert(1)&lt;/script&gt; Key risks:</p>\n<ol>\n<li>Injection</li>\n<li>AD hygiene</li>\n</ol>",
+    "lv": "AMBER",
     "mark": "TLP:AMBER",
     "mc": "#FFC000",
     "title": "Executive Summary"
   },
   "tcStats": {
     "detected": 0,
+    "detection": false,
     "executed": 2,
     "failed": 1,
+    "missed": 0,
+    "partial": 0,
     "passed": 1,
     "total": 3
   },
@@ -294,15 +344,18 @@
       "assets": [],
       "cat": "Ad",
       "desc": "<p>Request TGS for SPN accounts.</p>",
+      "ex": false,
       "expected": "",
       "finds": [],
       "id": "T1",
       "label": "Kerberoasting",
+      "lv": "GREEN",
       "mark": "TLP:GREEN",
       "mc": "#33FF00",
       "notes": "",
       "num": "1",
       "parent": null,
+      "st": "none",
       "status": "Not Executed",
       "steps": ""
     },
@@ -311,15 +364,18 @@
       "assets": [],
       "cat": "Web",
       "desc": "",
+      "ex": true,
       "expected": "",
       "finds": [],
       "id": "T2",
       "label": "Input validation",
+      "lv": "GREEN",
       "mark": "TLP:GREEN",
       "mc": "#33FF00",
       "notes": "",
       "num": "2",
       "parent": null,
+      "st": "fail",
       "status": "Fail",
       "steps": ""
     },
@@ -328,17 +384,20 @@
       "assets": [],
       "cat": "Web",
       "desc": "",
+      "ex": true,
       "expected": "",
       "finds": [
         "F01"
       ],
       "id": "T3",
       "label": "SQLi in search",
+      "lv": "CLEAR",
       "mark": "TLP:CLEAR",
       "mc": "#FFFFFF",
       "notes": "",
       "num": "2.1",
       "parent": "T2",
+      "st": "pass",
       "status": "Pass",
       "steps": "<p>Fuzz <code>q</code></p>"
     }
@@ -351,18 +410,21 @@
   },
   "toc": [
     {
+      "lv": "CLEAR",
       "mark": "TLP:CLEAR",
       "mc": "#FFFFFF",
       "title": "Findings",
       "view": "findings"
     },
     {
+      "lv": "CLEAR",
       "mark": "TLP:CLEAR",
       "mc": "#FFFFFF",
       "title": "Test Cases",
       "view": "testcases"
     },
     {
+      "lv": "CLEAR",
       "mark": "TLP:CLEAR",
       "mc": "#FFFFFF",
       "title": "Cleanup",

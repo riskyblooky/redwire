@@ -8,7 +8,7 @@ import json
 import re
 
 from models.report_layout import SectionType
-from tests.report_factories import _engagement, _evidence, _finding, _profile, _section, _tc
+from tests.report_factories import _LEVELS, _engagement, _evidence, _finding, _profile, _section, _tc
 from utils.reports import HTMLReportGenerator
 
 
@@ -88,7 +88,9 @@ def test_toc_follows_layout_order_and_titles_and_summary_goes_to_overview():
 def test_executed_counts_only_executed_tests():
     tcs = [_tc("a", is_executed=True, is_successful=True), _tc("b"), _tc("c")]
     data = _payload(_gen([_section(SectionType.TESTCASES, "T")], testcases=tcs).generate())
-    assert data["tcStats"] == {"total": 3, "executed": 1, "passed": 1, "failed": 0, "detected": 0}
+    assert data["tcStats"] == {"total": 3, "executed": 1, "passed": 1, "failed": 0, "detected": 0,
+                               "partial": 0, "missed": 0, "detection": False}
+    assert [(t["st"], t["ex"]) for t in data["testcases"]] == [("pass", True), ("none", False), ("none", False)]
 
 
 def test_risk_score_only_for_numeric_models():
@@ -118,6 +120,24 @@ def test_banner_colours_legend_and_marks_come_from_the_profile():
     assert mk["agg"]["mark"] == "(S)" and data["findings"][0]["mc"] == "#C8102E"
     fields = {k: (v, c) for k, v, c in data["meta"]["fields"]}
     assert fields["Classification"] == ("SECRET", "#C8102E") and "Prepared by" not in fields
+
+
+def test_payload_carries_levels_for_the_at_or_below_view():
+    # the viewer's ?ceiling= filter needs each portion's level, the ladder in
+    # rank order (profile order may differ) and the engagement default
+    levels = [_LEVELS[2], _LEVELS[0], _LEVELS[3], _LEVELS[1]]
+    f = _finding("A", classification_level="S")
+    f.id = "uuid-a"
+    annex = _section(SectionType.TEXT, "Annex", level="S")
+    annex.content = "Crown jewels."
+    data = _payload(_gen([_section(SectionType.FINDINGS, "F"), annex],
+                         [f, _finding("B")], profile=_profile(levels=levels)).generate())
+    mk = data["marking"]
+    assert [lv[0] for lv in mk["levels"]] == ["U", "C", "S", "TS"] and mk["levels"][2][1:] == ["SECRET", 2, "#C8102E", "#FFFFFF"]
+    assert mk["floor"] == "C"
+    assert [(x["lv"], x["uid"]) for x in data["findings"]][0] == ("S", "uuid-a")
+    assert data["findings"][1]["lv"] == "C"
+    assert [(pg["title"], pg["lv"]) for pg in data["pages"]] == [("Annex", "S")]
 
 
 def test_unmarked_report_has_no_marks():

@@ -30,6 +30,50 @@ const R=window.__REPORT__||{};
 const SRC=(document.currentScript&&document.currentScript.textContent)||'';
 const MANIFEST=window.__MANIFEST__||null;
 { const bf=document.getElementById('bootfail'); if(bf) bf.remove(); }
+
+/* ===== "at or below" view: ?ceiling=<level> drops every portion marked above
+   that level before anything renders, and recomputes the banner, counts and
+   figures from what is left. The hidden portions are still inside the file. ===== */
+const CEIL=(function(){
+ let want=''; try{ want=new URLSearchParams(location.search).get('ceiling')||''; }catch(e){}
+ const M=R.marking||{}, L=M.levels||[]; if(!want||!L.length) return null;
+ const rank=Object.fromEntries(L.map(l=>[l[0],l[2]])), topR=Math.max(...L.map(l=>l[2]));
+ if(!(want in rank)) return null;
+ const cr=rank[want], rk=lv=>lv==null?-1:(lv in rank?rank[lv]:topR+1);
+ const ok=o=>rk(o&&o.lv)<=cr;
+ const hid={findings:0,evidence:0,testcases:0,cleanup:0,sections:0};
+ const F=(R.findings||[]).filter(f=>ok(f)||(hid.findings++,false));
+ F.forEach(f=>{ f.ev=(f.ev||[]).filter(e=>ok(e)||(hid.evidence++,false)); });
+ const fids=new Set(F.map(f=>f.id));
+ const T=(R.testcases||[]).filter(t=>ok(t)||(hid.testcases++,false));
+ const tids=new Set(T.map(t=>t.id));
+ T.forEach(t=>{ t.finds=(t.finds||[]).filter(x=>fids.has(x)); if(t.parent&&!tids.has(t.parent)) t.parent=null; });
+ const C=(R.cleanup||[]).filter(c=>ok(c)||(hid.cleanup++,false));
+ C.forEach(c=>{ c.findings=(c.findings||[]).filter(x=>fids.has(x)); });
+ R.pages=(R.pages||[]).map(pg=>ok(pg)?pg:(hid.sections++,null));
+ if(R.summary&&!ok(R.summary)){ R.summary=null; hid.sections++; }
+ const vids=new Set((R.chainVault||[]).map(v=>v.id));
+ R.chain=(R.chain||[]).filter(c=>[c.s,c.t].every(x=>fids.has(x)||tids.has(x)||vids.has(x)));
+ const atype=Object.fromEntries((R.assets||[]).map(a=>[a.n,a.type])), am={};
+ F.forEach(f=>f.assets.forEach(n=>{ const d=am[n]=am[n]||{n,type:atype[n]||'',sevs:{}}; d.sevs[f.sev]=(d.sevs[f.sev]||0)+1; }));
+ R.findings=F; R.testcases=T; R.cleanup=C; R.assets=Object.values(am);
+ const order=['critical','high','medium','low','info'], top1=order.find(k=>F.some(f=>f.sev===k));
+ const numeric=F.filter(f=>f.num!==false&&f.cvss);
+ R.risk={rating:top1?top1.toUpperCase():null, score:numeric.length?Math.max(...numeric.map(f=>f.cvss)):null,
+   model:numeric.length?(R.risk||{}).model:null, n:F.length};
+ if(R.tcStats){ const cnt=fn=>T.filter(fn).length;
+   R.tcStats={...R.tcStats,total:T.length,executed:cnt(t=>t.ex),passed:cnt(t=>t.st==='pass'),failed:cnt(t=>t.st==='fail'),
+     detected:cnt(t=>t.dout==='detected'),partial:cnt(t=>t.dout==='partial'),missed:cnt(t=>t.dout==='missed')}; }
+ // banner: the highest level still shown, never below the engagement default
+ const lvls=[M.floor].concat(F.map(f=>f.lv),F.flatMap(f=>f.ev.map(e=>e.lv)),T.map(t=>t.lv),C.map(c=>c.lv),
+   R.pages.filter(Boolean).map(x=>x.lv),R.summary?[R.summary.lv]:[]).filter(Boolean);
+ const issued=M.banner;
+ const best=lvls.reduce((a,b)=>rk(b)>rk(a)?b:a,lvls[0]), entry=L.find(l=>l[0]===best);
+ if(entry){ M.banner=entry[1]; M.bg=entry[3]; M.fg=entry[4]; }
+ if(F.length){ const hi=F.reduce((a,b)=>rk(b.lv)>rk(a.lv)?b:a); M.agg={mark:hi.mark,mc:hi.mc,lv:hi.lv}; }
+ ((R.meta||{}).fields||[]).forEach(f=>{ if(f[0]==='Findings') f[1]=String(F.length); if(f[0]==='Classification'){ f[1]=M.banner; f[2]=M.bg; } });
+ return {abbr:want,name:(L.find(l=>l[0]===want)||[])[1]||want,hid,issued};
+})();
 // Every report string is author- or scanner-controlled; anything interpolated
 // into innerHTML / an attribute must go through esc(). Pre-rendered markdown
 // (*_html, desc, steps, …) is sanitised server-side and inserted as is.
@@ -53,14 +97,14 @@ const pillClass=g=>STATUS_GROUPS.includes(g)?g:'other';
 
 /* ===== which views this report has: the layout's order, with the findings-derived
    views (attack graph, assets, evidence) right after the findings ===== */
-const IMAGES=FINDINGS.flatMap(f=>(f.ev||[]).filter(e=>e.img).map(e=>({e,f})));
+const ALL_EV=FINDINGS.flatMap(f=>(f.ev||[]).map((e,i)=>({e,f,i}))), IMAGES=ALL_EV.filter(x=>x.e.img);
 const VIEWS=[{view:'overview',title:'Overview',icon:'layout-dashboard'}];
 TOC.forEach(t=>{
  if(t.view==='findings'){
    VIEWS.push({view:'findings',title:t.title||'Findings',icon:'bug',count:FINDINGS.length,mark:t});
    if(FINDINGS.length&&TH.graph!==false&&(TC.length||ASSETS.length||CHAIN.length)) VIEWS.push({view:'attack',title:'Attack Narrative',icon:'share-2',mark:MK.agg});
    if(ASSETS.length) VIEWS.push({view:'assets',title:'Assets',icon:'server',count:ASSETS.length,mark:MK.agg});
-   if(IMAGES.length) VIEWS.push({view:'evidence',title:'Evidence',icon:'image',count:IMAGES.length,mark:MK.agg});
+   if(ALL_EV.length) VIEWS.push({view:'evidence',title:'Evidence',icon:'image',count:ALL_EV.length,mark:MK.agg});
  } else if(t.view==='testcases') VIEWS.push({view:'testcases',title:t.title||'Test Cases',icon:'check-square',count:TC.length,mark:t});
  else if(t.view==='cleanup') VIEWS.push({view:'cleanup',title:t.title||'Cleanup',icon:'trash-2',count:CLEANUP.length,mark:t});
  else if(t.view.startsWith('page-')){const p=PAGES[+t.view.slice(5)]; if(p) VIEWS.push({view:t.view,title:p.title,icon:'file-text',mark:p,page:p});}
@@ -278,8 +322,10 @@ function cvssBreak(vec){ if(!vec||vec==='—') return ''; const map={AV:'Attack 
  $('#footer').innerHTML=parts.map(p=>`<span>${p}</span>`).join('<span aria-hidden="true">·</span>');
  $('#printcover').innerHTML=`${MK.banner?`<div class="eyebrow">${esc(MK.banner)}</div>`:''}<div class="pc-title">${esc(META.title||'Report')}</div><div class="pc-meta">${esc([META.client,META.engagement,META.date,META.ref].filter(Boolean).join(' · '))}</div>${(MK.legend||[]).length?`<div class="mlegend" style="margin-top:10px">${MK.legend.map(([l,bg,fg])=>`<span class="lv" style="background:${safeColor(bg)||'#e2e8f0'};color:${safeColor(fg)||'#0f172a'}">${esc(l)}</span>`).join('')}</div>`:''}${MK.dist?`<div class="dist-block">${esc(MK.dist)}</div>`:''}`;
 
+ // printed table of contents: the document's sections in order
+ $('#printcover').insertAdjacentHTML('beforeend',`<div class="pc-toc"><div class="eyebrow">Contents</div><ol>${VIEWS.filter(v=>!['about','evidence'].includes(v.view)).map(v=>`<li>${esc(v.title)}</li>`).join('')}</ol></div>`);
  // text pages from the layout
- $('#pages').outerHTML=PAGES.map((p,i)=>`<section class="view" id="page-${i}" aria-labelledby="h-page-${i}"><div class="eyebrow">Section</div><h2 class="page-h" id="h-page-${i}">${pm(p)}${esc(p.title)}</h2><div class="card pad"><div class="md">${p.html}</div></div></section>`).join('');
+ $('#pages').outerHTML=PAGES.map((p,i)=>!p?'':`<section class="view" id="page-${i}" aria-labelledby="h-page-${i}"><div class="eyebrow">Section</div><h2 class="page-h" id="h-page-${i}">${pm(p)}${esc(p.title)}</h2><div class="card pad"><div class="md">${p.html}</div></div></section>`).join('');
  // drop views this report doesn't have; order the rest as the nav (print follows DOM order)
  const main=$('#main');
  $$('.view').forEach(v=>{ if(!HAS.has(v.id)) v.remove(); });
@@ -332,10 +378,40 @@ function cvssBreak(vec){ if(!vec||vec==='—') return ''; const map={AV:'Attack 
  const top=[...FINDINGS].filter(f=>f.sev!=='info').sort((a,b)=>SEV[b.sev].r-SEV[a.sev].r||b.cvss-a.cvss).slice(0,5);
  if(top.length) $('#toprisk').innerHTML=top.map((f,i)=>`<div class="tr" role="button" tabindex="0" data-open="${esc(f.id)}"><span class="rank tnum">${i+1}</span><span class="chip ${f.sev}">${f.sev}</span><span class="tr-t">${pm(f)}${esc(f.title)}</span><span class="cv tnum">${esc(scoreTxt(f))}</span></div>`).join('');
  else $('#toprisk-card').remove();
+ // severity × status: every finding counted once; a cell lists its findings
+ const GL={open:'Open',progress:'In progress',remediated:'Remediated',accepted:'Risk accepted'};
+ const cols=STATUS_GROUPS.filter(g=>g!=='accepted'||FINDINGS.some(f=>f.status===g));
+ const cell=(sev,g)=>FINDINGS.filter(f=>f.sev===sev&&f.status===g).length;
+ const matrix=`<div class="card pad" id="matrix-card"><div class="ch-h"><h3>${agg}Severity by status</h3><span class="hint">select a number to list those findings</span></div>
+  <div class="tbl-wrap"><table class="data matrix"><thead><tr><th scope="col">Severity</th>${cols.map(g=>`<th scope="col" class="num">${GL[g]}</th>`).join('')}<th scope="col" class="num">Total</th></tr></thead><tbody>
+  ${SEV_ORDER.filter(k=>counts[k]).map(k=>`<tr><th scope="row"><span class="chip ${k}">${k}</span></th>${cols.map(g=>{const n=cell(k,g);
+     return `<td class="num">${n?`<button type="button" class="mcell" data-msev="${k}" data-mst="${g}" aria-label="${n} ${k} ${GL[g].toLowerCase()}">${n}</button>`:'<span class="zero" aria-label="none">·</span>'}</td>`;}).join('')}<td class="num"><b>${counts[k]}</b></td></tr>`).join('')}
+  </tbody></table></div></div>`;
+ const ts2=R.tcStats, assessed=ts2?(ts2.detected+ts2.partial+ts2.missed):0;
+ const detect=ts2&&ts2.detection&&assessed?`<div class="card pad"><div class="ch-h"><h3>${agg}Detection</h3><span class="hint">${assessed} of ${plural(ts2.total,'test case')} assessed</span></div>
+  <div class="bars">${[['Detected',ts2.detected,'var(--ok)'],['Partially detected',ts2.partial,'var(--warn)'],['Missed',ts2.missed,'var(--sev-critical)']]
+    .map(([l,n,c])=>bar(l,n,assessed,c,`${n} · ${Math.round(100*n/assessed)}%`)).join('')}</div>
+  <p class="sub" style="margin:10px 0 0">Whether the client's defences noticed each executed test.</p></div>`:'';
+ $('#ov-charts').insertAdjacentHTML('afterend',detect?`<div class="two" style="margin-top:16px">${matrix}${detect}</div>`:`<div style="margin-top:16px">${matrix}</div>`);
 })();
+(function ceilingControl(){
+ // levels below the engagement default would hide everything yet leave the
+ // banner at the default (the document's own headings carry it): not offered
+ const all=MK.levels||[], fl=(all.find(l=>l[0]===MK.floor)||[])[2], L=all.filter(l=>fl==null||l[2]>=fl);
+ if(!L.length||!$('#classif-card')||location.protocol==='blob:') return;
+ $('#classif-card').hidden=false;
+ $('#classif-card').insertAdjacentHTML('beforeend',`<label class="ceilctl">Show portions at or below <select class="selct" id="ceilsel"><option value="">Everything, as issued</option>${L.map(l=>`<option value="${esc(l[0])}"${CEIL&&CEIL.abbr===l[0]?' selected':''}>${esc(l[1])}</option>`).join('')}</select></label>
+   <p class="sub" style="margin:8px 0 0">Hides higher-classified portions on screen and in print, and recomputes the banner. Everything stays inside this file, so this does not make the file releasable at a lower level.</p>`);
+ $('#ceilsel').onchange=e=>{ try{ location.search=e.target.value?('?ceiling='+encodeURIComponent(e.target.value)):''; }catch(err){} };
+})();
+if(CEIL){ const h=CEIL.hid, parts=[[h.findings,'finding'],[h.evidence,'evidence file'],[h.testcases,'test case'],[h.cleanup,'cleanup artifact'],[h.sections,'section']].filter(x=>x[0]).map(x=>plural(x[0],x[1]));
+ $('#main').insertAdjacentHTML('afterbegin',`<div class="ceilnote" role="note"><b>Showing portions at or below ${esc(CEIL.name)}.</b> ${parts.length?`Hidden: ${esc(parts.join(', '))}. They are still inside this file, so the file itself remains ${esc(CEIL.issued||'as issued')}.`:'Nothing is hidden at this level.'} <a href="#" id="ceiloff">Show everything</a></div>`);
+ $('#ceiloff').addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); try{ location.search=''; }catch(err){} }, true); }
 
 /* ===== findings: built once, filtered and re-ordered in place ===== */
-let sevFilter=new Set(), openOnly=false, sortBy='id', q='';
+let sevFilter=new Set(), openOnly=false, sortBy='id', q='', stFilter=null, cmpOnly=false;
+const TRACK_STATES=[['','Not started'],['progress','In progress'],['fixed','Fixed, ready for retest'],['accepted','Risk accepted'],['disputed','Disputed']];
+const TRACK={}, CHG={};
 function findingHTML(f){
  const secs=[];
  if(f.desc) secs.push(`<div class="fsec"><span class="lbl">Description</span><div class="md">${f.desc}</div></div>`);
@@ -345,8 +421,8 @@ function findingHTML(f){
  if(f.cvss||f.outcome||(f.vec&&f.vec!=='—')) secs.push(`<div class="fsec depth-tech"><span class="lbl">${esc(f.model||'Score')} · ${esc(scoreTxt(f))}${f.cat?' · '+esc(f.cat):''}</span>${cvssBreak(f.vec)}</div>`);
  if(f.steps) secs.push(`<div class="fsec depth-tech"><span class="lbl">Steps to reproduce</span><div class="md">${f.steps}</div></div>`);
  if(f.tech) secs.push(`<div class="fsec depth-tech"><span class="lbl">Technical detail</span><div class="md">${f.tech}</div></div>`);
- {const evi=(f.ev||[]).filter(e=>e.img), evf=(f.ev||[]).filter(e=>!e.img);
- if(evi.length) secs.push(`<div class="fsec"><span class="lbl">Evidence</span><div class="ev-thumbs">${evi.map(e=>`<figure class="ev-thumb" role="button" tabindex="0" data-ev style="margin:0"><img src="${e.img}" alt="${esc(e.cap||'Evidence')}"><figcaption class="cap">${pm(e)}${esc(e.cap||f.id)}${e.fn?`<br><span class="mono">${esc(e.fn)}</span>`:''}</figcaption></figure>`).join('')}</div></div>`);
+ {const evi=(f.ev||[]).map((e,i)=>({...e,_i:i})).filter(e=>e.img), evf=(f.ev||[]).filter(e=>!e.img);
+ if(evi.length) secs.push(`<div class="fsec"><span class="lbl">Evidence</span><div class="ev-thumbs">${evi.map(e=>`<figure class="ev-thumb" role="button" tabindex="0" data-ev data-fid="${esc(f.id)}" data-ei="${e._i}" style="margin:0"><img src="${e.img}" alt="${esc(e.cap||'Evidence')}"><figcaption class="cap">${pm(e)}${esc(e.cap||f.id)}${e.fn?`<br><span class="mono">${esc(e.fn)}</span>`:''}</figcaption></figure>`).join('')}</div></div>`);
  if(evf.length) secs.push(`<div class="fsec"><span class="lbl">Attached files</span><div class="assettags">${evf.map(e=>`<span class="atag">${pm(e)}${esc(e.file)}${e.cap&&e.cap!==e.file?' — '+esc(e.cap):''}</span>`).join('')}</div></div>`);}
  if(f.remed) secs.push(`<div class="fsec remed"><span class="lbl" style="color:var(--ok)">Remediation</span><div class="md">${f.remed}</div></div>`);
  if(f.refs_html) secs.push(`<div class="fsec"><span class="lbl">References</span><div class="md">${f.refs_html}</div></div>`);
@@ -358,7 +434,15 @@ function findingHTML(f){
      <span class="pill ${pillClass(f.status)}">${esc(f.slabel||cap1(f.status))}</span>
      <span class="f-cvss tnum">${esc(scoreTxt(f))}</span>
      <span class="f-caret">${svgIcon('chevron-right','width="16" height="16"')}</span></button></h3>
-   <div class="f-body" id="${body}"><div class="f-sections">${secs.join('')}</div></div></article>`;
+   <div class="f-body" id="${body}"><div class="f-sections">${secs.join('')}</div>
+     <div class="ffoot">
+       <div class="trk" data-track="${esc(f.id)}"><span class="lbl">Your remediation tracking <span class="hint">kept in this tab only; export to keep it</span></span>
+         <div class="trow"><label>Status <select class="selct" data-tk="st">${TRACK_STATES.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></label>
+           <label>Owner <input type="text" data-tk="owner" maxlength="120" autocomplete="off"></label></div>
+         <label class="tnote">Note <textarea data-tk="note" rows="2" maxlength="2000"></textarea></label></div>
+       <div class="trk-print" hidden></div>
+       <div class="fnav"><button type="button" class="btn" data-step="-1">← Previous</button><button type="button" class="btn" data-handoff="${esc(f.id)}">Copy for a ticket</button><button type="button" class="btn" data-step="1">Next →</button></div>
+     </div></div></article>`;
 }
 const FNODES={};
 (function(){ const box=$('#flist'); if(!box) return;
@@ -372,7 +456,7 @@ function renderFindings(){
    status:(a,b)=>STATUS_GROUPS.indexOf(a.status)-STATUS_GROUPS.indexOf(b.status)||idx[a.id]-idx[b.id]}[sortBy];
  let shown=0;
  [...FINDINGS].sort(by).forEach(f=>{const el=FNODES[f.id];
-   let ok=!(sevFilter.size&&!sevFilter.has(f.sev)) && !(openOnly&&(f.status==='remediated'||f.status==='accepted'));
+   let ok=!(sevFilter.size&&!sevFilter.has(f.sev)) && !(openOnly&&(f.status==='remediated'||f.status==='accepted')) && !(stFilter&&f.status!==stFilter) && !(cmpOnly&&!CHG[f.id]);
    if(ok&&q){const hay=(f.id+' '+f.title+' '+f.assets.join(' ')+' '+(f.cat||'')+' '+(f.slabel||'')).toLowerCase(); ok=hay.includes(q);}
    el.hidden=!ok; if(ok)shown++; box.appendChild(el);});
  const empty=$('#fempty'); box.appendChild(empty); empty.hidden=shown>0;
@@ -412,7 +496,7 @@ if($('#assettable')) $('#assettable').innerHTML=`<thead><tr><th>${pm(MK.agg)}Ass
 })();
 
 /* ===== evidence gallery ===== */
-if($('#gallery')) $('#gallery').innerHTML=IMAGES.map(({e,f})=>`<figure class="gcard" role="button" tabindex="0" data-ev style="margin:0"><img src="${e.img}" alt="${esc(e.cap||'Evidence')}"><figcaption class="gm"><div class="gt">${pm(e)}${esc(f.id)}</div><div class="gs">${esc(e.cap||f.title)}</div></figcaption></figure>`).join('');
+if($('#gallery')) $('#gallery').innerHTML=IMAGES.map(({e,f,i})=>`<figure class="gcard" role="button" tabindex="0" data-ev data-fid="${esc(f.id)}" data-ei="${i}" style="margin:0"><img src="${e.img}" alt="${esc(e.cap||'Evidence')}"><figcaption class="gm"><div class="gt">${pm(e)}${esc(f.id)}</div><div class="gs">${esc(e.cap||f.title)}</div></figcaption></figure>`).join('');
 
 /* ===== attack narrative ===== */
 if(HAS.has('attack')){
@@ -502,7 +586,7 @@ function route(h){
  const v=show(view||'overview');
  if(!id){ window.scrollTo(0,0); requestAnimationFrame(()=>window.scrollTo(0,0)); return; }
  setTimeout(()=>{
-   if(v==='findings'){ const el=FNODES[id]; if(el){ if(el.hidden){sevFilter.clear(); openOnly=false; q=''; $('#fsearch').value=''; $$('#fchips .fchip').forEach(c=>c.setAttribute('aria-pressed','false')); renderFindings();}
+   if(v==='findings'){ const el=FNODES[id]; if(el){ if(el.hidden){sevFilter.clear(); openOnly=false; q=''; stFilter=null; cmpOnly=false; syncFilterUI(); $('#fsearch').value=''; $$('#fchips .fchip').forEach(c=>c.setAttribute('aria-pressed','false')); renderFindings();}
        setOpen(el,true); el.scrollIntoView({behavior:'smooth',block:'start'}); el.querySelector('.f-head').focus({preventScroll:true}); } }
    else if(v==='testcases') flash(document.getElementById('tc-'+id));
    else if(v==='cleanup') flash(document.getElementById('cleanup-'+id));
@@ -517,14 +601,26 @@ function nav(hash){ if(CAN_HASH){ try{ if(readHash()!==hash) location.hash=hash;
 window.addEventListener('hashchange',()=>{ const h=readHash(); if(h!==lastRoute) route(h); });
 
 /* ===== interactions ===== */
-let lbReturn=null;
-function openLightbox(fig){ const im=fig.querySelector('img'); if(!im)return; lbReturn=fig;
- const big=document.createElement('img'); big.src=im.getAttribute('src'); big.alt=im.alt; $('#lbimg').replaceChildren(big);
- $('#lbcap').innerHTML=(fig.querySelector('figcaption')||{}).innerHTML||esc(im.alt);
+let lbReturn=null, lbSet=[], lbAt=0;
+function evOf(fig){ const f=FMAP[fig.dataset.fid]; return f?{f,e:(f.ev||[])[+fig.dataset.ei]}:null; }
+function lbShow(k){ lbAt=(k+lbSet.length)%lbSet.length; const fig=lbSet[lbAt], im=fig.querySelector('img'), x=evOf(fig);
+ const big=document.createElement('img'); big.src=im.getAttribute('src'); big.alt=im.alt; big.title='Select to zoom'; $('#lbimg').replaceChildren(big);
+ $('#lightbox').classList.remove('zoom');
+ const e=x&&x.e, f=x&&x.f;
+ $('#lbcap').innerHTML=e?`<div>${pm(e)}${esc(e.cap||f.id)}</div><div class="lb-meta">${e.fn?`<span class="mono">${esc(e.fn)}</span>`:''}${e.sz!=null?`<span>${esc(fmtBytes(e.sz))}</span>`:''}${e.sha?`<span class="mono" title="SHA-256 ${esc(e.sha)}">SHA-256 ${esc(e.sha.slice(0,16))}…</span>`:''}<span>Used in <button type="button" class="lb-link" data-open="${esc(f.id)}">${esc(f.id)} · ${esc(f.title)}</button></span></div>`
+   :esc(im.alt);
+ $('#lbcount').textContent=lbSet.length>1?`${lbAt+1} / ${lbSet.length}`:'';
+ $('#lbprev').hidden=$('#lbnext').hidden=lbSet.length<2; }
+function openLightbox(fig){ if(!fig.querySelector('img'))return; lbReturn=fig;
+ lbSet=[...fig.parentElement.querySelectorAll('[data-ev]')].filter(x=>x.querySelector('img')); lbShow(Math.max(0,lbSet.indexOf(fig)));
  $('#lightbox').classList.add('show'); $('#lbclose').focus(); }
-function closeLightbox(){ if(!$('#lightbox').classList.contains('show'))return; $('#lightbox').classList.remove('show'); if(lbReturn)lbReturn.focus(); lbReturn=null; }
+function closeLightbox(){ if(!$('#lightbox').classList.contains('show'))return; $('#lightbox').classList.remove('show','zoom'); if(lbReturn&&document.contains(lbReturn))lbReturn.focus(); lbReturn=null; }
 document.addEventListener('click',e=>{
  const a=e.target.closest('a[href^="#"]'); if(a){ e.preventDefault(); nav(decodeURIComponent(a.getAttribute('href').slice(1))); return; }
+ if(e.target.closest('#lightbox [data-open]')) closeLightbox();
+ const mc=e.target.closest('[data-msev]'); if(mc){ nav('findings'); sevFilter=new Set([mc.dataset.msev]); openOnly=false; q=''; $('#fsearch').value=''; stFilter=mc.dataset.mst; cmpOnly=false; syncFilterUI(); renderFindings(); return; }
+ const stp=e.target.closest('[data-step]'); if(stp){ stepFinding(stp.closest('.finding'),+stp.dataset.step); return; }
+ const ho=e.target.closest('[data-handoff]'); if(ho){ openHandoff(FMAP[ho.dataset.handoff],ho); return; }
  const jump=e.target.closest('[data-jump]'); if(jump){nav('findings'); setSevFilter(jump.dataset.jump); return;}
  const ja=e.target.closest('[data-jump-asset]'); if(ja){nav('assets/'+encodeURIComponent(ja.dataset.jumpAsset)); return;}
  const open=e.target.closest('[data-open]'); if(open){nav('findings/'+open.dataset.open); return;}
@@ -532,8 +628,12 @@ document.addEventListener('click',e=>{
  const evc=e.target.closest('[data-ev]'); if(evc){openLightbox(evc); return;}
 });
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'){ closeLightbox(); hidePop(); return; }
- if($('#lightbox').classList.contains('show')&&e.key==='Tab'){ e.preventDefault(); $('#lbclose').focus(); return; }
+ if(e.key==='Escape'){ if(!$('#qj').hidden){ closeQJ(); return; } if($('#mdl').classList.contains('show')){ closeHandoff(); return; } closeLightbox(); hidePop(); return; }
+ const lb=$('#lightbox').classList.contains('show');
+ if(lb&&(e.key==='ArrowLeft'||e.key==='ArrowRight')&&lbSet.length>1){ e.preventDefault(); lbShow(lbAt+(e.key==='ArrowLeft'?-1:1)); return; }
+ for(const box of [lb?$('#lightbox'):null, $('#mdl').classList.contains('show')?$('#mdl'):null, $('#qj').hidden?null:$('#qj')]){
+   if(box&&e.key==='Tab'){ trapTab(box,e); return; } }
+ if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable]')&&!lb){ e.preventDefault(); openQJ(); return; }
  if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[role=button]:not(button)')){ e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click',{bubbles:true})); }
 });
 $('#lbclose').onclick=closeLightbox;
@@ -544,13 +644,18 @@ if($('#fsearch')){
  $('#fsort').onchange=e=>{sortBy=e.target.value; renderFindings();};
  $$('#fchips .fchip').forEach(c=>c.onclick=()=>{
   if(c.dataset.sev){const k=c.dataset.sev; const on=c.getAttribute('aria-pressed')==='true'; if(on)sevFilter.delete(k);else sevFilter.add(k); c.setAttribute('aria-pressed',!on);}
-  else{openOnly=!openOnly; c.setAttribute('aria-pressed',openOnly);}
+  else if(c.dataset.status){openOnly=!openOnly; c.setAttribute('aria-pressed',openOnly);}
+  else return;
+  stFilter=null; syncFilterUI();
   renderFindings();
  });
 }
 
 /* audience lens: how much technical depth is shown on screen (print shows all) */
-function setAud(a){document.body.dataset.audience=a; $$('.aud button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.aud===a));}
+function setAud(a){document.body.dataset.audience=a; $$('.aud button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.aud===a));
+ const note=$('#lensnote'); if(!note) return; const n=$$('#flist .depth-tech').length;
+ note.hidden=!(a==='exec'&&n);
+ note.innerHTML=`The Executive view hides technical detail: ${plural(n,'section')} (scores, steps to reproduce, technical notes). <button type="button" class="linkbtn" data-aud-set="security">Show everything</button>. Printing always includes it.`;}
 $$('.aud button').forEach(b=>b.onclick=()=>setAud(b.dataset.aud));
 setAud('exec');
 $('#themebtn').onclick=()=>{const r=document.documentElement; r.dataset.reportTheme=r.dataset.reportTheme==='light'?'dark':'light';};
@@ -558,8 +663,179 @@ $('#themebtn').onclick=()=>{const r=document.documentElement; r.dataset.reportTh
 /* print: every finding's attack path drawn (they are otherwise drawn on first open) */
 function preparePrint(){ Object.values(FNODES).forEach(ensureFpath); document.querySelectorAll('details.gtext').forEach(d=>d.open=true); }
 window.addEventListener('beforeprint',preparePrint);
-try{ matchMedia('print').addEventListener('change',e=>{ if(e.matches) preparePrint(); }); }catch(e){}
 try{ matchMedia('print').addEventListener('change',m=>{ if(m.matches) preparePrint(); }); }catch(e){}
+
+/* ===== injected chrome: quick jump, hand-off dialog, toast, lightbox controls, findings tools ===== */
+document.body.insertAdjacentHTML('beforeend',`
+ <div class="qj" id="qj" role="dialog" aria-modal="true" aria-label="Jump to" hidden><div class="qj-in">
+   <input id="qjin" type="text" role="combobox" aria-expanded="true" aria-controls="qjlist" aria-autocomplete="list" autocomplete="off" placeholder="Jump to a finding, test case, asset or section…">
+   <ul id="qjlist" role="listbox" aria-label="Matches"></ul><div class="qj-hint">↑ ↓ to choose · Enter to open · Esc to close</div></div></div>
+ <div class="mdl" id="mdl" role="dialog" aria-modal="true" aria-labelledby="mdlh"><div class="mdl-in">
+   <div class="mdl-top"><h3 id="mdlh">Copy for a ticket</h3><button type="button" class="lb-close mdl-x" id="mdlclose" aria-label="Close">✕</button></div>
+   <p class="sub" style="margin:0 0 8px">Markdown for an issue tracker. Check what it contains before pasting it into a system outside the engagement.</p>
+   <textarea id="mdltext" class="mono" readonly spellcheck="false"></textarea>
+   <div class="mdl-btns"><button type="button" class="btn" id="mdlcopy">Copy</button><button type="button" class="btn" id="mdldl">Download .md</button></div></div></div>
+ <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>`);
+$('#lightbox .lb-in').insertAdjacentHTML('beforeend','<div class="lb-nav"><button type="button" class="btn" id="lbprev" aria-label="Previous image">← Previous</button><span id="lbcount" class="mono"></span><button type="button" class="btn" id="lbnext" aria-label="Next image">Next →</button></div>');
+$('#lbprev').onclick=()=>lbShow(lbAt-1); $('#lbnext').onclick=()=>lbShow(lbAt+1);
+$('#lbimg').addEventListener('click',()=>$('#lightbox').classList.toggle('zoom'));
+$('#themebtn').insertAdjacentHTML('beforebegin','<button type="button" class="iconbtn" id="qjbtn" title="Jump to… (/)" aria-label="Jump to (shortcut: /)"><i data-ic="search"></i></button>');
+$('#qjbtn').onclick=()=>openQJ();
+function trapTab(box,e){ const f=[...box.querySelectorAll('button,input,select,textarea,a[href]')].filter(x=>!x.hidden&&x.offsetParent!==null);
+ if(!f.length) return; const i=f.indexOf(document.activeElement); e.preventDefault();
+ f[(i<0?0:(i+(e.shiftKey?-1:1)+f.length)%f.length)].focus(); }
+let toastT=0;
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true,4200); }
+function download(name,type,text){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name;
+ document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500); }
+const fileStem=()=>String(META.client||META.title||'report').replace(/[^\w.-]+/g,'_').slice(0,60);
+
+/* quick jump ("/"): findings, test cases, assets and sections by id or words */
+let qjItems=null, qjSel=0, qjReturn=null;
+function qjBuild(){ const out=VIEWS.filter(v=>v.view!=='about').map(v=>({k:'Section',t:v.title,h:v.view}));
+ FINDINGS.forEach(f=>out.push({k:f.sev,t:f.id+' '+f.title,h:'findings/'+f.id,id:f.id}));
+ if(HAS.has('testcases')) TC.forEach(t=>out.push({k:'Test case',t:(t.num?('T'+t.num+' '):'')+t.label,h:'testcases/'+t.id,id:t.id}));
+ if(HAS.has('assets')) ASSETS.forEach(a=>out.push({k:'Asset',t:a.n,h:'assets/'+a.n}));
+ out.push({k:'Section',t:'About this file',h:'about'});
+ return out.map(x=>({...x,hay:x.t.toLowerCase()})); }
+function qjRender(){ const q2=$('#qjin').value.trim().toLowerCase(), words=q2.split(/\s+/).filter(Boolean);
+ const hits=(qjItems||[]).filter(x=>words.every(w=>x.hay.includes(w)))
+   .sort((a,b)=>((b.id&&b.id.toLowerCase()===q2)-(a.id&&a.id.toLowerCase()===q2))||(b.hay.startsWith(q2)-a.hay.startsWith(q2))).slice(0,12);
+ qjSel=Math.min(qjSel,Math.max(0,hits.length-1));
+ $('#qjlist').innerHTML=hits.length?hits.map((x,i)=>`<li role="option" id="qj-${i}" aria-selected="${i===qjSel}" data-qh="${esc(x.h)}"><span class="qk ${SEV[x.k]?'chip '+esc(x.k):''}">${esc(x.k)}</span><span class="qt">${esc(x.t)}</span></li>`).join('')
+   :'<li class="qj-none">No matches.</li>';
+ $('#qjin').setAttribute('aria-activedescendant',hits.length?'qj-'+qjSel:''); }
+function openQJ(){ qjItems=qjItems||qjBuild(); qjReturn=document.activeElement; $('#qj').hidden=false; $('#qjin').value=''; qjSel=0; qjRender(); $('#qjin').focus(); }
+function closeQJ(go){ $('#qj').hidden=true; if(go) nav(go); else if(qjReturn&&qjReturn.focus) qjReturn.focus(); }
+$('#qjin').addEventListener('input',()=>{ qjSel=0; qjRender(); });
+$('#qjin').addEventListener('keydown',e=>{ const n=$$('#qjlist [data-qh]').length;
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); if(n){ qjSel=(qjSel+(e.key==='ArrowDown'?1:-1)+n)%n; qjRender(); } }
+ else if(e.key==='Enter'){ e.preventDefault(); const li=$('#qj-'+qjSel); if(li) closeQJ(li.dataset.qh); } });
+$('#qjlist').addEventListener('click',e=>{ const li=e.target.closest('[data-qh]'); if(li) closeQJ(li.dataset.qh); });
+$('#qj').addEventListener('click',e=>{ if(e.target.id==='qj') closeQJ(); });
+
+/* previous / next finding, in the list's current order and filter */
+function stepFinding(cur,dir){ const vis=$$('#flist .finding').filter(x=>!x.hidden), i=vis.indexOf(cur), nx=vis[i+dir];
+ if(!nx){ toast(dir<0?'This is the first finding shown.':'This is the last finding shown.'); return; }
+ setOpen(cur,false); nav('findings/'+nx.dataset.id); }
+
+/* filter chips that the matrix and comparison drive */
+function syncFilterUI(){ $$('#fchips .fchip[data-sev]').forEach(c=>c.setAttribute('aria-pressed',sevFilter.has(c.dataset.sev)));
+ const oc=$('#fchips .fchip[data-status]'); if(oc) oc.setAttribute('aria-pressed',openOnly);
+ const sc=$('#stchip'); if(sc){ sc.hidden=!stFilter; sc.textContent=stFilter?`Status: ${({open:'Open',progress:'In progress',remediated:'Remediated',accepted:'Risk accepted'})[stFilter]||stFilter} ✕`:''; }
+ const cc=$('#cmpchip'); if(cc) cc.setAttribute('aria-pressed',cmpOnly); }
+
+/* developer hand-off: one finding as Markdown */
+function toMd(root){
+ const walk=n=>{ if(n.nodeType===3) return n.nodeValue.replace(/\s+/g,' '); if(n.nodeType!==1) return '';
+  const t=n.tagName.toLowerCase(), kids=()=>[...n.childNodes].map(walk).join('');
+  if(t==='br') return '\n'; if(t==='p'||t==='div') return kids().trim()+'\n\n';
+  if(t==='strong'||t==='b') return '**'+kids()+'**'; if(t==='em'||t==='i') return '_'+kids()+'_'; if(t==='del'||t==='s') return '~~'+kids()+'~~';
+  if(t==='code') return n.closest('pre')?n.textContent:'`'+n.textContent+'`';
+  if(t==='pre') return '\n```\n'+n.textContent.replace(/\n$/,'')+'\n```\n\n';
+  if(t==='a'){ const h=n.getAttribute('href')||'', tx=kids(); return /^(https?:|mailto:)/i.test(h)?`[${tx}](${h})`:tx; }
+  if(t==='ul'||t==='ol') return [...n.children].map((li,i)=>(t==='ol'?(i+1)+'. ':'- ')+walk(li).trim().replace(/\n+/g,'\n   ')).join('\n')+'\n\n';
+  if(/^h[1-6]$/.test(t)) return '#### '+kids().trim()+'\n\n';
+  if(t==='img') return '[image: '+(n.getAttribute('alt')||'evidence')+']';
+  if(t==='table') return [...n.rows].map((r,ri)=>'| '+[...r.cells].map(c=>walk(c).trim().replace(/\|/g,'\\|')).join(' | ')+' |'+(ri===0?'\n|'+[...r.cells].map(()=>' --- |').join(''):'')).join('\n')+'\n\n';
+  if(t==='blockquote') return kids().trim().split('\n').map(l=>'> '+l).join('\n')+'\n\n';
+  return kids(); };
+ return walk(root).replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim(); }
+const htmlMd=h=>h?toMd(new DOMParser().parseFromString(h,'text/html').body):'';
+function handoffMd(f){ const L=[];
+ if(f.mark) L.push('**'+f.mark+'**','');
+ L.push('## '+f.id+': '+f.title,''); // plain text: it goes into a textarea's value
+ L.push(`**Severity:** ${cap1(f.sev)}${f.num===false?(f.outcome?' ('+f.outcome+')':''):(f.cvss?` (${f.model||'Score'} ${scoreTxt(f)})`:'')} · **Status:** ${f.slabel||cap1(f.status)}${f.cat?' · **Category:** '+f.cat:''}`);
+ if(f.assets.length) L.push(`**Affected assets:** ${f.assets.join(', ')}`);
+ [['Description',f.desc],['Impact',f.impact],['Steps to reproduce',f.steps],['Technical detail',f.tech],['Remediation',f.remed],['References',f.refs_html]]
+   .forEach(([h,v])=>{ const md=htmlMd(v); if(md) L.push('',`### ${h}`,'',md); });
+ L.push('','---',`_From "${META.title||'Report'}"${META.client?' for '+META.client:''}, ${META.date||''}${MANIFEST?', report '+MANIFEST.report_id:''}._`);
+ return L.join('\n'); }
+let mdlReturn=null, mdlName='';
+function openHandoff(f,btn){ if(!f) return; mdlReturn=btn; mdlName=`${f.id}-${fileStem()}.md`; $('#mdltext').value=handoffMd(f);
+ $('#mdl').classList.add('show'); $('#mdltext').focus(); $('#mdltext').select(); }
+function closeHandoff(){ $('#mdl').classList.remove('show'); if(mdlReturn) mdlReturn.focus(); mdlReturn=null; }
+$('#mdlclose').onclick=closeHandoff; $('#mdl').addEventListener('click',e=>{ if(e.target.id==='mdl') closeHandoff(); });
+$('#mdldl').onclick=()=>download(mdlName,'text/markdown',$('#mdltext').value);
+$('#mdlcopy').onclick=()=>{ const ta=$('#mdltext'), txt=ta.value, fallback=()=>{ ta.focus(); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(e){} toast(ok?'Copied.':'Selected: press Ctrl+C (⌘C) to copy.'); };
+ try{ navigator.clipboard.writeText(txt).then(()=>toast('Copied.'),fallback); }catch(e){ fallback(); } };
+
+/* remediation tracking: in memory, exported and imported as files */
+let trackDirty=false;
+function trackRow(id){ return TRACK[id]||(TRACK[id]={st:'',owner:'',note:'',updated:''}); }
+function trackFilled(t){ return !!(t&&(t.st||t.owner||t.note)); }
+function paintTrack(id){ const el=FNODES[id]; if(!el) return; const t=TRACK[id]||{}, box=el.querySelector('.trk');
+ $$('[data-tk]',box).forEach(inp=>{ if(document.activeElement!==inp) inp.value=t[inp.dataset.tk]||''; });
+ const pr=el.querySelector('.trk-print'), lab=(TRACK_STATES.find(s2=>s2[0]===t.st)||[])[1];
+ pr.hidden=!trackFilled(t); pr.textContent=trackFilled(t)?`Tracking: ${[t.st?lab:'',t.owner?'owner '+t.owner:'',t.note].filter(Boolean).join(' · ')}`:'';
+ el.classList.toggle('tracked',trackFilled(t)); }
+function trackSummary(){ const n=Object.values(TRACK).filter(trackFilled).length, st=$('#trackstat'); if(!st) return;
+ st.textContent=n?`${plural(n,'finding')} tracked${trackDirty?', not exported yet':''}.`:'Track status, owner and notes per finding, then export them.'; }
+document.addEventListener('input',e=>{ const inp=e.target.closest&&e.target.closest('[data-tk]'); if(!inp) return;
+ const id=inp.closest('[data-track]').dataset.track, t=trackRow(id); t[inp.dataset.tk]=inp.value; t.updated=new Date().toISOString().slice(0,19)+'Z';
+ trackDirty=true; paintTrack(id); trackSummary(); });
+window.addEventListener('beforeunload',e=>{ if(trackDirty){ e.preventDefault(); e.returnValue=''; } });
+function exportRows(){ return FINDINGS.map(f=>{ const t=TRACK[f.id]; return {id:f.id,uid:f.uid||'',title:f.title,severity:f.sev,report_status:f.slabel||f.status,status_group:f.status,
+   tracking:trackFilled(t)?{status:t.st,owner:t.owner,note:t.note,updated:t.updated}:null}; }); }
+function exportJSON(){ const M=MANIFEST||{};
+ download(`remediation-${fileStem()}.json`,'application/json',JSON.stringify({format:'redwire-remediation/1',report_id:M.report_id||'',payload_sha256:M.payload_sha256||'',
+   report_generated_at:M.generated_at||'',exported_at:new Date().toISOString().slice(0,19)+'Z',engagement:M.engagement||'',client:META.client||'',findings:exportRows()},null,2));
+ trackDirty=false; trackSummary(); }
+function exportCSV(){ const cellv=v=>{ let x=String(v??''); if(/^[=+\-@\t\r]/.test(x)) x="'"+x; return '"'+x.replace(/"/g,'""')+'"'; };
+ const head=['Finding','Title','Severity','Report status','Tracking status','Owner','Note','Updated'];
+ const rows=exportRows().map(r=>[r.id,r.title,r.severity,r.report_status,r.tracking?((TRACK_STATES.find(s2=>s2[0]===r.tracking.status)||[])[1]||''):'',r.tracking?r.tracking.owner:'',r.tracking?r.tracking.note:'',r.tracking?r.tracking.updated:'']);
+ download(`remediation-${fileStem()}.csv`,'text/csv','﻿'+[head].concat(rows).map(r=>r.map(cellv).join(',')).join('\r\n'));
+ trackDirty=false; trackSummary(); }
+let PRIOR=null;
+function importTracking(text){ let d; try{ d=JSON.parse(text); }catch(e){ toast('That file is not JSON.'); return; }
+ if(!d||d.format!=='redwire-remediation/1'||!Array.isArray(d.findings)){ toast('That is not a RedWire remediation export.'); return; }
+ // F-numbers are reassigned between reports; uid (the finding's id in RedWire) is stable
+ const byUid=Object.fromEntries(FINDINGS.filter(f=>f.uid).map(f=>[f.uid,f])), seen=new Set();
+ let loaded=0;
+ d.findings.forEach(x=>{ const f=(x.uid&&byUid[x.uid])||null; if(!f) return; seen.add(f.id);
+   if(x.tracking&&typeof x.tracking==='object'){ TRACK[f.id]={st:String(x.tracking.status||''),owner:String(x.tracking.owner||''),note:String(x.tracking.note||''),updated:String(x.tracking.updated||'')};
+     if(!TRACK_STATES.some(s2=>s2[0]===TRACK[f.id].st)) TRACK[f.id].st=''; loaded++; } });
+ FINDINGS.forEach(f=>paintTrack(f.id)); trackDirty=false; trackSummary();
+ if(MANIFEST&&d.report_id===MANIFEST.report_id){ PRIOR=null; clearCompare(); toast(`Loaded tracking for ${plural(loaded,'finding')}.`); return; }
+ // an export of another report: what changed since then
+ const prior=Object.fromEntries(d.findings.filter(x=>x.uid).map(x=>[x.uid,x]));
+ Object.keys(CHG).forEach(k=>delete CHG[k]);
+ FINDINGS.forEach(f=>{ const x=f.uid&&prior[f.uid];
+   if(!x) CHG[f.id]={kind:'new'};
+   else if(x.report_status!==(f.slabel||f.status)||x.severity!==f.sev) CHG[f.id]={kind:'changed',from:x}; });
+ PRIOR={when:String(d.report_generated_at||d.exported_at||''),gone:d.findings.filter(x=>!x.uid||!byUid[x.uid])};
+ paintCompare(); toast(`Compared with an earlier report; loaded tracking for ${plural(loaded,'finding')}.`); }
+function clearCompare(){ Object.keys(CHG).forEach(k=>delete CHG[k]); cmpOnly=false; PRIOR=null; paintCompare(); syncFilterUI(); renderFindings(); }
+function paintCompare(){ $$('#flist .cmpb').forEach(b=>b.remove()); const bar=$('#cmpbar'); if(!bar) return;
+ if(!PRIOR){ bar.hidden=true; $('#cmpchip').hidden=true; return; }
+ FINDINGS.forEach(f=>{ const c=CHG[f.id]; if(!c) return;
+   const txt=c.kind==='new'?'New':`Was ${c.from.severity!==f.sev?cap1(c.from.severity)+', ':''}${c.from.report_status}`;
+   FNODES[f.id].querySelector('.f-title').insertAdjacentHTML('afterend',`<span class="cmpb ${c.kind}">${esc(txt)}</span>`); });
+ const nNew=Object.values(CHG).filter(c=>c.kind==='new').length, nCh=Object.values(CHG).length-nNew, gone=PRIOR.gone;
+ bar.hidden=false; $('#cmpchip').hidden=false;
+ bar.innerHTML=`<div><b>Compared with the report from ${esc((PRIOR.when||'an earlier date').slice(0,10))}:</b> ${plural(nCh,'finding')} changed, ${nNew} new, ${gone.length} no longer reported.
+   <button type="button" class="linkbtn" id="cmpclear">Clear comparison</button></div>
+   ${gone.length?`<details><summary>No longer in this report (${gone.length})</summary><ul>${gone.map(x=>`<li><span class="mono">${esc(x.id)}</span> ${esc(x.title)} <span class="sub">(was ${esc(cap1(x.severity))}, ${esc(x.report_status)})</span></li>`).join('')}</ul></details>`:''}`;
+ $('#cmpclear').onclick=clearCompare; renderFindings(); }
+
+if($('#fchips')){
+ $('#fchips').insertAdjacentHTML('beforeend',`<button type="button" class="fchip" id="stchip" hidden aria-label="Remove status filter"></button><button type="button" class="fchip" id="cmpchip" aria-pressed="false" hidden>Changed or new only</button>`);
+ $('#stchip').onclick=()=>{ stFilter=null; syncFilterUI(); renderFindings(); };
+ $('#cmpchip').onclick=()=>{ cmpOnly=!cmpOnly; syncFilterUI(); renderFindings(); };
+ $('#fchips').insertAdjacentHTML('afterend',`<p class="lensnote" id="lensnote" hidden></p>
+  <div class="cmpbar card pad" id="cmpbar" hidden></div>
+  <div class="trackbar" id="trackbar"><span id="trackstat"></span><span class="tb-btns"><button type="button" class="btn" id="tx-csv">Export CSV</button><button type="button" class="btn" id="tx-json">Export JSON</button><button type="button" class="btn" id="tx-imp">Import…</button><input type="file" id="tx-file" accept=".json,application/json" hidden></span></div>`);
+ $('#tx-csv').onclick=exportCSV; $('#tx-json').onclick=exportJSON; $('#tx-imp').onclick=()=>$('#tx-file').click();
+ $('#tx-file').onchange=e=>{ const fl=e.target.files&&e.target.files[0]; if(!fl) return; const rd=new FileReader(); rd.onload=()=>importTracking(String(rd.result)); rd.readAsText(fl); e.target.value=''; };
+ $('#lensnote').addEventListener('click',e=>{ const b=e.target.closest('[data-aud-set]'); if(b) setAud(b.dataset.audSet); });
+ trackSummary(); setAud(document.body.dataset.audience||'exec');
+}
+
+/* evidence view: files that are not images, with size */
+if($('#gallery')){ const files=ALL_EV.filter(x=>!x.e.img);
+ if(!IMAGES.length) $('#gallery').remove();
+ $('#evidence .sub').textContent=IMAGES.length?'Evidence attached to the findings in this report. Select an image to enlarge; use the arrow keys to move between images.':'Evidence attached to the findings in this report.';
+ if(files.length) $('#evidence').insertAdjacentHTML('beforeend',`<h3 class="ev-files-h">${pm(MK.agg)}Attached files</h3><p class="sub">Listed by name. These files are not included in this report; ask the sender for them.</p><div class="tbl-wrap"><table class="data"><thead><tr><th>Finding</th><th>File</th><th>Description</th><th class="num">Size</th></tr></thead><tbody>${files.map(({e,f})=>`<tr><td><button type="button" class="lb-link mono" data-open="${esc(f.id)}">${esc(f.id)}</button></td><td>${pm(e)}<span class="mono">${esc(e.file)}</span></td><td>${e.cap&&e.cap!==e.file?esc(e.cap):''}</td><td class="num">${esc(fmtBytes(e.sz))}</td></tr>`).join('')}</tbody></table></div>`); }
 
 stampIcons();
 

@@ -76,6 +76,7 @@
       "steps": "<ol>\n<li>Send <code>q='</code></li>\n<li>Observe the error</li>\n</ol>",
       "tech": "<pre><code class=\"language-sql\">SELECT * FROM items WHERE name LIKE '%{q}%'\n</code></pre>",
       "title": "SQL injection in search",
+      "uid": "f-1",
       "vec": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
     },
     {
@@ -102,6 +103,7 @@
       "steps": "",
       "tech": "",
       "title": "Kerberoastable service account <svc_sql>",
+      "uid": "f-2",
       "vec": "—"
     },
     {
@@ -128,6 +130,7 @@
       "steps": "",
       "tech": "",
       "title": "SMB signing not required",
+      "uid": "f-4",
       "vec": "—"
     },
     {
@@ -154,6 +157,7 @@
       "steps": "",
       "tech": "",
       "title": "Missing HSTS",
+      "uid": "f-5",
       "vec": "—"
     },
     {
@@ -180,6 +184,7 @@
       "steps": "",
       "tech": "",
       "title": "Verbose server banner",
+      "uid": "f-3",
       "vec": "—"
     }
   ],
@@ -243,8 +248,11 @@
   },
   "tcStats": {
     "detected": 0,
+    "detection": false,
     "executed": 2,
     "failed": 1,
+    "missed": 0,
+    "partial": 0,
     "passed": 1,
     "total": 3
   },
@@ -254,6 +262,7 @@
       "assets": [],
       "cat": "Ad",
       "desc": "<p>Request TGS for SPN accounts.</p>",
+      "ex": false,
       "expected": "",
       "finds": [],
       "id": "T1",
@@ -263,6 +272,7 @@
       "notes": "",
       "num": "1",
       "parent": null,
+      "st": "none",
       "status": "Not Executed",
       "steps": ""
     },
@@ -271,6 +281,7 @@
       "assets": [],
       "cat": "Web",
       "desc": "",
+      "ex": true,
       "expected": "",
       "finds": [],
       "id": "T2",
@@ -280,6 +291,7 @@
       "notes": "",
       "num": "2",
       "parent": null,
+      "st": "fail",
       "status": "Fail",
       "steps": ""
     },
@@ -288,6 +300,7 @@
       "assets": [],
       "cat": "Web",
       "desc": "",
+      "ex": true,
       "expected": "",
       "finds": [
         "F01"
@@ -299,6 +312,7 @@
       "notes": "",
       "num": "2.1",
       "parent": "T2",
+      "st": "pass",
       "status": "Pass",
       "steps": "<p>Fuzz <code>q</code></p>"
     }

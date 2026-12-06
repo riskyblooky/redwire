@@ -368,6 +368,64 @@ table.data tbody tr:hover td, table.data tr:hover td{background:var(--surface-2)
 .footer{max-width:var(--maxw); margin:0 auto; padding:9px 26px; color:var(--ink-muted);
   font-size:12.5px; display:flex; gap:16px; align-items:center; flex-wrap:wrap}
 
+/* buttons used by the client tools */
+.btn{font:600 12.5px var(--font-body); padding:6px 12px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--ink); cursor:pointer}
+.btn:hover{border-color:var(--brand)}
+.linkbtn{font:inherit; color:var(--brand-ink); background:none; border:0; padding:0; cursor:pointer; text-decoration:underline}
+.lb-link{font:inherit; color:var(--brand-ink); background:none; border:0; padding:0; cursor:pointer; text-decoration:underline}
+/* severity × status */
+.matrix th,.matrix td{padding:8px 12px} .matrix .num{text-align:center}
+.mcell{font:600 14px var(--font-mono); min-width:34px; padding:3px 8px; border-radius:7px; border:1px solid var(--border); background:var(--surface-2); color:var(--ink); cursor:pointer}
+.mcell:hover{border-color:var(--brand)} .matrix .zero{color:var(--ink-faint)}
+/* classification "at or below" */
+.ceilctl{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:14px; font-size:13.5px}
+.ceilnote{margin:0 0 18px; padding:12px 16px; border-radius:10px; border:1px solid var(--warn); background:color-mix(in srgb,var(--warn) 12%,transparent); font-size:13.5px}
+.ceilnote a{color:var(--brand-ink)}
+/* findings: footer, tracking, comparison, lens note */
+.ffoot{border-top:1px solid var(--border-soft); margin-top:6px; padding-top:14px; display:grid; gap:12px}
+.trk .lbl .hint{font-weight:400; text-transform:none; letter-spacing:0; color:var(--ink-faint); margin-left:6px}
+.trow{display:flex; gap:12px; flex-wrap:wrap; margin:6px 0} .trow label,.tnote{display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-muted)}
+.trk input,.trk textarea{font:13px var(--font-body); color:var(--ink); background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:6px 9px}
+.trk input{min-width:200px} .tnote textarea{width:100%; resize:vertical}
+.trk-print{display:none}  /* the tracking, on paper only */
+.fnav{display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap}
+.finding.tracked .f-id::after{content:"●"; color:var(--brand); margin-left:5px; font-size:9px; vertical-align:middle}
+.cmpb{font-size:11px; font-weight:700; padding:2px 8px; border-radius:20px; white-space:nowrap; background:var(--surface-2); border:1px solid var(--border); color:var(--ink-muted)}
+.cmpb.new{border-color:var(--brand); color:var(--brand-ink)}
+.cmpbar{margin:0 0 14px; font-size:13.5px} .cmpbar details{margin-top:8px} .cmpbar summary{cursor:pointer; color:var(--brand-ink)}
+.cmpbar ul{margin:6px 0 0; padding-left:20px}
+.trackbar{display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin:0 0 14px; font-size:13px; color:var(--ink-muted)}
+.tb-btns{display:flex; gap:8px; flex-wrap:wrap}
+.lensnote{font-size:13px; color:var(--ink-muted); margin:0 0 12px}
+/* quick jump */
+.qj{position:fixed; inset:0; z-index:120; background:rgba(4,7,12,.55); display:flex; justify-content:center; align-items:flex-start; padding:12vh 16px 0}
+.qj[hidden]{display:none}
+.qj-in{width:100%; max-width:620px; background:var(--surface); border:1px solid var(--border); border-radius:14px; box-shadow:0 20px 60px rgba(0,0,0,.35); overflow:hidden}
+#qjin{width:100%; font:15px var(--font-body); padding:14px 16px; border:0; border-bottom:1px solid var(--border-soft); background:transparent; color:var(--ink); outline:none}
+#qjlist{list-style:none; margin:0; padding:6px; max-height:52vh; overflow:auto}
+#qjlist li{display:flex; gap:10px; align-items:center; padding:8px 10px; border-radius:8px; cursor:pointer; font-size:14px}
+#qjlist li[aria-selected="true"]{background:var(--surface-2); outline:1px solid var(--brand)}
+#qjlist .qk{font-size:11px; color:var(--ink-muted); min-width:72px} #qjlist .qt{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.qj-none{color:var(--ink-muted); cursor:default!important}
+.qj-hint{font-size:11.5px; color:var(--ink-faint); padding:8px 14px; border-top:1px solid var(--border-soft)}
+/* hand-off dialog */
+.mdl{position:fixed; inset:0; z-index:110; background:rgba(4,7,12,.6); display:none; place-items:center; padding:20px}
+.mdl.show{display:grid}
+.mdl-in{width:100%; max-width:760px; background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:18px}
+.mdl-top{display:flex; justify-content:space-between; align-items:center; margin-bottom:6px} .mdl-top h3{margin:0; font-size:16px}
+.mdl-x{position:static}
+#mdltext{width:100%; height:48vh; font-size:12.5px; padding:10px; border-radius:8px; border:1px solid var(--border); background:var(--surface-2); color:var(--ink); resize:vertical}
+.mdl-btns{display:flex; gap:8px; justify-content:flex-end; margin-top:10px}
+.toast{position:fixed; left:50%; bottom:calc(var(--botbar) + 18px); transform:translateX(-50%); z-index:130; background:var(--ink); color:var(--bg); padding:9px 16px; border-radius:10px; font-size:13.5px; box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.toast[hidden]{display:none}
+/* lightbox: navigation, zoom, provenance */
+.lb-nav{display:flex; justify-content:center; align-items:center; gap:14px; margin-top:12px; color:var(--ink-muted)}
+.lb-meta{display:flex; gap:14px; flex-wrap:wrap; justify-content:center; margin-top:6px; font-size:12.5px; color:var(--ink-muted)}
+#lbimg img{cursor:zoom-in}
+.lightbox.zoom .lb-in{max-width:none; max-height:92vh; overflow:auto} .lightbox.zoom #lbimg img{max-width:none; max-height:none; cursor:zoom-out}
+.ev-files-h{font-size:15px; margin:26px 0 6px}
+/* printed table of contents */
+.pc-toc{margin-top:14px} .pc-toc ol{margin:6px 0 0; padding-left:20px; font-size:13px; columns:2}
 /* about this file */
 .about h3{font-size:15px; margin:22px 0 8px} .about h3:first-child{margin-top:0}
 .about-kv{display:grid; grid-template-columns:max-content 1fr; gap:6px 18px; font-size:13.5px}
@@ -441,3 +499,4 @@ table.data tbody tr:hover td, table.data tr:hover td{background:var(--surface-2)
 .printcover .pc-meta{color:var(--ink-muted); font-size:13px}
 
 @media print{ #about{display:none!important} }
+@media print{ .trk,.fnav,.trackbar,.lensnote,.qj,.mdl,.toast,#qjbtn,.ceilctl,#stchip,#cmpchip{display:none!important} .trk-print:not([hidden]){display:block; font-size:12px; color:#334155} }
