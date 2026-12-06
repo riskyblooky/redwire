@@ -94,7 +94,7 @@ from utils.reports import PDFReportGenerator, MarkdownReportGenerator, HTMLRepor
 from utils.storage import storage_service
 from utils.uploads import store_upload, content_disposition_attachment, read_upload_capped, sanitize_original_filename, MAX_EVIDENCE_BYTES
 
-from schemas.report import SavedReport
+from schemas.report import ReportSigningKey, SavedReport
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -110,6 +110,23 @@ _RENDER_SLOTS = asyncio.Semaphore(max(1, int(os.getenv("REPORT_RENDER_CONCURRENC
 async def _render(generator):
     async with _RENDER_SLOTS:
         return await asyncio.to_thread(generator.generate)
+
+
+def _sha(content) -> str:
+    from utils.reports.report_signing import sha256_hex
+    return sha256_hex(content.encode("utf-8") if isinstance(content, str) else content)
+
+
+@router.get("/signing-key", response_model=ReportSigningKey)
+async def get_report_signing_key(current_user: User = Depends(get_current_user)):
+    """The public key HTML reports are signed with (REPORT_SIGNING_KEY), for
+    `scripts/verify_html_report.py`. 404 when signing isn't configured."""
+    from utils.reports.report_signing import public_key_info
+    info = public_key_info()
+    if not info:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="Report signing is not configured (REPORT_SIGNING_KEY).")
+    return info
 
 @router.post("/generate", response_class=Response, responses={200: {"content": {
     "application/pdf": {}, "text/markdown": {}, "text/html": {}, "application/zip": {}},
@@ -375,9 +392,17 @@ async def _do_generate_report(
     # rendered, just before it's returned; it used to fire before rendering,
     # so a report that then failed (or was refused as too large) was still
     # announced as generated. The payload omits the bytes, which can be huge.
-    async def _announce_generated():
-        # Audit trail: who pulled which report out of the engagement.
+    async def _announce_generated(content=None, report_id=None):
+        # Audit trail: who pulled which report out of the engagement, and the
+        # SHA-256 of what they got, so a copy can be checked against it later.
         from utils.collaboration import create_activity_log
+        digest = ""
+        if content is not None:
+            from utils.reports.report_signing import sha256_hex
+            raw = content.encode("utf-8") if isinstance(content, str) else content
+            digest = f" · SHA-256 {sha256_hex(raw)}"
+        if report_id:
+            digest += f" · report id {report_id}"
         await create_activity_log(
             db,
             engagement_id=engagement.id,
@@ -386,7 +411,7 @@ async def _do_generate_report(
             resource_type="report",
             resource_id=layout.id,
             resource_name=getattr(layout, "name", None),
-            details=f"Generated {config.report_format.value} report ({len(findings)} findings)",
+            details=f"Generated {config.report_format.value} report ({len(findings)} findings){digest}",
         )
         try:
             from utils.event_bus import event_bus
@@ -407,34 +432,38 @@ async def _do_generate_report(
     if config.report_format == ReportFormat.PDF:
         generator = PDFReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection)
         pdf_content = await _render(generator)
-        await _announce_generated()
+        await _announce_generated(pdf_content)
         filename = f"Report_{safe_name}.pdf"
         return Response(
             content=pdf_content,
             media_type="application/pdf",
-            headers={"Content-Disposition": content_disposition_attachment(filename), **marking_warning_headers}
+            headers={"Content-Disposition": content_disposition_attachment(filename),
+                     "X-Report-SHA256": _sha(pdf_content), **marking_warning_headers}
         )
 
     elif config.report_format == ReportFormat.MARKDOWN:
         generator = MarkdownReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, finding_custom_fields=finding_custom_fields, marking_profile=marking_profile, finding_statuses=statuses, detection_results=detection)
         md_content = await _render(generator)
-        await _announce_generated()
+        await _announce_generated(md_content)
         filename = f"Report_{safe_name}.md"
         return Response(
             content=md_content,
             media_type="text/markdown",
-            headers={"Content-Disposition": content_disposition_attachment(filename), **marking_warning_headers}
+            headers={"Content-Disposition": content_disposition_attachment(filename),
+                     "X-Report-SHA256": _sha(md_content), **marking_warning_headers}
         )
 
     elif config.report_format == ReportFormat.HTML:
-        generator = HTMLReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection)
+        generator = HTMLReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection, layout_name=getattr(layout, "name", None))
         html_content = await _render(generator)
-        await _announce_generated()
+        await _announce_generated(html_content, generator.manifest["report_id"])
         filename = f"Report_{safe_name}.html"
         return Response(
             content=html_content,
             media_type="text/html",
-            headers={"Content-Disposition": content_disposition_attachment(filename), **marking_warning_headers}
+            headers={"Content-Disposition": content_disposition_attachment(filename),
+                     "X-Report-SHA256": generator.file_sha256,
+                     "X-Report-Id": generator.manifest["report_id"], **marking_warning_headers}
         )
 
     elif config.report_format in (ReportFormat.JSON_ZIP, ReportFormat.JSON_LAYOUT_ZIP):

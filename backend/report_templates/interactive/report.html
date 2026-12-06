@@ -8,7 +8,7 @@
 <style>
 __REPORT_CSS__</style>
 
-<noscript><div class="noscript card">This report is an interactive document and needs JavaScript to display its contents. Open it in a current web browser, or ask the sender for the PDF edition.</div></noscript>
+<div class="noscript card" id="bootfail" role="alert"><b>This report could not be displayed.</b> It is an interactive document and needs JavaScript; open it in a current web browser, or ask the sender for the PDF edition. If JavaScript is already on, the file was changed or damaged after it was generated: its built-in security policy refuses to run modified code. Ask the sender for a fresh copy.</div>
 
 <div class="tlp" id="banner-top" hidden></div>
 
@@ -179,6 +179,13 @@ __REPORT_CSS__</style>
     </section>
 
     <div id="pages"></div>
+
+    <section class="view" id="about" aria-labelledby="h-about">
+      <div class="eyebrow">This file</div>
+      <h2 class="page-h" id="h-about">About this file</h2>
+      <p class="sub">How this report was built, what the file is able to do, and how to check that it hasn't been changed.</p>
+      <div class="card pad md about" id="about-body"></div>
+    </section>
   </main>
 </div>
 </div>

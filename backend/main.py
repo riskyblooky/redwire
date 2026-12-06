@@ -504,7 +504,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Accept", "X-Requested-With", "X-Tab-Id"],
-    expose_headers=["Content-Disposition", "X-Marking-Warnings", "X-Archive-Root-Digest", "X-Export-Missing-Files", "X-Total-Count"],
+    expose_headers=["Content-Disposition", "X-Marking-Warnings", "X-Report-SHA256", "X-Report-Id", "X-Archive-Root-Digest", "X-Export-Missing-Files", "X-Total-Count"],
 )
 
 # Security Center: record successful writes to admin configuration endpoints.

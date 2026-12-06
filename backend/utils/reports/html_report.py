@@ -1,5 +1,6 @@
 """Interactive HTML report generator (single self-contained file)."""
 import base64
+import uuid
 import io
 import logging
 import os
@@ -8,7 +9,9 @@ import re
 from utils.reports.common import _DEFAULTS, _SEV_THEME_KEY, _resolve_chain_edges, _t
 from utils.reports.content import _score_label, _title_case, build_report_document
 from utils.reports.html_sanitize import sanitise_html
+from utils.reports.report_signing import sha256_hex, sign_html, signing_key_id
 from utils.status_roles import DEFAULT_FINDING_STATUSES, cleanup_report_group
+from utils.timeutil import utcnow
 
 _log = logging.getLogger(__name__)
 
@@ -138,9 +141,12 @@ class HTMLReportGenerator:
                  cleanup_artifacts=None, theme=None, storage=None,
                  markdown_image_map=None, marking_profile=None,
                  finding_custom_fields=None, chain_edges=None,
-                 chain_vault_items=None, finding_statuses=None, detection_results=None):
+                 chain_vault_items=None, finding_statuses=None, detection_results=None,
+                 layout_name=None):
         self.engagement = engagement
         self.theme = theme
+        self.layout_name = layout_name
+        self.marking_profile = marking_profile
         self.storage = storage
         self.finding_statuses = finding_statuses or DEFAULT_FINDING_STATUSES
         self.doc = build_report_document(
@@ -159,6 +165,9 @@ class HTMLReportGenerator:
         self._uri_cache = {}
         self._embedded = 0
         self._md_seq = 0
+        # Set by generate(): the file's SHA-256 and its embedded manifest.
+        self.file_sha256 = None
+        self.manifest = None
 
     def _theme_set(self, key):
         """A theme value the theme itself sets (not the PDF default)."""
@@ -182,6 +191,7 @@ class HTMLReportGenerator:
                 cache[storage_key] = None
                 return None
             self._embedded = used + len(raw)
+            self.__dict__.setdefault('_digests', {})[storage_key] = (sha256_hex(raw), len(raw))
             b64 = base64.b64encode(raw).decode('ascii')
             # The URI is placed in a src attribute by the template; a stored
             # mime is not trusted to be a bare image type.
@@ -249,12 +259,14 @@ class HTMLReportGenerator:
                 if show_files and e.filename and e.description:
                     item['fn'] = e.filename
                 uri = self._data_uri(e.storage_key, e.mime) if e.is_image else None
+                digest = self.__dict__.get('_digests', {}).get(e.storage_key) if uri else None
                 if uri:
-                    ev.append({**item, 'img': uri})
+                    ev.append({**item, 'img': uri, 'sha': digest[0], 'sz': digest[1]})
                 else:
                     # Non-image evidence (or an image that couldn't be read
                     # or is over the size budget) is listed by name.
-                    ev.append({**item, 'file': e.filename, 'mime': e.mime})
+                    ev.append({**item, 'file': e.filename, 'mime': e.mime,
+                               'sz': getattr(e.src, 'file_size', None)})
             src, si = f.src, f.score
             findings.append({
                 'id': f.ref, 'sev': f.severity.lower(), 'status': f.status_group,
@@ -418,20 +430,59 @@ class HTMLReportGenerator:
             ]
         return data
 
+    def _manifest(self, data, payload_json, viewer):
+        """What the file says about itself: build facts, the SHA-256 of the
+        payload (the viewer re-checks it), and each evidence file's digest."""
+        from version import VERSION
+        evidence = []
+        for f in data['findings']:
+            for e in f['ev']:
+                evidence.append({'finding': f['id'], 'name': e.get('fn') or e.get('file') or e.get('cap'),
+                                 'embedded': bool(e.get('img')), 'bytes': e.get('sz'), 'sha256': e.get('sha')})
+        eng = self.engagement
+        return {
+            'format': 'redwire-html-report/1',
+            'report_id': str(uuid.uuid4()),
+            'generated_at': utcnow().replace(microsecond=0).isoformat() + 'Z',
+            'generator': f'RedWire {VERSION}',
+            'engagement': getattr(eng, 'name', None) or '',
+            'client': getattr(eng, 'client_name', None) or '',
+            'layout': self.layout_name or '',
+            'theme': getattr(self.theme, 'name', None) or '',
+            'marking_profile': getattr(self.marking_profile, 'name', None) or '',
+            'counts': {'findings': len(data['findings']), 'testcases': len(data['testcases']),
+                       'cleanup': len(data['cleanup']), 'evidence': len(evidence)},
+            'payload_sha256': sha256_hex(payload_json.encode('utf-8')),
+            'viewer_sha256': sha256_hex(viewer.encode('utf-8')),
+            'signing_key_id': signing_key_id(),
+            'evidence': evidence,
+        }
+
     def generate(self) -> str:
         """Portable, offline, interactive HTML report — a self-contained app whose
         data is injected as ``window.__REPORT__`` (markdown pre-rendered, images
-        embedded as data URIs)."""
+        embedded as data URIs), described by ``window.__MANIFEST__``, and
+        signed when a signing key is configured."""
         import json as _json
         data = self._build_report_data()
         from utils.reports.html_template import assembled_template
         tmpl = assembled_template()
-        # Every "<" is written as < (the same string to JSON and JS), so
+
+        # Every "<" is written as \u003c (the same string to JSON and JS), so
         # no field can end the <script> element ("</script") or put the HTML
         # parser into its double-escaped state ("<!--" then "<script"), where
         # the real closing tag no longer ends the element.
-        payload = 'window.__REPORT__ = ' + _json.dumps(data, ensure_ascii=False).replace('<', '\\u003c') + ';'
-        return _with_csp(tmpl.replace('/*__REPORT_DATA__*/', payload, 1))
+        def _js(obj):
+            return _json.dumps(obj, ensure_ascii=False).replace('<', '\\u003c')
+
+        payload_json = _js(data)
+        self.manifest = self._manifest(data, payload_json, tmpl)
+        # The viewer hashes the exact text between these two markers.
+        payload = f'window.__REPORT__ = {payload_json};\nwindow.__MANIFEST__ = {_js(self.manifest)};'
+        document = _with_csp(tmpl.replace('/*__REPORT_DATA__*/', payload, 1))
+        document, _kid = sign_html(document, '<meta charset="utf-8">')
+        self.file_sha256 = sha256_hex(document.encode('utf-8'))
+        return document
 
 
 def _with_csp(document: str) -> str:

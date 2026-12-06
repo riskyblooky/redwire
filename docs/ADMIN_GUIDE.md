@@ -596,6 +596,25 @@ Admin → Auth Settings → SMTP:
 - Enable STARTTLS if your server supports it (most do on port 587).
 - Test with the "send test email" button before enabling in production.
 
+### Signed HTML reports
+
+Every generated report's SHA-256 is written to the engagement's activity log ("Generated html report … · SHA-256 …") and returned in the `X-Report-SHA256` header. A client can compare their copy against it with `sha256sum` or `Get-FileHash`. Each HTML report also carries a manifest. Its *About this file* page checks the report data against that manifest, which catches damage but does not prove where the file came from.
+
+To prove origin, set a signing key in `.env` and recreate the backend:
+
+```bash
+python3 -c "import os,base64; print(base64.b64encode(os.urandom(32)).decode())"
+# REPORT_SIGNING_KEY=<that value>
+```
+
+HTML reports are then signed (Ed25519) over every byte of the file. Give clients `scripts/verify_html_report.py` and the public key from `GET /api/reports/signing-key`:
+
+```bash
+python3 verify_html_report.py Report_Acme.html --key <public_key>
+```
+
+Keep the key with `VAULT_ENCRYPTION_KEY` and out of backups, because a leaked key lets anyone sign reports as you. To rotate it, set a new value. Reports signed earlier still verify against the old public key, so keep a note of it with its key id. If the value is malformed, the backend logs an error and generates reports unsigned.
+
 ---
 
 ## External MCP clients

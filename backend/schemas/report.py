@@ -35,3 +35,11 @@ class SavedReport(ResponseModel):
     filename: str
     file_size: int
     message: str
+
+
+class ReportSigningKey(ResponseModel):
+    """The public half of REPORT_SIGNING_KEY, for verify_html_report.py."""
+    algorithm: str
+    key_id: str
+    public_key: str          # base64 of the 32-byte Ed25519 public key
+    public_key_pem: str

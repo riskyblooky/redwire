@@ -16,7 +16,8 @@ const IC={
  'search':'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
  'check':'<path d="M20 6 9 17l-5-5"/>',
  'check-square':'<path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
- 'chevron-right':'<path d="m9 18 6-6-6-6"/>'
+ 'chevron-right':'<path d="m9 18 6-6-6-6"/>',
+ 'info':'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'
 };
 const svgIcon=(n,extra='')=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${IC[n]||''}</svg>`;
 function stampIcons(root=document){root.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=svgIcon(el.dataset.ic);});}
@@ -25,6 +26,10 @@ function stampIcons(root=document){root.querySelectorAll('[data-ic]').forEach(el
 const SEV={critical:{r:4},high:{r:3},medium:{r:2},low:{r:1},info:{r:0}};
 const SEV_ORDER=['critical','high','medium','low','info'];
 const R=window.__REPORT__||{};
+// The script's own text: the manifest's payload hash is checked against it.
+const SRC=(document.currentScript&&document.currentScript.textContent)||'';
+const MANIFEST=window.__MANIFEST__||null;
+{ const bf=document.getElementById('bootfail'); if(bf) bf.remove(); }
 // Every report string is author- or scanner-controlled; anything interpolated
 // into innerHTML / an attribute must go through esc(). Pre-rendered markdown
 // (*_html, desc, steps, …) is sanitised server-side and inserted as is.
@@ -60,6 +65,7 @@ TOC.forEach(t=>{
  else if(t.view==='cleanup') VIEWS.push({view:'cleanup',title:t.title||'Cleanup',icon:'trash-2',count:CLEANUP.length,mark:t});
  else if(t.view.startsWith('page-')){const p=PAGES[+t.view.slice(5)]; if(p) VIEWS.push({view:t.view,title:p.title,icon:'file-text',mark:p,page:p});}
 });
+VIEWS.push({view:'about',title:'About this file',icon:'info'});
 const HAS=new Set(VIEWS.map(v=>v.view));
 
 /* ===== attack graph — same node/edge shape as GET /{eng}/attack-graph ===== */
@@ -427,8 +433,61 @@ if(HAS.has('attack')){
  }
 }
 
+/* ===== about this file: build facts, what the file can do, integrity ===== */
+// SHA-256 without crypto.subtle (absent at a null origin, e.g. a sandboxed preview).
+function sha256js(m){
+ const K=new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+ const l=m.length, nb=((l+72)>>6)<<6, buf=new Uint8Array(nb); buf.set(m); buf[l]=0x80;
+ const dv=new DataView(buf.buffer), bits=l*8; dv.setUint32(nb-4,bits>>>0); dv.setUint32(nb-8,Math.floor(bits/4294967296));
+ const H=new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]), W=new Uint32Array(64);
+ const rr=(x,n)=>(x>>>n)|(x<<(32-n));
+ for(let o=0;o<nb;o+=64){
+  for(let i=0;i<16;i++) W[i]=dv.getUint32(o+i*4);
+  for(let i=16;i<64;i++){const x=W[i-15],y=W[i-2]; W[i]=W[i-16]+(rr(x,7)^rr(x,18)^(x>>>3))+W[i-7]+(rr(y,17)^rr(y,19)^(y>>>10));}
+  let a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+  for(let i=0;i<64;i++){const t1=(h+(rr(e,6)^rr(e,11)^rr(e,25))+((e&f)^(~e&g))+K[i]+W[i])|0, t2=((rr(a,2)^rr(a,13)^rr(a,22))+((a&b)^(a&c)^(b&c)))|0;
+   h=g; g=f; f=e; e=(d+t1)|0; d=c; c=b; b=a; a=(t1+t2)|0;}
+  H[0]+=a; H[1]+=b; H[2]+=c; H[3]+=d; H[4]+=e; H[5]+=f; H[6]+=g; H[7]+=h;
+ }
+ return [...H].map(x=>x.toString(16).padStart(8,'0')).join('');
+}
+async function sha256hex(text){ const bytes=new TextEncoder().encode(text);
+ try{ if(window.crypto&&crypto.subtle&&window.isSecureContext){ const d=await crypto.subtle.digest('SHA-256',bytes); return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join(''); } }catch(e){}
+ return sha256js(bytes); }
+function payloadText(){ const a='window.__REPORT__ = ', b=';\nwindow.__MANIFEST__ = ';
+ const i=SRC.indexOf(a), j=SRC.indexOf(b); return (i<0||j<i)?null:SRC.slice(i+a.length,j); }
+const fmtBytes=n=>n==null?'—':n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';
+let aboutDone=false;
+function renderAbout(){ if(aboutDone||!$('#about-body'))return; aboutDone=true; const M=MANIFEST||{};
+ const csp=($('meta[http-equiv="Content-Security-Policy"]')||{}).content||'';
+ const sig=$('meta[name="redwire-signature"]'), kid=sig?(sig.content.split(' ')[1]||''):'';
+ const c=M.counts||{};
+ const facts=[['Report id',M.report_id],['Generated',M.generated_at?M.generated_at.replace('T',' ').replace('Z',' UTC'):META.date],['Generator',M.generator||('RedWire '+(META.version||''))],
+   ['Engagement',M.engagement],['Client',M.client],['Layout',M.layout],['Theme',M.theme],['Marking profile',M.marking_profile],
+   ['Contents',[plural(c.findings||0,'finding'),plural(c.testcases||0,'test case'),plural(c.cleanup||0,'cleanup artifact'),plural(c.evidence||0,'evidence file')].join(' · ')]]
+   .filter(r=>r[1]);
+ const ev=(M.evidence||[]);
+ $('#about-body').innerHTML=`
+  <h3>What this file can do</h3>
+  <p>Everything in this report is inside this one file: text, images and fonts. It makes no network requests and loads nothing from anywhere else. The only code it runs is RedWire's viewer, and the file's own security policy pins that code by hash, so the browser refuses any other script, including anything hidden in the report's text.</p>
+  <p class="sub">Content-Security-Policy in this file:</p><pre class="mono about-csp">${esc(csp||'(missing — this file was changed after it was generated)')}</pre>
+  <h3>Build</h3><div class="about-kv">${facts.map(r=>`<div class="k">${esc(r[0])}</div><div class="v">${esc(r[1])}</div>`).join('')}</div>
+  <h3>Integrity</h3>
+  <p id="about-check" role="status">${MANIFEST?'Checking the report data against its manifest…':'This file has no manifest (it predates RedWire 2.2, or was altered).'}</p>
+  <p class="sub">This check catches damage and partial edits. Someone who deliberately edits the file can also edit its manifest, so it does not prove where the file came from.</p>
+  ${kid?`<p><b>Signed</b> by key <span class="mono">${esc(kid)}</span>. The signature covers every byte of this file. To check it, run <span class="mono">python3 verify_html_report.py &lt;this file&gt; --key &lt;public key&gt;</span>. Ask the sender for the script and for the public key from their RedWire instance.</p>`
+     :`<p><b>Not signed.</b> To confirm this is the file the sender produced, ask them for its SHA-256 (RedWire records it when a report is generated) and compare it with <span class="mono">sha256sum</span>, or <span class="mono">Get-FileHash</span> on Windows.</p>`}
+  ${ev.length?`<h3>Evidence files</h3><div class="tbl-wrap"><table class="data"><thead><tr><th>Finding</th><th>File</th><th>Size</th><th>SHA-256</th></tr></thead><tbody>${ev.map(e=>`<tr><td class="mono">${esc(e.finding)}</td><td>${esc(e.name||'—')}</td><td class="tnum">${fmtBytes(e.bytes)}</td><td class="mono about-hash">${e.sha256?esc(e.sha256):`<span class="sub">${e.embedded?'—':'listed only, not in this file'}</span>`}</td></tr>`).join('')}</tbody></table></div>`:''}`;
+ if(!MANIFEST) return;
+ const txt=payloadText(), out=$('#about-check');
+ if(txt==null){ out.innerHTML='<b class="bad">Report data not found where the manifest expects it.</b> The file was changed after it was generated.'; return; }
+ sha256hex(txt).then(h=>{ out.innerHTML=h===M.payload_sha256
+   ?`<b class="good">✓ Report data matches its manifest.</b> <span class="sub">SHA-256 <span class="mono about-hash">${esc(h)}</span></span>`
+   :`<b class="bad">✗ Report data does not match its manifest.</b> The file was changed or damaged after it was generated. Ask the sender for a fresh copy.`; });
+}
+
 /* ===== routing: #view, #findings/F07, #testcases/T3, #assets/<name>, #cleanup/<i> ===== */
-function show(view){ if(!HAS.has(view)) view='overview';
+function show(view){ if(!HAS.has(view)) view='overview'; if(view==='about') renderAbout();
  $$('.view').forEach(v=>v.classList.toggle('active',v.id===view));
  $$('.side .nav').forEach(n=>{const on=n.dataset.view===view; n.classList.toggle('active',on); if(on)n.setAttribute('aria-current','page'); else n.removeAttribute('aria-current');});
  return view; }

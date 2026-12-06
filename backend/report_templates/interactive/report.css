@@ -42,7 +42,10 @@ a:hover{text-decoration:underline}
 .finding,.tc-item,tr[id],tr[data-asset]{scroll-margin-top:calc(var(--banner-h) + 84px)}
 .sr-only{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
 [role=button]{cursor:pointer}
-.noscript{max-width:640px; margin:60px auto; padding:24px; font-size:16px}
+.noscript{max-width:640px; margin:60px auto; padding:24px; font-size:16px; line-height:1.55}
+/* shown only if the viewer has not removed it within a second (scripts off, or blocked by the CSP) */
+#bootfail{visibility:hidden; animation:bootfail 0s 1s forwards}
+@keyframes bootfail{to{visibility:visible}}
 [data-ic]{display:inline-flex; align-items:center; justify-content:center; flex:none}
 
 /* ---------- TLP banner ---------- */
@@ -365,6 +368,13 @@ table.data tbody tr:hover td, table.data tr:hover td{background:var(--surface-2)
 .footer{max-width:var(--maxw); margin:0 auto; padding:9px 26px; color:var(--ink-muted);
   font-size:12.5px; display:flex; gap:16px; align-items:center; flex-wrap:wrap}
 
+/* about this file */
+.about h3{font-size:15px; margin:22px 0 8px} .about h3:first-child{margin-top:0}
+.about-kv{display:grid; grid-template-columns:max-content 1fr; gap:6px 18px; font-size:13.5px}
+.about-kv .k{color:var(--ink-muted)} .about-kv .v{word-break:break-word}
+.about-csp{white-space:pre-wrap; word-break:break-all; font-size:12px; padding:10px 12px; border-radius:8px; background:var(--surface-2); border:1px solid var(--border-soft)}
+.about-hash{font-size:11.5px; word-break:break-all}
+.about .good{color:var(--ok)} .about .bad{color:var(--sev-critical)}
 /* graph zoom + text alternative */
 .gzoom{display:flex; align-items:center; gap:6px; margin-bottom:8px; font-size:12.5px; color:var(--ink-muted)}
 .gzoom button{font:600 13px var(--font-body); min-width:32px; height:30px; padding:0 9px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--ink); cursor:pointer}
@@ -429,3 +439,5 @@ table.data tbody tr:hover td, table.data tr:hover td{background:var(--surface-2)
 .printcover{display:none; margin-bottom:22px; padding-bottom:16px; border-bottom:2px solid var(--brand)}
 .printcover .pc-title{font-family:var(--font-display); font-size:26px; font-weight:800; margin:4px 0}
 .printcover .pc-meta{color:var(--ink-muted); font-size:13px}
+
+@media print{ #about{display:none!important} }
