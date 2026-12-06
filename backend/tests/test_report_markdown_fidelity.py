@@ -28,7 +28,8 @@ def test_html_report_raw_html_is_inert():
                  "<div onclick=evil()>\nhi\n</div>", '<div markdown="1">*x*</div>'):
         out = _md(evil)
         assert "<script" not in out and "<img" not in out and "<div" not in out, out
-    assert 'href="#"' in _md("[c](javascript:alert(1))")
+    out = _md("[c](javascript:alert(1))")
+    assert "javascript" not in out and "href" not in out, out
 
 
 def test_markdown_export_keeps_angle_bracket_text():

@@ -1740,9 +1740,10 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                 title="Report Preview"
                                 // The interactive HTML report is a self-contained app: allow its
                                 // own scripts to run, but withhold allow-same-origin so it stays a
-                                // null origin (no app-origin access). Author content in the report
-                                // is markdown-sanitized server-side and can't break out of the
-                                // injected data, so this is safe.
+                                // null origin (no app-origin access). Author markdown is rebuilt
+                                // from an allowlist server-side, and the file carries its own CSP
+                                // that pins its one script by hash and blocks every network load,
+                                // so authored content can neither run nor phone home here.
                                 sandbox={format === 'html' ? 'allow-scripts' : undefined}
                             />
                         ) : format === 'markdown' && previewResult ? (

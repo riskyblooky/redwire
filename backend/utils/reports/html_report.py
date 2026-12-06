@@ -5,9 +5,12 @@ import io
 import re
 from utils.reports.content import _title_case, build_report_document
 from utils.reports.common import _DEFAULTS, _SEV_COLORS, _SEV_THEME_KEY, _escape_xml, _resolve_chain_edges, _t
+from utils.reports.html_sanitize import sanitise_html
 from utils.status_roles import cleanup_report_group
 
 _log = logging.getLogger(__name__)
+
+_IMAGE_MIME_RE = re.compile(r'^image/(?:png|jpe?g|gif|webp|bmp)$', re.I)
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -21,9 +24,14 @@ def _markdown_without_raw_html(text: str) -> str:
     as escaped text) while all markdown syntax still works. Escaping the
     source first instead (the previous approach) double-escaped code
     ("&lt;" shown literally) and turned "> quote" into "&gt; quote".
-    Dangerous URL schemes in links are stripped by the caller."""
+    The caller then rebuilds the output through the allowlist sanitiser.
+
+    ``extra`` is spelled out without ``attr_list`` / ``md_in_html``:
+    attr_list lets an author attach any attribute (``{: onerror=… }``) to
+    the element it follows."""
     import markdown as _markdown
-    md = _markdown.Markdown(extensions=['extra', 'sane_lists', 'nl2br'])
+    md = _markdown.Markdown(extensions=['tables', 'fenced_code', 'footnotes', 'def_list',
+                                        'abbr', 'sane_lists', 'nl2br'])
     md.preprocessors.deregister('html_block')
     md.inlinePatterns.deregister('html')
     return md.convert(text)
@@ -69,7 +77,10 @@ class HTMLReportGenerator:
             buf = io.BytesIO()
             self.storage.s3.download_fileobj(self.storage.bucket_name, storage_key, buf)
             b64 = base64.b64encode(buf.getvalue()).decode('ascii')
-            return f'data:{content_type or "image/png"};base64,{b64}'
+            # The URI is placed in a src attribute by the template; a stored
+            # mime is not trusted to be a bare image type.
+            mime = content_type if _IMAGE_MIME_RE.match(content_type or '') else 'image/png'
+            return f'data:{mime};base64,{b64}'
         except Exception as exc:
             _log.warning(f'HTML: could not embed image {storage_key!r}: {exc}')
             return None
@@ -101,11 +112,10 @@ class HTMLReportGenerator:
         except Exception:
             _log.warning("HTML report: markdown render failed, using escaped text", exc_info=True)
             html = '<p>' + _escape_xml(str(text)).replace('\n', '<br/>') + '</p>'
-        # Neutralize dangerous URL schemes markdown may emit from links like
-        # [x](javascript:…). Our own embedded images (data: URIs) are added by
-        # _rewrite_inline_images *after* this strip, so they are unaffected.
-        html = re.sub(r'(?i)(href|src)\s*=\s*"\s*(?:javascript|vbscript|data):[^"]*"', r'\1="#"', html)
-        return self._rewrite_inline_images(html)
+        # Embed our own markdown images first, then rebuild from the
+        # allowlist: unsafe link schemes lose their href, and any image still
+        # pointing off-file (a remote host) is replaced by a text note.
+        return sanitise_html(self._rewrite_inline_images(html))
 
     # ── generate ──────────────────────────────────────────────────
 
@@ -277,4 +287,22 @@ class HTMLReportGenerator:
         # parser into its double-escaped state ("<!--" then "<script"), where
         # the real closing tag no longer ends the element.
         payload = 'window.__REPORT__ = ' + _json.dumps(data, ensure_ascii=False).replace('<', '\\u003c') + ';'
-        return tmpl.replace('/*__REPORT_DATA__*/', payload, 1)
+        return _with_csp(tmpl.replace('/*__REPORT_DATA__*/', payload, 1))
+
+
+def _with_csp(document: str) -> str:
+    """Pin the report's one script by hash in a CSP <meta>. The browser then
+    runs nothing else — no inline handlers, no ``javascript:`` URLs — and
+    loads nothing from the network: images and fonts are data: URIs only.
+    Holds in the client's copy and in the in-app preview alike."""
+    import hashlib as _hashlib
+    start = document.index('<script>') + len('<script>')
+    end = document.index('</script>', start)
+    digest = base64.b64encode(_hashlib.sha256(document[start:end].encode('utf-8')).digest()).decode('ascii')
+    policy = ("default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; "
+              f"script-src 'sha256-{digest}'; base-uri 'none'; form-action 'none'")
+    meta = f'<meta http-equiv="Content-Security-Policy" content="{policy}">'
+    head = '<meta charset="utf-8">'
+    if document.startswith(head):
+        return head + '\n' + meta + document[len(head):]
+    return meta + '\n' + document
