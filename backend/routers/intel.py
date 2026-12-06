@@ -1,5 +1,3 @@
-import os
-import re
 
 from utils.link_visibility import can_view_record
 from fastapi import APIRouter, Depends, HTTPException, Response, status, Query, UploadFile, File as FastAPIFile
@@ -34,7 +32,7 @@ from utils.uploads import (
     MAX_INTEL_ATTACHMENT_BYTES,
     content_disposition_attachment,
     read_upload_capped,
-    sanitize_original_filename,
+    store_upload,
 )
 
 import logging
@@ -419,28 +417,22 @@ async def upload_intel_attachments(
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Intel item not found")
 
-    import uuid as _uuid
     created = []
     for file in files:
         content = await read_upload_capped(
             file, MAX_INTEL_ATTACHMENT_BYTES,
             detail=f"Intel attachment exceeds the {MAX_INTEL_ATTACHMENT_BYTES}-byte size limit.",
         )
-        # The key never carries the uploader's filename (path separators,
-        # quotes, control characters); it lives in original_filename.
-        ext = os.path.splitext(file.filename or "")[1]
-        ext = ext if re.fullmatch(r"\.[A-Za-z0-9]{1,10}", ext) else ""
-        storage_key = f"intel/{intel_item_id}/{_uuid.uuid4()}{ext}"
-        content_type = file.content_type or "application/octet-stream"
-
-        await storage_tx.upload(db, content, storage_key, content_type)
+        # Key and content type are server-made (store_upload): the client's
+        # filename and Content-Type header never reach storage or the row.
+        stored = await store_upload(db, content, file.filename, prefix=f"intel/{intel_item_id}")
 
         attachment = IntelAttachment(
             intel_item_id=intel_item_id,
-            filename=storage_key,
-            original_filename=sanitize_original_filename(file.filename),
-            file_size=len(content),
-            mime_type=content_type,
+            filename=stored.key,
+            original_filename=stored.original_filename,
+            file_size=stored.size,
+            mime_type=stored.content_type,
             created_by=current_user.id,
         )
         db.add(attachment)

@@ -10,7 +10,10 @@ from __future__ import annotations
 import logging
 import mimetypes
 import os
+import re
 import unicodedata
+import uuid
+from dataclasses import dataclass
 from typing import Optional
 
 from fastapi import HTTPException, UploadFile, status
@@ -31,6 +34,7 @@ MAX_INTEL_ATTACHMENT_BYTES = int(
     os.getenv("INTEL_ATTACHMENT_MAX_BYTES", str(50 * 1024 * 1024))
 )
 MAX_VAULT_FILE_BYTES = int(os.getenv("VAULT_FILE_MAX_BYTES", str(25 * 1024 * 1024)))
+MAX_MARKDOWN_IMAGE_BYTES = int(os.getenv("MARKDOWN_IMAGE_MAX_BYTES", str(10 * 1024 * 1024)))
 
 
 def sanitize_original_filename(raw: Optional[str], fallback: str = "upload") -> str:
@@ -179,3 +183,43 @@ def content_disposition_attachment(filename: Optional[str]) -> str:
     ) or "download"
     utf8_encoded = quote(raw, safe="")
     return f"attachment; filename=\"{ascii_fallback}\"; filename*=UTF-8''{utf8_encoded}"
+
+
+# ── Storing an upload ───────────────────────────────────────────────────────
+
+_SAFE_EXT = re.compile(r"\.[A-Za-z0-9]{1,10}")
+
+
+def storage_key(original_name: Optional[str], prefix: str = "") -> str:
+    """``[prefix/]{uuid}{ext}``. The key never carries the uploader's
+    filename (path separators, quotes, control characters); only an
+    extension of 1-10 letters/digits survives, so downloads and the
+    extension-derived content type still work."""
+    ext = os.path.splitext(original_name or "")[1]
+    ext = ext.lower() if _SAFE_EXT.fullmatch(ext) else ""
+    name = f"{uuid.uuid4()}{ext}"
+    return f"{prefix.strip('/')}/{name}" if prefix else name
+
+
+@dataclass(frozen=True)
+class StoredUpload:
+    key: str                # object key (Evidence.filename / IntelAttachment.filename)
+    original_filename: str  # sanitised display name
+    content_type: str       # server-derived; stored on the row and the object
+    size: int
+
+
+async def store_upload(db, body: bytes, original_name: Optional[str], *, prefix: str = "",
+                       fallback_name: str = "upload") -> StoredUpload:
+    """Upload ``body`` under a fresh key tied to ``db``'s transaction (the
+    object is removed if the transaction rolls back). The content type comes
+    from the extension (``safe_content_type``), never the client's header.
+
+    Surfaces with stricter rules keep their own: encrypted vault files,
+    magic-byte-sniffed profile photos, allow-listed markdown images."""
+    from utils import storage_tx
+    key = storage_key(original_name, prefix)
+    content_type = safe_content_type(original_name)
+    await storage_tx.upload(db, body, key, content_type)
+    return StoredUpload(key=key, original_filename=sanitize_original_filename(original_name, fallback=fallback_name),
+                        content_type=content_type, size=len(body))

@@ -95,7 +95,7 @@ async def test_image_upload_reads_capped(client, make_user, authenticate_as, mem
         sizes.append(size)
         return await real_read(self, size)
     monkeypatch.setattr(UploadFile, "read", spy)
-    monkeypatch.setattr(mi, "_MAX_SIZE_BYTES", 1024)
+    monkeypatch.setattr(mi, "MAX_MARKDOWN_IMAGE_BYTES", 1024)
     authenticate_as(await make_user(role="operator", username=f"cap_{uuid.uuid4().hex[:6]}"))
     up = await client.post("/markdown-images", data={"scope": "library"},
                            files={"file": ("big.png", PNG + b"\0" * 200_000, "image/png")})

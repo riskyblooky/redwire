@@ -27,7 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
-from utils.uploads import read_upload_capped
+from utils.uploads import MAX_MARKDOWN_IMAGE_BYTES, read_upload_capped
 from models.user import User
 from models.markdown_image import MarkdownImage
 from models.engagement import Engagement
@@ -53,7 +53,6 @@ _ALLOWED_TYPES = {
     "image/png", "image/jpeg", "image/gif", "image/webp",
     "image/bmp",
 }
-_MAX_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB
 _EXT_FALLBACK = {
     "image/png": ".png",
     "image/jpeg": ".jpg",
@@ -113,8 +112,8 @@ async def upload_markdown_image(
         raise HTTPException(status_code=400, detail=f"Unsupported image type: {content_type or 'unknown'}")
 
     # Capped read: stops at the limit instead of buffering the whole upload.
-    body = await read_upload_capped(file, _MAX_SIZE_BYTES,
-                                    detail=f"Image exceeds {_MAX_SIZE_BYTES // (1024 * 1024)} MB limit")
+    body = await read_upload_capped(file, MAX_MARKDOWN_IMAGE_BYTES,
+                                    detail=f"Image exceeds {MAX_MARKDOWN_IMAGE_BYTES // (1024 * 1024)} MB limit")
     if len(body) == 0:
         raise HTTPException(status_code=400, detail="Empty file")
 

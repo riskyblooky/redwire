@@ -90,10 +90,9 @@ from schemas.report import ReportConfiguration, ReportFormat
 from auth.dependencies import get_current_user
 from auth.rbac import require_engagement_perm
 from models.permission import Permission
-from utils import storage_tx
 from utils.reports import PDFReportGenerator, MarkdownReportGenerator, HTMLReportGenerator
 from utils.storage import storage_service
-from utils.uploads import safe_content_type, content_disposition_attachment, read_upload_capped, sanitize_original_filename, MAX_EVIDENCE_BYTES
+from utils.uploads import store_upload, content_disposition_attachment, read_upload_capped, sanitize_original_filename, MAX_EVIDENCE_BYTES
 
 from schemas.report import SavedReport
 
@@ -753,7 +752,6 @@ async def save_report_to_engagement(
     report will appear in the engagement's Attachments tab.
     """
     from models.evidence import Evidence
-    import uuid, os
 
     # 1. Verify engagement exists
     result = await db.execute(
@@ -782,16 +780,11 @@ async def save_report_to_engagement(
     filename = sanitize_original_filename(filename, "report")
 
     # 4. Upload to the object store
-    ext = os.path.splitext(filename)[1] if filename else ""
-    storage_filename = f"{uuid.uuid4()}{ext}"
     # GHSA-h77m-pjqc-5cm3 follow-up: server-derived MIME, not the client's
-    # Content-Type header. Stored in the object store and on the Evidence row that
-    # the frontend reads for inline-preview decisions.
-    safe_mime = safe_content_type(filename)
+    # Content-Type header (store_upload). Stored on the object and on the
+    # Evidence row that the frontend reads for inline-preview decisions.
     try:
-        await storage_tx.upload(db,
-            content, storage_filename, content_type=safe_mime
-        )
+        stored = await store_upload(db, content, filename, fallback_name="report")
     except Exception:
         logger.exception("Report storage upload failed")
         raise HTTPException(
@@ -802,11 +795,11 @@ async def save_report_to_engagement(
     # 5. Create Evidence record (standalone engagement attachment)
     new_evidence = Evidence(
         engagement_id=engagement_id,
-        filename=storage_filename,
+        filename=stored.key,
         original_filename=filename,
-        file_path=storage_filename,
+        file_path=stored.key,
         file_size=file_size,
-        mime_type=safe_mime,
+        mime_type=stored.content_type,
         description=f"Generated report: {filename}",
         include_in_report=True,
         created_by=current_user.id,

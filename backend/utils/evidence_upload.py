@@ -5,16 +5,13 @@ activity log; this reads the upload under the size cap, stores it under a
 server-chosen key with a server-derived MIME type, and inserts the row.
 """
 import logging
-import os
-import uuid
 from typing import Optional
 
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.evidence import Evidence
-from utils import storage_tx
-from utils.uploads import MAX_EVIDENCE_BYTES, read_upload_capped, safe_content_type, sanitize_original_filename
+from utils.uploads import MAX_EVIDENCE_BYTES, read_upload_capped, store_upload
 
 _log = logging.getLogger(__name__)
 
@@ -36,16 +33,11 @@ async def store_evidence(
         file, MAX_EVIDENCE_BYTES,
         detail=f"Evidence upload exceeds the {MAX_EVIDENCE_BYTES}-byte size limit.",
     )
-    ext = os.path.splitext(file.filename)[1] if file.filename else ""
-    storage_filename = f"{uuid.uuid4()}{ext}"
     # GHSA-h77m-pjqc-5cm3 follow-up: the MIME type comes from the filename,
-    # not the client's Content-Type header. The same string goes to storage
-    # and to Evidence.mime_type, which the frontend reads to decide whether
-    # to preview inline.
-    safe_mime = safe_content_type(file.filename)
-
+    # not the client's Content-Type header (store_upload); the frontend reads
+    # Evidence.mime_type to decide whether to preview inline.
     try:
-        await storage_tx.upload(db, content, storage_filename, content_type=safe_mime)
+        stored = await store_upload(db, content, file.filename, fallback_name="unknown")
     except Exception:
         # Logged, not echoed: the storage error can name internal hosts.
         _log.exception("Evidence upload to storage failed")
@@ -56,11 +48,11 @@ async def store_evidence(
         engagement_id=engagement_id,
         finding_id=finding_id,
         testcase_id=testcase_id,
-        filename=storage_filename,
-        original_filename=sanitize_original_filename(file.filename, fallback="unknown"),
-        file_path=storage_filename,
-        file_size=len(content),
-        mime_type=safe_mime,
+        filename=stored.key,
+        original_filename=stored.original_filename,
+        file_path=stored.key,
+        file_size=stored.size,
+        mime_type=stored.content_type,
         description=description,
         include_in_report=include_in_report,
         created_by=uploader.id,

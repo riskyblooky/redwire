@@ -10,7 +10,6 @@ failure must not fail the import that already succeeded) and return the new
 record id or None.
 """
 import asyncio
-import os
 import uuid
 import logging
 from typing import Optional
@@ -35,20 +34,17 @@ async def save_bytes_as_evidence(
     evidence id, or None on failure (never raises). Commits the caller's
     session (rolls it back on failure)."""
     from models.evidence import Evidence
-    from utils.uploads import sanitize_original_filename, safe_content_type
+    from utils.uploads import store_upload
     from utils.collaboration import create_activity_log
     try:
-        ext = os.path.splitext(original_filename or "")[1]
-        storage_filename = f"{uuid.uuid4()}{ext}"
-        safe_mime = safe_content_type(original_filename)
-        await storage_tx.upload(db, content, storage_filename, content_type=safe_mime)
+        stored = await store_upload(db, content, original_filename, fallback_name="import")
         ev = Evidence(
             engagement_id=engagement_id,
-            filename=storage_filename,
-            original_filename=sanitize_original_filename(original_filename, fallback="import"),
-            file_path=storage_filename,
-            file_size=len(content),
-            mime_type=safe_mime,
+            filename=stored.key,
+            original_filename=stored.original_filename,
+            file_path=stored.key,
+            file_size=stored.size,
+            mime_type=stored.content_type,
             description=description,
             include_in_report=include_in_report,
             created_by=user_id,

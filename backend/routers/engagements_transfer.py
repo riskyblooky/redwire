@@ -1550,7 +1550,8 @@ async def import_engagement(
         # field, so the new ids are substituted throughout the archive data
         # before anything is built from it. Only images whose bytes are in
         # the archive and whose type the upload endpoint would accept.
-        from routers.markdown_images import _ALLOWED_TYPES as _MD_TYPES, _MAX_SIZE_BYTES as _MD_MAX
+        from routers.markdown_images import _ALLOWED_TYPES as _MD_TYPES
+        from utils.uploads import MAX_MARKDOWN_IMAGE_BYTES as _MD_MAX
         md_new: dict[str, tuple[str, dict, bytes]] = {}
         for m in rows("markdown_images"):
             key, ctype = m.get("storage_key"), (m.get("content_type") or "").lower()

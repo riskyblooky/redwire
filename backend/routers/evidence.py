@@ -1,9 +1,7 @@
 import asyncio
-import os
-import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File as FastAPIFile
 from sqlalchemy.ext.asyncio import AsyncSession
-from utils.uploads import content_disposition_attachment, read_upload_capped, safe_content_type, MAX_EVIDENCE_BYTES
+from utils.uploads import content_disposition_attachment, read_upload_capped, safe_content_type, storage_key, MAX_EVIDENCE_BYTES
 from sqlalchemy import select
 from typing import Optional
 import logging
@@ -342,7 +340,7 @@ async def _swap_evidence_object(db: AsyncSession, evidence: Evidence, body: byte
     (Overwriting the key in place changed the file even when the save
     failed.)"""
     old_key = evidence.filename
-    new_key = f"{uuid.uuid4()}{os.path.splitext(old_key or '')[1]}"
+    new_key = storage_key(old_key)
     await storage_tx.upload(db, body, new_key, content_type)
     storage_tx.delete_after_commit(db, old_key)
     if evidence.file_path and evidence.file_path != old_key:
