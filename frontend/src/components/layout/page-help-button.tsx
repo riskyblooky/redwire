@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { Button } from '@/components/ui/button';
+import { track } from '@/lib/usage-features';
 
 /**
  * Header "?" button. Reads the current pathname, looks up its page help, and
@@ -30,6 +31,7 @@ export function PageHelpButton() {
             <button
                 onClick={() => setOpen(true)}
                 title="What is this page?"
+                {...track('ui.page_help.open')}
                 aria-label="Page help"
                 className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-800/60 hover:text-white"
             >

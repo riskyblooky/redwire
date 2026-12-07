@@ -88,6 +88,7 @@ import { ScoreModelPolicyBadge } from '@/components/findings/score-model-policy-
 import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
 import { formatDateTime } from '@/lib/dates';
+import { track } from '@/lib/usage-features';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -278,12 +279,12 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
                                 <DropdownMenuPortal>
                                     <DropdownMenuSubContent className="bg-slate-900 border-slate-800 text-white">
                                         {quick.vault && (
-                                        <DropdownMenuItem className="text-amber-400 focus:bg-amber-500/10 focus:text-amber-400" onClick={(e) => { e.stopPropagation(); onAddVaultItem({ type: 'finding', id: finding.id, name: finding.title }); }}>
+                                        <DropdownMenuItem className="text-amber-400 focus:bg-amber-500/10 focus:text-amber-400" {...track('vault.create')} onClick={(e) => { e.stopPropagation(); onAddVaultItem({ type: 'finding', id: finding.id, name: finding.title }); }}>
                                             <Lock className="h-4 w-4 mr-2" />Vault Item
                                         </DropdownMenuItem>
                                         )}
                                         {quick.cleanup && (
-                                        <DropdownMenuItem className="text-lime-400 focus:bg-lime-500/10 focus:text-lime-400" onClick={(e) => { e.stopPropagation(); onAddCleanup({ type: 'finding', id: finding.id, name: finding.title }); }}>
+                                        <DropdownMenuItem className="text-lime-400 focus:bg-lime-500/10 focus:text-lime-400" {...track('cleanup.create')} onClick={(e) => { e.stopPropagation(); onAddCleanup({ type: 'finding', id: finding.id, name: finding.title }); }}>
                                             <Sparkles className="h-4 w-4 mr-2" />Cleanup Artifact
                                         </DropdownMenuItem>
                                         )}
@@ -551,7 +552,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
                         </PopoverContent>
                     </Popover>
                     {canCreateFinding && (
-                        <Button onClick={() => router.push(`/findings/new?engagementId=${engagementId}`)} size="sm">
+                        <Button onClick={() => router.push(`/findings/new?engagementId=${engagementId}`)} size="sm" {...track('finding.create')}>
                             <Plus className="h-4 w-4 mr-2" />
                             Add Finding
                         </Button>

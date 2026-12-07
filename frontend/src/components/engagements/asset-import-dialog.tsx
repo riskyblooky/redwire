@@ -15,6 +15,7 @@ import { useImportAssets, ImportResult } from '@/lib/hooks/use-assets';
 import { toast } from 'sonner';
 import { API_URL, apiErrorMessage } from '@/lib/api';
 import { Spinner } from '@/components/ui/spinner';
+import { track } from '@/lib/usage-features';
 
 interface AssetImportDialogProps {
     open: boolean;
@@ -272,6 +273,7 @@ export function AssetImportDialog({ open, onOpenChange, engagementId }: AssetImp
                                 </Button>
                                 <Button
                                     onClick={handleImport}
+                                    {...track('asset.import')}
                                     disabled={!selectedFile || importAssets.isPending}
                                     className="bg-primary hover:bg-primary/90 disabled:opacity-50"
                                 >

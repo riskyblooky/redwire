@@ -107,6 +107,7 @@ import { useFocusFit } from '@/lib/hooks/use-skills';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { STATUS_PHASE_INDEX, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_TERMINAL, ENGAGEMENT_ACTIVE, ENGAGEMENT_UPCOMING, ENGAGEMENT_PIPELINE, ENGAGEMENT_APPROVED_TO } from '@/lib/engagement-status';
 import { Spinner } from '@/components/ui/spinner';
+import { track } from '@/lib/usage-features';
 
 // ── Phase colors (distinct from status colors) ─────────────────
 const PHASE_COLORS: Record<string, { bg: string; label: string; border: string }> = {
@@ -714,8 +715,8 @@ export default function PlanningPage() {
                 {/* Tabs */}
                 <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabType)}>
                     <SubTabsList>
-                        <SubTabsTrigger value="timeline" icon={GanttChart}>Timeline</SubTabsTrigger>
-                        <SubTabsTrigger value="scheduling" icon={Users}>Scheduling</SubTabsTrigger>
+                        <SubTabsTrigger value="timeline" icon={GanttChart} {...track('planning.view.switch')}>Timeline</SubTabsTrigger>
+                        <SubTabsTrigger value="scheduling" icon={Users} {...track('planning.view.switch')}>Scheduling</SubTabsTrigger>
                     </SubTabsList>
                 </Tabs>
 

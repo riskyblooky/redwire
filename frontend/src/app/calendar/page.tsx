@@ -106,6 +106,7 @@ import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDateTime } from '@/lib/dates';
+import { track } from '@/lib/usage-features';
 
 export default function CalendarPage() {
     const router = useRouter();
@@ -376,7 +377,7 @@ export default function CalendarPage() {
                         setIsDialogOpen(open);
                     }}>
                         <DialogTrigger asChild>
-                            <Button size="sm" className="bg-primary hover:bg-primary/90">
+                            <Button size="sm" className="bg-primary hover:bg-primary/90" {...track('calendar.event.create')}>
                                 <Plus className="h-4 w-4 mr-2" /> New Event
                             </Button>
                         </DialogTrigger>

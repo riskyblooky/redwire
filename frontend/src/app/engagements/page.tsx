@@ -64,6 +64,7 @@ import { ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_F
 import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
 import { formatDate } from '@/lib/dates';
+import { track } from '@/lib/usage-features';
 
 
 
@@ -177,6 +178,7 @@ const EngagementRow = ({ engagement, handleView, handleEdit, handleDelete, handl
                         {canExport && (
                             <DropdownMenuItem
                                 onClick={() => handleExport(engagement.id, engagement.name)}
+                                {...track('engagement.export')}
                                 disabled={isExporting === engagement.id}
                             >
                                 {isExporting === engagement.id ? (
@@ -595,6 +597,7 @@ function EngagementsList() {
                         <Button
                             variant="outline"
                             onClick={() => importInputRef.current?.click()}
+                            {...track('engagement.import')}
                             disabled={isImporting}
                             className="border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800"
                         >
@@ -605,7 +608,7 @@ function EngagementsList() {
                             )}
                             Import
                         </Button>
-                        <Button onClick={handleCreate} className="bg-primary hover:bg-primary/90 text-white">
+                        <Button onClick={handleCreate} className="bg-primary hover:bg-primary/90 text-white" {...track('engagement.create')}>
                             <Plus className="h-4 w-4 mr-2" />
                             New Engagement
                         </Button>

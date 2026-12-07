@@ -43,6 +43,7 @@ import {
     TestCaseExecutionResult, TestCaseTechniques, TestCaseClassification, TestCaseLinkButton,
     TestCaseLinkedResources, TestCaseEvidenceList, TestCaseEvidenceCount, TestCaseMetadata, TestCaseDiscussion,
 } from '@/components/testcases/testcase-detail-sections';
+import { track } from '@/lib/usage-features';
 
 export default function TestCaseDetailPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = useParams(params);
@@ -134,6 +135,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                             {d.canCreateFinding && (
                                 <Button
                                     onClick={() => router.push(`/findings/new?engagementId=${testcase.engagement_id}&testCaseId=${id}`)}
+                                    {...track('finding.create')}
                                     variant="outline"
                                     className="border-primary/30 text-primary hover:bg-primary/10"
                                 >

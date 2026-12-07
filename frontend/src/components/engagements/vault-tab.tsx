@@ -82,6 +82,7 @@ import { downloadBlob } from '@/lib/download';
 import { Spinner } from '@/components/ui/spinner';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 import { formatDateTime } from '@/lib/dates';
+import { track } from '@/lib/usage-features';
 
 interface VaultTabProps {
     engagementId: string;
@@ -257,6 +258,7 @@ const VaultItemCard = ({
                                         <Button aria-label="Copy"
                                             variant="ghost" size="icon" className="h-5 w-5 text-slate-500 p-0"
                                             onClick={() => handleCopyField('username', `${item.id}-usr`)}
+                                            {...track('vault.copy')}
                                         >
                                             {copiedId === `${item.id}-usr` ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
                                         </Button>
@@ -274,6 +276,7 @@ const VaultItemCard = ({
                                             variant="ghost" size="icon" className="h-5 w-5 text-slate-500 p-0"
                                             onClick={() => togglePassword(item.id)}
                                             disabled={!item.has_password && !item.has_username && !item.has_note}
+                                            {...(isRevealed ? {} : track('vault.reveal'))}
                                         >
                                             {isRevealed ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                                         </Button>
@@ -281,6 +284,7 @@ const VaultItemCard = ({
                                             <Button aria-label="Copy"
                                                 variant="ghost" size="icon" className="h-5 w-5 text-slate-500 p-0"
                                                 onClick={() => handleCopyField('password', `${item.id}-pwd`)}
+                                                {...track('vault.copy')}
                                             >
                                                 {copiedId === `${item.id}-pwd` ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
                                             </Button>
@@ -343,6 +347,7 @@ const VaultItemCard = ({
                                             <Button aria-label="Copy"
                                                 variant="ghost" size="icon" className="h-4 w-4 text-emerald-400 p-0"
                                                 onClick={() => copyToClipboard(crackResult.password!, `${item.id}-cracked`)}
+                                                {...track('vault.copy')}
                                             >
                                                 {copiedId === `${item.id}-cracked` ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                                             </Button>
@@ -386,6 +391,7 @@ const VaultItemCard = ({
                                         variant="ghost" size="icon" className="h-5 w-5 text-slate-500 p-0"
                                         onClick={() => togglePassword(item.id)}
                                         disabled={!item.has_note}
+                                        {...(isRevealed ? {} : track('vault.reveal'))}
                                     >
                                         {isRevealed ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                                     </Button>
@@ -393,6 +399,7 @@ const VaultItemCard = ({
                                         <Button aria-label="Copy"
                                             variant="ghost" size="icon" className="h-5 w-5 text-slate-500 p-0"
                                             onClick={() => handleCopyField('note', item.id)}
+                                            {...track('vault.copy')}
                                         >
                                             {copiedId === item.id ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
                                         </Button>
@@ -534,11 +541,11 @@ const VaultItemRow = ({
                     <span className="text-xs font-mono text-primary truncate max-w-[90px]">
                         {isRevealed ? (revealed?.password || '—') : (item.has_password ? '••••••••' : '—')}
                     </span>
-                    <Button aria-label="Show or hide" variant="ghost" size="icon" className="h-5 w-5 text-slate-500 p-0 flex-shrink-0" onClick={() => togglePassword(item.id)}>
+                    <Button aria-label="Show or hide" variant="ghost" size="icon" className="h-5 w-5 text-slate-500 p-0 flex-shrink-0" onClick={() => togglePassword(item.id)} {...(isRevealed ? {} : track('vault.reveal'))}>
                         {isRevealed ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                     </Button>
                     {item.has_password && (
-                        <Button aria-label="Copy" variant="ghost" size="icon" className="h-5 w-5 text-slate-500 p-0 flex-shrink-0" onClick={() => handleCopyField('password', `${item.id}-pwd`)}>
+                        <Button aria-label="Copy" variant="ghost" size="icon" className="h-5 w-5 text-slate-500 p-0 flex-shrink-0" onClick={() => handleCopyField('password', `${item.id}-pwd`)} {...track('vault.copy')}>
                             {copiedId === `${item.id}-pwd` ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
                         </Button>
                     )}
@@ -1059,6 +1066,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                             <Button
                                 className="bg-primary hover:bg-primary/90 text-white rounded-xl shadow-lg shadow-primary/20 ml-auto flex-shrink-0"
                                 onClick={() => setIsAddDialogOpen(true)}
+                                {...track('vault.create')}
                             >
                                 <Plus className="h-4 w-4 mr-2" />
                                 Add Secret Item

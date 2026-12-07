@@ -88,6 +88,7 @@ import { cleanupStatusStyle } from '@/lib/cleanup-status';
 import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 import { formatTime } from '@/lib/dates';
+import { track } from '@/lib/usage-features';
 
 const TiptapEditor = dynamic(() => import('@/components/ui/tiptap-editor'), { ssr: false });
 const AttackGraph = dynamic(
@@ -1533,6 +1534,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                             <Button
                                 onClick={handleGenerateReport}
                                 disabled={isGenerating || !canGenerateReport || !selectedLayoutId}
+                                {...(format === 'pdf' ? track('report.generate.pdf') : format === 'html' ? track('report.generate.html') : format === 'markdown' ? track('report.generate.markdown') : format === 'json_zip' || format === 'json_layout_zip' ? track('report.generate.json') : {})}
                                 className={cn(
                                     'bg-primary hover:bg-primary/90 text-white min-w-[160px] h-11 rounded-lg transition-all duration-300 shadow-lg shadow-primary/20',
                                     (!canGenerateReport || !selectedLayoutId) && 'opacity-50 cursor-not-allowed',

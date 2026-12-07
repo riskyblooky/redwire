@@ -30,6 +30,7 @@ import { TECHNIQUE_MAP } from '@/lib/attack-data';
 import { Spinner } from '@/components/ui/spinner';
 import { TemplateStatusBadge } from '@/components/templates/template-status-badge';
 import type { TemplateStatus } from '@/lib/types';
+import { track } from '@/lib/usage-features';
 
 const PAGE_SIZE = 25;
 
@@ -296,6 +297,7 @@ export function TemplatePickerDialog({
                                     <button
                                         key={t.id}
                                         onClick={() => handleSelect(t)}
+                                        {...track(resource === 'finding' ? 'finding.template.apply' : 'testcase.template.apply')}
                                         className={cn(
                                             'w-full text-left p-3 rounded-lg border transition-all duration-150',
                                             'bg-slate-950/30 border-slate-800/60',

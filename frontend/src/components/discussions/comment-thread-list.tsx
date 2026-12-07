@@ -25,6 +25,7 @@ import {
     MessageSquare, Check, CheckCircle2, CornerDownRight, ChevronRight, Quote as QuoteIcon, Trash2,
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
+import { track } from '@/lib/usage-features';
 
 /** A user avatar with the same styled hover tooltip the presence indicator uses. */
 function AvatarWithName({ userId, name, photo, className }: {
@@ -209,7 +210,7 @@ export function CommentThread({ thread, active, orphaned, showQuote = true, onAc
                             className="text-xs bg-slate-950/60 border-slate-800 resize-none min-h-0 py-1.5"
                             onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); submit(); } }}
                         />
-                        <Button aria-label="Reply" size="icon" className="h-7 w-7 shrink-0 bg-primary hover:bg-primary/90" onClick={submit} disabled={createComment.isPending || !reply.trim()}>
+                        <Button aria-label="Reply" size="icon" className="h-7 w-7 shrink-0 bg-primary hover:bg-primary/90" onClick={submit} disabled={createComment.isPending || !reply.trim()} {...track('discussion.comment')}>
                             {createComment.isPending ? <Spinner size="sm" /> : <CornerDownRight className="h-3.5 w-3.5" />}
                         </Button>
                     </div>}

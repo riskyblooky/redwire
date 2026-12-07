@@ -51,7 +51,7 @@ import { Badge } from '@/components/ui/badge';
 import {
     Shield, Users, AlertTriangle, CheckCircle2, XCircle, MoreVertical, Trash2, Pencil, UserMinus, UserCheck,
     Settings, Check, Key, Clock, Ticket, Layers, Lock, KeyRound, BookOpen, Brain, Radar, Plus, LayoutGrid,
-    Plug, Mail, History, ListPlus, Filter, Search, X, SlidersHorizontal, ShieldAlert,
+    Plug, Mail, History, ListPlus, Filter, Search, X, SlidersHorizontal, ShieldAlert, BarChart3,
 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
@@ -106,6 +106,7 @@ import { PluginManagement } from '@/components/admin/plugin-management';
 import EmailSettings from '@/components/admin/email-settings';
 import { DeletedEngagementLogs } from '@/components/admin/deleted-engagement-logs';
 import { SecurityCenter } from '@/components/admin/security-center';
+import { UsageAnalytics } from '@/components/admin/usage-analytics';
 import { AboutPanel } from '@/components/admin/about-panel';
 import {
     Tabs,
@@ -321,6 +322,11 @@ export default function AdminPage() {
                         {show('security') && (
 <TabsTrigger value="security" className="rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-200 data-[state=active]:bg-red-500/10 data-[state=active]:text-red-400 data-[state=active]:shadow-[0_0_12px_rgba(239,68,68,0.15)] hover:bg-slate-800/60 hover:text-slate-200 gap-1.5">
                             <ShieldAlert className="h-3.5 w-3.5" /> Security
+                        </TabsTrigger>
+)}
+                        {show('usage') && (
+<TabsTrigger value="usage" className="rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-200 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-[0_0_12px_rgba(168,85,247,0.15)] hover:bg-slate-800/60 hover:text-slate-200 gap-1.5">
+                            <BarChart3 className="h-3.5 w-3.5" /> Usage
                         </TabsTrigger>
 )}
                         {show('permissions') && (
@@ -700,6 +706,12 @@ export default function AdminPage() {
                     {show('security') && (
 <TabsContent value="security" className="space-y-6">
                         <SecurityCenter />
+                    </TabsContent>
+)}
+
+                    {show('usage') && (
+<TabsContent value="usage" className="space-y-6">
+                        <UsageAnalytics />
                     </TabsContent>
 )}
 

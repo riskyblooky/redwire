@@ -55,6 +55,7 @@ import { SEVERITY_HEX as SEVERITY_COLORS } from '@/lib/severity';
 import { TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDate } from '@/lib/dates';
+import { track } from '@/lib/usage-features';
 
 
 const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const;
@@ -220,6 +221,7 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
                                 size="sm"
                                 disabled={compareIds.length !== 2}
                                 onClick={() => setCompareOpen(true)}
+                                {...track('engagement.compare')}
                                 className="bg-primary hover:bg-primary/90"
                             >
                                 <GitCompare className="h-3.5 w-3.5 mr-1.5" /> Compare

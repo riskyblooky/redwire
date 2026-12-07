@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Plus } from 'lucide-react';
 import { useCreateThread, ResourceType } from '@/lib/hooks/use-discussions';
+import { track } from '@/lib/usage-features';
 
 interface NewThreadDialogProps {
     engagementId: string;
@@ -95,6 +96,7 @@ export default function NewThreadDialog({ engagementId, resourceType, resourceId
                         <Button
                             type="submit"
                             disabled={!title.trim() || createThread.isPending}
+                            {...track('discussion.comment')}
                             className="bg-primary hover:bg-primary/90"
                         >
                             {createThread.isPending ? 'Creating...' : 'Create Thread'}

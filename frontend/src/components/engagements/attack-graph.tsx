@@ -41,6 +41,7 @@ import { userRefName } from '@/lib/user-ref';
 import { downloadText } from '@/lib/download';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDate } from '@/lib/dates';
+import { track } from '@/lib/usage-features';
 
 
 // ── Dagre Layout ──
@@ -324,6 +325,7 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
                                         }
                                     }}
                                     title={!layout.is_active ? 'Click to apply this layout' : undefined}
+                                    {...track('attack.layout.change')}
                                 >
                                     {/* Active indicator */}
                                     <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
@@ -1155,6 +1157,7 @@ ${edgeCells.join('\n')}
                             variant="outline"
                             className="h-7 w-7 border-slate-700 bg-slate-900/90 text-slate-300 hover:bg-slate-800 backdrop-blur-xl"
                             onClick={resetLayout}
+                            {...track('attack.layout.change')}
                             title="Reset layout to auto-layout"
                         >
                             <LayoutDashboard className="h-3.5 w-3.5" />

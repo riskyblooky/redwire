@@ -37,6 +37,7 @@ import {
     type ChainNodeType, type ChainNeighbor,
 } from '@/lib/hooks/use-chain-links';
 import { Spinner } from '@/components/ui/spinner';
+import { track } from '@/lib/usage-features';
 
 const NODE_META: Record<ChainNodeType, { icon: React.ElementType; color: string; label: string }> = {
     testcase:   { icon: Target, color: 'text-primary',     label: 'Test Case' },
@@ -228,12 +229,12 @@ export function ChainLinksSection({
                                                 <Spinner size="sm" className="text-slate-500 shrink-0" />
                                             ) : (
                                                 <div className="flex items-center gap-1 shrink-0">
-                                                    <button onClick={() => handlePromote(c, 'cause')}
+                                                    <button onClick={() => handlePromote(c, 'cause')} {...track('attack.chain.create')}
                                                         className="text-[10px] px-1.5 py-0.5 rounded border border-amber-500/30 text-amber-400 hover:bg-amber-500/10 flex items-center gap-0.5"
                                                         title="This item caused the current one">
                                                         <ArrowUpRight className="h-3 w-3" /> cause
                                                     </button>
-                                                    <button onClick={() => handlePromote(c, 'effect')}
+                                                    <button onClick={() => handlePromote(c, 'effect')} {...track('attack.chain.create')}
                                                         className="text-[10px] px-1.5 py-0.5 rounded border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10 flex items-center gap-0.5"
                                                         title="The current item led to this one">
                                                         <ArrowDownRight className="h-3 w-3" /> effect
@@ -426,7 +427,7 @@ function ChainPickerDialog({
 
                 <DialogFooter className="px-4 py-2 border-t border-slate-800/60">
                     <Button variant="outline" className="border-slate-700 text-slate-400 hover:text-white" onClick={() => onOpenChange(false)}>Cancel</Button>
-                    <Button type="submit" className="bg-primary hover:bg-primary/90 text-white" onClick={handleSubmit} disabled={saving || !selected}>
+                    <Button type="submit" className="bg-primary hover:bg-primary/90 text-white" onClick={handleSubmit} disabled={saving || !selected} {...track('attack.chain.create')}>
                         {saving ? <><Spinner className="mr-1" /> Adding…</> : 'Add to chain'}
                     </Button>
                 </DialogFooter>

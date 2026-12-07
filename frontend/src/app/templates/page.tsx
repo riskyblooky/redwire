@@ -126,6 +126,7 @@ import { PageLoader } from '@/components/ui/spinner';
 import { TemplateStatusBadge } from '@/components/templates/template-status-badge';
 import { LibraryTab, libraryListSpec, type LibraryConfig, type LibraryQuery } from '@/components/templates/library-tab';
 import { activate } from '@/lib/a11y';
+import { track } from '@/lib/usage-features';
 
 // ─── Helper: build tree from flat RunbookItem list ───────────────
 function buildRunbookTree(items: RunbookItem[]): (RunbookItem & { children: any[] })[] {
@@ -373,32 +374,32 @@ function Templates() {
                 {/* Tabs */}
                 <Tabs value={tabState.tab} onValueChange={(tab) => setTabState({ tab })} className="space-y-4">
                     <TabsList className="bg-slate-800/50 border border-slate-700">
-                        <TabsTrigger value="findings" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2">
+                        <TabsTrigger value="findings" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2" {...track('template.tab.switch')}>
                             <FileText className="h-4 w-4" />
                             Finding Templates
                             <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{ftGrandTotal}</Badge>
                         </TabsTrigger>
-                        <TabsTrigger value="testcases" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2">
+                        <TabsTrigger value="testcases" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2" {...track('template.tab.switch')}>
                             <ClipboardList className="h-4 w-4" />
                             Test Case Templates
                             <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{tcGrandTotal}</Badge>
                         </TabsTrigger>
-                        <TabsTrigger value="runbooks" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2">
+                        <TabsTrigger value="runbooks" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2" {...track('template.tab.switch')}>
                             <GitBranch className="h-4 w-4" />
                             Runbooks
                             <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{rbGrandTotal}</Badge>
                         </TabsTrigger>
-                        <TabsTrigger value="report-layouts" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2">
+                        <TabsTrigger value="report-layouts" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2" {...track('template.tab.switch')}>
                             <LayoutTemplate className="h-4 w-4" />
                             Report Layouts
                             <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{reportLayoutTemplates.length}</Badge>
                         </TabsTrigger>
-                        <TabsTrigger value="report-themes" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2">
+                        <TabsTrigger value="report-themes" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2" {...track('template.tab.switch')}>
                             <Palette className="h-4 w-4" />
                             Report Themes
                             <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{reportThemes.length}</Badge>
                         </TabsTrigger>
-                        <TabsTrigger value="marking-profiles" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2">
+                        <TabsTrigger value="marking-profiles" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2" {...track('template.tab.switch')}>
                             <ShieldAlert className="h-4 w-4" />
                             Marking Profiles
                             <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{markingProfiles.length}</Badge>

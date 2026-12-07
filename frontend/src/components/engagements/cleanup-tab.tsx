@@ -87,6 +87,7 @@ import { EntityClassificationField } from '@/components/marking/entity-classific
 import { cleanupStatusStyle, CLEANUP_ARTIFACT_TYPES, CLEANUP_STATUSES, cleanupArtifactType } from '@/lib/cleanup-status';
 import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
+import { track } from '@/lib/usage-features';
 
 interface CleanupTabProps {
     engagementId: string;
@@ -374,6 +375,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
                                 <Button
                                     className="bg-primary hover:bg-primary/90 text-white rounded-xl shadow-lg shadow-primary/20"
                                     onClick={() => setForm({ ...defaultForm })}
+                                    {...track('cleanup.create')}
                                 >
                                     <Plus className="h-4 w-4 mr-2" />
                                     Add Cleanup Item
@@ -694,6 +696,7 @@ function ArtifactRow({
             <td className="px-4 py-3">
                 <button
                     onClick={(e) => { e.stopPropagation(); onStatusToggle(artifact); }}
+                    {...(artifact.status === 'PENDING' ? track('cleanup.mark_removed') : {})}
                     className={cn(
                         "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border cursor-pointer transition-all hover:scale-105",
                         statusCfg.bg, statusCfg.border, statusCfg.color

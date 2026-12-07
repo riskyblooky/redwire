@@ -68,6 +68,7 @@ import { useTags } from '@/lib/hooks/use-tags';
 // Value dropdowns are shared with the personal-rule editor — see
 // frontend/src/lib/automation-known-values.ts to avoid drift.
 import { useAutomationKnownValues } from '@/lib/automation-known-values';
+import { track } from '@/lib/usage-features';
 
 // Numeric fields use number input + numeric operators
 const NUMERIC_FIELDS = new Set(['cvss_score']);
@@ -182,7 +183,7 @@ function NoRulesYet({ onCreateClick }: { onCreateClick?: () => void }) {
                 Create rules to automate notifications, webhooks and more. When events happen in RedWire,
                 your rules will fire automatically.
             </p>
-            {onCreateClick && <Button onClick={onCreateClick} className="bg-primary hover:bg-primary/90 text-white gap-2">
+            {onCreateClick && <Button onClick={onCreateClick} className="bg-primary hover:bg-primary/90 text-white gap-2" {...track('automation.create')}>
                 <Plus className="h-4 w-4" />
                 Create Your First Rule
             </Button>}
@@ -958,7 +959,7 @@ export default function AutomationsPage() {
             <PageShell width="medium">
                 {/* Header */}
                 <PageHeader icon={Zap} title="Automations" subtitle={<>{(rules || []).length} rule{(rules || []).length !== 1 ? 's' : ''} • {enabledCount} active</>} actions={<>
-                    {canCreate && <Button onClick={handleCreate} className="bg-primary hover:bg-primary/90 text-white gap-2">
+                    {canCreate && <Button onClick={handleCreate} className="bg-primary hover:bg-primary/90 text-white gap-2" {...track('automation.create')}>
                         <Plus className="h-4 w-4" />
                         {scope === 'personal' ? 'New Personal Rule' : 'New Rule'}
                     </Button>}

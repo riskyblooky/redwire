@@ -685,6 +685,49 @@ nginx is configured to take the client IP from it (`set_real_ip_from` /
 totals and security events a year. Change it under Admin audit → Retention.
 Old rows are pruned hourly.
 
+## Usage analytics
+
+**Admin → Usage** shows which features teams actually use, and which nobody
+touches. It is **off by default**: switch it on in the tab's Settings.
+
+**What is counted.** While it's on, each browser counts:
+- page and tab views by page name (`page.engagement.vault`);
+- clicks on buttons tagged with a feature name (`report.generate.pdf`, `vault.reveal`).
+
+It sends the totals once a minute. Names come from a fixed list in the app's
+code, never from what's on screen.
+
+**What is never recorded:**
+- who did it;
+- what record, engagement or client it was on;
+- any text, ids or URLs.
+
+**People counts.** The table shows how many *different* people used each
+feature in the last 7 or 30 days, out of everyone active, e.g. "3 of 18". That
+tells a feature the whole team uses apart from one only a single person uses.
+People are counted without being identified:
+- the server adds a salted one-way hash of the user id to a Redis HyperLogLog,
+  which can report how many but not who;
+- the salt changes every 90 days;
+- the HyperLogLogs expire after 35 days.
+
+The database keeps only daily totals.
+
+**The tab shows:**
+- uses per feature, with a 12-week trend, the last day used and the people
+  count;
+- a **Never used** list for the chosen period;
+- any counted names this version no longer lists.
+
+**Access.**
+- Viewing needs `view_usage_analytics` (read-only admins have it automatically).
+- Switching it on or off, retention and **Delete all data** need
+  `manage_site_settings`.
+- Both permissions can be granted to a group.
+
+**Retention.** Daily counts are kept 730 days by default; change it in the tab
+(0 keeps everything).
+
 ## Plugins
 
 RedWire ships two example plugins (`servicenow_cmdb`, `shodan_enricher`)

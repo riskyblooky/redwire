@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/select';
 import { PageLoader } from '@/components/ui/spinner';
 import { formatDateTime } from '@/lib/dates';
+import { track } from '@/lib/usage-features';
 
 const EVENT_ICON: Record<string, string> = {
     engagement_assigned: '👥',
@@ -112,6 +113,7 @@ function NotificationsList() {
                         variant="outline"
                         size="sm"
                         className="gap-1.5 border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white"
+                        {...track('notification.mark_all_read')}
                         onClick={() => markAllRead.mutate(undefined, { onSuccess: () => toast.success('All notifications marked read'), onError: (e) => toast.error(apiErrorMessage(e, 'Could not mark notifications read')) })}
                     >
                         <CheckCheck className="h-3.5 w-3.5" /> Mark all read

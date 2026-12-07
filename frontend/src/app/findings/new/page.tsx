@@ -67,6 +67,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Spinner, PageLoader } from '@/components/ui/spinner';
+import { track } from '@/lib/usage-features';
 
 const severities = [
     { value: 'CRITICAL', label: 'Critical', color: 'text-red-500 bg-red-500/10 border-red-500/20' },
@@ -681,6 +682,7 @@ export default function NewFindingPage() {
                                                 variant="outline"
                                                 size="sm"
                                                 onClick={() => setCvssCalcOpen(true)}
+                                                {...track('finding.cvss.calculator')}
                                                 className="h-5 px-2 text-[10px] border-slate-700 text-amber-500 hover:text-amber-400 hover:bg-amber-500/10 gap-1"
                                             >
                                                 <Calculator className="h-3 w-3" />

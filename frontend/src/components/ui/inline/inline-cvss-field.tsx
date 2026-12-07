@@ -7,6 +7,7 @@ import { useEffectiveScoringPolicy } from '@/lib/hooks/use-scoring';
 import { Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { track } from '@/lib/usage-features';
 
 interface InlineCvssFieldProps {
     vector?: string | null;
@@ -53,6 +54,7 @@ export function InlineCvssField({ vector, scoreModel, scoreInputs, engagementId,
                 <button
                     type="button"
                     onClick={() => setOpen(true)}
+                    {...track('finding.cvss.calculator')}
                     className="absolute top-1 right-1 z-10 p-1 rounded opacity-0 group-hover/inline:opacity-100 bg-slate-800/80 text-slate-400 hover:text-white transition-opacity"
                     title="Score"
                     aria-label="Score"

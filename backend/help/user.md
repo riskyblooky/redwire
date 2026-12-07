@@ -276,6 +276,11 @@ Set your display name, photo, and password; enrol **TOTP** two-factor; manage
 notification preferences; and record your **skills** (used by the growth-fit
 matching on the planning page).
 
+If your admin has switched on **usage analytics**, the app counts which pages
+and features are used so the team can see what's worth keeping. Only feature
+names and daily totals are recorded; nothing about you, the records you open
+or what you type.
+
 ## Tips
 
 - **@mention** teammates in comments and notes — they get a notification that

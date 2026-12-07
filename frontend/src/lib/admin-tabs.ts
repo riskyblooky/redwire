@@ -9,6 +9,7 @@
 export const ADMIN_TAB_PERMISSIONS: Record<string, string[]> = {
     users: ['view_all_users', 'manage_users'],
     security: ['view_security_center', 'manage_security_center'],
+    usage: ['view_usage_analytics', 'manage_site_settings'], // settings section checks manage_site_settings
     permissions: ['manage_groups', 'manage_engagement_roles'],
     policies: ['manage_site_settings', 'manage_stats_pages'], // each section checks its own
     'registration-codes': ['manage_registration_codes'],
@@ -27,7 +28,7 @@ export const ADMIN_TAB_PERMISSIONS: Record<string, string[]> = {
 
 /** Tab render order — matches the TabsList in the admin page. */
 export const ADMIN_TAB_ORDER = [
-    'users', 'security', 'permissions', 'policies', 'registration-codes', 'types', 'authentication',
+    'users', 'security', 'usage', 'permissions', 'policies', 'registration-codes', 'types', 'authentication',
     'api-tokens', 'wordlists', 'ai', 'skills', 'widgets', 'custom-fields',
     'plugins', 'email', 'audit',
 ];

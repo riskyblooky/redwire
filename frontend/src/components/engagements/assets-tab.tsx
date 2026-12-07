@@ -74,6 +74,7 @@ import {
 import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { assetTypeIcon, typeBadgeStyle } from '@/lib/type-style';
 import { formatDateTime } from '@/lib/dates';
+import { track } from '@/lib/usage-features';
 
 // ── Constants ────────────────────────────────────────────────────────
 /** "IP Address" / "ip_address" → IP_ADDRESS: stored types are the configured
@@ -342,12 +343,12 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                                 <DropdownMenuPortal>
                                     <DropdownMenuSubContent className="bg-slate-900 border-slate-800 text-white">
                                         {onAddVaultItem && quick.vault && (
-                                            <DropdownMenuItem className="text-amber-400 focus:bg-amber-500/10 focus:text-amber-400" onClick={(e) => { e.stopPropagation(); onAddVaultItem({ type: 'asset', id: asset.id, name: asset.name }); }}>
+                                            <DropdownMenuItem className="text-amber-400 focus:bg-amber-500/10 focus:text-amber-400" {...track('vault.create')} onClick={(e) => { e.stopPropagation(); onAddVaultItem({ type: 'asset', id: asset.id, name: asset.name }); }}>
                                                 <Lock className="h-4 w-4 mr-2" />Vault Item
                                             </DropdownMenuItem>
                                         )}
                                         {quick.cleanup && (
-                                        <DropdownMenuItem className="text-lime-400 focus:bg-lime-500/10 focus:text-lime-400" onClick={(e) => { e.stopPropagation(); onAddCleanup({ type: 'asset', id: asset.id, name: asset.name }); }}>
+                                        <DropdownMenuItem className="text-lime-400 focus:bg-lime-500/10 focus:text-lime-400" {...track('cleanup.create')} onClick={(e) => { e.stopPropagation(); onAddCleanup({ type: 'asset', id: asset.id, name: asset.name }); }}>
                                             <Sparkles className="h-4 w-4 mr-2" />Cleanup Artifact
                                         </DropdownMenuItem>
                                         )}
@@ -614,7 +615,7 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
                             <Button onClick={() => setShowImport(true)} size="sm" variant="outline" className="border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800">
                                 <Upload className="h-4 w-4 mr-2" />Import
                             </Button>
-                            <Button onClick={() => router.push(`/assets/new?engagementId=${engagementId}`)} size="sm" className="bg-primary hover:bg-primary/90">
+                            <Button onClick={() => router.push(`/assets/new?engagementId=${engagementId}`)} size="sm" {...track('asset.create')} className="bg-primary hover:bg-primary/90">
                                 <Plus className="h-4 w-4 mr-2" />Add Asset
                             </Button>
                         </>

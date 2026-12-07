@@ -107,6 +107,7 @@ import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { ScoreModelPolicyBadge } from '@/components/findings/score-model-policy-badge';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDate } from '@/lib/dates';
+import { track } from '@/lib/usage-features';
 
 
 
@@ -215,7 +216,7 @@ function FindingsList() {
                 {/* Page Header */}
                 <PageHeader icon={Bug} title="Findings" actions={<>
                     {/* Shown when the caller may create a finding on some engagement (picked on the create page). */}
-                    {canCreate && <Button onClick={() => router.push('/findings/new')} className="shadow-lg">
+                    {canCreate && <Button onClick={() => router.push('/findings/new')} className="shadow-lg" {...track('finding.create')}>
                         <Plus className="h-4 w-4 mr-2" />
                         New Finding
                     </Button>}

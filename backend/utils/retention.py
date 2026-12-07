@@ -4,6 +4,7 @@ Windows (days; 0 keeps everything):
   ACTIVITY_PING_RETENTION_DAYS   default 365 — effort-metric pings
   NOTIFICATION_RETENTION_DAYS    default 90  — *read* notifications only
   ACTIVITY_LOG_RETENTION_DAYS    default 0   — the audit trail: opt-in
+Usage analytics counts use their own setting (Admin → Usage, default 730).
 
 Every worker runs the loop, but a cluster claim lets only one prune per
 interval: two workers deleting the same ranges at once lock the same rows
@@ -53,6 +54,8 @@ async def prune_once(db) -> dict:
             delete(model).where(model.created_at < now - timedelta(days=days), *extra)
         )
         removed[name] = result.rowcount or 0
+    from utils import usage_analytics
+    removed["usage_daily"] = await usage_analytics.prune(db)  # its own window, set in Admin → Usage
     await db.commit()
     return removed
 

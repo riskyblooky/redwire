@@ -27,6 +27,7 @@ from routers import imports as imports_router
 from routers import spray as spray_router
 from routers import help as help_router
 from routers import security_center as security_center_router
+from routers import usage as usage_router
 from routers import attack_techniques as attack_techniques_router
 from routers import markdown_images as markdown_images_router
 from plugin_loader import plugin_registry
@@ -46,6 +47,7 @@ openapi_tags = [
     {"name": "users", "description": "User profile and account management"},
     {"name": "admin", "description": "User administration, role management, registration codes"},
     {"name": "security-center", "description": "Admin Security Center: sign-in events, web traffic, accounts, posture, audit"},
+    {"name": "usage", "description": "Anonymous feature-usage analytics: browser counts in, Admin → Usage out"},
     {"name": "permissions", "description": "Groups, roles, and RBAC management"},
     {"name": "api-tokens", "description": "Long-lived API tokens for scripting and automation. Supports read-only (ro) and read-write (rw) permissions"},
     {"name": "admin-auth-settings", "description": "LDAP and SAML SSO configuration (admin only)"},
@@ -330,6 +332,10 @@ async def lifespan(app):
     from utils.retention import retention_loop
     retention_task = asyncio.create_task(retention_loop(AsyncSessionLocal))
 
+    # Anonymous usage analytics: flush counts each minute, people roll-up.
+    from utils import usage_analytics
+    usage_task = asyncio.create_task(usage_analytics.run_forever(AsyncSessionLocal))
+
     yield
     # Let in-flight plugin event handlers (background tasks) finish briefly.
     from utils.event_bus import event_bus as _event_bus
@@ -342,7 +348,8 @@ async def lifespan(app):
     plugin_sync_task.cancel()
     security_log_task.cancel()
     retention_task.cancel()
-    for task in (bloom_task, intel_task, plugin_sync_task, security_log_task, retention_task):
+    usage_task.cancel()
+    for task in (bloom_task, intel_task, plugin_sync_task, security_log_task, retention_task, usage_task):
         try:
             await task
         except asyncio.CancelledError:
@@ -527,6 +534,8 @@ app.include_router(upload_limits.router)
 app.include_router(help_router.router)
 app.include_router(admin.router)
 app.include_router(security_center_router.router)
+app.include_router(usage_router.router)
+app.include_router(usage_router.admin_router)
 app.include_router(permissions.router)
 app.include_router(engagements.router)
 app.include_router(engagements_transfer.router)

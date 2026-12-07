@@ -16,6 +16,7 @@ import {
 import { cn } from '@/lib/utils';
 import { PUBLIC_ROUTES } from '@/lib/login-redirect';
 import { useAiStatus } from '@/lib/hooks/use-ai';
+import { track } from '@/lib/usage-features';
 
 // Per-call tool execution state rendered inline with the chat
 // transcript. ``status`` drives the card UI:
@@ -546,6 +547,7 @@ export function AiChatbot() {
             {!open && (
                 <button aria-label="Open AI assistant"
                     onClick={() => setOpen(true)}
+                    {...track('ai.chat.open')}
                     className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-gradient-to-br from-primary to-primary/70 text-white shadow-lg shadow-primary/40 hover:shadow-primary/60 hover:scale-105 transition-all duration-200 flex items-center justify-center group"
                 >
                     <MessageCircle className="h-6 w-6 group-hover:scale-110 transition-transform" />
@@ -742,6 +744,7 @@ export function AiChatbot() {
                             ) : (
                                 <button aria-label="Send"
                                     onClick={handleSend}
+                                    {...track('ai.chat.send')}
                                     disabled={!input.trim()}
                                     className="p-2 rounded-xl bg-primary hover:bg-primary/90 text-white disabled:opacity-30 disabled:hover:bg-primary transition-colors shrink-0"
                                 >

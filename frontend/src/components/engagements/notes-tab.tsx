@@ -61,6 +61,7 @@ import { IntelDetailDialog } from '@/components/intel/intel-detail-dialog';
 import { userRefName } from '@/lib/user-ref';
 import { Spinner } from '@/components/ui/spinner';
 import { Skeleton } from '@/components/ui/skeleton';
+import { track } from '@/lib/usage-features';
 
 interface NotesTabProps {
     engagementId: string;
@@ -536,6 +537,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                                     variant="ghost"
                                     className="h-7 px-2 text-teal-400 hover:text-teal-300 hover:bg-teal-500/10"
                                     onClick={() => { setCreatingParentId(null); setIsCreating(true); }}
+                                    {...track('note.create')}
                                 >
                                     <Plus className="h-4 w-4" />
                                 </Button>
@@ -799,6 +801,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                             <Button
                                 onClick={() => setIsCreating(true)}
                                 className="bg-teal-600 hover:bg-teal-700 text-white"
+                                {...track('note.create')}
                             >
                                 <Plus className="h-4 w-4 mr-2" />
                                 Create First Note
@@ -938,6 +941,7 @@ function NoteTreeNode({
                         {canCreate && (
                             <button aria-label="Add sub-note"
                                 onClick={(e) => { e.stopPropagation(); onCreateSubNote(node.id); }}
+                                {...track('note.create')}
                                 className="p-0.5 rounded hover:bg-teal-500/20 text-slate-500 hover:text-teal-400"
                                 title="Add sub-note"
                             >

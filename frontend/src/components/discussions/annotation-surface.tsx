@@ -26,6 +26,7 @@ import { CommentHoverCard } from './comment-hover-card';
 import { nextThreadTitle } from './field-labels';
 import { RightPaneCollapseButton, RightPaneExpandTab } from '@/components/ui/right-pane-collapse';
 import { Spinner } from '@/components/ui/spinner';
+import { track } from '@/lib/usage-features';
 
 export interface AnnotationSurfaceHandle {
     /** Persist any anchors that have drifted from their stored quote/context.
@@ -414,7 +415,7 @@ export const AnnotationSurface = forwardRef<AnnotationSurfaceHandle, AnnotationS
                     />
                     <div className="flex justify-end gap-2 mt-2">
                         <Button variant="ghost" size="sm" className="h-7 text-slate-400" onClick={() => { setComposer(null); setComposerText(''); }}>Cancel</Button>
-                        <Button size="sm" className="h-7 bg-amber-600 hover:bg-amber-500 text-white" onClick={submitComposer} disabled={createThread.isPending || createComment.isPending}>
+                        <Button size="sm" className="h-7 bg-amber-600 hover:bg-amber-500 text-white" onClick={submitComposer} disabled={createThread.isPending || createComment.isPending} {...track('discussion.comment')}>
                             {(createThread.isPending || createComment.isPending) ? <Spinner size="sm" /> : 'Comment'}
                         </Button>
                     </div>

@@ -69,6 +69,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
 import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { UnsavedBadge } from '@/components/ui/unsaved-badge';
+import { track } from '@/lib/usage-features';
 
 const severities = [
     { value: 'CRITICAL', label: 'Critical', color: 'text-red-500 bg-red-500/10 border-red-500/20' },
@@ -775,6 +776,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
                                                 variant="outline"
                                                 size="sm"
                                                 onClick={() => setCvssCalcOpen(true)}
+                                                {...track('finding.cvss.calculator')}
                                                 className="h-5 px-2 text-[10px] border-slate-700 text-amber-500 hover:text-amber-400 hover:bg-amber-500/10 gap-1"
                                             >
                                                 <Calculator className="h-3 w-3" />

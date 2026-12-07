@@ -12,6 +12,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useGlobalPermissions } from '@/lib/hooks/use-permissions';
 import { ADMIN_SURFACE_PERMISSIONS } from '@/lib/admin-tabs';
 import { useActivityHeartbeat } from '@/lib/hooks/use-activity-heartbeat';
+import { useUsageTracking } from '@/lib/usage';
 import {
     LayoutDashboard, Briefcase, Calendar, Settings, LogOut, User, ChevronLeft, BarChart, BookOpen, Tags,
     Building2, Search, Lock, Eye, EyeOff, Bell, ScrollText, CheckCheck, ExternalLink, BellRing, Zap,
@@ -48,6 +49,7 @@ import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { track } from '@/lib/usage-features';
 
 interface NavItem {
     title: string;
@@ -88,6 +90,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     // Report genuine activity (visible tab + recent interaction) so the admin
     // online indicator reflects real usage, not idle open tabs.
     useActivityHeartbeat(!!user);
+    // Anonymous feature-usage counts (Admin → Usage); idle unless switched on.
+    useUsageTracking(!!user);
     // Persist the collapsed state across route changes. DashboardLayout
     // re-mounts on every navigation, so a plain useState(false) resets
     // the sidebar back to expanded on every click. Read the last saved
@@ -306,6 +310,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                         size="icon"
                         onClick={() => setCollapsed(!collapsed)}
                         className="text-slate-400 hover:text-white hover:bg-slate-800"
+                        {...track('ui.sidebar.collapse')}
                     >
                         <ChevronLeft className={cn("h-5 w-5 transition-transform", collapsed && "rotate-180")} />
                     </Button>
@@ -468,6 +473,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                                     value={headerSearch}
                                     onChange={(e) => setHeaderSearch(e.target.value)}
                                     placeholder="Search..."
+                                    {...track('ui.global_search')}
                                     className="w-64 pl-8 pr-9 h-9 bg-slate-900/50 border-slate-800 text-sm text-white placeholder:text-slate-500 focus:border-primary/50 focus:ring-primary/20"
                                 />
                                 {/* Command-palette affordance (VS Code-style). Opens ⌘/Ctrl+K palette. */}
@@ -475,6 +481,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                                     type="button"
                                     onClick={() => setPaletteOpen(true)}
                                     title="Command palette (Ctrl / ⌘ K)"
+                                    {...track('ui.command_palette.open')}
                                     aria-label="Open command palette"
                                     className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded border border-slate-700 bg-slate-800/70 font-mono text-sm leading-none text-slate-400 transition-colors hover:border-slate-600 hover:text-white"
                                 >
@@ -522,6 +529,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                                             variant="ghost"
                                             size="sm"
                                             className="text-xs text-slate-400 hover:text-white h-7"
+                                            {...track('notification.mark_all_read')}
                                             onClick={() => markAllRead.mutate(undefined, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not mark notifications read')) })}
                                         >
                                             <CheckCheck className="h-3 w-3 mr-1" />

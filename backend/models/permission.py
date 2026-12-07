@@ -196,6 +196,9 @@ class Permission(str, enum.Enum):
     VIEW_SECURITY_CENTER = "view_security_center"  # Sign-in / web-traffic logs, posture, accounts
     MANAGE_SECURITY_CENTER = "manage_security_center"  # Revoke tokens, force sign-out, disable users, retention
 
+    # Usage analytics
+    VIEW_USAGE_ANALYTICS = "view_usage_analytics"  # Admin → Usage: anonymous feature-usage counts
+
 
 class GroupPermissions(Base):
     """Stores permissions for site-wide groups."""
@@ -327,6 +330,9 @@ PERMISSION_CATEGORIES = {
         Permission.VIEW_SECURITY_CENTER,
         Permission.MANAGE_SECURITY_CENTER,
     ],
+    "Usage Analytics": [
+        Permission.VIEW_USAGE_ANALYTICS,
+    ],
     "Notes": [
         Permission.NOTE_VIEW,
         Permission.NOTE_CREATE,
@@ -451,6 +457,7 @@ GLOBAL_PERMISSIONS = [
     Permission.API_TOKEN_MANAGE,
     Permission.VIEW_SECURITY_CENTER,
     Permission.MANAGE_SECURITY_CENTER,
+    Permission.VIEW_USAGE_ANALYTICS,
     # Page access (main navigation).
     Permission.STATS_VIEW,
     Permission.REMEDIATION_VIEW,

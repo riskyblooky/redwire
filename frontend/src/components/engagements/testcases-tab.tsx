@@ -94,6 +94,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { testcaseCategoryIcon, typeBadgeStyle } from '@/lib/type-style';
 import { formatDateTime } from '@/lib/dates';
+import { track } from '@/lib/usage-features';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -310,7 +311,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild><Button aria-label="More actions" variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:text-white" onClick={(e) => e.stopPropagation()}><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger>
                         <DropdownMenuContent className="bg-slate-900 border-slate-800 text-white" align="end">
-                            {canAddSub && <DropdownMenuItem className="text-emerald-400 focus:bg-emerald-500/10 focus:text-emerald-400" onClick={(e) => { e.stopPropagation(); router.push(`/testcases/new?parentId=${testcase.id}&engagementId=${engagementId}`); }}><Plus className="h-4 w-4 mr-2" />Add Sub-Test Case</DropdownMenuItem>}
+                            {canAddSub && <DropdownMenuItem className="text-emerald-400 focus:bg-emerald-500/10 focus:text-emerald-400" {...track('testcase.create')} onClick={(e) => { e.stopPropagation(); router.push(`/testcases/new?parentId=${testcase.id}&engagementId=${engagementId}`); }}><Plus className="h-4 w-4 mr-2" />Add Sub-Test Case</DropdownMenuItem>}
 
                             {canEdit && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); setLinkDialogOpen(true); }}><Link2 className="h-4 w-4 mr-2" />Link…</DropdownMenuItem>}
                             <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); setChainDialogOpen(true); }}><GitBranch className="h-4 w-4 mr-2" />Attack Chain</DropdownMenuItem>
@@ -322,9 +323,9 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
                                 </DropdownMenuSubTrigger>
                                 <DropdownMenuPortal>
                                     <DropdownMenuSubContent className="bg-slate-900 border-slate-800 text-white">
-                                        {quick.finding && <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={(e) => { e.stopPropagation(); router.push(`/findings/new?engagementId=${engagementId}&testCaseId=${testcase.id}`); }}><Bug className="h-4 w-4 mr-2" />Finding</DropdownMenuItem>}
-                                        {quick.cleanup && <DropdownMenuItem className="text-lime-400 focus:bg-lime-500/10 focus:text-lime-400" onClick={(e) => { e.stopPropagation(); onAddCleanup({ type: 'testcase', id: testcase.id, name: testcase.title }); }}><Sparkles className="h-4 w-4 mr-2" />Cleanup Artifact</DropdownMenuItem>}
-                                        {quick.vault && <DropdownMenuItem className="text-amber-400 focus:bg-amber-500/10 focus:text-amber-400" onClick={(e) => { e.stopPropagation(); onAddVaultItem({ type: 'testcase', id: testcase.id, name: testcase.title }); }}><Lock className="h-4 w-4 mr-2" />Vault Item</DropdownMenuItem>}
+                                        {quick.finding && <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" {...track('finding.create')} onClick={(e) => { e.stopPropagation(); router.push(`/findings/new?engagementId=${engagementId}&testCaseId=${testcase.id}`); }}><Bug className="h-4 w-4 mr-2" />Finding</DropdownMenuItem>}
+                                        {quick.cleanup && <DropdownMenuItem className="text-lime-400 focus:bg-lime-500/10 focus:text-lime-400" {...track('cleanup.create')} onClick={(e) => { e.stopPropagation(); onAddCleanup({ type: 'testcase', id: testcase.id, name: testcase.title }); }}><Sparkles className="h-4 w-4 mr-2" />Cleanup Artifact</DropdownMenuItem>}
+                                        {quick.vault && <DropdownMenuItem className="text-amber-400 focus:bg-amber-500/10 focus:text-amber-400" {...track('vault.create')} onClick={(e) => { e.stopPropagation(); onAddVaultItem({ type: 'testcase', id: testcase.id, name: testcase.title }); }}><Lock className="h-4 w-4 mr-2" />Vault Item</DropdownMenuItem>}
                                         {quick.attachment && <DropdownMenuItem className="text-pink-400 focus:bg-pink-500/10 focus:text-pink-400" onClick={(e) => { e.stopPropagation(); setAttachmentDialogOpen(true); }}><Paperclip className="h-4 w-4 mr-2" />Attachment</DropdownMenuItem>}
                                     </DropdownMenuSubContent>
                                 </DropdownMenuPortal>
@@ -694,7 +695,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                             <Button variant="outline" size="sm" onClick={() => setIsImportRunbookOpen(true)} className="text-slate-300 border-slate-700 hover:bg-slate-800 h-9 text-xs gap-1.5">
                                 <GitBranch className="h-4 w-4" />Import Runbook
                             </Button>
-                            <Button onClick={() => router.push(`/testcases/new?engagementId=${engagementId}`)} size="sm" className="bg-primary hover:bg-primary/90">
+                            <Button onClick={() => router.push(`/testcases/new?engagementId=${engagementId}`)} size="sm" {...track('testcase.create')} className="bg-primary hover:bg-primary/90">
                                 <Plus className="h-4 w-4 mr-2" />Add Test Case
                             </Button>
                         </>

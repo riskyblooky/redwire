@@ -6,6 +6,7 @@ import { MarkdownEditor } from '@/components/ui/markdown-editor';
 import { Send } from 'lucide-react';
 import { useCreateComment } from '@/lib/hooks/use-discussions';
 import { usePermission } from '@/lib/hooks/use-permissions';
+import { track } from '@/lib/usage-features';
 
 interface NewCommentFormProps {
     threadId: string;
@@ -58,6 +59,7 @@ export default function NewCommentForm({ threadId, engagementId, onSuccess }: Ne
                     type="submit"
                     size="sm"
                     disabled={!content.trim() || createComment.isPending}
+                    {...track('discussion.comment')}
                     className="bg-primary hover:bg-primary/90"
                 >
                     {createComment.isPending ? (

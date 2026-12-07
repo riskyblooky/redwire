@@ -46,6 +46,7 @@ import { SEVERITY_BADGE as SEV_COLORS } from '@/lib/severity';
 import { copyText } from '@/lib/clipboard';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDate, formatDateTime } from '@/lib/dates';
+import { track } from '@/lib/usage-features';
 
 /* ── Severity badge helper ──────────────────────────────────────── */
 
@@ -962,6 +963,7 @@ export default function ImportsPage() {
                                 </Button>
                                 <Button
                                     onClick={handleCommit}
+                                    {...track('import.upload')}
                                     disabled={
                                         !selectedEngagement ||
                                         !canImportHere ||

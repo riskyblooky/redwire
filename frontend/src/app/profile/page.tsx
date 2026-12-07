@@ -62,6 +62,7 @@ import { SkillsRadarChart, buildCategoryRadarData } from '@/components/ui/skills
 import { copyText } from '@/lib/clipboard';
 import { downloadText } from '@/lib/download';
 import { Spinner } from '@/components/ui/spinner';
+import { track } from '@/lib/usage-features';
 
 const TABS = [
     { id: 'profile', label: 'Profile', icon: User },
@@ -1075,6 +1076,7 @@ function AppearanceCard() {
                                     key={p.id}
                                     type="button"
                                     onClick={() => pickPalette(p.id)}
+                                    {...track('ui.theme.change')}
                                     disabled={updateProfile.isPending}
                                     className={cn(
                                         'group relative flex flex-col items-start gap-2 p-3 rounded-lg border transition-all text-left',
@@ -1107,6 +1109,7 @@ function AppearanceCard() {
                                     key={t.id}
                                     type="button"
                                     onClick={() => pickAccent(t.id)}
+                                    {...track('ui.theme.change')}
                                     disabled={updateProfile.isPending}
                                     className={cn(
                                         'group relative flex flex-col items-start gap-2 p-3 rounded-lg border transition-all text-left',
@@ -1151,6 +1154,7 @@ function AppearanceCard() {
                                     onKeyDown={(e) => { if (e.key === 'Enter') commitCustom((e.target as HTMLInputElement).value); }}
                                     className="absolute inset-0 opacity-0 cursor-pointer"
                                     aria-label="Custom accent color"
+                                    {...track('ui.theme.change')}
                                 />
                             </label>
                             <div className="flex items-center gap-1.5 w-full">
@@ -1160,6 +1164,7 @@ function AppearanceCard() {
                             <button
                                 type="button"
                                 onClick={() => commitCustom(pendingCustom)}
+                                {...track('ui.theme.change')}
                                 className="text-[11px] text-slate-500 leading-tight font-mono hover:text-slate-300 transition-colors"
                                 title="Click to apply"
                             >

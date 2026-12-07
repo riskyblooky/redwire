@@ -49,6 +49,7 @@ import { toast } from 'sonner';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { Spinner } from '@/components/ui/spinner';
+import { track } from '@/lib/usage-features';
 
 const categoryLabels: Record<string, string> = {
     RECONNAISSANCE: 'Reconnaissance',
@@ -239,7 +240,7 @@ function TestCasesList() {
             <PageShell>
                 {/* Page Header */}
                 <PageHeader icon={CheckSquare} title="Test Cases" actions={<>
-                    {canCreateAny && <Button onClick={() => router.push('/testcases/new')} className="bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20">
+                    {canCreateAny && <Button {...track('testcase.create')} onClick={() => router.push('/testcases/new')} className="bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20">
                         <Plus className="h-4 w-4 mr-2" />
                         New Test Case
                     </Button>}

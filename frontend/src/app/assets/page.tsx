@@ -42,6 +42,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { typeBadgeStyle } from '@/lib/type-style';
 import { useTypeColor } from '@/lib/hooks/use-configurable-types';
 import Link from 'next/link';
+import { track } from '@/lib/usage-features';
 
 
 
@@ -188,7 +189,7 @@ function AssetsList() {
             <PageShell>
                 {/* Page Header */}
                 <PageHeader icon={Server} title="Assets" actions={<>
-                    {canCreate && <Button onClick={handleCreate} className="bg-primary hover:bg-primary/90 text-white">
+                    {canCreate && <Button onClick={handleCreate} className="bg-primary hover:bg-primary/90 text-white" {...track('asset.create')}>
                         <Plus className="h-4 w-4 mr-2" />
                         New Asset
                     </Button>}

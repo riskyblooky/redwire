@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Briefcase, Check, ChevronsUpDown, Globe } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ENGAGEMENT_ACTIVE } from '@/lib/engagement-status';
+import { track } from '@/lib/usage-features';
 
 export default function EngagementSelector() {
     const pathname = usePathname();
@@ -143,6 +144,7 @@ export default function EngagementSelector() {
                         <CommandGroup>
                             <CommandItem
                                 value="__global__ Global All Engagements"
+                                {...track('ui.engagement_switcher')}
                                 onSelect={() => {
                                     handleValueChange('global');
                                     setOpen(false);
@@ -168,6 +170,7 @@ export default function EngagementSelector() {
                                         <CommandItem
                                             key={eng.id}
                                             value={`${eng.name} ${eng.client_name ?? ''}`}
+                                            {...track('ui.engagement_switcher')}
                                             onSelect={() => {
                                                 handleValueChange(eng.id);
                                                 setOpen(false);
