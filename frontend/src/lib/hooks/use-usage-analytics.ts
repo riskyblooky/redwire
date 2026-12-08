@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import api from '../api';
+import { setUsageEnabled } from '../usage';
 
 export interface UsageFeature {
     key: string;
@@ -32,6 +33,7 @@ export function useUsageSummary(days: number) {
         queryKey: ['usage-analytics', 'summary', days],
         queryFn: async () => (await api.get<UsageSummary>('/admin/usage/summary', { params: { days } })).data,
         staleTime: 30_000,
+        refetchInterval: 60_000, // counts arrive about once a minute
         placeholderData: keepPreviousData,
     });
 }
@@ -48,7 +50,10 @@ export function useUpdateUsageSettings() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async (body: Partial<UsageSettings>) => (await api.put<UsageSettings>('/admin/usage/settings', body)).data,
-        onSuccess: () => qc.invalidateQueries({ queryKey: ['usage-analytics'] }),
+        onSuccess: (s) => {
+            setUsageEnabled(s.enabled); // this browser starts (or stops) counting now, not on its next page load
+            qc.invalidateQueries({ queryKey: ['usage-analytics'] });
+        },
     });
 }
 

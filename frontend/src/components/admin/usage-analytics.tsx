@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart3, EyeOff, HelpCircle, Save, Trash2, Users } from 'lucide-react';
+import { BarChart3, EyeOff, HelpCircle, RefreshCw, Save, Trash2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -77,7 +77,7 @@ function UsageSettingsCard() {
             <CardHeader className="pb-3">
                 <CardTitle className="text-base">Settings</CardTitle>
                 <CardDescription>
-                    Changes reach the browser on its next page load. Nothing leaves this server.
+                    Open browsers pick up a change within five minutes; this one straight away. Nothing leaves this server.
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
@@ -130,7 +130,7 @@ function UsageSettingsCard() {
 export function UsageAnalytics() {
     const [days, setDays] = useState(30);
     const [area, setArea] = useState('all');
-    const { data, isLoading } = useUsageSummary(days);
+    const { data, isLoading, isFetching, refetch, dataUpdatedAt } = useUsageSummary(days);
     const canManage = useGlobalPermission('manage_site_settings');
     const update = useUpdateUsageSettings();
 
@@ -164,9 +164,14 @@ export function UsageAnalytics() {
                             <CardDescription className="mt-1 max-w-2xl">
                                 Which features teams use, and which nobody touches. Counts are anonymous: each page view
                                 or tagged click is recorded as a feature name and a daily total. People are counted, never named.
+                                New activity shows up within about two minutes.
                             </CardDescription>
                         </div>
                         <div className="flex items-center gap-2">
+                            <Button size="sm" variant="outline" className="h-8" onClick={() => refetch()} disabled={isFetching}
+                                title={dataUpdatedAt ? `Updated ${new Date(dataUpdatedAt).toLocaleTimeString()}` : undefined}>
+                                <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} /> Refresh
+                            </Button>
                             <Select value={area} onValueChange={setArea}>
                                 <SelectTrigger className="h-8 w-40"><SelectValue /></SelectTrigger>
                                 <SelectContent>
@@ -190,7 +195,7 @@ export function UsageAnalytics() {
                             {canManage && (
                                 <Button size="sm" disabled={update.isPending}
                                     onClick={() => update.mutate({ enabled: true }, {
-                                        onSuccess: () => toast.success('Usage analytics on. Counts start with each browser\'s next page load.'),
+                                        onSuccess: () => toast.success('Usage analytics on. Other open browsers start counting within five minutes.'),
                                         onError: () => toast.error('Could not switch usage analytics on'),
                                     })}>
                                     Switch on

@@ -7,7 +7,7 @@
  * A module-level singleton, not component state: DashboardLayout remounts on
  * every navigation. Sends only `{k, t, n}` (name, VIEW|CLICK, count). Does
  * nothing unless an admin has switched analytics on (GET /usage/config, read
- * once per page load).
+ * at page load and every few minutes after).
  */
 import { useEffect } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -17,6 +17,7 @@ import { isActionKey, pageKey } from './usage-features';
 type Kind = 'VIEW' | 'CLICK';
 
 const FLUSH_MS = 60_000;
+const CONFIG_MS = 5 * 60_000;
 const queue = new Map<string, number>(); // `${kind}|${name}` → count
 let enabled: boolean | null = null;      // null until /usage/config answers
 let started = false;
@@ -53,13 +54,26 @@ function onClick(e: MouseEvent) {
     if (key && isActionKey(key)) add(key, 'CLICK');
 }
 
+function readConfig() {
+    if (!active) return;
+    api.get('/usage/config', { skipAuthRefresh: true })
+        .then(r => { enabled = !!r.data?.enabled; })
+        .catch(() => { if (enabled === null) enabled = false; })
+        .finally(() => { if (!enabled) queue.clear(); });
+}
+
+/** Apply a setting change made in this browser (Admin → Usage) right away. */
+export function setUsageEnabled(on: boolean) {
+    enabled = on;
+    if (!on) queue.clear();
+    else if (lastPage) add(lastPage, 'VIEW'); // the page the switch was flipped on
+}
+
 function start() {
     if (started || typeof window === 'undefined') return;
     started = true;
-    api.get('/usage/config', { skipAuthRefresh: true })
-        .then(r => { enabled = !!r.data?.enabled; })
-        .catch(() => { enabled = false; })
-        .finally(() => { if (!enabled) queue.clear(); });
+    readConfig();
+    window.setInterval(readConfig, CONFIG_MS);
     document.addEventListener('click', onClick, true);
     window.setInterval(flush, FLUSH_MS);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
