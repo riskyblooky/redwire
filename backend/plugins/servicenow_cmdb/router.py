@@ -71,8 +71,8 @@ async def _get_client():
 
     if not instance_url or not username or not password:
         raise HTTPException(
-            400,
-            "ServiceNow plugin not fully configured. "
+            status_code=400,
+            detail="ServiceNow plugin not fully configured. "
             "Set Instance URL, Username, and Password in Admin → Plugins.",
         )
 
@@ -99,7 +99,7 @@ async def lookup_cmdb(
     result = await client.lookup(query, limit=min(limit, 50))
 
     if result.get("error"):
-        raise HTTPException(502, result["error"])
+        raise HTTPException(status_code=502, detail=result["error"])
 
     return result
 
@@ -120,7 +120,7 @@ async def lookup_asset(
     result = await client.lookup(query)
 
     if result.get("error"):
-        raise HTTPException(502, result["error"])
+        raise HTTPException(status_code=502, detail=result["error"])
 
     return {
         "asset_id": asset_id,

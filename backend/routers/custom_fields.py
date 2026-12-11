@@ -3,8 +3,8 @@ Custom Field Definitions router — admin management of user-defined fields on
 assets, testcases, findings, and clients.
 
 Reads are open to any authenticated user (the entity forms/detail views need
-the definitions to render). Writes are gated to WRITE_ADMIN_ROLES, matching
-the sibling configurable-types taxonomy admin. Entity type is in the path and
+the definitions to render). Writes need the global MANAGE_CUSTOM_FIELDS
+permission (delegable via a group grant). Entity type is in the path and
 whitelisted, same shape as /configurable-types/{category}.
 """
 import re

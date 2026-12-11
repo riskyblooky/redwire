@@ -42,10 +42,7 @@ async def get_calendar_events(
     # Check global calendar_view permission
     has_perm = await has_global_permission(current_user, Permission.CALENDAR_VIEW, db)
     if not has_perm:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Insufficient permissions. You need the 'calendar_view' permission to view calendar events."
-        )
+        raise permission_denied(Permission.CALENDAR_VIEW, "view calendar events")
 
     query = select(CalendarEvent)
     
@@ -84,10 +81,7 @@ async def create_calendar_event(
     if not is_ooo:
         has_perm = await has_global_permission(current_user, Permission.CALENDAR_CREATE, db)
         if not has_perm:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'calendar_create' permission to create calendar events."
-            )
+            raise permission_denied(Permission.CALENDAR_CREATE, "create calendar events")
 
     new_event = CalendarEvent(
         **event_data.model_dump(),
@@ -130,10 +124,7 @@ async def update_calendar_event(
     else:
         has_perm = await has_global_permission(current_user, Permission.CALENDAR_EDIT, db)
         if not has_perm:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'calendar_edit' permission to modify calendar events."
-            )
+            raise permission_denied(Permission.CALENDAR_EDIT, "modify calendar events")
     update_data = event_data.model_dump(exclude_unset=True, exclude={"event_type"})
     for field, value in update_data.items():
         setattr(event, field, value)
@@ -170,10 +161,7 @@ async def delete_calendar_event(
         # Regular events: check calendar_delete permission
         has_perm = await has_global_permission(current_user, Permission.CALENDAR_DELETE, db)
         if not has_perm:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions. You need the 'calendar_delete' permission to delete calendar events."
-            )
+            raise permission_denied(Permission.CALENDAR_DELETE, "delete calendar events")
         
     await db.delete(event)
     await db.commit()
@@ -191,10 +179,7 @@ async def get_calendar_feed(
     # Check global calendar_view permission
     has_perm = await has_global_permission(current_user, Permission.CALENDAR_VIEW, db)
     if not has_perm:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Insufficient permissions. You need the 'calendar_view' permission to view the calendar feed."
-        )
+        raise permission_denied(Permission.CALENDAR_VIEW, "view the calendar feed")
 
     # Ensure naive datetimes for SQL comparison against naive columns
     # Calendar times are wall-clock values with no zone (as entered); the

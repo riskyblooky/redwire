@@ -7,7 +7,7 @@ from sqlalchemy import select, func, update
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from database import get_db
-from models.user import User, UserRole
+from models.user import User
 from models.client import Client
 from models.engagement import Engagement
 from schemas.client import (
@@ -16,7 +16,9 @@ from schemas.client import (
     ClientStatsResponse, EngagementSummary,
 )
 from auth.dependencies import get_current_user
-from auth.permissions import has_global_permission
+from auth.permissions import (
+    has_global_permission, require_global_permission, require_global_permission_or_auditor,
+)
 from utils.custom_fields import validate_custom_fields
 from models.permission import Permission
 from utils import status_roles
@@ -35,18 +37,6 @@ router = APIRouter(prefix="/clients", tags=["clients"])
 # small enough that even a 1000-cycle write can't hang a worker for more
 # than a handful of milliseconds.
 _MAX_CLIENT_TREE_DEPTH = 1000
-
-
-# ============ Helper: Check manage_clients permission ============
-
-async def require_manage_clients(current_user: User, db: AsyncSession):
-    """Check that the user has the manage_clients permission."""
-    has_perm = await has_global_permission(current_user, Permission.MANAGE_CLIENTS, db)
-    if not has_perm:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You need the 'manage_clients' permission to perform this action."
-        )
 
 
 # ============ Helper: Build tree from flat list ============
@@ -208,7 +198,7 @@ async def create_client(
     current_user: User = Depends(get_current_user),
 ):
     """Create a new client."""
-    await require_manage_clients(current_user, db)
+    await require_global_permission(Permission.MANAGE_CLIENTS, current_user, db, "manage clients")
 
     # If parent_id specified, verify it exists
     if data.parent_id:
@@ -254,7 +244,7 @@ async def update_client(
     current_user: User = Depends(get_current_user),
 ):
     """Update a client."""
-    await require_manage_clients(current_user, db)
+    await require_global_permission(Permission.MANAGE_CLIENTS, current_user, db, "manage clients")
 
     result = await db.execute(
         select(Client).options(selectinload(Client.client_type)).where(Client.id == client_id)
@@ -325,7 +315,7 @@ async def delete_client(
     current_user: User = Depends(get_current_user),
 ):
     """Delete a client. Blocked if engagements reference it."""
-    await require_manage_clients(current_user, db)
+    await require_global_permission(Permission.MANAGE_CLIENTS, current_user, db, "manage clients")
 
     result = await db.execute(select(Client).where(Client.id == client_id))
     client = result.scalar_one_or_none()
@@ -425,7 +415,7 @@ async def reorder_clients(
     current_user: User = Depends(get_current_user),
 ):
     """Batch reorder clients (drag-and-drop)."""
-    await require_manage_clients(current_user, db)
+    await require_global_permission(Permission.MANAGE_CLIENTS, current_user, db, "manage clients")
 
     # GHSA-rq7c-4v9x-mjfp: refuse cycles up front so a payload like
     # [{A→B}, {B→A}] can't land in the DB.
@@ -443,16 +433,6 @@ async def reorder_clients(
 
 
 # ============ Client User Access Endpoints ============
-
-
-async def require_manage_client_access(current_user: User, db: AsyncSession):
-    """Check that the user has the manage_client_access permission."""
-    has_perm = await has_global_permission(current_user, Permission.MANAGE_CLIENT_ACCESS, db)
-    if not has_perm:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You need the 'manage_client_access' permission to perform this action."
-        )
 
 
 async def get_descendant_client_ids(db: AsyncSession, client_ids: set[str]) -> set[str]:
@@ -497,8 +477,8 @@ async def get_client_access(
     current_user: User = Depends(get_current_user),
 ):
     """List users with direct access to this client."""
-    if current_user.role != UserRole.READ_ONLY_ADMIN:  # the auditor reads every admin list
-        await require_manage_client_access(current_user, db)
+    await require_global_permission_or_auditor(
+        Permission.MANAGE_CLIENT_ACCESS, current_user, db, "manage client access")
 
     from models.associations import ClientUserAccess
     result = await db.execute(
@@ -533,7 +513,7 @@ async def grant_client_access(
     current_user: User = Depends(get_current_user),
 ):
     """Grant a user read access to a client."""
-    await require_manage_client_access(current_user, db)
+    await require_global_permission(Permission.MANAGE_CLIENT_ACCESS, current_user, db, "manage client access")
 
     user_id = payload.user_id
 
@@ -574,7 +554,7 @@ async def revoke_client_access(
     current_user: User = Depends(get_current_user),
 ):
     """Revoke a user's read access to a client."""
-    await require_manage_client_access(current_user, db)
+    await require_global_permission(Permission.MANAGE_CLIENT_ACCESS, current_user, db, "manage client access")
 
     from models.associations import ClientUserAccess
     from sqlalchemy import delete as sql_delete

@@ -27,6 +27,7 @@ from schemas.finding_status import (
 )
 from utils import status_roles as R
 from utils.collaboration import create_activity_log
+from utils.partial_update import sent_fields
 
 router = APIRouter(prefix="/finding-statuses", tags=["finding-statuses"])
 
@@ -190,7 +191,7 @@ async def update_finding_status(
     row = next((r for r in rows if r.key == status_key), None)
     if row is None:
         raise HTTPException(status_code=404, detail="Finding status not found")
-    data = payload.model_dump(exclude_unset=True, exclude_none=True)
+    data = sent_fields(payload, required=("label", "color", "roles", "report_group"))
 
     moved = _take_single_roles(rows, status_key, set(data.get("roles", [])) - set(row.roles or []))
     if "roles" in data or "report_group" in data:

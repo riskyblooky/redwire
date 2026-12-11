@@ -75,6 +75,13 @@ async def test_create_rename_reorder(client, make_user, authenticate_as):
     assert (await client.put("/detection-results/order", json={"keys": keys[:-1]})).status_code == 400
 
 
+async def test_null_on_a_required_field_is_refused(client, make_user, authenticate_as):
+    """null clears nothing here (every field is required): it's a 400, not silently ignored."""
+    await _admin(make_user, authenticate_as)
+    r = await client.put("/detection-results/DETECTED", json={"label": None})
+    assert r.status_code == 400 and "label" in r.json()["detail"]
+
+
 async def test_default_is_protected(client, make_user, authenticate_as):
     await _admin(make_user, authenticate_as)
     assert (await client.delete("/detection-results/NOT_ASSESSED")).status_code == 409

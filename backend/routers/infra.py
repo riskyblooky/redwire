@@ -15,7 +15,7 @@ import io
 
 from database import get_db
 from auth.dependencies import get_current_user
-from auth.permissions import has_global_permission, require_global_permission
+from auth.permissions import has_global_permission, is_auditor, require_global_permission
 from utils.collaboration import broadcast_live
 import logging
 
@@ -27,7 +27,7 @@ async def _notify_infra_change():
     Infra is global (no engagement), so this goes to dashboard/global with no
     engagement_id (delivered to every subscriber; best-effort)."""
     await broadcast_live("dashboard", "global", "infra_updated")
-from models.user import User, UserRole
+from models.user import User
 from models.permission import Permission
 from models.infra_item import InfraItem, InfraStatus
 from models.infra_vault_item import InfraVaultItem
@@ -599,7 +599,7 @@ async def list_vault_access(
     # Reading the ACL is allowed for any vault-content viewer/manager —
     # they need to see who else has access. It's NOT membership-manage. The
     # read-only admin (auditor) reads the list too; it holds no secrets.
-    if current_user.role != UserRole.READ_ONLY_ADMIN:
+    if not is_auditor(current_user):
         await _check_vault_access(infra_item_id, current_user, db, require_manage=True)
 
     result = await db.execute(

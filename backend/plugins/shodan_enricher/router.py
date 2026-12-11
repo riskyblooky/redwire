@@ -65,7 +65,7 @@ async def shodan_lookup(
         raise HTTPException(status_code=429, detail=str(e))
 
     if data is None:
-        raise HTTPException(502, f"Failed to query Shodan for {ip}")
+        raise HTTPException(status_code=502, detail=f"Failed to query Shodan for {ip}")
 
     return data
 
@@ -126,4 +126,4 @@ async def manual_enrich(
         await enricher._store_enrichment(asset_id, ip, data)
         return {"status": "enriched", "ip": ip, "data": data}
 
-    raise HTTPException(502, f"Failed to enrich {ip}")
+    raise HTTPException(status_code=502, detail=f"Failed to enrich {ip}")

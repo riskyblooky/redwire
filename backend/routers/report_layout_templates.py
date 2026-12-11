@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from auth.rbac import permission_denied
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -16,17 +15,9 @@ from schemas.report_layout import (
 )
 from auth.dependencies import get_current_user
 from models.permission import Permission
-from auth.permissions import has_global_permission
+from auth.permissions import require_global_permission
 
 router = APIRouter(prefix="/report-layout-templates", tags=["report-layout-templates"])
-
-
-async def _check_manage_permission(user: User, db: AsyncSession):
-    """Gate report-layout-template management on the assignable
-    MANAGE_REPORT_LAYOUT_TEMPLATES global permission (3-tier) rather than a
-    hardcoded role. ADMIN passes automatically; READ_ONLY_ADMIN no longer writes."""
-    if not await has_global_permission(user, Permission.MANAGE_REPORT_LAYOUT_TEMPLATES, db):
-        raise permission_denied(Permission.MANAGE_REPORT_LAYOUT_TEMPLATES, "manage report layout templates")
 
 
 def _replace_template_sections(template: ReportLayoutTemplate, sections_data):
@@ -80,7 +71,7 @@ async def create_report_layout_template(
     current_user: User = Depends(get_current_user),
 ):
     """Create a new report layout template. Admin/Team Lead only."""
-    await _check_manage_permission(current_user, db)
+    await require_global_permission(Permission.MANAGE_REPORT_LAYOUT_TEMPLATES, current_user, db, "manage report layout templates")
 
     template = ReportLayoutTemplate(
         name=data.name,
@@ -116,7 +107,7 @@ async def update_report_layout_template(
     current_user: User = Depends(get_current_user),
 ):
     """Update a report layout template. Admin/Team Lead only."""
-    await _check_manage_permission(current_user, db)
+    await require_global_permission(Permission.MANAGE_REPORT_LAYOUT_TEMPLATES, current_user, db, "manage report layout templates")
 
     result = await db.execute(
         select(ReportLayoutTemplate)
@@ -155,7 +146,7 @@ async def delete_report_layout_template(
     current_user: User = Depends(get_current_user),
 ):
     """Delete a report layout template. Admin/Team Lead only."""
-    await _check_manage_permission(current_user, db)
+    await require_global_permission(Permission.MANAGE_REPORT_LAYOUT_TEMPLATES, current_user, db, "manage report layout templates")
 
     result = await db.execute(
         select(ReportLayoutTemplate)

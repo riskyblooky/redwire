@@ -11,9 +11,11 @@ import logging
 from database import get_db
 import uuid
 
-from models.user import User, UserRole
+from models.user import User
 from models.permission import Permission
-from auth.permissions import has_global_permission
+from auth.permissions import (
+    has_global_permission, has_global_permission_or_auditor, require_global_permission,
+)
 from models.template_status import TemplateStatus
 from models.runbook import Runbook, RunbookItem
 from models.testcase_template import TestCaseTemplate
@@ -30,19 +32,11 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/runbooks", tags=["runbooks"])
 
 
-async def _can_review(user: User, db: AsyncSession) -> bool:
-    """Who reads SUBMITTED items: the curators, plus the read-only admin
-    (it reads everything an admin reads, and writes nothing)."""
-    return user.role == UserRole.READ_ONLY_ADMIN or await _can_manage(user, db)
-
-
-async def _can_manage(user: User, db: AsyncSession) -> bool:
-    """Manage = curate the shared runbook library (approve / publish /
-    edit-published / unpublish) and see SUBMITTED runbooks. Gated on the
-    assignable RUNBOOK_EDIT global permission (3-tier) rather than a hardcoded
-    role. Deletion of a published runbook is gated separately on RUNBOOK_DELETE.
-    ADMIN passes automatically; READ_ONLY_ADMIN no longer gets write access."""
-    return await has_global_permission(user, Permission.RUNBOOK_EDIT, db)
+# Curating the shared runbook library (approve / publish / edit-published /
+# unpublish / archive) is the global RUNBOOK_EDIT permission, delegable via a
+# group grant (ADMIN holds it; READ_ONLY_ADMIN does not). Deleting a
+# published runbook is gated separately on RUNBOOK_DELETE. SUBMITTED items
+# are read by the curators plus the auditor (has_global_permission_or_auditor).
 
 
 def _enforce_referenced_templates_published(
@@ -110,7 +104,7 @@ def _uses_frozen(runbook: Runbook, item: RunbookItem) -> bool:
 async def _visibility_clause(current_user: User, db: AsyncSession, status_filter=None):
     """SQL clause matching runbooks the user is allowed to see (archived
     ones only when asked for by status)."""
-    return visible_statuses_clause(Runbook, current_user.id, await _can_review(current_user, db), status_filter)
+    return visible_statuses_clause(Runbook, current_user.id, await has_global_permission_or_auditor(current_user, Permission.RUNBOOK_EDIT, db), status_filter)
 
 
 async def _load_runbook(runbook_id: str, db: AsyncSession) -> Runbook | None:
@@ -127,7 +121,7 @@ async def _is_visible(runbook: Runbook, current_user: User, db: AsyncSession) ->
         return True
     if runbook.created_by == current_user.id:
         return True
-    if runbook.status == TemplateStatus.SUBMITTED and await _can_review(current_user, db):
+    if runbook.status == TemplateStatus.SUBMITTED and await has_global_permission_or_auditor(current_user, Permission.RUNBOOK_EDIT, db):
         return True
     return False
 
@@ -149,7 +143,7 @@ async def _ensure_template_visible(
         return
     if template.created_by == current_user.id:
         return
-    if await _can_manage(current_user, db):
+    if await has_global_permission(current_user, Permission.RUNBOOK_EDIT, db):
         return
     raise HTTPException(
         status_code=403,
@@ -287,11 +281,10 @@ async def update_runbook(
         raise HTTPException(status_code=409, detail="Archived runbooks are read-only. Unarchive it to edit.")
 
     if runbook.status == TemplateStatus.DRAFT:
-        if runbook.created_by != current_user.id and not await _can_manage(current_user, db):
+        if runbook.created_by != current_user.id and not await has_global_permission(current_user, Permission.RUNBOOK_EDIT, db):
             raise HTTPException(status_code=403, detail="Only the creator can edit a draft")
     else:  # PUBLISHED
-        if not await _can_manage(current_user, db):
-            raise permission_denied(Permission.RUNBOOK_EDIT, "edit a published runbook")
+        await require_global_permission(Permission.RUNBOOK_EDIT, current_user, db, "edit a published runbook")
 
     from utils.partial_update import sent_fields
     sent = sent_fields(data, required=('name', 'items'))
@@ -453,8 +446,7 @@ async def approve_runbook(
     current_user: User = Depends(get_current_user),
 ):
     """Approve and publish (DRAFT or SUBMITTED → PUBLISHED). Manage roles only."""
-    if not await _can_manage(current_user, db):
-        raise permission_denied(Permission.RUNBOOK_EDIT, "publish runbooks")
+    await require_global_permission(Permission.RUNBOOK_EDIT, current_user, db, "publish runbooks")
 
     runbook = await _load_runbook(runbook_id, db)
     if not runbook:
@@ -489,8 +481,7 @@ async def reject_runbook(
     current_user: User = Depends(get_current_user),
 ):
     """Reject a submission with feedback (SUBMITTED → DRAFT). Manage roles only."""
-    if not await _can_manage(current_user, db):
-        raise permission_denied(Permission.RUNBOOK_EDIT, "reject runbook submissions")
+    await require_global_permission(Permission.RUNBOOK_EDIT, current_user, db, "reject runbook submissions")
 
     result = await db.execute(select(Runbook).where(Runbook.id == runbook_id))
     runbook = result.scalar_one_or_none()
@@ -517,8 +508,7 @@ async def unpublish_runbook(
     current_user: User = Depends(get_current_user),
 ):
     """Move a published runbook back to draft (PUBLISHED → DRAFT). Manage roles only."""
-    if not await _can_manage(current_user, db):
-        raise permission_denied(Permission.RUNBOOK_EDIT, "unpublish runbooks")
+    await require_global_permission(Permission.RUNBOOK_EDIT, current_user, db, "unpublish runbooks")
 
     result = await db.execute(select(Runbook).where(Runbook.id == runbook_id))
     runbook = result.scalar_one_or_none()
@@ -550,8 +540,7 @@ from schemas.runbook import (
 
 
 async def _set_archived(runbook_id: str, archived: bool, db: AsyncSession, current_user: User):
-    if not await _can_manage(current_user, db):
-        raise permission_denied(Permission.RUNBOOK_EDIT, "archive or unarchive runbooks")
+    await require_global_permission(Permission.RUNBOOK_EDIT, current_user, db, "archive or unarchive runbooks")
     runbook = (await db.execute(select(Runbook).where(Runbook.id == runbook_id))).scalar_one_or_none()
     if not runbook:
         raise HTTPException(status_code=404, detail="Runbook not found")

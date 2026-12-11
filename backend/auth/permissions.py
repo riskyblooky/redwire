@@ -18,7 +18,7 @@ from models.associations import EngagementAssignment
 
 # View-style permissions are reads (one rule, shared with the engagement checks).
 from auth.rbac import is_read_permission as _is_read_permission  # noqa: E402
-from auth.rbac import sees_every_engagement, writes_every_engagement  # noqa: E402
+from auth.rbac import sees_every_engagement, writes_every_engagement, permission_denied  # noqa: E402
 
 
 def holds_every_global_permission(user) -> bool:
@@ -169,34 +169,36 @@ async def group_permission_set(group_ids, db: AsyncSession) -> set:
 async def require_global_permission(
     permission: Permission,
     user: User,
-    db: AsyncSession
+    db: AsyncSession,
+    action: str = "do this",
 ) -> None:
-    """
-    Dependency that enforces a global permission requirement.
-    Raises 403 if user lacks permission.
-    
-    Args:
-        permission: Required permission
-        user: Current user
-        db: Database session
-        
-    Raises:
-        HTTPException: 403 if permission denied
-    """
+    """403 (``permission_denied``, naming the permission) unless the user holds
+    the global ``permission``. ``action`` completes the message: "...need the
+    'manage_clients' permission to <action>."."""
     if not await has_global_permission(user, permission, db):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Insufficient permissions. You need the '{permission.value}' permission to do this.",
-        )
+        raise permission_denied(permission, action)
 
 
-async def require_global_permission_or_auditor(permission: Permission, user: User, db: AsyncSession) -> None:
-    """For reading an admin surface: the read-only admin (the auditor role,
-    which views every admin page) passes, everyone else needs ``permission``
+def is_auditor(user: User) -> bool:
+    """The read-only admin: reads every admin surface, writes nothing. The one
+    place the auditor-read rule names the role."""
+    return user.role == UserRole.READ_ONLY_ADMIN
+
+
+async def has_global_permission_or_auditor(user: User, permission: Permission, db: AsyncSession) -> bool:
+    """For reading an admin surface: the auditor, or a holder of ``permission``
     (typically the surface's manage permission)."""
-    if user.role == UserRole.READ_ONLY_ADMIN:
+    return is_auditor(user) or await has_global_permission(user, permission, db)
+
+
+async def require_global_permission_or_auditor(
+    permission: Permission, user: User, db: AsyncSession, action: str = "do this",
+) -> None:
+    """Raising form of ``has_global_permission_or_auditor``: the read-only
+    admin passes, everyone else needs ``permission``."""
+    if is_auditor(user):
         return
-    await require_global_permission(permission, user, db)
+    await require_global_permission(permission, user, db, action)
 
 
 # Roles a delegated (non-ADMIN) user manager may hand out or act on: the

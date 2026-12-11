@@ -19,7 +19,7 @@ from models.permission import Permission
 from models.user import User
 from utils.storage import storage_service
 from utils.automation_secrets import has_webhook_secrets
-from utils.uploads import read_upload_capped, content_disposition_attachment, safe_content_type, sanitize_original_filename
+from utils.uploads import read_upload_capped, content_disposition_attachment, safe_content_type, sanitize_original_filename, IMPORT_MAX_ARCHIVE_BYTES
 # Note: vault secret columns are encrypted at rest via the EncryptedText
 # column type — reads come back as plaintext, writes encrypt on bind.
 # Export and import paths therefore pass plain str values; no per-call
@@ -47,10 +47,8 @@ router = APIRouter(prefix="/engagements", tags=["engagements"])
 # GHSA-f826-6226-4rfw: bound the receive side and reject zip bombs by
 # compression ratio. The archive byte cap protects memory/network budget
 # on ingest; the ratio cap is the actual bomb detector (legitimate JSON
-# exports rarely top 30:1, zip bombs hit 1000:1+). Both are env-tunable.
-IMPORT_MAX_ARCHIVE_BYTES = int(
-    os.getenv("ENGAGEMENT_IMPORT_MAX_ARCHIVE_BYTES", str(200 * 1024 * 1024))
-)
+# exports rarely top 30:1, zip bombs hit 1000:1+). Both are env-tunable;
+# the byte cap is declared in utils/uploads with the other upload caps.
 IMPORT_MAX_COMPRESSION_RATIO = int(
     os.getenv("ENGAGEMENT_IMPORT_MAX_COMPRESSION_RATIO", "100")
 )
@@ -513,7 +511,7 @@ async def _require_export(current_user: User, engagement_id: str, db: AsyncSessi
     from models.permission import ENGAGEMENT_PERMISSIONS
     from auth.rbac import engagement_permissions, is_read_permission
     if not await has_global_permission(current_user, Permission.EXPORT_ENGAGEMENT, db):
-        raise HTTPException(status_code=403, detail="Insufficient permissions. You need the 'export_engagement' permission to export an engagement.")
+        raise permission_denied(Permission.EXPORT_ENGAGEMENT, "export an engagement")
     held = await engagement_permissions(current_user, engagement_id, db)
     missing = sorted(p.value for p in ENGAGEMENT_PERMISSIONS if is_read_permission(p) and p.value not in held)
     if missing:

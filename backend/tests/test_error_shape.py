@@ -11,7 +11,8 @@ from tests.factories import _make_engagement
 
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SOURCES = sorted([*ROOT.glob("routers/*.py"), *ROOT.glob("auth/*.py"), *ROOT.glob("utils/**/*.py")])
+SOURCES = sorted([*ROOT.glob("routers/*.py"), *ROOT.glob("auth/*.py"), *ROOT.glob("utils/**/*.py"),
+                  *ROOT.glob("plugins/**/*.py")])
 
 
 def _http_exception_calls():

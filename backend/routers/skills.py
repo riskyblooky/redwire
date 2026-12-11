@@ -322,8 +322,8 @@ async def get_user_skills(
     # opens everyone's matches in /skills/focus-fit. The global SKILL_VIEW is
     # seeded into the Default group and would not gate this.
     if user_id != current_user.id:
-        if not await has_global_permission(current_user, Permission.VIEW_ALL_SKILL_PROFILES, db):
-            raise HTTPException(status_code=403, detail="Cannot view another user's skill profile")
+        await require_global_permission(
+            Permission.VIEW_ALL_SKILL_PROFILES, current_user, db, "view another user's skill profile")
     result = await db.execute(
         select(UserSkill)
         .options(selectinload(UserSkill.skill).selectinload(Skill.category))

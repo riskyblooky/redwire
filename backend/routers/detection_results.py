@@ -26,6 +26,7 @@ from schemas.detection_result import (
 )
 from utils import status_roles as R
 from utils.collaboration import create_activity_log
+from utils.partial_update import sent_fields
 
 router = APIRouter(prefix="/detection-results", tags=["detection-results"])
 
@@ -138,7 +139,7 @@ async def update_detection_result(
         select(DetectionResultDef).where(DetectionResultDef.key == result_key))).scalar_one_or_none()
     if row is None:
         raise HTTPException(status_code=404, detail="Detection result not found")
-    data = payload.model_dump(exclude_unset=True, exclude_none=True)
+    data = sent_fields(payload, required=("label", "color", "outcome"))
     if "outcome" in data:
         _check_outcome(data["outcome"])
         if result_key == R.DETECTION_DEFAULT_KEY and data["outcome"] != "not_assessed":

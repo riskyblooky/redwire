@@ -8,9 +8,11 @@ from typing import List, Optional
 from datetime import datetime
 from database import get_db
 
-from models.user import User, UserRole
+from models.user import User
 from models.permission import Permission
-from auth.permissions import has_global_permission
+from auth.permissions import (
+    has_global_permission, has_global_permission_or_auditor, require_global_permission,
+)
 from models.template_status import TemplateStatus
 from models.testcase_template import TestCaseTemplate
 from schemas.testcase_template import (
@@ -29,18 +31,11 @@ from schemas.system import TemplateUsage
 router = APIRouter(prefix="/testcase-templates", tags=["testcase-templates"])
 
 
-async def _can_review(user: User, db: AsyncSession) -> bool:
-    """Who reads SUBMITTED items: the curators, plus the read-only admin
-    (it reads everything an admin reads, and writes nothing)."""
-    return user.role == UserRole.READ_ONLY_ADMIN or await _can_manage(user, db)
-
-
-async def _can_manage(user: User, db: AsyncSession) -> bool:
-    """Manage = curate the shared test-case-template library. Gated on the
-    assignable MANAGE_TESTCASE_TEMPLATES global permission (3-tier) rather than a
-    hardcoded role. ADMIN passes automatically; READ_ONLY_ADMIN no longer gets
-    write access (a write permission)."""
-    return await has_global_permission(user, Permission.MANAGE_TESTCASE_TEMPLATES, db)
+# Curating the shared test-case-template library (approve / publish / edit-published /
+# unpublish / archive) is the global MANAGE_TESTCASE_TEMPLATES permission, delegable via a
+# group grant (ADMIN holds it; READ_ONLY_ADMIN does not). SUBMITTED
+# items are read by the curators plus the auditor
+# (has_global_permission_or_auditor).
 
 
 @router.get("", response_model=Page[TestCaseTemplateResponse])
@@ -61,7 +56,7 @@ async def get_testcase_templates(
       - SUBMITTED: creator + manage roles (ADMIN, TEAM_LEAD)
       - ARCHIVED: everyone, but only when asked for with ``status=ARCHIVED``
     """
-    visibility = visible_statuses_clause(TestCaseTemplate, current_user.id, await _can_review(current_user, db), status_filter)
+    visibility = visible_statuses_clause(TestCaseTemplate, current_user.id, await has_global_permission_or_auditor(current_user, Permission.MANAGE_TESTCASE_TEMPLATES, db), status_filter)
 
     base = select(TestCaseTemplate).where(visibility)
     if category:
@@ -105,7 +100,7 @@ async def _get_visible_template(
         return template
     if template.created_by == current_user.id:
         return template
-    if template.status == TemplateStatus.SUBMITTED and await _can_review(current_user, db):
+    if template.status == TemplateStatus.SUBMITTED and await has_global_permission_or_auditor(current_user, Permission.MANAGE_TESTCASE_TEMPLATES, db):
         return template
     raise HTTPException(status_code=404, detail="Template not found")
 
@@ -161,11 +156,10 @@ async def update_testcase_template(
         raise HTTPException(status_code=409, detail="Archived templates are read-only. Unarchive it to edit.")
 
     if template.status == TemplateStatus.DRAFT:
-        if template.created_by != current_user.id and not await _can_manage(current_user, db):
+        if template.created_by != current_user.id and not await has_global_permission(current_user, Permission.MANAGE_TESTCASE_TEMPLATES, db):
             raise HTTPException(status_code=403, detail="Only the creator can edit a draft")
     else:  # PUBLISHED
-        if not await _can_manage(current_user, db):
-            raise permission_denied(Permission.MANAGE_TESTCASE_TEMPLATES, "edit a published test case template")
+        await require_global_permission(Permission.MANAGE_TESTCASE_TEMPLATES, current_user, db, "edit a published test case template")
 
     for field, value in template_data.model_dump(exclude_unset=True).items():
         setattr(template, field, value)
@@ -199,7 +193,7 @@ async def delete_testcase_template(
     # draft, a published template) takes the manage permission — not the
     # ADMIN role name.
     own_draft = template.status == TemplateStatus.DRAFT and template.created_by == current_user.id
-    if not own_draft and not await _can_manage(current_user, db):
+    if not own_draft and not await has_global_permission(current_user, Permission.MANAGE_TESTCASE_TEMPLATES, db):
         raise HTTPException(
             status_code=403,
             detail="Only the creator can delete a draft" if template.status == TemplateStatus.DRAFT
@@ -298,8 +292,7 @@ async def approve_testcase_template(
     current_user: User = Depends(get_current_user),
 ):
     """Approve and publish (DRAFT or SUBMITTED → PUBLISHED). Manage roles only."""
-    if not await _can_manage(current_user, db):
-        raise permission_denied(Permission.MANAGE_TESTCASE_TEMPLATES, "publish test case templates")
+    await require_global_permission(Permission.MANAGE_TESTCASE_TEMPLATES, current_user, db, "publish test case templates")
 
     result = await db.execute(select(TestCaseTemplate).where(TestCaseTemplate.id == template_id))
     template = result.scalar_one_or_none()
@@ -332,8 +325,7 @@ async def reject_testcase_template(
     current_user: User = Depends(get_current_user),
 ):
     """Reject a submission with feedback (SUBMITTED → DRAFT). Manage roles only."""
-    if not await _can_manage(current_user, db):
-        raise permission_denied(Permission.MANAGE_TESTCASE_TEMPLATES, "reject test case template submissions")
+    await require_global_permission(Permission.MANAGE_TESTCASE_TEMPLATES, current_user, db, "reject test case template submissions")
 
     result = await db.execute(select(TestCaseTemplate).where(TestCaseTemplate.id == template_id))
     template = result.scalar_one_or_none()
@@ -361,8 +353,7 @@ async def unpublish_testcase_template(
     current_user: User = Depends(get_current_user),
 ):
     """Unpublish (PUBLISHED → DRAFT for the creator, else → SUBMITTED). Manage roles only."""
-    if not await _can_manage(current_user, db):
-        raise permission_denied(Permission.MANAGE_TESTCASE_TEMPLATES, "unpublish test case templates")
+    await require_global_permission(Permission.MANAGE_TESTCASE_TEMPLATES, current_user, db, "unpublish test case templates")
 
     result = await db.execute(select(TestCaseTemplate).where(TestCaseTemplate.id == template_id))
     template = result.scalar_one_or_none()
@@ -392,8 +383,7 @@ async def unpublish_testcase_template(
 
 
 async def _set_archived(template_id: str, archived: bool, db: AsyncSession, current_user: User) -> TestCaseTemplate:
-    if not await _can_manage(current_user, db):
-        raise permission_denied(Permission.MANAGE_TESTCASE_TEMPLATES, "archive or unarchive test case templates")
+    await require_global_permission(Permission.MANAGE_TESTCASE_TEMPLATES, current_user, db, "archive or unarchive test case templates")
     template = (await db.execute(select(TestCaseTemplate).where(TestCaseTemplate.id == template_id))).scalar_one_or_none()
     if not template:
         raise HTTPException(status_code=404, detail="Template not found")
@@ -447,7 +437,7 @@ async def mark_template_used(
     if tmpl is None or not (
         tmpl.status == TemplateStatus.PUBLISHED
         or tmpl.created_by == current_user.id
-        or (tmpl.status == TemplateStatus.SUBMITTED and await _can_manage(current_user, db))
+        or (tmpl.status == TemplateStatus.SUBMITTED and await has_global_permission(current_user, Permission.MANAGE_TESTCASE_TEMPLATES, db))
     ):
         raise HTTPException(status_code=404, detail="Template not found")
     row = (await db.execute(

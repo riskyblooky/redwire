@@ -91,6 +91,13 @@ async def test_role_changes_that_break_an_invariant_are_refused(client, make_use
     assert r.status_code == 400 and msg in r.json()["detail"], r.text
 
 
+async def test_null_on_a_required_field_is_refused(client, make_user, authenticate_as):
+    """null clears nothing here (every field is required): it's a 400, not silently ignored."""
+    await _admin(make_user, authenticate_as)
+    r = await client.put("/finding-statuses/VERIFIED", json={"color": None})
+    assert r.status_code == 400 and "color" in r.json()["detail"]
+
+
 async def test_reorder(client, make_user, authenticate_as):
     await _admin(make_user, authenticate_as)
     keys = [s["key"] for s in (await client.get("/finding-statuses")).json()["statuses"]]
