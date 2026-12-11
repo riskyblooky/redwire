@@ -322,6 +322,13 @@
     --input: 214 32% 91%;
   }
 
+  /* Toast tints (providers.tsx) are dark washes for the dark palettes; the
+     light palette's text is dark, so its toasts get light tints instead. */
+  .dark[data-palette="light"] [data-sonner-toast][data-type="success"] { background: rgb(240 253 244) !important; border-color: rgb(134 239 172) !important; }
+  .dark[data-palette="light"] [data-sonner-toast][data-type="error"]   { background: rgb(254 242 242) !important; border-color: rgb(252 165 165) !important; }
+  .dark[data-palette="light"] [data-sonner-toast][data-type="warning"] { background: rgb(255 251 235) !important; border-color: rgb(252 211 77) !important; }
+  .dark[data-palette="light"] [data-sonner-toast][data-type="info"]    { background: rgb(239 246 255) !important; border-color: rgb(147 197 253) !important; }
+
   /* ── Accents (override --primary, --ring) ──────────────────────────
      Crimson also shifts --destructive to amber to stay distinct from
      the red primary. Other accents leave destructive as default red. */
