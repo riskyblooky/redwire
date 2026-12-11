@@ -55,9 +55,8 @@ async def import_spray_log(
     await require_engagement_perm(current_user, engagement_id, Permission.VAULT_CREATE, db)
 
     # Read and parse — capped like scanner imports (was read whole).
-    from routers.imports import _scanner_import_max_bytes
-    from utils.uploads import read_upload_capped
-    max_bytes = _scanner_import_max_bytes()
+    from utils.uploads import read_upload_capped, scanner_import_max_bytes
+    max_bytes = scanner_import_max_bytes()
     content = await read_upload_capped(
         file, max_bytes,
         detail=f"Spray log too large. Maximum {max_bytes} bytes (override with SCANNER_IMPORT_MAX_BYTES).",

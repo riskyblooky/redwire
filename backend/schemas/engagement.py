@@ -15,6 +15,7 @@ from schemas._field_limits import (
     NAME,
     NARROW_LABEL,
     SCORE_MODEL,
+    SCORE_MODEL_LIST,
     UUID_FIELD,
 )
 from schemas.base import Instant, ResponseModel, WallClock, read_fields
@@ -58,7 +59,7 @@ class EngagementBase(BaseModel):
     ceiling_classification_level: Optional[str] = Field(None, max_length=CLASSIFICATION_LEVEL)
     custom_fields: Optional[dict] = None
     # Scoring policy: allowed model ids (null ⇒ inherit site), default model id.
-    allowed_score_models: Optional[List[Annotated[str, Field(max_length=SCORE_MODEL)]]] = Field(None, max_length=100)
+    allowed_score_models: Optional[List[Annotated[str, Field(max_length=SCORE_MODEL)]]] = Field(None, max_length=SCORE_MODEL_LIST)
     default_score_model: Optional[str] = Field(None, max_length=SCORE_MODEL)
 
 class EngagementCreate(EngagementBase):
@@ -95,7 +96,7 @@ class EngagementUpdate(BaseModel):
     # None = don't touch, [] = clear all — same semantics as findings.
     tag_ids: Optional[List[IdStr]] = Field(None, max_length=ID_LIST)
     custom_fields: Optional[dict] = None
-    allowed_score_models: Optional[List[Annotated[str, Field(max_length=SCORE_MODEL)]]] = Field(None, max_length=100)
+    allowed_score_models: Optional[List[Annotated[str, Field(max_length=SCORE_MODEL)]]] = Field(None, max_length=SCORE_MODEL_LIST)
     default_score_model: Optional[str] = Field(None, max_length=SCORE_MODEL)
 
 class EngagementResponse(read_fields(EngagementBase)):
@@ -155,8 +156,8 @@ class NoteLinks(ResponseModel):
     finding: dict[str, list[TitledRef]]
     testcase: dict[str, list[TitledRef]]
     asset: dict[str, list[TitledRef]]
-    vault: dict[str, list[TitledRef]]
-    cleanup: dict[str, list[TitledRef]]
+    vault_item: dict[str, list[TitledRef]]
+    cleanup_artifact: dict[str, list[TitledRef]]
 
 
 class AssetLinks(ResponseModel):

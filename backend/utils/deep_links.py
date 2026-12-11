@@ -1,8 +1,9 @@
 """One place that turns a record into the frontend URL that opens it.
 
-Notifications (comments, automation rules) link here; detail pages exist
-for findings, test cases and assets, and the rest open their engagement tab
-(``noteId`` selects the note there). Mirrored by the frontend's
+Notifications (comments, automation rules) and global search link here;
+detail pages exist for findings, test cases, assets and evidence (under its
+engagement), and the rest open their engagement tab (``noteId`` selects the
+note there). Mirrored by the frontend's
 ``lib/resource-link.ts``; keep the two in step."""
 
 from __future__ import annotations
@@ -27,8 +28,8 @@ def resource_link(resource_type: Optional[str], resource_id: Optional[str],
             return f"/engagements/{eid}?tab=vault"
         if rt in ("cleanup", "cleanup_artifact"):
             return f"/engagements/{eid}?tab=cleanup"
-        if rt == "evidence":
-            return f"/engagements/{eid}?tab=evidence"
+        if rt == "evidence":  # its detail page when the item is known
+            return f"/engagements/{eid}/evidence/{rid}" if rid else f"/engagements/{eid}?tab=evidence"
         if rt == "report_layout":
             return f"/engagements/{eid}?tab=reporting"
         if rt == "report_section":

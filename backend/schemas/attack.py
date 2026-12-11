@@ -8,6 +8,8 @@ from schemas.base import ResponseModel
 from pydantic import BaseModel
 from pydantic import Field
 
+from schemas._field_limits import ID_LIST, IdStr
+
 
 class CoveredFinding(ResponseModel):
     id: str
@@ -65,8 +67,8 @@ class SuggestResult(ResponseModel):
 
 
 class SuggestRequest(BaseModel):
-    finding_ids: list[str] = []
-    testcase_ids: list[str] = []
+    finding_ids: list[IdStr] = Field([], max_length=ID_LIST)
+    testcase_ids: list[IdStr] = Field([], max_length=ID_LIST)
     source: str = "finding"          # 'finding' | 'testcase'
     include_mapped: bool = False     # re-suggest even for items that already have techniques
     # Batching: process entities[skip:skip+limit] (stable order) and

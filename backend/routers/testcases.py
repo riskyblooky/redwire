@@ -728,17 +728,7 @@ async def link_finding_to_testcase(
     db.add(link)
     await db.commit()
     
-    # Log activity
-    await create_activity_log(
-        db,
-        engagement_id=testcase.engagement_id,
-        user_id=current_user.id,
-        action="linked_finding",
-        resource_type="testcase",
-        resource_id=testcase.id,
-        resource_name=testcase.title,
-        details=f"Linked finding '{finding.title}' to test case '{testcase.title}'"
-    )
+    await log_link_change(db, current_user, testcase, "testcase", linked=True, other_type="finding", other_id=finding_id)
 
 @router.delete("/{testcase_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def unlink_finding_from_testcase(
@@ -749,12 +739,9 @@ async def unlink_finding_from_testcase(
 ):
     """Unlink a finding from a test case"""
     from models.associations import FindingTestCase
-    from models.finding import Finding
-    
+
     # Gate TESTCASE_EDIT (admins bypass); also loads the test case for log context.
     testcase = await _require_testcase(testcase_id, db, current_user)
-    f_result = await db.execute(select(Finding).where(Finding.id == finding_id))
-    finding = f_result.scalar_one_or_none()
     
     result = await db.execute(
         select(FindingTestCase).where(
@@ -769,18 +756,7 @@ async def unlink_finding_from_testcase(
     await db.delete(link)
     await db.commit()
     
-    # Log activity
-    if testcase and finding:
-        await create_activity_log(
-            db,
-            engagement_id=testcase.engagement_id,
-            user_id=current_user.id,
-            action="unlinked_finding",
-            resource_type="testcase",
-            resource_id=testcase.id,
-            resource_name=testcase.title,
-            details=f"Unlinked finding '{finding.title}' from test case '{testcase.title}'"
-        )
+    await log_link_change(db, current_user, testcase, "testcase", linked=False, other_type="finding", other_id=finding_id)
 
 @router.post("/{testcase_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
 async def link_asset_to_testcase(
@@ -823,17 +799,7 @@ async def link_asset_to_testcase(
     db.add(link)
     await db.commit()
 
-    # Log activity
-    await create_activity_log(
-        db,
-        engagement_id=testcase.engagement_id,
-        user_id=current_user.id,
-        action="linked_asset",
-        resource_type="testcase",
-        resource_id=testcase.id,
-        resource_name=testcase.title,
-        details=f"Linked asset '{asset.name}' to test case '{testcase.title}'"
-    )
+    await log_link_change(db, current_user, testcase, "testcase", linked=True, other_type="asset", other_id=asset_id)
 
 
 def _port_ids(port_ids):
@@ -874,13 +840,10 @@ async def unlink_asset_from_testcase(
     current_user: User = Depends(get_current_user)
 ):
     """Unlink an asset from a test case"""
-    from models.asset import Asset
     from models.associations import TestCaseAsset
 
     # Gate TESTCASE_EDIT (admins bypass); also loads the test case for log context.
     testcase = await _require_testcase(testcase_id, db, current_user)
-    a_result = await db.execute(select(Asset).where(Asset.id == asset_id))
-    asset = a_result.scalar_one_or_none()
 
     result = await db.execute(
         select(TestCaseAsset).where(
@@ -895,18 +858,7 @@ async def unlink_asset_from_testcase(
     await db.delete(link)
     await db.commit()
 
-    # Log activity
-    if testcase and asset:
-        await create_activity_log(
-            db,
-            engagement_id=testcase.engagement_id,
-            user_id=current_user.id,
-            action="unlinked_asset",
-            resource_type="testcase",
-            resource_id=testcase.id,
-            resource_name=testcase.title,
-            details=f"Unlinked asset '{asset.name}' from test case '{testcase.title}'"
-        )
+    await log_link_change(db, current_user, testcase, "testcase", linked=False, other_type="asset", other_id=asset_id)
 
 @router.post("/{testcase_id}/evidence", status_code=status.HTTP_201_CREATED, response_model=EvidenceResponse)
 async def upload_testcase_evidence(

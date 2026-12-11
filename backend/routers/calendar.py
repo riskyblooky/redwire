@@ -37,8 +37,8 @@ async def get_calendar_events(
     current_user: User = Depends(get_current_user)
 ):
     """Manual calendar events overlapping ``start_date``..``end_date`` (wall-clock
-    times). Sort by ``start_time`` (default), ``end_time``, ``title`` or
-    ``created_at``."""
+    times). ``q`` searches the title and description. Sort by ``start_time``
+    (default), ``end_time``, ``title`` or ``created_at``."""
     # Check global calendar_view permission
     has_perm = await has_global_permission(current_user, Permission.CALENDAR_VIEW, db)
     if not has_perm:
@@ -56,11 +56,16 @@ async def get_calendar_events(
             CalendarEvent.end_time >= start_naive
         )
 
+    searched = [CalendarEvent.title, CalendarEvent.description]
+    if page.q:
+        query = query.where(listing.search_clause(page.q, searched))
+
     total = (await db.execute(select(func.count()).select_from(query.subquery()))).scalar_one()
     listing.set_total(response, total, page)
+    rank = listing.search_rank(page.q, searched) if page.q else None
     order = listing.order_keys(page, {"start_time": CalendarEvent.start_time, "end_time": CalendarEvent.end_time,
                                       "title": CalendarEvent.title, "created_at": CalendarEvent.created_at},
-                               default="start_time", default_descending=False, pk=CalendarEvent.id)
+                               default="start_time", default_descending=False, pk=CalendarEvent.id, rank=rank)
     query = query.order_by(*order).offset(page.skip).limit(page.limit)
     result = await db.execute(query)
     return listing.page(result.scalars().all(), page)
@@ -117,9 +122,8 @@ async def update_calendar_event(
         if event.created_by != current_user.id and not await has_global_permission(
             current_user, Permission.CALENDAR_MANAGE_OOO, db
         ):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="You can only edit your own Out of Office events.",
+            raise permission_denied(
+                Permission.CALENDAR_MANAGE_OOO, "edit another user's Out of Office events"
             )
     else:
         has_perm = await has_global_permission(current_user, Permission.CALENDAR_EDIT, db)
@@ -153,9 +157,8 @@ async def delete_calendar_event(
         if event.created_by != current_user.id and not await has_global_permission(
             current_user, Permission.CALENDAR_MANAGE_OOO, db
         ):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="You can only delete your own Out of Office events."
+            raise permission_denied(
+                Permission.CALENDAR_MANAGE_OOO, "delete another user's Out of Office events"
             )
     else:
         # Regular events: check calendar_delete permission

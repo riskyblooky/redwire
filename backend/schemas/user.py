@@ -5,6 +5,7 @@ from schemas._field_limits import (
     NAME,
     PASSWORD,
     PROFILE_PHOTO,
+    REGISTRATION_CODE,
     SHORT_ENUM_STR,
     THEME_KEY,
     TOKEN,
@@ -105,7 +106,7 @@ class UserCreate(UserBase):
     # The _validate_password_bcrypt_safe validator enforces the ACTUAL bcrypt-safe
     # byte cap of 72 (GHSA-fp33-983q-99r9 #4) — max_length is the alloc guard only.
     password: str = Field(..., min_length=8, max_length=PASSWORD)
-    registration_code: Optional[str] = Field(default=None, max_length=64)
+    registration_code: Optional[str] = Field(default=None, max_length=REGISTRATION_CODE)
 
     _v_password_bcrypt = field_validator("password")(_validate_password_bcrypt_safe)
 

@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import re
 
+from utils.deep_links import resource_link
 from utils.listing import contains_pattern
 from dataclasses import dataclass
 from typing import Any, List, Optional, Tuple
@@ -411,7 +412,6 @@ def build_comment_clause(node: Any):
 def _comment_url(resource_type, resource_id, engagement_id, comment_id):
     """Opens the thread's record and jumps to the comment: the same link the
     comment's notifications use (utils.deep_links.resource_link)."""
-    from utils.deep_links import resource_link
     base = resource_link(resource_type, resource_id, engagement_id) or f"/engagements/{engagement_id}"
     sep = "&" if "?" in base else "?"
     return f"{base}{sep}commentId={comment_id}"
@@ -842,7 +842,7 @@ async def global_search(
                 "status": row.status.value if row.status else None,
                 "description": _snippet(row.description),
                 "fields": fields,
-                "url": f"/engagements/{row.id}",
+                "url": resource_link("engagement", row.id, None),
                 "match_count": _count_matches(fields, text_terms),
             })
         if sort == "relevance":
@@ -882,7 +882,7 @@ async def global_search(
                 "description": _snippet(row.description),
                 "fields": fields,
                 "engagement_name": row.engagement_name,
-                "url": f"/findings/{row.id}?engagementId={row.engagement_id}",
+                "url": resource_link("finding", row.id, row.engagement_id),
                 "match_count": _count_matches(fields, text_terms),
             })
         if sort == "relevance":
@@ -920,7 +920,7 @@ async def global_search(
                 "description": _snippet(row.description),
                 "fields": fields,
                 "engagement_name": row.engagement_name,
-                "url": f"/assets/{row.id}",
+                "url": resource_link("asset", row.id, row.engagement_id),
                 "match_count": _count_matches(fields, text_terms),
             })
         if sort == "relevance":
@@ -960,7 +960,7 @@ async def global_search(
                 "description": _snippet(row.description),
                 "fields": fields,
                 "engagement_name": row.engagement_name,
-                "url": f"/engagements/{row.engagement_id}?tab=testcases",
+                "url": resource_link("testcase", row.id, row.engagement_id),
                 "match_count": _count_matches(fields, text_terms),
             })
         if sort == "relevance":
@@ -1049,7 +1049,7 @@ async def global_search(
                 "description": _snippet(row.description),
                 "fields": fields,
                 "engagement_name": row.engagement_name,
-                "url": f"/engagements/{row.engagement_id}?tab=vault",
+                "url": resource_link("vault_item", row.id, row.engagement_id),
                 "match_count": _count_matches(fields, text_terms),
             })
         if sort == "relevance":
@@ -1084,7 +1084,7 @@ async def global_search(
                 "description": _snippet(row.content),
                 "fields": fields,
                 "engagement_name": row.engagement_name,
-                "url": f"/engagements/{row.engagement_id}?tab=notes&noteId={row.id}",
+                "url": resource_link("note", row.id, row.engagement_id),
                 "match_count": _count_matches(fields, text_terms),
             })
         if sort == "relevance":
@@ -1173,7 +1173,7 @@ async def global_search(
                 "Description": _snippet(row.description),
             },
             "engagement_name": row.engagement_name,
-            "url": f"/engagements/{row.engagement_id}?tab=cleanup",
+            "url": resource_link("cleanup_artifact", row.id, row.engagement_id),
         })
 
     # ── Evidence ─────────────────────────────────────────────────────────
@@ -1208,7 +1208,7 @@ async def global_search(
                 "Engagement": row.engagement_name or "",
             },
             "engagement_name": row.engagement_name,
-            "url": f"/engagements/{row.engagement_id}/evidence/{row.id}",
+            "url": resource_link("evidence", row.id, row.engagement_id),
         })
 
     # ── Intel items (global: intel_view, as GET /intel/items) ────────────

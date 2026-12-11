@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Annotated, Any, Optional
 
 from schemas.base import ResponseModel, Timestamp
 from models.user import UserRole
@@ -11,12 +11,16 @@ from pydantic import Field
 from pydantic import field_validator, model_validator
 from schemas._field_limits import (
     DESCRIPTION,
+    EMAIL,
     ENUM_STR,
     EVENT_TYPE,
+    ID_LIST,
     IDENTIFIER,
+    IdStr,
     LONG_TEXT,
     MESSAGE,
     NAME,
+    RECIPIENT_LIST,
     TITLE,
     URL,
     UUID_FIELD,
@@ -118,18 +122,18 @@ class ConditionSchema(BaseModel):
 
 class ActionSchema(BaseModel):
     type: str = Field(..., max_length=ENUM_STR)  # notify_users, notify_role, webhook, email, add_tags
-    user_ids: Optional[List[str]] = None
+    user_ids: Optional[List[IdStr]] = Field(None, max_length=ID_LIST)
     message: Optional[str] = Field(None, max_length=MESSAGE)
     role: Optional[str] = Field(None, max_length=ENUM_STR)
     url: Optional[str] = Field(None, max_length=URL)
     method: Optional[str] = Field("POST", max_length=8)
     headers: Optional[dict] = None
     body_template: Optional[str] = Field(None, max_length=LONG_TEXT)
-    recipients: Optional[List[str]] = None
+    recipients: Optional[List[Annotated[str, Field(max_length=EMAIL)]]] = Field(None, max_length=RECIPIENT_LIST)
     subject: Optional[str] = Field(None, max_length=TITLE)
     # (No `body`: it was accepted and stored but never read — the email
     # action renders body_template. A client still sending it is ignored.)
-    tag_ids: Optional[List[str]] = None
+    tag_ids: Optional[List[IdStr]] = Field(None, max_length=ID_LIST)
 
     @field_validator("url")
     @classmethod

@@ -70,6 +70,8 @@ async def test_note_link_map_needs_note_view(client, db_session, make_user, auth
     assert r.status_code == 200
     assert "ZZsecret" not in r.text
     assert all(v == {} for v in r.json().values())
+    # Keyed by record type (vault_item / cleanup_artifact, not the old short forms).
+    assert set(r.json()) == {"finding", "testcase", "asset", "vault_item", "cleanup_artifact"}
 
     # The map is keyed by finding id, so it also needs finding_view.
     authenticate_as(notes_only)

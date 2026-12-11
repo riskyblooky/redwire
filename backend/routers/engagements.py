@@ -204,8 +204,8 @@ async def get_engagements(
     page: listing.ListParams = Depends(listing.list_params(default_limit=25)),
     include_proposed: bool = Query(False, description="Include PROPOSED engagements in results"),
     mine: bool = Query(False, description="Restrict to the caller's assigned engagements even if they can otherwise see all"),
-    engagement_status: Optional[str] = Query(None, alias="status",
-                                             description="Exact match on EngagementStatus value"),
+    engagement_status: Optional[EngagementStatus] = Query(None, alias="status",
+                                                         description="Exact match on EngagementStatus value"),
     engagement_type: Optional[str] = Query(None, alias="type", max_length=100,
                                             description="Exact match on engagement_type"),
     start_date_from: Optional[str] = Query(None, description="Lower bound (inclusive) on start_date, ISO date"),
@@ -280,16 +280,9 @@ async def get_engagements(
         base_filters.append(listing.search_clause(q, [Engagement.name, Engagement.description, Engagement.client_name]))
 
     if engagement_status:
-        # Bind to the enum by value so a bad string 400s instead of tripping
-        # asyncpg with an invalid enum literal at execute time.
-        try:
-            status_enum = EngagementStatus(engagement_status)
-        except ValueError:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Invalid status: {engagement_status}",
-            )
-        base_filters.append(Engagement.status == status_enum)
+        # Typed as the enum, so an unknown value is a 422 like every other
+        # list's status filter.
+        base_filters.append(Engagement.status == engagement_status)
 
     if engagement_type:
         base_filters.append(Engagement.engagement_type == engagement_type)
@@ -299,13 +292,15 @@ async def get_engagements(
         try:
             dt_from = parse_iso_utc(start_date_from)
         except ValueError:
-            raise HTTPException(status_code=400, detail=f"Invalid start_date_from: {start_date_from}")
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                                detail=f"Invalid start_date_from: {start_date_from}")
         base_filters.append(Engagement.start_date >= dt_from)
     if start_date_to:
         try:
             dt_to = parse_iso_range_end(start_date_to)
         except ValueError:
-            raise HTTPException(status_code=400, detail=f"Invalid start_date_to: {start_date_to}")
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                                detail=f"Invalid start_date_to: {start_date_to}")
         base_filters.append(Engagement.start_date <= dt_to)
 
     if tag_ids:
@@ -518,7 +513,7 @@ async def get_engagement_note_links(
     # Note titles follow the notes list's note_view rule. Without it the
     # maps are empty rather than a 403, so the tables still load.
     if not await has_engagement_perm(current_user, engagement_id, Permission.NOTE_VIEW, db):
-        return {"finding": {}, "testcase": {}, "asset": {}, "vault": {}, "cleanup": {}}
+        return {"finding": {}, "testcase": {}, "asset": {}, "vault_item": {}, "cleanup_artifact": {}}
 
     async def _links(resource_col, assoc_model) -> dict:
         rows = await db.execute(
@@ -537,13 +532,11 @@ async def get_engagement_note_links(
         "finding": (NoteFinding.finding_id, NoteFinding),
         "testcase": (NoteTestCase.testcase_id, NoteTestCase),
         "asset": (NoteAsset.asset_id, NoteAsset),
-        "vault": (NoteVaultItem.vault_item_id, NoteVaultItem),
-        "cleanup": (NoteCleanupArtifact.cleanup_artifact_id, NoteCleanupArtifact),
+        "vault_item": (NoteVaultItem.vault_item_id, NoteVaultItem),
+        "cleanup_artifact": (NoteCleanupArtifact.cleanup_artifact_id, NoteCleanupArtifact),
     }
-    # Response keys are the notes tab's link groups; "vault" is gated by the
-    # vault_item record type.
-    record_type = {"vault": "vault_item"}
-    return {k: (await _links(*src) if record_type.get(k, k) in seen else {}) for k, src in sources.items()}
+    # Keyed by record type, so each map is gated by its own key.
+    return {k: (await _links(*src) if k in seen else {}) for k, src in sources.items()}
 
 
 @router.get("/{engagement_id}/asset-links", response_model=AssetLinks)

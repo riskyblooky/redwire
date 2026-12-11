@@ -13,6 +13,7 @@ from schemas._field_limits import (
     NAME,
     PASSWORD,
     SHORT_LABEL,
+    SHORT_TITLE,
     TITLE,
     TOKEN,
     URL,
@@ -160,5 +161,5 @@ class SmtpSettingsResponse(ResponseModel):
 
 class SplashSettings(BaseModel):
     enabled: bool = False
-    title: str = Field("", max_length=255)
+    title: str = Field("", max_length=SHORT_TITLE)
     message: str = Field("", max_length=MESSAGE)

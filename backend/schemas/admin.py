@@ -6,7 +6,7 @@ from auth.rbac import _STATS_SCOPE_MODE_VALID
 from models.user import UserRole
 from schemas.base import Instant
 from pydantic import BaseModel, EmailStr, Field, field_validator
-from schemas._field_limits import EMAIL, NAME, PASSWORD, SCORE_MODEL, USERNAME
+from schemas._field_limits import EMAIL, NAME, PASSWORD, SCORE_MODEL, SCORE_MODEL_LIST, USERNAME
 from schemas.user import _validate_password_bcrypt_safe, normalize_username
 from typing import Annotated, List, Optional, Optional as _Opt
 
@@ -84,7 +84,7 @@ class ScoringPolicyResponse(BaseModel):
 
 class ScoringPolicyUpdate(BaseModel):
     # Model ids match findings.score_model (String(64)).
-    enabled_models: Optional[List[Annotated[str, Field(max_length=SCORE_MODEL)]]] = Field(None, max_length=100)
+    enabled_models: Optional[List[Annotated[str, Field(max_length=SCORE_MODEL)]]] = Field(None, max_length=SCORE_MODEL_LIST)
     default_model: Optional[str] = Field(None, max_length=SCORE_MODEL)
     locked_model: Optional[str] = Field(None, max_length=SCORE_MODEL)
 

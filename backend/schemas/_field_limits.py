@@ -31,7 +31,7 @@ NARROW_LABEL = 100      # String(100) labels and free-text types: asset / artifa
 SHORT_DESCRIPTION = 500 # group, engagement-role and evidence descriptions
 THREAD_TITLE = 255      # discussion thread titles
 ANCHOR_CONTEXT = 128    # threads.anchor_prefix / anchor_suffix (text around a highlighted quote)
-SHORT_TITLE = 255       # note titles
+SHORT_TITLE = 255       # note titles, the splash-screen title
 CLASSIFICATION_LEVEL = 20    # *.classification_level / engagement default + ceiling levels
 CLASSIFICATION_SUFFIX = 120  # *.classification_suffix
 SHORT_ENUM_STR = 20     # String(20) enum-ish columns: chain-link / activity-ping resource types, infra
@@ -102,6 +102,9 @@ MAX_LIST_LIMIT = 500    # `limit=` on list endpoints
 MAX_RUNBOOK_ITEMS = 500 # items[] on a runbook create/update
 MAX_GRAPH_NODES = 5000  # nodes in an attack-graph positions dict
 ID_LIST = 1000          # id lists on a create/update (asset_ids, tag_ids, ...)
+CHOICE_LIST = 500       # select / multiselect options on a custom field
+RECIPIENT_LIST = 100    # email recipients on one automation action
+SCORE_MODEL_LIST = 100  # allowed / enabled scoring-model ids
 
 # One id in such a list: `list[IdStr] = Field([], max_length=ID_LIST)`.
 IdStr = Annotated[str, Field(max_length=UUID_FIELD)]
@@ -120,4 +123,5 @@ __all__ = [
     "SHORT_TEXT", "MESSAGE", "NOTE", "DESCRIPTION", "LONG_TEXT",
     "CVSS_VECTOR", "ENUM_STR", "JSON_BLOB",
     "MAX_LIST_LIMIT", "MAX_RUNBOOK_ITEMS", "MAX_GRAPH_NODES", "ID_LIST", "IdStr",
+    "CHOICE_LIST", "RECIPIENT_LIST", "SCORE_MODEL_LIST",
 ]

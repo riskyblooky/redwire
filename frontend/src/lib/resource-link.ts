@@ -18,8 +18,11 @@ export function resourceLink(resourceType: string | null | undefined, resourceId
         case 'vault_item': case 'vault': return `/engagements/${engagementId}?tab=vault`;
         case 'cleanup': case 'cleanup_artifact': return `/engagements/${engagementId}?tab=cleanup`;
         case 'note': return `/engagements/${engagementId}?tab=notes` + (resourceId ? `&noteId=${resourceId}` : '');
-        case 'evidence': return `/engagements/${engagementId}?tab=evidence`;
-        case 'report_layout': case 'report_section': return `/engagements/${engagementId}?tab=reporting`;
+        case 'evidence': return resourceId
+            ? `/engagements/${engagementId}/evidence/${resourceId}`
+            : `/engagements/${engagementId}?tab=evidence`;
+        case 'report_layout': return `/engagements/${engagementId}?tab=reporting`;
+        case 'report_section': return `/engagements/${engagementId}?tab=reporting` + (resourceId ? `&sectionId=${resourceId}` : '');
         default: return null;
     }
 }

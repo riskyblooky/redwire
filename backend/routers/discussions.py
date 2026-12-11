@@ -45,7 +45,7 @@ async def _broadcast_discussion_update(engagement_id: str, thread_id: str, actio
 # See docs/anchored-comments-peer-review.md §1.
 _ANCHOR_FIELDS = {
     "finding": {"description", "impact", "technical_details", "steps_to_reproduce", "mitigations", "references"},
-    "testcase": {"description", "steps", "expected_result", "notes"},
+    "testcase": {"description", "steps", "expected_result", "actual_result", "notes"},
     "report_section": {"content"},
 }
 
@@ -429,7 +429,8 @@ async def get_comments(
     current_user: User = Depends(get_current_user)
 ):
     """A thread's comments, oldest first; every one unless ``limit`` is
-    given. The total is in ``X-Total-Count``. Sort by ``created_at``."""
+    given. The total is in ``X-Total-Count``. ``q`` searches the content.
+    Sort by ``created_at``."""
     from sqlalchemy.orm import selectinload
 
     # Gate on DISCUSSION_VIEW for the thread's engagement (admins bypass), like get_thread.
@@ -439,8 +440,11 @@ async def get_comments(
     await require_engagement_perm(current_user, thread.engagement_id, Permission.DISCUSSION_VIEW, db)
 
     filters = [Comment.thread_id == thread_id]
+    if page.q:
+        filters.append(listing.search_clause(page.q, [Comment.content]))
+    rank = listing.search_rank(page.q, [Comment.content]) if page.q else None
     order = listing.order_keys(page, {"created_at": Comment.created_at}, default="created_at",
-                               default_descending=False, pk=Comment.id)
+                               default_descending=False, pk=Comment.id, rank=rank)
     rows = await listing.count_and_page(
         db, response,
         select(Comment).options(selectinload(Comment.author), selectinload(Comment.resolver)).where(*filters),

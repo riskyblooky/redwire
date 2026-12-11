@@ -56,6 +56,23 @@ IMPORT_MAX_ARCHIVE_BYTES = int(
 )
 
 
+_SCANNER_IMPORT_DEFAULT_BYTES = 50 * 1024 * 1024
+
+
+def scanner_import_max_bytes() -> int:
+    """The cap on scanner-output imports (routers/imports.py) and spray logs
+    (routers/spray.py): ``SCANNER_IMPORT_MAX_BYTES``, default 50 MiB; an
+    empty or non-integer value keeps the default. Read per request (not at
+    import like the constants above) so it can be tuned without a restart.
+    GHSA-h77m-pjqc-5cm3 follow-up: paired with ``read_upload_capped`` so an
+    oversized body is refused before it is held in memory."""
+    raw = os.environ.get("SCANNER_IMPORT_MAX_BYTES", "").strip()
+    try:
+        return int(raw) if raw else _SCANNER_IMPORT_DEFAULT_BYTES
+    except ValueError:
+        return _SCANNER_IMPORT_DEFAULT_BYTES
+
+
 def sanitize_original_filename(raw: Optional[str], fallback: str = "upload") -> str:
     """Normalize a user-supplied filename for safe storage in the DB
     ``original_filename`` column.

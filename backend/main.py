@@ -476,6 +476,7 @@ from fastapi.responses import StreamingResponse as _h77m_StreamingResponse
 from botocore.exceptions import ClientError as _h77m_ClientError
 from auth.dependencies import get_current_user as _h77m_get_current_user
 from utils.profile_photos import MIME_BY_EXT as _PHOTO_MIME, photo_key as _photo_key
+from utils.uploads import content_disposition_attachment as _content_disposition
 
 
 @app.get("/uploads/{path:path}", include_in_schema=False, response_class=_h77m_StreamingResponse)
@@ -493,7 +494,7 @@ async def _serve_upload(path: str, _user=_h77m_Depends(_h77m_get_current_user)):
             logger.warning("Profile photo %s unreadable: %s", key, e)
         raise _h77m_HTTPException(status_code=404, detail="Not found")
     return _h77m_StreamingResponse(stream, media_type=_PHOTO_MIME[os.path.splitext(key)[1]], headers={
-        "Content-Disposition": f'attachment; filename="{key.rsplit("/", 1)[1]}"',
+        "Content-Disposition": _content_disposition(key.rsplit("/", 1)[1]),
         "X-Content-Type-Options": "nosniff",
         # A changed photo is a new UUID, so the avatar can be cached across
         # reloads; private: the route is auth-gated, never a shared cache.
