@@ -653,6 +653,13 @@ Clients connect to `https://<your-domain>/mcp/sse` with
 has exactly that token's permissions. Routing it publicly adds an
 internet-facing endpoint, so only do this if you need it.
 
+The tools call the REST API as that user, so they show exactly what the
+web app would. Besides the engagement records (findings, assets, test
+cases, notes, vault metadata, cleanup artifacts), templates and intel, an
+MCP client can read infrastructure items (never their vault secrets),
+runbooks, evidence metadata, clients, discussion threads and comments, and
+calendar events. These extra read tools aren't offered to the in-app chat.
+
 ---
 
 ## Security Center

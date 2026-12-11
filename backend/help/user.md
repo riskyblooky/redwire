@@ -265,7 +265,11 @@ you can see.
 ## <span class="rw-icon rw-icon-Search text-primary"></span> Search & the command palette
 
 - **Global search** (top of the app) spans engagements, findings, test cases,
-  assets, notes, and comments.
+  assets, clients, vault items, notes, comments, cleanup artifacts, evidence,
+  threat intel, infrastructure, runbooks and finding / test case templates —
+  each only where you could open it anyway. Scope to one kind with a prefix
+  such as `intel:`, `infra:`, `cleanup:`, `evidence:`, `runbook:` or
+  `template:`.
 - **Command palette** — press **Ctrl / Cmd-K** for quick navigation and create
   actions, plus vim-style key sequences (e.g. `g e` → engagements, `n f` → new
   finding).

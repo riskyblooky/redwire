@@ -47,6 +47,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from typing import Optional, Union
 
+from models.discussion import ResourceType
 from models.engagement import EngagementStatus
 
 WRITE_PREFIXES = ("create_", "update_", "delete_")
@@ -829,6 +830,148 @@ TOOLS: list[ToolSpec] = [
         method='GET',
         path='/intel/feeds',
     ),
+    # ── MCP-only read tools (in_app stays False: the in-app chat's tool set
+    # is decided separately and these are not part of it) ────────────────
+    ToolSpec(
+        name='list_infra_items',
+        description='List red team infrastructure items (C2 servers, redirectors, phishing hosts, ...): name, type, status, hostname, IP and provider. Needs the infra_view permission. Never includes infrastructure vault secrets.',
+        input_schema={'type': 'object',
+                      'properties': {'infra_type': {'type': 'string', 'description': 'Only items of this type'},
+                                     'status': {'type': 'string', 'description': 'Only items with this status (e.g. ACTIVE)'},
+                                     **_PAGE_PROPS,
+                                     'limit': {**_PAGE_PROPS['limit'], 'maximum': 200,
+                                               'description': 'Page size (default 50, max 200). The result has items and total.'}}},
+        method='GET',
+        path='/infra/items',
+        query=('infra_type', 'status', *_PAGE_ARGS),
+        fields=('id', 'name', 'infra_type', 'status', 'hostname', 'ip_address', 'provider', 'region'),
+    ),
+    ToolSpec(
+        name='get_infra_item',
+        description='Get one infrastructure item with its notes and the findings, test cases and notes linked to it that you can see. Never includes infrastructure vault secrets.',
+        input_schema={'type': 'object',
+                      'properties': {'infra_item_id': {'type': 'string', 'description': 'The infra item UUID'}},
+                      'required': ['infra_item_id']},
+        method='GET',
+        path='/infra/items/{infra_item_id}',
+    ),
+    ToolSpec(
+        name='list_runbooks',
+        description='List runbooks (ordered sets of test case templates) you can see: published ones, plus your own drafts and submissions. Search with q.',
+        input_schema={'type': 'object',
+                      'properties': {'runbook_type': {'type': 'string', 'description': 'Only runbooks of this type'},
+                                     **_PAGE_PROPS}},
+        method='GET',
+        path='/runbooks',
+        query=('runbook_type', *_PAGE_ARGS),
+        fields=('id', 'name', 'runbook_type', 'status', 'description', 'usage_count', 'updated_at'),
+        truncate={'description': 300},
+    ),
+    ToolSpec(
+        name='get_runbook',
+        description='Get one runbook with its items (the test case templates it applies, in order).',
+        input_schema={'type': 'object',
+                      'properties': {'runbook_id': {'type': 'string', 'description': 'The runbook UUID'}},
+                      'required': ['runbook_id']},
+        method='GET',
+        path='/runbooks/{runbook_id}',
+    ),
+    ToolSpec(
+        name='list_evidence',
+        description="List an engagement's evidence files (attached to it or to its findings / test cases): file name, description, type, size and what it's attached to. Search file name and description with q. Metadata only, not file contents.",
+        input_schema={'type': 'object',
+                      'properties': {'engagement_id': {'type': 'string', 'description': 'The engagement UUID'}, **_PAGE_PROPS},
+                      'required': ['engagement_id']},
+        method='GET',
+        path='/engagements/{engagement_id}/evidence',
+        query=_PAGE_ARGS,
+        fields=('id', 'original_filename', 'description', 'mime_type', 'file_size', 'finding_id', 'finding_title',
+                'testcase_id', 'testcase_title', 'include_in_report', 'created_at'),
+        truncate={'description': 300},
+    ),
+    ToolSpec(
+        name='get_evidence',
+        description="Get one evidence file's metadata (name, description, type, size, linked finding / test case). Not the file contents.",
+        input_schema={'type': 'object',
+                      'properties': {'evidence_id': {'type': 'string', 'description': 'The evidence UUID'}},
+                      'required': ['evidence_id']},
+        method='GET',
+        path='/evidence/{evidence_id}',
+    ),
+    ToolSpec(
+        name='list_clients',
+        description='List the clients you can see (name, description, contact, engagement count). Search with q.',
+        input_schema={'type': 'object', 'properties': {**_PAGE_PROPS}},
+        method='GET',
+        path='/clients',
+        query=_PAGE_ARGS,
+        fields=('id', 'name', 'description', 'parent_id', 'contact_name', 'contact_email', 'engagement_count'),
+        truncate={'description': 300},
+    ),
+    ToolSpec(
+        name='get_client',
+        description='Get full details of one client.',
+        input_schema={'type': 'object',
+                      'properties': {'client_id': {'type': 'string', 'description': 'The client UUID'}},
+                      'required': ['client_id']},
+        method='GET',
+        path='/clients/{client_id}',
+    ),
+    ToolSpec(
+        name='list_discussion_threads',
+        description='List discussion threads: for an engagement, or for one record in it (resource_type + resource_id, e.g. a finding). Returns title, what it is attached to, resolved state and comment count. Read the comments with list_thread_comments.',
+        input_schema={'type': 'object',
+                      'properties': {'engagement_id': _OPTIONAL_ENGAGEMENT,
+                                     # enum filled from models.discussion.ResourceType below
+                                     'resource_type': {'type': 'string',
+                                                       'description': 'The kind of record the threads are on'},
+                                     'resource_id': {'type': 'string',
+                                                     'description': 'The UUID of that record'},
+                                     'is_resolved': {'type': 'boolean',
+                                                     'description': 'Only resolved (true) or open (false) threads'},
+                                     **_PAGE_PROPS}},
+        method='GET',
+        path='/discussions/threads',
+        query=('engagement_id', 'resource_type', 'resource_id', 'is_resolved', *_PAGE_ARGS),
+        fields=('id', 'engagement_id', 'resource_type', 'resource_id', 'title', 'is_resolved', 'comment_count',
+                'created_by_username', 'created_at'),
+    ),
+    ToolSpec(
+        name='get_discussion_thread',
+        description='Get one discussion thread (title, what it is attached to, resolved state, comment count).',
+        input_schema={'type': 'object',
+                      'properties': {'thread_id': {'type': 'string', 'description': 'The thread UUID'}},
+                      'required': ['thread_id']},
+        method='GET',
+        path='/discussions/threads/{thread_id}',
+    ),
+    ToolSpec(
+        name='list_thread_comments',
+        description="List a discussion thread's comments, oldest first.",
+        input_schema={'type': 'object',
+                      'properties': {'thread_id': {'type': 'string', 'description': 'The thread UUID'},
+                                     'skip': _PAGE_PROPS['skip'], 'limit': _PAGE_PROPS['limit']},
+                      'required': ['thread_id']},
+        method='GET',
+        path='/discussions/comments',
+        query=('thread_id', 'skip', 'limit'),
+        fields=('id', 'thread_id', 'content', 'created_by_username', 'created_at', 'is_resolved'),
+        truncate={'content': 1000},
+    ),
+    ToolSpec(
+        name='list_calendar_events',
+        description='List manual calendar events (meetings, out-of-office, ...) overlapping a date range, by start time. Needs the calendar_view permission. Pass both start_date and end_date (ISO dates, wall-clock) to bound the range.',
+        input_schema={'type': 'object',
+                      'properties': {'start_date': {'type': 'string', 'description': 'Range start, ISO 8601 (e.g. 2026-01-01)'},
+                                     'end_date': {'type': 'string', 'description': 'Range end, ISO 8601'},
+                                     'skip': _PAGE_PROPS['skip'], 'limit': _PAGE_PROPS['limit']}},
+        method='GET',
+        path='/calendar/events',
+        query=('start_date', 'end_date', 'skip', 'limit'),
+        fields=('id', 'title', 'description', 'start_time', 'end_time', 'location', 'is_all_day', 'event_type',
+                'created_by_username'),
+        truncate={'description': 300},
+    ),
     ToolSpec(
         name='ai_chat',
         description="Send a message to the built-in AI assistant for cybersecurity advice. Provide context about what you're working on.",
@@ -851,6 +994,8 @@ TOOLS: list[ToolSpec] = [
 for _spec in TOOLS:
     if _spec.name == "list_engagements":
         _spec.input_schema["properties"]["status"]["enum"] = [s.value for s in EngagementStatus]
+    if _spec.name == "list_discussion_threads":
+        _spec.input_schema["properties"]["resource_type"]["enum"] = [r.value for r in ResourceType]
 
 BY_NAME: dict[str, ToolSpec] = {t.name: t for t in TOOLS}
 

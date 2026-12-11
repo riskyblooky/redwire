@@ -11,6 +11,9 @@ Supports a rich query language:
   grouping            'status:open AND (severity:critical OR severity:high)'
   category dorks      'finding:SSRF'        scope to a resource category
                       'asset: engagement:acme'   bare category: scope only
+                  categories: finding asset testcase engagement client vault
+                  cleanup evidence intel infra runbook template (finding +
+                  test case templates); notes and comments have no keyword
   field dorks         'severity:HIGH'       filter specific model column
                       'status:OPEN'
                       'type:web'
@@ -37,10 +40,13 @@ from dataclasses import dataclass
 from typing import Any, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, Query
+from urllib.parse import quote
+
 from sqlalchemy import and_, cast, false, func, not_, or_, select, String
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.dependencies import get_current_user
+from auth.permissions import has_global_permission, has_global_permission_or_auditor
 from auth.rbac import engagements_with_permission, has_engagement_perm, sees_every_engagement
 from models.permission import Permission
 from database import get_db
@@ -54,6 +60,14 @@ from models.user import User
 from models.vault import VaultItem
 from models.note import Note
 from models.discussion import Comment, Thread
+from models.cleanup_artifact import CleanupArtifact
+from models.evidence import Evidence
+from models.finding_template import FindingTemplate
+from models.infra_item import InfraItem
+from models.intel_item import IntelItem
+from models.runbook import Runbook
+from models.testcase_template import TestCaseTemplate
+from utils.template_workflow import visible_statuses_clause
 
 from schemas.search import SearchResults
 
@@ -73,7 +87,10 @@ def _snippet(text: str | None, max_len: int = 300) -> str:
 # ── tokenizer ───────────────────────────────────────────────────────────
 
 # All recognized dork fields and the category scoping keywords
-_CATEGORY_FIELDS = {"finding", "asset", "testcase", "engagement", "client", "vault"}
+_CATEGORY_FIELDS = {
+    "finding", "asset", "testcase", "engagement", "client", "vault",
+    "cleanup", "evidence", "intel", "infra", "runbook", "template",
+}
 _FIELD_DORKS = {"severity", "status", "type", "cat", "engagement", "client"}
 # combined for regex
 _ALL_FIELDS = _CATEGORY_FIELDS | _FIELD_DORKS
@@ -122,7 +139,8 @@ class FieldNode:
 
 @dataclass
 class CategoryNode:
-    category: str   # finding / asset / testcase / vault / client / engagement
+    category: str   # finding / asset / testcase / vault / client / engagement /
+                    # cleanup / evidence / intel / infra / runbook / template
     term: str       # the search term within that category
 
 @dataclass
@@ -588,6 +606,100 @@ def build_vault_clause(node: Any):
     return None
 
 
+def _kind_clause_builder(category: str, text_cols: list, field_cols: dict, *, engagement_scoped: bool):
+    """A clause builder (like the build_*_clause functions above) for the
+    kinds added later: free text matches any of ``text_cols``; a field dork
+    uses ``field_cols[field](value)``. A dork the kind has no column for
+    matches nothing, so ``severity:HIGH`` doesn't pull in every runbook whose
+    name says "high". ``engagement:`` / ``client:`` filter engagement-scoped
+    kinds by engagement and match nothing on global ones."""
+    def build(node: Any):
+        if node is None:
+            return None
+        if isinstance(node, TextNode):
+            if not node.term:
+                return None
+            return or_(*(_like(c, node.term) for c in text_cols))
+        if isinstance(node, FieldNode):
+            if engagement_scoped and node.field == "engagement":
+                return _like(Engagement.name, node.value)
+            if engagement_scoped and node.field == "client":
+                return _like(Engagement.client_name, node.value)
+            make = field_cols.get(node.field)
+            return make(node.value) if make is not None else false()
+        if isinstance(node, CategoryNode):
+            if node.category == category:
+                return build(TextNode(term=node.term))
+            return None
+        if isinstance(node, (AndNode, OrNode)):
+            clauses = [c for c in (build(ch) for ch in node.children) if c is not None]
+            if not clauses:
+                return None
+            return and_(*clauses) if isinstance(node, AndNode) else or_(*clauses)
+        if isinstance(node, NotNode):
+            inner = build(node.child)
+            return _negate(inner) if inner is not None else None
+        return None
+    return build
+
+
+def _equals_ci(col):
+    return lambda v: func.lower(cast(col, String)) == v.lower()
+
+
+def _contains(col):
+    return lambda v: _like(col, v)
+
+
+# Searched columns per kind. Infra items: the item's own columns only (what
+# GET /infra/items returns to any infra_view holder); never its vault
+# entries, which are a separate table behind their own ACL.
+build_cleanup_clause = _kind_clause_builder(
+    "cleanup",
+    [CleanupArtifact.title, CleanupArtifact.artifact_type, CleanupArtifact.location,
+     CleanupArtifact.description, CleanupArtifact.cleanup_notes],
+    {"status": _equals_ci(CleanupArtifact.status), "type": _contains(CleanupArtifact.artifact_type)},
+    engagement_scoped=True,
+)
+build_evidence_clause = _kind_clause_builder(
+    "evidence",
+    [Evidence.original_filename, Evidence.description],
+    {"type": _contains(Evidence.mime_type)},
+    engagement_scoped=True,
+)
+build_intel_clause = _kind_clause_builder(
+    "intel",
+    [IntelItem.title, IntelItem.cve_id, IntelItem.content],
+    {"severity": _equals_ci(IntelItem.severity), "type": _contains(IntelItem.item_type)},
+    engagement_scoped=False,
+)
+build_infra_clause = _kind_clause_builder(
+    "infra",
+    [InfraItem.name, InfraItem.hostname, InfraItem.ip_address, InfraItem.provider,
+     InfraItem.point_of_presence, InfraItem.notes],
+    {"status": _equals_ci(InfraItem.status), "type": _contains(InfraItem.infra_type)},
+    engagement_scoped=False,
+)
+build_runbook_clause = _kind_clause_builder(
+    "runbook",
+    [Runbook.name, Runbook.runbook_type, Runbook.description],
+    {"status": _equals_ci(Runbook.status), "type": _contains(Runbook.runbook_type)},
+    engagement_scoped=False,
+)
+build_finding_template_clause = _kind_clause_builder(
+    "template",
+    [FindingTemplate.title, FindingTemplate.category, FindingTemplate.description],
+    {"status": _equals_ci(FindingTemplate.status), "cat": _contains(FindingTemplate.category)},
+    engagement_scoped=False,
+)
+build_testcase_template_clause = _kind_clause_builder(
+    "template",
+    [TestCaseTemplate.title, TestCaseTemplate.category, TestCaseTemplate.description],
+    {"status": _equals_ci(TestCaseTemplate.status), "cat": _contains(TestCaseTemplate.category)},
+    engagement_scoped=False,
+)
+
+
 def _has_category_node(node: Any, category: str) -> bool:
     """Return True if this AST exclusively scopes to a specific category."""
     if isinstance(node, CategoryNode):
@@ -669,7 +781,8 @@ async def global_search(
         "Boolean search query. Supports: AND, OR, NOT, parentheses, "
         "quoted phrases, field dorks (severity:HIGH, status:OPEN, type:web, "
         "cat:injection, engagement:name, client:name), "
-        "and category scoping (finding:, asset:, testcase:, engagement:, client:, vault:)"
+        "and category scoping (finding:, asset:, testcase:, engagement:, client:, vault:, "
+        "cleanup:, evidence:, intel:, infra:, runbook:, template:)"
     )),
     limit: int = Query(8, ge=1, le=50, description="Max results per category"),
     sort: str = Query("relevance", description="Sort order: relevance | updated"),
@@ -1020,6 +1133,190 @@ async def global_search(
         items = items[:limit]
         if items:
             results.append({"category": "comments", "items": items})
+
+    async def add_category(category: str, query, to_item) -> None:
+        """Run one kind's query and add its hits, ranked like the others."""
+        rows = (await db.execute(query.limit(fetch))).all()
+        items = []
+        for row in rows:
+            item = to_item(row)
+            item["match_count"] = _count_matches(item["fields"], text_terms)
+            items.append(item)
+        if sort == "relevance":
+            items.sort(key=lambda x: x["match_count"], reverse=True)
+        items = items[:limit]
+        if items:
+            results.append({"category": category, "items": items})
+
+    def library_link(tab: str, prefix: str, title: str | None) -> str:
+        # The library tabs keep their search in the URL (<prefix>q).
+        return f"/templates?tab={tab}&{prefix}q={quote(title or '', safe='')}"
+
+    # ── Cleanup artifacts ────────────────────────────────────────────────
+    if _should_search_category(ast, "cleanup"):
+        clause = build_cleanup_clause(ast) if ast else None
+        cl_q = select(
+            CleanupArtifact.id, CleanupArtifact.title, CleanupArtifact.artifact_type,
+            CleanupArtifact.status, CleanupArtifact.location, CleanupArtifact.description,
+            CleanupArtifact.engagement_id, Engagement.name.label("engagement_name"),
+        ).join(Engagement, CleanupArtifact.engagement_id == Engagement.id)
+        if clause is not None:
+            cl_q = cl_q.where(clause)
+        cl_q = scope_to_engagements(cl_q, CleanupArtifact.engagement_id, Permission.CLEANUP_VIEW)
+        cl_q = cl_q.order_by(CleanupArtifact.updated_at.desc())
+        await add_category("cleanup", cl_q, lambda row: {
+            "id": row.id,
+            "title": row.title,
+            "subtitle": " · ".join(p for p in [row.artifact_type, row.location] if p),
+            "status": row.status.value if row.status else None,
+            "description": _snippet(row.description),
+            "fields": {
+                "Title": row.title or "",
+                "Type": row.artifact_type or "",
+                "Location": row.location or "",
+                "Description": _snippet(row.description),
+            },
+            "engagement_name": row.engagement_name,
+            "url": f"/engagements/{row.engagement_id}?tab=cleanup",
+        })
+
+    # ── Evidence ─────────────────────────────────────────────────────────
+    if _should_search_category(ast, "evidence"):
+        clause = build_evidence_clause(ast) if ast else None
+        # The engagement as GET /evidence/{id} resolves it: the evidence's
+        # own, else its finding's, else its test case's. Evidence with none
+        # (only the bypass roles can open it) is left out.
+        ev_engagement = func.coalesce(Evidence.engagement_id, Finding.engagement_id, TestCase.engagement_id)
+        ev_q = (
+            select(
+                Evidence.id, Evidence.original_filename, Evidence.description, Evidence.mime_type,
+                ev_engagement.label("engagement_id"), Engagement.name.label("engagement_name"),
+            )
+            .select_from(Evidence)
+            .outerjoin(Finding, Evidence.finding_id == Finding.id)
+            .outerjoin(TestCase, Evidence.testcase_id == TestCase.id)
+            .join(Engagement, Engagement.id == ev_engagement)
+        )
+        if clause is not None:
+            ev_q = ev_q.where(clause)
+        ev_q = scope_to_engagements(ev_q, ev_engagement, Permission.EVIDENCE_VIEW)
+        ev_q = ev_q.order_by(Evidence.updated_at.desc())
+        await add_category("evidence", ev_q, lambda row: {
+            "id": row.id,
+            "title": row.original_filename,
+            "subtitle": row.mime_type or "",
+            "description": _snippet(row.description),
+            "fields": {
+                "File name": row.original_filename or "",
+                "Description": _snippet(row.description),
+                "Engagement": row.engagement_name or "",
+            },
+            "engagement_name": row.engagement_name,
+            "url": f"/engagements/{row.engagement_id}/evidence/{row.id}",
+        })
+
+    # ── Intel items (global: intel_view, as GET /intel/items) ────────────
+    if _should_search_category(ast, "intel") and await has_global_permission(current_user, Permission.INTEL_VIEW, db):
+        clause = build_intel_clause(ast) if ast else None
+        intel_q = select(
+            IntelItem.id, IntelItem.title, IntelItem.item_type, IntelItem.severity,
+            IntelItem.cve_id, IntelItem.source, IntelItem.content,
+        )
+        if clause is not None:
+            intel_q = intel_q.where(clause)
+        intel_q = intel_q.order_by(IntelItem.updated_at.desc())
+        await add_category("intel", intel_q, lambda row: {
+            "id": row.id,
+            "title": row.title,
+            "subtitle": " · ".join(p for p in [row.item_type, row.severity, row.cve_id, row.source] if p),
+            "description": _snippet(row.content),
+            "fields": {
+                "Title": row.title or "",
+                "CVE": row.cve_id or "",
+                "Content": _snippet(row.content),
+            },
+            "url": f"/intelligence?q={quote(row.title or '', safe='')}",
+        })
+
+    # ── Infrastructure (global: infra_view, as GET /infra/items) ─────────
+    if _should_search_category(ast, "infra") and await has_global_permission(current_user, Permission.INFRA_VIEW, db):
+        clause = build_infra_clause(ast) if ast else None
+        infra_q = select(
+            InfraItem.id, InfraItem.name, InfraItem.infra_type, InfraItem.status,
+            InfraItem.hostname, InfraItem.ip_address, InfraItem.provider, InfraItem.notes,
+        )
+        if clause is not None:
+            infra_q = infra_q.where(clause)
+        infra_q = infra_q.order_by(InfraItem.updated_at.desc())
+        await add_category("infra", infra_q, lambda row: {
+            "id": row.id,
+            "title": row.name,
+            "subtitle": " · ".join(p for p in [row.infra_type, row.hostname or row.ip_address, row.provider] if p),
+            "status": row.status or None,
+            "description": _snippet(row.notes),
+            "fields": {
+                "Name": row.name or "",
+                "Host": row.hostname or "",
+                "IP": row.ip_address or "",
+                "Provider": row.provider or "",
+                "Notes": _snippet(row.notes),
+            },
+            "url": f"/infrastructure?q={quote(row.name or '', safe='')}",
+        })
+
+    # ── Runbooks (GET /runbooks visibility) ──────────────────────────────
+    if _should_search_category(ast, "runbook"):
+        clause = build_runbook_clause(ast) if ast else None
+        reviews = await has_global_permission_or_auditor(current_user, Permission.RUNBOOK_EDIT, db)
+        rb_q = select(
+            Runbook.id, Runbook.name, Runbook.runbook_type, Runbook.status, Runbook.description,
+        ).where(visible_statuses_clause(Runbook, current_user.id, reviews, None))
+        if clause is not None:
+            rb_q = rb_q.where(clause)
+        rb_q = rb_q.order_by(Runbook.updated_at.desc())
+        await add_category("runbooks", rb_q, lambda row: {
+            "id": row.id,
+            "title": row.name,
+            "subtitle": row.runbook_type or "Runbook",
+            "status": row.status.value if row.status else None,
+            "description": _snippet(row.description),
+            "fields": {
+                "Name": row.name or "",
+                "Type": row.runbook_type or "",
+                "Description": _snippet(row.description),
+            },
+            "url": library_link("runbooks", "rb_", row.name),
+        })
+
+    # ── Finding / test case templates (their library lists' visibility) ──
+    if _should_search_category(ast, "template"):
+        for model, build, manage, category, tab, prefix in (
+            (FindingTemplate, build_finding_template_clause, Permission.MANAGE_FINDING_TEMPLATES,
+             "finding_templates", "findings", "ft_"),
+            (TestCaseTemplate, build_testcase_template_clause, Permission.MANAGE_TESTCASE_TEMPLATES,
+             "testcase_templates", "testcases", "tc_"),
+        ):
+            clause = build(ast) if ast else None
+            reviews = await has_global_permission_or_auditor(current_user, manage, db)
+            tpl_q = select(
+                model.id, model.title, model.category, model.status, model.description,
+            ).where(visible_statuses_clause(model, current_user.id, reviews, None))
+            if clause is not None:
+                tpl_q = tpl_q.where(clause)
+            tpl_q = tpl_q.order_by(model.updated_at.desc())
+            await add_category(category, tpl_q, lambda row, tab=tab, prefix=prefix: {
+                "id": row.id,
+                "title": row.title,
+                "subtitle": row.category or "Uncategorized",
+                "status": row.status.value if row.status else None,
+                "description": _snippet(row.description),
+                "fields": {
+                    "Title": row.title or "",
+                    "Category": row.category or "",
+                    "Description": _snippet(row.description),
+                },
+                "url": library_link(tab, prefix, row.title),
+            })
 
     return {
         "query": q,

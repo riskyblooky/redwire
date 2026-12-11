@@ -10,11 +10,15 @@ export interface SearchResultItem {
     extra?: Record<string, string>;
     fields?: Record<string, string>;
     engagement_name?: string;
+    /** Where the hit opens (built by the backend, matching lib/resource-link). */
     url: string;
     match_count?: number;
 }
 
 export interface SearchResultCategory {
+    /** engagements, findings, assets, testcases, clients, vault, notes,
+     *  comments, cleanup, evidence, intel, infra, runbooks,
+     *  finding_templates, testcase_templates (empty ones are left out). */
     category: string;
     items: SearchResultItem[];
 }
