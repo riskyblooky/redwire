@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from schemas._field_limits import DESCRIPTION, SHORT_TITLE, UUID_FIELD
 from schemas.base import Instant
 from schemas.user_ref import UserRef
+from schemas.version import VersionDetail, VersionSummary
 from typing import Optional
 
 
@@ -63,3 +64,22 @@ class NoteResponse(UserRef("created_by"), UserRef("updated_by")):
     linked_cleanup_artifacts: list[LinkedCleanupRef] = []
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# ─── Version history ─────────────────────────────────────────────────────
+
+class NoteVersionSummary(VersionSummary):
+    """One saved version of a note, without its text. ``size`` is the
+    length of the version's content in characters."""
+    size: int = 0
+
+
+class NoteVersionDetail(VersionDetail):
+    """One saved version with its title and content (also in ``snapshot``)."""
+    size: int = 0
+    title: Optional[str] = None
+    content: str = ""
+
+
+class NoteVersionRestored(BaseModel):
+    restored_version: int

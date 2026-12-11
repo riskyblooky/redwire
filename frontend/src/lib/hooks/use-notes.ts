@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import type { ListEnvelope } from '@/lib/fetch-page';
+import { TAB_ID } from '@/lib/tab-id';
 
 export interface LinkedResourceRef {
     id: string;
@@ -124,6 +125,77 @@ export function useDeleteNote() {
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['notes', data.engagementId] });
             queryClient.invalidateQueries({ queryKey: ['engagements', data.engagementId, 'counts'] });
+        },
+    });
+}
+
+// ─── Version history ──────────────────────────────────────────────────
+
+/** A saved version of a note (its state before an edit). `size` is the
+ *  content's length in characters; the list carries no content. */
+export interface NoteVersionSummary {
+    id: string;
+    version: number;
+    changed_fields: string[];
+    changed_by: string | null;
+    changed_by_username: string | null;
+    changed_by_full_name: string | null;
+    changed_by_profile_photo: string | null;
+    created_at: string;
+    size: number;
+}
+
+export interface NoteVersionDetail extends NoteVersionSummary {
+    title: string | null;
+    content: string;
+    snapshot: Record<string, unknown>;
+}
+
+/** Keyed under ['notes', ...] so note mutations' broad invalidation covers it. */
+const noteVersionsKey = (noteId: string) => ['notes', 'versions', noteId] as const;
+
+export function useNoteVersions(noteId: string, enabled: boolean = true) {
+    return useQuery<NoteVersionSummary[]>({
+        queryKey: noteVersionsKey(noteId),
+        staleTime: 30_000,
+        queryFn: async () => {
+            const { data } = await api.get<NoteVersionSummary[]>(`/notes/${noteId}/versions`);
+            return data;
+        },
+        enabled: !!noteId && enabled,
+    });
+}
+
+export function useNoteVersion(noteId: string, versionId: string | null) {
+    return useQuery<NoteVersionDetail>({
+        queryKey: [...noteVersionsKey(noteId), versionId],
+        // A saved version never changes.
+        staleTime: Infinity,
+        queryFn: async () => {
+            const { data } = await api.get<NoteVersionDetail>(`/notes/${noteId}/versions/${versionId}`);
+            return data;
+        },
+        enabled: !!noteId && !!versionId,
+    });
+}
+
+/** Restore a note's title and content to a saved version. The server
+ *  snapshots the current state first (so it can be undone) and answers 409
+ *  while another editor has the note open live. X-Tab-Id: this tab's own
+ *  editor doesn't count (the caller closes and reopens it around the call). */
+export function useRestoreNoteVersion() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ noteId, versionId }: { noteId: string; versionId: string; engagementId: string }) => {
+            const { data } = await api.post<{ restored_version: number }>(
+                `/notes/${noteId}/versions/${versionId}/restore`, undefined,
+                { headers: { 'X-Tab-Id': TAB_ID } },
+            );
+            return data;
+        },
+        onSuccess: (_data, { noteId, engagementId }) => {
+            queryClient.invalidateQueries({ queryKey: ['notes', engagementId] });
+            queryClient.invalidateQueries({ queryKey: noteVersionsKey(noteId) });
         },
     });
 }

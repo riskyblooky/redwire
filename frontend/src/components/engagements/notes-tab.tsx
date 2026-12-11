@@ -42,6 +42,7 @@ import {
     CalendarDays,
     CornerDownRight,
     Link2,
+    History,
 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -62,6 +63,7 @@ import { userRefName } from '@/lib/user-ref';
 import { Spinner } from '@/components/ui/spinner';
 import { Skeleton } from '@/components/ui/skeleton';
 import { track } from '@/lib/usage-features';
+import { NoteVersionHistoryDialog } from '@/components/engagements/note-version-history-dialog';
 
 interface NotesTabProps {
     engagementId: string;
@@ -164,6 +166,15 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
     const canEditNote = useCanEdit(engagementId, 'note', selectedNote?.created_by);
     const canDeleteNote = useCanDelete(engagementId, 'note', selectedNote?.created_by);
 
+    // Version history. A restore closes this tab's live editor first (its
+    // Y.js doc holds the current text and would save it back) and reopens it
+    // afterwards under a new key, so it rejoins the room from the restored
+    // DB copy. Other tabs reopen theirs on the `restored` broadcast.
+    const [historyOpen, setHistoryOpen] = useState(false);
+    const [editorPaused, setEditorPaused] = useState(false);
+    const [editorEpoch, setEditorEpoch] = useState(0);
+    useEffect(() => { setHistoryOpen(false); }, [selectedNoteId]);
+
     // WebSocket: listen for note events on the engagement channel
     const selectedNoteIdRef = useRef<string | null>(null);
     selectedNoteIdRef.current = selectedNoteId;
@@ -185,6 +196,15 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                         }
                     }
                 });
+                if (data.type === 'note_updated' && 'restored' in data && data.restored
+                    && data.note_id === selectedNoteIdRef.current) {
+                    // Someone restored an old version of the open note: this
+                    // editor's Y.js doc still holds the old text. Reopen it
+                    // once the list (initialPreview) has the restored copy.
+                    queryClient.refetchQueries({ queryKey: ['notes', engagementId], exact: true })
+                        .finally(() => setEditorEpoch((e) => e + 1));
+                    toast.info(`${data.actor_username || 'Someone'} restored an earlier version of this note.`);
+                }
                 if (data.type === 'note_deleted' && data.note_id === selectedNoteIdRef.current) {
                     setSelectedNoteId(null);
                     toast.info('This note was deleted by another user.');
@@ -249,6 +269,27 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
     // On note switch or unmount, save the previous note's pending title
     // rather than dropping it (the timer used to be cleared, losing the edit).
     useEffect(() => flushTitle, [selectedNoteId, flushTitle]);
+
+    const handleBeforeRestore = useCallback(async () => {
+        flushTitle();
+        setEditorPaused(true);
+        // Unmounting the editor flushes its pending save over the socket;
+        // let that land before the restore is written.
+        await new Promise((resolve) => setTimeout(resolve, 500));
+    }, [flushTitle]);
+
+    const handleAfterRestore = useCallback(async (restoredTitle: string | null) => {
+        if (restoredTitle) {
+            setEditTitle(restoredTitle);
+            lastSavedTitleRef.current = restoredTitle;
+        }
+        try {
+            await queryClient.refetchQueries({ queryKey: ['notes', engagementId], exact: true });
+        } finally {
+            setEditorEpoch((e) => e + 1);
+            setEditorPaused(false);
+        }
+    }, [queryClient, engagementId]);
 
     const handleCreate = async () => {
         if (!newTitle.trim()) {
@@ -671,6 +712,15 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                                 {/* Who's viewing this note */}
                                 {activeUsers.length > 0 && <PresenceIndicator users={activeUsers} />}
 
+                                <Button aria-label="Version history"
+                                    title="Version history"
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-7 w-7 p-0 text-slate-400 hover:text-primary hover:bg-accent"
+                                    onClick={() => setHistoryOpen(true)}
+                                >
+                                    <History className="h-3.5 w-3.5" />
+                                </Button>
                                 {isTitleSaving && (
                                     <span className="flex items-center gap-1 text-xs text-slate-500">
                                         <Spinner size="xs" />
@@ -763,15 +813,31 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                         {/* Collaborative Y.js editor — fills the pane; scrolling
                             lives inside the editor so its toolbar stays pinned. */}
                         <div className="flex-1 min-h-0 p-0">
-                            <CollaborativeEditor
-                                key={selectedNote.id}
-                                noteId={selectedNote.id}
-                                engagementId={engagementId}
-                                placeholder="Start writing your notes..."
-                                disabled={!canEditNote}
-                                initialPreview={selectedNote.content}
-                            />
+                            {editorPaused ? (
+                                <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
+                                    <Spinner size="sm" />
+                                    Restoring version...
+                                </div>
+                            ) : (
+                                <CollaborativeEditor
+                                    key={`${selectedNote.id}:${editorEpoch}`}
+                                    noteId={selectedNote.id}
+                                    engagementId={engagementId}
+                                    placeholder="Start writing your notes..."
+                                    disabled={!canEditNote}
+                                    initialPreview={selectedNote.content}
+                                />
+                            )}
                         </div>
+                        <NoteVersionHistoryDialog
+                            open={historyOpen}
+                            onOpenChange={setHistoryOpen}
+                            noteId={selectedNote.id}
+                            engagementId={engagementId}
+                            canRestore={canEditNote}
+                            onBeforeRestore={handleBeforeRestore}
+                            onAfterRestore={handleAfterRestore}
+                        />
                     </>
                 ) : (
                     /* Empty state */

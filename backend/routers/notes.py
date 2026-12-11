@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
+from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
 from models.loaders import load, options
@@ -43,6 +44,9 @@ from schemas.note import (
     LinkedVaultRef,
     LinkedCleanupRef,
     NoteResponse,
+    NoteVersionSummary,
+    NoteVersionDetail,
+    NoteVersionRestored,
 )
 
 
@@ -347,6 +351,152 @@ async def delete_note(
 
     # Broadcast WebSocket event
     await broadcast_live("engagement", engagement_id, "note_deleted", current_user, note_id=note_id_val)
+
+
+# ─── Version history ───────────────────────────────────────────────────
+#
+# Edits snapshot the pre-edit title/content into version_history (the PUT
+# above, and the Y.js autosave once per live-editing session). These read
+# that history and restore from it. Same gates as the note itself: reading
+# needs note_view; a restore is an edit (note_edit on your own note,
+# note_edit_any on someone else's).
+
+
+async def _note_for_view(note_id: str, current_user: User, db: AsyncSession) -> Note:
+    """The note, or 404; 403 without note_view (as GET /notes/{id})."""
+    note = (await db.execute(select(Note).where(Note.id == note_id))).scalar_one_or_none()
+    if not note:
+        raise HTTPException(status_code=404, detail="Note not found")
+    await require_engagement_perm(current_user, note.engagement_id, Permission.NOTE_VIEW, db)
+    return note
+
+
+def _content_size(snapshot) -> int:
+    return len((snapshot or {}).get("content") or "")
+
+
+async def _assert_no_other_note_editors(note_id: str, user_id: str, tab_id: Optional[str]) -> None:
+    """409 while someone else can edit this note live.
+
+    The Y.js server is a relay: it holds no document, so it can't rewrite an
+    open room. Every editor's browser holds the document, and the next
+    keystroke anywhere autosaves it, which would put the old text straight
+    back over the restore. So a restore waits until no other editor is in
+    the room. Counted: every socket that can edit (any user, any worker),
+    except the restoring tab's own (``tab_id``; that tab closes its editor
+    before restoring and reopens it afterwards). Read-only viewers can't
+    save, so they don't block; they reopen the note on the broadcast.
+    Mirrors utils.collab_fields.assert_no_other_live_editors, which covers
+    record fields rather than note rooms (keyed by the bare note id)."""
+    from utils.ws_bus import bus
+
+    members = await bus.presence_list("yjs", note_id)
+    if members is None:  # no registry: this worker's sockets only
+        members = bus.presence_local("yjs", note_id)
+    for m in members:
+        if not m.get("id") or m.get("can_edit") is False:
+            continue
+        if m["id"] == user_id and (not tab_id or m.get("tab") == tab_id):
+            continue
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Someone else has this note open for editing. Restore once they've closed it "
+                   "— otherwise their open editor would save the current text back.",
+        )
+
+
+@router.get("/notes/{note_id}/versions", response_model=list[NoteVersionSummary])
+async def get_note_versions(
+    note_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """A note's saved versions, newest first: who, when, which fields
+    changed and the content's size. No content; fetch one version for that."""
+    await _note_for_view(note_id, current_user, db)
+
+    from models.version_history import VersionHistory
+    from utils.versioning import list_versions
+    versions = await list_versions(db, "note", note_id)
+    snapshots = dict((await db.execute(
+        select(VersionHistory.id, VersionHistory.snapshot)
+        .where(VersionHistory.entity_type == "note", VersionHistory.entity_id == note_id)
+    )).all())
+    return [{**v, "size": _content_size(snapshots.get(v["id"]))} for v in versions]
+
+
+@router.get("/notes/{note_id}/versions/{version_id}", response_model=NoteVersionDetail)
+async def get_note_version(
+    note_id: str,
+    version_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """One saved version of a note, with its title and content."""
+    await _note_for_view(note_id, current_user, db)
+
+    from utils.versioning import get_version
+    v = await get_version(db, "note", note_id, version_id)
+    snap = v.get("snapshot") or {}
+    return {**v, "size": _content_size(snap), "title": snap.get("title"), "content": snap.get("content") or ""}
+
+
+@router.post("/notes/{note_id}/versions/{version_id}/restore", response_model=NoteVersionRestored)
+async def restore_note_version(
+    note_id: str,
+    version_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    x_tab_id: Optional[str] = Header(None, max_length=64),
+):
+    """Restore a note's title and content to a saved version. Like an edit:
+    the current state is snapshotted first (so a restore can be undone by
+    restoring again), it's logged, and open views are told. Refused (409)
+    while another editor has the note open live; see
+    ``_assert_no_other_note_editors``."""
+    note = (await db.execute(select(Note).where(Note.id == note_id))).scalar_one_or_none()
+    if not note:
+        raise HTTPException(status_code=404, detail="Note not found")
+
+    await require_owned_perm(current_user, note.engagement_id, note.created_by,
+                             Permission.NOTE_EDIT, Permission.NOTE_EDIT_ANY, db, action="restore a note version")
+
+    from utils.versioning import create_version_snapshot, load_version
+    v = await load_version(db, "note", note_id, version_id)
+    snap = v.snapshot or {}
+    update_data = {}
+    if snap.get("title"):  # a note always has a title; keep the current one otherwise
+        update_data["title"] = snap["title"]
+    if "content" in snap:
+        update_data["content"] = snap.get("content") or ""
+
+    await _assert_no_other_note_editors(note.id, current_user.id, x_tab_id)
+
+    await create_version_snapshot(db, note, "note", update_data, current_user.id)
+    for field, value in update_data.items():
+        setattr(note, field, value)
+    note.updated_by = current_user.id
+    note.updated_at = datetime.utcnow()
+    engagement_id, title = note.engagement_id, note.title
+    await db.commit()
+
+    await create_activity_log(
+        db,
+        engagement_id=engagement_id,
+        user_id=current_user.id,
+        action="restored_version",
+        resource_type="note",
+        resource_id=note_id,
+        resource_name=title,
+        details=f"Restored note '{title}' to version {v.version}",
+    )
+
+    # ``restored`` tells open notes tabs to reopen the editor: its Y.js
+    # document still holds the pre-restore text.
+    await broadcast_live("engagement", engagement_id, "note_updated", current_user,
+                         note_id=note_id, restored=True)
+
+    return {"restored_version": v.version}
 
 
 # ─── Note Link/Unlink endpoints ──────────────────────────────────────
