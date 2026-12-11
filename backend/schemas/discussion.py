@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Literal, Optional
 from models.discussion import ResourceType
-from schemas._field_limits import TITLE, UUID_FIELD
+from schemas._field_limits import THREAD_TITLE, UUID_FIELD
 from schemas.base import Instant, ResponseModel
 from schemas.user_ref import UserRef
 
@@ -22,11 +22,11 @@ class ThreadCreate(BaseModel):
     engagement_id: str = Field(..., max_length=UUID_FIELD)
     resource_type: ResourceType
     resource_id: Optional[str] = Field(None, max_length=UUID_FIELD)
-    title: str = Field(..., max_length=TITLE)
+    title: str = Field(..., max_length=THREAD_TITLE)
     anchor: Optional[ThreadAnchor] = None
 
 class ThreadUpdate(BaseModel):
-    title: Optional[str] = Field(None, max_length=TITLE)
+    title: Optional[str] = Field(None, max_length=THREAD_TITLE)
     is_resolved: Optional[bool] = None
     anchor: Optional[ThreadAnchor] = None           # auto-refresh on save (§7.4)
 

@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional, List
-from schemas._field_limits import NAME
+from schemas._field_limits import SHORT_DESCRIPTION, SHORT_NAME
 
 
 class PermissionInfo(BaseModel):
@@ -19,8 +19,8 @@ class PermissionCategoryResponse(BaseModel):
 
 class GroupBase(BaseModel):
     """Base group schema."""
-    name: str = Field(..., max_length=NAME)
-    description: str | None = Field(None, max_length=2000)
+    name: str = Field(..., max_length=SHORT_NAME)
+    description: str | None = Field(None, max_length=SHORT_DESCRIPTION)
 
 
 class GroupCreate(GroupBase):
@@ -53,8 +53,8 @@ class GroupDetailResponse(BaseModel):
 
 class EngagementRoleBase(BaseModel):
     """Base engagement role schema."""
-    name: str = Field(..., max_length=NAME)
-    description: str | None = Field(None, max_length=2000)
+    name: str = Field(..., max_length=SHORT_NAME)
+    description: str | None = Field(None, max_length=SHORT_DESCRIPTION)
 
 
 class EngagementRoleCreate(EngagementRoleBase):

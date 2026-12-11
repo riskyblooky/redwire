@@ -16,6 +16,11 @@ NAME = 255              # display names of resources (engagements, assets, ...)
 SHORT_LABEL = 255       # category, type, tag-name, status text
 SLUG = 128              # internal slugs, codes, role keys
 TITLE = 500             # human titles (findings, runbooks, testcases, ...)
+# Columns narrower than the general shapes above; the schema must not accept
+# more than the column holds (tests/test_schema_column_limits.py).
+SHORT_NAME = 100        # group, engagement-role, skill and skill-category names
+SHORT_DESCRIPTION = 500 # group and engagement-role descriptions
+THREAD_TITLE = 255      # discussion thread titles
 
 # Network / web shapes -----------------------------------------------------------
 URL = 2048              # standard URL ceiling

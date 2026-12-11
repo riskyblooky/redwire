@@ -3,19 +3,19 @@ from typing import Optional, List
 from schemas._field_limits import (
     DESCRIPTION,
     HEX_COLOR,
-    NAME,
+    SHORT_NAME,
     UUID_FIELD,
 )
 
 
 # ── Skill Category ───────────────────────────────────────────────
 class SkillCategoryCreate(BaseModel):
-    name: str = Field(..., max_length=NAME)
+    name: str = Field(..., max_length=SHORT_NAME)
     color: Optional[str] = Field("#6366f1", max_length=HEX_COLOR)
     sort_order: Optional[int] = 0
 
 class SkillCategoryUpdate(BaseModel):
-    name: Optional[str] = Field(None, max_length=NAME)
+    name: Optional[str] = Field(None, max_length=SHORT_NAME)
     color: Optional[str] = Field(None, max_length=HEX_COLOR)
     sort_order: Optional[int] = None
 
@@ -32,12 +32,12 @@ class SkillCategoryResponse(BaseModel):
 # ── Skill ────────────────────────────────────────────────────────
 class SkillCreate(BaseModel):
     category_id: str = Field(..., max_length=UUID_FIELD)
-    name: str = Field(..., max_length=NAME)
+    name: str = Field(..., max_length=SHORT_NAME)
     description: Optional[str] = Field(None, max_length=DESCRIPTION)
     sort_order: Optional[int] = 0
 
 class SkillUpdate(BaseModel):
-    name: Optional[str] = Field(None, max_length=NAME)
+    name: Optional[str] = Field(None, max_length=SHORT_NAME)
     description: Optional[str] = Field(None, max_length=DESCRIPTION)
     category_id: Optional[str] = Field(None, max_length=UUID_FIELD)
     sort_order: Optional[int] = None
