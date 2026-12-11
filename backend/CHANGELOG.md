@@ -4,6 +4,60 @@ All notable user-facing changes to RedWire. This file is the source for the
 in-app **What's New** modal and the `/changelog` page — each `## [version] — date`
 section becomes one release entry.
 
+## [2.2.0] — 2026-12-11
+
+### Upgrade notes
+- **Duplicate types are merged.** Older installs carry the same type twice in a category: once in different case or punctuation (`EXTERNAL_PENTEST` and `External Pentest`, `Jumpbox` and `JUMPBOX`), or under two names for the same thing (`External Penetration Test` and `External Pentest`, finding `Authentication` and `Authentication Failures`). The upgrade folds each pair into one type and moves engagements, findings, test cases, templates, assets, runbooks and clients onto the kept name. The deploy takes its usual database backup first; the merge can't be undone except by restoring that backup.
+- **For API clients:** a few answers changed shape.
+  - Semantic errors (a null required field, an id that names nothing, an unknown status) answer 400. An unknown `status` filter on `GET /engagements` answers 422, as on every other list.
+  - `GET /engagements/{id}/counts` reports `evidence` instead of `attachments`.
+  - `GET /engagements/{id}/note-links` groups are `vault_item` and `cleanup_artifact`.
+  - Vault items are `vault_item` everywhere, including activity entries, threads and automation conditions. Stored rows are converted.
+
+### Security
+- **HTML report markdown can no longer carry script or remote loads.** Author markdown could attach attributes such as `onerror` to images, and entity-encoded `javascript:` links slipped through; both ran when the client opened the report. Report HTML is now rebuilt from an allowlist. Images must be embedded, and the file pins its one script with a content security policy.
+
+### Added
+- **Ctrl-K searches.** The command palette lists the top matches for what you type: findings, test cases, assets, notes, evidence and more, with the same permissions as the search page. Enter opens the top match unless a command matches.
+- **Global search covers more:** cleanup artifacts, evidence, threat intel, infrastructure, runbooks and templates. Each has its own keyword (`cleanup:`, `evidence:`, `intel:`, `infra:`, `runbook:`, `template:`).
+- **Note version history.** Preview any earlier version of a note and restore it. A restore waits until nobody else has the note open for editing.
+- **Interactive HTML report tools for the client:**
+  - jump to any finding with `/`;
+  - a severity × status matrix;
+  - an evidence lightbox with zoom;
+  - remediation tracking and retest comparison;
+  - a releasable view;
+  - WebP evidence thumbnails;
+  - an attack graph that zooms, groups scanner findings per asset and reads as text.
+- **Report integrity.** Every generated report's SHA-256 goes into the activity log. HTML reports embed a manifest, and with `REPORT_SIGNING_KEY` set they are signed. `scripts/verify_html_report.py` checks a file.
+- **Anonymous feature-usage analytics** (Admin › Usage, off by default). It shows which pages and actions teams use, without recording who did what.
+- **MCP read tools** for infrastructure, runbooks, evidence, clients, discussions and calendar events.
+- Comments can be anchored to a test case's actual result.
+- `q` filters calendar events and discussion comments.
+
+### Fixed
+- **The HTML report follows the layout, theme and marking**: only the sections the layout lists, in its order and titles. It also prints and works on phones.
+- **Category dropdowns no longer show blank** for a record stored with an old spelling such as `EXPLOITATION`. Finding, test case, asset, engagement and template editors all pick from the configured types, and a type that only differs from another in case or punctuation can't be created.
+- **Search links** for comments on notes, vault items and cleanup artifacts opened a page that doesn't exist. All search results now open where their notifications do, and evidence opens its own page.
+- **Keyboard access:** clickable rows, file drop zones, scheduling-assistant members and saved attack-graph layouts work from the keyboard, and icon-only buttons have labels.
+- **Toasts are readable on the light palette.**
+- The deleted-engagement audit log pages past 1,000 rows.
+- Remediating or reopening a finding refreshes both the finding and the remediation views.
+- Report and layout activity entries need `report_view`, and the admin and plugin help guides follow permissions rather than the admin role.
+- Scanner imports cut over-long asset types to fit the column instead of failing.
+- The scheduling-assistant legend matches its bars under every accent colour.
+
+### Changed
+- **Attachments are called Evidence everywhere**, matching the permissions and the API. Old `?tab=attachments` links still open the tab.
+- **Consistency pass:**
+  - activity entries read "updated vault item" (no underscores), with one set of icons and colours;
+  - one required-field marker;
+  - configured category colours on templates;
+  - primary buttons follow your accent;
+  - profile messages are toasts;
+  - template editors use the sticky header.
+- Permission refusals name the permission that's missing, and every request limit fits its database column.
+
 ## [2.1.0] — 2026-12-05
 
 ### Security
