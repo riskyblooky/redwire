@@ -74,6 +74,8 @@ async def create_type(
     _validate_category(category)
     await _require_write(category, current_user, db)
 
+    await _check_similar_name(db, category, data.name)
+
     # Get max sort_order for this category
     max_result = await db.execute(
         select(func.max(ConfigurableType.sort_order))
@@ -124,7 +126,10 @@ async def update_type(
     if not ct:
         raise HTTPException(status_code=404, detail="Type not found")
 
-    for key, value in data.model_dump(exclude_unset=True).items():
+    updates = data.model_dump(exclude_unset=True)
+    if updates.get("name"):
+        await _check_similar_name(db, category, updates["name"], exclude_id=ct.id)
+    for key, value in updates.items():
         setattr(ct, key, value)
 
     try:
@@ -172,6 +177,20 @@ async def delete_type(
     await db.delete(ct)
     await db.commit()
     return None
+
+
+async def _check_similar_name(db: AsyncSession, category: str, name: str, exclude_id: str | None = None) -> None:
+    """409 when another type in the category differs from ``name`` only in
+    case or separators ("Jumpbox" / "JUMPBOX", "Post Exploitation" /
+    "Post-Exploitation"): records match types that way, so two such types
+    would both claim the same records."""
+    from utils.asset_types import type_key
+    rows = await db.execute(
+        select(ConfigurableType.id, ConfigurableType.name).where(ConfigurableType.category == category))
+    key = type_key(name)
+    clash = next((n for i, n in rows.all() if i != exclude_id and type_key(n) == key), None)
+    if clash is not None:
+        raise HTTPException(status_code=409, detail=f"'{name}' is the same type as the existing '{clash}' in '{category}'")
 
 
 async def _check_usage(db: AsyncSession, category: str, ct: ConfigurableType) -> str | None:

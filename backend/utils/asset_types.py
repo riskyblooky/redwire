@@ -14,7 +14,7 @@ from typing import Iterable, List, Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-# Legacy / tool spellings → default type name. Keys are _key()-normalized.
+# Legacy / tool spellings → default type name. Keys are type_key()-normalized.
 ALIASES = {
     "IP_ADDRESS": "IP Address", "IP": "IP Address", "IPADDRESS": "IP Address",
     "IPV4": "IP Address", "IPV6": "IP Address",
@@ -28,7 +28,9 @@ ALIASES = {
 }
 
 
-def _key(value: str) -> str:
+def type_key(value: str) -> str:
+    """Case- and separator-insensitive form of a type name: 'Post-Exploitation',
+    'post exploitation' and 'POST_EXPLOITATION' share one key."""
     return "_".join(value.strip().upper().replace("-", " ").replace("_", " ").split())
 
 
@@ -41,13 +43,13 @@ def canonical_name(raw: Optional[str], configured: Iterable[str]) -> Optional[st
     """
     if not raw or not raw.strip():
         return None
-    by_key = {_key(n): n for n in configured}
-    k = _key(raw)
+    by_key = {type_key(n): n for n in configured}
+    k = type_key(raw)
     if k in by_key:
         return by_key[k]
     alias = ALIASES.get(k)
     if alias is not None:
-        return by_key.get(_key(alias))
+        return by_key.get(type_key(alias))
     return None
 
 
