@@ -153,3 +153,13 @@ async def test_category_keywords_and_dorks(client, make_user, authenticate_as, s
     assert await _found(client, f"{tag} engagement:\"{eng.name}\"", ids) == _of(ids, "cleanup", "evidence")
     # A dork a kind has no column for matches none of it (no runbook has a severity).
     assert not await _found(client, f"runbook: severity:HIGH {tag}", ids)
+
+
+def test_comment_links_open_the_threads_record():
+    """A comment on a vault item / note thread opened /engagements/<item id>
+    (the record id in the engagement slot); it now links like its notification."""
+    from routers.search import _comment_url
+    assert _comment_url("vault_item", "v1", "e1", "c1") == "/engagements/e1?tab=vault&commentId=c1"
+    assert _comment_url("note", "n1", "e1", "c1") == "/engagements/e1?tab=notes&noteId=n1&commentId=c1"
+    assert _comment_url("finding", "f1", "e1", "c1") == "/findings/f1?engagementId=e1&commentId=c1"
+    assert _comment_url("engagement", "e1", "e1", "c1") == "/engagements/e1?commentId=c1"

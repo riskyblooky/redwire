@@ -408,17 +408,13 @@ def build_comment_clause(node: Any):
     return None
 
 
-# Map a thread's parent entity to its page route for comment deep-links.
-_COMMENT_ROUTE = {"finding": "/findings", "testcase": "/testcases", "asset": "/assets"}
-
-
 def _comment_url(resource_type, resource_id, engagement_id, comment_id):
-    rt = (resource_type or "").lower()
-    if rt in _COMMENT_ROUTE and resource_id:
-        base = f"{_COMMENT_ROUTE[rt]}/{resource_id}?engagementId={engagement_id}"
-    else:
-        base = f"/engagements/{resource_id or engagement_id}?tab=overview"
-    return f"{base}&commentId={comment_id}"
+    """Opens the thread's record and jumps to the comment: the same link the
+    comment's notifications use (utils.deep_links.resource_link)."""
+    from utils.deep_links import resource_link
+    base = resource_link(resource_type, resource_id, engagement_id) or f"/engagements/{engagement_id}"
+    sep = "&" if "?" in base else "?"
+    return f"{base}{sep}commentId={comment_id}"
 
 
 def build_asset_clause(node: Any):
