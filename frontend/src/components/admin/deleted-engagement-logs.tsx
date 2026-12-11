@@ -5,6 +5,7 @@ import { ChevronRight, History } from 'lucide-react';
 import { useDeletedEngagementLogEntries, useDeletedEngagementLogs } from '@/lib/hooks/use-admin';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { PageLoader } from '@/components/ui/spinner';
 import { formatDateTime } from '@/lib/dates';
@@ -13,7 +14,7 @@ import { formatDateTime } from '@/lib/dates';
 const fmt = (d?: string | null) => (d ? formatDateTime(new Date(d + (d.endsWith('Z') ? '' : 'Z'))) : '—');
 
 function GroupRows({ engagementId }: { engagementId: string }) {
-    const { data = [], isLoading } = useDeletedEngagementLogEntries(engagementId);
+    const { rows: data, total, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useDeletedEngagementLogEntries(engagementId);
     if (isLoading) return <PageLoader size="md" className="py-4" />;
     return (
         <div className="max-h-[420px] overflow-auto">
@@ -42,6 +43,16 @@ function GroupRows({ engagementId }: { engagementId: string }) {
                     ))}
                 </tbody>
             </table>
+            {total > 0 && (
+                <div className="flex items-center justify-between border-t border-slate-800/60 px-3 py-2 text-xs text-slate-500">
+                    <span>Showing {data.length.toLocaleString()} of {total.toLocaleString()}</span>
+                    {hasNextPage && (
+                        <Button size="sm" variant="outline" className="h-7 text-xs" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
+                            {isFetchingNextPage ? 'Loading…' : 'Load more'}
+                        </Button>
+                    )}
+                </div>
+            )}
         </div>
     );
 }

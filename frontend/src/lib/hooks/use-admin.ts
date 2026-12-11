@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import type { ListEnvelope } from '@/lib/fetch-page';
 import { User, UserUpdate } from './use-auth';
@@ -318,11 +318,24 @@ export function useDeletedEngagementLogs() {
     });
 }
 
+const DELETED_LOG_PAGE = 200;
+
+/** One deleted engagement's audit rows, oldest first, a page at a time
+ *  (`fetchNextPage` loads more; `total` counts every row). */
 export function useDeletedEngagementLogEntries(engagementId: string) {
-    return useQuery({
+    const q = useInfiniteQuery({
         queryKey: ['admin', 'deleted-engagement-logs', engagementId],
-        queryFn: async () => (await api.get<ListEnvelope<DeletedEngagementLogEntry>>(
-            `/admin/deleted-engagement-logs/${engagementId}`, { params: { limit: 1000 } })).data.items,
+        queryFn: async ({ pageParam }) => (await api.get<ListEnvelope<DeletedEngagementLogEntry>>(
+            `/admin/deleted-engagement-logs/${engagementId}`,
+            { params: { skip: pageParam, limit: DELETED_LOG_PAGE } })).data,
+        initialPageParam: 0,
+        getNextPageParam: (last, pages) => {
+            const loaded = pages.reduce((n, p) => n + p.items.length, 0);
+            return loaded < last.total && last.items.length > 0 ? loaded : undefined;
+        },
         staleTime: 30_000,
     });
+    const rows = q.data?.pages.flatMap(p => p.items) ?? [];
+    const total = q.data?.pages[0]?.total ?? 0;
+    return { ...q, rows, total };
 }
