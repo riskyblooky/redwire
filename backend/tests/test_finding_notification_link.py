@@ -38,11 +38,12 @@ def test_comment_and_automation_links_agree():
         ("vault", "v1"): "/engagements/e1?tab=vault",
         ("cleanup_artifact", "c1"): "/engagements/e1?tab=cleanup",
         ("report_section", "s1"): "/engagements/e1?tab=reporting&sectionId=s1",
-        ("evidence", "x1"): "/engagements/e1?tab=overview",
+        ("evidence", "x1"): "/engagements/e1?tab=attachments",
+        ("report_layout", "l1"): "/engagements/e1?tab=reporting",
     }
     for (rt, rid), want in cases.items():
         assert _build_resource_link({"resource_type": rt, "resource_id": rid, "engagement_id": "e1"}) == want, rt
         thread = SimpleNamespace(resource_type=rt, resource_id=rid, engagement_id="e1")
         assert _comment_deep_link(thread, "k") == want + ("&" if "?" in want else "?") + "commentId=k", rt
-    assert _build_resource_link({"resource_type": "engagement", "resource_id": "e1"}) == "/engagements/e1?tab=overview"
+    assert _build_resource_link({"resource_type": "engagement", "resource_id": "e1"}) == "/engagements/e1"
     assert _build_resource_link({}) is None

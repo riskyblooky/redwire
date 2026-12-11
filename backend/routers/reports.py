@@ -15,17 +15,10 @@ from datetime import datetime
 logger = logging.getLogger(__name__)
 
 
-# GHSA-q8q6-22jx-7rjj: aggregate-size guard for evidence in JSON_ZIP /
-# JSON_LAYOUT_ZIP exports. With the SpooledTemporaryFile + StreamingResponse
-# refactor this is now a *policy* limit ("we don't ship reports larger than
-# this to clients") rather than a *safety* limit ("we OOM above this") —
-# the archive rolls to a tempfile above ``_ZIP_SPOOL_THRESHOLD`` and
-# streams chunked from disk, so memory pressure is bounded regardless
-# of evidence aggregate size. Default sized for a typical small
-# engagement; tune via env without code change.
-REPORT_EXPORT_MAX_EVIDENCE_BYTES = int(
-    os.getenv("REPORT_EXPORT_MAX_EVIDENCE_BYTES", str(50 * 1024 * 1024))
-)
+# GHSA-q8q6-22jx-7rjj: the aggregate evidence cap for JSON_ZIP /
+# JSON_LAYOUT_ZIP exports is REPORT_EXPORT_MAX_EVIDENCE_BYTES in utils/uploads.
+# It is a *policy* limit, not a *safety* one: the archive rolls to a
+# tempfile above ``_ZIP_SPOOL_THRESHOLD`` and streams chunked from disk.
 
 # In-memory threshold for ``SpooledTemporaryFile``. Archives smaller than
 # this stay in memory (fast path for the common small-export case).
@@ -92,7 +85,7 @@ from auth.rbac import require_engagement_perm
 from models.permission import Permission
 from utils.reports import PDFReportGenerator, MarkdownReportGenerator, HTMLReportGenerator
 from utils.storage import storage_service
-from utils.uploads import store_upload, content_disposition_attachment, read_upload_capped, sanitize_original_filename, MAX_EVIDENCE_BYTES
+from utils.uploads import store_upload, content_disposition_attachment, read_upload_capped, sanitize_original_filename, MAX_EVIDENCE_BYTES, REPORT_EXPORT_MAX_EVIDENCE_BYTES
 
 from schemas.report import ReportSigningKey, SavedReport
 

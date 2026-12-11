@@ -34,6 +34,7 @@ from utils.versioning import create_version_snapshot
 logger = logging.getLogger(__name__)
 
 from utils.audit_links import log_link_change
+from utils.deep_links import resource_link
 
 from schemas.user_ref import user_ref
 from schemas.facets import CategoryFacets
@@ -613,7 +614,7 @@ async def create_finding(
             event_type="finding_created",
             title=f"New finding: {new_finding.title}",
             message=f"{current_user.full_name or current_user.username} created a {new_finding.severity.value} finding",
-            link=f"/findings/{new_finding.id}?engagementId={finding_data.engagement_id}",
+            link=resource_link("finding", new_finding.id, finding_data.engagement_id),
             actor_id=current_user.id,
         )
         await db.commit()
@@ -832,7 +833,7 @@ async def update_finding(
                     event_type="finding_status_changed",
                     title=f"Finding status updated: {finding.title}",
                     message=f"{current_user.full_name or current_user.username} changed status from {statuses.label(old_status)} to {statuses.label(new_status)}",
-                    link=f"/findings/{finding.id}?engagementId={finding.engagement_id}",
+                    link=resource_link("finding", finding.id, finding.engagement_id),
                     actor_id=current_user.id,
                     engagement_id=finding.engagement_id,
                 )

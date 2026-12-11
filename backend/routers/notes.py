@@ -25,6 +25,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 from utils.audit_links import log_link_change
+from utils.deep_links import resource_link
 
 from schemas.user_ref import user_ref
 
@@ -189,7 +190,7 @@ async def create_note(
             actor_id=current_user.id,
             title="You were mentioned in a note",
             message=f"{current_user.full_name or current_user.username} mentioned you in note '{db_note.title}'",
-            link=f"/engagements/{engagement_id}?tab=notes&noteId={db_note.id}",
+            link=resource_link("note", db_note.id, engagement_id),
             engagement_id=engagement_id,
         )
         await db.commit()
@@ -298,7 +299,7 @@ async def update_note(
             actor_id=current_user.id,
             title="You were mentioned in a note",
             message=f"{current_user.full_name or current_user.username} mentioned you in note '{note.title}'",
-            link=f"/engagements/{note.engagement_id}?tab=notes&noteId={note.id}",
+            link=resource_link("note", note.id, note.engagement_id),
             engagement_id=note.engagement_id,
         )
         await db.commit()

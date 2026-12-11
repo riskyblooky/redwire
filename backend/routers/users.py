@@ -14,7 +14,7 @@ from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission
 from models.permission import Permission
 from auth.password import get_password_hash_async, verify_password_async
-from utils.uploads import read_upload_capped
+from utils.uploads import read_upload_capped, MAX_PROFILE_PHOTO_BYTES
 from utils import storage_tx
 from utils.profile_photos import MIME_BY_EXT, photo_key, photo_value
 
@@ -29,11 +29,6 @@ router = APIRouter(prefix="/users", tags=["users"])
 # GHSA-h77m-pjqc-5cm3: profile-photo upload hardening.
 # Allow-list, size cap, and magic-byte sniff so a client can never
 # store an executable extension or HTML body as a profile photo.
-import os as _h77m_os
-
-_PROFILE_PHOTO_MAX_BYTES = int(
-    _h77m_os.getenv("PROFILE_PHOTO_MAX_BYTES", str(5 * 1024 * 1024))
-)
 _ALLOWED_PHOTO_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
 
 
@@ -364,8 +359,8 @@ async def upload_profile_photo(
         )
 
     content = await read_upload_capped(
-        file, _PROFILE_PHOTO_MAX_BYTES,
-        detail=f"Profile photo exceeds the {_PROFILE_PHOTO_MAX_BYTES}-byte size limit.",
+        file, MAX_PROFILE_PHOTO_BYTES,
+        detail=f"Profile photo exceeds the {MAX_PROFILE_PHOTO_BYTES}-byte size limit.",
     )
 
     # GHSA-h77m: confirm the body actually IS an image; reject otherwise.

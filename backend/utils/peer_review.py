@@ -10,6 +10,7 @@ from users other than its author before it can transition to VERIFIED.
 from fastapi import HTTPException, status
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
+from utils.deep_links import resource_link
 
 REQUIRED_KEY = "PEER_REVIEW_REQUIRED"
 MIN_APPROVALS_KEY = "PEER_REVIEW_MIN_APPROVALS"
@@ -114,7 +115,7 @@ async def notify_finding_reviewers(db: AsyncSession, finding, actor, status_labe
             db=db, user_id=user.id, event_type="finding_review_requested",
             title=f"Review requested: {finding.title}",
             message=f"{actor.full_name or actor.username} moved it to {status_label}.",
-            link=f"/findings/{finding.id}?engagementId={finding.engagement_id}",
+            link=resource_link("finding", finding.id, finding.engagement_id),
             actor_id=actor.id, engagement_id=finding.engagement_id,
         )
         sent += 1

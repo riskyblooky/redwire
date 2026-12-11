@@ -2,7 +2,8 @@
 
 Notifications (comments, automation rules) link here; detail pages exist
 for findings, test cases and assets, and the rest open their engagement tab
-(``noteId`` selects the note there)."""
+(``noteId`` selects the note there). Mirrored by the frontend's
+``lib/resource-link.ts``; keep the two in step."""
 
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ def resource_link(resource_type: Optional[str], resource_id: Optional[str],
         if rt in ("finding", "testcase", "asset"):
             return f"/{rt}s/{rid}" + (f"?engagementId={eid}" if eid else "")
         if rt == "engagement":
-            return f"/engagements/{rid}?tab=overview"
+            return f"/engagements/{rid}"
     if eid:
         if rt == "note":
             return f"/engagements/{eid}?tab=notes" + (f"&noteId={rid}" if rid else "")
@@ -26,6 +27,10 @@ def resource_link(resource_type: Optional[str], resource_id: Optional[str],
             return f"/engagements/{eid}?tab=vault"
         if rt in ("cleanup", "cleanup_artifact"):
             return f"/engagements/{eid}?tab=cleanup"
+        if rt == "evidence":
+            return f"/engagements/{eid}?tab=attachments"
+        if rt == "report_layout":
+            return f"/engagements/{eid}?tab=reporting"
         if rt == "report_section":
             return f"/engagements/{eid}?tab=reporting" + (f"&sectionId={rid}" if rid else "")
         return f"/engagements/{eid}?tab=overview"

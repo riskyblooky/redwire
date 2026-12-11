@@ -17,6 +17,7 @@ from utils.link_visibility import hide_unviewable_links, linked_record_view
 from auth.dependencies import get_current_user
 from auth.rbac import require_engagement_perm, require_owned_perm
 from models.permission import Permission
+from utils.audit_links import log_link_change
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
 from sqlalchemy.orm import selectinload
 from models.loaders import load
@@ -326,16 +327,7 @@ async def link_cleanup_to_finding(
     artifact.findings.append(finding)
     await db.commit()
 
-    await create_activity_log(
-        db,
-        engagement_id=artifact.engagement_id,
-        user_id=current_user.id,
-        action="linked_cleanup_artifact",
-        resource_type="cleanup_artifact",
-        resource_id=artifact.id,
-        resource_name=artifact.title,
-        details=f"Linked cleanup artifact '{artifact.title}' to finding '{finding.title}'",
-    )
+    await log_link_change(db, current_user, artifact, "cleanup_artifact", linked=True, other_type="finding", other_id=finding.id)
 
 
 @router.delete("/{cleanup_artifact_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
@@ -364,16 +356,7 @@ async def unlink_cleanup_from_finding(
     artifact.findings.remove(finding)
     await db.commit()
 
-    await create_activity_log(
-        db,
-        engagement_id=artifact.engagement_id,
-        user_id=current_user.id,
-        action="unlinked_cleanup_artifact",
-        resource_type="cleanup_artifact",
-        resource_id=artifact.id,
-        resource_name=artifact.title,
-        details=f"Unlinked cleanup artifact '{artifact.title}' from finding '{finding.title}'",
-    )
+    await log_link_change(db, current_user, artifact, "cleanup_artifact", linked=False, other_type="finding", other_id=finding.id)
 
     return None
 
@@ -407,16 +390,7 @@ async def link_cleanup_to_testcase(
     artifact.testcases.append(testcase)
     await db.commit()
 
-    await create_activity_log(
-        db,
-        engagement_id=artifact.engagement_id,
-        user_id=current_user.id,
-        action="linked_cleanup_artifact",
-        resource_type="cleanup_artifact",
-        resource_id=artifact.id,
-        resource_name=artifact.title,
-        details=f"Linked cleanup artifact '{artifact.title}' to test case '{testcase.title}'",
-    )
+    await log_link_change(db, current_user, artifact, "cleanup_artifact", linked=True, other_type="testcase", other_id=testcase.id)
 
 
 @router.delete("/{cleanup_artifact_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
@@ -445,16 +419,7 @@ async def unlink_cleanup_from_testcase(
     artifact.testcases.remove(testcase)
     await db.commit()
 
-    await create_activity_log(
-        db,
-        engagement_id=artifact.engagement_id,
-        user_id=current_user.id,
-        action="unlinked_cleanup_artifact",
-        resource_type="cleanup_artifact",
-        resource_id=artifact.id,
-        resource_name=artifact.title,
-        details=f"Unlinked cleanup artifact '{artifact.title}' from test case '{testcase.title}'",
-    )
+    await log_link_change(db, current_user, artifact, "cleanup_artifact", linked=False, other_type="testcase", other_id=testcase.id)
 
     return None
 
@@ -488,16 +453,7 @@ async def link_cleanup_to_asset(
     artifact.assets.append(asset)
     await db.commit()
 
-    await create_activity_log(
-        db,
-        engagement_id=artifact.engagement_id,
-        user_id=current_user.id,
-        action="linked_cleanup_artifact",
-        resource_type="cleanup_artifact",
-        resource_id=artifact.id,
-        resource_name=artifact.title,
-        details=f"Linked cleanup artifact '{artifact.title}' to asset '{asset.name}'",
-    )
+    await log_link_change(db, current_user, artifact, "cleanup_artifact", linked=True, other_type="asset", other_id=asset.id)
 
 
 @router.delete("/{cleanup_artifact_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
@@ -526,16 +482,7 @@ async def unlink_cleanup_from_asset(
     artifact.assets.remove(asset)
     await db.commit()
 
-    await create_activity_log(
-        db,
-        engagement_id=artifact.engagement_id,
-        user_id=current_user.id,
-        action="unlinked_cleanup_artifact",
-        resource_type="cleanup_artifact",
-        resource_id=artifact.id,
-        resource_name=artifact.title,
-        details=f"Unlinked cleanup artifact '{artifact.title}' from asset '{asset.name}'",
-    )
+    await log_link_change(db, current_user, artifact, "cleanup_artifact", linked=False, other_type="asset", other_id=asset.id)
 
     return None
 

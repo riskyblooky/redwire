@@ -32,7 +32,7 @@ import os
 import re
 from typing import Optional, Tuple
 
-_log = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 SIG_LEN = 88                     # base64 of a 64-byte Ed25519 signature
 SIG_PLACEHOLDER = '0' * SIG_LEN
@@ -59,7 +59,7 @@ def _signing_key():
             raise ValueError(f'expected 32 bytes, got {len(seed)}')
         return Ed25519PrivateKey.from_private_bytes(seed)
     except (ValueError, TypeError):
-        _log.error('REPORT_SIGNING_KEY is not the base64 of a 32-byte Ed25519 seed; '
+        logger.error('REPORT_SIGNING_KEY is not the base64 of a 32-byte Ed25519 seed; '
                    'HTML reports are generated unsigned', exc_info=True)
         return None
 

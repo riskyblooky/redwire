@@ -43,6 +43,7 @@ from auth.permissions import has_global_permission
 from models.permission import Permission
 from datetime import timedelta
 from utils.timeutil import wall_clock
+from utils.deep_links import resource_link
 from utils import status_roles
 
 logger = logging.getLogger(__name__)
@@ -767,7 +768,7 @@ async def create_engagement(
                 event_type="engagement_assigned",
                 title=f"Added to {new_engagement.name}",
                 message=f"{current_user.full_name or current_user.username} added you to this engagement",
-                link=f"/engagements/{new_engagement.id}",
+                link=resource_link("engagement", new_engagement.id, new_engagement.id),
                 actor_id=current_user.id,
                 engagement_id=new_engagement.id,
             )
@@ -1040,7 +1041,7 @@ async def update_engagement(
                 event_type="engagement_status_changed",
                 title=f"Engagement status changed: {engagement.name}",
                 message=f"{current_user.full_name or current_user.username} changed status from {old_eng_status} to {new_eng_status}",
-                link=f"/engagements/{engagement.id}",
+                link=resource_link("engagement", engagement.id, engagement.id),
                 actor_id=current_user.id,
             )
 
@@ -1055,7 +1056,7 @@ async def update_engagement(
                     event_type="engagement_assigned",
                     title=f"Added to {engagement.name}",
                     message=f"{current_user.full_name or current_user.username} added you to this engagement",
-                    link=f"/engagements/{engagement.id}",
+                    link=resource_link("engagement", engagement.id, engagement.id),
                     actor_id=current_user.id,
                     engagement_id=engagement.id,
                 )

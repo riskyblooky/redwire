@@ -26,6 +26,27 @@ async def test_link_logs_from_the_finding_side(client, db_session, make_user, au
     assert {("linked_vault_item", "finding"), ("unlinked_vault_item", "finding")} <= await _actions(db_session, f.id)
 
 
+async def test_link_logs_from_the_vault_and_cleanup_sides(client, db_session, make_user, authenticate_as):
+    """The vault and cleanup routes log through log_link_change too:
+    ``linked_<other>`` on the record whose page the link was made from."""
+    from models.vault import VaultItem
+    from models.cleanup_artifact import CleanupArtifact
+    e = await _make_engagement(db_session)
+    f = await _make_finding(db_session, e)
+    v = VaultItem(id=str(uuid.uuid4()), engagement_id=e.id, name="svc creds", item_type="CREDENTIAL")
+    c = CleanupArtifact(id=str(uuid.uuid4()), engagement_id=e.id, title="dropped implant", artifact_type="FILE")
+    db_session.add_all([v, c])
+    admin = await make_user(role="admin")
+    await db_session.commit()
+    authenticate_as(admin)
+    assert (await client.post(f"/vault/{v.id}/findings/{f.id}")).status_code == 204
+    assert (await client.delete(f"/vault/{v.id}/findings/{f.id}")).status_code == 204
+    assert (await client.post(f"/cleanup-artifacts/{c.id}/findings/{f.id}")).status_code == 204
+    assert (await client.delete(f"/cleanup-artifacts/{c.id}/findings/{f.id}")).status_code == 204
+    assert {("linked_finding", "vault"), ("unlinked_finding", "vault")} <= await _actions(db_session, v.id)
+    assert {("linked_finding", "cleanup_artifact"), ("unlinked_finding", "cleanup_artifact")} <= await _actions(db_session, c.id)
+
+
 async def test_comment_edit_resolve_delete_and_thread_delete_log(client, db_session, make_user, authenticate_as):
     from models.discussion import Comment, Thread
     e = await _make_engagement(db_session)

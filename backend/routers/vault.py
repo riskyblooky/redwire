@@ -25,6 +25,7 @@ from utils.link_visibility import hide_unviewable_links, linked_record_view
 from auth.dependencies import get_current_user
 from auth.rbac import require_engagement_perm, require_owned_perm
 from models.permission import Permission
+from utils.audit_links import log_link_change
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
 from utils.hash_utils import identify_hash_type
 from utils.vault_access_log import should_log_vault_access
@@ -592,17 +593,7 @@ async def link_vault_to_finding(
     item.findings.append(finding)
     await db.commit()
 
-    # Log activity
-    await create_activity_log(
-        db,
-        engagement_id=item.engagement_id,
-        user_id=current_user.id,
-        action="linked_vault_item",
-        resource_type="vault",
-        resource_id=item.id,
-        resource_name=item.name,
-        details=f"Linked vault item '{item.name}' to finding '{finding.title}'"
-    )
+    await log_link_change(db, current_user, item, "vault", linked=True, other_type="finding", other_id=finding.id)
 
 
 @router.delete("/{vault_item_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
@@ -632,17 +623,7 @@ async def unlink_vault_from_finding(
     item.findings.remove(finding)
     await db.commit()
 
-    # Log activity
-    await create_activity_log(
-        db,
-        engagement_id=item.engagement_id,
-        user_id=current_user.id,
-        action="unlinked_vault_item",
-        resource_type="vault",
-        resource_id=item.id,
-        resource_name=item.name,
-        details=f"Unlinked vault item '{item.name}' from finding '{finding.title}'"
-    )
+    await log_link_change(db, current_user, item, "vault", linked=False, other_type="finding", other_id=finding.id)
 
     return None
 
@@ -679,17 +660,7 @@ async def link_vault_to_testcase(
     item.testcases.append(testcase)
     await db.commit()
 
-    # Log activity
-    await create_activity_log(
-        db,
-        engagement_id=item.engagement_id,
-        user_id=current_user.id,
-        action="linked_vault_item",
-        resource_type="vault",
-        resource_id=item.id,
-        resource_name=item.name,
-        details=f"Linked vault item '{item.name}' to test case '{testcase.title}'"
-    )
+    await log_link_change(db, current_user, item, "vault", linked=True, other_type="testcase", other_id=testcase.id)
 
 
 @router.delete("/{vault_item_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
@@ -719,17 +690,7 @@ async def unlink_vault_from_testcase(
     item.testcases.remove(testcase)
     await db.commit()
 
-    # Log activity
-    await create_activity_log(
-        db,
-        engagement_id=item.engagement_id,
-        user_id=current_user.id,
-        action="unlinked_vault_item",
-        resource_type="vault",
-        resource_id=item.id,
-        resource_name=item.name,
-        details=f"Unlinked vault item '{item.name}' from test case '{testcase.title}'"
-    )
+    await log_link_change(db, current_user, item, "vault", linked=False, other_type="testcase", other_id=testcase.id)
 
     return None
 
@@ -767,16 +728,7 @@ async def link_vault_to_asset(
     item.assets.append(asset)
     await db.commit()
 
-    await create_activity_log(
-        db,
-        engagement_id=item.engagement_id,
-        user_id=current_user.id,
-        action="linked_vault_item",
-        resource_type="vault",
-        resource_id=item.id,
-        resource_name=item.name,
-        details=f"Linked vault item '{item.name}' to asset '{asset.name}'"
-    )
+    await log_link_change(db, current_user, item, "vault", linked=True, other_type="asset", other_id=asset.id)
 
 
 @router.delete("/{vault_item_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
@@ -807,15 +759,6 @@ async def unlink_vault_from_asset(
     item.assets.remove(asset)
     await db.commit()
 
-    await create_activity_log(
-        db,
-        engagement_id=item.engagement_id,
-        user_id=current_user.id,
-        action="unlinked_vault_item",
-        resource_type="vault",
-        resource_id=item.id,
-        resource_name=item.name,
-        details=f"Unlinked vault item '{item.name}' from asset '{asset.name}'"
-    )
+    await log_link_change(db, current_user, item, "vault", linked=False, other_type="asset", other_id=asset.id)
 
     return None

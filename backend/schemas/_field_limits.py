@@ -1,4 +1,4 @@
-"""Centralised `max_length` caps for Pydantic string fields.
+"""Centralised `max_length` caps for Pydantic string fields (and id lists).
 
 Why this exists: bounded request bodies are the cheap, broad defence against
 the latent DoS surface a few advisories surfaced (GHSA-82jh-8f6p-vgx9 capped
@@ -10,6 +10,11 @@ Pick the smallest cap that fits the field's real-world use. The goal is a
 ceiling that never bites a real user but kills any "send 100 MB at this
 endpoint" footgun.
 """
+
+from typing import Annotated
+
+from pydantic import Field
+
 
 # Identifier / short label shapes -------------------------------------------------
 NAME = 255              # display names of resources (engagements, assets, ...)
@@ -56,6 +61,10 @@ JSON_BLOB = 1_048_576   # 1 MiB — settings JSON dumped to text
 MAX_LIST_LIMIT = 500    # `limit=` on list endpoints
 MAX_RUNBOOK_ITEMS = 500 # items[] on a runbook create/update
 MAX_GRAPH_NODES = 5000  # nodes in an attack-graph positions dict
+ID_LIST = 1000          # id lists on a create/update (asset_ids, tag_ids, ...)
+
+# One id in such a list: `list[IdStr] = Field([], max_length=ID_LIST)`.
+IdStr = Annotated[str, Field(max_length=UUID_FIELD)]
 
 __all__ = [
     "NAME", "SHORT_LABEL", "SLUG", "TITLE",
@@ -63,5 +72,5 @@ __all__ = [
     "TOKEN", "SHORT_TOKEN", "HASH", "UUID_FIELD",
     "NOTE", "DESCRIPTION", "LONG_TEXT",
     "CVSS_VECTOR", "ENUM_STR", "JSON_BLOB",
-    "MAX_LIST_LIMIT", "MAX_RUNBOOK_ITEMS", "MAX_GRAPH_NODES",
+    "MAX_LIST_LIMIT", "MAX_RUNBOOK_ITEMS", "MAX_GRAPH_NODES", "ID_LIST", "IdStr",
 ]

@@ -7,7 +7,6 @@ import uuid
 import json
 import logging
 import os
-import traceback as tb
 from datetime import datetime
 from fastapi import WebSocket
 from sqlalchemy import event
@@ -494,8 +493,7 @@ async def _evaluate_automations(db, action, resource_type, context, extra_contex
 
         await db.commit()
     except Exception as e:
-        logger.warning(f"[ActivityLog] Automation engine error (non-fatal): {e}")
-        tb.print_exc()
+        logger.warning("[ActivityLog] Automation engine error (non-fatal): %s", e, exc_info=True)
         try:
             await db.rollback()
         except Exception:  # silent: rollback after a failure already being handled
@@ -553,7 +551,6 @@ async def create_activity_log(
     longer exists (its deletion), where ``engagement_id`` can't be set.
     """
     import enum
-    import traceback as tb
 
     # A str-Enum member (ResourceType.THREAD) formats as "ResourceType.THREAD",
     # which named plugin events "ResourceType.THREAD.created". Use its value.
@@ -584,8 +581,7 @@ async def create_activity_log(
         else:
             await db.commit()
     except Exception as e:
-        logger.warning(f"create_activity_log: failed to persist log entry: {e}")
-        tb.print_exc()
+        logger.warning("create_activity_log: failed to persist log entry: %s", e, exc_info=True)
         # A failed savepoint has already undone itself. A failed commit
         # leaves the session needing a rollback; only the entry is lost,
         # since the commit path runs only with nothing else pending.

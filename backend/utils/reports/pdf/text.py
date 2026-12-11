@@ -10,7 +10,7 @@ from typing import Optional
 from utils.marking import MarkedImage
 from utils.reports.common import _escape_xml
 
-_log = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
 # Bold face of each base font a theme can pick. ReportLab's standard
@@ -260,7 +260,7 @@ def _md_to_flowables(
         try:
             data = image_resolver(src)
         except Exception as exc:
-            _log.warning(f'Image resolver failed for {src!r}: {exc}')
+            logger.warning(f'Image resolver failed for {src!r}: {exc}')
             return None
         if not data:
             return None
@@ -284,7 +284,7 @@ def _md_to_flowables(
             img.drawHeight = ih * ratio
             return img
         except Exception as exc:
-            _log.warning(f'Failed to render markdown image {src!r}: {exc}')
+            logger.warning(f'Failed to render markdown image {src!r}: {exc}')
             return None
 
     while i < len(lines):

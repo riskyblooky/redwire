@@ -7,6 +7,8 @@ from schemas.rbac import EngagementAssignmentCreate, EngagementAssignmentRespons
 from schemas.client import ClientResponse as ClientSchemaResponse
 from schemas.finding import TagSummary
 from schemas._field_limits import (
+    ID_LIST,
+    IdStr,
     ENUM_STR,
     LONG_TEXT,
     NAME,
@@ -64,12 +66,12 @@ class EngagementCreate(EngagementBase):
     # to backfill — but every NEW engagement must anchor to a start
     # date so calendar/phase math has a real value to work with.
     start_date: WallClock
-    assigned_user_ids: Optional[List[str]] = []
-    assignments: Optional[List[EngagementAssignmentCreate]] = []
+    assigned_user_ids: Optional[List[IdStr]] = Field([], max_length=ID_LIST)
+    assignments: Optional[List[EngagementAssignmentCreate]] = Field([], max_length=ID_LIST)
     # Optional tag ids at create time — same shape as findings/testcases.
     # Foreign / unknown ids are silently dropped by the .in_() lookup so a
     # stale client can't poison the row with junk associations.
-    tag_ids: Optional[List[str]] = []
+    tag_ids: Optional[List[IdStr]] = Field([], max_length=ID_LIST)
 
 class EngagementUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=NAME)
@@ -86,10 +88,10 @@ class EngagementUpdate(BaseModel):
     default_classification_level: Optional[str] = Field(None, max_length=ENUM_STR)
     default_classification_suffix: Optional[str] = Field(None, max_length=SHORT_LABEL)
     ceiling_classification_level: Optional[str] = Field(None, max_length=ENUM_STR)
-    assigned_user_ids: Optional[List[str]] = None
-    assignments: Optional[List[EngagementAssignmentCreate]] = None
+    assigned_user_ids: Optional[List[IdStr]] = Field(None, max_length=ID_LIST)
+    assignments: Optional[List[EngagementAssignmentCreate]] = Field(None, max_length=ID_LIST)
     # None = don't touch, [] = clear all — same semantics as findings.
-    tag_ids: Optional[List[str]] = None
+    tag_ids: Optional[List[IdStr]] = Field(None, max_length=ID_LIST)
     custom_fields: Optional[dict] = None
     allowed_score_models: Optional[List[Annotated[str, Field(max_length=64)]]] = Field(None, max_length=100)
     default_score_model: Optional[str] = Field(None, max_length=64)

@@ -168,3 +168,42 @@ def test_audit_actions_are_verb_resource():
             if not re.fullmatch(r"[a-z]+_[a-z_]+", value):
                 bad.append(f"{path.name}: {m.group(2)}")
     assert not bad, bad
+
+
+def test_activity_resource_types_are_catalogued():
+    """Every resource_type an activity-log call site writes is in
+    models.discussion.ACTIVITY_RESOURCE_TYPES (the feed's type filter, view
+    permissions and deep links key on it, so a new string must be added
+    there on purpose). Covers literal ``resource_type=`` on
+    create_activity_log, the subject type passed to log_link_change, and the
+    types the chain-link and live-field loggers pass through."""
+    import pathlib
+    from models.chain_link import CHAIN_NODE_TYPES
+    from models.discussion import ACTIVITY_RESOURCE_TYPES, ResourceType
+    from utils.collab_fields import COLLAB_FIELDS
+    root = pathlib.Path(__file__).resolve().parent.parent
+    seen: dict[str, str] = {}
+    for path in [*root.glob("routers/*.py"), *root.glob("utils/**/*.py"), *root.glob("auth/*.py"),
+                 *root.glob("plugins/**/*.py"), *root.glob("*.py")]:
+        for node in ast.walk(ast.parse(path.read_text())):
+            if not isinstance(node, ast.Call):
+                continue
+            name = getattr(node.func, "id", getattr(node.func, "attr", None))
+            value = None
+            if name == "create_activity_log":
+                value = next((k.value for k in node.keywords if k.arg == "resource_type"), None)
+            elif name == "log_link_change" and len(node.args) >= 4:
+                value = node.args[3]
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                seen.setdefault(value.value, f"{path.name}:{node.lineno}")
+            elif (isinstance(value, ast.Attribute) and isinstance(value.value, ast.Name)
+                  and value.value.id == "ResourceType"):
+                seen.setdefault(ResourceType[value.attr].value, f"{path.name}:{node.lineno}")
+    assert len(seen) > 10  # the scan is finding call sites
+    # Logged with vault_item mapped to "vault" (routers/chain_links.py).
+    for t in CHAIN_NODE_TYPES:
+        seen.setdefault("vault" if t == "vault_item" else t, "CHAIN_NODE_TYPES")
+    for t in COLLAB_FIELDS:
+        seen.setdefault(t, "COLLAB_FIELDS")
+    missing = {t: where for t, where in seen.items() if t not in ACTIVITY_RESOURCE_TYPES}
+    assert not missing, missing

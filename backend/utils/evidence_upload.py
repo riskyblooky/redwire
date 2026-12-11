@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.evidence import Evidence
 from utils.uploads import MAX_EVIDENCE_BYTES, read_upload_capped, store_upload
 
-_log = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
 async def store_evidence(
@@ -40,7 +40,7 @@ async def store_evidence(
         stored = await store_upload(db, content, file.filename, fallback_name="unknown")
     except Exception:
         # Logged, not echoed: the storage error can name internal hosts.
-        _log.exception("Evidence upload to storage failed")
+        logger.exception("Evidence upload to storage failed")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                             detail="Couldn't store the file. Please retry.")
 

@@ -21,6 +21,17 @@ class ResourceType(str, enum.Enum):
     FINDING_REMEDIATION = "finding_remediation"
     REPORT_SECTION = "report_section"
 
+
+# Every resource_type an activity-log entry may carry. ActivityLog.resource_type
+# is a plain string column, so this is the catalogue, not the ResourceType
+# Postgres enum (threads/comments use that; don't add these values to it).
+# tests/test_activity_log_call_sites.py keeps call sites inside this set.
+ACTIVITY_RESOURCE_TYPES: frozenset[str] = frozenset({rt.value for rt in ResourceType} | {
+    "user", "auth_setting", "import", "spray", "stats_page",
+    "report", "report_layout", "attacker_node", "template_workflow",
+    "finding_status", "detection_result",
+})
+
 class Thread(Base):
     __tablename__ = "threads"
 

@@ -13,7 +13,7 @@ from utils.reports.report_signing import sha256_hex, sign_html, signing_key_id
 from utils.status_roles import DEFAULT_FINDING_STATUSES, cleanup_report_group
 from utils.timeutil import utcnow
 
-_log = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 _IMAGE_MIME_RE = re.compile(r'^image/(?:png|jpe?g|gif|webp|bmp)$', re.I)
 _HEX_COLOR_RE = re.compile(r'^#[0-9a-fA-F]{3,8}$')
@@ -45,7 +45,7 @@ def _thumbnail(raw: bytes):
             out = io.BytesIO()
             im.save(out, 'WEBP', quality=78, method=4)
     except (OSError, ValueError, Image.DecompressionBombError) as exc:
-        _log.warning('HTML report: no thumbnail for an evidence image (%s); the tile shows the full image', exc)
+        logger.warning('HTML report: no thumbnail for an evidence image (%s); the tile shows the full image', exc)
         return None
     data = out.getvalue()
     return data if len(data) < len(raw) else None
@@ -124,7 +124,7 @@ def _logo_data_uri(raw):
     try:
         data = base64.b64decode(raw.split(',', 1)[1] if ',' in raw else raw, validate=False)
     except (ValueError, TypeError):   # binascii.Error is a ValueError
-        _log.warning('HTML report: theme logo is not valid base64; header uses the default')
+        logger.warning('HTML report: theme logo is not valid base64; header uses the default')
         return None
     for magic, mime in ((b'\x89PNG', 'image/png'), (b'\xff\xd8', 'image/jpeg'),
                         (b'GIF8', 'image/gif'), (b'RIFF', 'image/webp')):
@@ -218,7 +218,7 @@ class HTMLReportGenerator:
             raw = buf.getvalue()
             used = self.__dict__.get('_embedded', 0)
             if used + len(raw) > HTML_REPORT_MAX_EMBED_BYTES:
-                _log.warning('HTML: %r not embedded, over the %d-byte budget',
+                logger.warning('HTML: %r not embedded, over the %d-byte budget',
                              storage_key, HTML_REPORT_MAX_EMBED_BYTES)
                 cache[storage_key] = None
                 return None
@@ -236,7 +236,7 @@ class HTMLReportGenerator:
                     self.__dict__.setdefault('_thumbs', {})[storage_key] = (
                         'data:image/webp;base64,' + base64.b64encode(small).decode('ascii'))
         except Exception as exc:
-            _log.warning(f'HTML: could not embed image {storage_key!r}: {exc}')
+            logger.warning(f'HTML: could not embed image {storage_key!r}: {exc}')
             uri = None
         cache[storage_key] = uri
         return uri
@@ -267,7 +267,7 @@ class HTMLReportGenerator:
         try:
             html = _markdown_without_raw_html(str(text), str(self._md_seq))
         except Exception:
-            _log.warning("HTML report: markdown render failed, using escaped text", exc_info=True)
+            logger.warning("HTML report: markdown render failed, using escaped text", exc_info=True)
             import html as _html
             html = '<p>' + _html.escape(str(text)).replace('\n', '<br/>') + '</p>'
         # Embed our own markdown images first, then rebuild from the

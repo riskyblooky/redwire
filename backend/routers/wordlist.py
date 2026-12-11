@@ -22,6 +22,7 @@ from schemas.user_ref import user_ref
 router = APIRouter(prefix="/wordlist", tags=["wordlist"])
 
 from utils.tasks import spawn_thread
+from utils.uploads import MAX_WORDLIST_BYTES
 
 # An upload is staged in a temp file only until its import has run (the rows
 # land in Postgres); nothing about a wordlist is kept on disk or in storage.
@@ -147,10 +148,6 @@ async def get_wordlist_status(
         bloom_count=bloom_count,
         wordlists=items,
     )
-
-
-# Matches nginx client_max_body_size (200M).
-MAX_WORDLIST_BYTES = int(os.getenv("WORDLIST_MAX_BYTES", str(200 * 1024 * 1024)))
 
 
 def _copy_capped(src, dest_path: str, max_bytes: int, chunk: int = 1024 * 1024) -> None:

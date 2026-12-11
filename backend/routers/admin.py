@@ -327,7 +327,7 @@ async def reset_password(
         db=db,
         user_id=user_id,
         event_type="password_reset",
-        title="Password Reset",
+        title="Password reset",
         message="An administrator has reset your password. You will need to change it on next login.",
         actor_id=None,
     )

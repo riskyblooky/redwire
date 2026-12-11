@@ -22,7 +22,7 @@ import uuid
 import io
 import csv
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
-from utils.uploads import read_upload_capped
+from utils.uploads import read_upload_capped, MAX_ASSET_IMPORT_BYTES
 from utils.custom_fields import validate_custom_fields
 from utils.versioning import create_version_snapshot, ASSET_VERSIONED_FIELDS
 from utils.asset_types import canonical_name, configured_asset_types, resolve_asset_type
@@ -32,8 +32,7 @@ logger = logging.getLogger(__name__)
 
 # GHSA-4m4r-qhpf-5r8x: cap asset-import uploads at boundary. Defaults sized
 # for an MSP-scale engagement (low tens of thousands of assets); both knobs
-# are tunable via env without a code change.
-MAX_ASSET_IMPORT_BYTES = int(os.getenv("ASSET_IMPORT_MAX_BYTES", str(25 * 1024 * 1024)))
+# are tunable via env without a code change (the byte cap lives in utils/uploads).
 MAX_ASSET_IMPORT_ROWS = int(os.getenv("ASSET_IMPORT_MAX_ROWS", "50000"))
 
 

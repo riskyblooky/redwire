@@ -10,7 +10,7 @@ from utils.marking import MarkedImage
 from utils.reports.common import _SEV_BG_COLORS, _escape_xml, _t
 from utils.reports.pdf.text import _bold_font
 
-_log = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
 class FindingsMixin:
@@ -161,7 +161,7 @@ class FindingsMixin:
                         body.append(_field_label('ATTACK PATH'))
                         body.append(d)
             except Exception as _ge:
-                _log.warning("attack-path graph render failed for finding %s: %s", finding.id, _ge)
+                logger.warning("attack-path graph render failed for finding %s: %s", finding.id, _ge)
 
         # `elements` holds the header + meta tables (small, page-safe) — the
         # "head" that should stay together; `body` holds the splittable field
@@ -217,7 +217,7 @@ class FindingsMixin:
             self.storage.s3.download_fileobj(self.storage.bucket_name, filename, buf)
             return buf.getvalue()
         except Exception as exc:
-            _log.warning(f'Could not fetch evidence file {filename!r}: {exc}')
+            logger.warning(f'Could not fetch evidence file {filename!r}: {exc}')
             return None
 
     _IMAGE_MIMES = {'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp'}
@@ -305,7 +305,7 @@ class FindingsMixin:
                         elements.append(Spacer(1, 4))
                         continue
                     except Exception as exc:
-                        _log.warning(f'Could not embed image {ev.storage_key!r}: {exc}')
+                        logger.warning(f'Could not embed image {ev.storage_key!r}: {exc}')
 
             # Non-image or failed image → text attachment reference. Always carry
             # the mark (an attachment has no figure to stamp).

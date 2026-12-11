@@ -36,6 +36,25 @@ MAX_INTEL_ATTACHMENT_BYTES = int(
 MAX_VAULT_FILE_BYTES = int(os.getenv("VAULT_FILE_MAX_BYTES", str(25 * 1024 * 1024)))
 MAX_MARKDOWN_IMAGE_BYTES = int(os.getenv("MARKDOWN_IMAGE_MAX_BYTES", str(10 * 1024 * 1024)))
 
+# Single-router caps, kept here with the rest so every upload size limit
+# (and its env knob) is in one place.
+# GHSA-4m4r-qhpf-5r8x: asset-import uploads (sized for an MSP-scale engagement).
+MAX_ASSET_IMPORT_BYTES = int(os.getenv("ASSET_IMPORT_MAX_BYTES", str(25 * 1024 * 1024)))
+# GHSA-h77m-pjqc-5cm3: profile photos.
+MAX_PROFILE_PHOTO_BYTES = int(os.getenv("PROFILE_PHOTO_MAX_BYTES", str(5 * 1024 * 1024)))
+# GHSA-q8q6-22jx-7rjj: aggregate evidence in JSON_ZIP / JSON_LAYOUT_ZIP report
+# exports. A policy limit, not a memory one (the archive spools to disk).
+REPORT_EXPORT_MAX_EVIDENCE_BYTES = int(
+    os.getenv("REPORT_EXPORT_MAX_EVIDENCE_BYTES", str(50 * 1024 * 1024))
+)
+# Wordlists; matches nginx client_max_body_size (200M).
+MAX_WORDLIST_BYTES = int(os.getenv("WORDLIST_MAX_BYTES", str(200 * 1024 * 1024)))
+# GHSA-f826-6226-4rfw: engagement-import archives (the zip-bomb ratio cap
+# stays with the importer in routers/engagements_transfer.py).
+IMPORT_MAX_ARCHIVE_BYTES = int(
+    os.getenv("ENGAGEMENT_IMPORT_MAX_ARCHIVE_BYTES", str(200 * 1024 * 1024))
+)
+
 
 def sanitize_original_filename(raw: Optional[str], fallback: str = "upload") -> str:
     """Normalize a user-supplied filename for safe storage in the DB

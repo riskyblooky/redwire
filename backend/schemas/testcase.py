@@ -4,6 +4,8 @@ from typing import Optional
 from schemas.finding import TagSummary
 from schemas.evidence import EvidenceResponse
 from schemas._field_limits import (
+    ID_LIST,
+    IdStr,
     ENUM_STR,
     LONG_TEXT,
     SHORT_LABEL,
@@ -31,8 +33,8 @@ class TestCaseCreate(TestCaseBase):
     # A detection_results key; omitted → the database default (not assessed).
     detection_result: Optional[str] = Field(None, max_length=50)
     parent_id: Optional[str] = Field(None, max_length=UUID_FIELD)
-    tag_ids: list[str] = []
-    attack_technique_ids: list[str] = []
+    tag_ids: list[IdStr] = Field([], max_length=ID_LIST)
+    attack_technique_ids: list[IdStr] = Field([], max_length=ID_LIST)
 
 class TestCaseUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=TITLE)
@@ -49,8 +51,8 @@ class TestCaseUpdate(BaseModel):
     notes: Optional[str] = Field(None, max_length=LONG_TEXT)
     classification_level: Optional[str] = Field(None, max_length=ENUM_STR)
     classification_suffix: Optional[str] = Field(None, max_length=SHORT_LABEL)
-    tag_ids: Optional[list[str]] = None
-    attack_technique_ids: Optional[list[str]] = None
+    tag_ids: Optional[list[IdStr]] = Field(None, max_length=ID_LIST)
+    attack_technique_ids: Optional[list[IdStr]] = Field(None, max_length=ID_LIST)
     custom_fields: Optional[dict] = None
 
 class LinkedFindingResponse(BaseModel):
@@ -86,7 +88,7 @@ class LinkedPortResponse(BaseModel):
 
 class TestCaseAssetPorts(BaseModel):
     """Ports of a linked asset that a test case covers (None = the whole asset)."""
-    port_ids: Optional[list[str]] = Field(None, max_length=1000)
+    port_ids: Optional[list[IdStr]] = Field(None, max_length=ID_LIST)
 
 
 class TestCaseLinkedAssetResponse(BaseModel):

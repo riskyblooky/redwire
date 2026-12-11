@@ -1,11 +1,13 @@
 from pydantic import BaseModel, Field, computed_field, ConfigDict
-from typing import Optional, List
+from typing import Annotated, Optional, List
 from models.finding import Severity
 from models.template_status import TemplateStatus
 from schemas.evidence import EvidenceResponse
 from schemas.asset import AssetBase
 from scoring.display import outcome_label
 from schemas._field_limits import (
+    ID_LIST,
+    IdStr,
     CVSS_VECTOR,
     DESCRIPTION,
     ENUM_STR,
@@ -84,11 +86,11 @@ class FindingBase(BaseModel):
 
 class FindingCreate(FindingBase):
     engagement_id: str = Field(..., max_length=UUID_FIELD)
-    asset_ids: list[str] = []
-    asset_port_ids: Optional[dict[str, list[str]]] = None  # {asset_id: [port_id, ...]}
-    tag_ids: list[str] = []
+    asset_ids: list[IdStr] = Field([], max_length=ID_LIST)
+    asset_port_ids: Optional[dict[IdStr, Annotated[list[IdStr], Field(max_length=ID_LIST)]]] = Field(None, max_length=ID_LIST)  # {asset_id: [port_id, ...]}
+    tag_ids: list[IdStr] = Field([], max_length=ID_LIST)
     testcase_id: Optional[str] = Field(None, max_length=UUID_FIELD)
-    attack_technique_ids: list[str] = []
+    attack_technique_ids: list[IdStr] = Field([], max_length=ID_LIST)
 
 class FindingUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=TITLE)
@@ -106,10 +108,10 @@ class FindingUpdate(BaseModel):
     cvss_vector: Optional[str] = Field(None, max_length=CVSS_VECTOR)
     classification_level: Optional[str] = Field(None, max_length=ENUM_STR)
     classification_suffix: Optional[str] = Field(None, max_length=SHORT_LABEL)
-    asset_ids: Optional[list[str]] = None
-    asset_port_ids: Optional[dict[str, list[str]]] = None  # {asset_id: [port_id, ...]}
-    tag_ids: Optional[list[str]] = None
-    attack_technique_ids: Optional[list[str]] = None
+    asset_ids: Optional[list[IdStr]] = Field(None, max_length=ID_LIST)
+    asset_port_ids: Optional[dict[IdStr, Annotated[list[IdStr], Field(max_length=ID_LIST)]]] = Field(None, max_length=ID_LIST)  # {asset_id: [port_id, ...]}
+    tag_ids: Optional[list[IdStr]] = Field(None, max_length=ID_LIST)
+    attack_technique_ids: Optional[list[IdStr]] = Field(None, max_length=ID_LIST)
     custom_fields: Optional[dict] = None
     score_model: Optional[str] = Field(None, max_length=64)
     score_inputs: Optional[dict] = None
@@ -171,7 +173,7 @@ class FindingTemplateBase(BaseModel):
     impact: Optional[str] = Field(None, max_length=LONG_TEXT)
     mitigations: Optional[str] = Field(None, max_length=LONG_TEXT)
     references: Optional[str] = Field(None, max_length=DESCRIPTION)
-    attack_technique_ids: list[str] = []
+    attack_technique_ids: list[IdStr] = Field([], max_length=ID_LIST)
 
 class FindingTemplateCreate(FindingTemplateBase):
     pass
@@ -183,7 +185,7 @@ class FindingTemplateUpdate(BaseModel):
     impact: Optional[str] = Field(None, max_length=LONG_TEXT)
     mitigations: Optional[str] = Field(None, max_length=LONG_TEXT)
     references: Optional[str] = Field(None, max_length=DESCRIPTION)
-    attack_technique_ids: Optional[list[str]] = None
+    attack_technique_ids: Optional[list[IdStr]] = Field(None, max_length=ID_LIST)
 
 class FindingTemplateResponse(read_fields(FindingTemplateBase)):
     id: str

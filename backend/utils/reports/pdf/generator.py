@@ -23,7 +23,7 @@ from utils.reports.pdf.sections import SectionsMixin
 from utils.reports.pdf.styles import StylesMixin
 from utils.reports.pdf.text import _md_to_flowables
 
-_log = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
 class PDFReportGenerator(MarkingMixin, StylesMixin, CoverMixin, OverviewMixin, FindingsMixin, AttackGraphMixin, SectionsMixin):
@@ -96,7 +96,7 @@ class PDFReportGenerator(MarkingMixin, StylesMixin, CoverMixin, OverviewMixin, F
             self.storage.s3.download_fileobj(self.storage.bucket_name, info['storage_key'], buf)
             return buf.getvalue()
         except Exception as exc:
-            _log.warning(f'Could not fetch markdown image {image_id!r}: {exc}')
+            logger.warning(f'Could not fetch markdown image {image_id!r}: {exc}')
             return None
 
     # ── Severity colors (themeable) ───────────────────────────────
