@@ -853,7 +853,7 @@ async def update_engagement(
     # engagement renamed to nothing).
     for _req in ("name", "client_name", "engagement_type", "status"):
         if _req in update_data and (update_data[_req] is None or (isinstance(update_data[_req], str) and not update_data[_req].strip())):
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                                 detail=f"'{_req}' can't be empty.")
     # client_id "" means "no client" (a form's cleared select), not a client
     # id that doesn't exist (which failed the foreign key with a 500).

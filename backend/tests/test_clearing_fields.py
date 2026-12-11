@@ -1,6 +1,6 @@
 """Edits can clear what they're allowed to clear: an explicit null (or an
 empty port list) is applied, a field that's left out is unchanged, and a
-null for a required field is a 422 rather than a 500."""
+null for a required field is a 400 rather than a 500."""
 
 from __future__ import annotations
 
@@ -52,12 +52,12 @@ async def test_finding_edit_clears_ports_and_optional_text(client, db_session, m
     assert (f.category, f.impact, f.cvss_vector, f.title) == (None, None, None, "t")
 
 
-async def test_null_for_a_required_field_is_422(client, db_session, make_user, authenticate_as):
+async def test_null_for_a_required_field_is_400(client, db_session, make_user, authenticate_as):
     fid, _ = await _finding_with_port(db_session)
     db_session.expunge_all()
     authenticate_as(await make_user(role="admin"))
     r = await client.put(f"/findings/{fid}", json={"title": None})
-    assert r.status_code == 422, r.text
+    assert r.status_code == 400, r.text
     assert "title" in r.json()["detail"]
 
 

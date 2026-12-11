@@ -40,7 +40,7 @@ async def _rows(db: AsyncSession) -> list[DetectionResultDef]:
 
 def _check_outcome(outcome: str) -> None:
     if outcome not in R.DETECTION_OUTCOMES:
-        raise HTTPException(status_code=422, detail=f"Unknown outcome '{outcome}'")
+        raise HTTPException(status_code=400, detail=f"Unknown outcome '{outcome}'")
 
 
 def _response(r: DetectionResultDef, usage: dict | None) -> DetectionResultResponse:
@@ -116,7 +116,7 @@ async def reorder_detection_results(
     """Set the display order: ``keys`` lists every result once."""
     rows = await _rows(db)
     if sorted(payload.keys) != sorted(r.key for r in rows):
-        raise HTTPException(status_code=422, detail="List every detection result exactly once")
+        raise HTTPException(status_code=400, detail="List every detection result exactly once")
     by_key = {r.key: r for r in rows}
     for i, k in enumerate(payload.keys, 1):
         by_key[k].sort_order = i
@@ -142,7 +142,7 @@ async def update_detection_result(
     if "outcome" in data:
         _check_outcome(data["outcome"])
         if result_key == R.DETECTION_DEFAULT_KEY and data["outcome"] != "not_assessed":
-            raise HTTPException(status_code=422, detail=(
+            raise HTTPException(status_code=400, detail=(
                 f"'{row.label}' is where every test case starts: its outcome stays 'not_assessed'"))
     changes = []
     for field in ("label", "color", "outcome"):
@@ -180,7 +180,7 @@ async def delete_detection_result(
                 f"{in_use} test case(s) are '{row.label}': choose a result to move them to"))
         target = next((r for r in rows if r.key == move_to and r.key != result_key), None)
         if target is None:
-            raise HTTPException(status_code=422, detail="move_to must be another existing detection result")
+            raise HTTPException(status_code=400, detail="move_to must be another existing detection result")
         await db.execute(update(TestCase).where(TestCase.detection_result == result_key)
                          .values(detection_result=target.key, updated_by=current_user.id))
     await db.delete(row)

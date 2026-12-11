@@ -26,7 +26,7 @@ def _is_empty(v) -> bool:
 
 def _coerce_value(defn: CustomFieldDefinition, value):
     """Coerce/validate one value against its definition. Raises HTTPException
-    (422) on invalid input. Returns the cleaned value (or None if empty)."""
+    (400) on invalid input. Returns the cleaned value (or None if empty)."""
     if _is_empty(value):
         return None
 
@@ -41,14 +41,14 @@ def _coerce_value(defn: CustomFieldDefinition, value):
         # Rendered as a clickable link on the detail view — only permit
         # http/https so a stored ``javascript:``/``data:`` URI can't fire.
         if not (s.startswith("http://") or s.startswith("https://")):
-            raise HTTPException(status_code=422, detail=f"'{label}' must be an http:// or https:// URL.")
+            raise HTTPException(status_code=400, detail=f"'{label}' must be an http:// or https:// URL.")
         return s
 
     if ftype == CustomFieldType.NUMBER.value:
         try:
             f = float(value)
         except (TypeError, ValueError):
-            raise HTTPException(status_code=422, detail=f"'{label}' must be a number.")
+            raise HTTPException(status_code=400, detail=f"'{label}' must be a number.")
         # Return an int when the value is integral so JSON stays tidy.
         return int(f) if f.is_integer() else f
 
@@ -63,25 +63,25 @@ def _coerce_value(defn: CustomFieldDefinition, value):
             # Accept full ISO datetimes too, but store the date part.
             _dt.date.fromisoformat(s[:10])
         except ValueError:
-            raise HTTPException(status_code=422, detail=f"'{label}' must be an ISO date (YYYY-MM-DD).")
+            raise HTTPException(status_code=400, detail=f"'{label}' must be an ISO date (YYYY-MM-DD).")
         return s[:10]
 
     if ftype == CustomFieldType.SELECT.value:
         opts = defn.options or []
         s = str(value)
         if s not in opts:
-            raise HTTPException(status_code=422, detail=f"'{label}' must be one of: {', '.join(opts)}.")
+            raise HTTPException(status_code=400, detail=f"'{label}' must be one of: {', '.join(opts)}.")
         return s
 
     if ftype == CustomFieldType.MULTISELECT.value:
         if not isinstance(value, list):
-            raise HTTPException(status_code=422, detail=f"'{label}' must be a list of selections.")
+            raise HTTPException(status_code=400, detail=f"'{label}' must be a list of selections.")
         opts = set(defn.options or [])
         cleaned = []
         for item in value:
             s = str(item)
             if s not in opts:
-                raise HTTPException(status_code=422, detail=f"'{label}' has an invalid selection: {s}.")
+                raise HTTPException(status_code=400, detail=f"'{label}' has an invalid selection: {s}.")
             cleaned.append(s)
         return cleaned
 
@@ -118,13 +118,13 @@ async def validate_custom_fields(
     update shouldn't fail because an unrelated required field wasn't resent.
     On create (``partial=False``) every required field must have a value.
 
-    Returns the cleaned dict (unknown keys dropped). Raises HTTPException(422)
+    Returns the cleaned dict (unknown keys dropped). Raises HTTPException(400)
     on any invalid or missing-required value.
     """
     if submitted is None:
         submitted = {}
     if not isinstance(submitted, dict):
-        raise HTTPException(status_code=422, detail="custom_fields must be an object.")
+        raise HTTPException(status_code=400, detail="custom_fields must be an object.")
 
     defs = await get_active_definitions(entity_type, db)
     by_key = {d.field_key: d for d in defs}
@@ -134,12 +134,12 @@ async def validate_custom_fields(
         present = key in submitted
         if not present:
             if not partial and defn.required:
-                raise HTTPException(status_code=422, detail=f"'{defn.label}' is required.")
+                raise HTTPException(status_code=400, detail=f"'{defn.label}' is required.")
             continue
         value = _coerce_value(defn, submitted[key])
         if value is None:
             if not partial and defn.required:
-                raise HTTPException(status_code=422, detail=f"'{defn.label}' is required.")
+                raise HTTPException(status_code=400, detail=f"'{defn.label}' is required.")
             # Store nothing for a cleared optional field.
             continue
         cleaned[key] = value

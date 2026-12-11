@@ -2,7 +2,7 @@
 
 Covers the server being authoritative over the computed rating, the
 scoring-model policy (site-wide lock, per-engagement allow-list) being
-enforced on create/update with a 422, and the computed ``score_outcome``.
+enforced on create/update with a 400, and the computed ``score_outcome``.
 """
 
 from __future__ import annotations
@@ -71,7 +71,7 @@ async def test_inputs_without_model_rejected(client, db_session, make_user, auth
     await _admin(make_user, authenticate_as)
     eng = await _make_engagement(db_session)
     resp = await client.post("/findings", json=_payload(eng.id, score_inputs=USAF_TOP))
-    assert resp.status_code == 422
+    assert resp.status_code == 400
 
 
 async def test_invalid_inputs_rejected(client, db_session, make_user, authenticate_as):
@@ -79,7 +79,7 @@ async def test_invalid_inputs_rejected(client, db_session, make_user, authentica
     eng = await _make_engagement(db_session)
     resp = await client.post("/findings", json=_payload(
         eng.id, score_model="usaf-rac", score_inputs={"sev": "catastrophic", "prob": "never"}))
-    assert resp.status_code == 422
+    assert resp.status_code == 400
 
 
 async def test_site_lock_rejects_other_models(client, db_session, make_user, authenticate_as):
@@ -90,7 +90,7 @@ async def test_site_lock_rejects_other_models(client, db_session, make_user, aut
 
     bad = await client.post("/findings", json=_payload(
         eng.id, score_model="dread", score_inputs={k: 5 for k in ("D", "R", "E", "A", "Di")}))
-    assert bad.status_code == 422
+    assert bad.status_code == 400
     assert "not permitted" in bad.json()["detail"]
 
     ok = await client.post("/findings", json=_payload(eng.id, score_model="usaf-rac", score_inputs=USAF_TOP))
@@ -112,7 +112,7 @@ async def test_engagement_allow_list_enforced_on_update(client, db_session, make
 
     bad = await client.put(f"/findings/{fid}", json={
         "score_model": "dread", "score_inputs": {k: 5 for k in ("D", "R", "E", "A", "Di")}})
-    assert bad.status_code == 422
+    assert bad.status_code == 400
 
     # Tweaking inputs without resending the model rescores under the stored model.
     ok = await client.put(f"/findings/{fid}", json={"score_inputs": {"sev": "negligible", "prob": "rarely"}})
@@ -151,11 +151,11 @@ async def test_engagement_policy_limited_to_site_models(client, db_session, make
                           locked_model=None, user_id=admin.id)
 
     bad = await client.put(f"/engagements/{eng.id}", json={"allowed_score_models": ["cvss31", "dread"]})
-    assert bad.status_code == 422
+    assert bad.status_code == 400
     assert "dread" in bad.json()["detail"]
 
     bad_default = await client.put(f"/engagements/{eng.id}", json={"default_score_model": "dread"})
-    assert bad_default.status_code == 422
+    assert bad_default.status_code == 400
 
     ok = await client.put(f"/engagements/{eng.id}", json={
         "allowed_score_models": ["usaf-rac"], "default_score_model": "usaf-rac"})

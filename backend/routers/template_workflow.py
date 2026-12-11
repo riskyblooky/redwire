@@ -46,7 +46,7 @@ async def update_template_workflow(
     if payload.statuses:
         unknown = set(payload.statuses) - set(W.TEMPLATE_STATUS_DEFAULTS)
         if unknown:
-            raise HTTPException(status_code=422, detail=f"Unknown template status: {', '.join(sorted(unknown))}")
+            raise HTTPException(status_code=400, detail=f"Unknown template status: {', '.join(sorted(unknown))}")
         statuses = current["statuses"]
         for key, d in payload.statuses.items():
             for field in ("label", "color"):
@@ -58,7 +58,7 @@ async def update_template_workflow(
     if payload.require_review:
         unknown = set(payload.require_review) - set(W.LIBRARIES)
         if unknown:
-            raise HTTPException(status_code=422, detail=f"Unknown library: {', '.join(sorted(unknown))}")
+            raise HTTPException(status_code=400, detail=f"Unknown library: {', '.join(sorted(unknown))}")
         for lib, on in payload.require_review.items():
             if on != current["require_review"][lib]:
                 changes.append(f"{lib} review {'required' if on else 'not required'}")

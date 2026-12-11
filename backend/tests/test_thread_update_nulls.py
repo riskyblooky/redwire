@@ -1,4 +1,4 @@
-"""ThreadUpdate: an explicit null title / is_resolved is a 422, not a 500."""
+"""ThreadUpdate: an explicit null title / is_resolved is a 400, not a 500."""
 
 from __future__ import annotations
 
@@ -17,5 +17,5 @@ async def test_thread_update_nulls_rejected(client, db_session, make_user, authe
     await db_session.flush()
     for body in ({"title": None}, {"is_resolved": None}):
         r = await client.put(f"/discussions/threads/{t.id}", json=body)
-        assert r.status_code == 422, (body, r.status_code, r.text)
+        assert r.status_code == 400, (body, r.status_code, r.text)
     assert (await client.put(f"/discussions/threads/{t.id}", json={"title": "ok"})).status_code == 200

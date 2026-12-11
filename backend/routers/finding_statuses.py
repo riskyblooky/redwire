@@ -58,7 +58,7 @@ def _check(rows) -> None:
     try:
         R.check_finding_status_config(rows)
     except R.FindingStatusConfigError as e:
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 def _as_dict(r) -> dict:
@@ -166,7 +166,7 @@ async def reorder_finding_statuses(
     """Set the display order: ``keys`` lists every status once."""
     rows = await _rows(db)
     if sorted(payload.keys) != sorted(r.key for r in rows):
-        raise HTTPException(status_code=422, detail="List every finding status exactly once")
+        raise HTTPException(status_code=400, detail="List every finding status exactly once")
     by_key = {r.key: r for r in rows}
     for i, k in enumerate(payload.keys, 1):
         by_key[k].sort_order = i
@@ -251,10 +251,10 @@ async def delete_finding_status(
                 f"{in_use} finding(s) are '{row.label}': choose a status to move them to"))
         target = next((r for r in rows if r.key == move_to and r.key != status_key), None)
         if target is None:
-            raise HTTPException(status_code=422, detail="move_to must be another existing status")
+            raise HTTPException(status_code=400, detail="move_to must be another existing status")
         # A bulk move is no way around the peer-review gate.
         if "needs_peer_review" in (target.roles or []):
-            raise HTTPException(status_code=422, detail=(
+            raise HTTPException(status_code=400, detail=(
                 f"Can't move findings into '{target.label}': it needs peer review"))
         await db.execute(update(Finding).where(Finding.status == status_key)
                          .values(status=target.key, updated_by=current_user.id))

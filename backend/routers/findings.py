@@ -478,16 +478,16 @@ def _apply_scoring(data: dict, existing: Finding | None = None) -> None:
         return
     model_id = data.get("score_model") or (existing.score_model if existing else None)
     if not model_id:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                             detail="score_inputs provided without a scoring model")
     model = scoring_registry.get(model_id)
     if model is None:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                             detail=f"Unknown scoring model '{model_id}'")
     try:
         result = evaluate_score(model, inputs)
     except ScoringError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                             detail=f"Scoring failed: {exc}")
     data["score_model"] = model_id
     data["severity"] = Severity(result.severity)
@@ -639,7 +639,7 @@ async def _assert_status_change_allowed(
     """Rules for moving a finding to ``new_status`` (shared by update and
     version restore)."""
     if new_status not in statuses:
-        raise HTTPException(status_code=422, detail=f"Unknown finding status '{new_status}'")
+        raise HTTPException(status_code=400, detail=f"Unknown finding status '{new_status}'")
     # Two-person rule: a finding's author cannot self-attest the terminal-state
     # transitions that downstream reports + dashboards treat as reviewed work.
     # Holders of override_engagement_workflow (admins; the Team Leads group by

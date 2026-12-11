@@ -88,13 +88,13 @@ async def test_rename_keeps_the_key_and_findings(client, db_session, make_user, 
 async def test_role_changes_that_break_an_invariant_are_refused(client, make_user, authenticate_as, key, roles, msg):
     await _admin(make_user, authenticate_as)
     r = await client.put(f"/finding-statuses/{key}", json={"roles": roles})
-    assert r.status_code == 422 and msg in r.json()["detail"], r.text
+    assert r.status_code == 400 and msg in r.json()["detail"], r.text
 
 
 async def test_reorder(client, make_user, authenticate_as):
     await _admin(make_user, authenticate_as)
     keys = [s["key"] for s in (await client.get("/finding-statuses")).json()["statuses"]]
-    assert (await client.put("/finding-statuses/order", json={"keys": keys[:-1]})).status_code == 422
+    assert (await client.put("/finding-statuses/order", json={"keys": keys[:-1]})).status_code == 400
     r = await client.put("/finding-statuses/order", json={"keys": list(reversed(keys))})
     assert r.status_code == 200, r.text
     assert [s["key"] for s in (await client.get("/finding-statuses")).json()["statuses"]] == list(reversed(keys))
@@ -111,7 +111,7 @@ async def test_security_status_cant_be_deleted(client, make_user, authenticate_a
 async def test_required_role_holder_cant_be_deleted(client, make_user, authenticate_as):
     await _admin(make_user, authenticate_as)
     r = await client.delete("/finding-statuses/OPEN")  # the only 'initial'
-    assert r.status_code == 422 and "initial" in r.json()["detail"]
+    assert r.status_code == 400 and "initial" in r.json()["detail"]
 
 
 async def test_delete_in_use_needs_a_target(client, db_session, make_user, authenticate_as):
@@ -123,7 +123,7 @@ async def test_delete_in_use_needs_a_target(client, db_session, make_user, authe
     assert r.status_code == 409 and "1 finding" in r.json()["detail"]
     # Moving into a peer-review status would skip the approvals.
     r = await client.delete("/finding-statuses/WITHDRAWN?move_to=VERIFIED")
-    assert r.status_code == 422
+    assert r.status_code == 400
     r = await client.delete("/finding-statuses/WITHDRAWN?move_to=CLOSED")
     assert r.status_code == 204, r.text
     assert (await db_session.execute(select(Finding.status).where(Finding.id == fid))).scalar_one() == "CLOSED"
@@ -138,7 +138,7 @@ async def test_unknown_status_is_refused_on_update(client, db_session, make_user
     f = await _make_finding(db_session, eng)
     await _admin(make_user, authenticate_as)
     r = await client.put(f"/findings/{f.id}", json={"status": "NOPE"})
-    assert r.status_code == 422
+    assert r.status_code == 400
 
 
 async def test_new_findings_start_in_the_configured_initial_status(client, db_session, make_user, authenticate_as):
@@ -146,7 +146,7 @@ async def test_new_findings_start_in_the_configured_initial_status(client, db_se
     await _admin(make_user, authenticate_as)
     assert (await client.post("/finding-statuses", json={"label": "Triage", "roles": ["outstanding"]})).status_code == 201
     # Dropping 'initial' leaves none: refused.
-    assert (await client.put("/finding-statuses/OPEN", json={"roles": ["outstanding"]})).status_code == 422
+    assert (await client.put("/finding-statuses/OPEN", json={"roles": ["outstanding"]})).status_code == 400
     # Giving it to Triage moves it off Draft in the same write.
     r = await client.put("/finding-statuses/TRIAGE", json={"roles": ["outstanding", "initial"]})
     assert r.status_code == 200, r.text

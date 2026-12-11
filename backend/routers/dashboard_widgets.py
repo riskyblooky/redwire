@@ -569,9 +569,9 @@ async def _validate_widget_config(data_source: str, config: Optional[dict], db: 
     queries = cfg.get("queries")
     if queries is not None:
         if not isinstance(queries, list) or not queries:
-            raise HTTPException(status_code=422, detail="config.queries must be a non-empty list")
+            raise HTTPException(status_code=400, detail="config.queries must be a non-empty list")
         if len(queries) > 6:
-            raise HTTPException(status_code=422, detail="config.queries capped at 6 sub-queries")
+            raise HTTPException(status_code=400, detail="config.queries capped at 6 sub-queries")
         raw = queries
     elif cfg.get("query"):
         raw = [cfg["query"]]
@@ -580,14 +580,14 @@ async def _validate_widget_config(data_source: str, config: Optional[dict], db: 
     for n, q in enumerate(raw, 1):
         where = f"query {n}" if len(raw) > 1 else "query"
         if not isinstance(q, dict):
-            raise HTTPException(status_code=422, detail=f"config {where} must be an object")
+            raise HTTPException(status_code=400, detail=f"config {where} must be an object")
         try:
             req = QueryPreviewRequest(**q)
             _build_query(req, await _cf_map_for_table(req.table, db))
         except ValidationError as e:
-            raise HTTPException(status_code=422, detail=f"config {where}: {e.errors()[0].get('msg', 'invalid')}")
+            raise HTTPException(status_code=400, detail=f"config {where}: {e.errors()[0].get('msg', 'invalid')}")
         except HTTPException as e:
-            raise HTTPException(status_code=422, detail=f"config {where}: {e.detail}")
+            raise HTTPException(status_code=400, detail=f"config {where}: {e.detail}")
 
 
 @router.post("/widgets", status_code=201, response_model=dash.Widget)

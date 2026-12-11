@@ -46,8 +46,8 @@ async def test_settings_read_by_anyone_written_by_site_admins(client, make_user,
     assert body["statuses"]["SUBMITTED"] == {"label": "Awaiting review", "color": "#123456"}
     assert body["statuses"]["DRAFT"]["label"] == "Draft"
     assert body["require_review"]["runbook"] is False and body["require_review"]["finding"] is True
-    assert (await client.put("/template-workflow", json={"statuses": {"BOGUS": {"label": "x"}}})).status_code == 422
-    assert (await client.put("/template-workflow", json={"require_review": {"notes": False}})).status_code == 422
+    assert (await client.put("/template-workflow", json={"statuses": {"BOGUS": {"label": "x"}}})).status_code == 400
+    assert (await client.put("/template-workflow", json={"require_review": {"notes": False}})).status_code == 400
 
 
 # ── Review policy + notifications ──

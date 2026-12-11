@@ -1,5 +1,5 @@
 """Engagement update: an explicit null / blank for a required column is a
-422 and changes nothing (a null name used to be saved as "" and then 500),
+400 and changes nothing (a null name used to be saved as "" and then 500),
 and client_id "" unlinks the client instead of failing the foreign key."""
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ async def test_required_nulls_rejected_and_blank_client_unlinks(client, db_sessi
     name = eng.name
     for body in ({"name": None}, {"name": "  "}, {"client_name": None}):
         r = await client.put(f"/engagements/{eng.id}", json=body)
-        assert r.status_code == 422, (body, r.status_code, r.text)
+        assert r.status_code == 400, (body, r.status_code, r.text)
     row = (await db_session.execute(select(Engagement).where(Engagement.id == eng.id)
                                     .execution_options(populate_existing=True))).scalar_one()
     assert row.name == name

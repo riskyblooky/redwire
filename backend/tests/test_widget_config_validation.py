@@ -15,11 +15,11 @@ async def test_widget_config_checked_on_save(client, make_user, authenticate_as)
                 {"queries": []},
                 {"queries": [GOOD["query"]] * 7}):
         r = await client.post("/dashboard/widgets", json={**base, "config": bad})
-        assert r.status_code == 422, (bad, r.status_code, r.text)
+        assert r.status_code == 400, (bad, r.status_code, r.text)
     r = await client.post("/dashboard/widgets", json={**base, "config": GOOD})
     assert r.status_code == 201, r.text
     wid = r.json()["id"]
-    assert (await client.put(f"/dashboard/widgets/{wid}", json={"config": {"query": {"table": "nope", "group_by": "a"}}})).status_code == 422
+    assert (await client.put(f"/dashboard/widgets/{wid}", json={"config": {"query": {"table": "nope", "group_by": "a"}}})).status_code == 400
     assert (await client.put(f"/dashboard/widgets/{wid}", json={"name": "renamed"})).status_code == 200
     # Other data sources keep free-form config.
     assert (await client.post("/dashboard/widgets", json={**base, "data_source": "findings_by_severity",

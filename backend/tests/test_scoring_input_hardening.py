@@ -1,4 +1,4 @@
-"""Malformed scoring inputs are a 422, never a 500 or a stored NaN /
+"""Malformed scoring inputs are a 400, never a 500 or a stored NaN /
 out-of-range score."""
 
 from __future__ import annotations
@@ -20,10 +20,10 @@ CVSS_OK = {"AV": "N", "AC": "L", "PR": "N", "UI": "N", "S": "U", "C": "H", "I": 
     ("dread", {**DREAD_OK, "D": -3}),
     ("dread", {**DREAD_OK, "D": [5]}),
 ])
-async def test_bad_inputs_are_422(client, make_user, authenticate_as, model, inputs):
+async def test_bad_inputs_are_400(client, make_user, authenticate_as, model, inputs):
     authenticate_as(await make_user(role="operator"))
     r = await client.post("/scoring/evaluate", json={"model_id": model, "inputs": inputs})
-    assert r.status_code == 422, (r.status_code, r.text)
+    assert r.status_code == 400, (r.status_code, r.text)
 
 
 async def test_good_inputs_still_score(client, make_user, authenticate_as):

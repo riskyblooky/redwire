@@ -429,7 +429,7 @@ async def _integrity_conflict(request: Request, exc: IntegrityError):
         logging.getLogger(__name__).warning(
             "NOT NULL violation on %s.%s (%s %s)", m.group(2), m.group(1),
             getattr(request, "method", "?"), getattr(getattr(request, "url", None), "path", "?"))
-        return JSONResponse(status_code=422, content={"detail": f"'{m.group(1)}' can't be empty."})
+        return JSONResponse(status_code=400, content={"detail": f"'{m.group(1)}' can't be empty."})
     # An id in the request that names nothing (client_type_id,
     # marking_profile_id, a technique id ...) used to be a 500.
     m = _FK_MISSING_RE.search(text)
@@ -437,7 +437,7 @@ async def _integrity_conflict(request: Request, exc: IntegrityError):
         logging.getLogger(__name__).warning(
             "FK violation: %s not in %s (%s %s)", m.group(1), m.group(2),
             getattr(request, "method", "?"), getattr(getattr(request, "url", None), "path", "?"))
-        return JSONResponse(status_code=422, content={"detail": f"'{m.group(1)}' refers to something that doesn't exist."})
+        return JSONResponse(status_code=400, content={"detail": f"'{m.group(1)}' refers to something that doesn't exist."})
     if _FK_IN_USE_RE.search(text):
         logging.getLogger(__name__).warning("FK violation on delete/update: %s", text.splitlines()[0][:300])
         return JSONResponse(status_code=409, content={"detail": "It's still in use elsewhere, so it can't be removed."})

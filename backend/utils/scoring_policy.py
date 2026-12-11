@@ -133,7 +133,7 @@ async def assert_engagement_policy_allowed(
     prev_allowed: Optional[List[str]] = None,
     prev_default: Optional[str] = None,
 ) -> None:
-    """Raise 422 if an engagement's scoring policy adds a model the site policy
+    """Raise 400 if an engagement's scoring policy adds a model the site policy
     doesn't permit. Ids the engagement already had are left alone, so a site
     narrowing later doesn't block unrelated engagement edits (resolve_effective
     ignores them anyway)."""
@@ -144,7 +144,7 @@ async def assert_engagement_policy_allowed(
         bad.append(default_model)
     if bad:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
                 f"Scoring model(s) {', '.join(sorted(set(bad)))} are not enabled site-wide. "
                 f"Enabled: {', '.join(sorted(site_allowed)) or '(none)'}."
@@ -153,11 +153,11 @@ async def assert_engagement_policy_allowed(
 
 
 async def assert_model_allowed(db: AsyncSession, engagement_id: Optional[str], model_id: str) -> None:
-    """Raise 422 if model_id is not permitted for this engagement's effective policy."""
+    """Raise 400 if model_id is not permitted for this engagement's effective policy."""
     eff = await get_effective_policy(db, engagement_id)
     if model_id not in eff["allowed"]:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
                 f"Scoring model '{model_id}' is not permitted for this engagement. "
                 f"Allowed: {', '.join(eff['allowed']) or '(none)'}."

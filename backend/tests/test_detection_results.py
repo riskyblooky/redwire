@@ -66,19 +66,19 @@ async def test_create_rename_reorder(client, make_user, authenticate_as):
                                                      "color": "#aabbcc"})
     assert r.status_code == 201, r.text
     assert r.json()["key"] == "ALERTED_NO_RESPONSE"
-    assert (await client.post("/detection-results", json={"label": "x", "outcome": "bogus"})).status_code == 422
+    assert (await client.post("/detection-results", json={"label": "x", "outcome": "bogus"})).status_code == 400
     r = await client.put("/detection-results/DETECTED", json={"label": "Caught"})
     assert r.status_code == 200 and r.json()["label"] == "Caught"
     keys = ["NOT_ASSESSED", "ALERTED_NO_RESPONSE", "DETECTED", "PARTIAL", "NOT_DETECTED"]
     assert (await client.put("/detection-results/order", json={"keys": keys})).status_code == 200
     assert [x["key"] for x in (await client.get("/detection-results")).json()["results"]] == keys
-    assert (await client.put("/detection-results/order", json={"keys": keys[:-1]})).status_code == 422
+    assert (await client.put("/detection-results/order", json={"keys": keys[:-1]})).status_code == 400
 
 
 async def test_default_is_protected(client, make_user, authenticate_as):
     await _admin(make_user, authenticate_as)
     assert (await client.delete("/detection-results/NOT_ASSESSED")).status_code == 409
-    assert (await client.put("/detection-results/NOT_ASSESSED", json={"outcome": "missed"})).status_code == 422
+    assert (await client.put("/detection-results/NOT_ASSESSED", json={"outcome": "missed"})).status_code == 400
     assert (await client.put("/detection-results/NOT_ASSESSED", json={"label": "Unknown"})).status_code == 200
 
 
@@ -89,7 +89,7 @@ async def test_delete_in_use_needs_move_to(client, db_session, make_user, authen
     await db_session.commit()
     await _admin(make_user, authenticate_as)
     assert (await client.delete("/detection-results/PARTIAL")).status_code == 409
-    assert (await client.delete("/detection-results/PARTIAL?move_to=PARTIAL")).status_code == 422
+    assert (await client.delete("/detection-results/PARTIAL?move_to=PARTIAL")).status_code == 400
     assert (await client.delete("/detection-results/PARTIAL?move_to=DETECTED")).status_code == 204
     moved = (await db_session.execute(select(tc_model.TestCase.detection_result).where(tc_model.TestCase.id == tc.id))).scalar_one()
     assert moved == "DETECTED"
@@ -107,7 +107,7 @@ async def test_testcase_defaults_and_validates(client, db_session, make_user, au
     assert r.status_code in (200, 201), r.text
     tc = r.json()
     assert tc["detection_result"] == "NOT_ASSESSED"
-    assert (await client.put(f"/testcases/{tc['id']}", json={"detection_result": "NOPE"})).status_code == 422
+    assert (await client.put(f"/testcases/{tc['id']}", json={"detection_result": "NOPE"})).status_code == 400
     r = await client.put(f"/testcases/{tc['id']}", json={"detection_result": "NOT_DETECTED"})
     assert r.status_code == 200 and r.json()["detection_result"] == "NOT_DETECTED"
     listed = await client.get("/testcases", params={"engagement_id": eng.id, "detection": ["NOT_DETECTED"]})

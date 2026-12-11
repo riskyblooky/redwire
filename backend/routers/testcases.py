@@ -37,7 +37,7 @@ router = APIRouter(prefix="/testcases", tags=["testcases"])
 async def _assert_detection_result(db: AsyncSession, key: str) -> None:
     from utils.status_roles import detection_results
     if key not in await detection_results(db):
-        raise HTTPException(status_code=422, detail=f"Unknown detection result '{key}'")
+        raise HTTPException(status_code=400, detail=f"Unknown detection result '{key}'")
 
 def _testcase_list_filters(current_user: User, engagement_id, category, tag, executed, result,
                            created_by, created_after, term, detection=None) -> list:
