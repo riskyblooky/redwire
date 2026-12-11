@@ -34,6 +34,21 @@ logger = logging.getLogger(__name__)
 PLUGIN_HANDLER_TIMEOUT_S = float(os.getenv("PLUGIN_HANDLER_TIMEOUT_S", "30"))
 
 
+# Deprecated event prefixes a plugin may still subscribe to, mapped to the
+# current one. Vault item events were "vault.*" until the resource type became
+# "vault_item" (models.discussion.LEGACY_RESOURCE_TYPES); a "vault.created"
+# subscription now receives "vault_item.created".
+_LEGACY_EVENT_PREFIXES = {"vault": "vault_item"}
+
+
+def canonical_event_type(event_type: str) -> str:
+    """The current spelling of a subscribed event type ("vault.*" -> "vault_item.*")."""
+    prefix, sep, rest = event_type.partition(".")
+    if sep and prefix in _LEGACY_EVENT_PREFIXES:
+        return f"{_LEGACY_EVENT_PREFIXES[prefix]}.{rest}"
+    return event_type
+
+
 class EventBus:
     """Async event bus with wildcard support."""
 
@@ -71,6 +86,8 @@ class EventBus:
 
         Supports wildcards: 'asset.*' matches 'asset.created', 'asset.updated', etc.
         """
+        event_type = canonical_event_type(event_type)
+
         def decorator(func: Callable[..., Coroutine]):
             self._handlers[event_type].append(func)
             if plugin_id:
@@ -81,6 +98,7 @@ class EventBus:
 
     def register(self, event_type: str, handler: Callable, plugin_id: str | None = None):
         """Imperative registration (non-decorator)."""
+        event_type = canonical_event_type(event_type)
         self._handlers[event_type].append(handler)
         if plugin_id:
             self._plugin_handlers[plugin_id].append((event_type, handler))

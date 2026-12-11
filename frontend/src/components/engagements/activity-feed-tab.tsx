@@ -50,7 +50,7 @@ const TYPE_OPTIONS: { value: string; label: string }[] = [
     { value: 'asset', label: 'Assets' },
     { value: 'evidence', label: 'Evidence' },
     { value: 'cleanup_artifact', label: 'Cleanup' },
-    { value: 'vault', label: 'Vault' },
+    { value: 'vault_item', label: 'Vault' },
 ];
 
 // Fields rendered as compact old→new chips; everything else gets a line diff.

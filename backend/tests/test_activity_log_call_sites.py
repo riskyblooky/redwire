@@ -200,9 +200,9 @@ def test_activity_resource_types_are_catalogued():
                   and value.value.id == "ResourceType"):
                 seen.setdefault(ResourceType[value.attr].value, f"{path.name}:{node.lineno}")
     assert len(seen) > 10  # the scan is finding call sites
-    # Logged with vault_item mapped to "vault" (routers/chain_links.py).
+    # Chain edges are logged on the source item under its chain type.
     for t in CHAIN_NODE_TYPES:
-        seen.setdefault("vault" if t == "vault_item" else t, "CHAIN_NODE_TYPES")
+        seen.setdefault(t, "CHAIN_NODE_TYPES")
     for t in COLLAB_FIELDS:
         seen.setdefault(t, "COLLAB_FIELDS")
     missing = {t: where for t, where in seen.items() if t not in ACTIVITY_RESOURCE_TYPES}

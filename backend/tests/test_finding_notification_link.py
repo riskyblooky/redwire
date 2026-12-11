@@ -35,7 +35,8 @@ def test_comment_and_automation_links_agree():
         ("testcase", "t1"): "/testcases/t1?engagementId=e1",
         ("asset", "a1"): "/assets/a1?engagementId=e1",
         ("note", "n1"): "/engagements/e1?tab=notes&noteId=n1",
-        ("vault", "v1"): "/engagements/e1?tab=vault",
+        ("vault_item", "v1"): "/engagements/e1?tab=vault",
+        ("vault", "v1"): "/engagements/e1?tab=vault",  # pre-rename rows
         ("cleanup_artifact", "c1"): "/engagements/e1?tab=cleanup",
         ("report_section", "s1"): "/engagements/e1?tab=reporting&sectionId=s1",
         ("evidence", "x1"): "/engagements/e1?tab=attachments",

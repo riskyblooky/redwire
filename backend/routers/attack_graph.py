@@ -335,8 +335,6 @@ async def get_attack_graph(
         select(ChainLink).where(ChainLink.engagement_id == engagement_id)
     )).scalars().all()
 
-    _CHAIN_PREFIX = {"testcase": "testcase", "finding": "finding", "vault_item": "vault"}
-
     chain_vault_ids = set()
     for cl in chain_rows:
         if cl.source_type == "vault_item":
@@ -350,8 +348,8 @@ async def get_attack_graph(
         )
         for row in result.all():
             nodes.append({
-                "id": f"vault-{row.id}",
-                "type": "vault",
+                "id": f"vault_item-{row.id}",
+                "type": "vault_item",
                 "data": {
                     "label": row.name,
                     "subtitle": row.item_type,
@@ -363,8 +361,9 @@ async def get_attack_graph(
     # (defends against a dangling edge whose entity was deleted).
     _node_ids = {n["id"] for n in nodes}
     for cl in chain_rows:
-        src = f"{_CHAIN_PREFIX.get(cl.source_type, cl.source_type)}-{cl.source_id}"
-        tgt = f"{_CHAIN_PREFIX.get(cl.target_type, cl.target_type)}-{cl.target_id}"
+        # Graph node ids are "<chain type>-<id>" (testcase / finding / vault_item).
+        src = f"{cl.source_type}-{cl.source_id}"
+        tgt = f"{cl.target_type}-{cl.target_id}"
         if src not in _node_ids or tgt not in _node_ids:
             continue
         edges.append({
@@ -383,8 +382,8 @@ async def get_attack_graph(
     # relationship and the "discovered" edge should still render.
     chain_directed = {
         (
-            f"{_CHAIN_PREFIX.get(cl.source_type, cl.source_type)}-{cl.source_id}",
-            f"{_CHAIN_PREFIX.get(cl.target_type, cl.target_type)}-{cl.target_id}",
+            f"{cl.source_type}-{cl.source_id}",
+            f"{cl.target_type}-{cl.target_id}",
         )
         for cl in chain_rows
     }

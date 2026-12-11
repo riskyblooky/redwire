@@ -540,7 +540,10 @@ async def get_engagement_note_links(
         "vault": (NoteVaultItem.vault_item_id, NoteVaultItem),
         "cleanup": (NoteCleanupArtifact.cleanup_artifact_id, NoteCleanupArtifact),
     }
-    return {k: (await _links(*src) if k in seen else {}) for k, src in sources.items()}
+    # Response keys are the notes tab's link groups; "vault" is gated by the
+    # vault_item record type.
+    record_type = {"vault": "vault_item"}
+    return {k: (await _links(*src) if record_type.get(k, k) in seen else {}) for k, src in sources.items()}
 
 
 @router.get("/{engagement_id}/asset-links", response_model=AssetLinks)

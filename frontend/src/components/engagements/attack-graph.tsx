@@ -115,7 +115,7 @@ const typeConfig: Record<string, { bg: string; border: string; text: string; ico
     cleanup: { bg: '#0d1a06', border: '#84cc16', text: '#84cc16', icon: Sparkles, accent: 'bg-lime-500/20 text-lime-400' },
     attacker: { bg: '#1a0d1f', border: '#a855f7', text: '#a855f7', icon: Crosshair, accent: 'bg-primary/20 text-primary' },
     infra: { bg: '#06201d', border: '#2dd4bf', text: '#2dd4bf', icon: Server, accent: 'bg-teal-500/20 text-teal-300' },
-    vault: { bg: '#1a1705', border: '#eab308', text: '#eab308', icon: Key, accent: 'bg-yellow-500/20 text-yellow-400' },
+    vault_item: { bg: '#1a1705', border: '#eab308', text: '#eab308', icon: Key, accent: 'bg-yellow-500/20 text-yellow-400' },
 };
 
 // Colour for operator-authored causal chain edges — distinct from the muted
@@ -186,7 +186,7 @@ const nodeTypes = {
     cleanup: (props: any) => <GraphNode data={props.data} type="cleanup" />,
     attacker: (props: any) => <GraphNode data={props.data} type="attacker" />,
     infra: (props: any) => <GraphNode data={props.data} type="infra" />,
-    vault: (props: any) => <GraphNode data={props.data} type="vault" />,
+    vault_item: (props: any) => <GraphNode data={props.data} type="vault_item" />,
 };
 
 // ── Layouts Popover ──
@@ -1016,7 +1016,7 @@ ${edgeCells.join('\n')}
             cleanup: graphData.nodes.filter((n) => n.type === 'cleanup').length,
             attackers: graphData.nodes.filter((n) => n.type === 'attacker').length,
             infra: graphData.nodes.filter((n) => n.type === 'infra').length,
-            vault: graphData.nodes.filter((n) => n.type === 'vault').length,
+            vault: graphData.nodes.filter((n) => n.type === 'vault_item').length,
         };
     }, [graphData, showUnlinked, linkedNodeIds]);
 
@@ -1085,10 +1085,10 @@ ${edgeCells.join('\n')}
                                 : type === 'asset' ? 'assets'
                                 : type === 'attacker' ? 'attackers'
                                 : type === 'infra' ? 'infra'
-                                : type === 'vault' ? 'vault'
+                                : type === 'vault_item' ? 'vault'
                                 : 'cleanup';
                             const count = counts[countKey as keyof typeof counts];
-                            const label = type === 'testcase' ? 'Tests' : type === 'infra' ? 'Infra' : type === 'vault' ? 'Vault' : type + 's';
+                            const label = type === 'testcase' ? 'Tests' : type === 'infra' ? 'Infra' : type === 'vault_item' ? 'Vault' : type + 's';
                             return (
                                 <div key={type} className="flex items-center gap-1.5">
                                     <div className="w-2.5 h-2.5 rounded-sm" style={{ background: cfg.border }} />

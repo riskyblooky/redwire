@@ -43,7 +43,7 @@ async def test_link_logs_from_the_vault_and_cleanup_sides(client, db_session, ma
     assert (await client.delete(f"/vault/{v.id}/findings/{f.id}")).status_code == 204
     assert (await client.post(f"/cleanup-artifacts/{c.id}/findings/{f.id}")).status_code == 204
     assert (await client.delete(f"/cleanup-artifacts/{c.id}/findings/{f.id}")).status_code == 204
-    assert {("linked_finding", "vault"), ("unlinked_finding", "vault")} <= await _actions(db_session, v.id)
+    assert {("linked_finding", "vault_item"), ("unlinked_finding", "vault_item")} <= await _actions(db_session, v.id)
     assert {("linked_finding", "cleanup_artifact"), ("unlinked_finding", "cleanup_artifact")} <= await _actions(db_session, c.id)
 
 

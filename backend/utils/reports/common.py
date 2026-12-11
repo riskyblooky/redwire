@@ -125,7 +125,7 @@ def _t(theme: Optional[ReportTheme], key: str):
 # items are not otherwise in the report, so we surface only those.
 #
 # Returns (vault_nodes, resolved_edges, dupe_pairs):
-#   vault_nodes  – [{'id':'vault-<id>','type':'vault','label','itype'}]
+#   vault_nodes  – [{'id':'vault_item-<id>','type':'vault_item','label','itype'}]
 #   resolved_edges – [{'s','t','kind':'chain','note'}] (both endpoints resolved)
 #   dupe_pairs   – set of (s,t) so callers can drop a factual 'discovered'
 #                  edge duplicated by a same-direction chain edge.
@@ -139,7 +139,7 @@ def _resolve_chain_edges(chain_edges, tc_id_map, finding_id_map, vault_items):
         if etype == 'finding':
             return finding_id_map.get(eid)
         if etype == 'vault_item':
-            return ('vault-' + eid) if eid in vault_ok else None
+            return ('vault_item-' + eid) if eid in vault_ok else None
         return None
 
     resolved = []
@@ -164,7 +164,7 @@ def _resolve_chain_edges(chain_edges, tc_id_map, finding_id_map, vault_items):
     for vid in used_vault:
         vi = vault_items.get(vid) or {}
         vault_nodes.append({
-            'id': 'vault-' + vid, 'type': 'vault',
+            'id': 'vault_item-' + vid, 'type': 'vault_item',
             'label': vi.get('name') or 'Vault item',
             'itype': vi.get('item_type') or '',
         })

@@ -34,7 +34,7 @@ LINK_FIELDS = {
     "assets": "asset", "linked_assets": "asset",
     "testcases": "testcase", "linked_testcases": "testcase",
     "findings": "finding", "linked_findings": "finding",
-    "vault_items": "vault", "linked_vault_items": "vault",
+    "vault_items": "vault_item", "linked_vault_items": "vault_item",
     "cleanup_artifacts": "cleanup", "linked_cleanup_artifacts": "cleanup",
 }
 # Counts that reveal a hidden type's records.
@@ -136,7 +136,7 @@ _LINK_TARGETS = {
     "finding_id": ("finding", "models.finding.Finding", "Finding"),
     "testcase_id": ("testcase", "models.testcase.TestCase", "Test case"),
     "asset_id": ("asset", "models.asset.Asset", "Asset"),
-    "vault_item_id": ("vault", "models.vault.VaultItem", "Vault item"),
+    "vault_item_id": ("vault_item", "models.vault.VaultItem", "Vault item"),
     "cleanup_artifact_id": ("cleanup", "models.cleanup_artifact.CleanupArtifact", "Cleanup artifact"),
 }
 

@@ -362,7 +362,7 @@ def type_view_permissions() -> dict:
         "finding": P.FINDING_VIEW, "testcase": P.TESTCASE_VIEW, "asset": P.ASSET_VIEW,
         "note": P.NOTE_VIEW, "evidence": P.EVIDENCE_VIEW,
         "cleanup": P.CLEANUP_VIEW, "cleanup_artifact": P.CLEANUP_VIEW,
-        "vault": P.VAULT_VIEW, "vault_item": P.VAULT_VIEW,
+        "vault_item": P.VAULT_VIEW,
         "thread": P.DISCUSSION_VIEW, "comment": P.DISCUSSION_VIEW,
         # Activity-only types: a spray campaign holds tried credentials (the
         # spray routes need vault_view); a scan import creates assets.

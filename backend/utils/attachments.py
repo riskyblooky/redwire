@@ -105,7 +105,7 @@ async def save_bytes_as_vault_file(
         await db.refresh(item)
         await create_activity_log(
             db, engagement_id=engagement_id, user_id=user_id,
-            action="uploaded_vault_file", resource_type="vault", resource_id=item.id,
+            action="uploaded_vault_file", resource_type="vault_item", resource_id=item.id,
             resource_name=item.name,
             details=f"Auto-saved spray log to vault (encrypted): {item.filename}",
         )

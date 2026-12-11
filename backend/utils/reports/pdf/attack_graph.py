@@ -28,7 +28,7 @@ class AttackGraphMixin:
     def _resolved_chain(self):
         """(vault_nodes, resolved_edges, dupe_pairs) for this engagement's
         chain edges, resolved into the PDF graph's identity scheme (test cases
-        and findings keep their raw entity id; vault items become 'vault-<id>').
+        and findings keep their raw entity id; vault items become 'vault_item-<id>').
         Cached; empty when there are no chain edges."""
         if not hasattr(self, '_rc_cache'):
             tc_map = {t.id: t.id for t in self.testcases}
@@ -55,7 +55,7 @@ class AttackGraphMixin:
                               'did': dF.get(f.id, ''), 'sev': _v(f.severity).upper()})
             elif nid in vmap:
                 v = vmap[nid]
-                nodes.append({'id': v['id'], 'type': 'vault', 'label': v['label'], 'did': ''})
+                nodes.append({'id': v['id'], 'type': 'vault_item', 'label': v['label'], 'did': ''})
         edges = [e for e in resolved if e['s'] in comp and e['t'] in comp]
         return nodes, edges
 
@@ -76,7 +76,7 @@ class AttackGraphMixin:
             return self._ENT_TESTCASE
         if t == 'asset':
             return self._ENT_ASSET
-        if t == 'vault':
+        if t == 'vault_item':
             return self._ENT_VAULT
         return self._ENT_CLEANUP
 
@@ -197,7 +197,7 @@ class AttackGraphMixin:
             existing_ids = {n['id'] for n in nodes}
             for v in vault_nodes:
                 if v['id'] not in existing_ids:
-                    nodes.append({'id': v['id'], 'type': 'vault', 'label': v['label'], 'did': ''})
+                    nodes.append({'id': v['id'], 'type': 'vault_item', 'label': v['label'], 'did': ''})
                     existing_ids.add(v['id'])
             # Drop a factual 'discovered' edge duplicated by a same-direction
             # chain edge (same fact twice); a reverse-direction chain edge is a

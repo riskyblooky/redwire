@@ -7,7 +7,7 @@ from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from database import get_db
 from models.user import User
-from models.discussion import Thread, Comment, ActivityLog, ResourceType
+from models.discussion import Thread, Comment, ActivityLog, ResourceType, canonical_resource_type
 from schemas.discussion import (
     ThreadCreate, ThreadUpdate, ThreadResponse,
     CommentCreate, CommentUpdate, CommentResponse,
@@ -187,7 +187,7 @@ async def create_thread(
         "testcase": "models.testcase:TestCase",
         "asset": "models.asset:Asset",
         "note": "models.note:Note",
-        "vault": "models.vault:VaultItem",
+        "vault_item": "models.vault:VaultItem",
         "cleanup_artifact": "models.cleanup_artifact:CleanupArtifact",
         "evidence": "models.evidence:Evidence",
     }
@@ -200,11 +200,11 @@ async def create_thread(
             select(_model).where(_model.id == thread_data.resource_id)
         )).scalar_one_or_none()
         if not _res:
-            raise HTTPException(status_code=404, detail=f"{rt.capitalize()} not found")
+            raise HTTPException(status_code=404, detail=f"{rt.replace('_', ' ').capitalize()} not found")
         if getattr(_res, "engagement_id", None) != thread_data.engagement_id:
             raise HTTPException(
                 status_code=400,
-                detail=f"{rt.capitalize()} belongs to a different engagement",
+                detail=f"{rt.replace('_', ' ').capitalize()} belongs to a different engagement",
             )
 
     elif rt == "report_section":
@@ -783,7 +783,7 @@ async def get_activity_log(
 # Resource types that carry content worth surfacing in the feed.
 FEED_CONTENT_TYPES = {
     "finding", "testcase", "note", "comment", "asset", "evidence",
-    "cleanup_artifact", "vault",
+    "cleanup_artifact", "vault_item",
 }
 
 # The view permission each feed resource type needs, matching that
@@ -1065,7 +1065,7 @@ async def _enrich_feed_items(db: AsyncSession, items: List[dict]):
 
     # Vault — only the NON-secret description column. Selected explicitly so the
     # encrypted username/password/note are never loaded or decrypted.
-    group = by_type.get("vault", [])
+    group = by_type.get("vault_item", [])
     if group:
         ids = [it.get("resource_id") for it in group if it.get("resource_id")]
         desc_map = {}
@@ -1101,7 +1101,7 @@ async def _enrich_feed_items(db: AsyncSession, items: List[dict]):
                 it["content_kind"] = "text"
                 it["content"] = _feed_cap(best.content)
 
-    # vault / cleanup_artifact / engagement: event line only (vault = secret safety).
+    # vault_item / cleanup_artifact / engagement: event line only (vault = secret safety).
 
 
 @router.get("/activity/feed", response_model=Page[FeedItem])
@@ -1128,7 +1128,9 @@ async def get_activity_feed(
     base_query = select(ActivityLog).where(ActivityLog.engagement_id == engagement_id)
 
     if resource_types:
-        types = [t.strip() for t in resource_types.split(",") if t.strip()]
+        # canonical_resource_type: saved feed filters / old clients may still
+        # send the deprecated "vault" (now "vault_item").
+        types = [canonical_resource_type(t.strip()) for t in resource_types.split(",") if t.strip()]
         if types:
             base_query = base_query.where(ActivityLog.resource_type.in_(types))
     elif not include_all:

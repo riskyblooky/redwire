@@ -40,7 +40,7 @@ export function automationKnownValues(findingStatuses: FindingStatuses, detectio
             { label: 'Evidence', value: 'evidence' },
             { label: 'Note', value: 'note' },
             { label: 'Comment', value: 'comment' },
-            { label: 'Vault', value: 'vault' },
+            { label: 'Vault', value: 'vault_item' },
             { label: 'Cleanup', value: 'cleanup_artifact' },
         ],
         asset_type: [

@@ -198,7 +198,7 @@ async def create_vault_item(
         engagement_id=db_item.engagement_id,
         user_id=current_user.id,
         action="created_vault_item",
-        resource_type="vault",
+        resource_type="vault_item",
         resource_id=db_item.id,
         resource_name=db_item.name,
         details=f"Created {db_item.item_type} vault item: {db_item.name}"
@@ -263,7 +263,7 @@ async def upload_vault_file(
         engagement_id=db_item.engagement_id,
         user_id=current_user.id,
         action="uploaded_vault_file",
-        resource_type="vault",
+        resource_type="vault_item",
         resource_id=db_item.id,
         resource_name=db_item.name,
         details=f"Uploaded file to vault: {db_item.filename}"
@@ -328,7 +328,7 @@ async def update_vault_item(
             engagement_id=item.engagement_id,
             user_id=current_user.id,
             action="updated_vault_item",
-            resource_type="vault",
+            resource_type="vault_item",
             resource_id=item.id,
             resource_name=item.name,
             details=change_details,
@@ -442,7 +442,7 @@ async def reveal_vault_item(
             engagement_id=item.engagement_id,
             user_id=current_user.id,
             action="accessed_vault_secret",
-            resource_type="vault",
+            resource_type="vault_item",
             resource_id=item.id,
             resource_name=item.name,
             details=f"Revealed vault item: {item.name}",
@@ -475,7 +475,7 @@ async def delete_vault_item(
     from utils.chain_links import sweep_chain_links
     await sweep_chain_links(db, "vault_item", item.id)
     from utils.thread_cleanup import sweep_threads
-    await sweep_threads(db, "vault", item.id)
+    await sweep_threads(db, "vault_item", item.id)
 
     await db.delete(item)
     await db.commit()
@@ -486,7 +486,7 @@ async def delete_vault_item(
         engagement_id=item.engagement_id,
         user_id=current_user.id,
         action="deleted_vault_item",
-        resource_type="vault",
+        resource_type="vault_item",
         resource_id=item.id,
         resource_name=item.name,
         details=f"Deleted vault item: {item.name}"
@@ -526,7 +526,7 @@ async def download_vault_file(
             engagement_id=item.engagement_id,
             user_id=current_user.id,
             action="downloaded_vault_file",
-            resource_type="vault",
+            resource_type="vault_item",
             resource_id=item.id,
             resource_name=item.name,
             details=f"Downloaded vault file: {item.filename}"
@@ -593,7 +593,7 @@ async def link_vault_to_finding(
     item.findings.append(finding)
     await db.commit()
 
-    await log_link_change(db, current_user, item, "vault", linked=True, other_type="finding", other_id=finding.id)
+    await log_link_change(db, current_user, item, "vault_item", linked=True, other_type="finding", other_id=finding.id)
 
 
 @router.delete("/{vault_item_id}/findings/{finding_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
@@ -623,7 +623,7 @@ async def unlink_vault_from_finding(
     item.findings.remove(finding)
     await db.commit()
 
-    await log_link_change(db, current_user, item, "vault", linked=False, other_type="finding", other_id=finding.id)
+    await log_link_change(db, current_user, item, "vault_item", linked=False, other_type="finding", other_id=finding.id)
 
     return None
 
@@ -660,7 +660,7 @@ async def link_vault_to_testcase(
     item.testcases.append(testcase)
     await db.commit()
 
-    await log_link_change(db, current_user, item, "vault", linked=True, other_type="testcase", other_id=testcase.id)
+    await log_link_change(db, current_user, item, "vault_item", linked=True, other_type="testcase", other_id=testcase.id)
 
 
 @router.delete("/{vault_item_id}/testcases/{testcase_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
@@ -690,7 +690,7 @@ async def unlink_vault_from_testcase(
     item.testcases.remove(testcase)
     await db.commit()
 
-    await log_link_change(db, current_user, item, "vault", linked=False, other_type="testcase", other_id=testcase.id)
+    await log_link_change(db, current_user, item, "vault_item", linked=False, other_type="testcase", other_id=testcase.id)
 
     return None
 
@@ -728,7 +728,7 @@ async def link_vault_to_asset(
     item.assets.append(asset)
     await db.commit()
 
-    await log_link_change(db, current_user, item, "vault", linked=True, other_type="asset", other_id=asset.id)
+    await log_link_change(db, current_user, item, "vault_item", linked=True, other_type="asset", other_id=asset.id)
 
 
 @router.delete("/{vault_item_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(linked_record_view)])
@@ -759,6 +759,6 @@ async def unlink_vault_from_asset(
     item.assets.remove(asset)
     await db.commit()
 
-    await log_link_change(db, current_user, item, "vault", linked=False, other_type="asset", other_id=asset.id)
+    await log_link_change(db, current_user, item, "vault_item", linked=False, other_type="asset", other_id=asset.id)
 
     return None

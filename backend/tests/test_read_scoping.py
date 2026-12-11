@@ -116,7 +116,7 @@ async def test_activity_log_view_all_and_non_member(client, db_session, make_use
     from models.discussion import ActivityLog
     from tests.factories import _view_all_user
     eng = await _make_engagement(db_session)
-    for rtype in ("finding", "vault"):
+    for rtype in ("finding", "vault_item"):
         db_session.add(ActivityLog(engagement_id=eng.id, action=f"created_{rtype}", resource_type=rtype,
                                    resource_id=str(uuid.uuid4()), resource_name=rtype))
     await db_session.flush()

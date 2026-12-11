@@ -15,7 +15,7 @@ export const resourceTypeIcons: Record<string, LucideIcon> = {
     comment: MessageSquare,
     thread: MessageSquare,
     note: FileIcon,
-    vault: Shield,
+    vault_item: Shield,
     cleanup_artifact: Sparkles,
 };
 
@@ -29,6 +29,6 @@ export const resourceTypeColors: Record<string, string> = {
     comment: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
     thread: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
     note: 'bg-violet-500/10 text-violet-400 border-violet-500/20',
-    vault: 'bg-orange-500/10 text-orange-400 border-orange-500/20',
+    vault_item: 'bg-orange-500/10 text-orange-400 border-orange-500/20',
     cleanup_artifact: 'bg-lime-500/10 text-lime-400 border-lime-500/20',
 };

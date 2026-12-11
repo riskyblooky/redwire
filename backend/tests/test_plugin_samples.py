@@ -19,13 +19,27 @@ from utils.event_bus import event_bus
 @pytest.mark.parametrize("rtype,action,expected", [
     ("asset", "created_asset", "asset.created"),
     ("finding", "updated_finding", "finding.updated"),
-    ("vault", "created_vault_item", "vault.created"),
+    ("vault_item", "created_vault_item", "vault_item.created"),
     ("asset", "deleted_asset", "asset.deleted"),
     ("asset", "imported_assets", "asset.imported_assets"),
     ("asset", "restored_version", "asset.restored_version"),
 ])
 def test_plugin_event_name(rtype, action, expected):
     assert plugin_event_name(rtype, action) == expected
+
+
+async def test_legacy_vault_subscription_still_fires():
+    """Vault item events were "vault.*" before the vault_item rename; a
+    plugin still subscribed to the old name receives the new events."""
+    from utils.event_bus import EventBus
+    bus, got = EventBus(), []
+
+    async def handler(event):
+        got.append(event["type"])
+    bus.register("vault.created", handler)
+    bus.register("vault.*", handler)
+    await bus.emit("vault_item.created", {"resource_id": "v1"})
+    assert got == ["vault_item.created", "vault_item.created"]
 
 
 @pytest.fixture

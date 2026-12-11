@@ -463,7 +463,7 @@ class HTMLReportGenerator:
         }
 
         # Attack-chain overlay: resolve operator-authored ChainLink edges into
-        # the interactive graph's display-id space (F##/T#; vault → 'vault-<id>'),
+        # the interactive graph's display-id space (F##/T#; vault item → 'vault_item-<id>'),
         # restricted to what the layout includes, in causal order.
         fid = {f.id: f.ref for f in f_items}
         tid = {t.id: t.ref for t in t_items}

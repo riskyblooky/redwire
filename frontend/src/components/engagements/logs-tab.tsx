@@ -150,7 +150,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                                 <SelectItem value="evidence">Evidence</SelectItem>
                                 <SelectItem value="comment">Discussion</SelectItem>
                                 <SelectItem value="note">Note</SelectItem>
-                                <SelectItem value="vault">Vault</SelectItem>
+                                <SelectItem value="vault_item">Vault</SelectItem>
                                 <SelectItem value="cleanup_artifact">Cleanup</SelectItem>
                             </SelectContent>
                         </Select>

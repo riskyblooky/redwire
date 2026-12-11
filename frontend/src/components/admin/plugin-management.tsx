@@ -314,7 +314,7 @@ function PluginSettingsForm({ pluginId, canManage }: { pluginId: string; canMana
                 <div key={setting.key} className="space-y-1.5">
                     <Label className="text-sm text-slate-300 flex items-center gap-2">
                         {setting.label}
-                        {setting.required && <span className="text-red-400 text-xs">*</span>}
+                        {setting.required && ' *'}
                     </Label>
                     {setting.description && (
                         <p className="text-[11px] text-slate-500">{setting.description}</p>
@@ -489,7 +489,7 @@ required_permissions:
                                 'engagement.created', 'engagement.updated',
                                 'testcase.created', 'testcase.updated',
                                 'note.created', 'note.updated',
-                                'vault.created', 'vault.updated',
+                                'vault_item.created', 'vault_item.updated',
                             ].map(event => (
                                 <code key={event} className="text-[11px] text-amber-400 bg-amber-500/5 border border-amber-500/10 px-2 py-1 rounded font-mono">
                                     {event}

@@ -438,7 +438,9 @@ def _row_dict(obj, fields: list[str]) -> dict:
 # import sets itself. Foreign-key columns are skipped too (see below).
 _NEVER_FROM_ARCHIVE = frozenset({"id", "engagement_id", "created_by", "updated_by", "updated_at"})
 # Attack-graph node id prefixes ("testcase-<uuid>") remapped on import.
-_GRAPH_NODE_PREFIXES = frozenset({"testcase", "finding", "asset", "cleanup", "vault", "attacker"})
+_GRAPH_NODE_PREFIXES = frozenset({"testcase", "finding", "asset", "cleanup", "vault_item", "attacker"})
+# Archives from before the vault_item rename carry "vault-<uuid>" node ids.
+_LEGACY_GRAPH_PREFIXES = {"vault": "vault_item"}
 _SKIP = object()
 
 
@@ -1489,6 +1491,7 @@ async def import_engagement(
             return None
         if prefix == "infra":
             return gid
+        prefix = _LEGACY_GRAPH_PREFIXES.get(prefix, prefix)
         if prefix in _GRAPH_NODE_PREFIXES:
             nid = remap(rest)
             return f"{prefix}-{nid}" if nid else None
@@ -2031,7 +2034,7 @@ async def import_engagement(
         await db.flush()
 
         # ── 11. Threads & Comments ───────────────────────────────────
-        from models.discussion import Thread, Comment, ResourceType
+        from models.discussion import Thread, Comment, ResourceType, canonical_resource_type
         # GHSA-7x2f-ff7r-h388 #8 (CWE-20): Thread.resource_type is a plain
         # String(50) with no DB-level enum guard; coerce unknown values to
         # ENGAGEMENT (+ log) rather than refusing the whole archive.
@@ -2044,7 +2047,7 @@ async def import_engagement(
                     new_id(sec.get("id"))
         for th in rows("threads"):
             resource_id = remap(th.get("resource_id"))
-            raw_rt = th.get("resource_type", "engagement")
+            raw_rt = canonical_resource_type(th.get("resource_type", "engagement"))
             if raw_rt not in _valid_resource_types:
                 logger.warning(
                     "engagement-import: thread %r has unknown resource_type=%r; "
@@ -2081,7 +2084,7 @@ async def import_engagement(
         # ── 12. Activity Logs ────────────────────────────────────────
         from models.discussion import ActivityLog
         for al in rows("activity_logs"):
-            raw_rt = al.get("resource_type", "engagement")
+            raw_rt = canonical_resource_type(al.get("resource_type", "engagement"))
             if raw_rt not in _valid_resource_types:
                 logger.warning(
                     "engagement-import: activity_log %r has unknown resource_type=%r; "

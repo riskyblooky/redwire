@@ -74,7 +74,7 @@ async def test_activity_widget_counts_follow_row_type(client, db_session, make_u
     from models.dashboard_widget import DashboardWidget
     from models.discussion import ActivityLog
     eng, no_findings, with_findings, view_all = await _world(db_session, make_user)
-    for rtype in ("vault", "finding", "spray", "engagement"):
+    for rtype in ("vault_item", "finding", "spray", "engagement"):
         db_session.add(ActivityLog(engagement_id=eng.id, action=f"created_{rtype}", resource_type=rtype,
                                    resource_id=str(uuid.uuid4()), resource_name=rtype))
     widget = DashboardWidget(id=str(uuid.uuid4()), name="Activity by type", widget_type="bar",

@@ -14,7 +14,8 @@ export function resourceLink(resourceType: string | null | undefined, resourceId
     }
     if (!engagementId) return null;
     switch (rt) {
-        case 'vault': case 'vault_item': return `/engagements/${engagementId}?tab=vault`;
+        // 'vault': rows logged before the vault_item rename (kept as a fallback).
+        case 'vault_item': case 'vault': return `/engagements/${engagementId}?tab=vault`;
         case 'cleanup': case 'cleanup_artifact': return `/engagements/${engagementId}?tab=cleanup`;
         case 'note': return `/engagements/${engagementId}?tab=notes` + (resourceId ? `&noteId=${resourceId}` : '');
         case 'evidence': return `/engagements/${engagementId}?tab=attachments`;

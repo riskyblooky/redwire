@@ -23,7 +23,7 @@ def resource_link(resource_type: Optional[str], resource_id: Optional[str],
     if eid:
         if rt == "note":
             return f"/engagements/{eid}?tab=notes" + (f"&noteId={rid}" if rid else "")
-        if rt in ("vault", "vault_item"):
+        if rt in ("vault_item", "vault"):  # "vault": pre-rename rows (see models.discussion.LEGACY_RESOURCE_TYPES)
             return f"/engagements/{eid}?tab=vault"
         if rt in ("cleanup", "cleanup_artifact"):
             return f"/engagements/{eid}?tab=cleanup"

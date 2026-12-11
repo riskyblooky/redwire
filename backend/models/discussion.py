@@ -13,13 +13,43 @@ class ResourceType(str, enum.Enum):
     TESTCASE = "testcase"
     EVIDENCE = "evidence"
     COMMENT = "comment"
-    VAULT = "vault"
+    VAULT_ITEM = "vault_item"
     THREAD = "thread"
     TEMPLATE = "template"
     NOTE = "note"
     CLEANUP_ARTIFACT = "cleanup_artifact"
     FINDING_REMEDIATION = "finding_remediation"
     REPORT_SECTION = "report_section"
+
+    @classmethod
+    def _missing_(cls, value):
+        # Deprecated client spelling (see LEGACY_RESOURCE_TYPES): lets
+        # ResourceType("vault") parse, so request bodies and query params
+        # from old clients still validate. Responses only emit vault_item.
+        alias = LEGACY_RESOURCE_TYPES.get(value) if isinstance(value, str) else None
+        return cls(alias) if alias else None
+
+
+# Deprecated resource_type spellings still accepted from clients and old
+# archives, mapped to the current name. Vault items were "vault" in activity
+# logs and threads until 2026-12 (migration 7c1e4a9b2d58); everything stored
+# is "vault_item" now.
+LEGACY_RESOURCE_TYPES: dict[str, str] = {"vault": "vault_item"}
+
+
+def canonical_resource_type(value):
+    """The current spelling of a client- or archive-supplied resource_type."""
+    return LEGACY_RESOURCE_TYPES.get(value, value) if isinstance(value, str) else value
+
+
+def canonical_resource_type_csv(value):
+    """canonical_resource_type over each comma-separated token of a filter
+    value ("vault" or "finding, vault"), matched case-insensitively."""
+    if not isinstance(value, str):
+        return value
+    return ",".join(
+        LEGACY_RESOURCE_TYPES.get(tok.strip().lower(), tok) for tok in value.split(",")
+    )
 
 
 # Every resource_type an activity-log entry may carry. ActivityLog.resource_type

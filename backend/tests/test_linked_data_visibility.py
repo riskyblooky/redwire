@@ -50,11 +50,11 @@ async def test_attack_graph_drops_hidden_nodes(client, authenticate_as, world):
     authenticate_as(member)
     body = (await client.get(f"/engagements/{eng.id}/attack-graph")).json()
     types = {n["type"] for n in body["nodes"]}
-    assert "finding" in types and not types & {"vault", "testcase"}
+    assert "finding" in types and not types & {"vault_item", "testcase"}
     ids = {n["id"] for n in body["nodes"]}
     assert all(e["source"] in ids and e["target"] in ids for e in body["edges"])
     authenticate_as(full)
-    assert {"vault", "testcase"} <= {n["type"] for n in (await client.get(
+    assert {"vault_item", "testcase"} <= {n["type"] for n in (await client.get(
         f"/engagements/{eng.id}/attack-graph")).json()["nodes"]}
 
 

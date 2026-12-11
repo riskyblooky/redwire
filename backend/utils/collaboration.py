@@ -438,7 +438,7 @@ def plugin_event_name(resource_type: str, action: str) -> str:
     Activity actions are spelled ``created_asset`` / ``updated_finding`` etc.;
     the documented plugin hooks are ``<resource>.created`` / ``.updated`` /
     ``.deleted``, so a leading CRUD verb is normalized (``created_vault_item``
-    with resource type ``vault`` → ``vault.created``). Other actions pass
+    with resource type ``vault_item`` → ``vault_item.created``). Other actions pass
     through as ``<resource>.<action>`` (e.g. ``asset.imported_assets``)."""
     for verb in _CRUD_VERBS:
         if action == verb or action.startswith(f"{verb}_"):
