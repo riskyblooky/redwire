@@ -5,6 +5,7 @@ from schemas._field_limits import (
     HOSTNAME,
     LONG_TEXT,
     NAME,
+    SHORT_ENUM_STR,
     SHORT_LABEL,
     UUID_FIELD,
 )
@@ -70,7 +71,7 @@ class SprayCommitRequest(BaseModel):
     """Request body for POST /spray/commit — save previewed results."""
     engagement_id: str = Field(..., max_length=UUID_FIELD)
     name: str = Field(..., min_length=1, max_length=NAME)
-    protocol: Optional[str] = Field(None, max_length=ENUM_STR)
+    protocol: Optional[str] = Field(None, max_length=SHORT_ENUM_STR)
     target_host: Optional[str] = Field(None, max_length=HOSTNAME)
     target_port: Optional[int] = None
     target_hostname: Optional[str] = Field(None, max_length=HOSTNAME)

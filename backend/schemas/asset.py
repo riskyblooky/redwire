@@ -4,6 +4,7 @@ from models.asset_port import PortProtocol, PortState
 from schemas._field_limits import (
     LONG_TEXT,
     NAME,
+    NARROW_LABEL,
     SHORT_LABEL,
     TITLE,
     UUID_FIELD,
@@ -72,7 +73,7 @@ class AssetPortResponse(BaseModel):
 
 class AssetBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=NAME)
-    asset_type: str = Field(..., max_length=SHORT_LABEL)
+    asset_type: str = Field(..., max_length=NARROW_LABEL)
     identifier: str = Field(..., min_length=1, max_length=TITLE)
     description: Optional[str] = Field(None, max_length=LONG_TEXT)
     notes: Optional[str] = Field(None, max_length=LONG_TEXT)
@@ -93,7 +94,7 @@ class AssetCreate(AssetBase):
 
 class AssetUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=NAME)
-    asset_type: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    asset_type: Optional[str] = Field(None, max_length=NARROW_LABEL)
     identifier: Optional[str] = Field(None, min_length=1, max_length=TITLE)
     description: Optional[str] = Field(None, max_length=LONG_TEXT)
     notes: Optional[str] = Field(None, max_length=LONG_TEXT)

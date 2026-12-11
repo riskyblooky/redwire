@@ -1,29 +1,24 @@
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional
-from schemas._field_limits import (
-    DESCRIPTION,
-    LONG_TEXT,
-    NAME,
-    SHORT_LABEL,
-)
+from schemas._field_limits import DESCRIPTION, LONG_TEXT, NAME, NARROW_LABEL, SECRET, UUID_FIELD
 from schemas.base import Instant, ResponseModel
 from schemas.user_ref import UserRef
 
 
 class InfraVaultItemCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=NAME)
-    item_type: str = Field(..., max_length=SHORT_LABEL)  # CREDENTIAL, KEY, FILE, NOTE
+    item_type: str = Field(..., max_length=NARROW_LABEL)  # CREDENTIAL, KEY, FILE, NOTE
     username: Optional[str] = Field(None, max_length=NAME)
-    password: Optional[str] = Field(None, max_length=4096)
+    password: Optional[str] = Field(None, max_length=SECRET)
     note: Optional[str] = Field(None, max_length=LONG_TEXT)
     description: Optional[str] = Field(None, max_length=DESCRIPTION)
 
 
 class InfraVaultItemUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=NAME)
-    item_type: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    item_type: Optional[str] = Field(None, max_length=NARROW_LABEL)
     username: Optional[str] = Field(None, max_length=NAME)
-    password: Optional[str] = Field(None, max_length=4096)
+    password: Optional[str] = Field(None, max_length=SECRET)
     note: Optional[str] = Field(None, max_length=LONG_TEXT)
     description: Optional[str] = Field(None, max_length=DESCRIPTION)
 
@@ -76,7 +71,7 @@ class InfraVaultAccessResponse(BaseModel):
 
 class InfraVaultAccessGrant(BaseModel):
     """Body for POST /infra/items/{id}/vault/access."""
-    user_id: str = Field(..., min_length=1, max_length=64)
+    user_id: str = Field(..., min_length=1, max_length=UUID_FIELD)
     can_manage: bool = False
 
 

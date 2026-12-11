@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field
 from typing import Optional, List
 
-from schemas._field_limits import ENUM_STR, UUID_FIELD
+from schemas._field_limits import SHORT_ENUM_STR, SHORT_TEXT, UUID_FIELD
 
 
 class ChainNodeRef(BaseModel):
@@ -15,15 +15,15 @@ class ChainNodeRef(BaseModel):
 
 
 class ChainLinkCreate(BaseModel):
-    source_type: str = Field(..., max_length=ENUM_STR)
+    source_type: str = Field(..., max_length=SHORT_ENUM_STR)
     source_id: str = Field(..., max_length=UUID_FIELD)
-    target_type: str = Field(..., max_length=ENUM_STR)
+    target_type: str = Field(..., max_length=SHORT_ENUM_STR)
     target_id: str = Field(..., max_length=UUID_FIELD)
-    note: Optional[str] = Field(None, max_length=2000)
+    note: Optional[str] = Field(None, max_length=SHORT_TEXT)
 
 
 class ChainLinkNoteUpdate(BaseModel):
-    note: Optional[str] = Field(None, max_length=2000)
+    note: Optional[str] = Field(None, max_length=SHORT_TEXT)
 
 
 class ChainLinkResponse(BaseModel):

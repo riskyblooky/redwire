@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pydantic import BaseModel, Field
+from schemas._field_limits import PASSWORD
 from schemas.base import ResponseModel, Timestamp
 from schemas.user_ref import UserRef
 from typing import Optional
@@ -10,7 +11,7 @@ from typing import Optional
 
 class CheckPasswordRequest(BaseModel):
     # Wordlist passwords are real-world strings; 256 covers the long tail.
-    password: str = Field(..., max_length=256)
+    password: str = Field(..., max_length=PASSWORD)
 
 
 class CheckPasswordResponse(BaseModel):

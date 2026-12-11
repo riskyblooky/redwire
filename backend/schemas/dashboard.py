@@ -8,8 +8,16 @@ from pydantic import Field
 
 from schemas.base import ResponseModel
 from fastapi import Query
-from pydantic import BaseModel
-from schemas._field_limits import MAX_LIST_LIMIT
+from pydantic import BaseModel, model_validator
+from schemas._field_limits import (
+    ICON,
+    IDENTIFIER,
+    MAX_LIST_LIMIT,
+    SHORT_TEXT,
+    WIDGET_DATA_SOURCE,
+    WIDGET_KEY,
+    WIDGET_NAME,
+)
 from typing import List
 
 
@@ -104,24 +112,24 @@ class StatsPage(ResponseModel):
 
 
 class WidgetCreate(BaseModel):
-    name: str = Field(..., max_length=255)
-    description: Optional[str] = Field(None, max_length=2000)
-    widget_type: str = Field(..., max_length=64)
-    data_source: str = Field(..., max_length=128)
+    name: str = Field(..., max_length=WIDGET_NAME)
+    description: Optional[str] = Field(None, max_length=SHORT_TEXT)
+    widget_type: str = Field(..., max_length=WIDGET_KEY)
+    data_source: str = Field(..., max_length=WIDGET_DATA_SOURCE)
     size: str = Field("medium", max_length=16)
-    category: str = Field("custom", max_length=64)
-    icon: Optional[str] = Field(None, max_length=64)
+    category: str = Field("custom", max_length=WIDGET_KEY)
+    icon: Optional[str] = Field(None, max_length=ICON)
     config: Optional[dict] = None
 
 
 class WidgetUpdate(BaseModel):
-    name: Optional[str] = Field(None, max_length=255)
-    description: Optional[str] = Field(None, max_length=2000)
-    widget_type: Optional[str] = Field(None, max_length=64)
-    data_source: Optional[str] = Field(None, max_length=128)
+    name: Optional[str] = Field(None, max_length=WIDGET_NAME)
+    description: Optional[str] = Field(None, max_length=SHORT_TEXT)
+    widget_type: Optional[str] = Field(None, max_length=WIDGET_KEY)
+    data_source: Optional[str] = Field(None, max_length=WIDGET_DATA_SOURCE)
     size: Optional[str] = Field(None, max_length=16)
-    category: Optional[str] = Field(None, max_length=64)
-    icon: Optional[str] = Field(None, max_length=64)
+    category: Optional[str] = Field(None, max_length=WIDGET_KEY)
+    icon: Optional[str] = Field(None, max_length=ICON)
     config: Optional[dict] = None
     is_active: Optional[bool] = None
 
@@ -139,9 +147,18 @@ class DashboardLayoutUpdate(BaseModel):
 
 
 class QueryFilter(BaseModel):
-    column: str = Field(..., max_length=64)
+    column: str = Field(..., max_length=IDENTIFIER)
     operator: str = Field("eq", max_length=16)  # covers up to is_not_null
     value: str = Field("", max_length=512)
+
+    @model_validator(mode="after")
+    def _canonical_resource_type(self):
+        # Deprecated alias: widgets saved by old clients may still filter
+        # activity_logs / threads on resource_type "vault" (now "vault_item").
+        if self.column == "resource_type":
+            from models.discussion import canonical_resource_type_csv
+            self.value = canonical_resource_type_csv(self.value)
+        return self
 
 
 class MultiQueryPreviewRequest(BaseModel):
@@ -153,18 +170,18 @@ class MultiQueryPreviewRequest(BaseModel):
 
 
 class QueryPreviewRequest(BaseModel):
-    table: str = Field(..., max_length=64)
+    table: str = Field(..., max_length=IDENTIFIER)
     # ``group_by`` accepts either a single column (back-compat) or a list
     # for 2D pivots ("severity × status"). Every column must be in the
     # table's group_by allowlist. Single-string form is normalised into
     # a 1-element list inside _build_query.
     group_by: str | List[str] = Field(...)
     aggregation: str = Field("count", max_length=16)
-    value_column: str = Field("id", max_length=64)
+    value_column: str = Field("id", max_length=IDENTIFIER)
     filters: Optional[List[QueryFilter]] = None
     limit: int = Query(50, ge=1, le=MAX_LIST_LIMIT)
     # ── Advanced fields ──
-    date_column: Optional[str] = Field(None, max_length=64)       # column to filter/bucket on
+    date_column: Optional[str] = Field(None, max_length=IDENTIFIER)       # column to filter/bucket on
     date_range: Optional[str] = Field(None, max_length=16)        # "7d", "30d", "90d", "quarter", "year", "all"
     date_start: Optional[str] = Field(None, max_length=32)        # custom start (ISO date)
     date_end: Optional[str] = Field(None, max_length=32)          # custom end (ISO date)

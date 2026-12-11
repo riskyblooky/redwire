@@ -1,24 +1,30 @@
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Any, Optional
-from schemas._field_limits import DESCRIPTION, ENUM_STR, NAME, SHORT_LABEL, UUID_FIELD
+from schemas._field_limits import (
+    CLASSIFICATION_LEVEL,
+    CLASSIFICATION_SUFFIX,
+    NAME,
+    SHORT_DESCRIPTION,
+    UUID_FIELD,
+)
 from schemas.base import Instant, ResponseModel, read_fields
 from schemas.user_ref import UserRef
 
 class EvidenceBase(BaseModel):
     original_filename: str = Field(..., max_length=NAME)
-    description: Optional[str] = Field(None, max_length=DESCRIPTION)
+    description: Optional[str] = Field(None, max_length=SHORT_DESCRIPTION)
     include_in_report: Optional[bool] = True
-    classification_level: Optional[str] = Field(None, max_length=ENUM_STR)
-    classification_suffix: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    classification_level: Optional[str] = Field(None, max_length=CLASSIFICATION_LEVEL)
+    classification_suffix: Optional[str] = Field(None, max_length=CLASSIFICATION_SUFFIX)
 
 class EvidenceUpdate(BaseModel):
     """PATCH /evidence/{id}: every field optional; only the ones sent apply.
     A null classification or link clears it."""
     # Caps are the column sizes (models/evidence.py).
-    description: Optional[str] = Field(None, max_length=500)
+    description: Optional[str] = Field(None, max_length=SHORT_DESCRIPTION)
     include_in_report: Optional[bool] = None
-    classification_level: Optional[str] = Field(None, max_length=20)
-    classification_suffix: Optional[str] = Field(None, max_length=120)
+    classification_level: Optional[str] = Field(None, max_length=CLASSIFICATION_LEVEL)
+    classification_suffix: Optional[str] = Field(None, max_length=CLASSIFICATION_SUFFIX)
     finding_id: Optional[str] = Field(None, max_length=UUID_FIELD)
     testcase_id: Optional[str] = Field(None, max_length=UUID_FIELD)
 

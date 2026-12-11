@@ -6,12 +6,13 @@ from auth.rbac import _STATS_SCOPE_MODE_VALID
 from models.user import UserRole
 from schemas.base import Instant
 from pydantic import BaseModel, EmailStr, Field, field_validator
+from schemas._field_limits import EMAIL, NAME, PASSWORD, SCORE_MODEL, USERNAME
 from schemas.user import _validate_password_bcrypt_safe, normalize_username
 from typing import Annotated, List, Optional, Optional as _Opt
 
 
 class AdminUserCreate(BaseModel):
-    username: str = Field(..., min_length=2, max_length=50)
+    username: str = Field(..., min_length=2, max_length=USERNAME)
     # GHSA-7x2f-ff7r-h388 #11 (CWE-178): admin-create previously used
     # `str` (raw text) for the email field while self-register uses
     # `EmailStr` — the two paths validated to different rules, so an
@@ -20,9 +21,9 @@ class AdminUserCreate(BaseModel):
     # check in the uniqueness query and create a shadow account.
     # Switched to EmailStr for shape parity and force-lowercase for
     # canonicalisation across both paths.
-    email: EmailStr = Field(..., max_length=254)
-    password: str = Field(..., min_length=8, max_length=256)
-    full_name: Optional[str] = Field("", max_length=255)
+    email: EmailStr = Field(..., max_length=EMAIL)
+    password: str = Field(..., min_length=8, max_length=PASSWORD)
+    full_name: Optional[str] = Field("", max_length=NAME)
     # Same 72-byte bcrypt guard as self-registration (schemas/user.py).
     _v_password_bcrypt = field_validator("password")(_validate_password_bcrypt_safe)
     role: UserRole = UserRole.OPERATOR
@@ -83,9 +84,9 @@ class ScoringPolicyResponse(BaseModel):
 
 class ScoringPolicyUpdate(BaseModel):
     # Model ids match findings.score_model (String(64)).
-    enabled_models: Optional[List[Annotated[str, Field(max_length=64)]]] = Field(None, max_length=100)
-    default_model: Optional[str] = Field(None, max_length=64)
-    locked_model: Optional[str] = Field(None, max_length=64)
+    enabled_models: Optional[List[Annotated[str, Field(max_length=SCORE_MODEL)]]] = Field(None, max_length=100)
+    default_model: Optional[str] = Field(None, max_length=SCORE_MODEL)
+    locked_model: Optional[str] = Field(None, max_length=SCORE_MODEL)
 
 
 class DeletedEngagementLogGroupResponse(BaseModel):

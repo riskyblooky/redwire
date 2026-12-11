@@ -7,12 +7,14 @@ from schemas.rbac import EngagementAssignmentCreate, EngagementAssignmentRespons
 from schemas.client import ClientResponse as ClientSchemaResponse
 from schemas.finding import TagSummary
 from schemas._field_limits import (
+    CLASSIFICATION_LEVEL,
+    CLASSIFICATION_SUFFIX,
     ID_LIST,
     IdStr,
-    ENUM_STR,
     LONG_TEXT,
     NAME,
-    SHORT_LABEL,
+    NARROW_LABEL,
+    SCORE_MODEL,
     UUID_FIELD,
 )
 from schemas.base import Instant, ResponseModel, WallClock, read_fields
@@ -42,7 +44,7 @@ class EngagementBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=NAME)
     client_name: str = Field(..., min_length=1, max_length=NAME)
     client_id: Optional[str] = Field(None, max_length=UUID_FIELD)
-    engagement_type: str = Field(..., max_length=SHORT_LABEL)
+    engagement_type: str = Field(..., max_length=NARROW_LABEL)
     status: Optional[EngagementStatus] = ENGAGEMENT_INITIAL
     description: Optional[str] = Field(None, max_length=LONG_TEXT)
     scope: Optional[str] = Field(None, max_length=LONG_TEXT)
@@ -51,13 +53,13 @@ class EngagementBase(BaseModel):
     end_date: Optional[WallClock] = None
     # Portion marking
     marking_profile_id: Optional[str] = Field(None, max_length=UUID_FIELD)
-    default_classification_level: Optional[str] = Field(None, max_length=ENUM_STR)
-    default_classification_suffix: Optional[str] = Field(None, max_length=SHORT_LABEL)
-    ceiling_classification_level: Optional[str] = Field(None, max_length=ENUM_STR)
+    default_classification_level: Optional[str] = Field(None, max_length=CLASSIFICATION_LEVEL)
+    default_classification_suffix: Optional[str] = Field(None, max_length=CLASSIFICATION_SUFFIX)
+    ceiling_classification_level: Optional[str] = Field(None, max_length=CLASSIFICATION_LEVEL)
     custom_fields: Optional[dict] = None
     # Scoring policy: allowed model ids (null ⇒ inherit site), default model id.
-    allowed_score_models: Optional[List[Annotated[str, Field(max_length=64)]]] = Field(None, max_length=100)
-    default_score_model: Optional[str] = Field(None, max_length=64)
+    allowed_score_models: Optional[List[Annotated[str, Field(max_length=SCORE_MODEL)]]] = Field(None, max_length=100)
+    default_score_model: Optional[str] = Field(None, max_length=SCORE_MODEL)
 
 class EngagementCreate(EngagementBase):
     # Override the Base's optional start_date to hard-require it at
@@ -77,7 +79,7 @@ class EngagementUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=NAME)
     client_name: Optional[str] = Field(None, min_length=1, max_length=NAME)
     client_id: Optional[str] = Field(None, max_length=UUID_FIELD)
-    engagement_type: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    engagement_type: Optional[str] = Field(None, max_length=NARROW_LABEL)
     status: Optional[EngagementStatus] = None
     description: Optional[str] = Field(None, max_length=LONG_TEXT)
     scope: Optional[str] = Field(None, max_length=LONG_TEXT)
@@ -85,16 +87,16 @@ class EngagementUpdate(BaseModel):
     start_date: Optional[WallClock] = None
     end_date: Optional[WallClock] = None
     marking_profile_id: Optional[str] = Field(None, max_length=UUID_FIELD)
-    default_classification_level: Optional[str] = Field(None, max_length=ENUM_STR)
-    default_classification_suffix: Optional[str] = Field(None, max_length=SHORT_LABEL)
-    ceiling_classification_level: Optional[str] = Field(None, max_length=ENUM_STR)
+    default_classification_level: Optional[str] = Field(None, max_length=CLASSIFICATION_LEVEL)
+    default_classification_suffix: Optional[str] = Field(None, max_length=CLASSIFICATION_SUFFIX)
+    ceiling_classification_level: Optional[str] = Field(None, max_length=CLASSIFICATION_LEVEL)
     assigned_user_ids: Optional[List[IdStr]] = Field(None, max_length=ID_LIST)
     assignments: Optional[List[EngagementAssignmentCreate]] = Field(None, max_length=ID_LIST)
     # None = don't touch, [] = clear all — same semantics as findings.
     tag_ids: Optional[List[IdStr]] = Field(None, max_length=ID_LIST)
     custom_fields: Optional[dict] = None
-    allowed_score_models: Optional[List[Annotated[str, Field(max_length=64)]]] = Field(None, max_length=100)
-    default_score_model: Optional[str] = Field(None, max_length=64)
+    allowed_score_models: Optional[List[Annotated[str, Field(max_length=SCORE_MODEL)]]] = Field(None, max_length=100)
+    default_score_model: Optional[str] = Field(None, max_length=SCORE_MODEL)
 
 class EngagementResponse(read_fields(EngagementBase)):
     id: str

@@ -3,6 +3,7 @@
 from typing import Optional
 
 from pydantic import BaseModel, Field
+from schemas._field_limits import HEX_COLOR, NARROW_LABEL, SHORT_ENUM_STR, STATUS_KEY
 
 _HEX = r"^#[0-9a-fA-F]{6}$"
 _KEY = r"^[A-Z][A-Z0-9_]{0,49}$"
@@ -31,16 +32,16 @@ class DetectionResultCatalogResponse(BaseModel):
 
 
 class DetectionResultCreate(BaseModel):
-    key: Optional[str] = Field(None, max_length=50, pattern=_KEY)
-    label: str = Field(..., min_length=1, max_length=100)
-    color: str = Field("#64748b", max_length=7, pattern=_HEX)
-    outcome: str = Field(..., max_length=20)
+    key: Optional[str] = Field(None, max_length=STATUS_KEY, pattern=_KEY)
+    label: str = Field(..., min_length=1, max_length=NARROW_LABEL)
+    color: str = Field("#64748b", max_length=HEX_COLOR, pattern=_HEX)
+    outcome: str = Field(..., max_length=SHORT_ENUM_STR)
 
 
 class DetectionResultUpdate(BaseModel):
-    label: Optional[str] = Field(None, min_length=1, max_length=100)
-    color: Optional[str] = Field(None, max_length=7, pattern=_HEX)
-    outcome: Optional[str] = Field(None, max_length=20)
+    label: Optional[str] = Field(None, min_length=1, max_length=NARROW_LABEL)
+    color: Optional[str] = Field(None, max_length=HEX_COLOR, pattern=_HEX)
+    outcome: Optional[str] = Field(None, max_length=SHORT_ENUM_STR)
 
 
 class DetectionResultOrder(BaseModel):

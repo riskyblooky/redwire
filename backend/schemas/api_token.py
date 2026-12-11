@@ -1,5 +1,6 @@
 """Pydantic schemas for API token endpoints."""
 from pydantic import BaseModel, Field, ConfigDict
+from schemas._field_limits import PASSWORD, SHORT_NAME, TOTP_CODE
 from schemas.base import Instant
 from typing import Optional
 from schemas.user_ref import UserRef
@@ -13,11 +14,11 @@ class ApiTokenCreate(BaseModel):
     enabled). SSO/LDAP users don't have a local password to verify against
     and currently skip this check; see GHSA-7rcx-8hqc-mm5f.
     """
-    name: str = Field(..., min_length=1, max_length=100)
+    name: str = Field(..., min_length=1, max_length=SHORT_NAME)
     permission: str = Field("ro", pattern="^(ro|rw)$")
     expires_at: Optional[Instant] = None
-    password: Optional[str] = Field(None, max_length=256)
-    totp_code: Optional[str] = Field(None, min_length=6, max_length=6)
+    password: Optional[str] = Field(None, max_length=PASSWORD)
+    totp_code: Optional[str] = Field(None, min_length=6, max_length=TOTP_CODE)
 
 
 class ApiTokenAdminCreate(ApiTokenCreate):

@@ -7,6 +7,9 @@ from schemas._field_limits import (
     HEX_COLOR,
     JSON_BLOB,
     NAME,
+    PAGE_SIZE_NAME,
+    REPORT_REFERENCE,
+    REPORT_VERSION,
     SHORT_LABEL,
     TITLE,
 )
@@ -35,7 +38,7 @@ class ReportThemeCreate(BaseModel):
     cover_title: str = Field("Security Assessment Report", max_length=TITLE)
     header_text: Optional[str] = Field(None, max_length=TITLE)
     footer_text: Optional[str] = Field("CONFIDENTIAL", max_length=TITLE)
-    page_size: str = Field("letter", max_length=ENUM_STR)
+    page_size: str = Field("letter", max_length=PAGE_SIZE_NAME)
     # Deepened controls (all optional; generator falls back to its defaults).
     severity_critical_color: Optional[str] = Field(None, max_length=HEX_COLOR)
     severity_high_color: Optional[str] = Field(None, max_length=HEX_COLOR)
@@ -45,18 +48,18 @@ class ReportThemeCreate(BaseModel):
     table_zebra_enabled: Optional[bool] = None
     table_alt_row_bg: Optional[str] = Field(None, max_length=HEX_COLOR)
     table_grid_color: Optional[str] = Field(None, max_length=HEX_COLOR)
-    header_left: Optional[str] = Field(None, max_length=TITLE)
-    header_center: Optional[str] = Field(None, max_length=TITLE)
-    header_right: Optional[str] = Field(None, max_length=TITLE)
-    footer_left: Optional[str] = Field(None, max_length=TITLE)
-    footer_center: Optional[str] = Field(None, max_length=TITLE)
-    footer_right: Optional[str] = Field(None, max_length=TITLE)
+    header_left: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    header_center: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    header_right: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    footer_left: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    footer_center: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    footer_right: Optional[str] = Field(None, max_length=SHORT_LABEL)
     show_page_x_of_y: Optional[bool] = None
     cover_template: Optional[str] = Field(None, max_length=ENUM_STR)
     cover_subtitle: Optional[str] = Field(None, max_length=TITLE)
     cover_background_base64: Optional[str] = Field(None, max_length=JSON_BLOB)
-    report_reference: Optional[str] = Field(None, max_length=SHORT_LABEL)
-    report_version: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    report_reference: Optional[str] = Field(None, max_length=REPORT_REFERENCE)
+    report_version: Optional[str] = Field(None, max_length=REPORT_VERSION)
     show_evidence_filenames: Optional[bool] = None
     show_finding_severity_bar: Optional[bool] = None
     show_section_title_background: Optional[bool] = None
@@ -82,7 +85,7 @@ class ReportThemeUpdate(BaseModel):
     cover_title: Optional[str] = Field(None, max_length=TITLE)
     header_text: Optional[str] = Field(None, max_length=TITLE)
     footer_text: Optional[str] = Field(None, max_length=TITLE)
-    page_size: Optional[str] = Field(None, max_length=ENUM_STR)
+    page_size: Optional[str] = Field(None, max_length=PAGE_SIZE_NAME)
     severity_critical_color: Optional[str] = Field(None, max_length=HEX_COLOR)
     severity_high_color: Optional[str] = Field(None, max_length=HEX_COLOR)
     severity_medium_color: Optional[str] = Field(None, max_length=HEX_COLOR)
@@ -91,18 +94,18 @@ class ReportThemeUpdate(BaseModel):
     table_zebra_enabled: Optional[bool] = None
     table_alt_row_bg: Optional[str] = Field(None, max_length=HEX_COLOR)
     table_grid_color: Optional[str] = Field(None, max_length=HEX_COLOR)
-    header_left: Optional[str] = Field(None, max_length=TITLE)
-    header_center: Optional[str] = Field(None, max_length=TITLE)
-    header_right: Optional[str] = Field(None, max_length=TITLE)
-    footer_left: Optional[str] = Field(None, max_length=TITLE)
-    footer_center: Optional[str] = Field(None, max_length=TITLE)
-    footer_right: Optional[str] = Field(None, max_length=TITLE)
+    header_left: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    header_center: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    header_right: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    footer_left: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    footer_center: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    footer_right: Optional[str] = Field(None, max_length=SHORT_LABEL)
     show_page_x_of_y: Optional[bool] = None
     cover_template: Optional[str] = Field(None, max_length=ENUM_STR)
     cover_subtitle: Optional[str] = Field(None, max_length=TITLE)
     cover_background_base64: Optional[str] = Field(None, max_length=JSON_BLOB)
-    report_reference: Optional[str] = Field(None, max_length=SHORT_LABEL)
-    report_version: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    report_reference: Optional[str] = Field(None, max_length=REPORT_REFERENCE)
+    report_version: Optional[str] = Field(None, max_length=REPORT_VERSION)
     show_evidence_filenames: Optional[bool] = None
     show_finding_severity_bar: Optional[bool] = None
     show_section_title_background: Optional[bool] = None

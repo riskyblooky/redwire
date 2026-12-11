@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pydantic import BaseModel, Field, ConfigDict
+from schemas._field_limits import EVENT_TYPE
 from schemas.base import Instant, ResponseModel
 from schemas.user_ref import UserRef
 from typing import Optional
@@ -35,6 +36,6 @@ class NotificationPreferenceResponse(BaseModel):
 
 
 class NotificationPreferenceUpdate(BaseModel):
-    event_type: str = Field(..., max_length=64)
+    event_type: str = Field(..., max_length=EVENT_TYPE)
     site_muted: bool
     email_muted: bool

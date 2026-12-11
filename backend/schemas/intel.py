@@ -3,9 +3,12 @@ from typing import Optional, List
 from models.intel_item import IntelItemType, IntelSeverity
 from utils.ssrf import validate_outbound_url_sync, OutboundURLError
 from schemas._field_limits import (
+    CVE_ID,
     ENUM_STR,
+    FEED_URL,
     LONG_TEXT,
     NAME,
+    SHORT_ENUM_STR,
     SHORT_LABEL,
     SLUG,
     TITLE,
@@ -18,8 +21,8 @@ from schemas.base import Instant, ResponseModel
 
 class IntelFeedCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=NAME)
-    url: str = Field(..., min_length=1, max_length=URL)
-    feed_type: str = Field("RSS", max_length=ENUM_STR)
+    url: str = Field(..., min_length=1, max_length=FEED_URL)
+    feed_type: str = Field("RSS", max_length=SHORT_ENUM_STR)
     enabled: bool = True
     verify_tls: bool = True
 
@@ -38,8 +41,8 @@ class IntelFeedCreate(BaseModel):
 class IntelFeedUpdate(BaseModel):
     """Partial update: only the fields sent change."""
     name: Optional[str] = Field(None, min_length=1, max_length=NAME)
-    url: Optional[str] = Field(None, min_length=1, max_length=URL)
-    feed_type: Optional[str] = Field(None, max_length=ENUM_STR)
+    url: Optional[str] = Field(None, min_length=1, max_length=FEED_URL)
+    feed_type: Optional[str] = Field(None, max_length=SHORT_ENUM_STR)
     enabled: Optional[bool] = None
     verify_tls: Optional[bool] = None
 
@@ -88,7 +91,7 @@ class IntelItemCreate(BaseModel):
     source_url: Optional[str] = Field(None, max_length=URL)
     item_type: IntelItemType = IntelItemType.OTHER
     severity: Optional[IntelSeverity] = None
-    cve_id: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    cve_id: Optional[str] = Field(None, max_length=CVE_ID)
     published_at: Optional[Instant] = None
 
     _v_source_url = field_validator("source_url")(_validate_source_url)
@@ -101,7 +104,7 @@ class IntelItemUpdate(BaseModel):
     source_url: Optional[str] = Field(None, max_length=URL)
     item_type: Optional[IntelItemType] = None
     severity: Optional[IntelSeverity] = None
-    cve_id: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    cve_id: Optional[str] = Field(None, max_length=CVE_ID)
 
     _v_source_url = field_validator("source_url")(_validate_source_url)
 

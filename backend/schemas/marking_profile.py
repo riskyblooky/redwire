@@ -1,4 +1,5 @@
 from pydantic import BaseModel, Field, field_validator, ConfigDict
+from schemas._field_limits import NAME, SHORT_ENUM_STR, SHORT_TEXT
 from schemas.base import Instant
 from typing import List, Optional
 
@@ -31,8 +32,8 @@ def _validate_anchors(v: List[str]) -> List[str]:
 
 
 class MarkingProfileCreate(BaseModel):
-    name: str = Field(..., max_length=255)
-    description: Optional[str] = Field(None, max_length=2000)
+    name: str = Field(..., max_length=NAME)
+    description: Optional[str] = Field(None, max_length=SHORT_TEXT)
     scheme: MarkingScheme = MarkingScheme.IC_DOD
     levels: List[MarkingLevel] = []
     enforcement: MarkingEnforcement = MarkingEnforcement.WARN
@@ -42,8 +43,8 @@ class MarkingProfileCreate(BaseModel):
     table_per_row_marks: bool = False
     stamp_images: bool = False
     show_legend: bool = True
-    distribution_statement: Optional[str] = Field(None, max_length=2000)
-    static_heading_marks: Optional[str] = Field(None, max_length=20)  # LOWEST | INHERIT
+    distribution_statement: Optional[str] = Field(None, max_length=SHORT_TEXT)
+    static_heading_marks: Optional[str] = Field(None, max_length=SHORT_ENUM_STR)  # LOWEST | INHERIT
     is_default: bool = False
 
     @field_validator("image_mark_anchors", "table_mark_anchors")
@@ -53,8 +54,8 @@ class MarkingProfileCreate(BaseModel):
 
 
 class MarkingProfileUpdate(BaseModel):
-    name: Optional[str] = Field(None, max_length=255)
-    description: Optional[str] = Field(None, max_length=2000)
+    name: Optional[str] = Field(None, max_length=NAME)
+    description: Optional[str] = Field(None, max_length=SHORT_TEXT)
     scheme: Optional[MarkingScheme] = None
     levels: Optional[List[MarkingLevel]] = None
     enforcement: Optional[MarkingEnforcement] = None
@@ -64,8 +65,8 @@ class MarkingProfileUpdate(BaseModel):
     table_per_row_marks: Optional[bool] = None
     stamp_images: Optional[bool] = None
     show_legend: Optional[bool] = None
-    distribution_statement: Optional[str] = Field(None, max_length=2000)
-    static_heading_marks: Optional[str] = Field(None, max_length=20)
+    distribution_statement: Optional[str] = Field(None, max_length=SHORT_TEXT)
+    static_heading_marks: Optional[str] = Field(None, max_length=SHORT_ENUM_STR)
     is_default: Optional[bool] = None
 
     @field_validator("image_mark_anchors", "table_mark_anchors")

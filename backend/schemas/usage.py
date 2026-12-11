@@ -5,12 +5,13 @@ from __future__ import annotations
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
+from schemas._field_limits import IDENTIFIER
 
 from schemas.base import ResponseModel
 
 
 class UsageEvent(BaseModel):
-    k: str = Field(..., max_length=64)
+    k: str = Field(..., max_length=IDENTIFIER)
     t: Literal["VIEW", "CLICK"]
     n: int = Field(1, ge=1, le=1000)
 

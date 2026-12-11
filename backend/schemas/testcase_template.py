@@ -2,16 +2,12 @@ from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant, read_fields
 from typing import Optional
 from models.template_status import TemplateStatus
-from schemas._field_limits import (
-    LONG_TEXT,
-    SHORT_LABEL,
-    TITLE,
-)
+from schemas._field_limits import LONG_TEXT, NARROW_LABEL, TITLE
 
 
 class TestCaseTemplateBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=TITLE)
-    category: str = Field(..., max_length=SHORT_LABEL)
+    category: str = Field(..., max_length=NARROW_LABEL)
     description: str = Field(..., max_length=LONG_TEXT)
     steps: Optional[str] = Field(None, max_length=LONG_TEXT)
     expected_result: Optional[str] = Field(None, max_length=LONG_TEXT)
@@ -24,7 +20,7 @@ class TestCaseTemplateCreate(TestCaseTemplateBase):
 
 class TestCaseTemplateUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=TITLE)
-    category: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    category: Optional[str] = Field(None, max_length=NARROW_LABEL)
     description: Optional[str] = Field(None, max_length=LONG_TEXT)
     steps: Optional[str] = Field(None, max_length=LONG_TEXT)
     expected_result: Optional[str] = Field(None, max_length=LONG_TEXT)

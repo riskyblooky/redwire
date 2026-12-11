@@ -8,7 +8,19 @@ from schemas.base import ResponseModel, Timestamp
 from models.user import UserRole
 from pydantic import BaseModel
 from pydantic import Field
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
+from schemas._field_limits import (
+    DESCRIPTION,
+    ENUM_STR,
+    EVENT_TYPE,
+    IDENTIFIER,
+    LONG_TEXT,
+    MESSAGE,
+    NAME,
+    TITLE,
+    URL,
+    UUID_FIELD,
+)
 from typing import List
 from utils.automation_secrets import MASK
 from utils.ssrf import OutboundURLError
@@ -71,9 +83,18 @@ def _email_domain_allowlist() -> Optional[set[str]]:
 
 
 class ConditionSchema(BaseModel):
-    field: str = Field(..., max_length=64)
-    operator: str = Field(..., max_length=32)  # equals, not_equals, contains, in
+    field: str = Field(..., max_length=IDENTIFIER)
+    operator: str = Field(..., max_length=ENUM_STR)  # equals, not_equals, contains, in
     value: str = Field(..., max_length=2048)
+
+    @model_validator(mode="after")
+    def _canonical_resource_type(self):
+        # Deprecated alias: rules saved by old clients may still say
+        # resource_type "vault"; activity rows carry "vault_item" now.
+        if self.field == "resource_type":
+            from models.discussion import canonical_resource_type_csv
+            self.value = canonical_resource_type_csv(self.value)
+        return self
 
     @field_validator("field")
     @classmethod
@@ -96,16 +117,16 @@ class ConditionSchema(BaseModel):
 
 
 class ActionSchema(BaseModel):
-    type: str = Field(..., max_length=32)  # notify_users, notify_role, webhook, email, add_tags
+    type: str = Field(..., max_length=ENUM_STR)  # notify_users, notify_role, webhook, email, add_tags
     user_ids: Optional[List[str]] = None
-    message: Optional[str] = Field(None, max_length=8192)
-    role: Optional[str] = Field(None, max_length=32)
-    url: Optional[str] = Field(None, max_length=2048)
+    message: Optional[str] = Field(None, max_length=MESSAGE)
+    role: Optional[str] = Field(None, max_length=ENUM_STR)
+    url: Optional[str] = Field(None, max_length=URL)
     method: Optional[str] = Field("POST", max_length=8)
     headers: Optional[dict] = None
-    body_template: Optional[str] = Field(None, max_length=65536)
+    body_template: Optional[str] = Field(None, max_length=LONG_TEXT)
     recipients: Optional[List[str]] = None
-    subject: Optional[str] = Field(None, max_length=500)
+    subject: Optional[str] = Field(None, max_length=TITLE)
     # (No `body`: it was accepted and stored but never read — the email
     # action renders body_template. A client still sending it is ignored.)
     tag_ids: Optional[List[str]] = None
@@ -177,16 +198,16 @@ class ActionSchema(BaseModel):
 
 
 class AutomationCreate(BaseModel):
-    name: str = Field(..., max_length=255)
-    description: Optional[str] = Field(None, max_length=32768)
-    trigger_type: str = Field(..., max_length=64)
+    name: str = Field(..., max_length=NAME)
+    description: Optional[str] = Field(None, max_length=DESCRIPTION)
+    trigger_type: str = Field(..., max_length=EVENT_TYPE)
     conditions: List[ConditionSchema] = []
     actions: List[ActionSchema] = []
     is_enabled: bool = True
     # GHSA-jvcx-44v2-gc9m: None = global rule (requires VIEW_ALL_ENGAGEMENTS);
     # a UUID scopes the rule to a single engagement (requires engagement_view
     # on that engagement). Enforced in the create handler.
-    engagement_id: Optional[str] = Field(None, max_length=64)
+    engagement_id: Optional[str] = Field(None, max_length=UUID_FIELD)
     # Personal rule flag. When True, the rule is scoped to the requesting
     # user: owner_user_id is set to their id, actions are forced to
     # notify-self, and the engine only dispatches when the triggering event
@@ -195,9 +216,9 @@ class AutomationCreate(BaseModel):
 
 
 class AutomationUpdate(BaseModel):
-    name: Optional[str] = Field(None, max_length=255)
-    description: Optional[str] = Field(None, max_length=32768)
-    trigger_type: Optional[str] = Field(None, max_length=64)
+    name: Optional[str] = Field(None, max_length=NAME)
+    description: Optional[str] = Field(None, max_length=DESCRIPTION)
+    trigger_type: Optional[str] = Field(None, max_length=EVENT_TYPE)
     conditions: Optional[List[ConditionSchema]] = None
     actions: Optional[List[ActionSchema]] = None
     is_enabled: Optional[bool] = None

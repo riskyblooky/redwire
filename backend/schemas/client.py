@@ -130,4 +130,4 @@ class ClientAccessEntry(ResponseModel):
 
 
 class ClientAccessGrant(BaseModel):
-    user_id: str = Field(..., min_length=1, max_length=64)
+    user_id: str = Field(..., min_length=1, max_length=UUID_FIELD)

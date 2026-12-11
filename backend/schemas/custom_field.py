@@ -3,16 +3,17 @@ Values live on each entity's ``custom_fields`` dict and are validated by
 ``utils/custom_fields.py``, not here."""
 from typing import Optional, List
 from pydantic import BaseModel, Field, ConfigDict
+from schemas._field_limits import FIELD_LABEL, IDENTIFIER, PLACEHOLDER, SHORT_ENUM_STR, SHORT_TEXT
 
 
 class CustomFieldDefinitionBase(BaseModel):
-    field_key: Optional[str] = Field(None, max_length=64)  # auto-slugged from label if omitted
-    label: str = Field(..., min_length=1, max_length=120)
-    field_type: str = Field("text", max_length=20)
+    field_key: Optional[str] = Field(None, max_length=IDENTIFIER)  # auto-slugged from label if omitted
+    label: str = Field(..., min_length=1, max_length=FIELD_LABEL)
+    field_type: str = Field("text", max_length=SHORT_ENUM_STR)
     options: Optional[List[str]] = None
     required: bool = False
-    help_text: Optional[str] = Field(None, max_length=2000)
-    placeholder: Optional[str] = Field(None, max_length=200)
+    help_text: Optional[str] = Field(None, max_length=SHORT_TEXT)
+    placeholder: Optional[str] = Field(None, max_length=PLACEHOLDER)
     position: Optional[int] = Field(None, ge=0)
     show_in_list: bool = False
     show_in_report: bool = False
@@ -23,12 +24,12 @@ class CustomFieldDefinitionCreate(CustomFieldDefinitionBase):
 
 
 class CustomFieldDefinitionUpdate(BaseModel):
-    label: Optional[str] = Field(None, min_length=1, max_length=120)
-    field_type: Optional[str] = Field(None, max_length=20)
+    label: Optional[str] = Field(None, min_length=1, max_length=FIELD_LABEL)
+    field_type: Optional[str] = Field(None, max_length=SHORT_ENUM_STR)
     options: Optional[List[str]] = None
     required: Optional[bool] = None
-    help_text: Optional[str] = Field(None, max_length=2000)
-    placeholder: Optional[str] = Field(None, max_length=200)
+    help_text: Optional[str] = Field(None, max_length=SHORT_TEXT)
+    placeholder: Optional[str] = Field(None, max_length=PLACEHOLDER)
     position: Optional[int] = Field(None, ge=0)
     show_in_list: Optional[bool] = None
     show_in_report: Optional[bool] = None

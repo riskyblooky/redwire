@@ -1,4 +1,17 @@
 from pydantic import BaseModel, EmailStr, Field, computed_field, field_validator, ConfigDict
+from schemas._field_limits import (
+    EMAIL,
+    HEX_COLOR,
+    NAME,
+    PASSWORD,
+    PROFILE_PHOTO,
+    SHORT_ENUM_STR,
+    THEME_KEY,
+    TOKEN,
+    TOTP_CODE,
+    USERNAME,
+    UUID_FIELD,
+)
 from typing import Optional, List
 import re
 import unicodedata
@@ -66,10 +79,10 @@ def normalize_username(v: str) -> str:
 
 
 class UserBase(BaseModel):
-    username: str = Field(..., min_length=2, max_length=50)
-    email: EmailStr = Field(..., max_length=254)  # RFC 5321
-    full_name: Optional[str] = Field(None, max_length=255)
-    profile_photo: Optional[str] = Field(None, max_length=255)
+    username: str = Field(..., min_length=2, max_length=USERNAME)
+    email: EmailStr = Field(..., max_length=EMAIL)  # RFC 5321
+    full_name: Optional[str] = Field(None, max_length=NAME)
+    profile_photo: Optional[str] = Field(None, max_length=PROFILE_PHOTO)
 
     @field_validator("username")
     @classmethod
@@ -91,7 +104,7 @@ class UserCreate(UserBase):
     # bcrypt truncates at 72 bytes, but 256 leaves headroom for future hashes (argon2 etc.).
     # The _validate_password_bcrypt_safe validator enforces the ACTUAL bcrypt-safe
     # byte cap of 72 (GHSA-fp33-983q-99r9 #4) — max_length is the alloc guard only.
-    password: str = Field(..., min_length=8, max_length=256)
+    password: str = Field(..., min_length=8, max_length=PASSWORD)
     registration_code: Optional[str] = Field(default=None, max_length=64)
 
     _v_password_bcrypt = field_validator("password")(_validate_password_bcrypt_safe)
@@ -101,26 +114,26 @@ ALLOWED_PALETTES = {"aurora", "operator", "half-dark", "light"}
 
 
 class UserUpdate(BaseModel):
-    email: Optional[EmailStr] = Field(None, max_length=254)
-    full_name: Optional[str] = Field(None, max_length=255)
-    profile_photo: Optional[str] = Field(None, max_length=255)
+    email: Optional[EmailStr] = Field(None, max_length=EMAIL)
+    full_name: Optional[str] = Field(None, max_length=NAME)
+    profile_photo: Optional[str] = Field(None, max_length=PROFILE_PHOTO)
     role: Optional[UserRole] = None
     is_active: Optional[bool] = None
     group_ids: Optional[List[str]] = None
-    theme_preference: Optional[str] = Field(None, max_length=32)
-    theme_palette: Optional[str] = Field(None, max_length=32)
-    theme_accent_custom: Optional[str] = Field(None, max_length=7)
+    theme_preference: Optional[str] = Field(None, max_length=THEME_KEY)
+    theme_palette: Optional[str] = Field(None, max_length=THEME_KEY)
+    theme_accent_custom: Optional[str] = Field(None, max_length=HEX_COLOR)
     # Required when changing `email` on the self-update endpoint
     # (GHSA-hc9w-hggj-r52w): email is the password-reset identity,
     # so a credential-class proof-of-possession is required.
-    current_password: Optional[str] = Field(None, max_length=256)
-    totp_code: Optional[str] = Field(None, min_length=6, max_length=6)
+    current_password: Optional[str] = Field(None, max_length=PASSWORD)
+    totp_code: Optional[str] = Field(None, min_length=6, max_length=TOTP_CODE)
 
 class UserPasswordUpdate(BaseModel):
     # max_length caps the per-request allocation. GHSA-8r3m-6x57-pg97 follow-up.
-    old_password: str = Field(..., max_length=256)
-    new_password: str = Field(..., min_length=8, max_length=256)
-    totp_code: Optional[str] = Field(None, min_length=6, max_length=6)
+    old_password: str = Field(..., max_length=PASSWORD)
+    new_password: str = Field(..., min_length=8, max_length=PASSWORD)
+    totp_code: Optional[str] = Field(None, min_length=6, max_length=TOTP_CODE)
 
     # GHSA-fp33-983q-99r9 #4: new_password gets the bcrypt-safe byte-length
     # check. old_password intentionally does NOT — legacy passwords set
@@ -199,9 +212,9 @@ class UserSummary(BaseModel):
 
 class UserLogin(BaseModel):
     # max_length caps unauth body allocation before the route runs (GHSA-8r3m-6x57-pg97).
-    username: str = Field(..., max_length=50)
-    password: str = Field(..., max_length=256)
-    totp_code: Optional[str] = Field(default=None, min_length=6, max_length=6)
+    username: str = Field(..., max_length=USERNAME)
+    password: str = Field(..., max_length=PASSWORD)
+    totp_code: Optional[str] = Field(default=None, min_length=6, max_length=TOTP_CODE)
 
     @field_validator("username")
     @classmethod
@@ -257,7 +270,7 @@ class TokenRefresh(BaseModel):
     # /auth/refresh has no @limiter decorator and the value is fed through
     # decode_token -> jwt.decode -- O(n) over attacker-controlled data.
     # max_length caps the per-request allocation. GHSA-8r3m-6x57-pg97.
-    refresh_token: str = Field(..., max_length=4096)
+    refresh_token: str = Field(..., max_length=TOKEN)
 
 class TotpSetupResponse(BaseModel):
     secret: str
@@ -266,10 +279,10 @@ class TotpSetupResponse(BaseModel):
 
 class TotpSetupRequest(BaseModel):
     # max_length caps body allocation before the route runs. GHSA-8r3m-6x57-pg97 follow-up.
-    password: str = Field(..., max_length=256)
+    password: str = Field(..., max_length=PASSWORD)
 
 class TotpVerifyRequest(BaseModel):
-    code: str = Field(..., min_length=6, max_length=6)
+    code: str = Field(..., min_length=6, max_length=TOTP_CODE)
 
 
 class TwoFactorVerifyRequest(BaseModel):
@@ -303,8 +316,8 @@ class RecoveryCodesRegenerateRequest(BaseModel):
     recovery codes is a credential-class event, same shape as
     ``/totp/disable``.
     """
-    password: str = Field(..., max_length=256)
-    code: str = Field(..., min_length=6, max_length=6)
+    password: str = Field(..., max_length=PASSWORD)
+    code: str = Field(..., min_length=6, max_length=TOTP_CODE)
 
 
 class RecoveryCodesResponse(BaseModel):
@@ -315,15 +328,15 @@ class RecoveryCodesResponse(BaseModel):
 
 class TotpDisableRequest(BaseModel):
     # max_length caps body allocation before the route runs (GHSA-8r3m-6x57-pg97).
-    password: str = Field(..., max_length=256)
-    code: str = Field(..., min_length=6, max_length=6)
+    password: str = Field(..., max_length=PASSWORD)
+    code: str = Field(..., min_length=6, max_length=TOTP_CODE)
 
 
 
 class ForceChangePasswordRequest(BaseModel):
     # max_length caps body allocation before the route runs. GHSA-8r3m-6x57-pg97 follow-up.
-    current_password: str = Field(..., max_length=256)
-    new_password: str = Field(..., min_length=8, max_length=256)
+    current_password: str = Field(..., max_length=PASSWORD)
+    new_password: str = Field(..., min_length=8, max_length=PASSWORD)
     _v_new_password_bcrypt = field_validator("new_password")(_validate_password_bcrypt_safe)
 
 
@@ -331,5 +344,5 @@ class ForceChangePasswordRequest(BaseModel):
 class HeartbeatBody(BaseModel):
     """Optional resource context — set by the frontend to the record currently
     open (finding/testcase/asset/note). Enables per-resource time-on-task."""
-    resource_type: Optional[str] = Field(None, max_length=32)
-    resource_id: Optional[str] = Field(None, max_length=64)
+    resource_type: Optional[str] = Field(None, max_length=SHORT_ENUM_STR)
+    resource_id: Optional[str] = Field(None, max_length=UUID_FIELD)

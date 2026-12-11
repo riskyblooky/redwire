@@ -3,6 +3,7 @@
 from typing import Optional
 
 from pydantic import BaseModel, Field
+from schemas._field_limits import HEX_COLOR
 
 _HEX = r"^#[0-9a-fA-F]{6}$"
 
@@ -21,7 +22,7 @@ class TemplateWorkflowResponse(BaseModel):
 
 class TemplateStatusDisplay(BaseModel):
     label: Optional[str] = Field(None, min_length=1, max_length=50)
-    color: Optional[str] = Field(None, max_length=7, pattern=_HEX)
+    color: Optional[str] = Field(None, max_length=HEX_COLOR, pattern=_HEX)
 
 
 class TemplateWorkflowUpdate(BaseModel):

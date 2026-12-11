@@ -1,11 +1,11 @@
 from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant, read_fields
 from typing import Optional
-from schemas._field_limits import NAME, SHORT_TOKEN
+from schemas._field_limits import NARROW_LABEL, REGISTRATION_CODE, SHORT_TOKEN
 
 class RegistrationCodeBase(BaseModel):
-    code: str = Field(..., max_length=SHORT_TOKEN)
-    label: Optional[str] = Field(None, max_length=NAME)
+    code: str = Field(..., max_length=REGISTRATION_CODE)
+    label: Optional[str] = Field(None, max_length=NARROW_LABEL)
     max_uses: int = 1
     expires_at: Optional[Instant] = None
     is_active: bool = True
@@ -18,7 +18,7 @@ class RegistrationCodeCreate(RegistrationCodeBase):
     code: Optional[str] = Field(None, max_length=SHORT_TOKEN)
 
 class RegistrationCodeUpdate(BaseModel):
-    label: Optional[str] = Field(None, max_length=NAME)
+    label: Optional[str] = Field(None, max_length=NARROW_LABEL)
     max_uses: Optional[int] = None
     expires_at: Optional[Instant] = None
     is_active: Optional[bool] = None

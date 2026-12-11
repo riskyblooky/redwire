@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pydantic import BaseModel, Field
+from schemas._field_limits import FIELD_LABEL, ICON
 from typing import List, Optional
 
 
@@ -15,14 +16,14 @@ class StatsPageLayoutItem(BaseModel):
 
 
 class StatsPageCreate(BaseModel):
-    name: str = Field(..., min_length=1, max_length=120)
-    icon: Optional[str] = Field(None, max_length=50)
+    name: str = Field(..., min_length=1, max_length=FIELD_LABEL)
+    icon: Optional[str] = Field(None, max_length=ICON)
     position: Optional[int] = Field(None, ge=0)
 
 
 class StatsPageUpdate(BaseModel):
-    name: Optional[str] = Field(None, min_length=1, max_length=120)
-    icon: Optional[str] = Field(None, max_length=50)
+    name: Optional[str] = Field(None, min_length=1, max_length=FIELD_LABEL)
+    icon: Optional[str] = Field(None, max_length=ICON)
     position: Optional[int] = Field(None, ge=0)
     is_active: Optional[bool] = None
 

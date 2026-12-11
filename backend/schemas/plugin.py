@@ -11,6 +11,7 @@ from pydantic import ConfigDict
 from schemas.base import ResponseModel
 from pydantic import BaseModel
 from pydantic import Field
+from schemas._field_limits import LONG_TEXT, PLUGIN_SETTING_KEY
 
 
 class _ManifestEntry(ResponseModel):
@@ -77,10 +78,10 @@ class PluginSettings(ResponseModel):
 
 
 class PluginSettingUpdate(BaseModel):
-    key: str = Field(..., max_length=128)
+    key: str = Field(..., max_length=PLUGIN_SETTING_KEY)
     # Plugin setting values can carry serialized config blobs — pick a cap
     # that survives larger JSON dumps but blocks the multi-MB-DoS path.
-    value: Optional[str] = Field(None, max_length=65536)
+    value: Optional[str] = Field(None, max_length=LONG_TEXT)
 
 
 class PluginSettingsUpdate(BaseModel):

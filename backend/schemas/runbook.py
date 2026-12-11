@@ -5,7 +5,7 @@ from models.template_status import TemplateStatus
 from schemas._field_limits import (
     LONG_TEXT,
     MAX_RUNBOOK_ITEMS,
-    SHORT_LABEL,
+    NARROW_LABEL,
     SLUG,
     TITLE,
     UUID_FIELD,
@@ -22,7 +22,7 @@ class RunbookItemCreate(BaseModel):
 class RunbookCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=TITLE)
     description: Optional[str] = Field(None, max_length=LONG_TEXT)
-    runbook_type: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    runbook_type: Optional[str] = Field(None, max_length=NARROW_LABEL)
     # GHSA-7x2f-ff7r-h388 #13 (CWE-770): items[] was unbounded, so a
     # single POST could enqueue N `db.add(RunbookItem(...))` calls for
     # any N the client sent. Cap at MAX_RUNBOOK_ITEMS.
@@ -32,7 +32,7 @@ class RunbookCreate(BaseModel):
 class RunbookUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=TITLE)
     description: Optional[str] = Field(None, max_length=LONG_TEXT)
-    runbook_type: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    runbook_type: Optional[str] = Field(None, max_length=NARROW_LABEL)
     items: Optional[List[RunbookItemCreate]] = Field(None, max_length=MAX_RUNBOOK_ITEMS)
 
 
@@ -94,4 +94,4 @@ class RunbookResponse(BaseModel):
 
 
 class RunbookApply(BaseModel):
-    parent_testcase_id: Optional[str] = Field(None, max_length=64)
+    parent_testcase_id: Optional[str] = Field(None, max_length=UUID_FIELD)

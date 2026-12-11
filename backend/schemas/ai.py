@@ -9,6 +9,7 @@ from pydantic import ConfigDict
 from schemas.base import ResponseModel
 from pydantic import BaseModel
 from pydantic import Field
+from schemas._field_limits import ENUM_STR, LONG_TEXT, NAME, SLUG, URL
 
 
 class ToolCatalogEntry(ResponseModel):
@@ -108,7 +109,7 @@ class ChatMessage(BaseModel):
     # GHSA-q4x9-5gmc-fxh5: constrain to user/assistant so a client can't
     # inject role="system" or role="tool" via the request body.
     role: Literal["user", "assistant"]
-    content: str = Field(..., max_length=65536)
+    content: str = Field(..., max_length=LONG_TEXT)
 
 
 class ChatRequest(BaseModel):
@@ -116,13 +117,13 @@ class ChatRequest(BaseModel):
     # "generate" (default) writes/edits field content; "review" runs the
     # bundled readability/AI-slop skill over editor_content and returns a
     # critique (never a rewrite). Editor path only; ignored for the chatbot.
-    mode: str = Field("generate", max_length=32)
-    editor_content: str = Field("", max_length=65536)
+    mode: str = Field("generate", max_length=ENUM_STR)
+    editor_content: str = Field("", max_length=LONG_TEXT)
     # Optional excerpt the user highlighted in the editor. When present the
     # editor prompt tells the model to act on this text only and return just
     # its replacement (see the /chat handler). Same 64KB transport cap as
     # editor_content; truncated to 8000 chars before it reaches the prompt.
-    editor_selection: str = Field("", max_length=65536)
+    editor_selection: str = Field("", max_length=LONG_TEXT)
     field_context: Optional[dict] = None  # { resourceType, fieldName }
     # Optional structured, read-only facts about the record being edited
     # (title / severity / CVSS / status / …), rendered into a context block in
@@ -140,8 +141,8 @@ class AiSettingsUpdate(BaseModel):
     # any reasonable auth token needs, and the underlying DB column is
     # already TEXT so there's no schema constraint to relax.
     ai_api_key: Optional[str] = Field(None, max_length=8192)
-    ai_api_url: Optional[str] = Field(None, max_length=2048)
-    ai_default_model: Optional[str] = Field(None, max_length=255)
+    ai_api_url: Optional[str] = Field(None, max_length=URL)
+    ai_default_model: Optional[str] = Field(None, max_length=NAME)
     # Per-provider toggle to skip TLS certificate verification on the
     # AI-API HTTP client. Same shape and use case as ldap_tls_verify:
     # some operators point RedWire at an internal AI gateway with a
@@ -193,5 +194,5 @@ class ToolApprovalDecisionBody(BaseModel):
 
 
 class McpCallToolRequest(BaseModel):
-    tool_name: str = Field(..., max_length=128)
+    tool_name: str = Field(..., max_length=SLUG)
     arguments: dict = {}

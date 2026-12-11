@@ -1,10 +1,6 @@
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional
-from schemas._field_limits import (
-    DESCRIPTION,
-    ENUM_STR,
-    NAME,
-)
+from schemas._field_limits import DESCRIPTION, NAME, SHORT_ENUM_STR
 from schemas.base import Instant, ResponseModel, WallClock, WallClockTimestamp, read_fields
 
 class CalendarEventBase(BaseModel):
@@ -14,7 +10,7 @@ class CalendarEventBase(BaseModel):
     end_time: WallClock
     location: Optional[str] = Field(None, max_length=NAME)
     is_all_day: bool = False
-    event_type: str = Field("EVENT", max_length=ENUM_STR)  # EVENT or OOO
+    event_type: str = Field("EVENT", max_length=SHORT_ENUM_STR)  # EVENT or OOO
 
 class CalendarEventCreate(CalendarEventBase):
     pass
@@ -26,7 +22,7 @@ class CalendarEventUpdate(BaseModel):
     end_time: Optional[WallClock] = None
     location: Optional[str] = Field(None, max_length=NAME)
     is_all_day: Optional[bool] = None
-    event_type: Optional[str] = Field(None, max_length=ENUM_STR)
+    event_type: Optional[str] = Field(None, max_length=SHORT_ENUM_STR)
 
 class CalendarEventResponse(read_fields(CalendarEventBase)):
     id: str

@@ -9,7 +9,14 @@ from pydantic import BaseModel, Field, field_validator
 
 from schemas.base import ResponseModel, Timestamp
 from schemas.user_ref import UserRef
-from schemas._field_limits import DESCRIPTION, MAX_GRAPH_NODES, NAME, SHORT_LABEL, UUID_FIELD
+from schemas._field_limits import (
+    DESCRIPTION,
+    GRAPH_NODE_ID,
+    GRAPH_NODE_TYPE,
+    MAX_GRAPH_NODES,
+    NAME,
+    NARROW_LABEL,
+)
 
 # node id ("testcase-<uuid>", "attacker-<uuid>", ...) -> {"x": .., "y": .., ...}
 Positions = dict[str, dict[str, Any]]
@@ -44,19 +51,19 @@ class GraphLayoutPin(_CappedPositions):
 
 class AttackerCreate(BaseModel):
     name: str = Field("Threat Actor", min_length=1, max_length=NAME)
-    point_of_presence: str = Field("External", min_length=1, max_length=SHORT_LABEL)
+    point_of_presence: str = Field("External", min_length=1, max_length=NARROW_LABEL)
     description: Optional[str] = Field(None, max_length=DESCRIPTION)
 
 
 class AttackerUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=NAME)
-    point_of_presence: Optional[str] = Field(None, min_length=1, max_length=SHORT_LABEL)
+    point_of_presence: Optional[str] = Field(None, min_length=1, max_length=NARROW_LABEL)
     description: Optional[str] = Field(None, max_length=DESCRIPTION)
 
 
 class AttackerEdgeCreate(BaseModel):
-    target_node_id: str = Field(..., min_length=1, max_length=UUID_FIELD + SHORT_LABEL)
-    target_node_type: str = Field("testcase", min_length=1, max_length=50)
+    target_node_id: str = Field(..., min_length=1, max_length=GRAPH_NODE_ID)
+    target_node_type: str = Field("testcase", min_length=1, max_length=GRAPH_NODE_TYPE)
 
 
 # ── Responses ───────────────────────────────────────────────────────────

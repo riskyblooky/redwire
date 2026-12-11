@@ -2,11 +2,12 @@
 from typing import Optional
 
 from pydantic import BaseModel, Field
+from schemas._field_limits import SHORT_TEXT
 from schemas.base import Instant
 
 
 class TemplateRejectRequest(BaseModel):
-    review_note: str = Field(..., min_length=1, max_length=2000)
+    review_note: str = Field(..., min_length=1, max_length=SHORT_TEXT)
 
 
 class TemplateApproveRequest(BaseModel):

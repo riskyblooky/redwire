@@ -6,13 +6,17 @@ from schemas.evidence import EvidenceResponse
 from schemas.asset import AssetBase
 from scoring.display import outcome_label
 from schemas._field_limits import (
-    ID_LIST,
-    IdStr,
+    CLASSIFICATION_LEVEL,
+    CLASSIFICATION_SUFFIX,
     CVSS_VECTOR,
     DESCRIPTION,
-    ENUM_STR,
+    ID_LIST,
+    IdStr,
     LONG_TEXT,
+    REVIEW_STATUS,
+    SCORE_MODEL,
     SHORT_LABEL,
+    STATUS_KEY,
     TITLE,
     UUID_FIELD,
 )
@@ -75,13 +79,13 @@ class FindingBase(BaseModel):
     references: Optional[str] = Field(None, max_length=DESCRIPTION)
     cvss_score: Optional[float] = Field(None, ge=0.0, le=10.0)
     cvss_vector: Optional[str] = Field(None, max_length=CVSS_VECTOR)
-    classification_level: Optional[str] = Field(None, max_length=ENUM_STR)
-    classification_suffix: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    classification_level: Optional[str] = Field(None, max_length=CLASSIFICATION_LEVEL)
+    classification_suffix: Optional[str] = Field(None, max_length=CLASSIFICATION_SUFFIX)
     custom_fields: Optional[dict] = None
     # Pluggable scoring. When score_model + score_inputs are supplied, the server
     # authoritatively (re)computes severity / cvss_score / cvss_vector from the
     # model; otherwise the raw severity/cvss values above are accepted as-is.
-    score_model: Optional[str] = Field(None, max_length=64)
+    score_model: Optional[str] = Field(None, max_length=SCORE_MODEL)
     score_inputs: Optional[dict] = None
 
 class FindingCreate(FindingBase):
@@ -98,7 +102,7 @@ class FindingUpdate(BaseModel):
     description: Optional[str] = Field(None, min_length=1, max_length=LONG_TEXT)
     severity: Optional[Severity] = None
     # A finding_statuses key (checked against the configured statuses).
-    status: Optional[str] = Field(None, max_length=50)
+    status: Optional[str] = Field(None, max_length=STATUS_KEY)
     impact: Optional[str] = Field(None, max_length=LONG_TEXT)
     technical_details: Optional[str] = Field(None, max_length=LONG_TEXT)
     steps_to_reproduce: Optional[str] = Field(None, max_length=LONG_TEXT)
@@ -106,14 +110,14 @@ class FindingUpdate(BaseModel):
     references: Optional[str] = Field(None, max_length=DESCRIPTION)
     cvss_score: Optional[float] = Field(None, ge=0.0, le=10.0)
     cvss_vector: Optional[str] = Field(None, max_length=CVSS_VECTOR)
-    classification_level: Optional[str] = Field(None, max_length=ENUM_STR)
-    classification_suffix: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    classification_level: Optional[str] = Field(None, max_length=CLASSIFICATION_LEVEL)
+    classification_suffix: Optional[str] = Field(None, max_length=CLASSIFICATION_SUFFIX)
     asset_ids: Optional[list[IdStr]] = Field(None, max_length=ID_LIST)
     asset_port_ids: Optional[dict[IdStr, Annotated[list[IdStr], Field(max_length=ID_LIST)]]] = Field(None, max_length=ID_LIST)  # {asset_id: [port_id, ...]}
     tag_ids: Optional[list[IdStr]] = Field(None, max_length=ID_LIST)
     attack_technique_ids: Optional[list[IdStr]] = Field(None, max_length=ID_LIST)
     custom_fields: Optional[dict] = None
-    score_model: Optional[str] = Field(None, max_length=64)
+    score_model: Optional[str] = Field(None, max_length=SCORE_MODEL)
     score_inputs: Optional[dict] = None
 
 # The long-form report sections: the list leaves them out (the detail GET
@@ -299,7 +303,7 @@ class RemediationSummary(ResponseModel):
 
 
 class FindingReviewCreate(BaseModel):
-    status: str = Field(..., max_length=ENUM_STR, description="APPROVED | CHANGES_REQUESTED")
+    status: str = Field(..., max_length=REVIEW_STATUS, description="APPROVED | CHANGES_REQUESTED")
 
 
 class FindingReviewResponse(UserRef("reviewer")):

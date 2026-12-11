@@ -2,13 +2,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from schemas.base import Instant, read_fields
 from typing import List, Optional
 from schemas._field_limits import (
+    CLASSIFICATION_LEVEL,
+    CLASSIFICATION_SUFFIX,
     DESCRIPTION,
-    UUID_FIELD,
-    ENUM_STR,
     LONG_TEXT,
     NAME,
-    SHORT_LABEL,
     TITLE,
+    UUID_FIELD,
 )
 
 # One definition, the model's: its values are what report layouts store.
@@ -22,8 +22,8 @@ class ReportSectionBase(BaseModel):
     title: str = Field(..., max_length=TITLE)
     content: Optional[str] = Field("", max_length=LONG_TEXT)
     sort_order: int = 0
-    classification_level: Optional[str] = Field(None, max_length=ENUM_STR)
-    classification_suffix: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    classification_level: Optional[str] = Field(None, max_length=CLASSIFICATION_LEVEL)
+    classification_suffix: Optional[str] = Field(None, max_length=CLASSIFICATION_SUFFIX)
     page_break_before: Optional[bool] = False
 
 

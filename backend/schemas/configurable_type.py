@@ -4,11 +4,12 @@ from typing import Optional
 from schemas._field_limits import (
     DESCRIPTION,
     HEX_COLOR,
+    SHORT_NAME,
 )
 
 
 class ConfigurableTypeBase(BaseModel):
-    name: str = Field(..., min_length=1, max_length=100)
+    name: str = Field(..., min_length=1, max_length=SHORT_NAME)
     description: Optional[str] = Field(None, max_length=DESCRIPTION)
     color: Optional[str] = Field("#6366f1", max_length=HEX_COLOR)
 
@@ -18,7 +19,7 @@ class ConfigurableTypeCreate(ConfigurableTypeBase):
 
 
 class ConfigurableTypeUpdate(BaseModel):
-    name: Optional[str] = Field(None, min_length=1, max_length=100)
+    name: Optional[str] = Field(None, min_length=1, max_length=SHORT_NAME)
     description: Optional[str] = Field(None, max_length=DESCRIPTION)
     color: Optional[str] = Field(None, max_length=HEX_COLOR)
 

@@ -1,17 +1,17 @@
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Literal, Optional
 from models.discussion import ResourceType
-from schemas._field_limits import THREAD_TITLE, UUID_FIELD
+from schemas._field_limits import ANCHOR_CONTEXT, DESCRIPTION, IDENTIFIER, THREAD_TITLE, UUID_FIELD
 from schemas.base import Instant, ResponseModel
 from schemas.user_ref import UserRef
 
 # Anchor for peer-review "highlight" comments — points a thread at a span of text
 # inside one field of the resource. See docs/anchored-comments-peer-review.md.
 class ThreadAnchor(BaseModel):
-    field: str = Field(..., max_length=64)          # e.g. "description", "steps"
+    field: str = Field(..., max_length=IDENTIFIER)          # e.g. "description", "steps"
     quote: str = Field(..., max_length=2048)        # highlighted text
-    prefix: Optional[str] = Field(None, max_length=128)  # context before the quote
-    suffix: Optional[str] = Field(None, max_length=128)  # context after the quote
+    prefix: Optional[str] = Field(None, max_length=ANCHOR_CONTEXT)  # context before the quote
+    suffix: Optional[str] = Field(None, max_length=ANCHOR_CONTEXT)  # context after the quote
     occurrence: int = Field(0, ge=0)                # index among identical quotes
 
 class ThreadAnchorResponse(ThreadAnchor):
@@ -56,11 +56,11 @@ class CommentCreate(BaseModel):
     # flows into notify_mentions which runs a regex with O(n) materialized
     # output; without a cap an attacker could drive multi-GB allocations
     # on a single worker. 32 KiB comfortably accommodates a long postmortem.
-    content: str = Field(..., max_length=32768)
+    content: str = Field(..., max_length=DESCRIPTION)
     is_resolvable: bool = False
 
 class CommentUpdate(BaseModel):
-    content: Optional[str] = Field(None, max_length=32768)
+    content: Optional[str] = Field(None, max_length=DESCRIPTION)
     is_resolved: Optional[bool] = None
 
 class CommentResponse(UserRef("created_by"), UserRef("resolved_by")):

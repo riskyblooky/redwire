@@ -7,6 +7,8 @@ from schemas._field_limits import (
     IP_ADDR,
     LONG_TEXT,
     NAME,
+    NARROW_LABEL,
+    SHORT_ENUM_STR,
     SHORT_LABEL,
     SLUG,
 )
@@ -16,28 +18,28 @@ from schemas._field_limits import (
 
 class InfraItemCreate(BaseModel):
     name: str = Field(..., max_length=NAME)
-    infra_type: Optional[str] = Field("OTHER", max_length=SHORT_LABEL)
-    status: Optional[str] = Field("ACTIVE", max_length=ENUM_STR)
+    infra_type: Optional[str] = Field("OTHER", max_length=SHORT_ENUM_STR)
+    status: Optional[str] = Field("ACTIVE", max_length=SHORT_ENUM_STR)
     ip_address: Optional[str] = Field(None, max_length=IP_ADDR)
     internal_ip: Optional[str] = Field(None, max_length=IP_ADDR)
     hostname: Optional[str] = Field(None, max_length=HOSTNAME)
-    provider: Optional[str] = Field(None, max_length=SHORT_LABEL)
-    region: Optional[str] = Field(None, max_length=SHORT_LABEL)
-    os: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    provider: Optional[str] = Field(None, max_length=NARROW_LABEL)
+    region: Optional[str] = Field(None, max_length=NARROW_LABEL)
+    os: Optional[str] = Field(None, max_length=NARROW_LABEL)
     point_of_presence: Optional[str] = Field(None, max_length=SHORT_LABEL)
     notes: Optional[str] = Field(None, max_length=LONG_TEXT)
 
 
 class InfraItemUpdate(BaseModel):
     name: Optional[str] = Field(None, max_length=NAME)
-    infra_type: Optional[str] = Field(None, max_length=SHORT_LABEL)
-    status: Optional[str] = Field(None, max_length=ENUM_STR)
+    infra_type: Optional[str] = Field(None, max_length=SHORT_ENUM_STR)
+    status: Optional[str] = Field(None, max_length=SHORT_ENUM_STR)
     ip_address: Optional[str] = Field(None, max_length=IP_ADDR)
     internal_ip: Optional[str] = Field(None, max_length=IP_ADDR)
     hostname: Optional[str] = Field(None, max_length=HOSTNAME)
-    provider: Optional[str] = Field(None, max_length=SHORT_LABEL)
-    region: Optional[str] = Field(None, max_length=SHORT_LABEL)
-    os: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    provider: Optional[str] = Field(None, max_length=NARROW_LABEL)
+    region: Optional[str] = Field(None, max_length=NARROW_LABEL)
+    os: Optional[str] = Field(None, max_length=NARROW_LABEL)
     point_of_presence: Optional[str] = Field(None, max_length=SHORT_LABEL)
     notes: Optional[str] = Field(None, max_length=LONG_TEXT)
 

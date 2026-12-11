@@ -4,11 +4,13 @@ from typing import Optional
 from schemas.finding import TagSummary
 from schemas.evidence import EvidenceResponse
 from schemas._field_limits import (
+    CLASSIFICATION_LEVEL,
+    CLASSIFICATION_SUFFIX,
     ID_LIST,
     IdStr,
-    ENUM_STR,
     LONG_TEXT,
-    SHORT_LABEL,
+    NARROW_LABEL,
+    STATUS_KEY,
     TITLE,
     UUID_FIELD,
 )
@@ -16,7 +18,7 @@ from schemas.user_ref import UserRef
 
 class TestCaseBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=TITLE)
-    category: str = Field(..., max_length=SHORT_LABEL)
+    category: str = Field(..., max_length=NARROW_LABEL)
     description: str = Field(..., max_length=LONG_TEXT)
     steps: Optional[str] = Field(None, max_length=LONG_TEXT)
     expected_result: Optional[str] = Field(None, max_length=LONG_TEXT)
@@ -24,21 +26,21 @@ class TestCaseBase(BaseModel):
     is_executed: Optional[bool] = False
     is_successful: Optional[bool] = None
     notes: Optional[str] = Field(None, max_length=LONG_TEXT)
-    classification_level: Optional[str] = Field(None, max_length=ENUM_STR)
-    classification_suffix: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    classification_level: Optional[str] = Field(None, max_length=CLASSIFICATION_LEVEL)
+    classification_suffix: Optional[str] = Field(None, max_length=CLASSIFICATION_SUFFIX)
     custom_fields: Optional[dict] = None
 
 class TestCaseCreate(TestCaseBase):
     engagement_id: str = Field(..., max_length=UUID_FIELD)
     # A detection_results key; omitted → the database default (not assessed).
-    detection_result: Optional[str] = Field(None, max_length=50)
+    detection_result: Optional[str] = Field(None, max_length=STATUS_KEY)
     parent_id: Optional[str] = Field(None, max_length=UUID_FIELD)
     tag_ids: list[IdStr] = Field([], max_length=ID_LIST)
     attack_technique_ids: list[IdStr] = Field([], max_length=ID_LIST)
 
 class TestCaseUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=TITLE)
-    category: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    category: Optional[str] = Field(None, max_length=NARROW_LABEL)
     description: Optional[str] = Field(None, max_length=LONG_TEXT)
     engagement_id: Optional[str] = Field(None, max_length=UUID_FIELD)
     parent_id: Optional[str] = Field(None, max_length=UUID_FIELD)
@@ -47,10 +49,10 @@ class TestCaseUpdate(BaseModel):
     actual_result: Optional[str] = Field(None, max_length=LONG_TEXT)
     is_executed: Optional[bool] = None
     is_successful: Optional[bool] = None
-    detection_result: Optional[str] = Field(None, max_length=50)
+    detection_result: Optional[str] = Field(None, max_length=STATUS_KEY)
     notes: Optional[str] = Field(None, max_length=LONG_TEXT)
-    classification_level: Optional[str] = Field(None, max_length=ENUM_STR)
-    classification_suffix: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    classification_level: Optional[str] = Field(None, max_length=CLASSIFICATION_LEVEL)
+    classification_suffix: Optional[str] = Field(None, max_length=CLASSIFICATION_SUFFIX)
     tag_ids: Optional[list[IdStr]] = Field(None, max_length=ID_LIST)
     attack_technique_ids: Optional[list[IdStr]] = Field(None, max_length=ID_LIST)
     custom_fields: Optional[dict] = None

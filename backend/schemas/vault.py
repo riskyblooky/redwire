@@ -1,13 +1,7 @@
 from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant
 from typing import Optional, List
-from schemas._field_limits import (
-    DESCRIPTION,
-    LONG_TEXT,
-    NAME,
-    SHORT_LABEL,
-    UUID_FIELD,
-)
+from schemas._field_limits import DESCRIPTION, LONG_TEXT, NAME, NARROW_LABEL, SECRET, UUID_FIELD
 from schemas.user_ref import UserRef
 
 class LinkedFindingResponse(BaseModel):
@@ -33,9 +27,9 @@ class VaultLinkedAssetResponse(BaseModel):
 
 class VaultItemBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=NAME)
-    item_type: str = Field(..., max_length=SHORT_LABEL)
+    item_type: str = Field(..., max_length=NARROW_LABEL)
     username: Optional[str] = Field(None, max_length=NAME)
-    password: Optional[str] = Field(None, max_length=4096)
+    password: Optional[str] = Field(None, max_length=SECRET)
     note: Optional[str] = Field(None, max_length=LONG_TEXT)
     description: Optional[str] = Field(None, max_length=DESCRIPTION)
 
@@ -44,9 +38,9 @@ class VaultItemCreate(VaultItemBase):
 
 class VaultItemUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=NAME)
-    item_type: Optional[str] = Field(None, max_length=SHORT_LABEL)
+    item_type: Optional[str] = Field(None, max_length=NARROW_LABEL)
     username: Optional[str] = Field(None, max_length=NAME)
-    password: Optional[str] = Field(None, max_length=4096)
+    password: Optional[str] = Field(None, max_length=SECRET)
     note: Optional[str] = Field(None, max_length=LONG_TEXT)
     description: Optional[str] = Field(None, max_length=DESCRIPTION)
 

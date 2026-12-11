@@ -9,9 +9,12 @@ from schemas._field_limits import (
     EMAIL,
     HOSTNAME,
     JSON_BLOB,
+    MESSAGE,
     NAME,
+    PASSWORD,
     SHORT_LABEL,
     TITLE,
+    TOKEN,
     URL,
 )
 
@@ -113,15 +116,15 @@ class ForgotPasswordRequest(BaseModel):
     """Public forgot-password request."""
     # max_length caps unauth body allocation before the route runs
     # (GHSA-8r3m-6x57-pg97). 254 is the RFC 5321 limit.
-    email: str = Field(..., max_length=254)
+    email: str = Field(..., max_length=EMAIL)
 
 
 class ResetPasswordRequest(BaseModel):
     """Public reset-password request."""
     # token is a JWT (typically <1KB); 4096 is generous.
     # GHSA-8r3m-6x57-pg97.
-    token: str = Field(..., max_length=4096)
-    new_password: str = Field(..., max_length=256)
+    token: str = Field(..., max_length=TOKEN)
+    new_password: str = Field(..., max_length=PASSWORD)
     # bcrypt reads only the first 72 bytes (see schemas/user.py); the
     # reset path set passwords without the guard.
     _v_new_password_bcrypt = field_validator("new_password")(_validate_password_bcrypt_safe)
@@ -158,4 +161,4 @@ class SmtpSettingsResponse(ResponseModel):
 class SplashSettings(BaseModel):
     enabled: bool = False
     title: str = Field("", max_length=255)
-    message: str = Field("", max_length=8192)
+    message: str = Field("", max_length=MESSAGE)
