@@ -162,7 +162,7 @@ function Intelligence() {
             setCreateDialogOpen(false);
             setNewItem({ title: '', content: '', source_url: '', item_type: 'OTHER', severity: '', cve_id: '' });
             setPendingFiles([]);
-        } catch (err: any) {
+        } catch (err) {
             toast.error(apiErrorMessage(err, 'Failed to create intel item'));
         }
     };
@@ -177,7 +177,7 @@ function Intelligence() {
             toast.success('Feed added');
             setAddFeedOpen(false);
             setNewFeed({ name: '', url: '', feed_type: 'RSS', verify_tls: true });
-        } catch (err: any) {
+        } catch (err) {
             toast.error(apiErrorMessage(err, 'Failed to add feed'));
         }
     };
@@ -186,7 +186,7 @@ function Intelligence() {
         try {
             const result = await refreshFeeds.mutateAsync();
             toast.success(`Fetched ${result.new_items} new items from ${result.feeds_processed} feeds`);
-        } catch (err: any) {
+        } catch (err) {
             toast.error('Failed to refresh feeds');
         }
     };

@@ -20,9 +20,10 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from 'sonner';
+import type { EngagementDetail } from './types';
 
 interface TeamTabProps {
-    engagement: any;
+    engagement: EngagementDetail;
     canManageMembers: boolean;
     onOpenTeamDialog: () => void;
 }
@@ -31,7 +32,7 @@ export function TeamTab({ engagement, canManageMembers, onOpenTeamDialog }: Team
     const [emailsCopied, setEmailsCopied] = useState(false);
 
     const emails = (engagement.assigned_users ?? [])
-        .map((u: any) => u.email)
+        .map((u) => u.email)
         .filter(Boolean) as string[];
 
     const handleCopyEmails = async () => {
@@ -92,8 +93,8 @@ export function TeamTab({ engagement, canManageMembers, onOpenTeamDialog }: Team
                                 </TableCell>
                             </TableRow>
                         ) : (
-                            engagement.assignment_details.map((assignment: any) => {
-                                const u = engagement.assigned_users?.find((user: any) => user.id === assignment.user_id);
+                            engagement.assignment_details.map((assignment) => {
+                                const u = engagement.assigned_users?.find((user) => user.id === assignment.user_id);
                                 const displayName = u?.full_name || u?.username || `User ${assignment.user_id.slice(0, 8)}`;
 
                                 return (

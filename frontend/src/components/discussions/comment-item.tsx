@@ -14,12 +14,13 @@ import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { toast } from 'sonner';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { Spinner } from '@/components/ui/spinner';
+import type { User } from '@/lib/types';
 
 interface CommentItemProps {
     comment: Comment;
     engagementId: string;
     currentUserId?: string;
-    users?: any[];
+    users?: Partial<User>[];
     /** When true (deep-linked via ?commentId=), scroll to and flash this comment. */
     highlight?: boolean;
 }
@@ -44,7 +45,7 @@ export default function CommentItem({ comment, engagementId, currentUserId, user
             await updateComment.mutateAsync({ id: comment.id, content: trimmed });
             setIsEditing(false);
             toast.success('Comment updated');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(getErrorMessage(error, 'Failed to update comment'));
         }
     };
@@ -78,7 +79,7 @@ export default function CommentItem({ comment, engagementId, currentUserId, user
         try {
             await deleteComment.mutateAsync({ id: comment.id, thread_id: comment.thread_id });
             toast.success('Comment deleted');
-        } catch (error: any) {
+        } catch (error) {
             console.error('Failed to delete comment:', error);
             toast.error(getErrorMessage(error, 'Failed to delete comment'));
         }
@@ -89,7 +90,7 @@ export default function CommentItem({ comment, engagementId, currentUserId, user
     const mayResolve = usePermission(engagementId, 'discussion_edit');
     const canResolve = mayResolve && comment.is_resolvable && !comment.is_resolved;
 
-    const user = users?.find((u: any) => u.id === comment.created_by) || userRefAvatar(comment, 'created_by');
+    const user = users?.find((u) => u.id === comment.created_by) || userRefAvatar(comment, 'created_by');
 
     return (
         <>

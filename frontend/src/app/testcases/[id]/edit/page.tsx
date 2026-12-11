@@ -38,6 +38,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { TemplatePickerDialog } from '@/components/ui/template-picker-dialog';
+import type { PickerTemplate } from '@/lib/hooks/use-template-picker';
 import { ArrowLeft, Save, BookOpen, CheckCircle2, XCircle, FileText, ListChecks, ListPlus } from 'lucide-react';
 import { useTestCase, useUpdateTestCase, useTestCases } from '@/lib/hooks/use-testcases';
 import { useEngagements } from '@/lib/hooks/use-engagements';
@@ -144,8 +145,8 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
             is_successful: testcase.is_successful ?? null,
             detection_result: testcase.detection_result ?? 'NOT_ASSESSED',
             notes: testcase.notes || '',
-            classification_level: (testcase as any).classification_level || '',
-            classification_suffix: (testcase as any).classification_suffix || '',
+            classification_level: testcase.classification_level || '',
+            classification_suffix: testcase.classification_suffix || '',
             tag_ids: testcase.tags?.map(t => t.id) || [],
             attack_technique_ids: testcase.attack_technique_ids || [],
             custom_fields: (testcase.custom_fields as Record<string, unknown>) || {},
@@ -155,17 +156,17 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
 
     // Live text fields auto-save themselves (meta.autosaved) — only other
     // edits leave the form needing Save.
-    const handleChange = (field: string, value: any, meta?: EditorChangeMeta) => {
+    const handleChange = (field: string, value: unknown, meta?: EditorChangeMeta) => {
         setFormData(prev => ({ ...prev, [field]: value }));
         if (!meta?.autosaved) setIsDirty(true);
     };
 
-    const applyTemplate = (template: any) => {
+    const applyTemplate = (template: PickerTemplate) => {
         if (template) {
             setFormData(prev => ({
                 ...prev,
                 title: template.title,
-                category: template.category,
+                category: template.category ?? '', // always set on a test-case template
                 description: template.description,
                 steps: template.steps || '',
                 expected_result: template.expected_result || '',
@@ -214,7 +215,7 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
                 ? `?engagementId=${encodeURIComponent(returnEngagementId)}&tab=${encodeURIComponent(returnTab)}`
                 : '';
             router.push(`/testcases/${id}${query}`);
-        } catch (error: any) {
+        } catch (error) {
             console.error('Failed to update test case:', error);
             toast.error(apiErrorMessage(error, 'Failed to update test case'));
         }

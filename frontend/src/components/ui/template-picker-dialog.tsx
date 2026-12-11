@@ -203,7 +203,7 @@ export function TemplatePickerDialog({
                                             <CommandList className="max-h-80">
                                                 <CommandEmpty>No categories.</CommandEmpty>
                                                 <CommandGroup>
-                                                    {categoryTypes.map((t: any) => {
+                                                    {categoryTypes.map((t) => {
                                                         const selected = categories.includes(t.name);
                                                         return (
                                                             <CommandItem

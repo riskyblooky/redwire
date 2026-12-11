@@ -21,7 +21,7 @@ import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Shield, Zap, Bug, Server, Settings2, Plus, RotateCcw, Save, X, Move, Maximize2, Wifi } from 'lucide-react';
+import { Shield, Zap, Bug, Server, Settings2, Plus, RotateCcw, Save, X, Move, Maximize2, Wifi, type LucideIcon } from 'lucide-react';
 import { useDashboardStats } from '@/lib/hooks/use-analytics';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { useQueryClient } from '@tanstack/react-query';
@@ -42,7 +42,7 @@ const DashboardGrid = dynamic(
 );
 
 /* ── Quick Action ───────────────────────────────────────────────── */
-function QuickAction({ icon: Icon, label, onClick, color }: { icon: any; label: string; onClick: () => void; color: string }) {
+function QuickAction({ icon: Icon, label, onClick, color }: { icon: LucideIcon; label: string; onClick: () => void; color: string }) {
     const m: Record<string, { hover: string; icon: string; ring: string }> = {
         red: { hover: 'hover:border-red-500/40 hover:bg-red-500/5', icon: 'text-red-400 group-hover:text-red-300', ring: 'group-hover:ring-red-500/10' },
         cyan: { hover: 'hover:border-cyan-500/40 hover:bg-cyan-500/5', icon: 'text-cyan-400 group-hover:text-cyan-300', ring: 'group-hover:ring-cyan-500/10' },

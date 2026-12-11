@@ -112,7 +112,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
             const parts = [preview.protocol, targetLabel, preview.domain].filter(Boolean);
             setImportName(parts.length ? `Spray: ${parts.join(' · ')}` : `Import: ${file.name}`);
             setImportStep('preview');
-        } catch (error: any) {
+        } catch (error) {
             const detail = apiErrorMessage(error);
             toast.error(`Parse failed: ${detail}`);
         }
@@ -144,7 +144,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
             });
             toast.success('Spray campaign imported');
             closeImportDialog();
-        } catch (error: any) {
+        } catch (error) {
             toast.error(`Import failed: ${apiErrorMessage(error)}`);
         }
     };
@@ -169,7 +169,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
             await deleteSpray.mutateAsync({ campaignId, engagementId });
             setSelectedCampaignId(null);
             toast.success('Campaign deleted');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(getErrorMessage(error, 'Failed to delete campaign'));
         }
     };
@@ -178,7 +178,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
         try {
             const result = await vaultHits.mutateAsync({ campaignId, engagementId });
             toast.success(result.message);
-        } catch (error: any) {
+        } catch (error) {
             toast.error(getErrorMessage(error, 'Failed to vault hits'));
         }
     };

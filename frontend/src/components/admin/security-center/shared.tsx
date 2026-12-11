@@ -184,14 +184,15 @@ export function eventLabel(type: string) {
 }
 
 /** One-line description of an event's details for table rows. */
-export function describeEvent(e: { event_type: string; reason: string | null; details: Record<string, any> | null }): string {
+export function describeEvent(e: { event_type: string; reason: string | null; details: Record<string, unknown> | null }): string {
     const d = e.details || {};
     switch (e.event_type) {
         case 'login':
             return e.reason ? e.reason.replace(/_/g, ' ') + (d.known_user === false ? ' (unknown user)' : '')
                 : [d.provider, d.mfa ? 'with 2FA' : null, d.method === 'recovery_code' ? 'recovery code' : null].filter(Boolean).join(' · ');
         case 'user_updated':
-            return Object.entries(d.changes || {}).map(([k, v]: [string, any]) =>
+            // changes: {field: {old, new}} as the audit writer records it.
+            return Object.entries((d.changes || {}) as Record<string, { old?: unknown; new?: unknown }>).map(([k, v]) =>
                 k === 'groups' ? 'groups changed' : `${k}: ${String(v.old)} → ${String(v.new)}`).join(', ');
         case 'api_token_created':
         case 'api_token_revoked':

@@ -62,9 +62,9 @@ import { useEngagementContext } from '@/stores/engagement-store';
 import { useEngagements } from '@/lib/hooks/use-engagements';
 import {
     BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Area,
-    AreaChart, Legend,
+    AreaChart, Legend, type PieLabelRenderProps,
 } from 'recharts';
-import { Activity, FileText, Target, Shield, Users, TrendingUp, ClipboardCheck, Trash2, Briefcase, Clock, Building2 } from 'lucide-react';
+import { Activity, FileText, Target, Shield, Users, TrendingUp, ClipboardCheck, Trash2, Briefcase, Clock, Building2, type LucideIcon } from 'lucide-react';
 import { AuthedImg } from '@/lib/hooks/use-authed-image';
 import { SEVERITY_HEX as SEVERITY_COLORS } from '@/lib/severity';
 import { ENGAGEMENT_STATUS_HEX } from '@/lib/engagement-status';
@@ -92,6 +92,13 @@ function topN<T>(rows: T[] | undefined | null, key: keyof T, n: number = TOP_N):
         .slice(0, n);
 }
 
+/** A Pie label "<row[field]>: <percent>%". Recharts spreads each data row
+ *  into the label props, so the row's own fields are read off them. */
+function pieLabel(field: string) {
+    return (props: PieLabelRenderProps) =>
+        `${(props as unknown as Record<string, unknown>)[field]}: ${(Number(props.percent) * 100).toFixed(0)}%`;
+}
+
 function LoadingPlaceholder({ height = 300 }: { height?: number }) {
     return <div className={`flex items-center justify-center text-slate-500`} style={{ height }}><Activity className="h-5 w-5 animate-spin mr-2" /> Loading...</div>;
 }
@@ -100,7 +107,7 @@ function LoadingPlaceholder({ height = 300 }: { height?: number }) {
 // ─── Stat card helper ───
 function StatCard({ title, value, subtitle, icon: Icon, color, bgColor }: {
     title: string; value: string | number; subtitle?: string;
-    icon: any; color: string; bgColor: string;
+    icon: LucideIcon; color: string; bgColor: string;
 }) {
     return (
         <div className="relative overflow-hidden rounded-xl border border-slate-800 bg-slate-900/60 backdrop-blur-md p-4">
@@ -316,7 +323,7 @@ export default function AnalyticsOverview() {
                                         <ResponsiveContainer width="100%" height={260}>
                                             <PieChart>
                                                 <Pie data={severity?.distribution || []} cx="50%" cy="50%" innerRadius={55} outerRadius={95}
-                                                    labelLine={false} label={({ severity: sev, percent }: any) => `${sev}: ${(percent * 100).toFixed(0)}%`}
+                                                    labelLine={false} label={pieLabel('severity')}
                                                     dataKey="count" paddingAngle={2}>
                                                     {severity?.distribution.map((e, i) => (
                                                         <Cell key={i} fill={SEVERITY_COLORS[e.severity] || '#64748b'} />
@@ -367,7 +374,7 @@ export default function AnalyticsOverview() {
                                         <ResponsiveContainer width="100%" height={280}>
                                             <PieChart>
                                                 <Pie data={statusSlices} nameKey="status" cx="50%" cy="50%" innerRadius={50} outerRadius={90}
-                                                    labelLine={false} label={({ status, percent }: any) => `${status}: ${(percent * 100).toFixed(0)}%`}
+                                                    labelLine={false} label={pieLabel('status')}
                                                     dataKey="count" paddingAngle={2}>
                                                     {statusSlices.map((e, i) => (
                                                         <Cell key={i} fill={findingStatuses.color(e.key)} />
@@ -624,7 +631,7 @@ export default function AnalyticsOverview() {
                                         <ResponsiveContainer width="100%" height={250}>
                                             <PieChart>
                                                 <Pie data={cleanupStats?.distribution || []} cx="50%" cy="50%" innerRadius={50} outerRadius={90}
-                                                    labelLine={false} label={({ status, percent }: any) => `${status}: ${(percent * 100).toFixed(0)}%`}
+                                                    labelLine={false} label={pieLabel('status')}
                                                     dataKey="count" paddingAngle={2}>
                                                     {cleanupStats?.distribution.map((e, i) => (
                                                         <Cell key={i} fill={CLEANUP_STATUS_HEX[e.status] || '#64748b'} />
@@ -827,7 +834,7 @@ export default function AnalyticsOverview() {
                             <CardContent>
                                 {activityLoading ? <LoadingPlaceholder /> : (
                                     <ResponsiveContainer width="100%" height={280}>
-                                        <BarChart data={topN(activity?.top_contributors, 'activity_count').map((r: any) => ({ ...r, display: r.full_name || r.username || '—' }))}>
+                                        <BarChart data={topN(activity?.top_contributors, 'activity_count').map((r) => ({ ...r, display: r.full_name || r.username || '—' }))}>
                                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                                             <XAxis dataKey="display" stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }} />
                                             <YAxis stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }} allowDecimals={false} />
@@ -933,7 +940,7 @@ export default function AnalyticsOverview() {
                             <CardContent>
                                 {opsLoading ? <LoadingPlaceholder /> : (
                                     <ResponsiveContainer width="100%" height={300}>
-                                        <BarChart data={topN((operators?.operators || []).filter(o => o.total_findings > 0), 'total_findings').map((r: any) => ({ ...r, display: r.full_name || r.username || '—' }))}>
+                                        <BarChart data={topN((operators?.operators || []).filter(o => o.total_findings > 0), 'total_findings').map((r) => ({ ...r, display: r.full_name || r.username || '—' }))}>
                                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                                             <XAxis dataKey="display" stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }} />
                                             <YAxis stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }} allowDecimals={false} />

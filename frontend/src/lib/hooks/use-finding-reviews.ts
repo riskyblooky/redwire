@@ -40,7 +40,7 @@ export function useSubmitFindingReview(findingId: string) {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async (body: { status: ReviewStatus }) =>
-            (await api.post(`/findings/${findingId}/reviews`, body)).data,
+            (await api.post<FindingReview>(`/findings/${findingId}/reviews`, body)).data,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['findings', findingId, 'reviews'] });
         },
@@ -50,7 +50,7 @@ export function useSubmitFindingReview(findingId: string) {
 export function useDeleteMyFindingReview(findingId: string) {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async () => (await api.delete(`/findings/${findingId}/reviews/mine`)).data,
+        mutationFn: async () => (await api.delete<void>(`/findings/${findingId}/reviews/mine`)).data,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['findings', findingId, 'reviews'] });
         },

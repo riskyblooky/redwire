@@ -464,7 +464,7 @@ export default function RunbookEditorPage() {
                 toast.success('Runbook updated');
             }
             router.push('/templates?tab=runbooks');
-        } catch (err: any) {
+        } catch (err) {
             toast.error(apiErrorMessage(err, 'Failed to save runbook'));
         } finally {
             setSaving(false);

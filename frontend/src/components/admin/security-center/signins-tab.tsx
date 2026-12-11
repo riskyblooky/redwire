@@ -130,7 +130,7 @@ export function SigninsTab({ initialIp }: { initialIp?: string }) {
                         <SelectTrigger className="h-9 w-[180px]"><SelectValue /></SelectTrigger>
                         <SelectContent>{TYPE_FILTERS.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent>
                     </Select>
-                    <Select value={outcome} onValueChange={(v) => { setOutcome(v as any); reset(); }}>
+                    <Select value={outcome} onValueChange={(v) => { setOutcome(v as typeof outcome); reset(); }}>
                         <SelectTrigger className="h-9 w-[130px]"><SelectValue /></SelectTrigger>
                         <SelectContent>
                             <SelectItem value="all">Any outcome</SelectItem>

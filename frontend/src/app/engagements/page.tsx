@@ -24,7 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { EngagementExportModal } from '@/components/engagements/engagement-export-modal';
-import { EngagementImportPreviewModal, type ImportPreview } from '@/components/engagements/engagement-import-preview-modal';
+import { EngagementImportPreviewModal, type ImportPreview, type ArchivedUser, type LocalUser } from '@/components/engagements/engagement-import-preview-modal';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import {
@@ -46,7 +46,7 @@ import { CustomFieldListHeads, CustomFieldListCells } from '@/components/custom-
 import { MarkingProfilePill } from '@/components/marking/marking-profile-pill';
 import { useMarkingProfiles, type MarkingProfile } from '@/lib/hooks/use-marking-profiles';
 import { Plus, Search, Eye, Pencil, Trash2, Briefcase, ArrowUpDown, ArrowUp, ArrowDown, Upload, Download, Users, ArrowRight, CheckCircle2, AlertCircle, MoreVertical, Filter, X, KeyRound, Tag as TagIcon } from 'lucide-react';
-import { useEngagementsPage, useDeleteEngagement } from '@/lib/hooks/use-engagements';
+import { useEngagementsPage, useDeleteEngagement, type Engagement } from '@/lib/hooks/use-engagements';
 import { useTags } from '@/lib/hooks/use-findings';
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { useDebounce } from '@/lib/hooks/use-debounce';
@@ -74,7 +74,7 @@ type SortOrder = 'asc' | 'desc';
 
 
 interface EngagementRowProps {
-    engagement: any;
+    engagement: Engagement;
     handleView: (id: string) => void;
     handleEdit: (id: string) => void;
     handleDelete: (id: string) => void;
@@ -314,7 +314,7 @@ function EngagementsList() {
         startDateFrom: dateFrom,
         startDateTo: dateTo,
         tagIds: tagFilter,
-        sortBy: sortField as any,
+        sortBy: sortField,
         sortOrder,
     });
     const engagements = engagementsQuery.data?.items ?? [];
@@ -335,9 +335,9 @@ function EngagementsList() {
     const [showUserMapping, setShowUserMapping] = useState(false);
     const [userMappingData, setUserMappingData] = useState<{
         engagementName: string;
-        matchedUsers: any[];
-        unmatchedUsers: any[];
-        localUsers: any[];
+        matchedUsers: ArchivedUser[];
+        unmatchedUsers: ArchivedUser[];
+        localUsers: LocalUser[];
     } | null>(null);
     const [userMapping, setUserMapping] = useState<Record<string, string>>({});
 
@@ -383,7 +383,7 @@ function EngagementsList() {
         try {
             await deleteEngagement.mutateAsync(id);
             toast.success('Engagement deleted');
-        } catch (error: any) {
+        } catch (error) {
             console.error('Failed to delete engagement:', error);
             toast.error(getErrorMessage(error, 'Failed to delete engagement'));
         }
@@ -439,7 +439,7 @@ function EngagementsList() {
             const resp = await api.post('/engagements/import/preview', previewData, { headers });
             setImportPreview(resp.data as ImportPreview);
             setIsImporting(false);
-        } catch (err: any) {
+        } catch (err) {
             const detail = apiErrorMessage(err, '');
             // Backend signals encrypted-without-passphrase / wrong-passphrase
             // with a 400 + a descriptive detail. Switch to the prompt instead
@@ -473,8 +473,8 @@ function EngagementsList() {
                 localUsers: preview.local_users,
             });
             const initial: Record<string, string> = {};
-            preview.matched_users.forEach((u: any) => { initial[u.id] = u.suggested_id || ''; });
-            preview.unmatched_users.forEach((u: any) => { initial[u.id] = ''; });
+            preview.matched_users.forEach((u) => { initial[u.id] = u.suggested_id || ''; });
+            preview.unmatched_users.forEach((u) => { initial[u.id] = ''; });
             setUserMapping(initial);
             setShowUserMapping(true);
         } else {
@@ -511,14 +511,14 @@ function EngagementsList() {
             setImportFile(null);
             setImportPassphrase('');
             router.push(`/engagements/${resp.data.id}`);
-        } catch (err: any) {
+        } catch (err) {
             const detail = apiErrorMessage(err);
             toast.error(`Import failed: ${detail}`);
         }
         setIsImporting(false);
     };
 
-    const renderMappingRow = (u: any, matchLabel?: string) => (
+    const renderMappingRow = (u: ArchivedUser, matchLabel?: string) => (
         <div key={u.id} className="flex items-center gap-3 p-3 bg-slate-800/80 border border-slate-700 rounded-lg">
             <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-white truncate">
@@ -701,7 +701,7 @@ function EngagementsList() {
                                 {/* Tag filter */}
                                 <MultiSelectFilter
                                     label="All tags" icon={TagIcon} countNoun="tag"
-                                    options={engagementTags.map((t: any) => ({ value: t.id, label: t.name, color: t.color }))}
+                                    options={engagementTags.map((t) => ({ value: t.id, label: t.name, color: t.color }))}
                                     selected={tagFilter}
                                     onChange={setTagFilter}
                                     searchPlaceholder="Search tags…"

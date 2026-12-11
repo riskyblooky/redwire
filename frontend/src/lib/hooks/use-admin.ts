@@ -28,7 +28,7 @@ export function useAdminUsers(enabled = true) {
         staleTime: 30_000,
         enabled,
         queryFn: async () => {
-            const response = await api.get<ListEnvelope<any>>('/admin/users');
+            const response = await api.get<ListEnvelope<AdminUser>>('/admin/users');
             return response.data.items;
         },
         // The online/last-active data can't change faster than the activity
@@ -45,7 +45,7 @@ export function useUpdateUser() {
 
     return useMutation({
         mutationFn: async ({ userId, data }: { userId: string; data: UserUpdate }) => {
-            const response = await api.put(`/admin/users/${userId}`, data);
+            const response = await api.put<User>(`/admin/users/${userId}`, data);
             return response.data;
         },
         onSuccess: () => {
@@ -79,7 +79,7 @@ export function useCreateUser() {
             full_name?: string;
             role: string;
         }) => {
-            const response = await api.post('/admin/users', data);
+            const response = await api.post<User>('/admin/users', data);
             return response.data;
         },
         onSuccess: () => {
@@ -92,7 +92,7 @@ export function useCreateUser() {
 export function useResetPassword() {
     return useMutation({
         mutationFn: async (userId: string) => {
-            const response = await api.post(`/admin/users/${userId}/reset-password`);
+            const response = await api.post<{ temporary_password: string }>(`/admin/users/${userId}/reset-password`);
             return response.data;
         },
     });
@@ -155,7 +155,7 @@ export function useUpdateAiSettings() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async (data: Partial<AiSettings>) => {
-            const response = await api.put('/ai/settings', data);
+            const response = await api.put<AiSettings>('/ai/settings', data);
             return response.data;
         },
         onSuccess: () => {

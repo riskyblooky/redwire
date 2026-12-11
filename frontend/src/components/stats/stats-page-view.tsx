@@ -23,6 +23,7 @@ import WidgetRenderer, { WidgetDataContext } from '@/components/dashboard/widget
 import WidgetPicker from '@/components/dashboard/widget-picker';
 import { SIZE_SPANS, layoutToRGL, rglToLayout } from '@/lib/widget-layout';
 import type { DashboardWidgetDef, LayoutItem } from '@/lib/hooks/use-dashboard-widgets';
+import type { Layout } from 'react-grid-layout';
 import { useSaveStatsPageLayout, type StatsPage } from '@/lib/hooks/use-stats-pages';
 import { Spinner } from '@/components/ui/spinner';
 
@@ -78,8 +79,7 @@ export default function StatsPageView({ page, widgets, canManage, onRename, onDe
         setEditLayout(prev => prev.filter(l => l.widget_id !== widgetId));
     }, []);
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const handleLayoutChange = useCallback((newLayout: any[]) => {
+    const handleLayoutChange = useCallback((newLayout: Layout[]) => {
         if (!isEditing) return;
         setEditLayout(rglToLayout(newLayout));
     }, [isEditing]);

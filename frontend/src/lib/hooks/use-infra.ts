@@ -28,6 +28,21 @@ export interface InfraItem {
 import type { LinkedEntity } from '@/lib/types';
 export type { LinkedEntity };
 
+/** PUT /infra/items/{id} body (schemas/infra.py InfraItemUpdate): only the fields sent change; null clears. */
+export interface InfraItemUpdate {
+    name?: string;
+    infra_type?: string;
+    status?: string;
+    ip_address?: string | null;
+    internal_ip?: string | null;
+    hostname?: string | null;
+    provider?: string | null;
+    region?: string | null;
+    os?: string | null;
+    point_of_presence?: string | null;
+    notes?: string | null;
+}
+
 export interface InfraItemDetail extends InfraItem {
     linked_findings: LinkedEntity[];
     linked_testcases: LinkedEntity[];
@@ -113,7 +128,7 @@ export function useCreateInfraItem() {
 export function useUpdateInfraItem() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async ({ id, ...updates }: { id: string; [key: string]: any }) => {
+        mutationFn: async ({ id, ...updates }: { id: string } & InfraItemUpdate) => {
             const { data } = await api.put<InfraItem>(`/infra/items/${id}`, updates);
             return data;
         },

@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import ReactMarkdownPreview from '@uiw/react-markdown-preview';
+import ReactMarkdownPreview, { type MarkdownPreviewProps } from '@uiw/react-markdown-preview';
+import type { Components } from 'react-markdown';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import { AuthImage } from './auth-image';
 import { MermaidDiagram } from './mermaid-diagram';
@@ -13,6 +14,7 @@ import {
     StickyNote, Shield, Activity, FileText, Radar, Network, Upload, CalendarDays,
     BarChart3, Bell, Bot, Search, UserCircle, Link2, Globe, Braces, Lightbulb,
     GanttChart, Tags, ClipboardCheck, BookOpen, GitBranch, Share2,
+    type LucideIcon,
 } from 'lucide-react';
 
 // Inline app icons in Markdown. Author `<span class="rw-icon rw-icon-Bug text-red-400"></span>`
@@ -20,7 +22,7 @@ import {
 // text-* colors — carry through). Only these named icons are allowed; unknown
 // names render nothing. No sanitizer change needed: span + className is already
 // permitted by SANITIZE_SCHEMA.
-const RW_ICONS: Record<string, React.ComponentType<any>> = {
+const RW_ICONS: Record<string, LucideIcon> = {
     LayoutDashboard, Bug, CheckSquare, Server, Paperclip, Lock, Sparkles,
     StickyNote, Shield, Activity, FileText, Radar, Network, Upload, CalendarDays,
     BarChart3, Bell, Bot, Search, UserCircle, Link2, Globe, Braces, Lightbulb,
@@ -41,13 +43,16 @@ function InlineIcon({ className = '' }: { className?: string }) {
 // (possibly syntax-highlighted) children. Highlighters wrap each source line
 // in a `.code-line` element and split tokens into spans; walking the tree and
 // re-inserting a newline at each line boundary gives back the original source.
-function extractCodeText(children: any): string {
+/** The props of a (code / highlighted-line) element that extractCodeText reads. */
+type CodeElementProps = { className?: unknown; children?: React.ReactNode };
+
+function extractCodeText(children: React.ReactNode): string {
     if (children == null) return '';
     if (typeof children === 'string') return children;
     if (typeof children === 'number') return String(children);
     if (Array.isArray(children)) return children.map(extractCodeText).join('');
-    if (React.isValidElement(children)) {
-        const props: any = (children as any).props || {};
+    if (React.isValidElement<CodeElementProps>(children)) {
+        const props: CodeElementProps = children.props || {};
         const cls: string = typeof props.className === 'string' ? props.className : '';
         const inner = extractCodeText(props.children);
         if (cls.split(' ').includes('code-line') && !inner.endsWith('\n')) {
@@ -93,24 +98,25 @@ function MentionChip({ className, children }: { className?: string; children: Re
     );
 }
 
-const COMPONENTS = {
+const COMPONENTS: Components = {
     // Route img tags through AuthImage so /api/markdown-images/* fetches
     // with the user's JWT. External / data: URLs fall through to <img>.
-    img: ({ node, ...rest }: any) => <AuthImage {...rest} />,
+    // Markdown image srcs are always strings (never a Blob).
+    img: ({ node, src, ...rest }) => <AuthImage src={typeof src === 'string' ? src : undefined} {...rest} />,
     // ```mermaid fenced blocks render as live diagrams. We intercept at the
     // <pre> level (not <code>) so the whole code-block wrapper is replaced by
     // the diagram — a <div> inside <pre> would be invalid and inherit the
     // monospace code styling. Non-mermaid fences pass straight through with
     // their highlighted children intact.
-    pre: ({ node, children, ...rest }: any) => {
+    pre: ({ node, children, ...rest }) => {
         const kids = React.Children.toArray(children);
-        const codeEl = kids.find((c) => React.isValidElement(c)) as React.ReactElement | undefined;
+        const codeEl = kids.find((c) => React.isValidElement(c)) as React.ReactElement<CodeElementProps> | undefined;
         const cls: string =
-            codeEl && typeof (codeEl.props as any)?.className === 'string'
-                ? (codeEl.props as any).className
+            codeEl && typeof codeEl.props?.className === 'string'
+                ? codeEl.props.className
                 : '';
         if (cls.split(' ').includes('language-mermaid')) {
-            const chart = extractCodeText((codeEl!.props as any).children).replace(/\n+$/, '');
+            const chart = extractCodeText(codeEl!.props.children).replace(/\n+$/, '');
             return <MermaidDiagram chart={chart} />;
         }
         return <pre {...rest}>{children}</pre>;
@@ -118,7 +124,7 @@ const COMPONENTS = {
     // @mention chips (class "mention-tag", emitted by processMentionsInMarkdown)
     // become hover targets that reveal the user's avatar + display name. Every
     // other span passes through unchanged.
-    span: ({ node, className, children, ...rest }: any) => {
+    span: ({ node, className, children, ...rest }) => {
         if (typeof className === 'string' && className.split(' ').includes('mention-tag')) {
             return <MentionChip className={className}>{children}</MentionChip>;
         }
@@ -172,7 +178,7 @@ const SANITIZE_SCHEMA = {
     },
 };
 
-export default function MarkdownPreviewWrapper(props: any) {
+export default function MarkdownPreviewWrapper(props: MarkdownPreviewProps) {
     const [mounted, setMounted] = React.useState(false);
 
     React.useEffect(() => {
@@ -188,7 +194,7 @@ export default function MarkdownPreviewWrapper(props: any) {
     // pipeline already inserts rehype-raw to honor skipHtml=false, and
     // sanitize must come after raw to actually see the inlined HTML.
     const callerRehype = props.rehypePlugins || [];
-    const rehypePlugins = [...callerRehype, [rehypeSanitize, SANITIZE_SCHEMA]];
+    const rehypePlugins: NonNullable<MarkdownPreviewProps['rehypePlugins']> = [...callerRehype, [rehypeSanitize, SANITIZE_SCHEMA]];
 
     return (
         <ReactMarkdownPreview

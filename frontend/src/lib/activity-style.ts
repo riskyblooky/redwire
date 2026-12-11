@@ -1,6 +1,6 @@
 import {
     Target, Bug, Server, CheckSquare, FileText as FileIcon, Shield, MessageSquare, Sparkles,
-    type LucideIcon,
+    FileBarChart, KeyRound, Upload, type LucideIcon,
 } from 'lucide-react';
 
 /** Activity-log resource types (lowercase resource_type) → icon. The one map
@@ -17,6 +17,10 @@ export const resourceTypeIcons: Record<string, LucideIcon> = {
     note: FileIcon,
     vault_item: Shield,
     cleanup_artifact: Sparkles,
+    report: FileBarChart,
+    report_layout: FileBarChart,
+    spray: KeyRound,
+    import: Upload,
 };
 
 /** Activity-log resource types → tinted badge classes (bg, text, border). */
@@ -31,4 +35,8 @@ export const resourceTypeColors: Record<string, string> = {
     note: 'bg-violet-500/10 text-violet-400 border-violet-500/20',
     vault_item: 'bg-orange-500/10 text-orange-400 border-orange-500/20',
     cleanup_artifact: 'bg-lime-500/10 text-lime-400 border-lime-500/20',
+    report: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
+    report_layout: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
+    spray: 'bg-orange-500/10 text-orange-400 border-orange-500/20',
+    import: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
 };

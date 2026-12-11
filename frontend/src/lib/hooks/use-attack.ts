@@ -134,7 +134,7 @@ export function useAiSuggestTechniques(engagementId: string) {
 export function useAttackNavigatorExport(engagementId: string) {
     return useMutation({
         mutationFn: async () => {
-            const { data } = await api.get(
+            const { data } = await api.get<Record<string, unknown>>(
                 `/engagements/${engagementId}/attack/navigator`,
                 { responseType: 'json' }
             );

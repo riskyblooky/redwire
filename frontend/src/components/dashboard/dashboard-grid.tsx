@@ -8,16 +8,20 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import type { Layout, Layouts, ResponsiveProps, WidthProviderProps } from 'react-grid-layout';
+
+/** The width-measuring responsive grid built on mount. */
+type GridComponentType = React.ComponentType<ResponsiveProps & WidthProviderProps & { children?: React.ReactNode }>;
 
 interface DashboardGridProps {
-    layout: any[];
+    layout: Layout[];
     isEditing: boolean;
-    onLayoutChange: (layout: any[]) => void;
+    onLayoutChange: (layout: Layout[]) => void;
     children: React.ReactNode;
 }
 
 export default function DashboardGrid({ layout, isEditing, onLayoutChange, children }: DashboardGridProps) {
-    const [GridComponent, setGridComponent] = useState<any>(null);
+    const [GridComponent, setGridComponent] = useState<GridComponentType | null>(null);
 
     useEffect(() => {
         // Dynamic import at runtime — completely bypasses webpack's static ESM analysis
@@ -35,7 +39,8 @@ export default function DashboardGrid({ layout, isEditing, onLayoutChange, child
                 // Fallback: just use the default export directly
                 const WP = mod.WidthProvider || RGL.WidthProvider;
                 if (WP) {
-                    setGridComponent(() => WP(RGL));
+                    // Last-resort non-responsive grid; it is handed the same props.
+                    setGridComponent(() => WP(RGL) as unknown as GridComponentType);
                 }
             }
         });
@@ -48,7 +53,7 @@ export default function DashboardGrid({ layout, isEditing, onLayoutChange, child
     const [breakpoint, setBreakpoint] = useState('lg');
     const editable = isEditing && breakpoint === 'lg';
 
-    const handleChange = useCallback((_current: any[], all: Record<string, any[]>) => {
+    const handleChange = useCallback((_current: Layout[], all: Layouts) => {
         if (!editable || !all?.lg) return;
         onLayoutChange(all.lg);
     }, [editable, onLayoutChange]);

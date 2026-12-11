@@ -3,6 +3,7 @@
 import {
     RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
     Radar, ResponsiveContainer, Legend, Tooltip,
+    type TooltipContentProps,
 } from 'recharts';
 
 export interface SkillDataPoint {
@@ -11,7 +12,7 @@ export interface SkillDataPoint {
     fullMark: number;
     /** Tooltip details for drill-down */
     details?: { name: string; value: number }[];
-    [seriesKey: string]: any;
+    [seriesKey: string]: unknown;
 }
 
 interface SeriesConfig {
@@ -54,22 +55,23 @@ function getLevelInfo(val: number): { label: string; color: string } {
     };
 }
 
-function CustomTooltip({ active, payload, label }: any) {
+// Recharts clones the `content` element with these props filled in.
+function CustomTooltip({ active, payload, label }: Partial<TooltipContentProps<number, string>>) {
     if (!active || !payload?.length) return null;
 
-    const point = payload[0]?.payload;
+    const point = payload[0]?.payload as SkillDataPoint | undefined;
 
     return (
         <div className="bg-slate-900 border border-slate-700 rounded-lg shadow-xl p-3 min-w-[200px]">
             <p className="text-sm font-semibold text-white mb-2" style={{ color: point?.color }}>
                 {label}
             </p>
-            {payload.map((entry: any) => {
+            {payload.map((entry) => {
                 const val = typeof entry.value === 'number' ? entry.value : 0;
                 const info = getLevelInfo(val);
                 const isFloat = val !== Math.round(val);
                 return (
-                    <div key={entry.dataKey} className="flex items-center justify-between gap-4 py-0.5">
+                    <div key={String(entry.dataKey)} className="flex items-center justify-between gap-4 py-0.5">
                         <div className="flex items-center gap-1.5">
                             <div
                                 className="w-2 h-2 rounded-full"
@@ -93,7 +95,7 @@ function CustomTooltip({ active, payload, label }: any) {
                 <>
                     <div className="border-t border-slate-700/50 my-1.5" />
                     <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mb-1">Skills</p>
-                    {point.details.map((d: any) => {
+                    {point.details.map((d) => {
                         const info = getLevelInfo(d.value);
                         return (
                             <div key={d.name} className="flex items-center justify-between gap-4 py-0.5">
@@ -117,8 +119,16 @@ function CustomTooltip({ active, payload, label }: any) {
 }
 
 
-function CustomAxisTick({ x, y, payload, labelColors }: any) {
-    const color = labelColors?.[payload?.value] || '#94a3b8';
+/** Props recharts passes a custom PolarAngleAxis tick, plus our own labelColors. */
+interface AxisTickProps {
+    x?: number;
+    y?: number;
+    payload?: { value?: string };
+    labelColors?: Record<string, string>;
+}
+
+function CustomAxisTick({ x, y, payload, labelColors }: AxisTickProps) {
+    const color = labelColors?.[payload?.value ?? ''] || '#94a3b8';
     return (
         <text
             x={x}
@@ -191,7 +201,7 @@ export function buildRadarData(
     return skills.map((s) => ({
         skill: s.skill_name,
         fullMark: 3,
-        [seriesKey]: (s as any)[seriesKey] ?? (s as any).level ?? (s as any).min_level ?? 0,
+        [seriesKey]: (s as Record<string, unknown>)[seriesKey] ?? s.level ?? s.min_level ?? 0,
     }));
 }
 

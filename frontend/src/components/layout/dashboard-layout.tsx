@@ -17,6 +17,7 @@ import {
     LayoutDashboard, Briefcase, Calendar, Settings, LogOut, User, ChevronLeft, BarChart, BookOpen, Tags,
     Building2, Search, Lock, Eye, EyeOff, Bell, ScrollText, CheckCheck, ExternalLink, BellRing, Zap,
     ClipboardCheck, GanttChart, Radar, Server,
+    type LucideIcon,
 } from 'lucide-react';
 import { getPluginIcon } from '@/lib/plugin-icons';
 import { Button } from '@/components/ui/button';
@@ -54,7 +55,7 @@ import { track } from '@/lib/usage-features';
 interface NavItem {
     title: string;
     href: string;
-    icon: any;
+    icon: LucideIcon;
     badge?: string;
     adminOnly?: boolean;
     /** Global permission that shows the tab (admins get every view one). */
@@ -148,7 +149,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             await forceChangePassword.mutateAsync({ current_password: fpCurrentPassword, new_password: fpNewPassword });
             clearMustChangePassword();
             toast.success('Password changed');
-        } catch (err: any) {
+        } catch (err) {
             setFpError(apiErrorMessage(err, 'Failed to change password'));
         } finally {
             setFpLoading(false);
@@ -208,7 +209,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                     description: n.message,
                     action: n.link ? {
                         label: 'View',
-                        onClick: () => router.push(n.link),
+                        onClick: () => router.push(n.link!),  // checked non-null above
                     } : undefined,
                     duration: 6000,
                 });

@@ -6,8 +6,29 @@ import { Badge } from '@/components/ui/badge';
 import {
     Upload, ShieldAlert, CheckCircle2, AlertCircle, Briefcase, Bug, Server, ListChecks,
     Paperclip, KeyRound, StickyNote, Brush, MessageSquare, Network, FileText, Fingerprint,
+    type LucideIcon,
 } from 'lucide-react';
 import { formatDate } from '@/lib/dates';
+
+/** A user referenced by the archive (schemas.engagement_transfer.ArchivedUser);
+ *  when matched, ``suggested_id`` is the local account found by ``match``. */
+export interface ArchivedUser {
+    id: string;
+    username?: string | null;
+    full_name?: string | null;
+    email?: string | null;
+    suggested_id?: string | null;
+    match?: 'id' | 'username' | null;
+    local_username?: string | null;
+    local_full_name?: string | null;
+}
+
+/** A local account offered as a mapping target (schemas.engagement_transfer.LocalUser). */
+export interface LocalUser {
+    id: string;
+    username: string;
+    full_name: string;
+}
 
 export interface ImportPreview {
     engagement_name: string;
@@ -27,12 +48,12 @@ export interface ImportPreview {
         root_digest?: string | null;
     };
     counts: Record<string, number>;
-    matched_users: any[];
-    unmatched_users: any[];
-    local_users: any[];
+    matched_users: ArchivedUser[];
+    unmatched_users: ArchivedUser[];
+    local_users: LocalUser[];
 }
 
-const COUNT_ROWS: Array<{ key: string; label: string; Icon: any }> = [
+const COUNT_ROWS: Array<{ key: string; label: string; Icon: LucideIcon }> = [
     { key: 'findings', label: 'Findings', Icon: Bug },
     { key: 'assets', label: 'Assets', Icon: Server },
     { key: 'testcases', label: 'Test cases', Icon: ListChecks },

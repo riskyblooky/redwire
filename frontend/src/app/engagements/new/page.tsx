@@ -90,13 +90,13 @@ export default function NewEngagementPage() {
                 start_date: formData.start_date ? `${formData.start_date}T00:00:00` : undefined,
                 end_date:   formData.end_date   ? `${formData.end_date}T23:59:59`   : undefined,
             };
-            const created: any = await createEngagement.mutateAsync(payload);
+            const created = await createEngagement.mutateAsync(payload);
             setDetailsDirty(false);
             toast.success('Engagement created');
             // Land on the engagement detail so phases/skills can be configured immediately.
             if (created?.id) router.push(`/engagements/${created.id}`);
             else router.push('/engagements');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to create engagement'));
         }
     };

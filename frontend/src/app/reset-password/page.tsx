@@ -90,7 +90,7 @@ export default function ResetPasswordPage() {
             setTimeout(() => {
                 router.push('/login');
             }, 3000);
-        } catch (err: any) {
+        } catch (err) {
             setErrorMsg(apiErrorMessage(err, 'Failed to reset password. The link may have expired.'));
         } finally {
             setIsLoading(false);

@@ -30,6 +30,7 @@ import {
 import { CustomFieldListHeads, CustomFieldListCells } from '@/components/custom-fields/custom-field-list-columns';
 import { Plus, Search, Eye, Pencil, Trash2, Server, MessageSquare, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { useAssetsPage, useDeleteAsset } from '@/lib/hooks/use-assets';
+import type { Asset } from '@/lib/types';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { useDebounce } from '@/lib/hooks/use-debounce';
@@ -51,11 +52,11 @@ type SortOrder = 'asc' | 'desc';
 
 // Extracted into its own component so hooks are called at the top level
 function AssetListRow({ asset, handleView, handleEdit, handleDelete, deleteAsset }: {
-    asset: any;
+    asset: Asset;
     handleView: (id: string) => void;
     handleEdit: (id: string) => void;
     handleDelete: (id: string) => void;
-    deleteAsset: any;
+    deleteAsset: Pick<ReturnType<typeof useDeleteAsset>, 'isPending'>;
 }) {
     const canEdit = useCanEdit(asset.engagement_id, 'asset', asset.created_by);
     const canDelete = useCanDelete(asset.engagement_id, 'asset', asset.created_by);
@@ -168,7 +169,7 @@ function AssetsList() {
             await deleteAsset.mutateAsync(id);
             toast.success('Asset deleted');
             refetch();
-        } catch (error: any) {
+        } catch (error) {
             console.error('Failed to delete asset:', error);
             toast.error(getErrorMessage(error, 'Failed to delete asset'));
         }

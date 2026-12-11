@@ -105,7 +105,7 @@ export function AssetImportDialog({ open, onOpenChange, engagementId }: AssetImp
             if (importResult.created > 0) {
                 toast.success(`Imported ${importResult.created} ${pluralize(importResult.created, 'asset')}`);
             }
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to import assets'));
         }
     };

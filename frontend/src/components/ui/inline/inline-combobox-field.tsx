@@ -74,7 +74,7 @@ export function InlineComboboxField({
         setOverride(next);
         try {
             await onSave(next);
-        } catch (e: any) {
+        } catch (e) {
             setOverride(null);
             toast.error(apiErrorMessage(e, 'Failed to save'));
         }

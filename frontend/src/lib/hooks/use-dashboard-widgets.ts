@@ -15,9 +15,24 @@ export interface DashboardWidgetDef {
     size: 'small' | 'medium' | 'large' | 'wide' | 'full';
     category: 'overview' | 'findings' | 'engagements' | 'operators' | 'clients' | 'custom';
     icon?: string;
-    config: Record<string, any>;
+    config: DashboardWidgetConfig;
     is_system: boolean;
     is_active: boolean;
+}
+
+/**
+ * A widget's free-form `config` (JSON on the server). The keys the UI reads
+ * are listed; anything else a widget type stores rides along as unknown.
+ */
+export interface DashboardWidgetConfig {
+    query?: QueryDefinition;
+    queries?: QueryDefinition[];
+    series_labels?: string[];
+    variant?: string;
+    layout?: string;
+    list_type?: string;
+    colors?: Record<string, string>;
+    [key: string]: unknown;
 }
 
 export interface LayoutItem {
@@ -26,6 +41,46 @@ export interface LayoutItem {
     y: number;
     w: number;
     h: number;
+}
+
+/**
+ * One row of a custom-query result (schemas/dashboard.py QueryResult.data):
+ * standard `{label, value[, labels, dims]}`, time_series `{date, value}`,
+ * multi_series `{date, <series>: value, ...}`.
+ */
+export interface QueryResultRow {
+    label?: string;
+    value?: number;
+    /** Each group_by column's label, for a multi-column group_by. */
+    labels?: string[];
+    dims?: Record<string, string>;
+    /** ISO date (time-series rows; null only for a row with no date). */
+    date?: string;
+    [series: string]: unknown;
+}
+
+/**
+ * One query's chart data (schemas/dashboard.py QueryResult). The server
+ * sends null for an unset `mode` / `group_by` / `series`; they are typed
+ * optional, so read them with `?.` / `||`.
+ */
+export interface WidgetQueryResult {
+    data: QueryResultRow[];
+    mode?: 'standard' | 'time_series' | 'multi_series';
+    group_by?: string[];
+    series?: string[];
+}
+
+/**
+ * GET /dashboard/widgets/{id}/data: a single query's result, or for a
+ * composite widget `{results, mode: 'composite'}` with no `data`.
+ */
+export interface WidgetDataResponse {
+    data?: QueryResultRow[];
+    mode?: WidgetQueryResult['mode'] | 'composite';
+    group_by?: string[];
+    series?: string[];
+    results?: WidgetQueryResult[];
 }
 
 export interface QueryDefinition {
@@ -89,7 +144,7 @@ export function useCreateWidget() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async (widget: Partial<DashboardWidgetDef>) => {
-            const { data } = await api.post('/dashboard/widgets', widget);
+            const { data } = await api.post<DashboardWidgetDef>('/dashboard/widgets', widget);
             return data;
         },
         onSuccess: () => qc.invalidateQueries({ queryKey: ['dashboard', 'widgets'] }),
@@ -100,7 +155,7 @@ export function useUpdateWidget() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async ({ id, ...updates }: { id: string } & Partial<DashboardWidgetDef>) => {
-            const { data } = await api.put(`/dashboard/widgets/${id}`, updates);
+            const { data } = await api.put<DashboardWidgetDef>(`/dashboard/widgets/${id}`, updates);
             return data;
         },
         onSuccess: () => qc.invalidateQueries({ queryKey: ['dashboard', 'widgets'] }),
@@ -111,7 +166,7 @@ export function useDeleteWidget() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async (id: string) => {
-            const { data } = await api.delete(`/dashboard/widgets/${id}`);
+            const { data } = await api.delete<void>(`/dashboard/widgets/${id}`);
             return data;
         },
         onSuccess: () => qc.invalidateQueries({ queryKey: ['dashboard', 'widgets'] }),
@@ -134,7 +189,7 @@ export function useSaveLayout() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async (layout: LayoutItem[]) => {
-            const { data } = await api.put('/dashboard/layout', { layout });
+            const { data } = await api.put<{ layout: LayoutItem[]; is_default: boolean }>('/dashboard/layout', { layout });
             return data;
         },
         onSuccess: () => qc.invalidateQueries({ queryKey: ['dashboard', 'layout'] }),
@@ -145,7 +200,7 @@ export function useResetLayout() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async () => {
-            const { data } = await api.post('/dashboard/layout/reset');
+            const { data } = await api.post<{ layout: LayoutItem[]; is_default: boolean }>('/dashboard/layout/reset');
             return data;
         },
         onSuccess: () => qc.invalidateQueries({ queryKey: ['dashboard', 'layout'] }),
@@ -161,16 +216,14 @@ export function useResetLayout() {
 // assignment-scopes non-admins; 'stats' honors the platform Stats Scope
 // Mode for shared global stats pages. It's part of the query key so the
 // same widget rendered in both places doesn't share a cache entry.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function useCustomWidgetData(
     widgetId: string | undefined,
     context: 'dashboard' | 'stats' = 'dashboard',
 ) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return useQuery<any>({
+    return useQuery<WidgetDataResponse>({
         queryKey: ['dashboard', 'widget-data', widgetId, context],
         queryFn: async () => {
-            const { data } = await api.get(`/dashboard/widgets/${widgetId}/data`, {
+            const { data } = await api.get<WidgetDataResponse>(`/dashboard/widgets/${widgetId}/data`, {
                 params: context === 'stats' ? { context: 'stats' } : undefined,
             });
             return data;
@@ -181,10 +234,9 @@ export function useCustomWidgetData(
 }
 
 export function useQueryPreview() {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return useMutation<{ data: any[]; series?: string[]; mode?: string }, Error, QueryDefinition>({
+    return useMutation<WidgetQueryResult, Error, QueryDefinition>({
         mutationFn: async (queryDef) => {
-            const { data } = await api.post('/dashboard/widgets/query-preview', queryDef);
+            const { data } = await api.post<WidgetQueryResult>('/dashboard/widgets/query-preview', queryDef);
             return data;
         },
     });
@@ -195,13 +247,12 @@ export function useQueryPreview() {
  *  saving. Server accepts up to 6 sub-queries per call. */
 export function useQueryPreviewMulti() {
     return useMutation<
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        { results: Array<{ data: any[]; series?: string[]; mode?: string }> },
+        { results: WidgetQueryResult[] },
         Error,
         { queries: QueryDefinition[] }
     >({
         mutationFn: async (payload) => {
-            const { data } = await api.post('/dashboard/widgets/query-preview-multi', payload);
+            const { data } = await api.post<{ results: WidgetQueryResult[] }>('/dashboard/widgets/query-preview-multi', payload);
             return data;
         },
     });

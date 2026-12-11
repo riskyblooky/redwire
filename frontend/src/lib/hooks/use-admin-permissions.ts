@@ -59,7 +59,7 @@ export function useCreateGroup() {
 
     return useMutation({
         mutationFn: async (data: { name: string; description?: string }) => {
-            const response = await api.post('/admin/permissions/groups', data);
+            const response = await api.post<Group>('/admin/permissions/groups', data);
             return response.data;
         },
         onSuccess: () => {
@@ -73,7 +73,7 @@ export function useUpdateGroup() {
 
     return useMutation({
         mutationFn: async ({ groupId, data }: { groupId: string; data: { name: string; description?: string } }) => {
-            const response = await api.put(`/admin/permissions/groups/${groupId}`, data);
+            const response = await api.put<Group>(`/admin/permissions/groups/${groupId}`, data);
             return response.data;
         },
         onSuccess: () => {
@@ -100,7 +100,7 @@ export function useUpdateGroupPermissions() {
 
     return useMutation({
         mutationFn: async ({ groupId, permissions }: { groupId: string; permissions: string[] }) => {
-            const response = await api.put(`/admin/permissions/groups/${groupId}/permissions`, { permissions });
+            const response = await api.put<Group>(`/admin/permissions/groups/${groupId}/permissions`, { permissions });
             return response.data;
         },
         onSuccess: () => {
@@ -127,7 +127,7 @@ export function useCreateEngagementRole() {
 
     return useMutation({
         mutationFn: async (data: { name: string; description?: string }) => {
-            const response = await api.post('/admin/permissions/engagement-roles', data);
+            const response = await api.post<EngagementRole>('/admin/permissions/engagement-roles', data);
             return response.data;
         },
         onSuccess: () => {
@@ -141,7 +141,7 @@ export function useUpdateEngagementRole() {
 
     return useMutation({
         mutationFn: async ({ roleId, data }: { roleId: string; data: { name: string; description?: string } }) => {
-            const response = await api.put(`/admin/permissions/engagement-roles/${roleId}`, data);
+            const response = await api.put<EngagementRole>(`/admin/permissions/engagement-roles/${roleId}`, data);
             return response.data;
         },
         onSuccess: () => {
@@ -168,7 +168,7 @@ export function useUpdateEngagementRolePermissions() {
 
     return useMutation({
         mutationFn: async ({ roleId, permissions }: { roleId: string; permissions: string[] }) => {
-            const response = await api.put(`/admin/permissions/engagement-roles/${roleId}/permissions`, { permissions });
+            const response = await api.put<EngagementRole>(`/admin/permissions/engagement-roles/${roleId}/permissions`, { permissions });
             return response.data;
         },
         onSuccess: () => {

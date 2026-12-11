@@ -130,9 +130,11 @@ import { activate } from '@/lib/a11y';
 import { track } from '@/lib/usage-features';
 
 // ─── Helper: build tree from flat RunbookItem list ───────────────
-function buildRunbookTree(items: RunbookItem[]): (RunbookItem & { children: any[] })[] {
-    const map = new Map<string, RunbookItem & { children: any[] }>();
-    const roots: (RunbookItem & { children: any[] })[] = [];
+type RunbookTreeNode = RunbookItem & { children: RunbookTreeNode[] };
+
+function buildRunbookTree(items: RunbookItem[]): RunbookTreeNode[] {
+    const map = new Map<string, RunbookTreeNode>();
+    const roots: RunbookTreeNode[] = [];
     for (const item of items) {
         map.set(item.id, { ...item, children: [] });
     }
@@ -153,7 +155,7 @@ function buildRunbookTree(items: RunbookItem[]): (RunbookItem & { children: any[
     return roots;
 }
 
-function RunbookTreePreview({ items, depth = 0, categoryColor }: { items: (RunbookItem & { children: any[] })[]; depth?: number; categoryColor: (name: string | null | undefined) => string | undefined }) {
+function RunbookTreePreview({ items, depth = 0, categoryColor }: { items: RunbookTreeNode[]; depth?: number; categoryColor: (name: string | null | undefined) => string | undefined }) {
     return (
         <div className="space-y-1">
             {items.map(item => {

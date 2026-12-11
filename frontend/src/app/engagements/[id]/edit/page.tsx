@@ -479,8 +479,8 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                                 <CardContent>
                                     {engagement.assignment_details?.length > 0 ? (
                                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                                            {engagement.assignment_details.map((assignment: any, idx: number) => {
-                                                const user = engagement.assigned_users?.find((u: any) => u.id === assignment.user_id);
+                                            {engagement.assignment_details.map((assignment, idx: number) => {
+                                                const user = engagement.assigned_users?.find((u) => u.id === assignment.user_id);
                                                 return (
                                                     <div key={idx} className="flex items-center gap-3 p-3 rounded-xl border border-slate-800 bg-slate-950/50 hover:border-indigo-500/30 transition-all">
                                                         <UserAvatar
@@ -548,7 +548,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
 
             {/* Team dialog */}
             <TeamManagementDialog
-                engagement={engagement as any}
+                engagement={engagement}
                 open={isTeamDialogOpen}
                 onOpenChange={setIsTeamDialogOpen}
             />

@@ -184,7 +184,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
             await deleteEngagement.mutateAsync(id);
             toast.success('Engagement deleted');
             router.push('/engagements');
-        } catch (error: any) {
+        } catch (error) {
             console.error('Failed to delete engagement:', error);
             toast.error(getErrorMessage(error, 'Failed to delete engagement'));
         }
@@ -205,7 +205,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
 
     if (error || !engagement) {
         // Handle unauthorized access explicitly
-        const isForbidden = (error as any)?.response?.status === 403;
+        const isForbidden = (error as { response?: { status?: number } } | null)?.response?.status === 403;
 
         if (isForbidden) {
             return (
@@ -581,9 +581,9 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
             />
 
             {/* Client Detail View Modal */}
-            {(engagement as any)?.client && (
+            {engagement?.client && (
                 <ClientDetailModal
-                    client={(engagement as any).client}
+                    client={engagement.client}
                     open={viewClientDetail}
                     onOpenChange={setViewClientDetail}
                     clientTypes={engClientTypes || []}

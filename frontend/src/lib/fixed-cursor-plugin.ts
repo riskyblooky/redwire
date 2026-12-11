@@ -7,7 +7,8 @@
  * offset by +1 to compensate for the known off-by-one in the y-tiptap
  * position mapping.  The +1 is clamped to the document size.
  */
-import { Plugin } from 'prosemirror-state';
+import { Plugin, type EditorState } from 'prosemirror-state';
+import type { DecorationSet } from 'prosemirror-view';
 import * as Y from 'yjs';
 import * as awarenessProtocol from 'y-protocols/awareness';
 import {
@@ -17,21 +18,18 @@ import {
     ySyncPluginKey,
     yCursorPluginKey,
     setMeta,
+    type CursorPluginOptions,
+    type CursorUser,
 } from '@tiptap/y-tiptap';
 
 export function fixedCursorPlugin(
     awareness: awarenessProtocol.Awareness,
     {
-        awarenessStateFilter = (cur: number, peer: number, _aw: any) => cur !== peer,
+        awarenessStateFilter = (cur: number, peer: number) => cur !== peer,
         cursorBuilder,
         selectionBuilder,
-        getSelection = (state: any) => state.selection,
-    }: {
-        awarenessStateFilter?: (cur: number, peer: number, aw: any) => boolean;
-        cursorBuilder?: (user: any, clientId: number) => HTMLElement;
-        selectionBuilder?: (user: any, clientId: number) => any;
-        getSelection?: (state: any) => any;
-    } = {},
+        getSelection = (state: EditorState) => state.selection,
+    }: CursorPluginOptions = {},
     cursorStateField = 'cursor',
 ) {
     // Build args for the stock createDecorations (use defaults when caller
@@ -39,15 +37,15 @@ export function fixedCursorPlugin(
     const _cursorBuilder = cursorBuilder ?? defaultCursorBuilder;
     const _selectionBuilder = selectionBuilder ?? defaultSelectionBuilder;
 
-    return new Plugin({
+    return new Plugin<DecorationSet>({
         key: yCursorPluginKey,
 
         /* ── state: decoration set ─────────────────────────────────── */
         state: {
-            init(_: any, state: any) {
+            init(_, state) {
                 return createDecorations(state, awareness, awarenessStateFilter, _cursorBuilder, _selectionBuilder);
             },
-            apply(tr: any, prevState: any, _old: any, newState: any) {
+            apply(tr, prevState, _old, newState) {
                 const ystate = ySyncPluginKey.getState(newState);
                 const meta = tr.getMeta(yCursorPluginKey);
                 if ((ystate && ystate.isChangeOrigin) || (meta && meta.awarenessUpdated)) {
@@ -57,12 +55,13 @@ export function fixedCursorPlugin(
             },
         },
 
-        props: { decorations: (state: any) => yCursorPluginKey.getState(state) },
+        props: { decorations: (state) => yCursorPluginKey.getState(state) },
 
         /* ── view: cursor position updates ─────────────────────────── */
-        view: (view: any) => {
+        view: (view) => {
             const awarenessListener = () => {
-                if (view.docView) {
+                // docView is ProseMirror-internal (not in its typings): unset once destroyed.
+                if ((view as typeof view & { docView?: unknown }).docView) {
                     setMeta(view, yCursorPluginKey, { awarenessUpdated: true });
                 }
             };
@@ -133,11 +132,11 @@ export function fixedCursorPlugin(
 // uses typed CSSOM (`element.style.borderColor = \u2026`) so the browser's
 // CSS parser rejects any multi-declaration payload; safeColor() is a
 // belt-and-braces layer for the one string-interpolation path.
-function safeColor(c: any): string {
+function safeColor(c: unknown): string {
     return typeof c === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(c) ? c : '#888888';
 }
 
-function defaultCursorBuilder(user: any): HTMLElement {
+function defaultCursorBuilder(user: CursorUser): HTMLElement {
     const cursor = document.createElement('span');
     cursor.classList.add('ProseMirror-yjs-cursor');
     cursor.style.borderColor = user.color;
@@ -150,6 +149,6 @@ function defaultCursorBuilder(user: any): HTMLElement {
     return cursor;
 }
 
-function defaultSelectionBuilder(user: any) {
+function defaultSelectionBuilder(user: CursorUser) {
     return { style: `background-color: ${safeColor(user.color)}70`, class: 'ProseMirror-yjs-selection' };
 }

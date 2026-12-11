@@ -123,7 +123,7 @@ function PlainInlineMarkdownField({
             setSaving(true);
             try {
                 await onSave(draft);
-            } catch (e: any) {
+            } catch (e) {
                 toast.error(apiErrorMessage(e, 'Failed to save'));
                 return;
             } finally {
@@ -146,7 +146,7 @@ function PlainInlineMarkdownField({
             await onSave(draft);
             setEditing(false);
             toast.success('Saved');
-        } catch (e: any) {
+        } catch (e) {
             toast.error(apiErrorMessage(e, 'Failed to save'));
             // Stay in edit mode so the draft survives.
         } finally {

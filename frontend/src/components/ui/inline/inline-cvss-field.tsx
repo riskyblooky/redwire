@@ -75,7 +75,7 @@ export function InlineCvssField({ vector, scoreModel, scoreInputs, engagementId,
                         try {
                             await onSave(result);
                             toast.success('Score updated');
-                        } catch (e: any) {
+                        } catch (e) {
                             toast.error(apiErrorMessage(e, 'Failed to update score'));
                         }
                     }}

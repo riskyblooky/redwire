@@ -145,7 +145,7 @@ export default function TagsPage() {
             setIsCreateOpen(false);
             setNewName('');
             setNewColor('#3b82f6');
-        } catch (err: any) {
+        } catch (err) {
             toast.error(getErrorMessage(err, 'Failed to create tag'));
         }
     };
@@ -156,7 +156,7 @@ export default function TagsPage() {
             await updateTag.mutateAsync({ id: editingTag.id, name: editName.trim(), color: editColor });
             toast.success('Tag updated');
             setEditingTag(null);
-        } catch (err: any) {
+        } catch (err) {
             toast.error(getErrorMessage(err, 'Failed to update tag'));
         }
     };
@@ -170,7 +170,7 @@ export default function TagsPage() {
         try {
             await deleteTag.mutateAsync(tag.id);
             toast.success('Tag deleted');
-        } catch (err: any) {
+        } catch (err) {
             toast.error(getErrorMessage(err, 'Failed to delete tag'));
         }
     };

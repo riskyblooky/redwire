@@ -115,7 +115,7 @@ describe('streamAiChat', () => {
     it('calls onOpen once, before the first event', async () => {
         fetchMock.mockResolvedValueOnce(sseResponse(['event: chunk\ndata: {"n":1}\n\n', 'event: chunk\ndata: {"n":2}\n\n']));
         const order: string[] = [];
-        await streamAiChat({}, { onOpen: () => order.push('open'), onEvent: (_e, d) => order.push(`event${d.n}`) });
+        await streamAiChat({}, { onOpen: () => order.push('open'), onEvent: (_e, d) => order.push(`event${(d as { n?: number }).n}`) });
         expect(order).toEqual(['open', 'event1', 'event2']);
     });
 

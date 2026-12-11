@@ -112,7 +112,7 @@ export default function SSOCallbackPage() {
         try {
             await verifySsoTotp(totpCode, pendingToken);
             router.push(nextPath());
-        } catch (err: any) {
+        } catch (err) {
             const detail = apiErrorMessage(err, 'Invalid code. Please try again.');
             setError(detail);
             setTotpCode('');

@@ -184,7 +184,7 @@ export function TrafficTab({ initialIp }: { initialIp?: string }) {
                                 <SelectItem key={v} value={v}>{v === 'all' ? 'Any status' : v}</SelectItem>)}
                         </SelectContent>
                     </Select>
-                    <Select value={flag} onValueChange={(v) => { setFlag(v as any); reset(); }}>
+                    <Select value={flag} onValueChange={(v) => { setFlag(v as typeof flag); reset(); }}>
                         <SelectTrigger className="h-9 w-[140px]"><SelectValue /></SelectTrigger>
                         <SelectContent>
                             <SelectItem value="all">All requests</SelectItem>
@@ -194,7 +194,7 @@ export function TrafficTab({ initialIp }: { initialIp?: string }) {
                             <SelectItem value="tool_ua">Tool UA</SelectItem>
                         </SelectContent>
                     </Select>
-                    <Select value={area} onValueChange={(v) => { setArea(v as any); reset(); }}>
+                    <Select value={area} onValueChange={(v) => { setArea(v as typeof area); reset(); }}>
                         <SelectTrigger className="h-9 w-[110px]"><SelectValue /></SelectTrigger>
                         <SelectContent>
                             <SelectItem value="all">Web + API</SelectItem>

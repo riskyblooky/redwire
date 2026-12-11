@@ -45,7 +45,7 @@ export function WordlistManagement() {
         try {
             await uploadWordlist.mutateAsync(file);
             toast.success(`Uploading "${file.name}" — processing in background`);
-        } catch (error: any) {
+        } catch (error) {
             toast.error(getErrorMessage(error, 'Failed to upload wordlist'));
         }
     };
@@ -77,7 +77,7 @@ export function WordlistManagement() {
         try {
             await deleteWordlist.mutateAsync(id);
             toast.success('Wordlist deleted');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(getErrorMessage(error, 'Failed to delete wordlist'));
         }
     };

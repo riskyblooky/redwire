@@ -53,7 +53,7 @@ export function PermissionsManagement() {
             toast.success('Group created');
             setCreateGroupOpen(false);
             (e.target as HTMLFormElement).reset();
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to create group'));
         }
     };
@@ -70,7 +70,7 @@ export function PermissionsManagement() {
             toast.success('Role created');
             setCreateRoleOpen(false);
             (e.target as HTMLFormElement).reset();
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to create role'));
         }
     };
@@ -80,7 +80,7 @@ export function PermissionsManagement() {
         try {
             await deleteGroup.mutateAsync(group.id);
             toast.success('Group deleted');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to delete group'));
         }
     };
@@ -90,7 +90,7 @@ export function PermissionsManagement() {
         try {
             await deleteRole.mutateAsync(role.id);
             toast.success('Role deleted');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to delete role'));
         }
     };
@@ -106,7 +106,7 @@ export function PermissionsManagement() {
                 groupId: group.id,
                 permissions: newPermissions,
             });
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to update permissions'));
         }
     };
@@ -122,7 +122,7 @@ export function PermissionsManagement() {
                 roleId: role.id,
                 permissions: newPermissions,
             });
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to update permissions'));
         }
     };

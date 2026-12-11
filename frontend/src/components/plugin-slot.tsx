@@ -38,14 +38,14 @@ export interface PluginExtension {
     plugin_id: string;
     slot: string;
     // Plugin authors can freely add extra fields; forward-compat.
-    [key: string]: any;
+    [key: string]: unknown;
 }
 
-interface PluginSlotProps<TProps extends Record<string, any> = Record<string, any>> {
+interface PluginSlotProps<TProps extends Record<string, unknown> = Record<string, unknown>> {
     slot: string;
-    /** Props forwarded to every rendered extension. Kept typed as ``any``
-     *  because different slots pass different context; each plugin's
-     *  component knows its own shape. */
+    /** Props forwarded to every rendered extension. Loosely typed because
+     *  different slots pass different context; each plugin's component
+     *  knows its own shape. */
     props?: TProps;
     /** Optional render prop for wrapping every extension — used by the
      *  engagement-detail tabs render to wrap each entry in a
@@ -59,7 +59,7 @@ interface PluginSlotProps<TProps extends Record<string, any> = Record<string, an
     engagementId?: string;
 }
 
-export function PluginSlot<TProps extends Record<string, any>>({
+export function PluginSlot<TProps extends Record<string, unknown>>({
     slot,
     props,
     renderWrapper,

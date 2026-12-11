@@ -145,7 +145,7 @@ export function useSmtpSettings() {
 export function useSaveSmtpSettings() {
     const qc = useQueryClient();
     return useMutation({
-        mutationFn: async (smtp: SmtpConfig) => (await api.put('/admin/auth-settings/smtp', smtp)).data,
+        mutationFn: async (smtp: SmtpConfig) => (await api.put<{ smtp: SmtpConfig }>('/admin/auth-settings/smtp', smtp)).data,
         onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'auth-settings', 'smtp'] }),
     });
 }

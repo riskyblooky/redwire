@@ -91,7 +91,7 @@ export function useCreateAutomation() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async (payload: Partial<AutomationRule>) => {
-            const { data } = await api.post('/automations', payload);
+            const { data } = await api.post<AutomationRule>('/automations', payload);
             return data;
         },
         onSuccess: () => qc.invalidateQueries({ queryKey: ['automations'] }),
@@ -102,7 +102,7 @@ export function useUpdateAutomation() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async ({ id, ...payload }: Partial<AutomationRule> & { id: string }) => {
-            const { data } = await api.put(`/automations/${id}`, payload);
+            const { data } = await api.put<AutomationRule>(`/automations/${id}`, payload);
             return data;
         },
         onSuccess: () => qc.invalidateQueries({ queryKey: ['automations'] }),
@@ -123,7 +123,7 @@ export function useSetAutomationEnabled() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async ({ id, enabled }: { id: string; enabled: boolean }) => {
-            const { data } = await api.post(`/automations/${id}/${enabled ? 'enable' : 'disable'}`);
+            const { data } = await api.post<AutomationRule>(`/automations/${id}/${enabled ? 'enable' : 'disable'}`);
             return data;
         },
         onSuccess: () => qc.invalidateQueries({ queryKey: ['automations'] }),
@@ -134,7 +134,7 @@ export function useTriggerAutomation() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async (id: string) => {
-            const { data } = await api.post(`/automations/${id}/run`);
+            const { data } = await api.post<AutomationRule>(`/automations/${id}/run`);
             return data;
         },
         onSuccess: () => qc.invalidateQueries({ queryKey: ['automations'] }),

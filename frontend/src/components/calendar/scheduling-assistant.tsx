@@ -52,7 +52,7 @@ import {
     Settings,
     Radar,
 } from 'lucide-react';
-import { useTeamAvailability } from '@/lib/hooks/use-calendar';
+import { useTeamAvailability, type TeamMemberAvailability } from '@/lib/hooks/use-calendar';
 import { useEngagements, useUpdateEngagement } from '@/lib/hooks/use-engagements';
 import { useEngagementRoles } from '@/lib/hooks/use-admin-permissions';
 import { useEngagementSkills, useFocusFit } from '@/lib/hooks/use-skills';
@@ -68,7 +68,7 @@ import { Spinner } from '@/components/ui/spinner';
 // Percentage of the scheduling window a member's OoO covers (0–100). Uses
 // parseISO to stay consistent with getBarStyle's date handling. Overlapping
 // OoO blocks may double-count, so the result is clamped to 100.
-function oooOverlapPct(oooEvents: any[] | undefined, winStart: Date, winEnd: Date): number {
+function oooOverlapPct(oooEvents: TeamMemberAvailability['ooo_events'] | undefined, winStart: Date, winEnd: Date): number {
     const winMs = Math.max(1, winEnd.getTime() - winStart.getTime());
     let overlapMs = 0;
     for (const o of oooEvents || []) {
@@ -86,7 +86,8 @@ interface SchedulingAssistantProps {
     onSelectUsers?: (userIds: string[]) => void;
     onSelectEngagement?: (engagementId: string) => void;
     selectedUserIds?: string[];
-    selectedEvent?: any;
+    /** The calendar event in focus; only its assignees are read. */
+    selectedEvent?: { assigned_users?: Array<{ id: string }> } | null;
 }
 
 export function SchedulingAssistant({
@@ -172,11 +173,11 @@ export function SchedulingAssistant({
         if (dateMode === 'engagement' && selectedEngagementId) {
             const eng = allEngagements.find(e => e.id === selectedEngagementId);
             if (eng?.assigned_users) {
-                return new Set<string>(eng.assigned_users.map((u: any) => u.id));
+                return new Set<string>(eng.assigned_users.map((u) => u.id));
             }
         }
         if (selectedEvent?.assigned_users) {
-            return new Set<string>(selectedEvent.assigned_users.map((u: any) => u.id));
+            return new Set<string>(selectedEvent.assigned_users.map((u) => u.id));
         }
         return new Set<string>();
     }, [dateMode, selectedEngagementId, allEngagements, selectedEvent]);
@@ -193,7 +194,7 @@ export function SchedulingAssistant({
         if (dateMode === 'engagement' && selectedEngagementId) {
             const eng = allEngagements.find(e => e.id === selectedEngagementId);
             if (eng?.assigned_users && onSelectUsers) {
-                onSelectUsers(eng.assigned_users.map((u: any) => u.id));
+                onSelectUsers(eng.assigned_users.map((u) => u.id));
             }
             if (eng?.assignment_details) {
                 const roles: Record<string, string> = {};
@@ -224,7 +225,7 @@ export function SchedulingAssistant({
     }, [availability]);
 
     // ── Composite Scoring ──────────────────────────────────────────
-    const computeScore = useCallback((member: any): number => {
+    const computeScore = useCallback((member: TeamMemberAvailability): number => {
         let score = 0;
 
         // Availability score (0-40): fewer engagements = higher
@@ -256,7 +257,7 @@ export function SchedulingAssistant({
     }, [availability, engagementSkills, prioritizeSkills]);
 
     // Compute skill match percentage per user (for badge display)
-    const getSkillMatchPct = useCallback((member: any): number | null => {
+    const getSkillMatchPct = useCallback((member: TeamMemberAvailability): number | null => {
         if (engagementSkills.length === 0 || !member.user_skills) return null;
         const userSkillMap: Record<string, number> = {};
         for (const us of member.user_skills) {
@@ -274,10 +275,10 @@ export function SchedulingAssistant({
     const { assignedGroup, otherGroup } = useMemo(() => {
         const arr = [...availability];
         const sortFn = sortMode === 'alpha'
-            ? (a: any, b: any) => (a.user.full_name || a.user.username).toLowerCase().localeCompare((b.user.full_name || b.user.username).toLowerCase())
+            ? (a: TeamMemberAvailability, b: TeamMemberAvailability) => (a.user.full_name || a.user.username).toLowerCase().localeCompare((b.user.full_name || b.user.username).toLowerCase())
             : sortMode === 'best-match'
-                ? (a: any, b: any) => computeScore(b) - computeScore(a)
-                : (a: any, b: any) => a.engagement_count - b.engagement_count;
+                ? (a: TeamMemberAvailability, b: TeamMemberAvailability) => computeScore(b) - computeScore(a)
+                : (a: TeamMemberAvailability, b: TeamMemberAvailability) => a.engagement_count - b.engagement_count;
 
         if (hasAssignmentContext) {
             const assigned = arr.filter(m => assignedUserIds.has(m.user.id)).sort(sortFn);
@@ -366,7 +367,7 @@ export function SchedulingAssistant({
             toast.success('Team assignments saved', {
                 description: `Updated ${assignments.length} assignments for the engagement.`,
             });
-        } catch (error: any) {
+        } catch (error) {
             toast.error('Failed to save assignments', {
                 description: apiErrorMessage(error, 'An error occurred.'),
             });
@@ -381,10 +382,10 @@ export function SchedulingAssistant({
         if (!assignEngId) { toast.warning('Pick an engagement to assign to'); return; }
         const eng = allEngagements.find(e => e.id === assignEngId);
         if (!eng) return;
-        const existing = ((eng as any).assignment_details || []).map((a: any) => ({
+        const existing = (eng.assignment_details || []).map((a) => ({
             user_id: a.user_id, ...(a.role_id ? { role_id: a.role_id } : {}),
         }));
-        const existingIds = new Set(existing.map((a: any) => a.user_id));
+        const existingIds = new Set(existing.map((a) => a.user_id));
         const additions = selectedUserIds
             .filter(uid => !existingIds.has(uid))
             .map(uid => ({ user_id: uid, ...(assignRoleId ? { role_id: assignRoleId } : {}) }));
@@ -396,7 +397,7 @@ export function SchedulingAssistant({
             await updateEngagement.mutateAsync({ id: assignEngId, assignments: [...existing, ...additions] });
             toast.success(`Assigned ${additions.length} ${additions.length === 1 ? 'person' : 'people'} to ${eng.name}`);
             onSelectUsers?.([]);
-        } catch (error: any) {
+        } catch (error) {
             toast.error('Failed to assign', { description: apiErrorMessage(error, 'An error occurred.') });
         }
     };
@@ -674,7 +675,7 @@ export function SchedulingAssistant({
                         <Select value={assignRoleId} onValueChange={setAssignRoleId}>
                             <SelectTrigger className="h-7 text-[11px] bg-slate-800 border-slate-700 w-36"><SelectValue placeholder="Role (optional)" /></SelectTrigger>
                             <SelectContent className="bg-slate-900 border-slate-700 max-h-64">
-                                {engagementRoles.map((r: any) => (
+                                {engagementRoles.map((r) => (
                                     <SelectItem key={r.id} value={r.id} className="text-xs text-slate-200">{r.name}</SelectItem>
                                 ))}
                             </SelectContent>
@@ -704,7 +705,7 @@ export function SchedulingAssistant({
                 ) : (
                     <div className="space-y-1">
                         {/* Render user rows: assigned group first, then separator, then others */}
-                        {([...assignedGroup, ...(assignedGroup.length > 0 && otherGroup.length > 0 ? [null as any] : []), ...otherGroup] as any[]).map((member: any, idx: number) => {
+                        {[...assignedGroup, ...(assignedGroup.length > 0 && otherGroup.length > 0 ? [null] : []), ...otherGroup].map((member, idx) => {
                             if (member === null) {
                                 return (
                                     <div key="__sep__" className="flex items-center gap-3 py-1.5">
@@ -807,7 +808,7 @@ export function SchedulingAssistant({
                                                     <SelectItem value="none" className="text-[11px] text-slate-400">
                                                         No role
                                                     </SelectItem>
-                                                    {engagementRoles.map((role: any) => (
+                                                    {engagementRoles.map((role) => (
                                                         <SelectItem key={role.id} value={role.id} className="text-[11px] text-white">
                                                             {role.name}
                                                         </SelectItem>
@@ -820,7 +821,7 @@ export function SchedulingAssistant({
                                     {/* Timeline */}
                                     <div className="flex-1 relative h-8 bg-slate-800/30 rounded overflow-hidden border border-slate-800/50">
                                         {/* OoO bars — always render, even when available */}
-                                        {member.ooo_events && member.ooo_events.map((ooo: any) => {
+                                        {member.ooo_events && member.ooo_events.map((ooo) => {
                                             const style = getBarStyle(ooo.start_time, ooo.end_time);
                                             return (
                                                 <Tooltip key={ooo.id}>
@@ -858,7 +859,7 @@ export function SchedulingAssistant({
                                                 <span className="text-[10px] text-green-500/40 font-medium tracking-wider">AVAILABLE</span>
                                             </div>
                                         ) : (
-                                            member.engagements.map((eng: any) => {
+                                            member.engagements.map((eng) => {
                                                 const style = getBarStyle(eng.start_date, eng.end_date);
                                                 return (
                                                     <Tooltip key={eng.id}>

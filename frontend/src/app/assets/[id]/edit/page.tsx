@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/select';
 import { ArrowLeft, Save, Plus, Trash2, Network, Pencil, Check, X } from 'lucide-react';
 import { useAsset, useUpdateAsset, useAddAssetPort, useDeleteAssetPort, useUpdateAssetPort } from '@/lib/hooks/use-assets';
+import type { AssetPort } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { useEngagements } from '@/lib/hooks/use-engagements';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
@@ -81,7 +82,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
     const [editingPortId, setEditingPortId] = useState<string | null>(null);
     const [editPortData, setEditPortData] = useState({ port_number: '', protocol: 'TCP' as 'TCP' | 'UDP', service_name: '', state: 'OPEN' as 'OPEN' | 'CLOSED' | 'FILTERED', version: '' });
 
-    const handleStartEdit = (port: any) => {
+    const handleStartEdit = (port: AssetPort) => {
         setEditingPortId(port.id);
         setEditPortData({
             port_number: String(port.port_number),
@@ -110,7 +111,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
             });
             setEditingPortId(null);
             toast.success('Port updated');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to update port'));
         }
     };
@@ -137,7 +138,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
             setNewPort({ port_number: '', protocol: 'TCP', service_name: '', state: 'OPEN', version: '' });
             setShowPortForm(false);
             toast.success(`Port ${portNum}/${newPort.protocol} added`);
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to add port'));
         }
     };
@@ -147,7 +148,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
         try {
             await deletePort.mutateAsync({ assetId: id, portId });
             toast.success(`Port ${portNumber} removed`);
-        } catch (error: any) {
+        } catch (error) {
             toast.error('Failed to remove port');
         }
     };
@@ -217,7 +218,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
             await updateAsset.mutateAsync({ id: id, ...formData });
             setIsDirty(false);
             router.push(`/assets/${id}`);
-        } catch (error: any) {
+        } catch (error) {
             console.error('Failed to update asset:', error);
             toast.error(apiErrorMessage(error, 'Failed to update asset'));
         }
@@ -465,7 +466,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
                                     </div>
                                     <div>
                                         <Label className="text-[10px] uppercase tracking-wider text-slate-500 mb-1 block">State</Label>
-                                        <Select value={newPort.state} onValueChange={v => setNewPort(p => ({ ...p, state: v as any }))}>
+                                        <Select value={newPort.state} onValueChange={v => setNewPort(p => ({ ...p, state: v as AssetPort['state'] }))}>
                                             <SelectTrigger className="bg-slate-800/50 border-slate-700 text-white h-8 text-sm">
                                                 <SelectValue />
                                             </SelectTrigger>
@@ -516,8 +517,8 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
                                     </thead>
                                     <tbody>
                                         {(asset.ports ?? [])
-                                            .sort((a: any, b: any) => a.port_number - b.port_number)
-                                            .map((port: any) => (
+                                            .sort((a, b) => a.port_number - b.port_number)
+                                            .map((port) => (
                                             <tr key={port.id} className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors">
                                                 {editingPortId === port.id ? (
                                                     /* ── Editing row ── */
@@ -530,7 +531,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
                                                             />
                                                         </td>
                                                         <td className="px-2 py-1.5">
-                                                            <Select value={editPortData.protocol} onValueChange={v => setEditPortData(p => ({ ...p, protocol: v as any }))}>
+                                                            <Select value={editPortData.protocol} onValueChange={v => setEditPortData(p => ({ ...p, protocol: v as AssetPort['protocol'] }))}>
                                                                 <SelectTrigger className="bg-slate-800/50 border-slate-700 text-white h-7 text-xs w-[70px]">
                                                                     <SelectValue />
                                                                 </SelectTrigger>
@@ -548,7 +549,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
                                                             />
                                                         </td>
                                                         <td className="px-2 py-1.5">
-                                                            <Select value={editPortData.state} onValueChange={v => setEditPortData(p => ({ ...p, state: v as any }))}>
+                                                            <Select value={editPortData.state} onValueChange={v => setEditPortData(p => ({ ...p, state: v as AssetPort['state'] }))}>
                                                                 <SelectTrigger className="bg-slate-800/50 border-slate-700 text-white h-7 text-xs w-[90px]">
                                                                     <SelectValue />
                                                                 </SelectTrigger>

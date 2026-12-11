@@ -83,7 +83,7 @@ export default function NewAssetPage() {
         try {
             await createAsset.mutateAsync(formData);
             router.push(`/engagements/${formData.engagement_id}?tab=assets`);
-        } catch (error: any) {
+        } catch (error) {
             console.error('Failed to create asset:', error);
             toast.error(apiErrorMessage(error, 'Failed to create asset'));
         }

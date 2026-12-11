@@ -59,7 +59,7 @@ export function InlineTextField({
         try {
             await onSave(next);
             setEditing(false);
-        } catch (e: any) {
+        } catch (e) {
             toast.error(apiErrorMessage(e, 'Failed to save'));
             committedRef.current = false;      // let them retry
             setEditing(true);

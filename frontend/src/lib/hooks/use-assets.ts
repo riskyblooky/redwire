@@ -6,7 +6,7 @@ import { invalidateLinkedLists } from './use-entity-links';
 import { fetchAllPages } from '../fetch-all';
 import { fetchPage } from '../fetch-page';
 
-import { Asset } from '../types';
+import { Asset, type AssetPort } from '../types';
 
 export interface AssetCreate {
     custom_fields?: Record<string, unknown>;
@@ -281,7 +281,7 @@ export function useAddAssetPort() {
             state?: 'OPEN' | 'CLOSED' | 'FILTERED';
             version?: string;
         }) => {
-            const { data } = await api.post(`/assets/${assetId}/ports`, portData);
+            const { data } = await api.post<AssetPort>(`/assets/${assetId}/ports`, portData);
             return data;
         },
         onSuccess: () => {
@@ -318,7 +318,7 @@ export function useUpdateAssetPort() {
             state?: 'OPEN' | 'CLOSED' | 'FILTERED';
             version?: string | null;
         }) => {
-            const { data } = await api.put(`/assets/${assetId}/ports/${portId}`, portData);
+            const { data } = await api.put<AssetPort>(`/assets/${assetId}/ports/${portId}`, portData);
             return data;
         },
         onSuccess: () => {

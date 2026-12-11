@@ -78,12 +78,12 @@ function EngagementRef({ value, onChange }: { value: string; onChange: (v: strin
 }
 function UserRef({ value, onChange }: { value: string; onChange: (v: string) => void }) {
     const { data: users = [] } = useUsers();
-    const items = useMemo(() => users.map((u: any) => ({ id: u.id, label: u.full_name || u.username, sub: `@${u.username}` })), [users]);
+    const items = useMemo(() => users.map((u) => ({ id: u.id, label: u.full_name || u.username, sub: `@${u.username}` })), [users]);
     return <RefCombo items={items} value={value} onChange={onChange} icon={UserIcon} />;
 }
 function ClientRef({ value, onChange }: { value: string; onChange: (v: string) => void }) {
     const { data: clients = [] } = useClients();
-    const items = useMemo(() => clients.map((c: any) => ({ id: c.id, label: c.name })), [clients]);
+    const items = useMemo(() => clients.map((c) => ({ id: c.id, label: c.name })), [clients]);
     return <RefCombo items={items} value={value} onChange={onChange} icon={Building2} />;
 }
 

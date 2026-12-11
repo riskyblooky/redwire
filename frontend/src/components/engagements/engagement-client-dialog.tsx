@@ -59,12 +59,12 @@ export function EngagementClientDialog({
         try {
             if (selectedId) {
                 // Backend populates client_name from the linked client row.
-                await updateEngagement.mutateAsync({ id: engagementId, client_id: selectedId } as any);
+                await updateEngagement.mutateAsync({ id: engagementId, client_id: selectedId });
             } else {
                 // Free-text client name, not linked to a client record.
                 await updateEngagement.mutateAsync({
                     id: engagementId, client_id: '', client_name: newName.trim(),
-                } as any);
+                });
             }
             toast.success('Client updated');
             onOpenChange(false);
@@ -98,7 +98,7 @@ export function EngagementClientDialog({
                                     <>
                                         <CommandEmpty>No clients found.</CommandEmpty>
                                         <CommandGroup>
-                                            {clients.map((c: any) => (
+                                            {clients.map((c) => (
                                                 <CommandItem
                                                     key={c.id}
                                                     value={c.name}

@@ -68,7 +68,7 @@ export function useDeleteCustomFieldDef(entity: CustomFieldEntity) {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async (id: string) =>
-            (await api.delete(`/custom-field-definitions/${entity}/${id}`)).data,
+            (await api.delete<void>(`/custom-field-definitions/${entity}/${id}`)).data,
         onSuccess: () => invalidateEntity(qc, entity),
     });
 }

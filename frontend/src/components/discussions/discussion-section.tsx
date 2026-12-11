@@ -12,13 +12,14 @@ import { cn, pluralize } from '@/lib/utils';
 import ThreadCard from './thread-card';
 import NewThreadDialog from './new-thread-dialog';
 import { Spinner } from '@/components/ui/spinner';
+import type { User } from '@/lib/types';
 
 interface DiscussionSectionProps {
     engagementId: string;
     resourceType: ResourceType;
     resourceId: string;
     currentUserId?: string;
-    users?: any[];
+    users?: Partial<User>[];
     title?: string;
     description?: string;
 }

@@ -22,7 +22,7 @@ export interface VersionSummary {
 }
 
 export interface VersionSnapshot extends VersionSummary {
-    snapshot: Record<string, any>;
+    snapshot: Record<string, unknown>;
 }
 
 /**
@@ -69,7 +69,7 @@ export function useRestoreVersion(entityType: VersionedEntity, entityId: string)
         mutationFn: async (versionId: string) => {
             // X-Tab-Id: this tab's own live editors don't block the restore
             // (the panel reloads them); the same user's other tabs do.
-            const { data } = await api.post(`/${basePath}/${entityId}/versions/${versionId}/restore`, undefined,
+            const { data } = await api.post<{ restored_version: number }>(`/${basePath}/${entityId}/versions/${versionId}/restore`, undefined,
                 { headers: { 'X-Tab-Id': TAB_ID } });
             return data;
         },

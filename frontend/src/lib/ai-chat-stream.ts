@@ -13,6 +13,36 @@ import { authedFetch } from '@/lib/api';
  * response throws an Error carrying the server's `detail`; an abort via
  * `signal` throws the fetch AbortError. Resolves when the stream ends.
  */
+/** An OpenAI-compatible streaming delta, or the backend's own `{error}` envelope. */
+export interface AiChatChunk {
+    choices?: Array<{
+        delta?: { content?: string | null };
+        finish_reason?: string | null;
+    }>;
+    error?: string;
+}
+
+/** Stats from the backend's context compaction (routers/ai.py compact_if_needed). */
+export interface AiContextCompacted {
+    fired: boolean;
+    tokens_before: number;
+    tokens_after: number;
+    summarized_count: number;
+    kept_count: number;
+}
+
+/**
+ * The `(event, data)` pairs /ai/chat streams (routers/ai.py `_sse`).
+ * Spread as `onEvent`'s parameters so checking `event` narrows `data`.
+ */
+export type AiChatEventArgs =
+    | ['chunk', AiChatChunk]
+    | ['tool_call_pending', { call_id: string; name: string; arguments: Record<string, unknown>; requires_approval: boolean }]
+    | ['tool_call_result', { call_id: string; name: string; result_preview: string }]
+    | ['tool_call_denied', { call_id: string; name: string; reason: string }]
+    | ['context_compacted', AiContextCompacted]
+    | ['done', Record<string, never>];
+
 export async function streamAiChat(
     body: Record<string, unknown>,
     {
@@ -20,8 +50,7 @@ export async function streamAiChat(
         onOpen,
         signal,
     }: {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        onEvent: (event: string, data: any) => void;
+        onEvent: (...args: AiChatEventArgs) => void;
         onOpen?: () => void;
         signal?: AbortSignal;
     },
@@ -58,7 +87,8 @@ export async function streamAiChat(
             if (!data || data === '[DONE]') continue;
             let parsed: unknown;
             try { parsed = JSON.parse(data); } catch { continue; }
-            onEvent(event, parsed);
+            // The server's JSON, trusted to match its event name (not validated).
+            onEvent(...([event, parsed] as AiChatEventArgs));
         }
     }
 }

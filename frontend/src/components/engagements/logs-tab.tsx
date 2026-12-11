@@ -176,7 +176,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                             </SelectTrigger>
                             <SelectContent className="bg-slate-900 border-slate-800">
                                 <SelectItem value="all">All Users</SelectItem>
-                                {(engagement?.assigned_users || []).map((user: any) => (
+                                {(engagement?.assigned_users || []).map((user) => (
                                     <SelectItem key={user.id} value={user.id} title={`@${user.username}`}>{displayName(user)}</SelectItem>
                                 ))}
                             </SelectContent>

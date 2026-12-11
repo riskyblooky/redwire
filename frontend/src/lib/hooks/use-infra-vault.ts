@@ -22,6 +22,16 @@ export interface InfraVaultItem {
     updated_at: string;
 }
 
+/** PUT /infra/items/{id}/vault/{vid} body (schemas/infra_vault.py InfraVaultItemUpdate); null clears. */
+export interface InfraVaultItemUpdate {
+    name?: string;
+    item_type?: string;
+    username?: string | null;
+    password?: string | null;
+    note?: string | null;
+    description?: string | null;
+}
+
 export interface InfraVaultSecret {
     password?: string | null;
     note?: string | null;
@@ -139,8 +149,7 @@ export function useUpdateInfraVaultItem() {
         mutationFn: async ({ infraItemId, vaultId, ...updates }: {
             infraItemId: string;
             vaultId: string;
-            [key: string]: any;
-        }) => {
+        } & InfraVaultItemUpdate) => {
             const { data } = await api.put<InfraVaultItem>(`/infra/items/${infraItemId}/vault/${vaultId}`, updates);
             return data;
         },

@@ -87,7 +87,7 @@ import {
     useDeleteEngagement,
     useUpdateEngagementPhases,
 } from '@/lib/hooks/use-engagements';
-import type { EngagementPhase } from '@/lib/hooks/use-engagements';
+import type { AssignedUser, Engagement, EngagementPhase } from '@/lib/hooks/use-engagements';
 import { useEngagementTypes } from '@/lib/hooks/use-engagement-types';
 import { useClients } from '@/lib/hooks/use-clients';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
@@ -156,7 +156,7 @@ export default function PlanningPage() {
     const { user: currentUser } = useAuthStore();
     const [currentMonth, setCurrentMonth] = useState(new Date());
     const [activeTab, setActiveTab] = useState<TabType>('timeline');
-    const [selectedEngagement, setSelectedEngagement] = useState<any>(null);
+    const [selectedEngagement, setSelectedEngagement] = useState<Engagement | null>(null);
     const [createDialogOpen, setCreateDialogOpen] = useState(false);
     const [filterUserIds, setFilterUserIds] = useState<string[]>([]);
     const [filterTypes, setFilterTypes] = useState<string[]>([]);
@@ -172,7 +172,7 @@ export default function PlanningPage() {
 
     // Jump the timeline/calendar to an engagement and select it: clear any
     // custom range and center the default window on the engagement's start month.
-    const snapToEngagement = (e: any) => {
+    const snapToEngagement = (e: Engagement) => {
         setSelectedEngagement(e);
         if (e.start_date) {
             setCustomRange(null);
@@ -183,7 +183,7 @@ export default function PlanningPage() {
 
     const handleCopyInspectorEmails = async () => {
         const users = selectedEngagement?.assigned_users ?? [];
-        const emails = users.map((u: any) => u.email).filter(Boolean);
+        const emails = users.map((u) => u.email).filter(Boolean);
         if (emails.length === 0) return;
         await navigator.clipboard.writeText(emails.join(', '));
         toast.success(`${emails.length} email${emails.length === 1 ? '' : 's'} copied to clipboard`);
@@ -196,13 +196,13 @@ export default function PlanningPage() {
     // rather than one flat list. Leads sort first, "Unassigned" last.
     const teamByRole = useMemo(() => {
         const users = selectedEngagement?.assigned_users ?? [];
-        if (users.length === 0) return [] as { role: string; members: any[] }[];
+        if (users.length === 0) return [] as { role: string; members: AssignedUser[] }[];
         const roleByUser: Record<string, string> = {};
-        (selectedEngagement?.assignment_details ?? []).forEach((a: any) => {
+        (selectedEngagement?.assignment_details ?? []).forEach((a) => {
             if (a?.role?.name) roleByUser[a.user_id] = a.role.name;
         });
-        const groups: Record<string, any[]> = {};
-        users.forEach((u: any) => {
+        const groups: Record<string, AssignedUser[]> = {};
+        users.forEach((u) => {
             const role = roleByUser[u.id] || 'Unassigned role';
             (groups[role] ??= []).push(u);
         });
@@ -426,7 +426,7 @@ export default function PlanningPage() {
                 description: '',
             });
             setSelectedEngagement(result);
-        } catch (err: any) {
+        } catch (err) {
             toast.error(getErrorMessage(err, 'Failed to create proposed engagement'));
         }
     };
@@ -436,7 +436,7 @@ export default function PlanningPage() {
             await updateEngagement.mutateAsync({ id, status: ENGAGEMENT_APPROVED_TO });
             toast.success('Engagement promoted to Planning — phases auto-created');
             setSelectedEngagement(null);
-        } catch (err: any) {
+        } catch (err) {
             toast.error(getErrorMessage(err, 'Failed to promote engagement'));
         }
     };
@@ -451,7 +451,7 @@ export default function PlanningPage() {
             await deleteEngagement.mutateAsync(id);
             toast.success('Engagement deleted');
             if (selectedEngagement?.id === id) setSelectedEngagement(null);
-        } catch (err: any) {
+        } catch (err) {
             toast.error(getErrorMessage(err, 'Failed to delete engagement'));
         }
     };
@@ -471,7 +471,7 @@ export default function PlanningPage() {
             await updatePhases.mutateAsync({ engagementId: engId, phases: updates });
             toast.success('Phase dates updated');
             setEditingPhases({});
-        } catch (err: any) {
+        } catch (err) {
             toast.error(getErrorMessage(err, 'Failed to update phases'));
         }
     };
@@ -1135,7 +1135,7 @@ export default function PlanningPage() {
                                                                         <div className="flex-1 h-px bg-slate-800/60" />
                                                                     </div>
                                                                     <div className="flex flex-wrap gap-1.5">
-                                                                        {members.map((u: any) => (
+                                                                        {members.map((u) => (
                                                                             <div key={u.id} className="flex items-center gap-1.5 rounded-full border border-slate-800 bg-slate-900/50 py-0.5 pl-0.5 pr-2">
                                                                                 <UserAvatar user={u} className="h-5 w-5 ring-0 shadow-none" />
                                                                                 <span className="text-[10px] text-slate-300">{u.full_name || u.username}</span>
@@ -1334,12 +1334,12 @@ export default function PlanningPage() {
                                         <Label>Client *</Label>
                                         <Select value={newEngagement.client_id}
                                             onValueChange={(val) => {
-                                                const c = clients.find((c: any) => c.id === val);
+                                                const c = clients.find((c) => c.id === val);
                                                 setNewEngagement({ ...newEngagement, client_id: val, client_name: c?.name || '' });
                                             }}>
                                             <SelectTrigger className="bg-slate-800 border-slate-700"><SelectValue placeholder="Select client..." /></SelectTrigger>
                                             <SelectContent className="bg-slate-800 border-slate-700">
-                                                {clients.map((c: any) => (
+                                                {clients.map((c) => (
                                                     <SelectItem key={c.id} value={c.id} className="text-white">{c.name}</SelectItem>
                                                 ))}
                                             </SelectContent>
@@ -1351,7 +1351,7 @@ export default function PlanningPage() {
                                             onValueChange={(val) => setNewEngagement({ ...newEngagement, engagement_type: val })}>
                                             <SelectTrigger className="bg-slate-800 border-slate-700"><SelectValue placeholder="Select type..." /></SelectTrigger>
                                             <SelectContent className="bg-slate-800 border-slate-700">
-                                                {engagementTypes.map((t: any) => (
+                                                {engagementTypes.map((t) => (
                                                     <SelectItem key={t.name} value={t.name} className="text-white">{t.description || t.name}</SelectItem>
                                                 ))}
                                             </SelectContent>

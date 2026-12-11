@@ -281,7 +281,7 @@ export const AnnotationSurface = forwardRef<AnnotationSurfaceHandle, AnnotationS
                     toast.info('Your review was set to “changes requested”.');
                 } catch { /* non-fatal: the comment already posted */ }
             }
-        } catch (e: any) {
+        } catch (e) {
             toast.error(apiErrorMessage(e, 'Failed to add comment'));
         }
     };

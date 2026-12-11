@@ -5,7 +5,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Too
 import { useSecurityOverview } from '@/lib/hooks/use-security-center';
 import { cn, pluralize } from '@/lib/utils';
 import { CHART, Panel, StatCard, TOOLTIP_STYLE, hourLabel } from './shared';
-import type { SecurityNav } from './index';
+import type { SecurityNav, SecurityTab } from './index';
 import { PageLoader } from '@/components/ui/spinner';
 
 export function SecurityOverviewTab({ nav }: { nav: SecurityNav }) {
@@ -45,7 +45,7 @@ export function SecurityOverviewTab({ nav }: { nav: SecurityNav }) {
                         <ul className="space-y-2">
                             {attention.map((a, i) => (
                                 <li key={i}>
-                                    <button onClick={() => nav.go(a.tab as any, { ip: a.ip })}
+                                    <button onClick={() => nav.go(a.tab as SecurityTab, { ip: a.ip })}
                                         className="flex w-full gap-2 rounded-lg p-2 text-left hover:bg-accent/50">
                                         <AlertTriangle className={cn('mt-0.5 h-4 w-4 shrink-0', a.severity === 'high' ? 'text-red-400' : 'text-amber-400')} />
                                         <span>

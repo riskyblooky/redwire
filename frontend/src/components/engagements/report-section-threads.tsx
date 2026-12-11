@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronRight, MessageSquare } from 'lucide-react';
 import type { Thread } from '@/lib/hooks/use-discussions';
+import type { AssignedUser } from '@/lib/hooks/use-engagements';
 import { cn } from '@/lib/utils';
 import ThreadCard from '@/components/discussions/thread-card';
 import NewThreadDialog from '@/components/discussions/new-thread-dialog';
@@ -13,7 +14,7 @@ interface ReportSectionThreadsProps {
     /** This section's threads (the tab fetches all report-section threads once). */
     threads: Thread[];
     currentUserId?: string;
-    users?: any[];
+    users?: AssignedUser[];
     /** Open on mount and scroll into view (deep link to this section). */
     focus?: boolean;
     targetCommentId?: string | null;

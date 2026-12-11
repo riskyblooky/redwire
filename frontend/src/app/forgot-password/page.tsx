@@ -63,7 +63,7 @@ export default function ForgotPasswordPage() {
             await api.post('/auth/forgot-password', { email });
             setSuccessMsg('If an account with that email exists, a password reset link has been sent.');
             setEmail('');
-        } catch (err: any) {
+        } catch (err) {
             setErrorMsg(apiErrorMessage(err, 'An unexpected error occurred'));
         } finally {
             setIsLoading(false);

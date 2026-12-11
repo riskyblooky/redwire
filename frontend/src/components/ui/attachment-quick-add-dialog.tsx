@@ -58,7 +58,7 @@ export function AttachmentQuickAddDialog({
             await upload.mutateAsync({ file, description: description || undefined, includeInReport });
             toast.success('Attachment uploaded');
             onOpenChange(false);
-        } catch (err: any) {
+        } catch (err) {
             toast.error(apiErrorMessage(err, 'Failed to upload attachment'));
         }
     };

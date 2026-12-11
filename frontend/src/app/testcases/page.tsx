@@ -39,7 +39,7 @@ import {
 } from '@/components/ui/table';
 import { CustomFieldListHeads, CustomFieldListCells } from '@/components/custom-fields/custom-field-list-columns';
 import { Plus, Search, Eye, Pencil, Trash2, CheckSquare, MessageSquare, ChevronRight, ChevronDown, CornerDownRight } from 'lucide-react';
-import { useTestCasesPage, useTestCaseFacets, useDeleteTestCase, buildTestCaseTree, flattenTree, TestCaseTreeNode } from '@/lib/hooks/use-testcases';
+import { useTestCasesPage, useTestCaseFacets, useDeleteTestCase, buildTestCaseTree, flattenTree, TestCaseTreeNode, type TestCase } from '@/lib/hooks/use-testcases';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { useDebounce } from '@/lib/hooks/use-debounce';
@@ -64,7 +64,7 @@ const PAGE_SPEC = {
 /** A row's Add Sub-Test Case / Edit / Delete, each shown only with the
  *  permission its endpoint checks on the row's engagement (the owner rule
  *  for edit and delete). Rows come from many engagements. */
-function TestCaseRowActions({ tc, onDelete, deleting }: { tc: any; onDelete: () => void; deleting: boolean }) {
+function TestCaseRowActions({ tc, onDelete, deleting }: { tc: Pick<TestCase, 'id' | 'engagement_id' | 'created_by'>; onDelete: () => void; deleting: boolean }) {
     const router = useRouter();
     const canCreate = usePermission(tc.engagement_id, 'testcase_create');
     const canEdit = useCanEdit(tc.engagement_id, 'testcase', tc.created_by);
@@ -193,7 +193,7 @@ function TestCasesList() {
                 await deleteTestCase.mutateAsync({ id, cascade });
                 toast.success(cascade ? 'Test case and all children deleted' : 'Test case deleted (children moved to root)');
                 refetch();
-            } catch (error: any) {
+            } catch (error) {
                 toast.error(getErrorMessage(error, 'Failed to delete test case'));
             }
         } else {
@@ -206,7 +206,7 @@ function TestCasesList() {
                 await deleteTestCase.mutateAsync({ id });
                 toast.success('Test case deleted');
                 refetch();
-            } catch (error: any) {
+            } catch (error) {
                 toast.error(getErrorMessage(error, 'Failed to delete test case'));
             }
         }

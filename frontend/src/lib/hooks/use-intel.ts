@@ -274,7 +274,7 @@ export function useRefreshFeeds() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async () => {
-            const { data } = await api.post('/intel/feeds/refresh');
+            const { data } = await api.post<{ new_items: number; feeds_processed: number }>('/intel/feeds/refresh');
             return data;
         },
         onSuccess: () => {

@@ -10,7 +10,7 @@ import {
     useLinkNoteToCleanupArtifact, useUnlinkNoteFromCleanupArtifact,
 } from '@/lib/hooks/use-notes';
 import { usePermission, useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
-import { useCollaboration } from '@/lib/hooks/use-collaboration';
+import { useCollaboration, type LiveMessage } from '@/lib/hooks/use-collaboration';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -55,8 +55,8 @@ import { LinkNoteDialog } from '@/components/ui/link-note-dialog';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { useIntelByEntity, useUnlinkIntel } from '@/lib/hooks/use-intel';
-import { useInfraByEntity, useUnlinkInfra } from '@/lib/hooks/use-infra';
+import { useIntelByEntity, useUnlinkIntel, type IntelItem } from '@/lib/hooks/use-intel';
+import { useInfraByEntity, useUnlinkInfra, type InfraItem } from '@/lib/hooks/use-infra';
 import { IntelDetailDialog } from '@/components/intel/intel-detail-dialog';
 import { userRefName } from '@/lib/user-ref';
 import { Spinner } from '@/components/ui/spinner';
@@ -168,7 +168,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
     const selectedNoteIdRef = useRef<string | null>(null);
     selectedNoteIdRef.current = selectedNoteId;
 
-    const handleWsMessage = useCallback((data: any) => {
+    const handleWsMessage = useCallback((data: LiveMessage) => {
         if (data.type === 'note_created' || data.type === 'note_updated' || data.type === 'note_deleted') {
             if (data.actor_id !== currentUser?.id) {
                 // Refresh the note list (sidebar) — content sync is handled by Y.js
@@ -995,10 +995,10 @@ function LinkedResourcesBar({
     canEditNote: boolean;
     onOpenLinkDialog: () => void;
     onUnlink: (type: string, id: string) => void;
-    router: any;
-    linkedIntelItems?: any[];
+    router: ReturnType<typeof useRouter>;
+    linkedIntelItems?: IntelItem[];
     onUnlinkIntel?: (itemId: string) => void;
-    linkedInfraItems?: any[];
+    linkedInfraItems?: InfraItem[];
     onUnlinkInfra?: (itemId: string) => void;
 }) {
     const [intelDetailId, setIntelDetailId] = useState<string | null>(null);

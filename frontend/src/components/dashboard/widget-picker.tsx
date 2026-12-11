@@ -16,10 +16,11 @@ import {
     Activity, BarChart3, CircleDot, Users, Calendar, TrendingUp,
     UserCheck, ClipboardCheck, Server, Clock, Shield, Flame, Eye, Zap,
     Plus, Search, LayoutGrid,
+    type LucideIcon,
 } from 'lucide-react';
 import type { DashboardWidgetDef, LayoutItem } from '@/lib/hooks/use-dashboard-widgets';
 
-const ICON_MAP: Record<string, any> = {
+const ICON_MAP: Record<string, LucideIcon> = {
     Briefcase, Bug, AlertTriangle, CheckSquare, Target, Trash2,
     Activity, BarChart3, CircleDot, Users, Calendar, TrendingUp,
     UserCheck, ClipboardCheck, Server, Clock, Shield, Flame, Eye, Zap,

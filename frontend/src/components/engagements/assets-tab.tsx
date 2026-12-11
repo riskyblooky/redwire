@@ -33,7 +33,9 @@ import { useListParams } from '@/lib/hooks/use-list-params';
 import { useConfigurableTypes, useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
-import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
+import { useEngagementNoteLinks, type NoteLinkRef } from '@/lib/hooks/use-notes';
+import type { Asset } from '@/lib/types';
+import type { QuickLinkTarget } from './quick-create-dialogs';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { usePermission, useCanEdit, useCanDelete, useEngagementAccess } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
@@ -127,7 +129,25 @@ const SortIcon = ({ field, currentField, order }: { field: string; currentField:
 };
 
 /** Single asset table row with status toggles, linked entity tooltips, port popover, and action menu. */
-const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, onAddVaultItem, onFilterByPort, noteItems = [], findingItems = [], testcaseItems = [], onViewDetail, col = () => true }: any) => {
+/** A linked record as the row's tooltips read it: the asset's own nested
+ *  refs carry `title`, the engagement link map's carry `name`. */
+interface AssetRowLinkRef { id: string; title?: string; name?: string }
+
+interface AssetRowProps {
+    asset: Asset & { findings?: AssetRowLinkRef[] };
+    engagementId: string;
+    handleToggleAssetStatus: (asset: Asset, field: 'is_pwned' | 'is_scanned' | 'in_scope') => void;
+    onAddCleanup: (target: QuickLinkTarget) => void;
+    onAddVaultItem?: (target: QuickLinkTarget) => void;
+    onFilterByPort?: (query: string) => void;
+    noteItems?: NoteLinkRef[];
+    findingItems?: AssetRowLinkRef[];
+    testcaseItems?: AssetRowLinkRef[];
+    onViewDetail?: (assetId: string) => void;
+    col?: (key: string) => boolean;
+}
+
+const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, onAddVaultItem, onFilterByPort, noteItems = [], findingItems = [], testcaseItems = [], onViewDetail, col = () => true }: AssetRowProps) => {
     const router = useRouter();
     const canEdit = useCanEdit(engagementId, 'asset', asset.created_by);
     const canDelete = useCanDelete(engagementId, 'asset', asset.created_by);
@@ -166,11 +186,11 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
     };
 
     const linkedIds: LinkedIdMap = {
-        findings: new Set((asset.findings ?? []).map((f: any) => f.id)),
-        testcases: new Set((asset.testcases ?? []).map((t: any) => t.id)),
+        findings: new Set((asset.findings ?? []).map((f) => f.id)),
+        testcases: new Set((asset.testcases ?? []).map((t) => t.id)),
         assets: new Set(),
-        vault: new Set((asset.vault_items ?? []).map((v: any) => v.id)),
-        cleanup: new Set((asset.cleanup_artifacts ?? []).map((c: any) => c.id)),
+        vault: new Set((asset.vault_items ?? []).map((v) => v.id)),
+        cleanup: new Set((asset.cleanup_artifacts ?? []).map((c) => c.id)),
         intel: new Set(),
         infra: new Set(),
     };
@@ -201,7 +221,7 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                                             onClick={(e) => e.stopPropagation()}
                                             title="Click to filter by port"
                                         >
-                                            {asset.ports.filter((p: any) => p.state === 'OPEN').length}/{asset.ports.length} ports
+                                            {asset.ports.filter((p) => p.state === 'OPEN').length}/{asset.ports.length} ports
                                         </button>
                                     </PopoverTrigger>
                                     <PopoverContent className="w-64 p-0 bg-slate-900 border-slate-700" align="start" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
@@ -209,7 +229,7 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                                             <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">Ports — click to filter</span>
                                         </div>
                                         <div className="max-h-48 overflow-y-auto">
-                                            {asset.ports.map((p: any) => (
+                                            {asset.ports.map((p) => (
                                                 <button
                                                     key={p.id}
                                                     className="w-full flex items-center justify-between px-3 py-1.5 text-xs hover:bg-slate-800 transition-colors cursor-pointer text-left"
@@ -311,11 +331,11 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                 </TableCell>}
                 {col('links') && <TableCell>
                     <div className="flex items-center gap-3">
-                        <LinkTooltip icon={<Bug className="h-3.5 w-3.5" />} count={(asset.findings || findingItems).length} items={(asset.findings || findingItems).map((f: any) => ({ name: f.title || f.name, href: `/findings/${f.id}?engagementId=${engagementId}` }))} label="Findings" colorClass="text-red-400" />
-                        <LinkTooltip icon={<CheckSquare className="h-3.5 w-3.5" />} count={(asset.testcases || testcaseItems).length} items={(asset.testcases || testcaseItems).map((t: any) => ({ name: t.title || t.name, href: `/engagements/${engagementId}?tab=testcases&testcaseId=${t.id}` }))} label="Test Cases" colorClass="text-emerald-400" />
-                        <LinkTooltip icon={<Lock className="h-3.5 w-3.5" />} count={asset.vault_items?.length || 0} items={(asset.vault_items || []).map((v: any) => ({ name: v.name }))} label="Vault Items" colorClass="text-amber-400" />
-                        <LinkTooltip icon={<Sparkles className="h-3.5 w-3.5" />} count={asset.cleanup_artifacts?.length || 0} items={(asset.cleanup_artifacts || []).map((c: any) => ({ name: c.title || c.name || 'Cleanup artifact' }))} label="Cleanup Artifacts" colorClass="text-lime-400" />
-                        <LinkTooltip icon={<StickyNote className="h-3.5 w-3.5" />} count={noteItems.length} items={noteItems.map((n: any) => ({ name: n.title, href: `/engagements/${engagementId}?tab=notes&noteId=${n.id}` }))} label="Notes" colorClass="text-teal-400" />
+                        <LinkTooltip icon={<Bug className="h-3.5 w-3.5" />} count={(asset.findings || findingItems).length} items={(asset.findings || findingItems).map((f: AssetRowLinkRef) => ({ name: f.title || f.name || '', href: `/findings/${f.id}?engagementId=${engagementId}` }))} label="Findings" colorClass="text-red-400" />
+                        <LinkTooltip icon={<CheckSquare className="h-3.5 w-3.5" />} count={(asset.testcases || testcaseItems).length} items={(asset.testcases || testcaseItems).map((t: AssetRowLinkRef) => ({ name: t.title || t.name || '', href: `/engagements/${engagementId}?tab=testcases&testcaseId=${t.id}` }))} label="Test Cases" colorClass="text-emerald-400" />
+                        <LinkTooltip icon={<Lock className="h-3.5 w-3.5" />} count={asset.vault_items?.length || 0} items={(asset.vault_items || []).map((v) => ({ name: v.name }))} label="Vault Items" colorClass="text-amber-400" />
+                        <LinkTooltip icon={<Sparkles className="h-3.5 w-3.5" />} count={asset.cleanup_artifacts?.length || 0} items={(asset.cleanup_artifacts || []).map((c) => ({ name: c.title || 'Cleanup artifact' }))} label="Cleanup Artifacts" colorClass="text-lime-400" />
+                        <LinkTooltip icon={<StickyNote className="h-3.5 w-3.5" />} count={noteItems.length} items={noteItems.map((n) => ({ name: n.title, href: `/engagements/${engagementId}?tab=notes&noteId=${n.id}` }))} label="Notes" colorClass="text-teal-400" />
                         {(asset.findings || findingItems).length === 0 && (asset.testcases || testcaseItems).length === 0 && !asset.vault_items?.length && !asset.cleanup_artifacts?.length && noteItems.length === 0 && (
                             <span className="text-slate-600 text-sm">—</span>
                         )}
@@ -369,7 +389,7 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                                     e.stopPropagation();
                                     const confirmed = await confirm({ title: 'Delete Asset', description: 'Are you sure you want to delete this asset? This action cannot be undone.' });
                                     if (!confirmed) return;
-                                    try { await deleteAsset.mutateAsync(asset.id); toast.success('Asset deleted'); } catch (error: any) { console.error('Failed to delete asset:', error); toast.error(getErrorMessage(error, 'Failed to delete asset')); }
+                                    try { await deleteAsset.mutateAsync(asset.id); toast.success('Asset deleted'); } catch (error) { console.error('Failed to delete asset:', error); toast.error(getErrorMessage(error, 'Failed to delete asset')); }
                                 }}>
                                     <Trash2 className="h-4 w-4 mr-2" />Delete
                                 </DropdownMenuItem>
@@ -402,11 +422,11 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
  * test cases, and notes to show linked-entity tooltips per row.
  */
 interface AssetsTabPropsExtras {
-    onAddVaultItem?: (target: any) => void;
+    onAddVaultItem?: (target: QuickLinkTarget) => void;
 }
 interface AssetsTabProps extends AssetsTabPropsExtras {
     engagementId: string;
-    onAddCleanup: (target: any) => void;
+    onAddCleanup: (target: QuickLinkTarget) => void;
 }
 
 const ASSETS_COLUMNS: ColumnDef[] = [
@@ -539,7 +559,7 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
         }
     };
 
-    const handleToggleAssetStatus = async (asset: any, field: 'is_pwned' | 'is_scanned' | 'in_scope') => {
+    const handleToggleAssetStatus = async (asset: Asset, field: 'is_pwned' | 'is_scanned' | 'in_scope') => {
         try { await updateAsset.mutateAsync({ id: asset.id, [field]: !asset[field] }); } catch (error) { console.error(`Failed to update asset ${field}:`, error); }
     };
 
@@ -653,17 +673,17 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
                                     if (parsedSearch.port !== undefined) params.port = String(parsedSearch.port);
                                     if (parsedSearch.service) params.service = parsedSearch.service;
                                     if (parsedSearch.version) params.version = parsedSearch.version;
-                                    const allExportAssets = await fetchAllPages<any>('/assets', params);
+                                    const allExportAssets = await fetchAllPages<Asset>('/assets', params);
                                     const isSingleCol = selectedCols.length === 1;
                                     const colKey = selectedCols[0] as keyof typeof exportColumns;
-                                    const fieldMap: Record<string, string> = { name: 'name', identifier: 'identifier', type: 'asset_type' };
+                                    const fieldMap: Record<string, 'name' | 'identifier' | 'asset_type'> = { name: 'name', identifier: 'identifier', type: 'asset_type' };
 
                                     if (isSingleCol) {
-                                        const lines = allExportAssets.map((a: any) => a[fieldMap[colKey]] || '').join('\n');
+                                        const lines = allExportAssets.map((a) => a[fieldMap[colKey]] || '').join('\n');
                                         downloadText(lines, `assets_${colKey}.txt`);
                                     } else {
                                         const headers = selectedCols.map(c => c.charAt(0).toUpperCase() + c.slice(1));
-                                        const rows = allExportAssets.map((a: any) => selectedCols.map(c => { const val = String(a[fieldMap[c]] || ''); return val.includes(',') || val.includes('"') ? `"${val.replace(/"/g, '""')}"` : val; }).join(','));
+                                        const rows = allExportAssets.map((a) => selectedCols.map(c => { const val = String(a[fieldMap[c]] || ''); return val.includes(',') || val.includes('"') ? `"${val.replace(/"/g, '""')}"` : val; }).join(','));
                                         const csv = [headers.join(','), ...rows].join('\n');
                                         downloadText(csv, 'assets_export.csv', 'text/csv');
                                     }
@@ -727,7 +747,7 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
                                 <SelectTrigger className="w-32 h-8 text-xs bg-slate-800/50 border-slate-700"><SelectValue placeholder="Any port" /></SelectTrigger>
                                 <SelectContent className="bg-slate-900 border-slate-700">
                                     <SelectItem value="__none__">Any port</SelectItem>
-                                    {portFilterOptions?.ports?.map((p: any) => (<SelectItem key={`${p.port_number}-${p.protocol}`} value={String(p.port_number)}>{p.port_number}/{p.protocol.toLowerCase()}</SelectItem>))}
+                                    {portFilterOptions?.ports?.map((p) => (<SelectItem key={`${p.port_number}-${p.protocol}`} value={String(p.port_number)}>{p.port_number}/{p.protocol.toLowerCase()}</SelectItem>))}
                                 </SelectContent>
                             </Select>
                         </div>
@@ -737,7 +757,7 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
                                 <SelectTrigger className="w-40 h-8 text-xs bg-slate-800/50 border-slate-700"><SelectValue placeholder="Any service" /></SelectTrigger>
                                 <SelectContent className="bg-slate-900 border-slate-700">
                                     <SelectItem value="__none__">Any service</SelectItem>
-                                    {portFilterOptions?.services?.map((s: any) => (<SelectItem key={s} value={s}>{s}</SelectItem>))}
+                                    {portFilterOptions?.services?.map((s) => (<SelectItem key={s} value={s}>{s}</SelectItem>))}
                                 </SelectContent>
                             </Select>
                         </div>

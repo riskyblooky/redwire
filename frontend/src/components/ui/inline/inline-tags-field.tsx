@@ -55,7 +55,7 @@ export function InlineTagsField({
         try {
             await onSave(next);
             toast.success('Tags updated');
-        } catch (e: any) {
+        } catch (e) {
             toast.error(apiErrorMessage(e, 'Failed to update tags'));
         }
     };

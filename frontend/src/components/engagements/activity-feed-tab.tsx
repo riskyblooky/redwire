@@ -255,9 +255,9 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
         icon: resourceTypeIcons[o.value], badgeClass: resourceTypeColors[o.value],
     }));
 
-    const userOptions = (engagement?.assigned_users || []).map((u: any) => ({
+    const userOptions = (engagement?.assigned_users || []).map((u) => ({
         value: u.id, label: displayName(u), sublabel: `@${u.username}`,
-        avatar: { id: u.id, full_name: u.full_name, username: u.username, profile_photo: u.profile_photo },
+        avatar: { id: u.id, full_name: u.full_name ?? undefined, username: u.username, profile_photo: u.profile_photo },
     }));
 
     return (

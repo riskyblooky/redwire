@@ -45,7 +45,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { Server, Plus, Search, Trash2, MapPin, Wifi, Globe, Monitor, Link2 } from 'lucide-react';
+import { Server, Plus, Search, Trash2, MapPin, Wifi, Globe, Monitor, Link2, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import {
     useInfraItems, useInfraItem, useCreateInfraItem, useUpdateInfraItem, useDeleteInfraItem, useUnlinkInfra,
@@ -211,7 +211,7 @@ function PasswordWarning({ password }: { password: string }) {
     );
 }
 
-const VAULT_TYPE_CONFIG: Record<string, { icon: any; label: string; color: string }> = {
+const VAULT_TYPE_CONFIG: Record<string, { icon: LucideIcon; label: string; color: string }> = {
     CREDENTIAL: { icon: Lock, label: 'Credential', color: 'text-amber-400' },
     KEY: { icon: Key, label: 'SSH Key / Secret', color: 'text-purple-400' },
     NOTE: { icon: Shield, label: 'Secure Note', color: 'text-emerald-400' },
@@ -308,7 +308,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
             setAddVaultOpen(false);
             setNewVault({ name: '', item_type: 'CREDENTIAL', username: '', password: '', note: '', description: '' });
             setSelectedFile(null);
-        } catch (err: any) {
+        } catch (err) {
             toast.error(apiErrorMessage(err, 'Failed to add vault item'));
         }
     };
@@ -352,7 +352,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
             });
             toast.success('Credential updated');
             setEditingId(null);
-        } catch (err: any) {
+        } catch (err) {
             toast.error(apiErrorMessage(err, 'Failed to update'));
         }
     };
@@ -388,7 +388,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
 
     // Users not yet granted access (for the grant dropdown)
     const grantableUsers = allUsers.filter(
-        (u: any) => !vaultAccess.some(a => a.user_id === u.id)
+        (u) => !vaultAccess.some(a => a.user_id === u.id)
     );
 
     return (
@@ -880,7 +880,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                                         try {
                                                                             await revokeAccess.mutateAsync({ infraItemId: itemId, userId: a.user_id });
                                                                             toast.success('Access revoked');
-                                                                        } catch (err: any) {
+                                                                        } catch (err) {
                                                                             toast.error(apiErrorMessage(err, 'Failed to revoke access'));
                                                                         }
                                                                     }}
@@ -910,7 +910,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                                 await grantAccess.mutateAsync({ infraItemId: itemId, userId, canManage: grantAsManager });
                                                                 toast.success(grantAsManager ? 'Granted with manage' : 'Access granted');
                                                                 setGrantAsManager(false);
-                                                            } catch (err: any) {
+                                                            } catch (err) {
                                                                 toast.error(apiErrorMessage(err, 'Failed to grant access'));
                                                             }
                                                         }}>
@@ -918,9 +918,10 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                                 <SelectValue placeholder="Grant access to..." />
                                                             </SelectTrigger>
                                                             <SelectContent>
-                                                                {grantableUsers.map((u: any) => (
+                                                                {grantableUsers.map((u) => (
                                                                     <SelectItem key={u.id} value={u.id}>
-                                                                        {u.display_name || u.username} <span className="text-slate-500 ml-1">@{u.username}</span>
+                                                                        {/* /users has no display_name (it was always undefined here) */}
+                                                                        {u.username} <span className="text-slate-500 ml-1">@{u.username}</span>
                                                                     </SelectItem>
                                                                 ))}
                                                             </SelectContent>
@@ -1072,7 +1073,7 @@ function Infrastructure() {
                 toast.success('Infrastructure item created');
             }
             closeDialog();
-        } catch (err: any) {
+        } catch (err) {
             toast.error(apiErrorMessage(err, editingId ? 'Failed to update' : 'Failed to create'));
         }
     };

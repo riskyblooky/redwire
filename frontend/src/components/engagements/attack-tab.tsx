@@ -206,7 +206,7 @@ export function AttackTab({ engagementId, source = 'finding' }: AttackTabProps) 
                 // total === 0 (no findings) — already covered by result.message above, but fallback:
                 toast.info('No findings to process');
             }
-        } catch (err: any) {
+        } catch (err) {
             const msg = apiErrorMessage(err, 'Failed to get AI suggestions');
             toast.error(msg);
         }
@@ -216,7 +216,7 @@ export function AttackTab({ engagementId, source = 'finding' }: AttackTabProps) 
     const handleApplySuggestion = useCallback(async (entityId: string, techniqueIds: string[]) => {
         try {
             if (isTestcaseSource) {
-                await updateTestCase.mutateAsync({ id: entityId, attack_technique_ids: techniqueIds } as any);
+                await updateTestCase.mutateAsync({ id: entityId, attack_technique_ids: techniqueIds });
             } else {
                 await updateFinding.mutateAsync({ id: entityId, attack_technique_ids: techniqueIds });
             }

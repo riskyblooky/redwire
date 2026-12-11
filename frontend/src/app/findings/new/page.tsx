@@ -37,6 +37,8 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { TemplatePickerDialog } from '@/components/ui/template-picker-dialog';
+import type { PickerTemplate } from '@/lib/hooks/use-template-picker';
+import type { Asset } from '@/lib/types';
 import {
     ArrowLeft,
     Save,
@@ -152,7 +154,7 @@ export default function NewFindingPage() {
             });
         }
         const q = assetSearch.toLowerCase();
-        const scoreAsset = (asset: any): number => {
+        const scoreAsset = (asset: Asset): number => {
             const name = (asset.name || '').toLowerCase();
             const ident = (asset.identifier || '').toLowerCase();
             const type = (asset.asset_type || '').replace(/_/g, ' ').toLowerCase();
@@ -178,7 +180,7 @@ export default function NewFindingPage() {
             .map(({ asset }) => asset);
     })();
 
-    const handleChange = (field: string, value: any) => {
+    const handleChange = (field: string, value: unknown) => {
         setFormData(prev => ({ ...prev, [field]: value }));
     };
 
@@ -228,7 +230,7 @@ export default function NewFindingPage() {
         });
     };
 
-    const applyTemplate = (template: any) => {
+    const applyTemplate = (template: PickerTemplate) => {
         if (template) {
             setFormData(prev => ({
                 ...prev,
@@ -296,7 +298,7 @@ export default function NewFindingPage() {
         try {
             const newFinding = await createFinding.mutateAsync(payload);
             router.push(`/findings/${newFinding.id}?engagementId=${formData.engagement_id}&tab=findings`);
-        } catch (error: any) {
+        } catch (error) {
             console.error('Failed to create finding:', error);
             const message = apiErrorMessage(error, 'Verification failed. Ensure all fields are valid.');
             toast.error(`Couldn't create the finding: ${message}`);

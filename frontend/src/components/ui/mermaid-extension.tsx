@@ -11,6 +11,7 @@ import { Pencil, Check } from 'lucide-react';
 import { MermaidDiagram } from './mermaid-diagram';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
 import { cn } from '@/lib/utils';
+import type { MarkdownNodeSpec } from 'tiptap-markdown';
 
 /**
  * Live Mermaid block. The diagram renders inline in the editor; the source is
@@ -210,7 +211,7 @@ export const Mermaid = Node.create({
     addStorage() {
         return {
             markdown: {
-                serialize(state: any, node: any) {
+                serialize(state, node) {
                     state.write('```mermaid\n');
                     state.text(node.attrs.content || '', false);
                     state.ensureNewLine();
@@ -218,19 +219,13 @@ export const Mermaid = Node.create({
                     state.closeBlock(node);
                 },
                 parse: {
-                    setup(markdownit: any) {
-                        const defaultFence =
+                    setup(markdownit) {
+                        const defaultFence: NonNullable<typeof markdownit.renderer.rules.fence> =
                             markdownit.renderer.rules.fence ||
-                            function (tokens: any[], idx: number, options: any, _env: any, self: any) {
+                            function (tokens, idx, options, _env, self) {
                                 return self.renderToken(tokens, idx, options);
                             };
-                        markdownit.renderer.rules.fence = (
-                            tokens: any[],
-                            idx: number,
-                            options: any,
-                            env: any,
-                            self: any,
-                        ) => {
+                        markdownit.renderer.rules.fence = (tokens, idx, options, env, self) => {
                             const token = tokens[idx];
                             const info = (token.info || '').trim().toLowerCase();
                             if (info === 'mermaid') {
@@ -242,7 +237,7 @@ export const Mermaid = Node.create({
                         };
                     },
                 },
-            },
+            } satisfies MarkdownNodeSpec,
         };
     },
 });

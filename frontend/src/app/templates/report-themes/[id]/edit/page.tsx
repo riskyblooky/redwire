@@ -305,7 +305,7 @@ export default function ReportThemeEditPage() {
                 toast.success('Report theme updated');
             }
             router.push('/templates?tab=report-themes');
-        } catch (err: any) {
+        } catch (err) {
             toast.error(apiErrorMessage(err, 'Failed to save theme'));
         }
     };

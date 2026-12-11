@@ -13,12 +13,15 @@ import type { FindingStatuses } from '@/lib/finding-status';
 import { useMemo, createContext, useContext } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import type { DashboardWidgetDef } from '@/lib/hooks/use-dashboard-widgets';
+import type { DashboardWidgetDef, QueryResultRow, WidgetQueryResult } from '@/lib/hooks/use-dashboard-widgets';
+import type { DashboardStats } from '@/lib/hooks/use-analytics';
+import { rowLabels, widgetConfig, type ChartRow } from '@/components/dashboard/types';
 import {
     Briefcase, Bug, AlertTriangle, CheckSquare, Target, Trash2,
     Activity, BarChart3, CircleDot, Users, Calendar, TrendingUp,
     UserCheck, ClipboardCheck, Server, Clock, ArrowUpRight,
     Shield, Flame, History, MessageSquare, FileText as FileIcon, Eye, Zap,
+    type LucideIcon,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
@@ -50,7 +53,7 @@ import { formatDayMonth } from '@/lib/dates';
 export const WidgetDataContext = createContext<'dashboard' | 'stats'>('dashboard');
 
 // ── Icons ──────────────────────────────────────────────────────────
-const ICON_MAP: Record<string, any> = {
+const ICON_MAP: Record<string, LucideIcon> = {
     Briefcase, Bug, AlertTriangle, CheckSquare, Target, Trash2,
     Activity, BarChart3, CircleDot, Users, Calendar, TrendingUp,
     UserCheck, ClipboardCheck, Server, Clock, Shield, Flame, Eye, Zap,
@@ -67,7 +70,7 @@ const ICON_MAP: Record<string, any> = {
 
 
 // ── Number formatting ─────────────────────────────────────────────
-function formatValue(v: any): string {
+function formatValue(v: unknown): string {
     if (typeof v !== 'number') return String(v ?? '');
     if (Math.abs(v) >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
     if (Math.abs(v) >= 1_000) return `${(v / 1_000).toFixed(1)}k`;
@@ -75,6 +78,19 @@ function formatValue(v: any): string {
 }
 
 // ── Types ──────────────────────────────────────────────────────────
+
+/** A string field of a chart row, or undefined. */
+const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+
+/** The dashboard stats the list widget reads. */
+type ListWidgetStats = DashboardStats;
+
+/** The `results` of a composite widget response, if `raw` carries one. */
+function compositeResults(raw: unknown): WidgetQueryResult[] | undefined {
+    const results = (raw as { results?: unknown } | null | undefined)?.results;
+    return Array.isArray(results) ? (results as WidgetQueryResult[]) : undefined;
+}
+
 interface WidgetRendererProps {
     widget: DashboardWidgetDef;
     isEditing?: boolean;
@@ -164,14 +180,14 @@ function WidgetShell({ widget, children, isEditing, onRemove }: {
 // ══════════════════════════════════════════════════════════════════
 
 function StatCardWidget({ widget, stats, isEditing, onRemove }: {
-    widget: DashboardWidgetDef; stats: any; isEditing?: boolean; onRemove?: () => void;
+    widget: DashboardWidgetDef; stats: DashboardStats | undefined; isEditing?: boolean; onRemove?: () => void;
 }) {
     const Icon = ICON_MAP[widget.icon || ''] || BarChart3;
-    const variant = widget.config?.variant || 'default';
+    const variant = widgetConfig(widget)?.variant || 'default';
 
     const parts = widget.data_source.split('.');
-    let value: any = stats;
-    for (const p of parts) value = value?.[p];
+    let value: unknown = stats;
+    for (const p of parts) value = (value as Record<string, unknown> | null | undefined)?.[p];
     value = value ?? 0;
 
     const styles: Record<string, { bg: string; border: string; icon: string; glow: string }> = {
@@ -213,7 +229,7 @@ function BarChartWidget({ widget, isEditing, onRemove }: {
     const resolved = useResolvedChartData(widget);
     const chartData = resolved?.data ?? null;
     const seriesKeys = resolved?.series;
-    const isVertical = widget.config?.layout === 'vertical';
+    const isVertical = widgetConfig(widget)?.layout === 'vertical';
     const dataKey = getDataKey(widget);
     const valueKey = widget.data_source === 'custom_query' ? 'value' : 'count';
 
@@ -253,7 +269,7 @@ function BarChartWidget({ widget, isEditing, onRemove }: {
                                 </>
                             ) : (
                                 <Bar dataKey={valueKey} radius={isVertical ? [0, 6, 6, 0] : [6, 6, 0, 0]} name="Count">
-                                    {chartData.map((entry: any, i: number) => (
+                                    {chartData.map((entry, i) => (
                                         <Cell key={i} fill={getColor(widget, entry, i, findingStatuses)} />
                                     ))}
                                 </Bar>
@@ -299,13 +315,13 @@ function PieChartWidget({ widget, isEditing, onRemove }: {
                                 nameKey={nameKey}
                                 paddingAngle={2}
                             >
-                                {chartData.map((entry: any, i: number) => (
+                                {chartData.map((entry, i) => (
                                     <Cell key={i} fill={getColor(widget, entry, i, findingStatuses)} />
                                 ))}
                             </Pie>
                             <Tooltip
                                 {...TOOLTIP_STYLE}
-                                formatter={(value: any, name: any) => [`${value}`, `${name}`]}
+                                formatter={(value, name) => [`${value}`, `${name}`]}
                             />
                             <Legend
                                 verticalAlign="bottom"
@@ -399,7 +415,7 @@ function AreaChartWidget({ widget, isEditing, onRemove }: {
 // ══════════════════════════════════════════════════════════════════
 
 function GaugeWidget({ widget, stats, isEditing, onRemove }: {
-    widget: DashboardWidgetDef; stats: any; isEditing?: boolean; onRemove?: () => void;
+    widget: DashboardWidgetDef; stats: DashboardStats | undefined; isEditing?: boolean; onRemove?: () => void;
 }) {
     const utilData = stats?.team_utilization || { total_operators: 0, assigned_operators: 0, utilization_pct: 0 };
     const pct = utilData.utilization_pct;
@@ -436,20 +452,21 @@ function GaugeWidget({ widget, stats, isEditing, onRemove }: {
 // ══════════════════════════════════════════════════════════════════
 
 function ListWidget({ widget, stats, isEditing, onRemove }: {
-    widget: DashboardWidgetDef; stats: any; isEditing?: boolean; onRemove?: () => void;
+    widget: DashboardWidgetDef; stats: ListWidgetStats | undefined; isEditing?: boolean; onRemove?: () => void;
 }) {
     const router = useRouter();
-    const listType = widget.config?.list_type || widget.data_source;
+    const listType = widgetConfig(widget)?.list_type || widget.data_source;
 
     const renderItem = () => {
         switch (listType) {
             case 'engagements':
             case 'my_engagements': {
-                const items = stats?.my_engagements || [];
+                // user_role is sent by the backend but not declared on DashboardStats.
+                const items: Array<DashboardStats['my_engagements'][number] & { user_role?: string | null }> = stats?.my_engagements || [];
                 if (items.length === 0) return <p className="text-slate-600 text-xs italic text-center py-4">No active engagements</p>;
                 return (
                     <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 space-y-1">
-                        {items.map((e: any) => {
+                        {items.map((e) => {
                             const badgeClass = ENGAGEMENT_STATUS_BADGE[e.status] || 'bg-slate-500/10 text-slate-400 border-slate-500/30';
                             return (
                                 <div key={e.id} {...activate(() => router.push(`/engagements/${e.id}`))}
@@ -472,11 +489,11 @@ function ListWidget({ widget, stats, isEditing, onRemove }: {
             }
             case 'findings':
             case 'top_findings': {
-                const items = stats?.top_critical_findings || [];
+                const items = stats?.top_findings || [];
                 if (items.length === 0) return <p className="text-slate-600 text-xs italic text-center py-4">No critical/high findings 🎉</p>;
                 return (
                     <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 space-y-1">
-                        {items.map((f: any) => {
+                        {items.map((f) => {
                             const sevColor = SEVERITY_BADGE[f.severity] ?? SEVERITY_BADGE.INFO;
                             return (
                                 <div key={f.id} {...activate(() => router.push(`/findings/${f.id}?engagementId=${f.engagement_id}`))}
@@ -502,7 +519,7 @@ function ListWidget({ widget, stats, isEditing, onRemove }: {
                 if (items.length === 0) return <p className="text-slate-600 text-xs italic text-center py-4">No upcoming engagements</p>;
                 return (
                     <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 space-y-1">
-                        {items.map((e: any) => (
+                        {items.map((e) => (
                             <div key={e.id} {...activate(() => router.push(`/engagements/${e.id}`))}
                                 className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-slate-800/40 cursor-pointer transition-all group border border-transparent hover:border-slate-700/50">
                                 <div className="w-9 text-center shrink-0 rounded-lg bg-slate-800/60 py-1">
@@ -528,7 +545,7 @@ function ListWidget({ widget, stats, isEditing, onRemove }: {
                 if (items.length === 0) return <p className="text-slate-600 text-xs italic text-center py-6">No recent activity</p>;
                 return (
                     <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 space-y-0.5">
-                        {items.map((a: any) => {
+                        {items.map((a) => {
                             const type = a.type?.toLowerCase();
                             const AIcon = resourceTypeIcons[type] || History;
                             const colors = resourceTypeColors[type] || 'bg-slate-800 text-slate-400 border-slate-700';
@@ -543,7 +560,7 @@ function ListWidget({ widget, stats, isEditing, onRemove }: {
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-2 mb-0.5">
-                                            <span className="text-[9px] font-bold text-slate-600 uppercase tracking-wider">{a.action?.replaceAll('_', ' ')}</span>
+                                            <span className="text-[9px] font-bold text-slate-600 uppercase tracking-wider">{a.action?.replace(/_/g, ' ')}</span>
                                             <span className="text-[9px] text-slate-600 ml-auto shrink-0 flex items-center gap-0.5">
                                                 <Clock className="h-2 w-2" />
                                                 {formatDistanceToNow(parseUTCDate(a.time), { addSuffix: true })}
@@ -581,7 +598,7 @@ function ListWidget({ widget, stats, isEditing, onRemove }: {
 //  DATA HOOKS — stable params, supports both built-in + custom_query
 // ══════════════════════════════════════════════════════════════════
 
-function useResolvedChartData(widget: DashboardWidgetDef): { data: any[] | null; series?: string[]; mode?: string } {
+function useResolvedChartData(widget: DashboardWidgetDef): { data: ChartRow[] | null; series?: string[]; mode?: string } {
     const dataContext = useContext(WidgetDataContext);
     const builtInData = useWidgetChartData(widget.data_source === 'custom_query' ? '__none__' : widget.data_source);
     const { data: customData } = useCustomWidgetData(
@@ -596,10 +613,10 @@ function useResolvedChartData(widget: DashboardWidgetDef): { data: any[] | null;
     const data = useMemo(() => {
         if (!builtInData) return builtInData;
         if (widget.data_source === 'findings_by_status')
-            return builtInData.map((e: any) => ({ ...e, status_key: e.status, status: findingStatuses.label(e.status) }));
+            return builtInData.map((e) => ({ ...e, status_key: e.status, status: findingStatuses.label(str(e.status)) }));
         if (widget.data_source === 'testcase_detection')
-            return builtInData.filter((e: any) => e.count > 0)
-                .map((e: any) => ({ ...e, result_key: e.result, result: detection.label(e.result), _color: detection.color(e.result) }));
+            return builtInData.filter((e) => typeof e.count === 'number' && e.count > 0)
+                .map((e) => ({ ...e, result_key: e.result, result: detection.label(str(e.result)), _color: detection.color(str(e.result)) }));
         return builtInData;
     }, [builtInData, widget.data_source, findingStatuses, detection]);
 
@@ -613,7 +630,12 @@ function useResolvedChartData(widget: DashboardWidgetDef): { data: any[] | null;
     return { data };
 }
 
-function useWidgetChartData(dataSource: string): any[] | null {
+/** Built-in /stats rows are typed per endpoint; the charts read them by key. */
+function asRows<T extends object>(rows: T[] | null | undefined): ChartRow[] | null {
+    return (rows as ChartRow[] | null | undefined) || null;
+}
+
+function useWidgetChartData(dataSource: string): ChartRow[] | null {
     // CRITICAL: useMemo creates stable param objects.
     const stableParams = useMemo(() => {
         const end = new Date();
@@ -641,16 +663,16 @@ function useWidgetChartData(dataSource: string): any[] | null {
     if (skip) return null;
 
     switch (dataSource) {
-        case 'severity_distribution': return severity?.distribution || null;
-        case 'engagement_status': return engStatus?.distribution || null;
-        case 'findings_by_status': return findingStatus?.statuses || null;
-        case 'findings_timeline': return timeline?.timeline || null;
-        case 'engagement_types': return engTypes?.types || null;
-        case 'cleanup_status': return cleanup?.distribution || null;
-        case 'top_contributors': return (activity?.top_contributors || null)?.map((r: any) => ({ ...r, display: r.full_name || r.username || '—' })) ?? null;
-        case 'testcase_coverage': return tcStats?.by_category || null;
-        case 'testcase_detection': return tcStats?.by_detection || null;
-        case 'findings_by_category': return catStats?.categories || null;
+        case 'severity_distribution': return asRows(severity?.distribution);
+        case 'engagement_status': return asRows(engStatus?.distribution);
+        case 'findings_by_status': return asRows(findingStatus?.statuses);
+        case 'findings_timeline': return asRows(timeline?.timeline);
+        case 'engagement_types': return asRows(engTypes?.types);
+        case 'cleanup_status': return asRows(cleanup?.distribution);
+        case 'top_contributors': return (activity?.top_contributors || null)?.map((r) => ({ ...r, display: r.full_name || r.username || '—' })) ?? null;
+        case 'testcase_coverage': return asRows(tcStats?.by_category);
+        case 'testcase_detection': return asRows(tcStats?.by_detection);
+        case 'findings_by_category': return asRows(catStats?.categories);
         default: return null;
     }
 }
@@ -675,15 +697,15 @@ function getDataKey(widget: DashboardWidgetDef): string {
 
 // ── Helper: color per bar/cell ───────────────────────────────────
 
-function getColor(widget: DashboardWidgetDef, entry: any, index: number, findingStatuses: FindingStatuses): string {
+function getColor(widget: DashboardWidgetDef, entry: ChartRow, index: number, findingStatuses: FindingStatuses): string {
     if (widget.data_source === 'custom_query') return ACCENT_COLORS[index % ACCENT_COLORS.length];
     switch (widget.data_source) {
-        case 'severity_distribution': return severityHex(entry.severity) || ACCENT_COLORS[index % ACCENT_COLORS.length];
-        case 'engagement_status': return ENGAGEMENT_STATUS_HEX[entry.status] || ACCENT_COLORS[index % ACCENT_COLORS.length];
-        case 'findings_by_status': return findingStatuses.get(entry.status_key ?? entry.status)?.color || ACCENT_COLORS[index % ACCENT_COLORS.length];
-        case 'cleanup_status': return CLEANUP_STATUS_HEX[entry.status] || ACCENT_COLORS[index % ACCENT_COLORS.length];
-        case 'testcase_detection': return entry._color || ACCENT_COLORS[index % ACCENT_COLORS.length];
-        default: return widget.config?.colors?.[entry[getDataKey(widget)]] || ACCENT_COLORS[index % ACCENT_COLORS.length];
+        case 'severity_distribution': return severityHex(str(entry.severity)) || ACCENT_COLORS[index % ACCENT_COLORS.length];
+        case 'engagement_status': return ENGAGEMENT_STATUS_HEX[String(entry.status)] || ACCENT_COLORS[index % ACCENT_COLORS.length];
+        case 'findings_by_status': return findingStatuses.get(str(entry.status_key ?? entry.status))?.color || ACCENT_COLORS[index % ACCENT_COLORS.length];
+        case 'cleanup_status': return CLEANUP_STATUS_HEX[String(entry.status)] || ACCENT_COLORS[index % ACCENT_COLORS.length];
+        case 'testcase_detection': return str(entry._color) || ACCENT_COLORS[index % ACCENT_COLORS.length];
+        default: return widgetConfig(widget)?.colors?.[String(entry[getDataKey(widget)])] || ACCENT_COLORS[index % ACCENT_COLORS.length];
     }
 }
 
@@ -722,7 +744,7 @@ function HeatmapWidget({ widget, isEditing, onRemove }: {
     widget: DashboardWidgetDef; isEditing?: boolean; onRemove?: () => void;
 }) {
     const { data: raw } = useResolvedChartData(widget);
-    const cells = Array.isArray(raw) ? raw : [];
+    const cells: QueryResultRow[] = Array.isArray(raw) ? raw : [];
     // Extract axis dims from the first row's labels[]; skip if not 2D.
     if (!cells.length || !Array.isArray(cells[0]?.labels) || cells[0].labels.length < 2) {
         return (
@@ -733,15 +755,15 @@ function HeatmapWidget({ widget, isEditing, onRemove }: {
             </WidgetShell>
         );
     }
-    const xVals = Array.from(new Set(cells.map(c => c.labels[0])));
-    const yVals = Array.from(new Set(cells.map(c => c.labels[1])));
+    const xVals = Array.from(new Set(cells.map(c => rowLabels(c)[0])));
+    const yVals = Array.from(new Set(cells.map(c => rowLabels(c)[1])));
     // Map cellKey → value
-    const grid: Record<string, number> = {};
+    const grid: Record<string, number | undefined> = {};
     let maxVal = 0;
     for (const c of cells) {
-        const k = `${c.labels[0]}||${c.labels[1]}`;
+        const k = `${rowLabels(c)[0]}||${rowLabels(c)[1]}`;
         grid[k] = c.value;
-        if (c.value > maxVal) maxVal = c.value;
+        if (c.value !== undefined && c.value > maxVal) maxVal = c.value;
     }
     return (
         <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
@@ -751,20 +773,20 @@ function HeatmapWidget({ widget, isEditing, onRemove }: {
                         <tr>
                             <th className="p-1 text-left text-slate-500"></th>
                             {xVals.map(x => (
-                                <th key={x} className="p-1 text-slate-400 font-medium text-center">{String(x)}</th>
+                                <th key={String(x)} className="p-1 text-slate-400 font-medium text-center">{String(x)}</th>
                             ))}
                         </tr>
                     </thead>
                     <tbody>
                         {yVals.map(y => (
-                            <tr key={y}>
+                            <tr key={String(y)}>
                                 <td className="p-1 text-slate-400 font-medium whitespace-nowrap pr-2">{String(y)}</td>
                                 {xVals.map(x => {
                                     const v = grid[`${x}||${y}`] || 0;
                                     const alpha = maxVal === 0 ? 0 : v / maxVal;
                                     return (
                                         <td
-                                            key={x}
+                                            key={String(x)}
                                             className="p-1 text-center text-white font-mono rounded"
                                             style={{ backgroundColor: `rgba(139, 92, 246, ${0.15 + alpha * 0.75})` }}
                                             title={`${y} × ${x}: ${v}`}
@@ -790,9 +812,8 @@ function ScatterWidget({ widget, isEditing, onRemove }: {
 }) {
     const { data: raw } = useResolvedChartData(widget);
     // Composite response? { results: [{data:[...]}, {data:[...]}] } lives on `raw`.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const results = (raw as any)?.results;
-    if (!Array.isArray(results) || results.length < 2) {
+    const results = compositeResults(raw);
+    if (!results || results.length < 2) {
         return (
             <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
                 <p className="text-slate-500 text-xs italic text-center py-4">
@@ -801,9 +822,9 @@ function ScatterWidget({ widget, isEditing, onRemove }: {
             </WidgetShell>
         );
     }
-    const A: Array<{ label: string; value: number }> = results[0].data || [];
-    const B: Array<{ label: string; value: number }> = results[1].data || [];
-    const byLabel = new Map<string, { x?: number; y?: number }>();
+    const A: QueryResultRow[] = results[0].data || [];
+    const B: QueryResultRow[] = results[1].data || [];
+    const byLabel = new Map<string | undefined, { x?: number; y?: number }>();
     for (const r of A) byLabel.set(r.label, { ...(byLabel.get(r.label) || {}), x: r.value });
     for (const r of B) byLabel.set(r.label, { ...(byLabel.get(r.label) || {}), y: r.value });
     const points = Array.from(byLabel.entries())
@@ -836,9 +857,8 @@ function RatioWidget({ widget, isEditing, onRemove, mode }: {
     widget: DashboardWidgetDef; isEditing?: boolean; onRemove?: () => void; mode: 'ratio' | 'percentage';
 }) {
     const { data: raw } = useResolvedChartData(widget);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const results = (raw as any)?.results;
-    if (!Array.isArray(results) || results.length < 2) {
+    const results = compositeResults(raw);
+    if (!results || results.length < 2) {
         return (
             <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
                 <p className="text-slate-500 text-xs italic text-center py-4">
@@ -872,9 +892,8 @@ function DeltaWidget({ widget, isEditing, onRemove }: {
     widget: DashboardWidgetDef; isEditing?: boolean; onRemove?: () => void;
 }) {
     const { data: raw } = useResolvedChartData(widget);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const results = (raw as any)?.results;
-    if (!Array.isArray(results) || results.length < 2) {
+    const results = compositeResults(raw);
+    if (!results || results.length < 2) {
         return (
             <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
                 <p className="text-slate-500 text-xs italic text-center py-4">
@@ -909,9 +928,8 @@ function OverlayWidget({ widget, isEditing, onRemove }: {
     widget: DashboardWidgetDef; isEditing?: boolean; onRemove?: () => void;
 }) {
     const { data: raw } = useResolvedChartData(widget);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const results = (raw as any)?.results;
-    if (!Array.isArray(results) || results.length < 2) {
+    const results = compositeResults(raw);
+    if (!results || results.length < 2) {
         return (
             <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
                 <p className="text-slate-500 text-xs italic text-center py-4">
@@ -923,7 +941,7 @@ function OverlayWidget({ widget, isEditing, onRemove }: {
     // Merge on `date` key. Each sub-query contributes a column named
     // ``s${i}`` for the line to reference.
     const dateMap: Record<string, Record<string, number | string>> = {};
-    results.forEach((r: { data?: Array<{ date?: string; value?: number }> }, i: number) => {
+    results.forEach((r, i) => {
         (r.data || []).forEach((row) => {
             const d = row.date;
             if (!d) return;
@@ -932,7 +950,7 @@ function OverlayWidget({ widget, isEditing, onRemove }: {
         });
     });
     const merged = Object.values(dateMap).sort((a, b) => String(a.date).localeCompare(String(b.date)));
-    const labels = widget.config?.series_labels || results.map((_: unknown, i: number) => `Series ${i + 1}`);
+    const labels = widgetConfig(widget)?.series_labels || results.map((_, i) => `Series ${i + 1}`);
     return (
         <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
             <ResponsiveContainer width="100%" height={200}>
@@ -947,7 +965,7 @@ function OverlayWidget({ widget, isEditing, onRemove }: {
                     <YAxis stroke="#94a3b8" fontSize={10} />
                     <Tooltip {...TOOLTIP_STYLE} />
                     <Legend wrapperStyle={{ fontSize: 10 }} />
-                    {results.map((_: unknown, i: number) => (
+                    {results.map((_, i) => (
                         <Line
                             key={i}
                             type="monotone"

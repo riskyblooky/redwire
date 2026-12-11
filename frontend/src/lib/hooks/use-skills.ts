@@ -83,7 +83,7 @@ export function useCreateSkillCategory() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async (data: { name: string; color?: string; sort_order?: number }) =>
-            (await api.post('/skills/categories', data)).data,
+            (await api.post<SkillCategory>('/skills/categories', data)).data,
         onSuccess: () => qc.invalidateQueries({ queryKey: ['skill-categories'] }),
     });
 }
@@ -92,7 +92,7 @@ export function useUpdateSkillCategory() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async ({ id, ...data }: { id: string; name?: string; color?: string; sort_order?: number }) =>
-            (await api.put(`/skills/categories/${id}`, data)).data,
+            (await api.put<SkillCategory>(`/skills/categories/${id}`, data)).data,
         onSuccess: () => qc.invalidateQueries({ queryKey: ['skill-categories'] }),
     });
 }
@@ -100,7 +100,7 @@ export function useUpdateSkillCategory() {
 export function useDeleteSkillCategory() {
     const qc = useQueryClient();
     return useMutation({
-        mutationFn: async (id: string) => (await api.delete(`/skills/categories/${id}`)).data,
+        mutationFn: async (id: string) => (await api.delete<void>(`/skills/categories/${id}`)).data,
         onSuccess: () => qc.invalidateQueries({ queryKey: ['skill-categories'] }),
     });
 }
@@ -112,7 +112,7 @@ export function useCreateSkill() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async (data: { category_id: string; name: string; description?: string; sort_order?: number }) =>
-            (await api.post('/skills', data)).data,
+            (await api.post<Skill>('/skills', data)).data,
         onSuccess: () => qc.invalidateQueries({ queryKey: ['skill-categories'] }),
     });
 }
@@ -121,7 +121,7 @@ export function useUpdateSkill() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async ({ id, ...data }: { id: string; name?: string; description?: string; category_id?: string; sort_order?: number }) =>
-            (await api.put(`/skills/${id}`, data)).data,
+            (await api.put<Skill>(`/skills/${id}`, data)).data,
         onSuccess: () => qc.invalidateQueries({ queryKey: ['skill-categories'] }),
     });
 }
@@ -129,7 +129,7 @@ export function useUpdateSkill() {
 export function useDeleteSkill() {
     const qc = useQueryClient();
     return useMutation({
-        mutationFn: async (id: string) => (await api.delete(`/skills/${id}`)).data,
+        mutationFn: async (id: string) => (await api.delete<void>(`/skills/${id}`)).data,
         onSuccess: () => qc.invalidateQueries({ queryKey: ['skill-categories'] }),
     });
 }
@@ -150,7 +150,7 @@ export function useSetMySkills() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async (skills: { skill_id: string; level: number; target_level?: number | null }[]) =>
-            (await api.put('/skills/users/me', skills)).data,
+            (await api.put<UserSkill[]>('/skills/users/me', skills)).data,
         onSuccess: () => {
             qc.invalidateQueries({ queryKey: ['user-skills'] });
             qc.invalidateQueries({ queryKey: ['focus-fit'] });
@@ -197,7 +197,7 @@ export function useSetEngagementSkills() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async ({ engagementId, skills }: { engagementId: string; skills: { skill_id: string; min_level: number }[] }) =>
-            (await api.put(`/skills/engagements/${engagementId}`, skills)).data,
+            (await api.put<EngagementSkill[]>(`/skills/engagements/${engagementId}`, skills)).data,
         onSuccess: (_data, vars) => {
             qc.invalidateQueries({ queryKey: ['engagement-skills', vars.engagementId] });
         },
@@ -210,7 +210,7 @@ export function useSetEngagementSkills() {
 export function useSeedSkills() {
     const qc = useQueryClient();
     return useMutation({
-        mutationFn: async () => (await api.post('/skills/seed')).data,
+        mutationFn: async () => (await api.post<void>('/skills/seed')).data,
         onSuccess: () => qc.invalidateQueries({ queryKey: ['skill-categories'] }),
     });
 }

@@ -37,7 +37,7 @@ export function EngagementSkillsOverviewCard({ engagementId }: { engagementId: s
                     height={240}
                 />
                 <div className="space-y-1.5 mt-3">
-                    {engagementSkills.map((es: any) => (
+                    {engagementSkills.map((es) => (
                         <div key={es.skill_id} className="flex items-center justify-between text-xs px-2">
                             <span className="text-slate-400">{es.skill_name}</span>
                             <Badge

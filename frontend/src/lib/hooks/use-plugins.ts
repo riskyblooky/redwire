@@ -15,8 +15,9 @@ export interface Plugin {
     has_event_listeners: boolean;
     has_widgets: boolean;
     has_nav_items: boolean;
-    widgets: any[];
-    nav_items: any[];
+    /** Widget / nav-item definitions from the plugin manifest (free-form). */
+    widgets: Record<string, unknown>[];
+    nav_items: Record<string, unknown>[];
     settings_schema: PluginSettingSchema[];
     error: string | null;
     /** Enabled, but its code wasn't loaded at startup (it was disabled
@@ -66,7 +67,7 @@ export function useTogglePlugin() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async ({ pluginId, enabled }: { pluginId: string; enabled: boolean }) => {
-            const { data } = await api.post(`/plugins/${pluginId}/${enabled ? 'enable' : 'disable'}`);
+            const { data } = await api.post<{ plugin_id: string; enabled: boolean; requires_restart: boolean }>(`/plugins/${pluginId}/${enabled ? 'enable' : 'disable'}`);
             return data;
         },
         onSuccess: () => {
@@ -86,7 +87,7 @@ export function useSavePluginSettings() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async ({ pluginId, settings }: { pluginId: string; settings: { key: string; value: string | null }[] }) => {
-            const { data } = await api.put(`/plugins/${pluginId}/settings`, { settings });
+            const { data } = await api.put<{ plugin_id: string; settings: PluginSettingValue[] }>(`/plugins/${pluginId}/settings`, { settings });
             return data;
         },
         onSuccess: (_, vars) => qc.invalidateQueries({ queryKey: ['plugin-settings', vars.pluginId] }),

@@ -230,7 +230,7 @@ export default function RegisterPage() {
             setStatusText('Registration complete');
             toast.success('Registration successful! Please sign in.');
             router.push('/login');
-        } catch (err: any) {
+        } catch (err) {
             const message = apiErrorMessage(err, 'Registration failed');
             toast.error(message);
             setStatusText('Registration rejected');

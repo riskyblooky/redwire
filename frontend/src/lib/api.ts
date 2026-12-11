@@ -101,7 +101,11 @@ function refreshAccessToken(): Promise<string> {
 // JWT into DevTools and any error-tracking sink hooked up. Runs on
 // every rejected response, not just 401 — a 500 or network error
 // carries the same bearer in the same slot.
-function _redactAuthOnError(err: any): any {
+interface HeaderCarrier { config?: { headers?: { Authorization?: unknown } } }
+interface RedactableError extends HeaderCarrier { request?: HeaderCarrier; response?: HeaderCarrier }
+
+function _redactAuthOnError<T>(value: T): T {
+    const err = value as RedactableError | null | undefined;
     try {
         if (err?.config?.headers?.Authorization) {
             err.config.headers.Authorization = '<redacted>';
@@ -118,7 +122,7 @@ function _redactAuthOnError(err: any): any {
         // Never let the redactor itself throw — the caller's business
         // error must still propagate.
     }
-    return err;
+    return value;
 }
 
 // Response interceptor to handle token expiration
@@ -364,23 +368,32 @@ export default api;
  * setState in error banners. Falls back to the supplied default if it
  * can't find anything meaningful.
  */
-export function apiErrorMessage(err: any, fallback = 'Something went wrong'): string {
+/** The parts of an axios error these helpers read; anything may be absent. */
+interface ErrorLike {
+    message?: unknown;
+    response?: { status?: number; data?: { detail?: unknown } };
+}
+
+export function apiErrorMessage(error: unknown, fallback = 'Something went wrong'): string {
+    const err = error as ErrorLike | null | undefined;
     const detail = err?.response?.data?.detail;
     if (typeof detail === 'string') return detail;
     if (Array.isArray(detail)) {
         return detail
-            .map((d) => {
+            .map((d: unknown) => {
                 if (typeof d === 'string') return d;
-                if (d && typeof d === 'object' && typeof d.msg === 'string') {
-                    const field = Array.isArray(d.loc) ? d.loc.filter((p: any) => p !== 'body').join('.') : '';
-                    return field ? `${field}: ${d.msg}` : d.msg;
+                const item = d as { msg?: unknown; loc?: unknown } | null;
+                if (item && typeof item === 'object' && typeof item.msg === 'string') {
+                    const field = Array.isArray(item.loc) ? item.loc.filter((p: unknown) => p !== 'body').join('.') : '';
+                    return field ? `${field}: ${item.msg}` : item.msg;
                 }
                 return String(d);
             })
             .join('; ');
     }
     if (detail && typeof detail === 'object') {
-        if (typeof (detail as any).msg === 'string') return (detail as any).msg;
+        const msg = (detail as { msg?: unknown }).msg;
+        if (typeof msg === 'string') return msg;
         return fallback;
     }
     if (typeof err?.message === 'string') return err.message;
@@ -393,9 +406,10 @@ export function apiErrorMessage(err: any, fallback = 'Something went wrong'): st
  * ("Failed to delete rule"), not axios's "Request failed with status code
  * 500". A 403 without a reason says so plainly.
  */
-export function getErrorMessage(error: any, fallback: string): string {
-    const detail = error?.response?.data?.detail;
+export function getErrorMessage(error: unknown, fallback: string): string {
+    const err = error as ErrorLike | null | undefined;
+    const detail = err?.response?.data?.detail;
     if (detail !== undefined && detail !== null && detail !== '') return apiErrorMessage(error, fallback);
-    if (error?.response?.status === 403) return 'You do not have permission to perform this action.';
+    if (err?.response?.status === 403) return 'You do not have permission to perform this action.';
     return fallback;
 }

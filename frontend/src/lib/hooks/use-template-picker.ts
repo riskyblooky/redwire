@@ -11,14 +11,26 @@ import type { TemplateStatus } from '../types';
 
 export type TemplatePickerResource = 'finding' | 'testcase';
 
-/** The picker fetches full template rows; onSelect hands the caller the whole object. */
+/**
+ * The picker fetches full template rows; onSelect hands the caller the whole
+ * object. A finding template (FindingTemplate) or a test-case template
+ * (TestCaseTemplate): the fields only one of them has are optional.
+ */
 export interface PickerTemplate {
     id: string;
     title: string;
-    category?: string | null;
-    description?: string | null;
+    category: string | null;
+    description: string;
     status?: TemplateStatus;
-    [key: string]: any;
+    usage_count: number;
+    attack_technique_ids: string[];
+    // Finding templates
+    impact?: string | null;
+    mitigations?: string | null;
+    references?: string | null;
+    // Test-case templates
+    steps?: string | null;
+    expected_result?: string | null;
 }
 
 export interface TemplatePickerFilters {

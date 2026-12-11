@@ -93,8 +93,8 @@ export function EngagementExportModal({
             } else {
                 onClose();
             }
-        } catch (err: any) {
-            toast.error(err?.message || 'Export failed');
+        } catch (err) {
+            toast.error((err instanceof Error && err.message) || 'Export failed');
             setBusy(false);
         }
     };

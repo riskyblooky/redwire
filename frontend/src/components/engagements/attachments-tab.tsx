@@ -47,6 +47,7 @@ import {
     Link2
 } from 'lucide-react';
 import { useEngagementEvidencePage, useUploadEvidence, useUpdateEvidence, useDeleteEvidence } from '@/lib/hooks/use-evidence';
+import type { Evidence } from '@/lib/types';
 import { getEvidenceDownloadUrl } from '@/lib/evidence-download';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -96,7 +97,18 @@ const ATTACHMENTS_COLUMNS: ColumnDef[] = [
     { key: 'actions',   label: 'Actions',    required: true },
 ];
 
-const AttachmentRow = ({ item, engagementId, router, getFileIcon, handleToggleReportStatus, handleDelete, onLink, col = () => true }: any) => {
+interface AttachmentRowProps {
+    item: Evidence;
+    engagementId: string;
+    router: ReturnType<typeof useRouter>;
+    getFileIcon: (mimeType?: string) => React.ReactNode;
+    handleToggleReportStatus: (item: Evidence) => void;
+    handleDelete: (item: Evidence) => void;
+    onLink?: (item: Evidence) => void;
+    col?: (key: string) => boolean;
+}
+
+const AttachmentRow = ({ item, engagementId, router, getFileIcon, handleToggleReportStatus, handleDelete, onLink, col = () => true }: AttachmentRowProps) => {
     const canEdit = useCanEdit(engagementId, 'evidence', item.created_by);
     const canDelete = useCanDelete(engagementId, 'evidence', item.created_by);
 
@@ -290,7 +302,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
     const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false);
-    const [linkingItem, setLinkingItem] = useState<any | null>(null);
+    const [linkingItem, setLinkingItem] = useState<Evidence | null>(null);
 
     // Permission guards
     const canCreateEvidence = usePermission(engagementId, 'evidence_create');
@@ -339,7 +351,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
         }
     };
 
-    const handleToggleReportStatus = async (item: any) => {
+    const handleToggleReportStatus = async (item: Evidence) => {
         try {
             await updateEvidence.mutateAsync({
                 id: item.id,
@@ -351,7 +363,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
         }
     };
 
-    const handleDelete = async (item: any) => {
+    const handleDelete = async (item: Evidence) => {
         const confirmed = await confirm({
             title: 'Delete Attachment',
             description: 'Are you sure you want to delete this attachment?',
@@ -361,7 +373,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
         try {
             await deleteEvidence.mutateAsync(item);
             toast.success('Attachment deleted');
-        } catch (err: any) {
+        } catch (err) {
             toast.error(getErrorMessage(err, 'Failed to delete attachment'));
         }
     };
@@ -454,6 +466,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
                 engagementId={engagementId}
                 evidence={linkingItem}
                 onApply={async ({ findingId, testcaseId }) => {
+                    if (!linkingItem) return;
                     try {
                         await updateEvidence.mutateAsync({ id: linkingItem.id, findingId, testcaseId });
                         toast.success(findingId || testcaseId ? 'Attachment linked' : 'Attachment unlinked');

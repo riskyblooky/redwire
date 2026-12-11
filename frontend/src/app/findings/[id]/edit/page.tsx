@@ -40,6 +40,8 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { TemplatePickerDialog } from '@/components/ui/template-picker-dialog';
+import type { PickerTemplate } from '@/lib/hooks/use-template-picker';
+import type { Asset } from '@/lib/types';
 import {
     ArrowLeft, Save, Target, FileText, ListPlus, Terminal, Shield, BookOpen, CheckCircle2, Pencil, Calculator,
     Search, AlertTriangle,
@@ -183,7 +185,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
             });
         }
         const q = assetSearch.toLowerCase();
-        const scoreAsset = (asset: any): number => {
+        const scoreAsset = (asset: Asset): number => {
             const name = (asset.name || '').toLowerCase();
             const ident = (asset.identifier || '').toLowerCase();
             const type = (asset.asset_type || '').replace(/_/g, ' ').toLowerCase();
@@ -231,8 +233,8 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
             score_inputs: finding.score_inputs || null,
             classification_level: finding.classification_level || '',
             classification_suffix: finding.classification_suffix || '',
-            asset_ids: finding.assets?.map((a: any) => a.id) || [],
-            tag_ids: finding.tags?.map((t: any) => t.id) || [],
+            asset_ids: finding.assets?.map((a) => a.id) || [],
+            tag_ids: finding.tags?.map((t) => t.id) || [],
             attack_technique_ids: finding.attack_technique_ids || [],
             custom_fields: (finding.custom_fields as Record<string, unknown>) || {},
         });
@@ -240,7 +242,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
         // Initialize port selections from finding response
         if (finding.assets) {
             const portMap = new Map<string, Set<string>>();
-            for (const asset of finding.assets as any[]) {
+            for (const asset of finding.assets) {
                 if (asset.port_ids && asset.port_ids.length > 0) {
                     portMap.set(asset.id, new Set(asset.port_ids));
                 }
@@ -252,7 +254,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
 
     // Live text fields auto-save themselves (meta.autosaved) — only other
     // edits leave the form needing Save.
-    const handleChange = (field: string, value: any, meta?: EditorChangeMeta) => {
+    const handleChange = (field: string, value: unknown, meta?: EditorChangeMeta) => {
         setFormData(prev => ({ ...prev, [field]: value }));
         if (!meta?.autosaved) setIsDirty(true);
     };
@@ -306,7 +308,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
         setIsDirty(true);
     };
 
-    const applyTemplate = async (template: any) => {
+    const applyTemplate = async (template: PickerTemplate) => {
         const confirmed = await confirm({
             title: 'Apply Template',
             description: 'This will overwrite current fields with the selected template. Continue?',
@@ -409,7 +411,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
             await Promise.all(Object.values(surfaceRefs.current).map((h) => h?.refreshAnchors()));
             const query = returnEngagementId ? `?engagementId=${returnEngagementId}&tab=${returnTab}` : '';
             router.push(`/findings/${id}${query}`);
-        } catch (error: any) {
+        } catch (error) {
             console.error('Failed to update finding:', error);
             const message = apiErrorMessage(error, 'Verification failed. Ensure all fields are valid.');
             toast.error(`Couldn't save the finding: ${message}`);

@@ -23,7 +23,7 @@ import { toast } from 'sonner';
 import { Plus, Copy, Trash2, Pencil, ShieldAlert, Lock } from 'lucide-react';
 import {
     useMarkingProfiles, useCreateMarkingProfile, useUpdateMarkingProfile, useDeleteMarkingProfile,
-    MarkingProfile, MarkingProfileCreate, MarkingLevel, MarkAnchor,
+    MarkingProfile, MarkingProfileCreate, MarkingLevel, MarkAnchor, MarkingScheme, MarkingEnforcement,
 } from '@/lib/hooks/use-marking-profiles';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 
@@ -217,7 +217,7 @@ export function MarkingProfilesManager() {
                             </div>
                             <div className="space-y-1.5">
                                 <Label className="text-slate-300">Scheme</Label>
-                                <Select value={form.scheme} onValueChange={v => set({ scheme: v as any })}>
+                                <Select value={form.scheme} onValueChange={v => set({ scheme: v as MarkingScheme })}>
                                     <SelectTrigger className="bg-slate-950/50 border-slate-800"><SelectValue /></SelectTrigger>
                                     <SelectContent className="bg-slate-900 border-slate-800 text-white">
                                         {SCHEMES.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
@@ -284,7 +284,7 @@ export function MarkingProfilesManager() {
 
                         <div className="space-y-1.5">
                             <Label className="text-slate-300">Enforcement</Label>
-                            <Select value={form.enforcement} onValueChange={v => set({ enforcement: v as any })}>
+                            <Select value={form.enforcement} onValueChange={v => set({ enforcement: v as MarkingEnforcement })}>
                                 <SelectTrigger className="bg-slate-950/50 border-slate-800"><SelectValue /></SelectTrigger>
                                 <SelectContent className="bg-slate-900 border-slate-800 text-white">
                                     {ENFORCEMENTS.map(e => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}

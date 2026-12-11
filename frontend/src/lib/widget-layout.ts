@@ -3,6 +3,7 @@
  * per-user dashboard and the shared stats pages so their layout math can't
  * drift apart.
  */
+import type { Layout } from 'react-grid-layout';
 import type { DashboardWidgetDef, LayoutItem } from '@/lib/hooks/use-dashboard-widgets';
 
 /** Widget size → default grid span (6-col grid). */
@@ -14,8 +15,7 @@ export const SIZE_SPANS: Record<string, { col: number; row: number }> = {
     full: { col: 6, row: 1 },
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function layoutToRGL(items: LayoutItem[], widgets: DashboardWidgetDef[]): any[] {
+export function layoutToRGL(items: LayoutItem[], widgets: DashboardWidgetDef[]): Layout[] {
     const widgetMap = new Map(widgets.map(w => [w.id, w]));
     return items.map((item, idx) => {
         const widget = widgetMap.get(item.widget_id);
@@ -34,8 +34,7 @@ export function layoutToRGL(items: LayoutItem[], widgets: DashboardWidgetDef[]):
     });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function rglToLayout(rglLayout: any[]): LayoutItem[] {
+export function rglToLayout(rglLayout: readonly Layout[]): LayoutItem[] {
     return rglLayout.map(l => ({
         widget_id: l.i,
         x: l.x,

@@ -76,7 +76,7 @@ export function createCollabCursorExtension(awareness: awarenessProtocol.Awarene
             return [
                 // fixedCursorPlugin corrects the off-by-one caret position (assoc -1 → 0).
                 fixedCursorPlugin(awareness, {
-                    cursorBuilder: (user: any) => {
+                    cursorBuilder: (user) => {
                         const cursor = document.createElement('span');
                         cursor.classList.add('collaboration-cursor__caret');
                         // GHSA-82vg-f3qp-gv8v: `user.color` is peer-supplied via
@@ -103,6 +103,28 @@ export function createCollabCursorExtension(awareness: awarenessProtocol.Awarene
     });
 }
 
+/** A server request to persist the doc (utils/yjs_server.py `_request_save`). */
+export interface YjsRequestSave {
+    type: 'request_save';
+    note_id: string;
+}
+
+/** The JSON (text) frames a Y.js relay socket sends (routers/websocket.py `_serve_yjs_room`). */
+export type YjsServerMessage =
+    | { type: 'initial_content'; content: string; peers: number; can_edit: boolean; note_id?: string }
+    | { type: 'access_changed'; can_edit: boolean }
+    | { type: 'access_revoked' }
+    | YjsRequestSave
+    | { type: 'content_saved'; ok: boolean }
+    | { type: 'peer_disconnected'; client_id: number };
+
+/** y-protocols awareness 'update' / 'change' event payload. */
+interface AwarenessChange {
+    added: number[];
+    updated: number[];
+    removed: number[];
+}
+
 export type YjsConnectionStatus = 'connecting' | 'connected' | 'disconnected';
 
 interface UseYjsRoomOptions {
@@ -112,7 +134,7 @@ interface UseYjsRoomOptions {
     /** Apply the DB copy to an empty doc. */
     seed: (editor: Editor, content: string) => void;
     /** Server asked for the doc's content (notes' debounced persistence). */
-    onRequestSave?: (data: any) => void;
+    onRequestSave?: (data: YjsRequestSave) => void;
     /** Record-field auto-save: returns the doc's Markdown. When set,
      *  `scheduleSave()` sends it (`save_content`) after a pause in typing,
      *  again after a reconnect, and on close / page hide. */
@@ -270,7 +292,7 @@ export function useYjsRoom({ path, editorRef, seed, onRequestSave, autosave }: U
             if (current?.readyState === WebSocket.OPEN) current.send(msg);
         };
 
-        const docUpdateHandler = (update: Uint8Array, origin: any) => {
+        const docUpdateHandler = (update: Uint8Array, origin: unknown) => {
             if (origin === 'remote') return; // Don't echo remote updates
             const encoder = encoding.createEncoder();
             encoding.writeVarUint(encoder, MSG_SYNC);
@@ -279,7 +301,7 @@ export function useYjsRoom({ path, editorRef, seed, onRequestSave, autosave }: U
         };
         ydoc.on('update', docUpdateHandler);
 
-        const awarenessUpdateHandler = ({ added, updated, removed }: any) => {
+        const awarenessUpdateHandler = ({ added, updated, removed }: AwarenessChange) => {
             const changed = [...added, ...updated, ...removed];
             const encoder = encoding.createEncoder();
             encoding.writeVarUint(encoder, MSG_AWARENESS);
@@ -329,8 +351,8 @@ export function useYjsRoom({ path, editorRef, seed, onRequestSave, autosave }: U
             ws.onmessage = (event) => {
                 reconnect.onMessage();
                 if (typeof event.data === 'string') {
-                    let data: any;
-                    try { data = JSON.parse(event.data); } catch { return; }
+                    let data: YjsServerMessage;
+                    try { data = JSON.parse(event.data) as YjsServerMessage; } catch { return; }
 
                     if (data.type === 'initial_content') {
                         // Store it; only apply if no peer sync fills the doc.
@@ -455,7 +477,7 @@ export function useYjsRoom({ path, editorRef, seed, onRequestSave, autosave }: U
         // silent for 25s.
         const STALE_THRESHOLD = 25_000;
         const peerLastSeen = new Map<number, number>();
-        const trackPeerActivity = ({ added, updated, removed }: any) => {
+        const trackPeerActivity = ({ added, updated, removed }: AwarenessChange) => {
             const now = Date.now();
             for (const id of [...(added || []), ...(updated || [])]) {
                 if (id !== ydoc.clientID) peerLastSeen.set(id, now);

@@ -99,7 +99,7 @@ export function AnnotatableMarkdownField({
             setSaving(true);
             try {
                 await onSave(draft);
-            } catch (e: any) {
+            } catch (e) {
                 toast.error(apiErrorMessage(e, 'Failed to save'));
                 return;
             } finally {
@@ -119,7 +119,7 @@ export function AnnotatableMarkdownField({
             surfaceRef.current?.refreshAnchors();
             setMode('view');
             toast.success('Saved');
-        } catch (e: any) {
+        } catch (e) {
             toast.error(apiErrorMessage(e, 'Failed to save'));
         } finally {
             setSaving(false);

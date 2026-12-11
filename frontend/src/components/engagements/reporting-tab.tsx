@@ -97,6 +97,15 @@ const AttackGraph = dynamic(
     { ssr: false, loading: () => <PageLoader size="lg" /> }
 );
 
+/** A finding, test case or cleanup artifact as the report's item pickers read it. */
+interface ReportPickItem {
+    id: string;
+    title: string;
+    category?: string | null;
+    severity?: string;
+    status?: string;
+}
+
 function newLocalId() {
     return 'local_' + Math.random().toString(36).slice(2, 10);
 }
@@ -630,7 +639,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
             ) : (() => {
                 const isFindings = section.section_type === SectionType.FINDINGS;
                 const isTestcases = section.section_type === SectionType.TESTCASES;
-                const items = isFindings ? allFindings : isTestcases ? allTestCases : allCleanup;
+                const items: ReportPickItem[] = isFindings ? allFindings : isTestcases ? allTestCases : allCleanup;
                 const selectedIds = isFindings ? selectedFindingIds : isTestcases ? selectedTestcaseIds : selectedCleanupIds;
                 const setSelectedIds = isFindings ? setSelectedFindingIds : isTestcases ? setSelectedTestcaseIds : setSelectedCleanupIds;
                 const allSelected = selectedIds === null;
@@ -645,7 +654,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
 
                 const toggleItem = (id: string) => {
                     if (allSelected) {
-                        const newSet = new Set(items.map((i: any) => i.id));
+                        const newSet = new Set(items.map((i) => i.id));
                         newSet.delete(id);
                         setSelectedIds(newSet);
                     } else {
@@ -681,7 +690,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                 <div className="p-6 text-center"><p className="text-xs text-slate-500">No {label.toLowerCase()} found for this engagement</p></div>
                             ) : (
                                 <div className="divide-y divide-slate-800/50">
-                                    {items.map((item: any) => (
+                                    {items.map((item) => (
                                         <label key={item.id} className="flex items-center gap-3 px-4 py-2 hover:bg-slate-800/40 cursor-pointer transition-colors">
                                             <Checkbox
                                                 checked={isItemSelected(item.id)}
@@ -890,13 +899,13 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
             const url = window.URL.createObjectURL(result.blob);
             setPreviewBlobUrl(url);
             setPreviewOpen(true);
-        } catch (error: any) {
+        } catch (error) {
             const fallback = 'Failed to generate report. Please check if findings exist.';
             let msg = fallback;
             try {
                 // responseType is 'blob', so an error body arrives as a Blob.
-                const data = error?.response?.data;
-                let parsed: any = data;
+                const data = (error as { response?: { data?: unknown } } | null)?.response?.data;
+                let parsed: unknown = data;
                 if (data instanceof Blob) {
                     parsed = JSON.parse(await data.text());
                 }
@@ -1156,7 +1165,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                             // Multi-select item lists for placeholder sections
                                             const isFindings = selectedSection.section_type === SectionType.FINDINGS;
                                             const isTestcases = selectedSection.section_type === SectionType.TESTCASES;
-                                            const items = isFindings ? allFindings : isTestcases ? allTestCases : allCleanup;
+                                            const items: ReportPickItem[] = isFindings ? allFindings : isTestcases ? allTestCases : allCleanup;
                                             const selectedIds = isFindings ? selectedFindingIds : isTestcases ? selectedTestcaseIds : selectedCleanupIds;
                                             const setSelectedIds = isFindings ? setSelectedFindingIds : isTestcases ? setSelectedTestcaseIds : setSelectedCleanupIds;
                                             const allSelected = selectedIds === null;
@@ -1172,7 +1181,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                             const toggleItem = (id: string) => {
                                                 if (allSelected) {
                                                     // Switch from "all" to explicit set minus this item
-                                                    const newSet = new Set(items.map((i: any) => i.id));
+                                                    const newSet = new Set(items.map((i) => i.id));
                                                     newSet.delete(id);
                                                     setSelectedIds(newSet);
                                                 } else {
@@ -1228,7 +1237,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                                             </div>
                                                         ) : (
                                                             <div className="divide-y divide-slate-800/50">
-                                                                {items.map((item: any) => (
+                                                                {items.map((item) => (
                                                                     <label
                                                                         key={item.id}
                                                                         className="flex items-center gap-3 px-4 py-2 hover:bg-slate-800/40 cursor-pointer transition-colors"
@@ -1413,7 +1422,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                     <CardContent className="space-y-6 relative">
                         <div className="space-y-2">
                             <label className="text-sm font-medium text-slate-300">Report Format</label>
-                            <Select value={format} onValueChange={(v: any) => setFormat(v)}>
+                            <Select value={format} onValueChange={(v) => setFormat(v as typeof format)}>
                                 <SelectTrigger className="bg-slate-950/50 border-slate-800 text-white h-11">
                                     <SelectValue placeholder="Select format" />
                                 </SelectTrigger>

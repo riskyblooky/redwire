@@ -88,6 +88,22 @@ interface VaultTabProps {
     engagementId: string;
 }
 
+/** Props shared by the tile card and the table row of one vault item. */
+interface VaultItemViewProps {
+    item: VaultItem & { _noteCount?: number };
+    engagementId: string;
+    getItemIcon: (type: string) => React.ReactNode;
+    handleDeleteItem: (id: string) => void;
+    togglePassword: (id: string) => void;
+    copyToClipboard: (text: string, id: string) => void;
+    revealedItems: Record<string, VaultItemReveal | undefined>;
+    revealAndGet: (id: string) => Promise<VaultItemReveal | null>;
+    copiedId: string | null;
+    handleSecureDownload: (itemId: string, filename: string) => void;
+    onEdit: (item: VaultItem) => void;
+    onLink: (item: VaultItem) => void;
+}
+
 const VaultItemCard = ({
     item,
     engagementId,
@@ -101,7 +117,7 @@ const VaultItemCard = ({
     handleSecureDownload,
     onEdit,
     onLink
-}: any) => {
+}: VaultItemViewProps) => {
     const canDeleteVault = useCanDelete(engagementId, 'vault', item.created_by);
     const canEditVault = useCanEdit(engagementId, 'vault', item.created_by);
     const [chainOpen, setChainOpen] = useState(false);
@@ -421,7 +437,7 @@ const VaultItemCard = ({
                         <LinkTooltip
                             icon={<Bug className="h-3 w-3" />}
                             count={item.findings?.length || 0}
-                            items={(item.findings || []).map((f: any) => ({ name: f.title, href: `/findings/${f.id}?engagementId=${engagementId}` }))}
+                            items={(item.findings || []).map((f) => ({ name: f.title, href: `/findings/${f.id}?engagementId=${engagementId}` }))}
                             label="Findings"
                             colorClass="text-red-400"
                             countClass="text-[10px] font-bold"
@@ -429,7 +445,7 @@ const VaultItemCard = ({
                         <LinkTooltip
                             icon={<CheckSquare className="h-3 w-3" />}
                             count={item.testcases?.length || 0}
-                            items={(item.testcases || []).map((t: any) => ({ name: t.title, href: `/testcases/${t.id}?engagementId=${engagementId}` }))}
+                            items={(item.testcases || []).map((t) => ({ name: t.title, href: `/testcases/${t.id}?engagementId=${engagementId}` }))}
                             label="Test Cases"
                             colorClass="text-emerald-400"
                             countClass="text-[10px] font-bold"
@@ -437,7 +453,7 @@ const VaultItemCard = ({
                         <LinkTooltip
                             icon={<Server className="h-3 w-3" />}
                             count={item.assets?.length || 0}
-                            items={(item.assets || []).map((a: any) => ({ name: a.name || a.identifier, href: `/assets/${a.id}` }))}
+                            items={(item.assets || []).map((a) => ({ name: a.name || a.identifier || '', href: `/assets/${a.id}` }))}
                             label="Assets"
                             colorClass="text-blue-400"
                             countClass="text-[10px] font-bold"
@@ -461,7 +477,7 @@ const VaultItemCard = ({
 const VaultItemRow = ({
     item, engagementId, getItemIcon, handleDeleteItem, togglePassword,
     copyToClipboard, revealedItems, revealAndGet, copiedId, handleSecureDownload, onEdit, onLink
-}: any) => {
+}: VaultItemViewProps) => {
     const canDeleteVault = useCanDelete(engagementId, 'vault', item.created_by);
     const canEditVault = useCanEdit(engagementId, 'vault', item.created_by);
     const [chainOpen, setChainOpen] = useState(false);
@@ -501,7 +517,7 @@ const VaultItemRow = ({
             if (!data?.password) { toast.error('Nothing to crack'); return; }
             const res = await lookupHash.mutateAsync(data.password);
             if (res.found) {
-                copyToClipboard(res.password, `${item.id}-cracked`);
+                copyToClipboard(res.password ?? '', `${item.id}-cracked`);
                 toast.success(`Cracked${res.hash_type ? ` (${res.hash_type.toUpperCase()})` : ''}: ${res.password}`, { description: 'Copied to clipboard.' });
             } else {
                 toast.info('Hash not cracked', { description: res.note || 'No match in the available wordlists.' });
@@ -556,7 +572,7 @@ const VaultItemRow = ({
                 <LinkTooltip
                     icon={<Bug className="h-3 w-3" />}
                     count={item.findings?.length || 0}
-                    items={(item.findings || []).map((f: any) => ({ name: f.title, href: `/findings/${f.id}?engagementId=${engagementId}` }))}
+                    items={(item.findings || []).map((f) => ({ name: f.title, href: `/findings/${f.id}?engagementId=${engagementId}` }))}
                     label="Findings"
                     colorClass="text-red-400"
                     countClass="text-[10px] font-bold"
@@ -564,7 +580,7 @@ const VaultItemRow = ({
                 <LinkTooltip
                     icon={<CheckSquare className="h-3 w-3" />}
                     count={item.testcases?.length || 0}
-                    items={(item.testcases || []).map((t: any) => ({ name: t.title, href: `/testcases/${t.id}?engagementId=${engagementId}` }))}
+                    items={(item.testcases || []).map((t) => ({ name: t.title, href: `/testcases/${t.id}?engagementId=${engagementId}` }))}
                     label="Test Cases"
                     colorClass="text-emerald-400"
                     countClass="text-[10px] font-bold"
@@ -572,7 +588,7 @@ const VaultItemRow = ({
                 <LinkTooltip
                     icon={<Server className="h-3 w-3" />}
                     count={item.assets?.length || 0}
-                    items={(item.assets || []).map((a: any) => ({ name: a.name || a.identifier, href: `/assets/${a.id}` }))}
+                    items={(item.assets || []).map((a) => ({ name: a.name || a.identifier || '', href: `/assets/${a.id}` }))}
                     label="Assets"
                     colorClass="text-blue-400"
                     countClass="text-[10px] font-bold"
@@ -756,9 +772,9 @@ export function VaultTab({ engagementId }: VaultTabProps) {
     };
 
     const linkingItemLinkedIds: LinkedIdMap = {
-        findings: new Set((linkingItem?.findings ?? []).map((f: any) => f.id)),
-        testcases: new Set((linkingItem?.testcases ?? []).map((t: any) => t.id)),
-        assets: new Set((linkingItem?.assets ?? []).map((a: any) => a.id)),
+        findings: new Set((linkingItem?.findings ?? []).map((f) => f.id)),
+        testcases: new Set((linkingItem?.testcases ?? []).map((t) => t.id)),
+        assets: new Set((linkingItem?.assets ?? []).map((a) => a.id)),
         vault: new Set(),
         cleanup: new Set(),
         intel: new Set(),
@@ -857,7 +873,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
             toast.success('Vault item updated');
             setIsEditDialogOpen(false);
             setEditingItem(null);
-        } catch (error: any) {
+        } catch (error) {
             const detail = apiErrorMessage(error);
             console.error('Failed to update vault item:', detail, error);
             toast.error(`Failed to update: ${detail}`);
@@ -903,7 +919,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
             });
             setSelectedFile(null);
             setIsAddDialogOpen(false);
-        } catch (error: any) {
+        } catch (error) {
             console.error('Failed to add vault item:', error);
             toast.error(getErrorMessage(error, 'Failed to add item to vault'));
         } finally {
@@ -921,7 +937,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
         try {
             await deleteItem.mutateAsync(id);
             toast.success('Vault item deleted');
-        } catch (error: any) {
+        } catch (error) {
             console.error('Failed to delete vault item:', error);
             toast.error(getErrorMessage(error, 'Failed to delete vault item'));
         }
@@ -1025,7 +1041,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                         <ResultCount count={vaultTotal} total={vaultFacets?.total} noun="item" />
                         <div className="flex items-center gap-2">
                             {/* Sort */}
-                            <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
+                            <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
                                 <SelectTrigger className="h-9 w-36 bg-slate-900/50 border-slate-800 text-slate-300 text-xs rounded-lg">
                                     <ArrowUpDown className="h-3 w-3 mr-1.5 text-slate-500" />
                                     <SelectValue />
@@ -1123,7 +1139,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                                     <Label>Type</Label>
                                     <Select
                                         value={newItem.item_type}
-                                        onValueChange={(v: any) => setNewItem({ ...newItem, item_type: v })}
+                                        onValueChange={(v) => setNewItem({ ...newItem, item_type: v as VaultItem['item_type'] })}
                                     >
                                         <SelectTrigger className="bg-slate-950/50 border-slate-800">
                                             <SelectValue />

@@ -82,7 +82,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { SEVERITY_BADGE } from '@/lib/severity';
 import { ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
-import { useSetAssetRemediation, useRemediationSummary, useRemediateFinding } from '@/lib/hooks/use-findings';
+import { useSetAssetRemediation, useRemediationSummary, useRemediateFinding, type RemediationCleanup, type RemediationTotals } from '@/lib/hooks/use-findings';
 import { useUpdateCleanupArtifact, type CleanupArtifact } from '@/lib/hooks/use-cleanup-artifacts';
 import { cleanupStatusStyle, CLEANUP_STATUS_STYLE, cleanupArtifactType } from '@/lib/cleanup-status';
 import { Spinner } from '@/components/ui/spinner';
@@ -136,7 +136,7 @@ export default function RemediationPage() {
     const [remediatePrompt, setRemediatePrompt] = useState<{ findingId: string; title: string } | null>(null);
 
     // Cleanup detail modal
-    const [viewCleanupArtifact, setViewCleanupArtifact] = useState<any>(null);
+    const [viewCleanupArtifact, setViewCleanupArtifact] = useState<RemediationCleanup | null>(null);
     const [isViewCleanupOpen, setIsViewCleanupOpen] = useState(false);
 
     // Fetch remediation summary
@@ -149,7 +149,7 @@ export default function RemediationPage() {
 
             // Check if ALL assets for this finding are now remediated
             if (data.remediated) {
-                const finding = summary?.findings?.find((f: any) => f.id === variables.findingId);
+                const finding = summary?.findings?.find((f) => f.id === variables.findingId);
                 if (remediationTarget && finding && finding.status !== remediationTarget) {
                     // After this toggle, check updated counts
                     const newRemediatedCount = finding.remediated_assets + 1;
@@ -209,13 +209,13 @@ export default function RemediationPage() {
 
     // Filter findings
     const filteredFindings = useMemo(() => {
-        const filtered = (summary?.findings || []).filter((f: any) => {
+        const filtered = (summary?.findings || []).filter((f) => {
             if (severityFilter !== 'ALL' && f.severity !== severityFilter) return false;
             if (statusFilter !== 'ALL' && f.status !== statusFilter) return false;
-            if (assetFilter !== 'ALL' && !f.assets?.some((a: any) => a.id === assetFilter)) return false;
+            if (assetFilter !== 'ALL' && !f.assets?.some((a) => a.id === assetFilter)) return false;
             if (searchFilter) {
                 const q = searchFilter.toLowerCase();
-                const matchesAssetName = f.assets?.some((a: any) =>
+                const matchesAssetName = f.assets?.some((a) =>
                     a.name?.toLowerCase().includes(q) || a.identifier?.toLowerCase().includes(q)
                 );
                 if (!f.title.toLowerCase().includes(q) && !f.category?.toLowerCase().includes(q) && !matchesAssetName) return false;
@@ -223,7 +223,7 @@ export default function RemediationPage() {
             return true;
         });
         // Sort
-        return [...filtered].sort((a: any, b: any) => {
+        return [...filtered].sort((a, b) => {
             let cmp = 0;
             switch (sortField) {
                 case 'severity':
@@ -248,9 +248,9 @@ export default function RemediationPage() {
         });
     }, [summary?.findings, severityFilter, statusFilter, assetFilter, searchFilter, sortField, sortOrder, statuses]);
 
-    const s = summary?.summary || {};
+    const s: Partial<RemediationTotals> = summary?.summary || {};
     const cleanupArtifacts = summary?.cleanup_artifacts || [];
-    const pendingCleanup = cleanupArtifacts.filter((ca: any) => ca.status === 'PENDING').length;
+    const pendingCleanup = cleanupArtifacts.filter((ca) => ca.status === 'PENDING').length;
 
     return (
         <DashboardLayout>
@@ -557,7 +557,7 @@ export default function RemediationPage() {
                                             <p className="text-slate-400">No findings match your filters</p>
                                         </div>
                                     ) : (
-                                        filteredFindings.map((finding: any) => {
+                                        filteredFindings.map((finding) => {
                                             const isExpanded = expandedFindings.has(finding.id);
                                             const sevCfg = severityConfig[finding.severity] || severityConfig.INFO;
 
@@ -592,7 +592,7 @@ export default function RemediationPage() {
                                                             {statuses.label(finding.status)}
                                                         </Badge>
 
-                                                        {finding.cvss_score > 0 && (
+                                                        {(finding.cvss_score ?? 0) > 0 && (
                                                             <span className="text-xs font-mono font-bold text-slate-400 shrink-0">
                                                                 {finding.score_outcome ?? finding.cvss_score}
                                                             </span>
@@ -633,7 +633,7 @@ export default function RemediationPage() {
                                                                             Affected Assets ({finding.remediated_assets}/{finding.total_assets} remediated)
                                                                         </span>
                                                                     </div>
-                                                                    {finding.assets.map((asset: any) => (
+                                                                    {finding.assets.map((asset) => (
                                                                         <div
                                                                             key={asset.id}
                                                                             className={cn(
@@ -704,7 +704,7 @@ export default function RemediationPage() {
                                     </div>
                                 ) : (
                                     <div className="space-y-3">
-                                        {cleanupArtifacts.map((ca: any) => {
+                                        {cleanupArtifacts.map((ca) => {
                                             const csCfg = cleanupStatusStyle(ca.status);
                                             const typeCfg = cleanupArtifactType(ca.artifact_type);
                                             const TypeIcon = typeCfg.icon;
@@ -748,7 +748,7 @@ export default function RemediationPage() {
                                                                 {ca.linked_assets && ca.linked_assets.length > 0 && (
                                                                     <div className="flex items-center gap-2 flex-wrap pt-1">
                                                                         <Server className="h-3 w-3 text-blue-400 shrink-0" />
-                                                                        {ca.linked_assets.map((asset: any) => (
+                                                                        {ca.linked_assets.map((asset) => (
                                                                             <Badge
                                                                                 key={asset.id}
                                                                                 variant="outline"

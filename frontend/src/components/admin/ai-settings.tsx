@@ -182,7 +182,7 @@ export function AiSettingsManagement() {
             const result = await fetchModels.mutateAsync();
             setAvailableModels(result.models);
             toast.success(`Found ${result.models.length} ${pluralize(result.models.length, 'model')}`);
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to fetch models'));
         }
     };

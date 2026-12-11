@@ -558,14 +558,14 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                 <div className="space-y-4">
                                     <div className="flex items-center gap-4">
                                         <UserAvatar
-                                            user={users?.find(u => u.id === evidence.created_by) as any}
+                                            user={users?.find(u => u.id === evidence.created_by)}
                                             userId={evidence.created_by}
                                             username={evidence.created_by_username}
                                             className="h-10 w-10"
                                         />
                                         <div>
                                             <p className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Uploaded By</p>
-                                            <UserName className="text-sm text-slate-200" name={(evidence as any).created_by_full_name} username={evidence.created_by_username} fallback={evidence.created_by} />
+                                            <UserName className="text-sm text-slate-200" name={evidence.created_by_full_name} username={evidence.created_by_username} fallback={evidence.created_by} />
                                         </div>
                                     </div>
 

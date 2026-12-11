@@ -19,7 +19,7 @@ export interface SecurityEvent {
     ip: string | null;
     user_agent: string | null;
     reason: string | null;
-    details: Record<string, any> | null;
+    details: Record<string, unknown> | null;
 }
 
 export interface Paged<T> {

@@ -16,9 +16,11 @@ import { Skeleton } from '@/components/ui/skeleton';
  * safe here — the same trust model TipTap-emitted markdown already relies on.
  */
 
-let _mermaidPromise: Promise<any> | null = null;
+type Mermaid = typeof import('mermaid').default;
 
-function loadMermaid(): Promise<any> {
+let _mermaidPromise: Promise<Mermaid> | null = null;
+
+function loadMermaid(): Promise<Mermaid> {
     if (!_mermaidPromise) {
         _mermaidPromise = import('mermaid').then((mod) => {
             const mermaid = mod.default;
@@ -83,10 +85,12 @@ export function MermaidDiagram({ chart, className }: MermaidDiagramProps) {
                         setSvg(rendered);
                         setError(null);
                     }
-                } catch (e: any) {
+                } catch (e) {
                     if (!cancelled) {
+                        // Mermaid parse errors carry the message on `str`.
+                        const err = e as { str?: string; message?: string } | null | undefined;
                         setSvg('');
-                        setError(e?.str || e?.message || 'Invalid diagram syntax');
+                        setError(err?.str || err?.message || 'Invalid diagram syntax');
                     }
                 } finally {
                     if (!cancelled) setLoading(false);

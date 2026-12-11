@@ -17,10 +17,9 @@ const compat = new FlatCompat({
 // "Definition for rule ... was not found" — only surfaced on prod
 // build, not dev / `tsc --noEmit`, which is how this hid for a while.
 //
-// The rule itself is set to "warn": widget-config and integration
-// surfaces use `any` deliberately and already carry line-level
-// suppressions. Warn keeps the pattern visible in dev without
-// failing builds.
+// The rule is an error: the codebase has no explicit `any` (the 2026-12
+// sweep). Where a third-party API forces one, suppress that line with
+// a one-line reason.
 const eslintConfig = [
     ...compat.extends("next/core-web-vitals"),
     {
@@ -30,7 +29,7 @@ const eslintConfig = [
         rules: {
             "react/no-unescaped-entities": "off",
             "@next/next/no-img-element": "off",
-            "@typescript-eslint/no-explicit-any": "warn",
+            "@typescript-eslint/no-explicit-any": "error",
         },
     },
 ];

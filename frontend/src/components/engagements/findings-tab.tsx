@@ -25,7 +25,7 @@ import { useRouter } from 'next/navigation';
 import { Search, Plus, Bug, ArrowUpDown, ArrowUp, ArrowDown, Lock, Sparkles, Server, MoreVertical, Trash2, Pencil, MessageSquare, StickyNote, Radar, Settings, Filter, X, Paperclip, GitBranch, CheckSquare, Link2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { useFindingsPage, useFindingFacets, useDeleteFinding, useTags } from '@/lib/hooks/use-findings';
+import { useFindingsPage, useFindingFacets, useDeleteFinding, useTags, type FindingListItem } from '@/lib/hooks/use-findings';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { useDebounce } from '@/lib/hooks/use-debounce';
@@ -34,7 +34,8 @@ import { ResultCount } from '@/components/ui/result-count';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { Tag as TagIcon } from 'lucide-react';
-import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
+import { useEngagementNoteLinks, type NoteLinkRef } from '@/lib/hooks/use-notes';
+import type { QuickLinkTarget } from './quick-create-dialogs';
 import { usePermission, useCanEdit, useCanDelete, useEngagementAccess } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useEngagementIntelInfraLinks } from '@/lib/hooks/use-intel';
@@ -100,7 +101,17 @@ const SortIcon = ({ field, currentField, order }: { field: string; currentField:
 };
 
 /** Single finding table row with severity badge, linked entity tooltips, and action menu. */
-const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteItems = [], col = () => true, onViewDetail }: any) => {
+interface FindingRowProps {
+    finding: FindingListItem;
+    engagementId: string;
+    onAddVaultItem: (target: QuickLinkTarget) => void;
+    onAddCleanup: (target: QuickLinkTarget) => void;
+    noteItems?: NoteLinkRef[];
+    col?: (key: string) => boolean;
+    onViewDetail: (findingId: string) => void;
+}
+
+const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteItems = [], col = () => true, onViewDetail }: FindingRowProps) => {
     const statuses = useFindingStatuses();
     const router = useRouter();
     const canEdit = useCanEdit(engagementId, 'finding', finding.created_by);
@@ -151,12 +162,12 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
 
     const linkedIds: LinkedIdMap = {
         findings: new Set(),
-        testcases: new Set((finding.testcases ?? []).map((t: any) => t.id)),
-        assets: new Set((finding.assets ?? []).map((a: any) => a.id)),
-        vault: new Set((finding.vault_items ?? []).map((v: any) => v.id)),
-        cleanup: new Set((finding.cleanup_artifacts ?? []).map((c: any) => c.id)),
-        intel: new Set(findingIntelItems.map((i: any) => i.id)),
-        infra: new Set(findingInfraItems.map((i: any) => i.id)),
+        testcases: new Set((finding.testcases ?? []).map((t) => t.id)),
+        assets: new Set((finding.assets ?? []).map((a) => a.id)),
+        vault: new Set((finding.vault_items ?? []).map((v) => v.id)),
+        cleanup: new Set((finding.cleanup_artifacts ?? []).map((c) => c.id)),
+        intel: new Set(findingIntelItems.map((i) => i.id)),
+        infra: new Set(findingInfraItems.map((i) => i.id)),
     };
 
     const handleDelete = async (e: React.MouseEvent) => {
@@ -170,7 +181,7 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
         try {
             await deleteFinding.mutateAsync(finding.id);
             toast.success('Finding deleted');
-        } catch (error: any) {
+        } catch (error) {
             console.error('Failed to delete finding:', error);
             toast.error(getErrorMessage(error, 'Failed to delete finding'));
         }
@@ -240,14 +251,14 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
                 </TableCell>}
                 {col('links') && <TableCell>
                     <div className="flex items-center gap-3">
-                        <LinkTooltip icon={<Server className="h-3.5 w-3.5" />} count={(finding.assets || []).length} items={(finding.assets || []).map((a: any) => ({ name: a.name, href: `/assets/${a.id}?engagementId=${engagementId}` }))} label="Assets" colorClass="text-cyan-400" />
-                        <LinkTooltip icon={<CheckSquare className="h-3.5 w-3.5" />} count={(finding.testcases || []).length} items={(finding.testcases || []).map((tc: any) => ({ name: tc.title, href: `/testcases/${tc.id}?engagementId=${engagementId}` }))} label="Test Cases" colorClass="text-emerald-400" />
-                        <LinkTooltip icon={<Lock className="h-3.5 w-3.5" />} count={(finding.vault_items || []).length} items={(finding.vault_items || []).map((v: any) => ({ name: v.name }))} label="Vault Items" colorClass="text-amber-400" />
-                        <LinkTooltip icon={<Sparkles className="h-3.5 w-3.5" />} count={(finding.cleanup_artifacts || []).length} items={(finding.cleanup_artifacts || []).map((c: any) => ({ name: c.title || c.name || 'Cleanup artifact' }))} label="Cleanup Artifacts" colorClass="text-lime-400" />
-                        <LinkTooltip icon={<Paperclip className="h-3.5 w-3.5" />} count={(finding.evidence || []).length} items={(finding.evidence || []).map((e: any) => ({ name: e.original_filename, href: `/engagements/${engagementId}/evidence/${e.id}` }))} label="Evidence" colorClass="text-pink-400" />
-                        <LinkTooltip icon={<StickyNote className="h-3.5 w-3.5" />} count={noteItems.length} items={noteItems.map((n: any) => ({ name: n.title, href: `/engagements/${engagementId}?tab=notes&noteId=${n.id}` }))} label="Notes" colorClass="text-teal-400" />
-                        <LinkTooltip icon={<Radar className="h-3.5 w-3.5" />} count={findingIntelItems.length} items={findingIntelItems.map((i: any) => ({ name: i.title || i.value, onClick: () => setIntelDetailId(i.id) }))} label="Intel" colorClass="text-violet-400" />
-                        <LinkTooltip icon={<Server className="h-3.5 w-3.5" />} count={findingInfraItems.length} items={findingInfraItems.map((i: any) => ({ name: i.name }))} label="Infrastructure" colorClass="text-teal-400" />
+                        <LinkTooltip icon={<Server className="h-3.5 w-3.5" />} count={(finding.assets || []).length} items={(finding.assets || []).map((a) => ({ name: a.name, href: `/assets/${a.id}?engagementId=${engagementId}` }))} label="Assets" colorClass="text-cyan-400" />
+                        <LinkTooltip icon={<CheckSquare className="h-3.5 w-3.5" />} count={(finding.testcases || []).length} items={(finding.testcases || []).map((tc) => ({ name: tc.title, href: `/testcases/${tc.id}?engagementId=${engagementId}` }))} label="Test Cases" colorClass="text-emerald-400" />
+                        <LinkTooltip icon={<Lock className="h-3.5 w-3.5" />} count={(finding.vault_items || []).length} items={(finding.vault_items || []).map((v) => ({ name: v.name }))} label="Vault Items" colorClass="text-amber-400" />
+                        <LinkTooltip icon={<Sparkles className="h-3.5 w-3.5" />} count={(finding.cleanup_artifacts || []).length} items={(finding.cleanup_artifacts || []).map((c) => ({ name: c.title || 'Cleanup artifact' }))} label="Cleanup Artifacts" colorClass="text-lime-400" />
+                        <LinkTooltip icon={<Paperclip className="h-3.5 w-3.5" />} count={(finding.evidence || []).length} items={(finding.evidence || []).map((e) => ({ name: e.original_filename, href: `/engagements/${engagementId}/evidence/${e.id}` }))} label="Evidence" colorClass="text-pink-400" />
+                        <LinkTooltip icon={<StickyNote className="h-3.5 w-3.5" />} count={noteItems.length} items={noteItems.map((n) => ({ name: n.title, href: `/engagements/${engagementId}?tab=notes&noteId=${n.id}` }))} label="Notes" colorClass="text-teal-400" />
+                        <LinkTooltip icon={<Radar className="h-3.5 w-3.5" />} count={findingIntelItems.length} items={findingIntelItems.map((i) => ({ name: i.title, onClick: () => setIntelDetailId(i.id) }))} label="Intel" colorClass="text-violet-400" />
+                        <LinkTooltip icon={<Server className="h-3.5 w-3.5" />} count={findingInfraItems.length} items={findingInfraItems.map((i) => ({ name: i.name }))} label="Infrastructure" colorClass="text-teal-400" />
                         {(finding.assets || []).length === 0 && (finding.vault_items || []).length === 0 && (finding.cleanup_artifacts || []).length === 0 && (finding.evidence || []).length === 0 && noteItems.length === 0 && findingIntelItems.length === 0 && findingInfraItems.length === 0 && (
                             <span className="text-slate-600 text-sm">—</span>
                         )}
@@ -356,8 +367,8 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
  */
 interface FindingsTabProps {
     engagementId: string;
-    onAddVaultItem: (target: any) => void;
-    onAddCleanup: (target: any) => void;
+    onAddVaultItem: (target: QuickLinkTarget) => void;
+    onAddCleanup: (target: QuickLinkTarget) => void;
 }
 
 const FINDINGS_COLUMNS: ColumnDef[] = [
@@ -479,7 +490,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
     // Category options are the categories in use (free-form), colour-matched
     // to configurable types by name where available.
     const categoryColor: Record<string, string> = {};
-    findingTypes.forEach((t: any) => { if (t.color) categoryColor[t.name.toLowerCase()] = t.color; });
+    findingTypes.forEach((t) => { if (t.color) categoryColor[t.name.toLowerCase()] = t.color; });
     const categoryOptions = (facets?.categories ?? [])
         .map((c) => ({ value: c, label: c, color: categoryColor[c.toLowerCase()] || null }));
 
@@ -632,7 +643,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
                             <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">Tags</span>
                             <MultiSelectFilter
                                 label="All tags" icon={TagIcon} countNoun="tag"
-                                options={allTags.map((t: any) => ({ value: t.id, label: t.name, color: t.color }))}
+                                options={allTags.map((t) => ({ value: t.id, label: t.name, color: t.color }))}
                                 selected={filters.tags}
                                 onChange={(ids) => setFilters(p => ({ ...p, tags: ids }))}
                                 searchPlaceholder="Search tags…"

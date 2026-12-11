@@ -188,13 +188,13 @@ function LinkEntityDialogBody({
     const intelInfraId = (open && (entityType === 'finding' || entityType === 'testcase')) ? entityId : '';
     const intelLinksId = shown('intel') ? intelInfraId : '';
     const infraLinksId = shown('infra') ? intelInfraId : '';
-    const intelLinksQ = useIntelByEntity(intelInfraCompat as any, intelLinksId);
+    const intelLinksQ = useIntelByEntity(intelInfraCompat, intelLinksId);
     const linkedIntelItems = intelLinksQ.data ?? [];
     const linkIntel = useLinkIntel();
     const unlinkIntel = useUnlinkIntel();
     const { data: infraData } = useInfraItems({ limit: 200, q: pickerSearch || undefined }, shown('infra'));
     const infraItems = infraData?.items ?? [];
-    const infraLinksQ = useInfraByEntity(intelInfraCompat as any, infraLinksId);
+    const infraLinksQ = useInfraByEntity(intelInfraCompat, infraLinksId);
     const linkedInfraItems = infraLinksQ.data ?? [];
     // The intel/infra link lists load after the dialog opens. Until each has
     // settled, its baseline is unknown: seeding the selection from the empty

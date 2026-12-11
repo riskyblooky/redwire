@@ -39,7 +39,7 @@ function AvatarWithName({ userId, name, photo, className }: {
                         <UserAvatar
                             userId={userId}
                             username={name}
-                            user={photo ? { id: userId, full_name: name, profile_photo: photo } as any : undefined}
+                            user={photo ? { id: userId, full_name: name, profile_photo: photo } : undefined}
                             className={className}
                         />
                     </span>

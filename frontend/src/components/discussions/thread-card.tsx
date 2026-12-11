@@ -13,11 +13,12 @@ import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialo
 import { toast } from 'sonner';
 import { fieldLabel } from './field-labels';
 import { Spinner } from '@/components/ui/spinner';
+import type { User } from '@/lib/types';
 
 interface ThreadCardProps {
     thread: Thread;
     currentUserId?: string;
-    users?: any[];
+    users?: Partial<User>[];
     /** Deep-link target comment id (?commentId=). If it lives in this thread,
      *  auto-expand and let CommentItem scroll/flash it. */
     targetCommentId?: string | null;
@@ -34,7 +35,7 @@ export default function ThreadCard({ thread, currentUserId, users, targetComment
     const [flash, setFlash] = useState(false);
 
     // Auto-expand once when the deep-linked comment is in this thread.
-    const containsTarget = !!targetCommentId && comments.some((c: any) => c.id === targetCommentId);
+    const containsTarget = !!targetCommentId && comments.some((c) => c.id === targetCommentId);
     const isTargetThread = !!targetThreadId && thread.id === targetThreadId;
     useEffect(() => {
         if (containsTarget || isTargetThread) setIsExpanded(true);

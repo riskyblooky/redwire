@@ -47,6 +47,7 @@ import {
     useTotpVerifySetup,
     useTotpDisable,
     useRegenerateRecoveryCodes,
+    type ProfileUpdate,
 } from '@/lib/hooks/use-profile';
 import { Camera, Mail, User, Lock, CheckCircle2, AlertCircle, Shield, ShieldCheck, ShieldOff, Copy, Eye, EyeOff, AlertTriangle, BellRing, Radar, Save, Target, Palette, Check, RefreshCw, Download } from 'lucide-react';
 import { useCheckPassword } from '@/lib/hooks/use-wordlist';
@@ -188,7 +189,7 @@ export default function ProfilePage() {
                 setProfileMessage({ type: 'success', text: 'Email updated. Signing you out…' });
                 setTimeout(logout, 1200);
             }
-        } catch (error: any) {
+        } catch (error) {
             setProfileMessage({ type: 'error', text: apiErrorMessage(error, 'Failed to update profile') });
             setEmailChangePassword('');
             setEmailChangeTotpCode('');
@@ -220,7 +221,7 @@ export default function ProfilePage() {
             // All sessions were revoked server-side; force a fresh login.
             setTimeout(logout, 1200);
             return;
-        } catch (error: any) {
+        } catch (error) {
             setPasswordMessage({ type: 'error', text: apiErrorMessage(error, 'Failed to change password') });
         }
     };
@@ -232,7 +233,7 @@ export default function ProfilePage() {
         try {
             await uploadPhoto.mutateAsync(file);
             setProfileMessage({ type: 'success', text: 'Profile photo updated!' });
-        } catch (error: any) {
+        } catch (error) {
             setProfileMessage({ type: 'error', text: 'Failed to upload photo' });
         }
     };
@@ -244,7 +245,7 @@ export default function ProfilePage() {
             setTotpSetup(await totpSetupMut.mutateAsync(setupPassword));
             setShowSetupPrompt(false);
             setSetupPassword('');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to start 2FA setup'));
         } finally {
             setTotpLoading(false);
@@ -266,7 +267,7 @@ export default function ProfilePage() {
                 setRecoveryCodes(res.data.recovery_codes);
                 setRecoveryAcknowledged(false);
             }
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Invalid code. Please try again.'));
             setTotpCode('');
         } finally {
@@ -286,7 +287,7 @@ export default function ProfilePage() {
                 setRecoveryCodes(res.data.recovery_codes);
                 setRecoveryAcknowledged(false);
             }
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to regenerate recovery codes'));
         } finally {
             setRegenerateLoading(false);
@@ -319,7 +320,7 @@ export default function ProfilePage() {
             setShowDisable(false);
             setDisablePassword('');
             setDisableCode('');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to disable 2FA'));
         } finally {
             setTotpLoading(false);
@@ -1025,13 +1026,13 @@ function AppearanceCard() {
         const label = ACCENT_SWATCHES.find(t => t.id === accent)?.label ?? (accent === 'custom' ? 'Custom' : accent);
         try {
             // Picking 'custom' for the first time: ensure a hex is on file
-            const payload: any = { theme_preference: accent };
+            const payload: ProfileUpdate = { theme_preference: accent };
             if (accent === 'custom' && !user?.theme_accent_custom) {
                 payload.theme_accent_custom = pendingCustom;
             }
             await updateProfile.mutateAsync(payload);
             toast.success(`Accent set to ${label}`);
-        } catch (err: any) {
+        } catch (err) {
             toast.error(apiErrorMessage(err, 'Failed to update accent'));
         }
     };
@@ -1041,7 +1042,7 @@ function AppearanceCard() {
         if (hex === currentCustom && currentAccent === 'custom') return;
         try {
             await updateProfile.mutateAsync({ theme_preference: 'custom', theme_accent_custom: hex });
-        } catch (err: any) {
+        } catch (err) {
             toast.error(apiErrorMessage(err, 'Failed to update custom accent'));
         }
     };
@@ -1052,7 +1053,7 @@ function AppearanceCard() {
         try {
             await updateProfile.mutateAsync({ theme_palette: palette });
             toast.success(`Palette set to ${label}`);
-        } catch (err: any) {
+        } catch (err) {
             toast.error(apiErrorMessage(err, 'Failed to update palette'));
         }
     };
@@ -1256,7 +1257,7 @@ function SkillsTab({ userId }: { userId: string | undefined }) {
             await setMySkills.mutateAsync(skills);
             toast.success('Skills updated');
             setHasChanges(false);
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to save skills'));
         }
     };
@@ -1268,7 +1269,7 @@ function SkillsTab({ userId }: { userId: string | undefined }) {
         averageSkills.forEach((s) => { avgMap[s.skill_id] = s.level; });
 
         const result = buildCategoryRadarData(categories, localLevels, avgMap, localTargets);
-        const hasAny = result.data.some((d: any) => d.hasAnyTarget);
+        const hasAny = result.data.some((d) => d.hasAnyTarget);
         return { radarData: result.data, labelColors: result.labelColors, anyTargetSet: hasAny };
     }, [categories, localLevels, averageSkills, localTargets]);
 
@@ -1323,7 +1324,7 @@ function SkillsTab({ userId }: { userId: string | undefined }) {
                     {radarData.length > 0 ? (
                         <SkillsRadarChart
                             data={radarData}
-                            series={radarSeries as any}
+                            series={radarSeries}
                             height={420}
                             hideLegend
                             labelColors={labelColors}

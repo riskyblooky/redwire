@@ -32,6 +32,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { TemplatePickerDialog } from '@/components/ui/template-picker-dialog';
+import type { PickerTemplate } from '@/lib/hooks/use-template-picker';
 import { ArrowLeft, Save, CornerDownRight, BookOpen, CheckCircle2 } from 'lucide-react';
 import { useCreateTestCase, useTestCases } from '@/lib/hooks/use-testcases';
 import { useEngagements } from '@/lib/hooks/use-engagements';
@@ -91,16 +92,16 @@ export default function NewTestCasePage() {
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const { navigateWithGuard } = useNavigationGuard(isDirty, confirm);
 
-    const handleChange = (field: string, value: any) => {
+    const handleChange = (field: string, value: unknown) => {
         setFormData(prev => ({ ...prev, [field]: value }));
     };
 
-    const applyTemplate = (template: any) => {
+    const applyTemplate = (template: PickerTemplate) => {
         if (template) {
             setFormData(prev => ({
                 ...prev,
                 title: template.title,
-                category: template.category,
+                category: template.category ?? '', // always set on a test-case template
                 description: template.description,
                 steps: template.steps || '',
                 expected_result: template.expected_result || '',
@@ -141,7 +142,7 @@ export default function NewTestCasePage() {
             };
             const newTC = await createTestCase.mutateAsync(submitData);
             router.push(`/testcases/${newTC.id}?engagementId=${formData.engagement_id}&tab=testcases`);
-        } catch (error: any) {
+        } catch (error) {
             console.error('Failed to create test case:', error);
             toast.error(apiErrorMessage(error, 'Failed to create test case'));
         }

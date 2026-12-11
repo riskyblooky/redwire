@@ -6,6 +6,7 @@ import { fetchAllPages } from '../fetch-all';
 import { fetchPage } from '../fetch-page';
 import { Asset, Evidence } from '../types';
 import type { Tag } from './use-tags';
+import type { CleanupArtifact } from './use-cleanup-artifacts';
 
 export interface Finding {
     custom_fields?: Record<string, unknown>;
@@ -35,7 +36,8 @@ export interface Finding {
     updated_at: string;
     evidence?: Evidence[];
     asset_ids: string[];
-    assets?: Asset[];
+    /** Linked assets (schemas/finding.py FindingLinkedAssetResponse): the asset plus its selected ports. */
+    assets?: Array<Asset & { port_ids?: string[] | null }>;
     unresolved_thread_count?: number;
     created_by_username?: string;
     created_by_full_name?: string;
@@ -237,10 +239,77 @@ export function useDeleteFinding() {
 export { useTags } from './use-tags';
 
 /** Per-finding remediation progress (assets remediated) and cleanup for an engagement. */
+/** A finding's asset on the remediation board (schemas/finding.py RemediationAsset). */
+export interface RemediationAsset {
+    id: string;
+    name: string;
+    identifier: string;
+    asset_type: string;
+    remediated: boolean;
+    remediated_at?: string | null;
+    remediated_by?: string | null;
+    remediated_by_username?: string | null;
+    remediated_by_full_name?: string | null;
+    remediated_by_profile_photo?: string | null;
+}
+
+/** schemas/finding.py RemediationFinding. */
+export interface RemediationFinding {
+    id: string;
+    title: string;
+    severity: string;
+    status: string;
+    cvss_score: number | null;
+    score_outcome: string | null;
+    category: string | null;
+    created_at: string;
+    total_assets: number;
+    remediated_assets: number;
+    remediation_pct: number;
+    assets: RemediationAsset[];
+    tags: Array<{ id: string; name: string; color: string | null }>;
+    unresolved_thread_count: number;
+}
+
+/** schemas/finding.py RemediationLinkedAsset. */
+export interface RemediationLinkedAsset {
+    id: string;
+    name: string;
+    identifier: string | null;
+    asset_type: string | null;
+}
+
+/**
+ * schemas/finding.py RemediationCleanup. Optional fields follow
+ * CleanupArtifact's convention (absent or null when unset).
+ */
+export interface RemediationCleanup extends Pick<CleanupArtifact, 'id' | 'title' | 'status' | 'location' | 'description' | 'cleanup_notes' | 'cleaned_at'> {
+    artifact_type?: CleanupArtifact['artifact_type'];
+    linked_assets: RemediationLinkedAsset[];
+}
+
+/** schemas/finding.py RemediationTotals. */
+export interface RemediationTotals {
+    total_findings: number;
+    by_status: Record<string, number>;
+    by_severity: Record<string, number>;
+    total_assets: number;
+    remediated_assets: number;
+    overall_remediation_pct: number;
+}
+
+/** GET /findings/remediation-summary (schemas/finding.py RemediationSummary). */
+export interface RemediationSummary {
+    engagement: { id: string; name: string };
+    summary: RemediationTotals;
+    findings: RemediationFinding[];
+    cleanup_artifacts: RemediationCleanup[];
+}
+
 export function useRemediationSummary(engagementId: string | undefined) {
     return useQuery({
         queryKey: ['remediation-summary', engagementId],
-        queryFn: async () => (await api.get('/findings/remediation-summary', { params: { engagement_id: engagementId } })).data,
+        queryFn: async () => (await api.get<RemediationSummary>('/findings/remediation-summary', { params: { engagement_id: engagementId } })).data,
         enabled: !!engagementId,
         staleTime: 30_000,
     });

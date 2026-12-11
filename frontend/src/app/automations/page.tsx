@@ -35,7 +35,7 @@ import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import {
     Zap, Plus, Trash2, Search, ArrowRight, Bell, Globe, Mail, Users, Shield,
     Settings, Activity, FileText, AlertTriangle, CheckCircle, Pencil, X, Play,
-    Tag as TagIcon, Server, Lock, Trash,
+    Tag as TagIcon, Server, Lock, Trash, type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -77,7 +77,7 @@ const MULTI_VALUE_FIELDS = new Set(['tags']);
 
 // ── trigger icons ────────────────────────────────────────────────────
 
-const TRIGGER_ICONS: Record<string, any> = {
+const TRIGGER_ICONS: Record<string, LucideIcon> = {
     created_finding: AlertTriangle,
     updated_finding: Pencil,
     finding_status_changed: Activity,
@@ -101,7 +101,7 @@ const TRIGGER_ICONS: Record<string, any> = {
     manual: Play,
 };
 
-const ACTION_ICONS: Record<string, any> = {
+const ACTION_ICONS: Record<string, LucideIcon> = {
     notify_users: Bell,
     notify_role: Shield,
     webhook: Globe,
@@ -509,7 +509,7 @@ function RuleEditor({
                 toast.success('Rule created');
             }
             onClose();
-        } catch (error: any) {
+        } catch (error) {
             toast.error(getErrorMessage(error, 'Failed to save rule'));
         }
     };
@@ -699,7 +699,7 @@ function RuleEditor({
                                             <div>
                                                 <Label className="text-slate-400 text-xs">Select Users</Label>
                                                 <div className="flex flex-wrap gap-1.5 mt-1.5">
-                                                    {(users || []).map((u: any) => {
+                                                    {(users || []).map((u) => {
                                                         const selected = (action.user_ids || []).includes(u.id);
                                                         return (
                                                             <button key={u.id}
@@ -926,7 +926,7 @@ export default function AutomationsPage() {
         try {
             await toggleRule.mutateAsync({ id: rule.id, enabled: !rule.is_enabled });
             toast.success(rule.is_enabled ? 'Rule disabled' : 'Rule enabled');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(getErrorMessage(error, 'Failed to toggle rule'));
         }
     };
@@ -935,7 +935,7 @@ export default function AutomationsPage() {
         try {
             await triggerRule.mutateAsync(rule.id);
             toast.success(`"${rule.name}" executed`);
-        } catch (error: any) {
+        } catch (error) {
             toast.error(getErrorMessage(error, 'Failed to run rule'));
         }
     };
@@ -949,7 +949,7 @@ export default function AutomationsPage() {
         try {
             await deleteRule.mutateAsync(rule.id);
             toast.success('Rule deleted');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(getErrorMessage(error, 'Failed to delete rule'));
         }
     };

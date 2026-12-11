@@ -10,7 +10,9 @@ import { useState } from 'react';
 import {
     useDashboardWidgets, useCreateWidget, useUpdateWidget, useDeleteWidget, useQueryPreview,
     useQueryPreviewMulti, useQuerySchema, useComputedMetrics, type DashboardWidgetDef, type QueryDefinition,
+    type QueryResultRow, type WidgetDataResponse, type WidgetQueryResult,
 } from '@/lib/hooks/use-dashboard-widgets';
+import { rowLabels, widgetConfig, type WidgetConfig } from '@/components/dashboard/types';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -30,6 +32,7 @@ import {
 import {
     LayoutGrid, Plus, Pencil, Eye, Trash2, BarChart3, Play, X, Database, Bug, Target, Server, CheckSquare,
     Flame, CalendarDays, TrendingUp, Layers, Filter, Table2, AlertTriangle, Shield, ClipboardCheck, Zap,
+    type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
@@ -106,7 +109,7 @@ const DATA_SOURCES = [
     { value: 'custom_query', label: '⚡ Custom Query Builder' },
 ];
 
-const TABLE_ICONS: Record<string, any> = {
+const TABLE_ICONS: Record<string, LucideIcon> = {
     findings: Bug,
     engagements: Target,
     assets: Server,
@@ -261,8 +264,7 @@ export function WidgetManagement() {
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [form, setForm] = useState<FormState>(EMPTY_FORM);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const [previewData, setPreviewData] = useState<any>(null);
+    const [previewData, setPreviewData] = useState<WidgetDataResponse | null>(null);
     const [previewMode, setPreviewMode] = useState<'chart' | 'table'>('chart');
     const [, setBuilderStep] = useState(0); // 0=source 1=metrics 2=filters 3=viz 4=preview
     // Which sub-query the wizard's fields target. Reset on dialog open /
@@ -287,10 +289,8 @@ export function WidgetManagement() {
      *  (config.queries) shapes so an existing widget of either flavor
      *  opens correctly. Fields missing on the stored config are
      *  back-filled from EMPTY_QUERY. */
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const normalizeConfigToQueries = (config: any): QueryDef[] => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const asDef = (raw: any): QueryDef => ({
+    const normalizeConfigToQueries = (config: WidgetConfig | undefined): QueryDef[] => {
+        const asDef = (raw: QueryDefinition): QueryDef => ({
             ...EMPTY_QUERY,
             ...raw,
             // group_by can be a string or list on the wire. The wizard edits
@@ -301,8 +301,7 @@ export function WidgetManagement() {
             filters: raw?.filters ?? [],
         });
         if (Array.isArray(config?.queries) && config.queries.length > 0) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            return config.queries.map((q: any) => asDef(q));
+            return config.queries.map((q) => asDef(q));
         }
         if (config?.query) return [asDef(config.query)];
         return [{ ...EMPTY_QUERY }];
@@ -318,7 +317,7 @@ export function WidgetManagement() {
     };
 
     const openEdit = (w: DashboardWidgetDef) => {
-        const queries = normalizeConfigToQueries(w.config);
+        const queries = normalizeConfigToQueries(widgetConfig(w));
         setEditingId(w.id);
         setForm({
             name: w.name,
@@ -329,7 +328,7 @@ export function WidgetManagement() {
             category: w.category,
             icon: w.icon || 'BarChart3',
             queries,
-            series_labels: w.config?.series_labels || [],
+            series_labels: widgetConfig(w)?.series_labels || [],
         });
         setActiveQueryIdx(0);
         setPreviewData(null);
@@ -392,16 +391,14 @@ export function WidgetManagement() {
                 const result = await queryPreview.mutateAsync(wire);
                 setPreviewData(result);
             }
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        } catch (err: any) {
+        } catch (err) {
             toast.error(apiErrorMessage(err, 'Query failed'));
         }
     };
 
     const handleSave = async () => {
         try {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const config: any = {};
+            const config: WidgetConfig = {};
             if (form.data_source === 'custom_query') {
                 if (isCompositeType(form.widget_type) && form.queries.length > 1) {
                     // Composite widget — write config.queries and optional
@@ -415,13 +412,14 @@ export function WidgetManagement() {
                 }
             }
 
-            const payload: any = {
+            // widget_type / size / category come from the WIDGET_* option lists.
+            const payload: Partial<DashboardWidgetDef> = {
                 name: form.name,
                 description: form.description,
-                widget_type: form.widget_type,
+                widget_type: form.widget_type as DashboardWidgetDef['widget_type'],
                 data_source: form.data_source,
-                size: form.size,
-                category: form.category,
+                size: form.size as DashboardWidgetDef['size'],
+                category: form.category as DashboardWidgetDef['category'],
                 icon: form.icon,
                 config,
             };
@@ -434,7 +432,7 @@ export function WidgetManagement() {
                 toast.success('Widget created');
             }
             setDialogOpen(false);
-        } catch (err: any) {
+        } catch (err) {
             // The server names what's wrong with the query config (422).
             toast.error(apiErrorMessage(err, 'Failed to save widget'));
         }
@@ -445,14 +443,14 @@ export function WidgetManagement() {
         try {
             await deleteWidget.mutateAsync(w.id);
             toast.success('Widget deleted');
-        } catch (err: any) {
+        } catch (err) {
             toast.error(apiErrorMessage(err, 'Failed to delete widget'));
         }
     };
 
     const handleToggleActive = async (w: DashboardWidgetDef) => {
         try {
-            await updateWidget.mutateAsync({ id: w.id, is_active: !w.is_active } as any);
+            await updateWidget.mutateAsync({ id: w.id, is_active: !w.is_active });
             toast.success(`Widget ${w.is_active ? 'disabled' : 'enabled'}`);
         } catch {
             toast.error('Failed to update widget');
@@ -497,7 +495,7 @@ export function WidgetManagement() {
             {metricsData?.metrics && (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
                     {metricsData.metrics.map(m => {
-                        const MIcon = TABLE_ICONS[m.icon] || ({ Target, CheckSquare, AlertTriangle, Shield, Server, ClipboardCheck } as any)[m.icon] || Zap;
+                        const MIcon = TABLE_ICONS[m.icon] || ({ Target, CheckSquare, AlertTriangle, Shield, Server, ClipboardCheck } as Record<string, LucideIcon>)[m.icon] || Zap;
                         return (
                             <div key={m.key} className="rounded-xl border border-slate-800/60 bg-slate-900/40 p-3">
                                 <div className="flex items-center gap-2 mb-2">
@@ -1082,7 +1080,7 @@ export function WidgetManagement() {
                                             />
                                         </div>
                                     )}
-                                    {previewData?.data?.length > 0 && (
+                                    {previewData?.data && previewData.data.length > 0 && (
                                         <div className="rounded-lg bg-slate-900/80 border border-slate-800 p-3">
                                             {previewMode === 'chart' ? (
                                                 <PreviewChart data={previewData} chartType={form.widget_type} />
@@ -1121,7 +1119,7 @@ export function WidgetManagement() {
 //  PREVIEW CHART
 // ══════════════════════════════════════════════════════════════════
 
-function PreviewChart({ data, chartType }: { data: any; chartType: string }) {
+function PreviewChart({ data, chartType }: { data: WidgetDataResponse; chartType: string }) {
     const mode = data.mode || 'standard';
     const series = data.series || [];
     const chartData = data.data || [];
@@ -1236,13 +1234,13 @@ function PreviewChart({ data, chartType }: { data: any; chartType: string }) {
                 </p>
             );
         }
-        const xVals = Array.from(new Set(chartData.map((c: any) => c.labels[0])));
-        const yVals = Array.from(new Set(chartData.map((c: any) => c.labels[1])));
-        const grid: Record<string, number> = {};
+        const xVals = Array.from(new Set(chartData.map((c) => rowLabels(c)[0])));
+        const yVals = Array.from(new Set(chartData.map((c) => rowLabels(c)[1])));
+        const grid: Record<string, number | undefined> = {};
         let maxVal = 0;
         for (const c of chartData) {
-            grid[`${c.labels[0]}||${c.labels[1]}`] = c.value;
-            if (c.value > maxVal) maxVal = c.value;
+            grid[`${rowLabels(c)[0]}||${rowLabels(c)[1]}`] = c.value;
+            if (c.value !== undefined && c.value > maxVal) maxVal = c.value;
         }
         return (
             <div className="overflow-x-auto max-w-full">
@@ -1278,7 +1276,7 @@ function PreviewChart({ data, chartType }: { data: any; chartType: string }) {
     // Stat card / gauge — the query almost always returns a group-by, so
     // collapse it: show the total on top, breakdown mini-bars below.
     if (chartType === 'stat_card' || chartType === 'gauge') {
-        const total = chartData.reduce((s: number, r: any) => s + (r.value || 0), 0);
+        const total = chartData.reduce((s, r) => s + (r.value || 0), 0);
         return (
             <div className="text-center py-4">
                 <div className="text-4xl font-bold text-white">
@@ -1322,7 +1320,7 @@ function PreviewChart({ data, chartType }: { data: any; chartType: string }) {
                 <PieChart>
                     <Pie data={chartData} cx="50%" cy="50%" innerRadius="30%" outerRadius="65%"
                         dataKey="value" nameKey="label" paddingAngle={2}>
-                        {chartData.map((_: any, i: number) => (
+                        {chartData.map((_, i) => (
                             <Cell key={i} fill={ACCENT_COLORS[i % ACCENT_COLORS.length]} />
                         ))}
                     </Pie>
@@ -1346,7 +1344,7 @@ function PreviewChart({ data, chartType }: { data: any; chartType: string }) {
                 <YAxis stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 9 }} />
                 <Tooltip {...TOOLTIP_STYLE} />
                 <Bar dataKey="value" radius={[4, 4, 0, 0]}>
-                    {chartData.map((_: any, i: number) => (
+                    {chartData.map((_, i) => (
                         <Cell key={i} fill={ACCENT_COLORS[i % ACCENT_COLORS.length]} />
                     ))}
                 </Bar>
@@ -1359,7 +1357,7 @@ function PreviewChart({ data, chartType }: { data: any; chartType: string }) {
 //  PREVIEW DATA TABLE
 // ══════════════════════════════════════════════════════════════════
 
-function PreviewTable({ data }: { data: any }) {
+function PreviewTable({ data }: { data: WidgetDataResponse }) {
     const rows = data.data || [];
     if (rows.length === 0) return null;
     const keys = Object.keys(rows[0]);
@@ -1375,7 +1373,7 @@ function PreviewTable({ data }: { data: any }) {
                     </tr>
                 </thead>
                 <tbody>
-                    {rows.slice(0, 50).map((row: any, i: number) => (
+                    {rows.slice(0, 50).map((row, i) => (
                         <tr key={i} className="border-b border-slate-800/30 hover:bg-slate-800/20">
                             {keys.map(k => (
                                 <td key={k} className="text-slate-300 py-1 px-2 font-mono text-[11px]">
@@ -1421,10 +1419,8 @@ function formatBig(v: number): string {
     return v % 1 === 0 ? v.toString() : v.toFixed(1);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function CompositePreview({ data, chartType, seriesLabels }: { data: any; chartType: string; seriesLabels: string[] }) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const results: Array<{ data: any[]; mode?: string }> = data.results || [];
+function CompositePreview({ data, chartType, seriesLabels }: { data: WidgetDataResponse; chartType: string; seriesLabels: string[] }) {
+    const results: WidgetQueryResult[] = data.results || [];
     if (results.length < 2) {
         return <p className="text-slate-500 text-xs italic text-center py-4">Composite widgets need at least 2 sub-queries.</p>;
     }
@@ -1470,14 +1466,10 @@ function CompositePreview({ data, chartType, seriesLabels }: { data: any; chartT
 
     // Scatter — join queries on primary label, plot (x, y). Show Pearson r.
     if (chartType === 'scatter') {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const A: any[] = results[0].data || [];
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const B: any[] = results[1].data || [];
-        const byLabel = new Map<string, { x?: number; y?: number }>();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const A: QueryResultRow[] = results[0].data || [];
+        const B: QueryResultRow[] = results[1].data || [];
+        const byLabel = new Map<string | undefined, { x?: number; y?: number }>();
         for (const r of A) byLabel.set(r.label, { ...(byLabel.get(r.label) || {}), x: r.value });
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         for (const r of B) byLabel.set(r.label, { ...(byLabel.get(r.label) || {}), y: r.value });
         const points = Array.from(byLabel.entries())
             .filter(([, v]) => v.x !== undefined && v.y !== undefined)
@@ -1509,10 +1501,8 @@ function CompositePreview({ data, chartType, seriesLabels }: { data: any; chartT
     // Overlay — merge time-series on `date` key, one line per sub-query.
     if (chartType === 'overlay') {
         const dateMap: Record<string, Record<string, number | string>> = {};
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        results.forEach((r: { data?: any[] }, i: number) => {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            (r.data || []).forEach((row: any) => {
+        results.forEach((r, i) => {
+            (r.data || []).forEach((row) => {
                 const d = row.date;
                 if (!d) return;
                 if (!dateMap[d]) dateMap[d] = { date: d };

@@ -26,6 +26,7 @@ import {
     Trash2,
     Paperclip,
     Download,
+    type LucideIcon,
 } from 'lucide-react';
 import { useIntelItem, useUnlinkIntel, useUploadIntelAttachment, useDeleteIntelAttachment } from '@/lib/hooks/use-intel';
 import { toast } from 'sonner';
@@ -39,7 +40,7 @@ import { Spinner } from '@/components/ui/spinner';
 
 // ── Constants ───────────────────────────────────────────────────
 
-export const INTEL_TYPE_CONFIG: Record<string, { label: string; color: string; icon: any }> = {
+export const INTEL_TYPE_CONFIG: Record<string, { label: string; color: string; icon: LucideIcon }> = {
     CVE: { label: 'CVE', color: 'bg-red-500/15 text-red-400 border-red-500/30', icon: Bug },
     ADVISORY: { label: 'Advisory', color: 'bg-amber-500/15 text-amber-400 border-amber-500/30', icon: Shield },
     ARTICLE: { label: 'Article', color: 'bg-blue-500/15 text-blue-400 border-blue-500/30', icon: Newspaper },

@@ -37,6 +37,7 @@ import { Switch } from '@/components/ui/switch';
 import {
     Upload, FileUp, AlertTriangle, CheckCircle2, XCircle, ArrowRight, ArrowLeft, Server, Bug, Link2, Layers,
     RefreshCw, ChevronDown, Search, Terminal, Copy, Clock, History,
+    type LucideIcon,
 } from 'lucide-react';
 import { cn, parseUTCDate } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
@@ -363,7 +364,7 @@ export default function ImportsPage() {
                 setPreviewTab('findings');
             }
             setStep(1);
-        } catch (err: any) {
+        } catch (err) {
             toast.error('Parse failed', {
                 description: apiErrorMessage(err, 'Unknown error'),
             });
@@ -392,7 +393,7 @@ export default function ImportsPage() {
             setResult(data);
             setStep(2);
             toast.success('Import complete');
-        } catch (err: any) {
+        } catch (err) {
             toast.error('Import failed', {
                 description: apiErrorMessage(err, 'Unknown error'),
             });
@@ -449,7 +450,7 @@ export default function ImportsPage() {
     // ── Engagement name lookup ──────────────────────────────────
 
     const engagementName = useMemo(() => {
-        return engagements.find((e: any) => e.id === selectedEngagement)?.name || '';
+        return engagements.find((e) => e.id === selectedEngagement)?.name || '';
     }, [engagements, selectedEngagement]);
 
     // ── Render ──────────────────────────────────────────────────
@@ -508,7 +509,7 @@ export default function ImportsPage() {
                                         className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                                     >
                                         <option value="">Select an engagement...</option>
-                                        {engagements.map((eng: any) => (
+                                        {engagements.map((eng) => (
                                             <option key={eng.id} value={eng.id}>{eng.name}</option>
                                         ))}
                                     </select>
@@ -941,7 +942,7 @@ export default function ImportsPage() {
                                             className="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs text-white focus:border-primary focus:outline-none"
                                         >
                                             <option value="">Change...</option>
-                                            {engagements.map((eng: any) => (
+                                            {engagements.map((eng) => (
                                                 <option key={eng.id} value={eng.id}>{eng.name}</option>
                                             ))}
                                         </select>
@@ -1060,7 +1061,7 @@ export default function ImportsPage() {
 
 /* ── Sub-components ──────────────────────────────────────────────── */
 
-function StatCard({ icon: Icon, label, value, color }: { icon: any; label: string; value: number; color: string }) {
+function StatCard({ icon: Icon, label, value, color }: { icon: LucideIcon; label: string; value: number; color: string }) {
     const colorMap: Record<string, string> = {
         cyan: 'text-cyan-400',
         red: 'text-red-400',

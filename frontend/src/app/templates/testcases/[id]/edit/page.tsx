@@ -154,7 +154,7 @@ export default function TestCaseTemplateEditPage() {
                 toast.success('Test case template updated');
             }
             router.push('/templates?tab=testcases');
-        } catch (err: any) {
+        } catch (err) {
             const message = apiErrorMessage(err, `Failed to ${isNew ? 'create' : 'update'} template`);
             toast.error(message);
         }

@@ -45,10 +45,10 @@ export function FeedItemPicker({ engagementId, selected, onChange }: FeedItemPic
     const { data: notes = [] } = useNotes(engagementId, show.note);
 
     const groups: PickerGroup[] = useMemo(() => [
-        { key: 'finding', label: 'Findings', icon: Bug, color: 'text-red-400', items: findings.map((f: any) => ({ id: f.id, label: f.title })) },
-        { key: 'testcase', label: 'Test Cases', icon: CheckSquare, color: 'text-emerald-400', items: testcases.map((t: any) => ({ id: t.id, label: t.title })) },
-        { key: 'asset', label: 'Assets', icon: Server, color: 'text-blue-400', items: assets.map((a: any) => ({ id: a.id, label: a.name })) },
-        { key: 'note', label: 'Notes', icon: StickyNote, color: 'text-teal-400', items: notes.map((n: any) => ({ id: n.id, label: n.title })) },
+        { key: 'finding', label: 'Findings', icon: Bug, color: 'text-red-400', items: findings.map((f) => ({ id: f.id, label: f.title })) },
+        { key: 'testcase', label: 'Test Cases', icon: CheckSquare, color: 'text-emerald-400', items: testcases.map((t) => ({ id: t.id, label: t.title })) },
+        { key: 'asset', label: 'Assets', icon: Server, color: 'text-blue-400', items: assets.map((a) => ({ id: a.id, label: a.name })) },
+        { key: 'note', label: 'Notes', icon: StickyNote, color: 'text-teal-400', items: notes.map((n) => ({ id: n.id, label: n.title })) },
     ].filter((g) => show[g.key as keyof typeof show]), [findings, testcases, assets, notes, show.finding, show.testcase, show.asset, show.note]);
 
     const selectedSet = new Set(selected);

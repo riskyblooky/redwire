@@ -25,6 +25,15 @@ export interface ChainLinksForEntity {
     candidates: ChainNodeRef[];   // flat-linked items not yet chained — promotable
 }
 
+/** A chain edge (schemas/chain_link.py ChainLinkResponse). */
+export interface ChainLink {
+    id: string;
+    relation: string;
+    note: string | null;
+    source: ChainNodeRef;
+    target: ChainNodeRef;
+}
+
 export interface CreateChainLinkInput {
     source_type: ChainNodeType;
     source_id: string;
@@ -64,7 +73,7 @@ export function useCreateChainLink(engagementId: string) {
     const invalidate = useInvalidateChain(engagementId);
     return useMutation({
         mutationFn: async (input: CreateChainLinkInput) => {
-            const res = await api.post(`/engagements/${engagementId}/chain-links`, input);
+            const res = await api.post<ChainLink>(`/engagements/${engagementId}/chain-links`, input);
             return res.data;
         },
         onSuccess: invalidate,
@@ -75,7 +84,7 @@ export function useUpdateChainLinkNote(engagementId: string) {
     const invalidate = useInvalidateChain(engagementId);
     return useMutation({
         mutationFn: async ({ linkId, note }: { linkId: string; note: string | null }) => {
-            const res = await api.put(
+            const res = await api.put<ChainLink>(
                 `/engagements/${engagementId}/chain-links/${linkId}`,
                 { note },
             );

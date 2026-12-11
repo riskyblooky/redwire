@@ -19,6 +19,7 @@ import {
     type Node,
     type Edge,
     type Connection,
+    type NodeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import Dagre from '@dagrejs/dagre';
@@ -33,7 +34,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
-import { useCollaboration } from '@/lib/hooks/use-collaboration';
+import { useCollaboration, type LiveMessage } from '@/lib/hooks/use-collaboration';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { severityHex } from '@/lib/severity';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -179,14 +180,16 @@ function GraphNode({ data, type }: { data: GraphNodeData; type?: string }) {
     );
 }
 
+type GraphNodeProps = NodeProps<Node<GraphNodeData>>;
+
 const nodeTypes = {
-    asset: (props: any) => <GraphNode data={props.data} type="asset" />,
-    testcase: (props: any) => <GraphNode data={props.data} type="testcase" />,
-    finding: (props: any) => <GraphNode data={props.data} type="finding" />,
-    cleanup: (props: any) => <GraphNode data={props.data} type="cleanup" />,
-    attacker: (props: any) => <GraphNode data={props.data} type="attacker" />,
-    infra: (props: any) => <GraphNode data={props.data} type="infra" />,
-    vault_item: (props: any) => <GraphNode data={props.data} type="vault_item" />,
+    asset: (props: GraphNodeProps) => <GraphNode data={props.data} type="asset" />,
+    testcase: (props: GraphNodeProps) => <GraphNode data={props.data} type="testcase" />,
+    finding: (props: GraphNodeProps) => <GraphNode data={props.data} type="finding" />,
+    cleanup: (props: GraphNodeProps) => <GraphNode data={props.data} type="cleanup" />,
+    attacker: (props: GraphNodeProps) => <GraphNode data={props.data} type="attacker" />,
+    infra: (props: GraphNodeProps) => <GraphNode data={props.data} type="infra" />,
+    vault_item: (props: GraphNodeProps) => <GraphNode data={props.data} type="vault_item" />,
 };
 
 // ── Layouts Popover ──
@@ -1317,7 +1320,7 @@ export function AttackGraph({ engagementId, focusEntity, canEdit: canEditProp = 
     useCollaboration({
         resourceType: 'engagement',
         resourceId: engagementId,
-        onMessage: useCallback((data: any) => {
+        onMessage: useCallback((data: LiveMessage) => {
             if (data.type === 'graph_layout_pinned') {
                 toast.info(`${data.actor_username || 'A user'} pinned the graph layout`);
                 refetch();

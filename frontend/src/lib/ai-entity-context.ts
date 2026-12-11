@@ -10,7 +10,14 @@
  * up but whose TS types differ.
  */
 
-type Ctx = Record<string, string | number | null | undefined>;
+type CtxValue = string | number | null | undefined;
+type Ctx = Record<string, CtxValue>;
+
+/** The fields each builder reads; any record or form state with them fits. */
+export interface FindingContextSource { title?: CtxValue; severity?: CtxValue; cvss_score?: number | string | null; cvss_vector?: string | null; status?: CtxValue; category?: CtxValue }
+export interface TestcaseContextSource { title?: CtxValue; status?: CtxValue; category?: CtxValue; priority?: CtxValue }
+export interface EngagementContextSource { name?: CtxValue; engagement_type?: CtxValue; status?: CtxValue; client_name?: CtxValue }
+export interface AssetContextSource { name?: CtxValue; asset_type?: CtxValue; identifier?: CtxValue; status?: CtxValue }
 
 /** Drop null/undefined/blank values so the AI prompt stays tight. */
 function compact(ctx: Ctx): Ctx {
@@ -31,7 +38,7 @@ function cvss(score?: number | string | null, vector?: string | null): string | 
     return s || v || undefined;
 }
 
-export function buildFindingContext(f: any): Ctx {
+export function buildFindingContext(f: FindingContextSource | null | undefined): Ctx {
     if (!f) return {};
     return compact({
         Title: f.title,
@@ -42,7 +49,7 @@ export function buildFindingContext(f: any): Ctx {
     });
 }
 
-export function buildTestcaseContext(t: any): Ctx {
+export function buildTestcaseContext(t: TestcaseContextSource | null | undefined): Ctx {
     if (!t) return {};
     return compact({
         Title: t.title,
@@ -52,7 +59,7 @@ export function buildTestcaseContext(t: any): Ctx {
     });
 }
 
-export function buildEngagementContext(e: any): Ctx {
+export function buildEngagementContext(e: EngagementContextSource | null | undefined): Ctx {
     if (!e) return {};
     return compact({
         Name: e.name,
@@ -62,7 +69,7 @@ export function buildEngagementContext(e: any): Ctx {
     });
 }
 
-export function buildAssetContext(a: any): Ctx {
+export function buildAssetContext(a: AssetContextSource | null | undefined): Ctx {
     if (!a) return {};
     return compact({
         Name: a.name,

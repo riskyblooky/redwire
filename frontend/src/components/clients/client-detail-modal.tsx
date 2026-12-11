@@ -101,7 +101,7 @@ export function ClientDetailModal({
             await grantAccess.mutateAsync({ clientId: client.id, userId: selectedUserId });
             setSelectedUserId('');
             toast.success('Access granted');
-        } catch (e: any) {
+        } catch (e) {
             toast.error(apiErrorMessage(e, 'Failed to grant access'));
         }
     };
@@ -112,7 +112,7 @@ export function ClientDetailModal({
         try {
             await revokeAccess.mutateAsync({ clientId: client.id, userId: access.user_id });
             toast.success('Access revoked');
-        } catch (e: any) {
+        } catch (e) {
             toast.error(apiErrorMessage(e, 'Failed to revoke access'));
         }
     };

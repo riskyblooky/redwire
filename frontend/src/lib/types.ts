@@ -24,6 +24,13 @@ export enum UserRole {
 export type ThemePreference = 'purple' | 'crimson' | 'blue' | 'emerald' | 'amber' | 'custom';
 export type ThemePalette = 'aurora' | 'operator' | 'half-dark' | 'light';
 
+/** A group as a user row lists it (schemas/rbac.py GroupResponse). */
+export interface UserGroupRef {
+    id: string;
+    name: string;
+    description?: string | null;
+}
+
 export interface User {
     id: string;
     username: string;
@@ -44,6 +51,8 @@ export interface User {
     theme_preference?: ThemePreference;
     theme_palette?: ThemePalette;
     theme_accent_custom?: string | null;
+    /** Permission groups the user belongs to (schemas/rbac.py GroupResponse). */
+    groups?: UserGroupRef[];
     /** What the role grants with no group or assignment, computed by the
      *  backend from the helpers it enforces. Gate on these (or on a
      *  permission), never on `role`. */
@@ -124,10 +133,25 @@ export interface Asset {
     created_by_full_name?: string;
     created_by_profile_photo?: string;
     unresolved_thread_count?: number;
-    cleanup_artifacts?: any[];
-    vault_items?: any[];
+    cleanup_artifacts?: AssetLinkedCleanupArtifact[];
+    vault_items?: AssetLinkedVaultItem[];
     testcases?: { id: string; title: string; category: string }[];
     ports?: AssetPort[];
+}
+
+/** A cleanup artifact linked to an asset (schemas/asset.py LinkedCleanupArtifactResponse). */
+export interface AssetLinkedCleanupArtifact {
+    id: string;
+    title: string;
+    artifact_type: string;
+    status: string;
+}
+
+/** A vault item linked to an asset (schemas/asset.py LinkedVaultItemResponse). */
+export interface AssetLinkedVaultItem {
+    id: string;
+    name: string;
+    item_type: string;
 }
 
 // Evidence types

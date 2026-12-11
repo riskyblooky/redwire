@@ -50,14 +50,17 @@ const FIELD_LABELS: Record<string, string> = {
 
 interface DiffFieldProps {
     field: string;
-    oldValue: any;
-    newValue: any;
+    oldValue: unknown;
+    newValue: unknown;
 }
+
+/** A field value as DiffField renders it: objects are pretty-printed JSON. */
+type DiffScalar = string | number | boolean | null | undefined;
 
 function DiffField({ field, oldValue: rawOld, newValue: rawNew }: DiffFieldProps) {
     const label = FIELD_LABELS[field] || field;
     // Structured values (score_inputs) diff as pretty JSON, one key per line.
-    const asText = (v: any) => (v !== null && typeof v === 'object' ? JSON.stringify(v, null, 2) : v);
+    const asText = (v: unknown): DiffScalar => (v !== null && typeof v === 'object' ? JSON.stringify(v, null, 2) : v as DiffScalar);
     const oldValue = asText(rawOld);
     const newValue = asText(rawNew);
 
@@ -90,13 +93,13 @@ function DiffField({ field, oldValue: rawOld, newValue: rawNew }: DiffFieldProps
                 <div className="flex items-center gap-2 text-xs flex-wrap">
                     <Badge variant="outline" className={cn(
                         "line-through opacity-60",
-                        field === 'severity' && SEVERITY_COLORS[oldValue] || 'border-red-500/30 text-red-400 bg-red-500/10'
+                        field === 'severity' && SEVERITY_COLORS[String(oldValue)] || 'border-red-500/30 text-red-400 bg-red-500/10'
                     )}>
                         {oldValue ?? 'empty'}
                     </Badge>
                     <ArrowRight className="h-3 w-3 text-slate-600 shrink-0" />
                     <Badge variant="outline" className={cn(
-                        field === 'severity' && SEVERITY_COLORS[newValue] || 'border-green-500/30 text-green-400 bg-green-500/10'
+                        field === 'severity' && SEVERITY_COLORS[String(newValue)] || 'border-green-500/30 text-green-400 bg-green-500/10'
                     )}>
                         {newValue ?? 'empty'}
                     </Badge>
@@ -142,7 +145,7 @@ interface VersionHistoryPanelProps {
     entityType: VersionedEntity;
     entityId: string;
     /** Current entity data for diffing */
-    currentData: Record<string, any>;
+    currentData: object;
     /** On an edit page with live text fields: reload after a restore so the
      *  open editors pick up the restored text instead of auto-saving the old. */
     liveEdit?: boolean;
@@ -322,7 +325,7 @@ export function VersionHistoryPanel({ entityType, entityId, currentData, liveEdi
                                     key={field}
                                     field={field}
                                     oldValue={selectedVersion.snapshot[field]}
-                                    newValue={currentData[field]}
+                                    newValue={(currentData as Record<string, unknown>)[field]}
                                 />
                             ))}
                             {diffFields.length === 0 && (

@@ -17,7 +17,7 @@ export function useTags(entityType?: TagEntityType) {
         queryKey: ['tags', entityType ?? 'all'],
         staleTime: 30_000,
         queryFn: async () => {
-            const { data } = await api.get<ListEnvelope<any>>('/tags', {
+            const { data } = await api.get<ListEnvelope<Tag>>('/tags', {
                 params: entityType ? { entity_type: entityType } : undefined,
             });
             return data.items;
@@ -29,7 +29,7 @@ export function useCreateTag() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async (tagData: { name: string; color?: string; entity_type?: TagEntityType }) => {
-            const { data } = await api.post('/tags', tagData);
+            const { data } = await api.post<Tag>('/tags', tagData);
             return data;
         },
         onSuccess: () => {
@@ -42,7 +42,7 @@ export function useUpdateTag() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async ({ id, ...tagData }: { id: string; name?: string; color?: string }) => {
-            const { data } = await api.put(`/tags/${id}`, tagData);
+            const { data } = await api.put<Tag>(`/tags/${id}`, tagData);
             return data;
         },
         onSuccess: () => {

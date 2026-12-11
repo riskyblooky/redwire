@@ -55,7 +55,7 @@ export function useSaveStatsPageLayout() {
 export function useDeleteStatsPage() {
     const qc = useQueryClient();
     return useMutation({
-        mutationFn: async (id: string) => (await api.delete(`/stats-pages/${id}`)).data,
+        mutationFn: async (id: string) => (await api.delete<void>(`/stats-pages/${id}`)).data,
         onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
     });
 }

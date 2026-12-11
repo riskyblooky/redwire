@@ -444,7 +444,7 @@ export default function ClientsPage() {
 
             await reorderClients.mutateAsync(items);
             toast.success('Client order updated');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to reorder'));
         }
 
@@ -509,7 +509,7 @@ export default function ClientsPage() {
                 toast.success('Client created');
             }
             setIsCreateDialogOpen(false);
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to save client'));
         }
     };
@@ -524,7 +524,7 @@ export default function ClientsPage() {
             await deleteClient.mutateAsync(target.id);
             toast.success('Client deleted');
             if (selectedClient?.id === target.id) setSelectedClient(null);
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to delete client'));
         }
     };

@@ -41,7 +41,8 @@ import {
 } from '@/lib/hooks/use-entity-links';
 import { LinkEntityDialog, LinkedIdMap, LinkResourceType } from '@/components/ui/link-entity-dialog';
 import { AttachmentQuickAddDialog } from '@/components/ui/attachment-quick-add-dialog';
-import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
+import { useEngagementNoteLinks, type NoteLinkRef } from '@/lib/hooks/use-notes';
+import type { QuickLinkTarget } from './quick-create-dialogs';
 import { usePermission, useCanEdit, useCanDelete, useEngagementAccess } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useEngagementIntelInfraLinks } from '@/lib/hooks/use-intel';
@@ -127,7 +128,23 @@ const RootDropZone = () => {
 };
 
 /** Single test case table row with tree-indent, DnD handle, category badge, status, and action menu. */
-const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, isExpanded = false, onToggleExpand, onAddVaultItem, onAddCleanup, onMove, noteItems = [], isDraggable = false, col = () => true, onViewDetail }: any) => {
+interface TestCaseRowProps {
+    testcase: TestCaseTreeNode;
+    engagementId: string;
+    depth?: number;
+    hasChildren?: boolean;
+    isExpanded?: boolean;
+    onToggleExpand?: (id: string) => void;
+    onAddVaultItem: (target: QuickLinkTarget) => void;
+    onAddCleanup: (target: QuickLinkTarget) => void;
+    onMove?: (target: { id: string; title: string; parent_id: string | null }) => void;
+    noteItems?: NoteLinkRef[];
+    isDraggable?: boolean;
+    col?: (key: string) => boolean;
+    onViewDetail?: (testcaseId: string) => void;
+}
+
+const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, isExpanded = false, onToggleExpand, onAddVaultItem, onAddCleanup, onMove, noteItems = [], isDraggable = false, col = () => true, onViewDetail }: TestCaseRowProps) => {
     const router = useRouter();
     const canEdit = useCanEdit(engagementId, 'testcase', testcase.created_by);
     const categoryColor = useTypeColor('testcase');
@@ -176,13 +193,13 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
     };
 
     const linkedIds: LinkedIdMap = {
-        findings: new Set((testcase.findings ?? []).map((f: any) => f.id)),
+        findings: new Set((testcase.findings ?? []).map((f) => f.id)),
         testcases: new Set(),
-        assets: new Set((testcase.assets ?? []).map((a: any) => a.id)),
-        vault: new Set((testcase.vault_items ?? []).map((v: any) => v.id)),
-        cleanup: new Set((testcase.cleanup_artifacts ?? []).map((c: any) => c.id)),
-        intel: new Set(testcaseIntelItems.map((i: any) => i.id)),
-        infra: new Set(testcaseInfraItems.map((i: any) => i.id)),
+        assets: new Set((testcase.assets ?? []).map((a) => a.id)),
+        vault: new Set((testcase.vault_items ?? []).map((v) => v.id)),
+        cleanup: new Set((testcase.cleanup_artifacts ?? []).map((c) => c.id)),
+        intel: new Set(testcaseIntelItems.map((i) => i.id)),
+        infra: new Set(testcaseInfraItems.map((i) => i.id)),
     };
 
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -217,7 +234,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
             try {
                 await deleteTestCase.mutateAsync({ id: testcase.id, cascade });
                 toast.success(cascade ? 'Test case and all children deleted' : 'Test case deleted (children moved to root)');
-            } catch (error: any) {
+            } catch (error) {
                 console.error('Failed to delete test case:', error);
                 toast.error(getErrorMessage(error, 'Failed to delete test case'));
             }
@@ -230,7 +247,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
             try {
                 await deleteTestCase.mutateAsync({ id: testcase.id });
                 toast.success('Test case deleted');
-            } catch (error: any) {
+            } catch (error) {
                 console.error('Failed to delete test case:', error);
                 toast.error(getErrorMessage(error, 'Failed to delete test case'));
             }
@@ -294,14 +311,14 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
                 </TableCell>}
                 {col('links') && <TableCell>
                     <div className="flex items-center gap-3">
-                        <LinkTooltip icon={<Bug className="h-3.5 w-3.5" />} count={testcase.findings?.length || 0} items={(testcase.findings || []).map((f: any) => ({ name: f.title, href: `/findings/${f.id}?engagementId=${engagementId}` }))} label="Findings" colorClass="text-primary" />
-                        <LinkTooltip icon={<Server className="h-3.5 w-3.5" />} count={testcase.assets?.length || 0} items={(testcase.assets || []).map((a: any) => ({ name: a.name, href: `/assets/${a.id}?engagementId=${engagementId}` }))} label="Assets" colorClass="text-cyan-400" />
-                        <LinkTooltip icon={<Lock className="h-3.5 w-3.5" />} count={testcase.vault_items?.length || 0} items={(testcase.vault_items || []).map((v: any) => ({ name: v.name }))} label="Vault Items" colorClass="text-amber-400" />
-                        <LinkTooltip icon={<Sparkles className="h-3.5 w-3.5" />} count={testcase.cleanup_artifacts?.length || 0} items={(testcase.cleanup_artifacts || []).map((c: any) => ({ name: c.title }))} label="Cleanup Artifacts" colorClass="text-lime-400" />
-                        <LinkTooltip icon={<Paperclip className="h-3.5 w-3.5" />} count={testcase.evidence?.length || 0} items={(testcase.evidence || []).map((e: any) => ({ name: e.original_filename, href: `/engagements/${engagementId}/evidence/${e.id}` }))} label="Evidence" colorClass="text-pink-400" />
-                        <LinkTooltip icon={<StickyNote className="h-3.5 w-3.5" />} count={noteItems.length} items={noteItems.map((n: any) => ({ name: n.title, href: `/engagements/${engagementId}?tab=notes&noteId=${n.id}` }))} label="Notes" colorClass="text-teal-400" />
-                        <LinkTooltip icon={<Radar className="h-3.5 w-3.5" />} count={testcaseIntelItems.length} items={testcaseIntelItems.map((i: any) => ({ name: i.title, onClick: () => setIntelDetailId(i.id) }))} label="Intel" colorClass="text-cyan-400" />
-                        <LinkTooltip icon={<Server className="h-3.5 w-3.5" />} count={testcaseInfraItems.length} items={testcaseInfraItems.map((i: any) => ({ name: i.name }))} label="Infrastructure" colorClass="text-teal-400" />
+                        <LinkTooltip icon={<Bug className="h-3.5 w-3.5" />} count={testcase.findings?.length || 0} items={(testcase.findings || []).map((f) => ({ name: f.title, href: `/findings/${f.id}?engagementId=${engagementId}` }))} label="Findings" colorClass="text-primary" />
+                        <LinkTooltip icon={<Server className="h-3.5 w-3.5" />} count={testcase.assets?.length || 0} items={(testcase.assets || []).map((a) => ({ name: a.name, href: `/assets/${a.id}?engagementId=${engagementId}` }))} label="Assets" colorClass="text-cyan-400" />
+                        <LinkTooltip icon={<Lock className="h-3.5 w-3.5" />} count={testcase.vault_items?.length || 0} items={(testcase.vault_items || []).map((v) => ({ name: v.name }))} label="Vault Items" colorClass="text-amber-400" />
+                        <LinkTooltip icon={<Sparkles className="h-3.5 w-3.5" />} count={testcase.cleanup_artifacts?.length || 0} items={(testcase.cleanup_artifacts || []).map((c) => ({ name: c.title }))} label="Cleanup Artifacts" colorClass="text-lime-400" />
+                        <LinkTooltip icon={<Paperclip className="h-3.5 w-3.5" />} count={testcase.evidence?.length || 0} items={(testcase.evidence || []).map((e) => ({ name: e.original_filename, href: `/engagements/${engagementId}/evidence/${e.id}` }))} label="Evidence" colorClass="text-pink-400" />
+                        <LinkTooltip icon={<StickyNote className="h-3.5 w-3.5" />} count={noteItems.length} items={noteItems.map((n) => ({ name: n.title, href: `/engagements/${engagementId}?tab=notes&noteId=${n.id}` }))} label="Notes" colorClass="text-teal-400" />
+                        <LinkTooltip icon={<Radar className="h-3.5 w-3.5" />} count={testcaseIntelItems.length} items={testcaseIntelItems.map((i) => ({ name: i.title, onClick: () => setIntelDetailId(i.id) }))} label="Intel" colorClass="text-cyan-400" />
+                        <LinkTooltip icon={<Server className="h-3.5 w-3.5" />} count={testcaseInfraItems.length} items={testcaseInfraItems.map((i) => ({ name: i.name }))} label="Infrastructure" colorClass="text-teal-400" />
                         {(!testcase.findings || testcase.findings.length === 0) && (!testcase.assets || testcase.assets.length === 0) && (!testcase.vault_items || testcase.vault_items.length === 0) && (!testcase.cleanup_artifacts || testcase.cleanup_artifacts.length === 0) && (!testcase.evidence || testcase.evidence.length === 0) && noteItems.length === 0 && testcaseIntelItems.length === 0 && testcaseInfraItems.length === 0 && (
                             <span className="text-slate-600 text-sm">—</span>
                         )}
@@ -382,8 +399,8 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
  */
 interface TestCasesTabProps {
     engagementId: string;
-    onAddVaultItem: (target: any) => void;
-    onAddCleanup: (target: any) => void;
+    onAddVaultItem: (target: QuickLinkTarget) => void;
+    onAddCleanup: (target: QuickLinkTarget) => void;
 }
 
 const TESTCASES_COLUMNS: ColumnDef[] = [
@@ -576,7 +593,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
         // Drop onto the root zone → un-nest to the top level.
         if (targetId === ROOT_DROP_ID) {
             if (!draggedTc.parent_id) return; // already top-level, nothing to do
-            try { await updateTestCase.mutateAsync({ id: draggedId, parent_id: null }); toast.success('Test case moved to top level'); } catch (error: any) { toast.error(getErrorMessage(error, 'Failed to move test case')); }
+            try { await updateTestCase.mutateAsync({ id: draggedId, parent_id: null }); toast.success('Test case moved to top level'); } catch (error) { toast.error(getErrorMessage(error, 'Failed to move test case')); }
             return;
         }
         function isDescendant(parentId: string, targetId: string): boolean {
@@ -586,7 +603,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
         }
         if (isDescendant(draggedId, targetId)) { toast.error('Cannot move a test case into its own child'); return; }
         if (draggedTc.parent_id === targetId) return; // already a child of the target
-        try { await updateTestCase.mutateAsync({ id: draggedId, parent_id: targetId }); toast.success('Test case moved'); } catch (error: any) { toast.error(getErrorMessage(error, 'Failed to move test case')); }
+        try { await updateTestCase.mutateAsync({ id: draggedId, parent_id: targetId }); toast.success('Test case moved'); } catch (error) { toast.error(getErrorMessage(error, 'Failed to move test case')); }
     }, [testcases, updateTestCase]);
 
     // Move dialog
@@ -597,7 +614,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
     const [moveTarget, setMoveTarget] = useState<{ id: string; title: string; parent_id: string | null } | null>(null);
     const handleOpenMove = (target: { id: string; title: string; parent_id: string | null }) => { setMoveTarget(target); setIsMoveDialogOpen(true); };
     const handleMove = async (testcaseId: string, newParentId: string | null) => {
-        try { await updateTestCase.mutateAsync({ id: testcaseId, parent_id: newParentId }); toast.success('Test case moved'); setIsMoveDialogOpen(false); setMoveTarget(null); } catch (error: any) { toast.error(getErrorMessage(error, 'Failed to move test case')); }
+        try { await updateTestCase.mutateAsync({ id: testcaseId, parent_id: newParentId }); toast.success('Test case moved'); setIsMoveDialogOpen(false); setMoveTarget(null); } catch (error) { toast.error(getErrorMessage(error, 'Failed to move test case')); }
     };
 
     // Runbook import
@@ -762,7 +779,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                             <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">Tags</span>
                             <MultiSelectFilter
                                 label="All tags" icon={TagIcon} countNoun="tag"
-                                options={allTags.map((t: any) => ({ value: t.id, label: t.name, color: t.color }))}
+                                options={allTags.map((t) => ({ value: t.id, label: t.name, color: t.color }))}
                                 selected={filters.tags}
                                 onChange={(ids) => setFilters(p => ({ ...p, tags: ids }))}
                                 searchPlaceholder="Search tags…"
@@ -978,7 +995,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                                                 toast.success(`Runbook "${previewRunbook.name}" applied — ${previewRunbook.items.length} test cases created`);
                                                 setIsImportRunbookOpen(false);
                                                 setPreviewRunbook(null);
-                                            } catch (err: any) {
+                                            } catch (err) {
                                                 toast.error(apiErrorMessage(err, 'Failed to apply runbook'));
                                             } finally {
                                                 setImportingRunbookId(null);

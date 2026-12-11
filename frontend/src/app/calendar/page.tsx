@@ -86,7 +86,7 @@ import {
     eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths,
     parseISO, isWithinInterval, isAfter, isBefore, addDays, subDays,
 } from 'date-fns';
-import { useCalendarFeed, useCreateCalendarEvent, useDeleteCalendarEvent, useTeamAvailability } from '@/lib/hooks/use-calendar';
+import { useCalendarFeed, useCreateCalendarEvent, useDeleteCalendarEvent, useTeamAvailability, type FeedItem } from '@/lib/hooks/use-calendar';
 import { useAuthStore } from '@/stores/auth-store';
 
 // Month cells cap event tiles at this count; overflow rolls into the
@@ -101,6 +101,10 @@ import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 import { activate } from '@/lib/a11y';
 import { ENGAGEMENT_PHASE, ENGAGEMENT_DEFAULT_TILE } from '@/lib/engagement-phase';
+
+
+/** The event in the detail dialog: a feed item, or an engagement picked from search (its dates may be unset). */
+type SelectedEvent = Omit<FeedItem, 'start' | 'end'> & { start: string | null; end: string | null };
 
 export default function CalendarPage() {
     const router = useRouter();
@@ -128,7 +132,7 @@ export default function CalendarPage() {
     });
     const currentMonth = currentDate;
     const [isDialogOpen, setIsDialogOpen] = useState(false);
-    const [selectedEvent, setSelectedEvent] = useState<any>(null);
+    const [selectedEvent, setSelectedEvent] = useState<SelectedEvent | null>(null);
     const [filterUserIds, setFilterUserIds] = useState<string[]>([]);
     const [isMyCalendar, setIsMyCalendar] = useState(false);
     const [viewMode, setViewMode] = useState<'day' | 'week' | 'month' | 'gantt'>('week');
@@ -728,7 +732,8 @@ export default function CalendarPage() {
                                         <div className="space-y-3 text-sm">
                                             <div className="flex items-center gap-2 text-slate-400">
                                                 <Clock className="h-4 w-4" />
-                                                <span>{formatDateTime(parseISO(selectedEvent.start))} - {formatDateTime(parseISO(selectedEvent.end))}</span>
+                                                {/* An engagement picked from search may have no dates yet. */}
+                                                <span>{selectedEvent.start ? formatDateTime(parseISO(selectedEvent.start)) : 'No start date'} - {selectedEvent.end ? formatDateTime(parseISO(selectedEvent.end)) : 'No end date'}</span>
                                             </div>
                                             {selectedEvent.description && (
                                                 <p className="text-slate-400 bg-slate-950 p-3 rounded border border-slate-800 leading-relaxed">
@@ -744,7 +749,7 @@ export default function CalendarPage() {
                                                     </h4>
                                                     <div className="flex flex-wrap gap-2">
                                                         {selectedEvent.assigned_users.length > 0 ? (
-                                                            selectedEvent.assigned_users.map((u: any) => (
+                                                            selectedEvent.assigned_users.map((u) => (
                                                                 <Badge key={u.id} variant="outline" className="border-slate-800 text-[10px] py-1 bg-slate-900/50">
                                                                     {u.full_name || u.username}
                                                                 </Badge>

@@ -12,7 +12,8 @@ import Link from 'next/link';
 import { StickyNote } from 'lucide-react';
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { UserAvatar } from '@/components/ui/user-avatar';
+import { UserAvatar, type UserAvatarProps } from '@/components/ui/user-avatar';
+import type { AssignedUser } from '@/lib/hooks/use-engagements';
 import { UserName } from '@/components/ui/user-name';
 import { cn, parseUTCDate } from '@/lib/utils';
 import { Spinner } from '@/components/ui/spinner';
@@ -130,13 +131,13 @@ export function MetaDate({ value }: { value: string }) {
  *  engagement-roster lookup for the avatar (the finding sheet passes the
  *  creator's own photo, which works when they're no longer assigned). */
 export function MetaCreator({ users, id, username, fullName, avatarUser }: {
-    users?: any[];
+    users?: AssignedUser[];
     id?: string | null;
     username?: string | null;
     fullName?: string | null;
-    avatarUser?: any;
+    avatarUser?: UserAvatarProps['user'];
 }) {
-    const rosterUser = users?.find((u: any) => u.id === id);
+    const rosterUser = users?.find((u) => u.id === id);
     return (
         <div className="flex items-center gap-2">
             <UserAvatar

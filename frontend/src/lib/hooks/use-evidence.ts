@@ -103,7 +103,14 @@ export function useUpdateEvidence() {
 
     return useMutation({
         mutationFn: async ({ id, description, includeInReport, classificationLevel, classificationSuffix, findingId, testcaseId }: { id: string; description?: string; includeInReport?: boolean; classificationLevel?: string | null; classificationSuffix?: string | null; findingId?: string | null; testcaseId?: string | null }) => {
-            const updateData: any = {};
+            const updateData: {
+                description?: string;
+                include_in_report?: boolean;
+                classification_level?: string | null;
+                classification_suffix?: string | null;
+                finding_id?: string | null;
+                testcase_id?: string | null;
+            } = {};
             if (description !== undefined) updateData.description = description;
             if (includeInReport !== undefined) updateData.include_in_report = includeInReport;
             if (classificationLevel !== undefined) updateData.classification_level = classificationLevel;
@@ -185,12 +192,15 @@ export function useReplaceEvidenceFile() {
     });
 }
 
+/** One EXIF tag's value (routers/evidence.py _extract_exif_dict): JSON-safe, else stringified. */
+export type ExifValue = string | number | boolean | null | Array<string | number>;
+
 // Get EXIF data for an image evidence
 export function useEvidenceExif(evidenceId: string, mimeType?: string | null) {
     return useQuery({
         queryKey: ['evidence', evidenceId, 'exif'],
         queryFn: async () => {
-            const { data } = await api.get<{ exif: Record<string, any>; has_exif: boolean }>(`/evidence/${evidenceId}/exif`);
+            const { data } = await api.get<{ exif: Record<string, ExifValue>; has_exif: boolean }>(`/evidence/${evidenceId}/exif`);
             return data;
         },
         enabled: !!evidenceId && !!mimeType?.startsWith('image/'),

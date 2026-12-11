@@ -11,7 +11,7 @@ class FakeInput {
 class FakeTextarea {}
 
 beforeAll(() => {
-    (globalThis as any).HTMLInputElement = FakeInput;
+    (globalThis as unknown as { HTMLInputElement: unknown }).HTMLInputElement = FakeInput;
 });
 
 function press(target: unknown, over: Partial<KeyboardEvent> & { isComposing?: boolean } = {}) {

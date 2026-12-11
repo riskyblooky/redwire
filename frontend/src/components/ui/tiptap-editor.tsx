@@ -10,7 +10,8 @@ import {
     rebuildCommentHighlights,
     type AnchoredThreadLite,
 } from './comment-highlight-extension';
-import { Markdown } from 'tiptap-markdown';
+import { Markdown, type MarkdownNodeSpec, type MarkdownStorage } from 'tiptap-markdown';
+import type { EditorView } from '@tiptap/pm/view';
 import Placeholder from '@tiptap/extension-placeholder';
 import Link from '@tiptap/extension-link';
 import { AuthAwareImage as Image } from './auth-image-node-view';
@@ -271,7 +272,7 @@ function fmtTimestamp(): string {
     return `[${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}] `;
 }
 
-const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: { editor: any; showLineNumbers?: boolean; onToggleLineNumbers?: () => void; timestamps?: boolean }) => {
+const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: { editor: Editor | null; showLineNumbers?: boolean; onToggleLineNumbers?: () => void; timestamps?: boolean }) => {
     const [linkDialogOpen, setLinkDialogOpen] = useState(false);
     const [imageDialogOpen, setImageDialogOpen] = useState(false);
     const [linkUrl, setLinkUrl] = useState('');
@@ -925,6 +926,14 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
     );
 };
 
+// tiptap-markdown keeps its API under editor.storage.markdown but doesn't
+// declare it on tiptap's Storage.
+declare module '@tiptap/core' {
+    interface Storage {
+        markdown: MarkdownStorage;
+    }
+}
+
 /**
  * Upload a pasted/dropped image to the markdown-images endpoint and
  * insert an image node at the given position in the editor.
@@ -936,7 +945,7 @@ const MenuBar = ({ editor, showLineNumbers, onToggleLineNumbers, timestamps }: {
  */
 type ImageTarget = { engagementId: string } | { scope: 'library' };
 
-async function uploadAndInsertImage(view: any, editor: Parameters<typeof trackPosition>[0], file: File, pos: number, target: ImageTarget) {
+async function uploadAndInsertImage(view: EditorView, editor: Parameters<typeof trackPosition>[0], file: File, pos: number, target: ImageTarget) {
     const tracked = trackPosition(editor, pos);
     const { toast } = await import('sonner');
     let uploadedUrl: string;
@@ -945,11 +954,11 @@ async function uploadAndInsertImage(view: any, editor: Parameters<typeof trackPo
         fd.append('file', file);
         if ('engagementId' in target) fd.append('engagement_id', target.engagementId);
         else fd.append('scope', 'library');
-        const { data } = await api.post('/markdown-images', fd, {
+        const { data } = await api.post<{ url: string }>('/markdown-images', fd, {
             headers: { 'Content-Type': 'multipart/form-data' },
         });
         uploadedUrl = data.url;
-    } catch (err: any) {
+    } catch (err) {
         tracked.current();
         toast.error(apiErrorMessage(err, 'Failed to upload image'));
         return;
@@ -1014,7 +1023,7 @@ export default function TiptapEditor({ value, onChange, placeholder, disabled, m
     const editorHeightRef = useRef(parseInitialEditorHeight(minHeight));
     useEffect(() => { editorHeightRef.current = editorHeight; }, [editorHeight]);
     const dragRef = useRef<{ startY: number; startH: number } | null>(null);
-    const editorRef = useRef<any>(null);
+    const editorRef = useRef<Editor | null>(null);
 
     // Live co-editing (see `collab`). Until the room has real content the doc
     // is a placeholder (the collaboration binding's own empty render fires an
@@ -1031,14 +1040,14 @@ export default function TiptapEditor({ value, onChange, placeholder, disabled, m
         path: collabPath,
         editorRef,
         seed: (ed, content) => { ed.commands.setContent(content, { emitUpdate: false }); },
-        autosave: collabPath ? () => (editorRef.current?.storage as any)?.markdown?.getMarkdown?.() ?? '' : undefined,
+        autosave: collabPath ? () => editorRef.current?.storage?.markdown?.getMarkdown?.() ?? '' : undefined,
         onRequestSave: answerSaveRequests ? (data) => {
             const ed = editorRef.current;
             const ws = socketRef.current;
             if (ed && ws?.readyState === WebSocket.OPEN) {
                 ws.send(JSON.stringify({
                     type: 'save_content',
-                    content: (ed.storage as any).markdown?.getMarkdown?.() || '',
+                    content: ed.storage.markdown?.getMarkdown?.() || '',
                     note_id: data?.note_id,
                 }));
             }
@@ -1121,13 +1130,13 @@ export default function TiptapEditor({ value, onChange, placeholder, disabled, m
                 addStorage() {
                     return {
                         markdown: {
-                            serialize(state: any, node: any) {
+                            serialize(state, node) {
                                 state.write(`@${node.attrs.label ?? node.attrs.id}`);
                             },
                             parse: {
-                                setup(markdownit: any) {
+                                setup(markdownit) {
                                     // Add inline rule: match @username and emit a mention token
-                                    markdownit.inline.ruler.push('mention', (state: any, silent: boolean) => {
+                                    markdownit.inline.ruler.push('mention', (state, silent) => {
                                         if (state.src.charAt(state.pos) !== '@') return false;
 
                                         const tail = state.src.slice(state.pos);
@@ -1143,7 +1152,7 @@ export default function TiptapEditor({ value, onChange, placeholder, disabled, m
                                     });
 
                                     // Render mention tokens as span elements with data attrs
-                                    markdownit.renderer.rules.mention = (tokens: any[], idx: number) => {
+                                    markdownit.renderer.rules.mention = (tokens, idx) => {
                                         const username = tokens[idx].content;
                                         return `<span data-type="mention" data-id="${username}" data-label="${username}" class="mention">@${username}</span>`;
                                     };
@@ -1155,7 +1164,7 @@ export default function TiptapEditor({ value, onChange, placeholder, disabled, m
                                     };
                                 },
                             },
-                        },
+                        } satisfies MarkdownNodeSpec,
                     };
                 },
             }),
@@ -1174,7 +1183,7 @@ export default function TiptapEditor({ value, onChange, placeholder, disabled, m
         editable: !disabled,
         immediatelyRender: false,
         onUpdate: ({ editor, transaction }) => {
-            const markdown = (editor.storage as any).markdown.getMarkdown();
+            const markdown = editor.storage.markdown.getMarkdown();
             if (!collabPath) { onChange(markdown); return; }
             if (!collabSourceRef.current) return;
             // A peer's change arrives through y-sync; they save it, not us.
@@ -1276,7 +1285,7 @@ export default function TiptapEditor({ value, onChange, placeholder, disabled, m
     // room: there the shared doc is the source of truth.)
     useEffect(() => {
         if (!editor || collabPath) return;
-        const currentMarkdown = (editor.storage as any).markdown.getMarkdown();
+        const currentMarkdown = editor.storage.markdown.getMarkdown();
         // Only update if content is actually different (avoids cursor jumping from own edits)
         if (value !== currentMarkdown) {
             editor.commands.setContent(value);
@@ -1305,7 +1314,7 @@ export default function TiptapEditor({ value, onChange, placeholder, disabled, m
     // once so the host form holds what's on screen.
     useEffect(() => {
         if (!editor || room.contentSource !== 'peer') return;
-        const markdown = (editor.storage as any).markdown.getMarkdown();
+        const markdown = editor.storage.markdown.getMarkdown();
         if (markdown !== valueRef.current) onChange(markdown, { autosaved: true });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [editor, room.contentSource]);

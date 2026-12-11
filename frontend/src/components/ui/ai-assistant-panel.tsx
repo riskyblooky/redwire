@@ -1,8 +1,10 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import type { Editor } from '@tiptap/react';
 import { Sparkles, Send, X, ClipboardPaste, Database, TextSelect, ListChecks } from 'lucide-react';
 import { streamAiChat } from '@/lib/ai-chat-stream';
+import { apiErrorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { EditorFieldContext } from '@/lib/types';
 import { ChatMarkdown, ChatMarkdownStyles } from './chat-markdown';
@@ -42,7 +44,7 @@ type AiMessage = { role: string; content: string; replaceRange?: { from: number;
 
 interface AiAssistantPanelProps {
     /** The TipTap editor instance this assistant reads/writes. */
-    editor: any;
+    editor: Editor | null;
     /** What is being edited — gates the panel (no fieldContext → hidden) and
      *  grounds the prompt. */
     fieldContext?: EditorFieldContext;
@@ -97,7 +99,7 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
     }, [aiMessages]);
 
     const currentEditorMarkdown = useCallback((): string => {
-        return editor ? ((editor.storage as any).markdown?.getMarkdown?.() || '') : '';
+        return editor ? (editor.storage.markdown?.getMarkdown?.() || '') : '';
     }, [editor]);
 
     const handleInsertAiResponse = useCallback((content: string, range?: { from: number; to: number }) => {
@@ -115,7 +117,7 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
     // Runs one chat turn. The caller appends the assistant
     // placeholder as the last message (with any UI flags); this fills its
     // content and preserves those flags.
-    const streamChat = useCallback(async (body: Record<string, any>) => {
+    const streamChat = useCallback(async (body: Record<string, unknown>) => {
         setAiStreaming(true);
         setAiToolActivity(null);
         try {
@@ -140,10 +142,10 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
                     });
                 },
             });
-        } catch (err: any) {
+        } catch (err) {
             setAiMessages(prev => {
                 const updated = [...prev];
-                updated[updated.length - 1] = { ...updated[updated.length - 1], role: 'assistant', content: `Error: ${err.message}` };
+                updated[updated.length - 1] = { ...updated[updated.length - 1], role: 'assistant', content: `Error: ${apiErrorMessage(err)}` };
                 return updated;
             });
         }

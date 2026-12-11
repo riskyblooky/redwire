@@ -46,6 +46,7 @@ import { resourceLink } from '@/lib/resource-link';
 import { resourceTypeIcons, resourceTypeColors, openThreadFromLog } from './logs-tab';
 import { formatDate, formatDayMonth } from '@/lib/dates';
 import { activate } from '@/lib/a11y';
+import type { EngagementDetail } from './types';
 
 // Types
 type ActivityLog = DiscussionActivityLog;
@@ -62,7 +63,7 @@ const isThreadLog = (type?: string) => type === 'comment' || type === 'thread';
  * delete, and view-client-detail are delegated to the parent via callbacks.
  */
 interface OverviewTabProps {
-    engagement: any;
+    engagement: EngagementDetail;
     engagementId: string;
     onTabChange: (tab: string) => void;
     onEdit: () => void;
@@ -87,7 +88,7 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
     const { data: engagementTypes = [] } = useEngagementTypes();
 
     const typeLabels: Record<string, string> = {};
-    engagementTypes.forEach((t: any) => { typeLabels[t.name] = t.description || t.name; });
+    engagementTypes.forEach((t) => { typeLabels[t.name] = t.description || t.name; });
 
     const { data: activities = [] } = useRecentActivity(engagementId);
 
@@ -282,7 +283,7 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                                                 <Pencil className="h-3.5 w-3.5" />
                                             </Button>
                                         )}
-                                        {(engagement as any).client && (
+                                        {engagement.client && (
                                             <Button aria-label="View client" variant="ghost" size="icon" className="h-6 w-6 text-slate-500 hover:text-primary" onClick={() => onViewClientDetail?.()} title="View client">
                                                 <Eye className="h-3.5 w-3.5" />
                                             </Button>
@@ -303,36 +304,36 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                                     </div>
                                 ) : (
                                 <>
-                                <div className={`flex items-center gap-3 ${(engagement as any).client ? 'cursor-pointer group' : ''}`} {...((engagement as any).client ? activate(() => onViewClientDetail?.()) : {})}>
+                                <div className={`flex items-center gap-3 ${engagement.client ? 'cursor-pointer group' : ''}`} {...(engagement.client ? activate(() => onViewClientDetail?.()) : {})}>
                                     <div className="p-1.5 rounded-md bg-indigo-500/10"><Building2 className="h-3.5 w-3.5 text-indigo-400" /></div>
                                     <div><p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Client</p><p className="text-sm text-white font-medium group-hover:text-primary transition-colors">{engagement.client_name}</p></div>
                                 </div>
-                                {(engagement as any).client?.client_type && (
+                                {engagement.client?.client_type && (
                                     <div className="flex items-center gap-3">
                                         <div className="p-1.5 rounded-md bg-primary/10"><Flag className="h-3.5 w-3.5 text-primary" /></div>
                                         <div><p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Type</p>
-                                            <Badge className="mt-0.5 text-[10px] font-bold uppercase tracking-wider border" style={{ backgroundColor: `${(engagement as any).client.client_type.color}15`, color: (engagement as any).client.client_type.color, borderColor: `${(engagement as any).client.client_type.color}30` }}>
-                                                {(engagement as any).client.client_type.name}
+                                            <Badge className="mt-0.5 text-[10px] font-bold uppercase tracking-wider border" style={{ backgroundColor: `${engagement.client.client_type.color}15`, color: engagement.client.client_type.color, borderColor: `${engagement.client.client_type.color}30` }}>
+                                                {engagement.client.client_type.name}
                                             </Badge>
                                         </div>
                                     </div>
                                 )}
-                                {(engagement as any).client?.description && (
+                                {engagement.client?.description && (
                                     <div className="flex items-start gap-3">
                                         <div className="p-1.5 rounded-md bg-slate-500/10 mt-0.5"><FileText className="h-3.5 w-3.5 text-slate-400" /></div>
-                                        <div><p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Description</p><p className="text-sm text-slate-300 leading-relaxed line-clamp-3">{(engagement as any).client.description}</p></div>
+                                        <div><p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Description</p><p className="text-sm text-slate-300 leading-relaxed line-clamp-3">{engagement.client.description}</p></div>
                                     </div>
                                 )}
-                                {(engagement as any).client?.contact_name && (
+                                {engagement.client?.contact_name && (
                                     <div className="flex items-center gap-3">
                                         <div className="p-1.5 rounded-md bg-blue-500/10"><User className="h-3.5 w-3.5 text-blue-400" /></div>
-                                        <div><p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Contact</p><p className="text-sm text-white">{(engagement as any).client.contact_name}</p></div>
+                                        <div><p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Contact</p><p className="text-sm text-white">{engagement.client.contact_name}</p></div>
                                     </div>
                                 )}
-                                {(engagement as any).client?.contact_email && (
+                                {engagement.client?.contact_email && (
                                     <div className="flex items-center gap-3">
                                         <div className="p-1.5 rounded-md bg-teal-500/10"><Mail className="h-3.5 w-3.5 text-teal-400" /></div>
-                                        <div><p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Email</p><a href={`mailto:${(engagement as any).client.contact_email}`} className="text-sm text-teal-400 hover:text-teal-300 transition-colors">{(engagement as any).client.contact_email}</a></div>
+                                        <div><p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Email</p><a href={`mailto:${engagement.client.contact_email}`} className="text-sm text-teal-400 hover:text-teal-300 transition-colors">{engagement.client.contact_email}</a></div>
                                     </div>
                                 )}
                                 </>
@@ -353,8 +354,8 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                                 <p className="text-xs text-slate-500 italic text-center py-2">No team members assigned</p>
                             ) : (
                                 <div className="space-y-4">
-                                    {engagement.assignment_details.slice(0, 4).map((assignment: any) => {
-                                        const u = engagement.assigned_users?.find((user: any) => user.id === assignment.user_id);
+                                    {engagement.assignment_details.slice(0, 4).map((assignment) => {
+                                        const u = engagement.assigned_users?.find((user) => user.id === assignment.user_id);
                                         const displayName = u?.full_name || u?.username || `User ${assignment.user_id.slice(0, 8)}`;
                                         const isLeadRole = assignment.role?.name === 'Engagement Lead' || u?.role === 'admin' || u?.role === 'team_lead';
                                         return (
@@ -500,7 +501,7 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
             open={clientPickerOpen}
             onOpenChange={setClientPickerOpen}
             engagementId={engagementId}
-            currentClientId={(engagement as any).client_id ?? (engagement as any).client?.id ?? null}
+            currentClientId={engagement.client_id ?? engagement.client?.id ?? null}
             currentClientName={engagement.client_name ?? null}
         />
         </>

@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
 import type { ListEnvelope } from '@/lib/fetch-page';
 import { fetchAllPages } from '../fetch-all';
-import { UserRole } from '../types';
+import { UserRole, type Client } from '../types';
 import type { EngagementRole } from './use-admin-permissions';
 import { useAuthStore } from '@/stores/auth-store';
 
@@ -12,6 +12,8 @@ export interface AssignedUser {
     full_name: string | null;
     profile_photo: string | null;
     role: UserRole;
+    /** schemas/user.py UserSummary.email; absent or null when unset. */
+    email?: string;
 }
 
 export interface EngagementAssignment {
@@ -55,6 +57,8 @@ export interface Engagement {
     assignment_details: EngagementAssignment[];
     phases: EngagementPhase[];
     tags: Array<{ id: string; name: string; color: string | null }>;
+    /** The linked client record, when the engagement has one. */
+    client?: Client | null;
     marking_profile_id?: string | null;
     default_classification_level?: string | null;
     default_classification_suffix?: string | null;

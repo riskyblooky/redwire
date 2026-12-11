@@ -159,7 +159,7 @@ export default function FindingTemplateEditPage() {
                 toast.success('Finding template updated');
             }
             router.push('/templates?tab=findings');
-        } catch (err: any) {
+        } catch (err) {
             const message = apiErrorMessage(err, `Failed to ${isNew ? 'create' : 'update'} template`);
             toast.error(message);
         }

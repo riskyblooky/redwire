@@ -208,7 +208,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
             setForm({ ...defaultForm });
             setIsAddOpen(false);
             refetch();
-        } catch (e: any) {
+        } catch (e) {
             toast.error(getErrorMessage(e, 'Failed to create'));
         } finally { setIsSubmitting(false); }
     };
@@ -237,7 +237,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
             setIsEditOpen(false);
             setEditId(null);
             refetch();
-        } catch (e: any) {
+        } catch (e) {
             toast.error(getErrorMessage(e, 'Failed to update'));
         } finally { setIsSubmitting(false); }
     };
@@ -252,7 +252,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
             await deleteMutation.mutateAsync(id);
             toast.success('Cleanup artifact deleted');
             refetch();
-        } catch (e: any) {
+        } catch (e) {
             toast.error(getErrorMessage(e, 'Failed to delete'));
         }
     };
@@ -288,9 +288,9 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
     };
 
     const linkingArtifactLinkedIds: LinkedIdMap = {
-        findings: new Set((linkingArtifact?.findings ?? []).map((f: any) => f.id)),
-        testcases: new Set((linkingArtifact?.testcases ?? []).map((t: any) => t.id)),
-        assets: new Set((linkingArtifact?.assets ?? []).map((a: any) => a.id)),
+        findings: new Set((linkingArtifact?.findings ?? []).map((f) => f.id)),
+        testcases: new Set((linkingArtifact?.testcases ?? []).map((t) => t.id)),
+        assets: new Set((linkingArtifact?.assets ?? []).map((a) => a.id)),
         vault: new Set(),
         cleanup: new Set(),
         intel: new Set(),
@@ -574,7 +574,7 @@ function ArtifactForm({ form, setForm, engagementId }: { form: typeof defaultFor
                     <Label>Type</Label>
                     <Select
                         value={form.artifact_type}
-                        onValueChange={(v: any) => setForm({ ...form, artifact_type: v })}
+                        onValueChange={(v) => setForm({ ...form, artifact_type: v as CleanupArtifact['artifact_type'] })}
                     >
                         <SelectTrigger className="bg-slate-950/50 border-slate-800">
                             <SelectValue />
@@ -592,7 +592,7 @@ function ArtifactForm({ form, setForm, engagementId }: { form: typeof defaultFor
                     <Label>Status</Label>
                     <Select
                         value={form.status}
-                        onValueChange={(v: any) => setForm({ ...form, status: v })}
+                        onValueChange={(v) => setForm({ ...form, status: v as CleanupArtifact['status'] })}
                     >
                         <SelectTrigger className="bg-slate-950/50 border-slate-800">
                             <SelectValue />
@@ -721,7 +721,7 @@ function ArtifactRow({
                     <LinkTooltip
                         icon={<Bug className="h-3 w-3" />}
                         count={findingsCount}
-                        items={(artifact.findings || []).map((f: any) => ({ name: f.title, href: `/findings/${f.id}?engagementId=${engagementId}` }))}
+                        items={(artifact.findings || []).map((f) => ({ name: f.title, href: `/findings/${f.id}?engagementId=${engagementId}` }))}
                         label="Findings"
                         colorClass="text-red-400"
                         countClass="text-[10px] font-bold"
@@ -729,7 +729,7 @@ function ArtifactRow({
                     <LinkTooltip
                         icon={<CheckSquare className="h-3 w-3" />}
                         count={testcasesCount}
-                        items={(artifact.testcases || []).map((t: any) => ({ name: t.title, href: `/testcases/${t.id}?engagementId=${engagementId}` }))}
+                        items={(artifact.testcases || []).map((t) => ({ name: t.title, href: `/testcases/${t.id}?engagementId=${engagementId}` }))}
                         label="Test Cases"
                         colorClass="text-emerald-400"
                         countClass="text-[10px] font-bold"
@@ -737,7 +737,7 @@ function ArtifactRow({
                     <LinkTooltip
                         icon={<Server className="h-3 w-3" />}
                         count={assetsCount}
-                        items={(artifact.assets || []).map((a: any) => ({ name: a.name, href: `/assets/${a.id}?engagementId=${engagementId}` }))}
+                        items={(artifact.assets || []).map((a) => ({ name: a.name, href: `/assets/${a.id}?engagementId=${engagementId}` }))}
                         label="Assets"
                         colorClass="text-primary"
                         countClass="text-[10px] font-bold"

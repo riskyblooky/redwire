@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import api, { establishSession } from '../api';
 import { useAuthStore } from '@/stores/auth-store';
 
-import type { ThemePreference, ThemePalette } from '@/lib/types';
+import type { ThemePreference, ThemePalette, User } from '@/lib/types';
 
 export interface ProfileUpdate {
     full_name?: string;
@@ -26,7 +26,7 @@ export function useUpdateProfile() {
 
     return useMutation({
         mutationFn: async (data: ProfileUpdate) => {
-            const { data: response } = await api.put('/users/me', data);
+            const { data: response } = await api.put<User>('/users/me', data);
             return response;
         },
         onSuccess: (data) => {
@@ -38,7 +38,7 @@ export function useUpdateProfile() {
 export function useUpdatePassword() {
     return useMutation({
         mutationFn: async (data: PasswordUpdate) => {
-            const { data: response } = await api.put('/users/me/password', data);
+            const { data: response } = await api.put<void>('/users/me/password', data);
             return response;
         }
     });
@@ -50,7 +50,7 @@ export function useUploadProfilePhoto() {
         mutationFn: async (file: File) => {
             const formData = new FormData();
             formData.append('file', file);
-            const { data: response } = await api.post('/users/me/photo', formData, {
+            const { data: response } = await api.post<User>('/users/me/photo', formData, {
                 headers: {
                     'Content-Type': 'multipart/form-data',
                 },

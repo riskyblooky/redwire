@@ -289,7 +289,7 @@ export default function LoginPage() {
                 setStatusText('Access granted');
                 window.location.href = afterLoginPath();
             }
-        } catch (err: any) {
+        } catch (err) {
             const msg = apiErrorMessage(err, 'Authentication failed.');
             setError(msg);
             setPassword('');
@@ -309,7 +309,7 @@ export default function LoginPage() {
             await verifyTotp(totpCode);
             setStatusText('Verified');
             window.location.href = afterLoginPath();
-        } catch (err: any) {
+        } catch (err) {
             setError(apiErrorMessage(err, 'Invalid token.'));
             setTotpCode('');
             setStatusText('Token rejected');

@@ -164,18 +164,18 @@ export default function AdminPage() {
     const [onlineOnly, setOnlineOnly] = useState(false);
     const [groupFilter, setGroupFilter] = useState<string>('all');       // group id or 'all'
 
-    const isOnline = (u: any) => !!u.last_active && parseUTCDate(u.last_active).getTime() > Date.now() - 5 * 60 * 1000;
+    const isOnline = (u: Pick<User, 'last_active'>) => !!u.last_active && parseUTCDate(u.last_active).getTime() > Date.now() - 5 * 60 * 1000;
     const filteredUsers = (users || []).filter((u) => {
         if (userSearch.trim()) {
             const q = userSearch.trim().toLowerCase();
-            const hay = `${u.username || ''} ${u.email || ''} ${(u as any).full_name || ''}`.toLowerCase();
+            const hay = `${u.username || ''} ${u.email || ''} ${u.full_name || ''}`.toLowerCase();
             if (!hay.includes(q)) return false;
         }
-        if (roleFilter.length && !roleFilter.includes(u.role as any)) return false;
+        if (roleFilter.length && !roleFilter.includes(u.role)) return false;
         if (statusFilter === 'active' && !u.is_active) return false;
         if (statusFilter === 'suspended' && u.is_active) return false;
         if (onlineOnly && !isOnline(u)) return false;
-        if (groupFilter !== 'all' && !((u as any).groups || []).some((g: any) => g.id === groupFilter)) return false;
+        if (groupFilter !== 'all' && !(u.groups || []).some((g) => g.id === groupFilter)) return false;
         return true;
     });
     const activeFilterCount =
@@ -205,7 +205,7 @@ export default function AdminPage() {
             toast.success(`User '${createForm.username}' created`);
             setIsCreateDialogOpen(false);
             setCreateForm({ username: '', email: '', password: '', full_name: '', role: UserRole.OPERATOR });
-        } catch (error: any) {
+        } catch (error) {
             setCreateFormError(apiErrorMessage(error, 'Failed to create user'));
         }
     };
@@ -228,7 +228,7 @@ export default function AdminPage() {
         setSelectedUser(user);
         setEditForm({
             role: (user.role as UserRole) || UserRole.OPERATOR,
-            groupIds: (user as any).groups?.map((g: any) => g.id) || []
+            groupIds: user.groups?.map((g) => g.id) || []
         });
         setIsEditDialogOpen(true);
     };
@@ -241,7 +241,7 @@ export default function AdminPage() {
                 data: {
                     role: editForm.role,
                     group_ids: editForm.groupIds
-                } as any
+                }
             });
             toast.success('User updated');
             setIsEditDialogOpen(false);
@@ -272,7 +272,7 @@ export default function AdminPage() {
         try {
             await deleteUser.mutateAsync(userId);
             toast.success('User deleted');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(getErrorMessage(error, 'Failed to delete user'));
         }
     };
@@ -291,7 +291,7 @@ export default function AdminPage() {
             setTempPassword(result.temporary_password);
             setIsPasswordDialogOpen(true);
             toast.success('Password reset');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(getErrorMessage(error, 'Failed to reset password'));
         }
     };
@@ -433,7 +433,7 @@ export default function AdminPage() {
                                 </CardHeader>
                                 <CardContent>
                                     <div className="text-2xl font-bold text-white">
-                                        {users?.filter(u => u.role === UserRole.ADMIN || u.role === 'read_only_admin' as any).length || 0}
+                                        {users?.filter(u => u.role === UserRole.ADMIN || u.role === UserRole.READ_ONLY_ADMIN).length || 0}
                                     </div>
                                 </CardContent>
                             </Card>
@@ -510,7 +510,7 @@ export default function AdminPage() {
                                                             <SelectTrigger className="h-8 bg-slate-950 border-slate-700 text-xs"><SelectValue /></SelectTrigger>
                                                             <SelectContent className="bg-slate-900 border-slate-800 text-slate-200">
                                                                 <SelectItem value="all">All groups</SelectItem>
-                                                                {(groups || []).map((g: any) => (
+                                                                {(groups || []).map((g) => (
                                                                     <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>
                                                                 ))}
                                                             </SelectContent>
@@ -566,12 +566,12 @@ export default function AdminPage() {
                                                 </TableCell>
                                                 <TableCell>
                                                     <div className="flex flex-wrap gap-1 max-w-[200px]">
-                                                        {(user as any).groups?.map((g: any) => (
+                                                        {user.groups?.map((g) => (
                                                             <Badge key={g.id} variant="secondary" className="text-[10px] bg-indigo-500/10 text-indigo-400 border-indigo-500/20">
                                                                 {g.name}
                                                             </Badge>
                                                         ))}
-                                                        {(!(user as any).groups || (user as any).groups.length === 0) && (
+                                                        {(!user.groups || user.groups.length === 0) && (
                                                             <span className="text-xs text-slate-600 italic text-[10px]">No groups</span>
                                                         )}
                                                     </div>
@@ -1081,7 +1081,7 @@ function SkillsAdminPanel() {
             await createCategory.mutateAsync({ name: newCatName.trim(), color: newCatColor });
             setNewCatName('');
             toast.success('Category created');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to create category'));
         }
     };
@@ -1091,7 +1091,7 @@ function SkillsAdminPanel() {
             await updateCategory.mutateAsync({ id: catId, name: editCatName, color: editCatColor });
             setEditingCat(null);
             toast.success('Category updated');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to update category'));
         }
     };
@@ -1102,7 +1102,7 @@ function SkillsAdminPanel() {
         try {
             await deleteCategory.mutateAsync(cat.id);
             toast.success('Category deleted');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to delete category'));
         }
     };
@@ -1114,7 +1114,7 @@ function SkillsAdminPanel() {
             setNewSkillName('');
             setNewSkillCatId('');
             toast.success('Skill created');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to create skill'));
         }
     };
@@ -1124,7 +1124,7 @@ function SkillsAdminPanel() {
         try {
             await deleteSkill.mutateAsync(skill.id);
             toast.success('Skill deleted');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to delete skill'));
         }
     };
@@ -1133,7 +1133,7 @@ function SkillsAdminPanel() {
         try {
             await seedSkills.mutateAsync();
             toast.success('Default skills seeded');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to seed skills'));
         }
     };

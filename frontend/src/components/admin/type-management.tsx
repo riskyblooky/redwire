@@ -72,7 +72,7 @@ function TypeManagerSection({ title, description, types, isLoading, onSave, onDe
         try {
             await onSave(formData, editingType?.id || null);
             resetForm();
-        } catch (error: any) {
+        } catch (error) {
             toast.error(getErrorMessage(error, `Failed to save ${title.toLowerCase()}`));
         } finally {
             setIsSaving(false);
@@ -84,7 +84,7 @@ function TypeManagerSection({ title, description, types, isLoading, onSave, onDe
         try {
             await onDelete(type.id);
             toast.success('Type deleted');
-        } catch (error: any) {
+        } catch (error) {
             toast.error(apiErrorMessage(error, 'Failed to delete type'));
         }
     };

@@ -30,7 +30,7 @@ export function useNotifications(limit = 20) {
         queryKey: ['notifications', limit],
         staleTime: 30_000,
         queryFn: async () => {
-            const { data } = await api.get<ListEnvelope<any>>(`/notifications?limit=${limit}`);
+            const { data } = await api.get<ListEnvelope<NotificationItem>>(`/notifications?limit=${limit}`);
             return data.items;
         },
         // WS ('notification' → invalidate ['notifications'] in dashboard-layout)

@@ -16,7 +16,7 @@ import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { activate } from '@/lib/a11y';
 import { readPref, writePref } from '@/lib/prefs';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
-import { useState, useEffect, useMemo, Suspense } from 'react';
+import { useState, useEffect, useMemo, Suspense, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
@@ -35,7 +35,7 @@ import {
 } from '@/components/ui/table';
 import { CustomFieldListHeads, CustomFieldListCells } from '@/components/custom-fields/custom-field-list-columns';
 import { Plus, Search, Eye, Pencil, Trash2, Bug, AlertTriangle, AlertCircle, Info, ShieldAlert, MessageSquare, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
-import { useFindingsPage, useDeleteFinding } from '@/lib/hooks/use-findings';
+import { useFindingsPage, useDeleteFinding, type FindingListItem } from '@/lib/hooks/use-findings';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { useDebounce } from '@/lib/hooks/use-debounce';
@@ -47,7 +47,14 @@ import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialo
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import Link from 'next/link';
 
-const FindingRow = ({ finding, router, severityColors, getSeverityIcon, handleDelete, isDeleting }: any) => {
+const FindingRow = ({ finding, router, severityColors, getSeverityIcon, handleDelete, isDeleting }: {
+    finding: FindingListItem;
+    router: ReturnType<typeof useRouter>;
+    severityColors: Record<string, string>;
+    getSeverityIcon: (severity: string) => ReactNode;
+    handleDelete: (id: string) => void;
+    isDeleting: boolean;
+}) => {
     const statuses = useFindingStatuses();
     const canEdit = useCanEdit(finding.engagement_id, 'finding', finding.created_by);
     const canDelete = useCanDelete(finding.engagement_id, 'finding', finding.created_by);
@@ -187,7 +194,7 @@ function FindingsList() {
             });
             toast.success('Finding deleted');
             refetch();
-        } catch (error: any) {
+        } catch (error) {
             console.error('Failed to delete finding:', error);
             toast.error(getErrorMessage(error, 'Failed to delete finding'));
         }

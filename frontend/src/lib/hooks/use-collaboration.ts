@@ -3,20 +3,67 @@ import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/auth-store';
 import { createReconnectPolicy, openAuthedSocket, wsUrl } from '@/lib/ws-reconnect';
 
-/**
- * A WebSocket event. Server nudges (utils.collaboration.broadcast_live)
- * always carry `type`, `actor_id` and `actor_username`; `activity_log`
- * events carry the resource fields; the rest is per event type.
- */
-export interface LiveMessage {
-    type: string;
-    actor_id?: string | null;
-    actor_username?: string | null;
-    resource_type?: string;
-    resource_id?: string;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    [field: string]: any;
+/** The notification pushed on a user's own channel (utils.collaboration.create_notification). */
+export interface LiveNotification {
+    id: string;
+    event_type: string;
+    title: string;
+    message: string | null;
+    link: string | null;
+    created_at: string;
 }
+
+/**
+ * Fields every server nudge (utils.collaboration.broadcast_live) carries:
+ * the acting user, or nulls for a system event.
+ */
+interface LiveNudge<T extends string> {
+    type: T;
+    actor_id: string | null;
+    actor_username: string | null;
+}
+
+/** An audit entry, broadcast by utils.collaboration.create_activity_log. */
+export interface ActivityLogEvent {
+    type: 'activity_log';
+    action: string;
+    resource_type: string;
+    resource_id: string;
+    user_id: string;
+    engagement_id: string;
+}
+
+/** Presence changes; the server adds the channel's full `active_users` list. */
+export type PresenceUpdateEvent = {
+    type: 'presence_update';
+    active_users?: PresenceUser[];
+} & (
+    | { action: 'joined' | 'identified'; user: PresenceUser }
+    | { action: 'left'; user_id: string }
+);
+
+/**
+ * A WebSocket event on a presence channel (routers/websocket.py,
+ * utils/collaboration.py). Discriminated on `type`.
+ */
+export type LiveMessage =
+    | ActivityLogEvent
+    | { type: 'notification'; notification: LiveNotification }
+    | PresenceUpdateEvent
+    | { type: 'cursor_update'; user_id: string; position: CursorPosition }
+    | { type: 'access_revoked' }
+    | (LiveNudge<'record_updated'> & { resource_type: string; resource_id: string; field: string })
+    | (LiveNudge<'note_created' | 'note_updated' | 'note_deleted'> & { note_id: string })
+    | (LiveNudge<'discussion_updated'> & { action: string; thread_id: string })
+    | (LiveNudge<'graph_layout_saved'> & { layout_id: string; layout_name: string; is_active?: boolean })
+    | (LiveNudge<'graph_layout_activated'> & { layout_id: string; layout_name: string })
+    | (LiveNudge<'graph_layout_deleted'> & { layout_id: string; was_active: boolean })
+    | (LiveNudge<'graph_layout_pinned'> & { pinned_by: string })
+    | (LiveNudge<'graph_layout_unpinned'> & { unpinned_by: string })
+    | LiveNudge<'graph_attacker_changed' | 'chain_links_changed' | 'infra_updated' | 'intel_updated'>;
+
+/** The `type` of every LiveMessage. */
+export type LiveMessageType = LiveMessage['type'];
 
 export interface PresenceUser {
     id: string;
@@ -117,7 +164,7 @@ function identify(ch: Channel) {
     }));
 }
 
-function handleMessage(ch: Channel, data: any) {
+function handleMessage(ch: Channel, data: LiveMessage) {
     for (const s of ch.subs) s.onMessage(data);
     if (data.type === 'presence_update') {
         if (data.active_users) {
@@ -158,8 +205,8 @@ async function connect(ch: Channel) {
 
     ws.onmessage = (event) => {
         ch.reconnect?.onMessage();
-        let data: any;
-        try { data = JSON.parse(event.data); } catch (e) { console.error('WS parse error', e); return; }
+        let data: LiveMessage;
+        try { data = JSON.parse(event.data) as LiveMessage; } catch (e) { console.error('WS parse error', e); return; }
         handleMessage(ch, data);
     };
 
@@ -277,7 +324,7 @@ export function useRecordUpdatedRefresh(queryKey: readonly unknown[]) {
     const keyRef = useRef(queryKey);
     keyRef.current = queryKey;
     useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-    return useCallback((data: any) => {
+    return useCallback((data: LiveMessage) => {
         if (data?.type !== 'record_updated') return;
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => queryClient.invalidateQueries({ queryKey: keyRef.current }), 600);
