@@ -489,7 +489,7 @@ async def get_engagement_counts(
     if Permission.VAULT_VIEW.value in held:
         counts["vault"] = await _count(VaultItem)
     if Permission.EVIDENCE_VIEW.value in held:
-        counts["attachments"] = await _count(Evidence)
+        counts["evidence"] = await _count(Evidence)
     if Permission.CLEANUP_VIEW.value in held:
         counts["cleanup"] = await _count(CleanupArtifact)
         counts["cleanup_pending"] = await _count(CleanupArtifact, CleanupArtifact.status.in_(list(status_roles.CLEANUP_OUTSTANDING)))
@@ -1208,7 +1208,7 @@ async def get_engagement_evidence(
         "mime_type": Evidence.mime_type,
         "created_by_username": func.lower(User.username),
         "unresolved_thread_count": unresolved,
-        # Attached to a finding, or not (the attachments table's Context column).
+        # Attached to a finding, or not (the Evidence table's Context column).
         "context": case((Evidence.finding_id.is_not(None), 1), else_=0),
     }
     rank = listing.search_rank(page.q, [Evidence.original_filename, Evidence.description]) if page.q else None

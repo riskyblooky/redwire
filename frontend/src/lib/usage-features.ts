@@ -139,7 +139,7 @@ const PAGE_RULES: [string, string, string, (p: string) => boolean][] = [
 
 const ENGAGEMENT_TAB_LABELS: Record<string, string> = {
     overview: 'Overview', team: 'Team', logs: 'Activity log', assets: 'Assets', testcases: 'Test cases',
-    findings: 'Findings', attack: 'Attack graph', notes: 'Notes', vault: 'Vault', attachments: 'Attachments',
+    findings: 'Findings', attack: 'Attack graph', notes: 'Notes', vault: 'Vault', attachments: 'Evidence list',
     cleanup: 'Cleanup', reporting: 'Reporting',
 };
 
@@ -164,7 +164,10 @@ export function pageKey(pathname: string | null, tab: string | null): string | n
     if (plugin) return `page.plugin.${slug(plugin[1])}`;
     if (/^\/engagements\/[^/]+$/.test(p) && p !== '/engagements/new') {
         if (!tab) return 'page.engagement.overview';
-        if ((ENGAGEMENT_TABS as readonly string[]).includes(tab)) return `page.engagement.${tab}`;
+        // The Evidence tab was "attachments": it keeps that name here, so its
+        // history carries over and it stays apart from the evidence detail page.
+        const t = tab === 'evidence' ? 'attachments' : tab;
+        if ((ENGAGEMENT_TABS as readonly string[]).includes(t)) return `page.engagement.${t}`;
         return 'page.engagement.plugin_tab';
     }
     if (p === '/admin') {

@@ -56,7 +56,7 @@ icons and colours are the same ones you'll see in the app:
 | <span class="rw-icon rw-icon-Bug text-red-400"></span> **Findings** | Your vulnerabilities — CVSS-scored, with evidence and links. |
 | <span class="rw-icon rw-icon-CheckSquare text-emerald-400"></span> **Test Cases** | What you tried, pass/fail, as a tree; linked to the findings they produced. |
 | <span class="rw-icon rw-icon-Server text-cyan-400"></span> **Assets** | Hosts, services, URLs, and other in-scope targets. |
-| <span class="rw-icon rw-icon-Paperclip text-pink-400"></span> **Attachments** | Evidence files (screenshots, PCAPs, output). |
+| <span class="rw-icon rw-icon-Paperclip text-pink-400"></span> **Evidence** | Files that back up findings and test cases: screenshots, PCAPs, tool output. |
 | <span class="rw-icon rw-icon-Lock text-amber-400"></span> **Vault** | Recovered credentials, keys, and tokens — encrypted at rest. |
 | <span class="rw-icon rw-icon-Sparkles text-lime-400"></span> **Cleanup** | Artifacts you dropped (accounts, keys, shells), tracked to *Cleaned*. |
 | <span class="rw-icon rw-icon-StickyNote text-teal-400"></span> **Notes** | Free-form working notes with Markdown + Mermaid + links. |

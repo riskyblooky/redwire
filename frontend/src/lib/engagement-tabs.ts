@@ -16,7 +16,7 @@ export const ENGAGEMENT_TAB_PERMISSIONS: Record<string, string[]> = {
     findings: ['finding_view'],
     attack: ['finding_view'],
     notes: ['note_view'],
-    attachments: ['evidence_view'],
+    evidence: ['evidence_view'],
     vault: ['vault_view'],
     cleanup: ['cleanup_view'],
     reporting: ['report_view', 'report_generate'],
@@ -41,6 +41,14 @@ export const PENDING_TAB = '';
  *  Until the permissions have loaded, an always-open tab shows and a gated
  *  one waits (PENDING_TAB) rather than bouncing a shared `?tab=vault` link to
  *  Overview, or mounting a tab whose requests would be refused. */
+/** Old `?tab=` values still opened by saved links and notifications. */
+const RENAMED_TABS: Record<string, string> = { attachments: 'evidence' };
+
+/** The current name of a `?tab=` value (renamed tabs map to their new name). */
+export function canonicalEngagementTab(tab: string): string {
+    return RENAMED_TABS[tab] ?? tab;
+}
+
 export function resolveEngagementTab(requested: string, can: (permission: string) => boolean, ready: boolean): string {
     if (!ready) return canSeeEngagementTab(requested, () => false) ? requested : PENDING_TAB;
     return canSeeEngagementTab(requested, can) ? requested : 'overview';

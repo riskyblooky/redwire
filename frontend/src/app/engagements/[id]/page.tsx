@@ -10,7 +10,7 @@
  *
  *  - Tab components (overview-tab, findings-tab, assets-tab, testcases-tab,
  *    team-tab, vault-tab, cleanup-tab, reporting-tab, notes-tab,
- *    attachments-tab) are lazy-loaded and handle their own data fetching.
+ *    evidence-tab) are lazy-loaded and handle their own data fetching.
  *
  *  - Page-level dialogs (Vault Create & Link, Link Asset to Test Case,
  *    Client Detail Modal, Team Management) are rendered here because
@@ -56,7 +56,7 @@ import { AccessDenied } from '@/components/ui/access-denied';
 import { useQueryClient as useQC } from '@tanstack/react-query';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { TeamManagementDialog } from '@/components/engagements/team-management-dialog';
-import { AttachmentsTab } from '@/components/engagements/attachments-tab';
+import { EvidenceTab } from '@/components/engagements/evidence-tab';
 import { ActivityTab } from '@/components/engagements/activity-tab';
 import { ReportingTab } from '@/components/engagements/reporting-tab';
 import { EngagementMarkingBanner } from '@/components/marking/engagement-marking-banner';
@@ -76,7 +76,7 @@ import { QuickCreateVaultDialog, QuickCreateCleanupDialog, type QuickLinkTarget 
 import { useClients, useClientTypes } from '@/lib/hooks/use-clients';
 import { ClientDetailModal } from '@/components/clients/client-detail-modal';
 import { useCanEdit, useCanDelete, useEngagementAccess, usePermission } from '@/lib/hooks/use-permissions';
-import { canSeeEngagementTab, resolveEngagementTab } from '@/lib/engagement-tabs';
+import { canSeeEngagementTab, canonicalEngagementTab, resolveEngagementTab } from '@/lib/engagement-tabs';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { Spinner } from '@/components/ui/spinner';
 
@@ -97,7 +97,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
     const [viewClientDetail, setViewClientDetail] = useState(false);
 
     useEffect(() => {
-        const tab = searchParams?.get('tab') || 'overview';
+        const tab = canonicalEngagementTab(searchParams?.get('tab') || 'overview');
         setActiveTab(tab);
     }, [searchParams]);
 
@@ -382,16 +382,16 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                                 )}
                             </TabsTrigger>
                         )}
-                        {showTab('attachments') && (
+                        {showTab('evidence') && (
                             <TabsTrigger
-                                value="attachments"
+                                value="evidence"
                                 className="rounded-lg px-3 py-2 data-[state=active]:bg-pink-500/10 data-[state=active]:text-pink-400 data-[state=active]:border-pink-500/30 hover:border-pink-500/20 hover:text-pink-400/80 border border-transparent transition-all duration-300 group"
                             >
                                 <Paperclip className="h-4 w-4 mr-2 shrink-0 group-data-[state=active]:scale-110 transition-transform" />
-                                <span className="font-semibold">Attachments</span>
-                                {(counts?.attachments ?? 0) > 0 && (
+                                <span className="font-semibold">Evidence</span>
+                                {(counts?.evidence ?? 0) > 0 && (
                                     <Badge variant="secondary" className="ml-2 bg-pink-500/20 text-pink-400 border-none px-1.5 h-4 text-[10px]">
-                                        {counts?.attachments}
+                                        {counts?.evidence}
                                     </Badge>
                                 )}
                             </TabsTrigger>
@@ -532,8 +532,8 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                     </TabsContent>
 
 
-                    <TabsContent value="attachments" className="mt-0 focus-visible:outline-hidden focus-visible:ring-0">
-                        <AttachmentsTab engagementId={id} />
+                    <TabsContent value="evidence" className="mt-0 focus-visible:outline-hidden focus-visible:ring-0">
+                        <EvidenceTab engagementId={id} />
                     </TabsContent>
                     {/* Plugin-registered tab content. The wrapper picks
                         the value that matches the TabsTrigger above so

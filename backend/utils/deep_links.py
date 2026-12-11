@@ -28,7 +28,7 @@ def resource_link(resource_type: Optional[str], resource_id: Optional[str],
         if rt in ("cleanup", "cleanup_artifact"):
             return f"/engagements/{eid}?tab=cleanup"
         if rt == "evidence":
-            return f"/engagements/{eid}?tab=attachments"
+            return f"/engagements/{eid}?tab=evidence"
         if rt == "report_layout":
             return f"/engagements/{eid}?tab=reporting"
         if rt == "report_section":

@@ -39,7 +39,7 @@ def test_comment_and_automation_links_agree():
         ("vault", "v1"): "/engagements/e1?tab=vault",  # pre-rename rows
         ("cleanup_artifact", "c1"): "/engagements/e1?tab=cleanup",
         ("report_section", "s1"): "/engagements/e1?tab=reporting&sectionId=s1",
-        ("evidence", "x1"): "/engagements/e1?tab=attachments",
+        ("evidence", "x1"): "/engagements/e1?tab=evidence",
         ("report_layout", "l1"): "/engagements/e1?tab=reporting",
     }
     for (rt, rid), want in cases.items():

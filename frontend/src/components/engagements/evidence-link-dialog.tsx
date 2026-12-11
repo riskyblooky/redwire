@@ -37,7 +37,7 @@ const TABS: { key: LinkKind; label: string; icon: React.ElementType; color: stri
 ];
 
 /**
- * Single-target link picker for an attachment (evidence). Evidence attaches to
+ * Single-target link picker for an evidence file (evidence). Evidence attaches to
  * at most one finding OR one test case, so this is a radio-style pick with a
  * clear ("Not linked") option — not the multi-select LinkEntityDialog.
  */
@@ -107,7 +107,7 @@ export function EvidenceLinkDialog({ open, onOpenChange, engagementId, evidence,
                 <DialogHeader className="px-4 pt-4 pb-3 border-b border-slate-800/60">
                     <DialogTitle className="text-base font-semibold flex items-center gap-2">
                         <Link2 className="h-4 w-4 text-indigo-400" />
-                        Link Attachment
+                        Link Evidence
                     </DialogTitle>
                     <p className="text-xs text-slate-500 mt-0.5 truncate">
                         Attach <span className="text-slate-300">{evidence?.original_filename}</span> to a finding or test case.
@@ -190,7 +190,7 @@ export function EvidenceLinkDialog({ open, onOpenChange, engagementId, evidence,
                 {/* Footer */}
                 <DialogFooter className="flex items-center justify-between sm:justify-between px-4 py-2 border-t border-slate-800/60">
                     <span className="text-xs text-slate-500 truncate max-w-[240px]">
-                        {selectedLabel ? <>Linking to <span className="text-slate-300">{selectedLabel}</span></> : 'Not linked (engagement attachment)'}
+                        {selectedLabel ? <>Linking to <span className="text-slate-300">{selectedLabel}</span></> : 'Not linked (engagement evidence)'}
                     </span>
                     <div className="flex gap-2">
                         <Button variant="outline" className="border-slate-700 text-slate-400 hover:text-white" onClick={() => onOpenChange(false)}>Cancel</Button>

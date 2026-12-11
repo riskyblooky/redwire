@@ -15,7 +15,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { Spinner } from '@/components/ui/spinner';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 
-interface AttachmentQuickAddDialogProps {
+interface EvidenceQuickAddDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     /** One of these must be set — determines which entity the upload links to. */
@@ -30,13 +30,13 @@ interface AttachmentQuickAddDialogProps {
  * findings and testcases tabs to attach a file to the row's entity
  * without leaving the table.
  */
-export function AttachmentQuickAddDialog({
+export function EvidenceQuickAddDialog({
     open,
     onOpenChange,
     findingId,
     testcaseId,
     entityName,
-}: AttachmentQuickAddDialogProps) {
+}: EvidenceQuickAddDialogProps) {
     const uploadLimits = useUploadLimits();
     const [file, setFile] = useState<File | null>(null);
     const [description, setDescription] = useState('');
@@ -56,10 +56,10 @@ export function AttachmentQuickAddDialog({
         if (!file) return;
         try {
             await upload.mutateAsync({ file, description: description || undefined, includeInReport });
-            toast.success('Attachment uploaded');
+            toast.success('Evidence uploaded');
             onOpenChange(false);
         } catch (err) {
-            toast.error(apiErrorMessage(err, 'Failed to upload attachment'));
+            toast.error(apiErrorMessage(err, 'Failed to upload evidence'));
         }
     };
 
@@ -69,7 +69,7 @@ export function AttachmentQuickAddDialog({
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <Paperclip className="h-5 w-5 text-primary" />
-                        Quick Add Attachment
+                        Quick Add Evidence
                     </DialogTitle>
                     {entityName && (
                         <DialogDescription className="text-slate-400">

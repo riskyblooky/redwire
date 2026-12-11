@@ -135,7 +135,7 @@ class EngagementCounts(ResponseModel):
     attack_techniques: Optional[int] = None
     notes: Optional[int] = None
     vault: Optional[int] = None
-    attachments: Optional[int] = None
+    evidence: Optional[int] = None
     cleanup: Optional[int] = None
     cleanup_pending: Optional[int] = None
 

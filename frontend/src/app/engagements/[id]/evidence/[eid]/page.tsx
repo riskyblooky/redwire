@@ -1,7 +1,7 @@
 /**
  * engagements/[id]/evidence/[eid]/page.tsx — Evidence Detail Page
  *
- * View and manage a single evidence attachment. Features:
+ * View and manage a single evidence file. Features:
  *  - Image preview with lightbox and inline ImageEditor (crop/annotate)
  *  - Editable description, toggle "include in report" status
  *  - File metadata sidebar (uploader, date, size, MIME type)
@@ -85,7 +85,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
     const { data: users } = useUsers();
     const queryClient = useQueryClient();
 
-    // Live content updates: a teammate's edit to this attachment refreshes it in place.
+    // Live content updates: a teammate's edit to this evidence refreshes it in place.
     useLiveInvalidate({ types: ['evidence'], id: eid, keys: [['evidence', eid]] });
 
     const { data: exifData, isLoading: isLoadingExif } = useEvidenceExif(eid, evidence?.mime_type);
@@ -117,7 +117,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
         return () => { cancelled = true; };
     }, [eid]);
 
-    // Inline text/CSV preview for editable text attachments (mirrors the image preview).
+    // Inline text/CSV preview for editable text evidence (mirrors the image preview).
     useEffect(() => {
         if (!fileUrl || !evidence || !(isTextEditable(evidence.mime_type, evidence.original_filename) || isCsv(evidence.mime_type, evidence.original_filename))) {
             setTextPreview(null);
@@ -134,13 +134,13 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
 
     const handleDelete = async () => {
         if (!evidence) return;
-        if (!await confirmDialog({ title: 'Delete Attachment', description: `Delete attachment "${evidence.original_filename}"? This cannot be undone.`, confirmLabel: 'Delete' })) return;
+        if (!await confirmDialog({ title: 'Delete Evidence', description: `Delete evidence "${evidence.original_filename}"? This cannot be undone.`, confirmLabel: 'Delete' })) return;
         try {
             await deleteEvidence.mutateAsync(evidence);
-            toast.success('Attachment deleted');
-            router.push(`/engagements/${id}?tab=attachments`);
+            toast.success('Evidence deleted');
+            router.push(`/engagements/${id}?tab=evidence`);
         } catch (err) {
-            toast.error('Failed to delete attachment');
+            toast.error('Failed to delete evidence');
         }
     };
 
@@ -171,16 +171,16 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
         }
     };
 
-    // Open an editor, but warn first if the attachment is locked by chain of
+    // Open an editor, but warn first if the evidence is locked by chain of
     // custody (parent finding's status is evidence-locked) — the save would be rejected with a 409,
     // so let the user back out before spending effort editing.
     const openEditor = async (which: 'image' | 'text' | 'csv') => {
         const locked = !!evidence?.finding_id && findingStatuses.has(evidence?.finding_status, 'evidence_locked');
         if (locked) {
             const ok = await confirmDialog({
-                title: 'Attachment is locked',
+                title: 'Evidence is locked',
                 description:
-                    `The parent finding is ${findingStatuses.label(evidence?.finding_status)}, so this attachment is locked for chain-of-custody integrity. Any edit will be rejected when you try to save. Open the editor anyway?`,
+                    `The parent finding is ${findingStatuses.label(evidence?.finding_status)}, so this evidence is locked for chain-of-custody integrity. Any edit will be rejected when you try to save. Open the editor anyway?`,
                 confirmLabel: 'Open anyway',
                 variant: 'warning',
             });
@@ -192,8 +192,8 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
     };
 
     const handleBack = () => {
-        if (source === 'attachments') {
-            router.push(`/engagements/${id}?tab=attachments`);
+        if (source === 'evidence' || source === 'attachments') { // 'attachments': links from before the tab was renamed
+            router.push(`/engagements/${id}?tab=evidence`);
         } else if (source === 'finding' && evidence?.finding_id) {
             // Reconstruct the return path with context
             const returnEngagementId = searchParams?.get('returnEngagementId');
@@ -210,7 +210,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
             if (evidence?.finding_id) {
                 router.push(`/findings/${evidence.finding_id}`);
             } else {
-                router.push(`/engagements/${id}?tab=attachments`);
+                router.push(`/engagements/${id}?tab=evidence`);
             }
         }
     };
@@ -226,7 +226,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
     }
 
     if (!evidence) {
-        return <RecordUnavailable error={evidenceError} noun="Evidence" backPath={`/engagements/${id}?tab=attachments`} />;
+        return <RecordUnavailable error={evidenceError} noun="Evidence" backPath={`/engagements/${id}?tab=evidence`} />;
     }
 
     const isImage = evidence.mime_type?.startsWith('image/');
@@ -419,7 +419,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                             </div>
                                             <div className="space-y-1">
                                                 <p className="font-semibold text-slate-300">Preview Not Available</p>
-                                                <p className="text-sm">Previews are currently limited to image files. Please download this attachment to view its contents.</p>
+                                                <p className="text-sm">Previews are currently limited to image files. Please download this file to view its contents.</p>
                                             </div>
                                             <Button
                                                 variant="outline"
@@ -451,14 +451,14 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                     <div className="space-y-6">
                         <Card className="border-slate-800 bg-slate-900/40 backdrop-blur-sm sticky top-6">
                             <CardHeader>
-                                <CardTitle className="text-lg text-white">Attachment Details</CardTitle>
+                                <CardTitle className="text-lg text-white">Evidence Details</CardTitle>
                                 <CardDescription>Operational metadata and context</CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-6">
                                 {/* Context & Report Status */}
                                 <div className="flex items-center gap-2 flex-wrap">
                                     <Badge variant="outline" className="text-[10px] uppercase tracking-wider bg-slate-800 text-slate-400 border-slate-700">
-                                        {evidence.finding_id ? 'Finding Attachment' : evidence.testcase_id ? 'Test Case Attachment' : 'Engagement Attachment'}
+                                        {evidence.finding_id ? 'Finding Evidence' : evidence.testcase_id ? 'Test Case Evidence' : 'Engagement Evidence'}
                                     </Badge>
                                     <Button
                                         variant="outline"

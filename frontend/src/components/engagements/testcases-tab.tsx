@@ -40,7 +40,7 @@ import {
     useLinkTestCaseToFinding, useUnlinkTestCaseFromFinding, useLinkTestCaseToAsset, useUnlinkTestCaseFromAsset, useLinkTestCaseToVaultItem, useUnlinkTestCaseFromVaultItem, useLinkTestCaseToCleanup, useUnlinkTestCaseFromCleanup,
 } from '@/lib/hooks/use-entity-links';
 import { LinkEntityDialog, LinkedIdMap, LinkResourceType } from '@/components/ui/link-entity-dialog';
-import { AttachmentQuickAddDialog } from '@/components/ui/attachment-quick-add-dialog';
+import { EvidenceQuickAddDialog } from '@/components/ui/evidence-quick-add-dialog';
 import { useEngagementNoteLinks, type NoteLinkRef } from '@/lib/hooks/use-notes';
 import type { QuickLinkTarget } from './quick-create-dialogs';
 import { usePermission, useCanEdit, useCanDelete, useEngagementAccess } from '@/lib/hooks/use-permissions';
@@ -166,7 +166,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
     const testcaseInfraItems = eLinks?.infra?.testcase?.[testcase.id] || [];
     const [intelDetailId, setIntelDetailId] = useState<string | null>(null);
     const [linkDialogOpen, setLinkDialogOpen] = useState(false);
-    const [attachmentDialogOpen, setAttachmentDialogOpen] = useState(false);
+    const [evidenceDialogOpen, setEvidenceDialogOpen] = useState(false);
     const [chainDialogOpen, setChainDialogOpen] = useState(false);
 
     // Unified link/unlink wiring (matches the testcase detail sheet pattern)
@@ -344,7 +344,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
                                         {quick.finding && <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" {...track('finding.create')} onClick={(e) => { e.stopPropagation(); router.push(`/findings/new?engagementId=${engagementId}&testCaseId=${testcase.id}`); }}><Bug className="h-4 w-4 mr-2" />Finding</DropdownMenuItem>}
                                         {quick.cleanup && <DropdownMenuItem className="text-lime-400 focus:bg-lime-500/10 focus:text-lime-400" {...track('cleanup.create')} onClick={(e) => { e.stopPropagation(); onAddCleanup({ type: 'testcase', id: testcase.id, name: testcase.title }); }}><Sparkles className="h-4 w-4 mr-2" />Cleanup Artifact</DropdownMenuItem>}
                                         {quick.vault && <DropdownMenuItem className="text-amber-400 focus:bg-amber-500/10 focus:text-amber-400" {...track('vault.create')} onClick={(e) => { e.stopPropagation(); onAddVaultItem({ type: 'testcase', id: testcase.id, name: testcase.title }); }}><Lock className="h-4 w-4 mr-2" />Vault Item</DropdownMenuItem>}
-                                        {quick.attachment && <DropdownMenuItem className="text-pink-400 focus:bg-pink-500/10 focus:text-pink-400" onClick={(e) => { e.stopPropagation(); setAttachmentDialogOpen(true); }}><Paperclip className="h-4 w-4 mr-2" />Attachment</DropdownMenuItem>}
+                                        {quick.attachment && <DropdownMenuItem className="text-pink-400 focus:bg-pink-500/10 focus:text-pink-400" onClick={(e) => { e.stopPropagation(); setEvidenceDialogOpen(true); }}><Paperclip className="h-4 w-4 mr-2" />Evidence</DropdownMenuItem>}
                                     </DropdownMenuSubContent>
                                 </DropdownMenuPortal>
                             </DropdownMenuSub>
@@ -379,9 +379,9 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
                 entityName={testcase.title}
                 canEdit={canEditChain}
             />
-            <AttachmentQuickAddDialog
-                open={attachmentDialogOpen}
-                onOpenChange={setAttachmentDialogOpen}
+            <EvidenceQuickAddDialog
+                open={evidenceDialogOpen}
+                onOpenChange={setEvidenceDialogOpen}
                 testcaseId={testcase.id}
                 entityName={testcase.title}
             />

@@ -243,7 +243,7 @@ export interface EngagementCounts {
     findings_critical?: number;
     notes?: number;
     vault?: number;
-    attachments?: number;
+    evidence?: number;
     cleanup?: number;
     cleanup_pending?: number;
     attack_techniques?: number;

@@ -82,11 +82,11 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
 
-interface AttachmentsTabProps {
+interface EvidenceTabProps {
     engagementId: string;
 }
 
-const ATTACHMENTS_COLUMNS: ColumnDef[] = [
+const EVIDENCE_COLUMNS: ColumnDef[] = [
     { key: 'file',      label: 'File',       required: true },
     { key: 'context',   label: 'Context' },
     { key: 'linkedTo',  label: 'Linked To' },
@@ -97,7 +97,7 @@ const ATTACHMENTS_COLUMNS: ColumnDef[] = [
     { key: 'actions',   label: 'Actions',    required: true },
 ];
 
-interface AttachmentRowProps {
+interface EvidenceRowProps {
     item: Evidence;
     engagementId: string;
     router: ReturnType<typeof useRouter>;
@@ -108,7 +108,7 @@ interface AttachmentRowProps {
     col?: (key: string) => boolean;
 }
 
-const AttachmentRow = ({ item, engagementId, router, getFileIcon, handleToggleReportStatus, handleDelete, onLink, col = () => true }: AttachmentRowProps) => {
+const EvidenceRow = ({ item, engagementId, router, getFileIcon, handleToggleReportStatus, handleDelete, onLink, col = () => true }: EvidenceRowProps) => {
     const canEdit = useCanEdit(engagementId, 'evidence', item.created_by);
     const canDelete = useCanDelete(engagementId, 'evidence', item.created_by);
 
@@ -116,7 +116,7 @@ const AttachmentRow = ({ item, engagementId, router, getFileIcon, handleToggleRe
         <TableRow
             key={item.id}
             className="border-slate-800 hover:bg-slate-800/30 group cursor-pointer"
-            {...activate(() => router.push(`/engagements/${engagementId}/evidence/${item.id}?source=attachments`))}
+            {...activate(() => router.push(`/engagements/${engagementId}/evidence/${item.id}?source=evidence`))}
         >
             <TableCell>
                 <div className="flex items-center gap-3">
@@ -149,7 +149,7 @@ const AttachmentRow = ({ item, engagementId, router, getFileIcon, handleToggleRe
                 ) : item.testcase_id ? (
                     <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Test Case Evidence</Badge>
                 ) : (
-                    <Badge variant="outline" className="text-[10px] bg-blue-500/10 text-blue-500 border-blue-500/20">Engagement Attachment</Badge>
+                    <Badge variant="outline" className="text-[10px] bg-blue-500/10 text-blue-500 border-blue-500/20">Engagement Evidence</Badge>
                 )}
             </TableCell>}
             {col('linkedTo') && <TableCell>
@@ -271,8 +271,8 @@ const AttachmentRow = ({ item, engagementId, router, getFileIcon, handleToggleRe
     );
 };
 
-/** URL keys of the attachments list (prefixed e_ on the engagement page). */
-function attachmentListSpec() {
+/** URL keys of the evidence list (prefixed e_ on the engagement page). */
+function evidenceListSpec() {
     return {
         q: { kind: 'string' },
         sort: { kind: 'enum', values: ['created_at', 'original_filename', 'context', 'file_size', 'created_by_username'], default: readPref('redwire_sort_attachments_field') || 'created_at' },
@@ -282,12 +282,12 @@ function attachmentListSpec() {
     } satisfies ParamSpec;
 }
 
-export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
+export function EvidenceTab({ engagementId }: EvidenceTabProps) {
     const uploadLimits = useUploadLimits();
     const router = useRouter();
     // View state lives in the URL (e_-prefixed: the engagement page hosts
     // several lists); the sort default is the last one this browser used.
-    const evSpec = useMemo(() => attachmentListSpec(), []);
+    const evSpec = useMemo(() => evidenceListSpec(), []);
     const [ep, setEp] = useListParams(evSpec, 'e_');
     const { data: evPage, isLoading, isFetching: evFetching } = useEngagementEvidencePage(engagementId, {
         q: ep.q || undefined, sort_by: ep.sort, sort_order: ep.dir as 'asc' | 'desc', ...toSkipLimit(ep.page, ep.size),
@@ -321,7 +321,8 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
         writePref('redwire_sort_attachments_order', order);
     };
 
-    const [visibleCols, toggleCol] = useColumnVisibility('redwire_col_attachments', ATTACHMENTS_COLUMNS);
+    // Stored prefs keep their pre-rename keys, so nobody's sort or columns reset.
+    const [visibleCols, toggleCol] = useColumnVisibility('redwire_col_attachments', EVIDENCE_COLUMNS);
     const col = (key: string) => visibleCols.has(key);
 
 
@@ -365,16 +366,16 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
 
     const handleDelete = async (item: Evidence) => {
         const confirmed = await confirm({
-            title: 'Delete Attachment',
-            description: 'Are you sure you want to delete this attachment?',
+            title: 'Delete Evidence',
+            description: 'Are you sure you want to delete this evidence?',
         });
         if (!confirmed) return;
 
         try {
             await deleteEvidence.mutateAsync(item);
-            toast.success('Attachment deleted');
+            toast.success('Evidence deleted');
         } catch (err) {
-            toast.error(getErrorMessage(err, 'Failed to delete attachment'));
+            toast.error(getErrorMessage(err, 'Failed to delete evidence'));
         }
     };
 
@@ -391,15 +392,15 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
             <CardHeader className="flex flex-row items-center justify-between">
                 <div>
                     <CardTitle className="text-white">Engagement Evidence</CardTitle>
-                    <CardDescription>All attachments on this engagement</CardDescription>
+                    <CardDescription>All evidence on this engagement</CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
                     <div className="relative w-64 mr-2">
                         <Search className="absolute left-2 top-2.5 h-4 w-4 text-slate-400" />
-                        <Input placeholder="Search attachments…" className="pl-8 bg-slate-900/50 border-slate-700 text-xs h-9" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                        <Input placeholder="Search evidence…" className="pl-8 bg-slate-900/50 border-slate-700 text-xs h-9" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
                     </div>
-                    {!isLoading && <ResultCount count={evTotal} total={evAll?.total} noun="attachment" className="mr-1" />}
-                    <ColumnToggle columns={ATTACHMENTS_COLUMNS} visible={visibleCols} onToggle={toggleCol} />
+                    {!isLoading && <ResultCount count={evTotal} total={evAll?.total} noun="evidence" className="mr-1" />}
+                    <ColumnToggle columns={EVIDENCE_COLUMNS} visible={visibleCols} onToggle={toggleCol} />
                     {canCreateEvidence && (
                         <Button
                             onClick={() => setIsUploadDialogOpen(true)}
@@ -407,7 +408,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
                             className="bg-primary hover:bg-primary/90"
                         >
                             <Plus className="h-4 w-4 mr-2" />
-                            Upload Attachment
+                            Upload Evidence
                         </Button>
                     )}
                 </div>
@@ -418,7 +419,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
                         <Spinner size="lg" className="text-primary" />
                     </div>
                 ) : evidence.length === 0 ? (
-                    <EmptyState icon={FileIcon} title={ep.q ? 'No attachments match your search' : 'No attachments yet'} />
+                    <EmptyState icon={FileIcon} title={ep.q ? 'No evidence match your search' : 'No evidence yet'} />
                 ) : (
                     <div className="overflow-x-auto">
                         <Table>
@@ -438,7 +439,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
                             </TableHeader>
                             <TableBody>
                                 {filteredEvidence.map((item) => (
-                                    <AttachmentRow
+                                    <EvidenceRow
                                         key={item.id}
                                         item={item}
                                         engagementId={engagementId}
@@ -469,7 +470,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
                     if (!linkingItem) return;
                     try {
                         await updateEvidence.mutateAsync({ id: linkingItem.id, findingId, testcaseId });
-                        toast.success(findingId || testcaseId ? 'Attachment linked' : 'Attachment unlinked');
+                        toast.success(findingId || testcaseId ? 'Evidence linked' : 'Evidence unlinked');
                     } catch (err) {
                         toast.error(getErrorMessage(err, 'Failed to update link'));
                     }
@@ -479,7 +480,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
             <Dialog open={isUploadDialogOpen} onOpenChange={setIsUploadDialogOpen}>
                 <DialogContent className="bg-slate-950 border-slate-800 text-white">
                     <DialogHeader>
-                        <DialogTitle>Upload Engagement Attachment</DialogTitle>
+                        <DialogTitle>Upload Engagement Evidence</DialogTitle>
                         <DialogDescription>
                             Attach a file directly to this engagement (e.g., Scope, RoE, notes).
                         </DialogDescription>
@@ -508,7 +509,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
                             <Label htmlFor="description">Description</Label>
                             <Textarea
                                 id="description"
-                                placeholder="Describe this attachment..."
+                                placeholder="Describe this evidence..."
                                 value={description}
                                 onChange={(e) => setDescription(e.target.value)}
                                 className="bg-slate-900 border-slate-700 text-white"

@@ -935,13 +935,13 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                 filename: previewResult.filename,
                 engagementId,
             });
-            toast.success('Report saved to engagement attachments', {
+            toast.success('Report saved to engagement evidence', {
                 action: {
-                    label: 'View Attachments',
+                    label: 'View Evidence',
                     onClick: () => {
                         window.location.hash = '';
                         const params = new URLSearchParams(window.location.search);
-                        params.set('tab', 'attachments');
+                        params.set('tab', 'evidence');
                         window.history.replaceState(null, '', `${window.location.pathname}?${params}`);
                         window.location.reload();
                     },
@@ -1463,7 +1463,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                     <div>
                                         <span className="text-sm font-medium text-slate-300 group-hover:text-white transition-colors flex items-center gap-1.5">
                                             <Package className="h-3.5 w-3.5 text-indigo-400" />
-                                            Include Attachments
+                                            Include Evidence Files
                                         </span>
                                         <p className="text-xs text-slate-500">Bundle evidence files marked for report inclusion</p>
                                     </div>

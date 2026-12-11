@@ -26,7 +26,7 @@ const ENTRIES: { match: (p: string) => boolean; help: PageHelp }[] = [
         match: p => /^\/engagements\/[^/]+/.test(p),
         help: {
             title: 'Engagement workspace',
-            body: 'Everything for this engagement lives in the tabs: **Findings**, **Test Cases**, **Assets**, **Attachments** (evidence), **Vault** (credentials), **Cleanup**, **Notes**, **ATT&CK**, **Activity**, and **Reporting**. Each tab loads on demand, and the count badges show totals. The **Overview** summarises status, team, and recent activity.',
+            body: 'Everything for this engagement lives in the tabs: **Findings**, **Test Cases**, **Assets**, **Evidence** (files and screenshots), **Vault** (credentials), **Cleanup**, **Notes**, **ATT&CK**, **Activity**, and **Reporting**. Each tab loads on demand, and the count badges show totals. The **Overview** summarises status, team, and recent activity.',
             doc: 'user',
         },
     },

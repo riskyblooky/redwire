@@ -9,7 +9,7 @@ import { cn, formatBytes } from '@/lib/utils';
 
 /**
  * Shared upload affordance for every engagement-scoped attachment surface
- * (finding evidence, testcase evidence, engagement attachments, intel
+ * (finding evidence, testcase evidence, engagement evidence, intel
  * attachments, engagement + infra vault files).
  *
  * Deliberately presentational: it produces a validated `File[]` and hands

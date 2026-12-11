@@ -208,8 +208,8 @@ export function AssetImportDialog({ open, onOpenChange, engagementId }: AssetImp
 
                     {!result && (
                         <p className="text-[11px] text-slate-500">
-                            The uploaded file is automatically saved to the engagement as an
-                            attachment (excluded from the report) so the source is kept on record.
+                            The uploaded file is automatically saved to the engagement as
+                            evidence (excluded from the report) so the source is kept on record.
                         </p>
                     )}
 

@@ -69,7 +69,7 @@ import {
 } from '@/lib/hooks/use-entity-links';
 import { useLinkAssetToFinding, useUnlinkAssetFromFinding } from '@/lib/hooks/use-entity-links';
 import { LinkEntityDialog, LinkedIdMap, LinkResourceType } from '@/components/ui/link-entity-dialog';
-import { AttachmentQuickAddDialog } from '@/components/ui/attachment-quick-add-dialog';
+import { EvidenceQuickAddDialog } from '@/components/ui/evidence-quick-add-dialog';
 import {
     Tooltip as RadixTooltip,
     TooltipContent as RadixTooltipContent,
@@ -132,7 +132,7 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
     const findingInfraItems = eLinks?.infra?.finding?.[finding.id] || [];
     const [intelDetailId, setIntelDetailId] = useState<string | null>(null);
     const [linkDialogOpen, setLinkDialogOpen] = useState(false);
-    const [attachmentDialogOpen, setAttachmentDialogOpen] = useState(false);
+    const [evidenceDialogOpen, setEvidenceDialogOpen] = useState(false);
     const [chainDialogOpen, setChainDialogOpen] = useState(false);
 
     // Unified link/unlink wiring (vault, cleanup, asset; intel/infra handled by the dialog internally)
@@ -300,7 +300,7 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
                                         </DropdownMenuItem>
                                         )}
                                         {quick.attachment && (
-                                        <DropdownMenuItem className="text-pink-400 focus:bg-pink-500/10 focus:text-pink-400" onClick={(e) => { e.stopPropagation(); setAttachmentDialogOpen(true); }}>
+                                        <DropdownMenuItem className="text-pink-400 focus:bg-pink-500/10 focus:text-pink-400" onClick={(e) => { e.stopPropagation(); setEvidenceDialogOpen(true); }}>
                                             <Paperclip className="h-4 w-4 mr-2" />Attachment
                                         </DropdownMenuItem>
                                         )}
@@ -348,9 +348,9 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
                 entityName={finding.title}
                 canEdit={canEditChain}
             />
-            <AttachmentQuickAddDialog
-                open={attachmentDialogOpen}
-                onOpenChange={setAttachmentDialogOpen}
+            <EvidenceQuickAddDialog
+                open={evidenceDialogOpen}
+                onOpenChange={setEvidenceDialogOpen}
                 findingId={finding.id}
                 entityName={finding.title}
             />

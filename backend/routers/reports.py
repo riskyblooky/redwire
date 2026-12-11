@@ -767,11 +767,11 @@ async def save_report_to_engagement(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Save a generated report as an engagement attachment.
+    """Save a generated report as engagement evidence.
 
     Accepts the report blob, uploads it to storage, and creates an Evidence
     record linked to the engagement (standalone — no finding).  The saved
-    report will appear in the engagement's Attachments tab.
+    report will appear in the engagement's Evidence tab.
     """
     from models.evidence import Evidence
 
@@ -786,7 +786,7 @@ async def save_report_to_engagement(
             detail="Engagement not found",
         )
 
-    # 2. Permission check: generating the report AND adding an attachment
+    # 2. Permission check: generating the report AND adding evidence
     # (it lands as Evidence, so EVIDENCE_CREATE applies as for any upload).
     for perm in (Permission.REPORT_GENERATE, Permission.EVIDENCE_CREATE):
         await require_engagement_perm(current_user, engagement_id, perm, db,
@@ -841,12 +841,12 @@ async def save_report_to_engagement(
         resource_type="evidence",
         resource_id=new_evidence.id,
         resource_name=filename,
-        details=f"Saved generated report as attachment: {filename}",
+        details=f"Saved generated report as evidence: {filename}",
     )
 
     return {
         "id": new_evidence.id,
         "filename": filename,
         "file_size": file_size,
-        "message": "Report saved to engagement attachments",
+        "message": "Report saved to engagement evidence",
     }
