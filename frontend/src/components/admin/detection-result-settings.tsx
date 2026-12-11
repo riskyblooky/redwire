@@ -31,6 +31,7 @@ import {
     type DetectionOutcome, type DetectionResultDef, type DetectionResultInput,
 } from '@/lib/hooks/use-detection-results';
 import { submitOnEnter } from '@/lib/submit-on-enter';
+import { pluralize } from '@/lib/utils';
 
 const ASSESSED_OUTCOMES: DetectionOutcome[] = ['detected', 'partial', 'missed'];
 
@@ -161,7 +162,7 @@ export function DetectionResultSettings() {
                                 <div className="space-y-0.5">
                                     <LabelInput result={r} disabled={!canManage} onSave={label => save(r.key, { label }, 'Result renamed')} />
                                     <p className="font-mono text-[10px] text-muted-foreground px-1">
-                                        {r.key}{r.usage != null && ` · ${r.usage} test case${r.usage === 1 ? '' : 's'}`}
+                                        {r.key}{r.usage != null && ` · ${r.usage} test ${pluralize(r.usage, 'case')}`}
                                     </p>
                                 </div>
                                 {r.is_default ? (

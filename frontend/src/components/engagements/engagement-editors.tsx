@@ -27,6 +27,7 @@ import { ENGAGEMENT_PIPELINE, STATUS_PHASE_INDEX } from '@/lib/engagement-status
 import type { EngagementPhase } from '@/lib/hooks/use-engagements';
 import { useEngagementSkills, useSetEngagementSkills, useSkillCategories, SKILL_LEVELS } from '@/lib/hooks/use-skills';
 import { cn } from '@/lib/utils';
+import { ENGAGEMENT_PHASE } from '@/lib/engagement-phase';
 
 /** Underline tab trigger classes shared by the create and edit pages. */
 export const ENGAGEMENT_TAB_CLASS = 'relative flex items-center gap-2 px-5 py-3 text-sm font-semibold rounded-none bg-transparent text-slate-400 hover:text-slate-200 transition-colors border-b-2 border-transparent';
@@ -182,13 +183,6 @@ export function EngagementDetailsFields<V extends EngagementDetailsValue>({
 
 // ── Phase timeline ──────────────────────────────────────────────────
 
-const PHASE_COLORS: Record<string, { bg: string; label: string }> = {
-    SCOPING:     { bg: 'bg-cyan-500',   label: 'Scoping'     },
-    PLANNING:    { bg: 'bg-amber-500',  label: 'Planning'    },
-    IN_PROGRESS: { bg: 'bg-purple-500', label: 'In Progress' },
-    REPORTING:   { bg: 'bg-blue-500',   label: 'Reporting'   },
-};
-
 function phaseHealth(phase: EngagementPhase, engagementStatus: string): 'on-time' | 'late' | 'completed' | 'future' {
     const phaseIdx  = STATUS_PHASE_INDEX[phase.phase_name] ?? -1;
     const statusIdx = STATUS_PHASE_INDEX[engagementStatus]  ?? -1;
@@ -280,7 +274,7 @@ export function PhaseTimelineEditor({ engagement, dates, onChange, onGenerate, g
                                     const pEnd      = parseISO(phase.planned_end);
                                     const leftPct   = Math.max(0, (differenceInDays(pStart, engStart) / totalDays) * 100);
                                     const widthPct  = Math.max(1, (differenceInDays(pEnd, pStart) / totalDays) * 100);
-                                    const color     = PHASE_COLORS[phase.phase_name];
+                                    const color     = ENGAGEMENT_PHASE[phase.phase_name];
                                     const health    = phaseHealth(phase, engagement.status);
                                     if (!color) return null;
                                     return (
@@ -299,7 +293,7 @@ export function PhaseTimelineEditor({ engagement, dates, onChange, onGenerate, g
                         )}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             {phases.map(phase => {
-                                const color  = PHASE_COLORS[phase.phase_name];
+                                const color  = ENGAGEMENT_PHASE[phase.phase_name];
                                 const health = phaseHealth(phase, engagement.status);
                                 const d      = dates[phase.id];
                                 const label  = color?.label || phase.phase_name;
@@ -340,7 +334,7 @@ export function PhaseTimelineEditor({ engagement, dates, onChange, onGenerate, g
                         <CalendarRange className="h-10 w-10 text-slate-700" />
                         <p className="text-sm text-slate-500 italic">No phases configured yet.</p>
                         <Button onClick={onGenerate} disabled={generating} size="sm"
-                            className="bg-teal-600 hover:bg-teal-500 text-white gap-2 mt-1">
+                            className="gap-2 mt-1">
                             {generating ? <><Spinner /> Generating...</> : <><Plus className="h-4 w-4" /> Generate Phases</>}
                         </Button>
                     </div>

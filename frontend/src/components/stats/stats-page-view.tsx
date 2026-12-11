@@ -100,7 +100,7 @@ export default function StatsPageView({ page, widgets, canManage, onRename, onDe
                                 <X className="h-3.5 w-3.5" /> Cancel
                             </Button>
                             <Button size="sm" onClick={handleSave} disabled={saveLayout.isPending}
-                                className="bg-green-600 hover:bg-green-500 text-white h-8 text-xs gap-1.5">
+                                className="h-8 text-xs gap-1.5">
                                 {saveLayout.isPending ? <Spinner size="sm" /> : <Save className="h-3.5 w-3.5" />}
                                 Save Layout
                             </Button>

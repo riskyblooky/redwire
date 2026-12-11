@@ -501,7 +501,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                                                 description: description
                                                             });
                                                             // Explicitly invalidate the engagement evidence list to ensure freshness on return
-                                                            queryClient.invalidateQueries({ queryKey: ['engagements', id, 'evidence'] });
+                                                            queryClient.invalidateQueries({ queryKey: ['evidence', 'engagement', id] });
                                                             toast.success('Description updated');
                                                             setIsEditingDescription(false);
                                                         } catch (err) {

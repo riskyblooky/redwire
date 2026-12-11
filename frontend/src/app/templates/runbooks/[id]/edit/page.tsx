@@ -57,6 +57,7 @@ import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useSnapshotDirty } from '@/lib/hooks/use-snapshot-dirty';
 import { Spinner } from '@/components/ui/spinner';
+import { AccessDenied } from '@/components/ui/access-denied';
 
 // ─── Types ────────────────────────────────────────────────────────
 interface TreeNode {
@@ -457,10 +458,10 @@ export default function RunbookEditorPage() {
 
             if (isNew) {
                 await createRunbook.mutateAsync({ name, description, runbook_type: runbookType || undefined, items });
-                toast.success('Runbook created!');
+                toast.success('Runbook created');
             } else {
                 await updateRunbook.mutateAsync({ id: runbookId, name, description, runbook_type: runbookType || null, items });
-                toast.success('Runbook updated!');
+                toast.success('Runbook updated');
             }
             router.push('/templates?tab=runbooks');
         } catch (err: any) {
@@ -488,11 +489,16 @@ export default function RunbookEditorPage() {
     if (!isNew && !rbLoading && permsReady && !allowedToEdit) {
         return (
             <DashboardLayout>
-                <div className="flex items-center justify-center min-h-[400px] text-slate-400 text-center px-4">
-                    {isSubmitted
-                        ? "This runbook is locked while it's pending review. Withdraw the submission (or have a reviewer reject it) before editing."
-                        : "You don't have permission to edit this runbook."}
-                </div>
+                {isSubmitted ? (
+                    <div className="flex items-center justify-center min-h-[400px] text-slate-400 text-center px-4">
+                        This runbook is locked while it&apos;s pending review. Withdraw the submission (or have a reviewer reject it) before editing.
+                    </div>
+                ) : (
+                    <AccessDenied
+                        message="You don't have permission to edit this runbook."
+                        backPath="/templates?tab=runbooks"
+                    />
+                )}
             </DashboardLayout>
         );
     }
@@ -631,7 +637,7 @@ export default function RunbookEditorPage() {
                                 <div className="relative mt-2">
                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                                     <Input
-                                        placeholder="Search templates..."
+                                        placeholder="Search templates…"
                                         value={tmplSearch}
                                         onChange={e => setTmplSearch(e.target.value)}
                                         className="pl-9 bg-slate-800/50 border-slate-700"

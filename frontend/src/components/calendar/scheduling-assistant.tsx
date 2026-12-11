@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
 import {
     Tooltip,
     TooltipContent,
@@ -880,7 +881,7 @@ export function SchedulingAssistant({
                                                                 {' – '}
                                                                 {eng.end_date ? format(parseISO(eng.end_date), 'MMM d') : 'Ongoing'}
                                                             </div>
-                                                            <Badge className="mt-1 text-[8px]" variant="outline">{eng.status.replace('_', ' ')}</Badge>
+                                                            <Badge className="mt-1 text-[8px]" variant="outline">{ENGAGEMENT_STATUS_LABELS[eng.status] ?? eng.status}</Badge>
                                                         </TooltipContent>
                                                     </Tooltip>
                                                 );

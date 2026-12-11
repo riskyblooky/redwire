@@ -59,7 +59,7 @@ import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
-import { cn, timeAgo } from '@/lib/utils';
+import { cn, timeAgo, pluralize } from '@/lib/utils';
 import { copyText } from '@/lib/clipboard';
 import { activate } from '@/lib/a11y';
 
@@ -1097,7 +1097,7 @@ function Infrastructure() {
                         <Input
                             value={search}
                             onChange={e => setSearch(e.target.value)}
-                            placeholder="Search name, IP, hostname..."
+                            placeholder="Search name, IP, hostname…"
                             className="pl-9 bg-slate-900/50 border-slate-800 text-white"
                         />
                     </div>
@@ -1124,7 +1124,7 @@ function Infrastructure() {
                         </SelectContent>
                     </Select>
                     <div className="text-xs text-slate-500 ml-auto">
-                        {totalItems} item{totalItems !== 1 ? 's' : ''}
+                        {totalItems} {pluralize(totalItems, 'item')}
                     </div>
                 </div>
 

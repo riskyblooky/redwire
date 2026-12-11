@@ -306,9 +306,10 @@ export default function NewFindingPage() {
     return (
         <DashboardLayout>
             <ConfirmDialog />
-            <div className="p-6 space-y-6 w-full">
-                {/* Header */}
-                <div className="flex items-center justify-between">
+            <div className="flex flex-col min-h-full">
+            {/* ── Sticky page header ── */}
+            <div className="sticky top-0 z-20 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/50">
+                <div className="flex items-center justify-between px-6 pt-5 pb-4">
                     <div className="flex items-center gap-4">
                         <Button aria-label="Back" variant="ghost" size="icon" onClick={() => {
                             const backPath = engagementIdParam
@@ -319,11 +320,10 @@ export default function NewFindingPage() {
                             <ArrowLeft className="h-5 w-5" />
                         </Button>
                         <div>
-                            <h1 className="text-3xl font-bold text-white flex items-center gap-3 tracking-tight">
-                                <Bug className="h-8 w-8 text-red-500 animate-pulse" />
-                                New Finding
+                            <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+                                <Bug className="h-6 w-6 text-red-500" /> New Finding
                             </h1>
-                            <p className="text-slate-400 mt-1">Document a security vulnerability discovery</p>
+                            <p className="text-slate-400 text-sm mt-0.5 truncate">Document a security vulnerability discovery</p>
                         </div>
                     </div>
 
@@ -358,7 +358,8 @@ export default function NewFindingPage() {
                         </Button>
                     </div>
                 </div>
-
+            </div>
+            <div className="p-6 space-y-6 w-full">
                 <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-4">
                     <div className="lg:col-span-3 space-y-6">
                         <Tabs defaultValue="overview" className="w-full">
@@ -529,7 +530,7 @@ export default function NewFindingPage() {
                                                         <Input
                                                             value={assetSearch}
                                                             onChange={(e) => setAssetSearch(e.target.value)}
-                                                            placeholder="Search assets by name, IP, hostname, type..."
+                                                            placeholder="Search assets by name, IP, hostname, type…"
                                                             className="pl-10 bg-slate-950/50 border-slate-800 text-white h-10 focus:ring-primary/30"
                                                         />
                                                         {assetSearch && (
@@ -641,7 +642,7 @@ export default function NewFindingPage() {
 
                     {/* Sidebar */}
                     <div className="space-y-6">
-                        <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-md sticky top-6 overflow-hidden">
+                        <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-md sticky top-[92px] overflow-hidden">
                             <div className="h-1.5 bg-linear-to-r from-red-500 via-orange-500 to-amber-500" />
                             <CardHeader className="pb-4">
                                 <CardTitle className="text-sm font-bold text-slate-200 tracking-wider uppercase">Classification</CardTitle>
@@ -797,6 +798,7 @@ export default function NewFindingPage() {
 
                     </div>
                 </form>
+            </div>
             </div>
         </DashboardLayout>
     );

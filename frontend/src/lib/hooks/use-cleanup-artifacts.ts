@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import api from '../api';
 import { linkMutationHook } from './use-entity-links';
 import type { ListEnvelope } from '@/lib/fetch-page';
@@ -43,11 +43,12 @@ export interface CleanupPageParams {
     limit: number;
 }
 
-/** One page of cleanup artifacts and the total matching. Under the
- *  engagement's cleanup key, so the cleanup mutations refresh it. */
+/** One page of cleanup artifacts and the total matching. Under
+ *  ['cleanup-artifacts', 'engagement', id], so the cleanup mutations'
+ *  ['cleanup-artifacts'] invalidation refreshes it. */
 export function useCleanupArtifactsPage(params: CleanupPageParams) {
     return useQuery({
-        queryKey: ['engagements', params.engagement_id, 'cleanup-artifacts', 'page', params],
+        queryKey: ['cleanup-artifacts', 'engagement', params.engagement_id, 'page', params],
         queryFn: () => fetchPage<CleanupArtifact>('/cleanup-artifacts', { ...params }),
         enabled: !!params.engagement_id,
         placeholderData: (prev) => prev,
@@ -58,7 +59,7 @@ export function useCleanupArtifactsPage(params: CleanupPageParams) {
 /** The engagement's cleanup count, in all and by status. */
 export function useCleanupFacets(engagementId: string) {
     return useQuery({
-        queryKey: ['engagements', engagementId, 'cleanup-artifacts', 'facets'],
+        queryKey: ['cleanup-artifacts', 'engagement', engagementId, 'facets'],
         queryFn: async () => {
             const { data } = await api.get<{ total: number; statuses: Record<string, number> }>('/cleanup-artifacts/facets', {
                 params: { engagement_id: engagementId },
@@ -72,7 +73,7 @@ export function useCleanupFacets(engagementId: string) {
 
 export function useCleanupArtifacts(engagementId: string, enabled: boolean = true) {
     return useQuery({
-        queryKey: ['engagements', engagementId, 'cleanup-artifacts'],
+        queryKey: ['cleanup-artifacts', 'engagement', engagementId],
         staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get<ListEnvelope<CleanupArtifact>>(`/cleanup-artifacts?engagement_id=${engagementId}`);
@@ -96,6 +97,18 @@ export function useCleanupArtifact(id: string | undefined) {
 export type CleanupArtifactCreate = Pick<CleanupArtifact, 'engagement_id' | 'title' | 'artifact_type' | 'status'>
     & Partial<Pick<CleanupArtifact, 'location' | 'description' | 'cleanup_notes' | 'classification_level' | 'classification_suffix'>>;
 
+/** Refresh every cleanup list / facet / detail, and the engagement's tab
+ *  counts (cleanup / cleanup_pending). Without an engagement id (delete only
+ *  knows the artifact id) every engagement's counts are refreshed. */
+function invalidateCleanup(queryClient: QueryClient, engagementId?: string) {
+    queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
+    if (engagementId) {
+        queryClient.invalidateQueries({ queryKey: ['engagements', engagementId, 'counts'] });
+    } else {
+        queryClient.invalidateQueries({ queryKey: ['engagements'], predicate: (q) => q.queryKey[2] === 'counts' });
+    }
+}
+
 export function useCreateCleanupArtifact() {
     const queryClient = useQueryClient();
     return useMutation({
@@ -103,10 +116,7 @@ export function useCreateCleanupArtifact() {
             const { data: result } = await api.post<CleanupArtifact>('/cleanup-artifacts', data);
             return result;
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
-            queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
-        },
+        onSuccess: (data) => invalidateCleanup(queryClient, data.engagement_id),
     });
 }
 
@@ -117,9 +127,8 @@ export function useUpdateCleanupArtifact() {
             const { data: result } = await api.put<CleanupArtifact>(`/cleanup-artifacts/${id}`, data);
             return result;
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
-            queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
+        onSuccess: (data) => {
+            invalidateCleanup(queryClient, data.engagement_id);
             queryClient.invalidateQueries({ queryKey: ['remediation-summary'] });
         },
     });
@@ -131,10 +140,7 @@ export function useDeleteCleanupArtifact() {
         mutationFn: async (id: string) => {
             await api.delete(`/cleanup-artifacts/${id}`);
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
-            queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
-        },
+        onSuccess: () => invalidateCleanup(queryClient),
     });
 }
 

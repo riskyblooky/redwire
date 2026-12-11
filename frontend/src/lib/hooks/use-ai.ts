@@ -19,3 +19,16 @@ export function useAiStatus(enabled = true) {
         enabled,
     });
 }
+
+/** MCP server health, proxied through the backend (avoids CORS / network
+ *  issues reaching the MCP container). Polled every 30s while enabled. */
+export function useMcpHealth(enabled = true) {
+    return useQuery<{ status: string }>({
+        queryKey: ['mcp', 'health'],
+        queryFn: async () => (await api.get<{ status: string }>('/ai/mcp/health')).data,
+        staleTime: 30_000,
+        refetchInterval: 30_000,
+        retry: false,
+        enabled,
+    });
+}

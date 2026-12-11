@@ -233,7 +233,7 @@ export function MoveTestCaseDialog({
                     <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                         <Input
-                            placeholder="Search test cases..."
+                            placeholder="Search test cases…"
                             className="pl-10 h-9 bg-slate-950/50 border-slate-800 text-white rounded-lg focus:ring-primary/30 placeholder:text-slate-600"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}

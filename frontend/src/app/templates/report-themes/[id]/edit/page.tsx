@@ -323,21 +323,20 @@ export default function ReportThemeEditPage() {
     return (
         <DashboardLayout>
             <ConfirmDialog />
-            <div className="p-6 max-w-5xl mx-auto space-y-6">
-                {/* Header */}
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <Button aria-label="Back" variant="ghost" size="icon" onClick={() => navigateWithGuard('/templates?tab=report-themes')}>
-                            <ArrowLeft className="h-5 w-5 text-slate-400" />
+            <div className="flex flex-col min-h-full">
+            {/* ── Sticky page header ── */}
+            <div className="sticky top-0 z-20 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/50">
+                <div className="flex items-center justify-between px-6 pt-5 pb-4">
+                    <div className="flex items-center gap-4">
+                        <Button aria-label="Back" variant="ghost" size="icon" className="text-slate-400 hover:text-white hover:bg-slate-800" onClick={() => navigateWithGuard('/templates?tab=report-themes')}>
+                            <ArrowLeft className="h-5 w-5" />
                         </Button>
-                        <div className="flex items-center gap-2">
-                            <div className="p-2 rounded-lg bg-linear-to-br from-purple-500/20 to-pink-500/20">
-                                <Palette className="h-5 w-5 text-primary" />
-                            </div>
-                            <div>
-                                <h1 className="text-xl font-bold text-white">{isNew ? 'Create' : 'Edit'} Report Theme</h1>
-                                <p className="text-sm text-slate-400">Customize PDF report visual settings</p>
-                            </div>
+                        <div>
+                            <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+                                <Palette className="h-6 w-6 text-primary" />
+                                {isNew ? 'Create' : 'Edit'} Report Theme
+                            </h1>
+                            <p className="text-slate-400 text-sm mt-0.5 truncate">Customize PDF report visual settings</p>
                         </div>
                     </div>
                     <Button
@@ -349,7 +348,8 @@ export default function ReportThemeEditPage() {
                         {isNew ? 'Create Theme' : 'Save Changes'}
                     </Button>
                 </div>
-
+            </div>
+            <div className="p-6 max-w-5xl mx-auto w-full space-y-6">
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     {/* Left column — Main settings */}
                     <div className="lg:col-span-2 space-y-6">
@@ -759,6 +759,7 @@ export default function ReportThemeEditPage() {
                         </Card>
                     </div>
                 </div>
+            </div>
             </div>
         </DashboardLayout>
     );

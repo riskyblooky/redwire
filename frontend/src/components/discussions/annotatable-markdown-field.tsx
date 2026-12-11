@@ -6,7 +6,7 @@ import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { Button } from '@/components/ui/button';
 import { Pencil, MessageSquare } from 'lucide-react';
 import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import { EditorFieldContext } from '@/lib/types';
 import { useThreads, type ResourceType } from '@/lib/hooks/use-discussions';
 import { useAnchoredComments } from './anchored-comments-context';
@@ -144,7 +144,7 @@ export function AnnotatableMarkdownField({
                                 'flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold transition-colors',
                                 unresolvedCount > 0 ? 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25' : 'bg-slate-700/50 text-slate-300 hover:bg-slate-700',
                             )}
-                            title={`${fieldThreads.length} comment${fieldThreads.length === 1 ? '' : 's'} (${unresolvedCount} open)`}
+                            title={`${fieldThreads.length} ${pluralize(fieldThreads.length, 'comment')} (${unresolvedCount} open)`}
                         >
                             <MessageSquare className="h-3 w-3" />
                             {unresolvedCount > 0 ? unresolvedCount : fieldThreads.length}

@@ -130,18 +130,15 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                 if (rt === 'finding')   queryClient.invalidateQueries({ queryKey: ['findings'] });
                 if (rt === 'asset')     queryClient.invalidateQueries({ queryKey: ['assets'] });
                 if (rt === 'testcase')  queryClient.invalidateQueries({ queryKey: ['testcases'] });
-                if (rt === 'evidence')  queryClient.invalidateQueries({ queryKey: ['engagements', id, 'evidence'] });
+                if (rt === 'evidence')  queryClient.invalidateQueries({ queryKey: ['evidence', 'engagement', id] });
                 if (rt === 'engagement') queryClient.invalidateQueries({ queryKey: ['engagements', id] });
-                if (rt === 'vault')     queryClient.invalidateQueries({ queryKey: ['engagements', id, 'vault'] });
+                if (rt === 'vault')     queryClient.invalidateQueries({ queryKey: ['vault', 'engagement', id] });
                 // Any resource change can move a tab badge — refresh the counts.
                 queryClient.invalidateQueries({ queryKey: ['engagements', id, 'counts'] });
                 // Refresh activity log tab
                 queryClient.invalidateQueries({ queryKey: ['activity', id] });
                 // Refresh cleanup artifacts
-                if (rt === 'cleanup_artifact') {
-                    queryClient.invalidateQueries({ queryKey: ['engagements', id, 'cleanup-artifacts'] });
-                    queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
-                }
+                if (rt === 'cleanup_artifact') queryClient.invalidateQueries({ queryKey: ['cleanup-artifacts'] });
             }
             if (data.type === 'discussion_updated') {
                 queryClient.invalidateQueries({ queryKey: ['threads'] });
@@ -185,6 +182,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
 
         try {
             await deleteEngagement.mutateAsync(id);
+            toast.success('Engagement deleted');
             router.push('/engagements');
         } catch (error: any) {
             console.error('Failed to delete engagement:', error);

@@ -39,13 +39,8 @@ import { cn } from '@/lib/utils';
 import { Target, Clock, TreePalm, CalendarDays } from 'lucide-react';
 import type { FeedItem } from '@/lib/hooks/use-calendar';
 import { activate } from '@/lib/a11y';
+import { ENGAGEMENT_PHASE } from '@/lib/engagement-phase';
 
-const PHASE_COLORS: Record<string, { bg: string; label: string }> = {
-    SCOPING: { bg: 'bg-cyan-500', label: 'Scoping' },
-    PLANNING: { bg: 'bg-amber-500', label: 'Planning' },
-    IN_PROGRESS: { bg: 'bg-purple-500', label: 'In Progress' },
-    REPORTING: { bg: 'bg-blue-500', label: 'Reporting' },
-};
 
 interface PersonalGanttViewProps {
     currentMonth: Date;
@@ -298,7 +293,7 @@ export function PersonalGanttView({
 
                                                 if (item.type === 'engagement') {
                                                     const phaseColor = item.phase
-                                                        ? PHASE_COLORS[item.phase]
+                                                        ? ENGAGEMENT_PHASE[item.phase]
                                                         : null;
                                                     barClass = phaseColor?.bg || 'bg-purple-500';
                                                     tooltipLabel = phaseColor

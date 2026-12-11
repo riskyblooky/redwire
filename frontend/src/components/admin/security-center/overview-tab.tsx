@@ -3,7 +3,7 @@
 import { AlertTriangle, CheckCircle2, Lock } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useSecurityOverview } from '@/lib/hooks/use-security-center';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import { CHART, Panel, StatCard, TOOLTIP_STYLE, hourLabel } from './shared';
 import type { SecurityNav } from './index';
 import { PageLoader } from '@/components/ui/spinner';
@@ -21,7 +21,7 @@ export function SecurityOverviewTab({ nav }: { nav: SecurityNav }) {
         <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
                 <StatCard label="Failed sign-ins · 24h" value={signins.logins_failed + signins.mfa_failed}
-                    hint={`${signins.failing_ips} source IP${signins.failing_ips === 1 ? '' : 's'}`}
+                    hint={`${signins.failing_ips} source ${pluralize(signins.failing_ips, 'IP')}`}
                     tone={signins.logins_failed + signins.mfa_failed > 0 ? 'warn' : 'good'} onClick={() => nav.go('signins')} />
                 <StatCard label="Sign-ins · 24h" value={signins.logins_ok} onClick={() => nav.go('signins')} />
                 <StatCard label="Rate limited · 24h" value={signins.rate_limited} tone={signins.rate_limited ? 'warn' : 'default'}

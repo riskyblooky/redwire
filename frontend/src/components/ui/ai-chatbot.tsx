@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePathname } from 'next/navigation';
 import api from '@/lib/api';
@@ -13,9 +12,9 @@ import {
     MessageCircle, Send, Sparkles, Trash2, Minus, Square, ChevronDown, ChevronRight, Brain, Plug, Check, X,
     Wrench, ShieldCheck,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import { PUBLIC_ROUTES } from '@/lib/login-redirect';
-import { useAiStatus } from '@/lib/hooks/use-ai';
+import { useAiStatus, useMcpHealth } from '@/lib/hooks/use-ai';
 import { track } from '@/lib/usage-features';
 
 // Per-call tool execution state rendered inline with the chat
@@ -335,17 +334,7 @@ export function AiChatbot() {
     const { data: aiStatus } = useAiStatus(isAuthenticated && !isPublicRoute);
 
     // MCP health check — proxied through backend to avoid CORS/network issues
-    const { data: mcpHealth } = useQuery<{ status: string }>({
-        queryKey: ['mcp', 'health'],
-        queryFn: async () => {
-            const resp = await api.get('/ai/mcp/health');
-            return resp.data;
-        },
-        staleTime: 30_000,
-        refetchInterval: 30_000,
-        retry: false,
-        enabled: isAuthenticated && !isPublicRoute && !!aiStatus?.mcp_enabled,
-    });
+    const { data: mcpHealth } = useMcpHealth(isAuthenticated && !isPublicRoute && !!aiStatus?.mcp_enabled);
 
     const mcpConnected = mcpHealth?.status === 'healthy';
 
@@ -661,7 +650,7 @@ export function AiChatbot() {
                                         <div className="mb-2 flex items-center gap-2 text-[11px] text-slate-500 italic border-l-2 border-violet-500/30 pl-2">
                                             <Brain className="h-3 w-3 text-violet-400/70 shrink-0" />
                                             <span>
-                                                Earlier context compacted ({msg.compactionStats.summarized_count} message{msg.compactionStats.summarized_count !== 1 ? 's' : ''} summarized,
+                                                Earlier context compacted ({msg.compactionStats.summarized_count} {pluralize(msg.compactionStats.summarized_count, 'message')} summarized,
                                                 {' '}~{msg.compactionStats.tokens_before} → ~{msg.compactionStats.tokens_after} tokens) to fit the context budget.
                                             </span>
                                         </div>

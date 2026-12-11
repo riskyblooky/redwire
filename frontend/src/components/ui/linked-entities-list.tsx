@@ -75,7 +75,7 @@ export function LinkedEntitiesList({
                     <Input
                         value={query}
                         onChange={e => setQuery(e.target.value)}
-                        placeholder="Filter linked items..."
+                        placeholder="Filter linked items…"
                         className="h-8 text-xs pl-8 bg-slate-950 border-slate-800"
                     />
                 </div>

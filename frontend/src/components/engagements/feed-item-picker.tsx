@@ -8,7 +8,7 @@ import {
     Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem,
 } from '@/components/ui/command';
 import { Check, Crosshair, ChevronsUpDown, Bug, CheckSquare, Server, StickyNote } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import { useFindings } from '@/lib/hooks/use-findings';
 import { useTestCases } from '@/lib/hooks/use-testcases';
 import { useAssets } from '@/lib/hooks/use-assets';
@@ -65,7 +65,7 @@ export function FeedItemPicker({ engagementId, selected, onChange }: FeedItemPic
                 <Button variant="outline" role="combobox" className="h-8 justify-between gap-2 border-slate-700 bg-slate-900 text-xs font-normal text-slate-300 hover:bg-slate-800 hover:text-white">
                     <span className="flex items-center gap-1.5">
                         <Crosshair className="h-3 w-3 text-slate-400" />
-                        {selected.length ? `${selected.length} item${selected.length > 1 ? 's' : ''}` : 'All items'}
+                        {selected.length ? `${selected.length} ${pluralize(selected.length, 'item')}` : 'All items'}
                     </span>
                     <ChevronsUpDown className="h-3 w-3 opacity-50" />
                 </Button>

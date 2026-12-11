@@ -3,7 +3,7 @@ import api from '../api';
 import type { ListEnvelope } from '@/lib/fetch-page';
 import { useEngagementAccess } from './use-permissions';
 
-export type ResourceType = 'engagement' | 'finding' | 'asset' | 'testcase' | 'evidence' | 'cleanup_artifact' | 'finding_remediation' | 'report_section';
+export type ResourceType = 'engagement' | 'finding' | 'asset' | 'testcase' | 'evidence' | 'vault' | 'note' | 'cleanup_artifact' | 'finding_remediation' | 'report_section';
 
 // Anchored peer-review comment: points a thread at a span of text inside one
 // field of the resource. See docs/anchored-comments-peer-review.md.

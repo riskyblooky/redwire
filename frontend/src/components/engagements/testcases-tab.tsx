@@ -709,7 +709,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                 <div className="px-6 pb-2 flex flex-wrap gap-1.5">
                     {filters.categories.map(c => (
                         <Badge key={c} className="bg-primary/10 text-primary border border-primary/20 text-[10px] gap-1 pr-1 cursor-pointer hover:bg-primary/20" onClick={() => toggleCategory(c)}>
-                            {c.replace('_', ' ')}<X className="h-3 w-3" />
+                            {c}<X className="h-3 w-3" />
                         </Badge>
                     ))}
                     {filters.status && (

@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
-import { linkMutationHook } from './use-entity-links';
+import { invalidateLinkedLists, linkMutationHook } from './use-entity-links';
 import { useEngagementViewGate } from './use-permissions';
 import { fetchAllPages } from '../fetch-all';
 import { fetchPage } from '../fetch-page';
@@ -136,7 +136,7 @@ export function flattenTree(
 export function useTestCases(engagementId?: string, enabled: boolean = true) {
     const allowed = useEngagementViewGate(engagementId, 'testcase_view');
     return useQuery({
-        queryKey: engagementId ? ['testcases', 'engagement', engagementId] : ['testcases'],
+        queryKey: ['testcases', { engagement_id: engagementId ?? null }],
         queryFn: async () => {
             // Every page: one request stopped at 500 test cases.
             return fetchAllPages<TestCase>('/testcases', engagementId ? { engagement_id: engagementId } : {});
@@ -238,6 +238,8 @@ export function useUpdateTestCase() {
             queryClient.invalidateQueries({ queryKey: ['versions', 'testcase', data.id] });
             // Status / result feed the engagement counts, stats and the attack graph.
             queryClient.invalidateQueries({ queryKey: ['engagements', data.engagement_id] });
+            // Vault / cleanup / evidence lists show the test case's title.
+            invalidateLinkedLists(queryClient, data.engagement_id);
             queryClient.invalidateQueries({ queryKey: ['stats'] });
             queryClient.invalidateQueries({ queryKey: ['analytics'] });
             queryClient.invalidateQueries({ queryKey: ['attack-graph', data.engagement_id] });
@@ -256,6 +258,7 @@ export function useDeleteTestCase() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['testcases'] });
             queryClient.invalidateQueries({ queryKey: ['engagements'] });
+            invalidateLinkedLists(queryClient);
         },
     });
 }

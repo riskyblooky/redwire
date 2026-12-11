@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 
 interface ResultCountProps {
     /** Number of rows currently shown (after search + filters). */
@@ -17,14 +17,14 @@ interface ResultCountProps {
  * number doesn't jitter as results change.
  */
 export function ResultCount({ count, total, noun = 'result', className }: ResultCountProps) {
-    const plural = count === 1 ? noun : `${noun}s`;
+    const plural = pluralize(count, noun);
     const narrowed = total != null && total !== count;
     return (
         <span
             className={cn('text-xs text-slate-500 whitespace-nowrap tabular-nums shrink-0', className)}
             aria-live="polite"
         >
-            {narrowed ? `${count} of ${total} ${noun}${total === 1 ? '' : 's'}` : `${count} ${plural}`}
+            {narrowed ? `${count} of ${total} ${pluralize(total, noun)}` : `${count} ${plural}`}
         </span>
     );
 }

@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { GitCommitHorizontal, ChevronDown, Clock, User, ArrowRight, History, RotateCcw } from 'lucide-react';
-import { cn, parseUTCDate, timeAgo } from '@/lib/utils';
+import { cn, parseUTCDate, timeAgo, pluralize } from '@/lib/utils';
 import { SEVERITY_BADGE as SEVERITY_COLORS } from '@/lib/severity';
 import { computeLineDiff } from '@/lib/line-diff';
 import { Spinner } from '@/components/ui/spinner';
@@ -228,7 +228,7 @@ export function VersionHistoryPanel({ entityType, entityId, currentData, liveEdi
                             <GitCommitHorizontal className="h-3.5 w-3.5 text-primary" />
                             Version History
                         </h3>
-                        <p className="text-[10px] text-slate-500 mt-0.5">{versions.length} version{versions.length !== 1 ? 's' : ''} recorded</p>
+                        <p className="text-[10px] text-slate-500 mt-0.5">{versions.length} {pluralize(versions.length, 'version')} recorded</p>
                     </div>
                     <div className="max-h-72 overflow-y-auto [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-slate-900 [&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb:hover]:bg-slate-600" style={{ scrollbarColor: '#334155 #0f172a' }}>
                         {versions.map((v, i) => (

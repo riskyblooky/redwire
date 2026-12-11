@@ -81,6 +81,7 @@ export function useDashboardWidgets() {
             const { data } = await api.get('/dashboard/widgets');
             return data;
         },
+        staleTime: 30_000,
     });
 }
 

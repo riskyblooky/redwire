@@ -27,7 +27,7 @@ import {
     Shield, Download, Sparkles, Search, ExternalLink, BarChart3, Grid3X3, Bug, ChevronDown, ChevronRight,
     AlertTriangle, CheckCircle2, XCircle,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import { toast } from 'sonner';
 import {
     TACTICS,
@@ -733,7 +733,7 @@ function TechniqueCell({
                     </p>
                     {count > 0 && (
                         <p className="text-[10px] text-emerald-400 mt-1">
-                            {count} {itemNoun}{count !== 1 ? 's' : ''} mapped
+                            {count} {pluralize(count, itemNoun)} mapped
                         </p>
                     )}
                 </TooltipContent>
@@ -797,7 +797,7 @@ function TechniqueDetail({
                 ) : (
                     <div className="space-y-1.5">
                         <p className="text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-2">
-                            {items.length} Linked {itemNoun}{items.length !== 1 ? 's' : ''}
+                            {items.length} Linked {pluralize(items.length, itemNoun)}
                         </p>
                         {items.map(it => {
                             if (isTestcase) {

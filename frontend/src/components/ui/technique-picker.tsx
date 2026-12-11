@@ -33,7 +33,7 @@ import {
     Shield,
     ExternalLink,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 
 
 interface TechniquePickerProps {
@@ -138,7 +138,7 @@ export function TechniquePicker({
                         <span className="flex items-center gap-2">
                             <Shield className="h-4 w-4 shrink-0 text-primary" />
                             {value.length > 0
-                                ? `${value.length} technique${value.length !== 1 ? 's' : ''} mapped`
+                                ? `${value.length} ${pluralize(value.length, 'technique')} mapped`
                                 : placeholder
                             }
                         </span>

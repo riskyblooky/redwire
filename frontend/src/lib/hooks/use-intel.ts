@@ -121,6 +121,7 @@ export function useDeleteIntelItem() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['intel-items'] });
+            queryClient.invalidateQueries({ queryKey: ['intel-infra-links'] }); // findings / test cases show linked titles
         },
     });
 }
@@ -141,7 +142,7 @@ export interface EngagementIntelInfraLinks {
 
 export function useEngagementIntelInfraLinks(engagementId: string, enabled: boolean = true) {
     return useQuery<EngagementIntelInfraLinks>({
-        queryKey: ['engagements', engagementId, 'intel-infra-links'],
+        queryKey: ['intel-infra-links', 'engagement', engagementId],
         queryFn: async () => {
             const { data } = await api.get<EngagementIntelInfraLinks>(
                 `/engagements/${engagementId}/intel-infra-links`
@@ -164,7 +165,7 @@ export function useLinkIntel() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['intel-items'] });
             queryClient.invalidateQueries({ queryKey: ['intel-by-entity'] });
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
+            queryClient.invalidateQueries({ queryKey: ['intel-infra-links'] });
         },
     });
 }
@@ -178,7 +179,7 @@ export function useUnlinkIntel() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['intel-items'] });
             queryClient.invalidateQueries({ queryKey: ['intel-by-entity'] });
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
+            queryClient.invalidateQueries({ queryKey: ['intel-infra-links'] });
         },
     });
 }

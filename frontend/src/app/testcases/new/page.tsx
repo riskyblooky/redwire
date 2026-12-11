@@ -150,21 +150,24 @@ export default function NewTestCasePage() {
     return (
         <DashboardLayout>
             <ConfirmDialog />
-            <div className="p-6 space-y-6 w-full">
-                <div className="flex items-center gap-4">
+            <div className="flex flex-col min-h-full">
+            {/* ── Sticky page header ── */}
+            <div className="sticky top-0 z-20 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/50">
+                <div className="flex items-center justify-between px-6 pt-5 pb-4">
+                <div className="flex items-center gap-4 min-w-0">
                     <Button aria-label="Back" variant="ghost" size="icon" onClick={() => {
                         const backPath = engagementIdParam
                             ? `/engagements/${engagementIdParam}?tab=testcases`
                             : '/testcases';
                         navigateWithGuard(backPath);
-                    }} className="text-slate-400 hover:text-white">
+                    }} className="text-slate-400 hover:text-white hover:bg-slate-800">
                         <ArrowLeft className="h-5 w-5" />
                     </Button>
-                    <div>
-                        <h1 className="text-3xl font-bold text-white">
+                    <div className="min-w-0">
+                        <h1 className="text-2xl font-bold text-white tracking-tight">
                             {parentTestCase ? 'New Sub-Test Case' : 'New Test Case'}
                         </h1>
-                        <p className="text-slate-400 mt-1">
+                        <div className="text-slate-400 text-sm mt-0.5 truncate">
                             {parentTestCase ? (
                                 <span className="flex items-center gap-1.5">
                                     <CornerDownRight className="h-3.5 w-3.5" />
@@ -173,7 +176,7 @@ export default function NewTestCasePage() {
                             ) : (
                                 'Define a security test to be performed'
                             )}
-                        </p>
+                        </div>
                     </div>
                 </div>
 
@@ -195,7 +198,9 @@ export default function NewTestCasePage() {
                         description="Search and select a template to populate test case fields."
                     />
                 </div>
-
+                </div>
+            </div>
+            <div className="p-6 space-y-6 w-full">
                 <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-4">
                     <div className="lg:col-span-3">
                         <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
@@ -308,7 +313,7 @@ export default function NewTestCasePage() {
                         Tags card with ATT&CK below it stayed put while its
                         siblings scrolled up and painted over it. Matches the
                         sidebar on testcases/[id]/edit. */}
-                    <div className="space-y-6 lg:sticky lg:top-6 self-start lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto custom-scrollbar">
+                    <div className="space-y-6 lg:sticky lg:top-[92px] self-start lg:max-h-[calc(100vh-108px)] lg:overflow-y-auto custom-scrollbar">
                         <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-md overflow-hidden">
                             <div className="h-1.5 bg-linear-to-r from-purple-500 via-pink-500 to-amber-500" />
                             <CardHeader className="pb-4">
@@ -376,6 +381,7 @@ export default function NewTestCasePage() {
                         />
                     </div>
                 </form>
+            </div>
             </div>
         </DashboardLayout>
     );

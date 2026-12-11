@@ -60,7 +60,7 @@ import { useCanEdit, useCanDelete, useGlobalPermission } from '@/lib/hooks/use-p
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import api, { apiErrorMessage } from '@/lib/api';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
-import { ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
+import { ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_LABELS, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
 import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
 import { formatDate } from '@/lib/dates';
@@ -135,7 +135,7 @@ const EngagementRow = ({ engagement, handleView, handleEdit, handleDelete, handl
             </TableCell>
             <TableCell>
                 <Badge className={ENGAGEMENT_STATUS_BADGE[engagement.status] || ENGAGEMENT_STATUS_BADGE_FALLBACK}>
-                    {engagement.status.replace('_', ' ')}
+                    {ENGAGEMENT_STATUS_LABELS[engagement.status] ?? engagement.status}
                 </Badge>
             </TableCell>
             <TableCell>
@@ -382,6 +382,7 @@ function EngagementsList() {
 
         try {
             await deleteEngagement.mutateAsync(id);
+            toast.success('Engagement deleted');
         } catch (error: any) {
             console.error('Failed to delete engagement:', error);
             toast.error(getErrorMessage(error, 'Failed to delete engagement'));

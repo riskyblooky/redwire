@@ -369,7 +369,7 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                                     e.stopPropagation();
                                     const confirmed = await confirm({ title: 'Delete Asset', description: 'Are you sure you want to delete this asset? This action cannot be undone.' });
                                     if (!confirmed) return;
-                                    try { await deleteAsset.mutateAsync(asset.id); } catch (error: any) { console.error('Failed to delete asset:', error); toast.error(getErrorMessage(error, 'Failed to delete asset')); }
+                                    try { await deleteAsset.mutateAsync(asset.id); toast.success('Asset deleted'); } catch (error: any) { console.error('Failed to delete asset:', error); toast.error(getErrorMessage(error, 'Failed to delete asset')); }
                                 }}>
                                     <Trash2 className="h-4 w-4 mr-2" />Delete
                                 </DropdownMenuItem>
@@ -561,7 +561,7 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
                 <div className="flex items-center gap-2">
                     <div className="relative w-80 lg:w-96 mr-2">
                         <Search className="absolute left-2 top-2.5 h-4 w-4 text-slate-400" />
-                        <Input placeholder="Search... (port:80, service:http, version:8.2)" className="pl-8 bg-slate-900/50 border-slate-700 text-xs h-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+                        <Input placeholder="Search… (port:80, service:http, version:8.2)" className="pl-8 bg-slate-900/50 border-slate-700 text-xs h-9" value={search} onChange={(e) => setSearch(e.target.value)} />
                     </div>
                     <span className="w-20 shrink-0 flex justify-end overflow-hidden mr-1">
                         {!isLoading && <ResultCount count={totalAssets} total={facets?.total} noun="asset" />}

@@ -61,3 +61,28 @@ export function timeAgoShort(value?: string | Date | null): string {
     if (secs < 86400) return `${Math.floor(secs / 3600)}h`;
     return `${Math.floor(secs / 86400)}d`;
 }
+
+/**
+ * A byte count for display: "512 B", "1.5 KB", "3.2 MB", "1.0 GB" (binary,
+ * 1024-based; '—' when unknown).
+ */
+export function formatBytes(bytes?: number | null): string {
+    if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return '—';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let value = bytes;
+    let i = 0;
+    while (value >= 1024 && i < units.length - 1) {
+        value /= 1024;
+        i++;
+    }
+    return i === 0 ? `${value} B` : `${value.toFixed(1)} ${units[i]}`;
+}
+
+/**
+ * The word for a count: pluralize(1, 'finding') → "finding",
+ * pluralize(3, 'finding') → "findings", pluralize(2, 'entry', 'entries').
+ * Returns the word only, so callers write `${n} ${pluralize(n, 'item')}`.
+ */
+export function pluralize(count: number, word: string, plural?: string): string {
+    return count === 1 ? word : (plural ?? `${word}s`);
+}

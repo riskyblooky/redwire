@@ -92,9 +92,10 @@ export default function NewAssetPage() {
     return (
         <DashboardLayout>
             <ConfirmDialog />
-            <div className="p-6 space-y-6 w-full">
-                {/* Page Header */}
-                <div className="flex items-center gap-4">
+            <div className="flex flex-col min-h-full">
+            {/* ── Sticky header ── */}
+            <div className="sticky top-0 z-20 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/50">
+                <div className="flex items-center gap-4 px-6 pt-5 pb-4">
                     <Button aria-label="Back"
                         variant="ghost"
                         size="icon"
@@ -108,12 +109,13 @@ export default function NewAssetPage() {
                     >
                         <ArrowLeft className="h-5 w-5" />
                     </Button>
-                    <div>
-                        <h1 className="text-3xl font-bold text-white">Add New Asset</h1>
-                        <p className="text-slate-400 mt-1">Register a new target asset for testing</p>
+                    <div className="min-w-0 flex-1">
+                        <h1 className="text-2xl font-bold text-white tracking-tight">Add New Asset</h1>
+                        <p className="text-slate-400 text-sm mt-0.5 truncate">Register a new target asset for testing</p>
                     </div>
                 </div>
-
+            </div>
+            <div className="p-6 space-y-6 w-full">
                 {/* Form */}
                 <form onSubmit={handleSubmit}>
                     <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
@@ -289,6 +291,7 @@ export default function NewAssetPage() {
                         </CardContent>
                     </Card>
                 </form>
+            </div>
             </div>
         </DashboardLayout>
     );

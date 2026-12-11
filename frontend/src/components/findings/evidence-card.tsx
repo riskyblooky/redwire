@@ -12,7 +12,7 @@ import { FileIcon, ExternalLink, Download, ImageIcon, FileText, FileCode, Eye, X
 import { getEvidenceDownloadUrl } from '@/lib/evidence-download';
 import { Evidence } from '@/lib/types';
 import { formatDistanceToNow } from 'date-fns';
-import { parseUTCDate } from '@/lib/utils';
+import { formatBytes, parseUTCDate } from '@/lib/utils';
 import { cn } from '@/lib/utils';
 import { useRouter, useSearchParams } from 'next/navigation';
 
@@ -92,7 +92,7 @@ export function EvidenceCard({ evidence, findingId }: EvidenceCardProps) {
                     <div className="text-sm min-w-0">
                         <p className="text-white font-medium truncate">{evidence.original_filename}</p>
                         <div className="flex items-center gap-2 text-[10px] text-slate-500">
-                            <span>{(evidence.file_size / 1024).toFixed(1)} KB</span>
+                            <span>{formatBytes(evidence.file_size)}</span>
                             <span>•</span>
                             <span>{formatDistanceToNow(parseUTCDate(evidence.created_at), { addSuffix: true })}</span>
                             {evidence.include_in_report && (
@@ -156,7 +156,7 @@ export function EvidenceCard({ evidence, findingId }: EvidenceCardProps) {
                                 <ImageIcon className="h-4 w-4 text-pink-400 shrink-0" />
                                 <div className="min-w-0">
                                     <p className="text-sm font-medium text-white truncate">{evidence.original_filename}</p>
-                                    <p className="text-[10px] text-slate-500">{(evidence.file_size / 1024).toFixed(1)} KB • {evidence.mime_type}</p>
+                                    <p className="text-[10px] text-slate-500">{formatBytes(evidence.file_size)} • {evidence.mime_type}</p>
                                 </div>
                             </div>
                             <div className="flex items-center gap-0.5 shrink-0">

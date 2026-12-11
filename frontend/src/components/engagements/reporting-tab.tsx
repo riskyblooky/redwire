@@ -49,7 +49,7 @@ import {
     ClipboardList, Type, ChevronDown, LayoutTemplate, Palette, Sparkles, Package, Network, Maximize2,
     Minimize2, Eye, Paperclip, X, Archive, ShieldAlert, MessageSquare,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import { useGenerateReport, useSaveReportToEngagement, type GenerateReportResult } from '@/lib/hooks/use-reports';
 import { usePermission } from '@/lib/hooks/use-permissions';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
@@ -174,7 +174,7 @@ function ExpandedSectionCard({
                 </button>
                 <p className="flex-1 min-w-0 text-sm font-medium text-white truncate cursor-pointer" onClick={onToggleCollapse}>{section.title || 'Untitled Section'}</p>
                 {openThreads > 0 && (
-                    <span className="flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300 shrink-0" title={`${openThreads} open review thread${openThreads === 1 ? '' : 's'}`}>
+                    <span className="flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300 shrink-0" title={`${openThreads} open review ${pluralize(openThreads, 'thread')}`}>
                         <MessageSquare className="h-3 w-3" /> {openThreads}
                     </span>
                 )}
@@ -1513,7 +1513,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                     <span className="font-medium text-slate-300">Layout:</span> {layoutName}
                                 </p>
                                 <p className="text-xs text-slate-500">
-                                    {sections.length} section{sections.length !== 1 ? 's' : ''} will be rendered in order
+                                    {sections.length} {pluralize(sections.length, 'section')} will be rendered in order
                                 </p>
                             </div>
                         ) : (

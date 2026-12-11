@@ -24,7 +24,7 @@ import {
     Type,
     Eraser,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import { Spinner } from '@/components/ui/spinner';
 
 // ─── Types ───────────────────────────────────────────────────────
@@ -551,7 +551,7 @@ export default function ImageEditor({ open, onClose, imageUrl, onSave, filename 
 
                 {/* ─── Status bar ─── */}
                 <div className="border-t border-slate-800 bg-slate-900/60 px-4 py-1.5 flex items-center justify-between text-xs text-slate-500 shrink-0">
-                    <span>{annotations.length} annotation{annotations.length !== 1 ? 's' : ''}</span>
+                    <span>{annotations.length} {pluralize(annotations.length, 'annotation')}</span>
                     <span>
                         {baseImageRef.current ? `${baseImageRef.current.naturalWidth} × ${baseImageRef.current.naturalHeight}px` : ''}
                         {' · '}Ctrl+Z / Ctrl+Shift+Z to undo/redo

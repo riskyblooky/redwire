@@ -140,13 +140,17 @@ export function CommentThread({ thread, active, orphaned, showQuote = true, onAc
     };
 
     const handleDeleteThread = async () => {
-        const ok = await confirm({ title: 'Delete comment thread', description: 'Delete this thread and all its replies? This cannot be undone.' });
-        if (ok) await deleteThread.mutateAsync(thread.id);
+        const ok = await confirm({ title: 'Delete Comment Thread', description: 'Delete this thread and all its replies? This cannot be undone.' });
+        if (!ok) return;
+        await deleteThread.mutateAsync(thread.id);
+        toast.success('Thread deleted');
     };
 
     const handleDeleteComment = async (c: Comment) => {
-        const ok = await confirm({ title: 'Delete comment', description: 'Delete this comment? This cannot be undone.' });
-        if (ok) await deleteComment.mutateAsync({ id: c.id, thread_id: thread.id });
+        const ok = await confirm({ title: 'Delete Comment', description: 'Delete this comment? This cannot be undone.' });
+        if (!ok) return;
+        await deleteComment.mutateAsync({ id: c.id, thread_id: thread.id });
+        toast.success('Comment deleted');
     };
 
     return (

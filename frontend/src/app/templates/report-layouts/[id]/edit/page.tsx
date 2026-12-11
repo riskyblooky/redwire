@@ -292,24 +292,25 @@ export default function ReportLayoutTemplateEditPage() {
     return (
         <DashboardLayout>
             <ConfirmDialog />
-            <div className="p-6 max-w-7xl mx-auto space-y-6">
-                {/* Header */}
-                <div className="flex items-center justify-between">
+            <div className="flex flex-col min-h-full">
+            {/* ── Sticky page header ── */}
+            <div className="sticky top-0 z-20 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/50">
+                <div className="flex items-center justify-between px-6 pt-5 pb-4">
                     <div className="flex items-center gap-4">
                         <Button aria-label="Back"
                             variant="ghost"
                             size="icon"
-                            className="text-slate-400 hover:text-white"
+                            className="text-slate-400 hover:text-white hover:bg-slate-800"
                             onClick={() => navigateWithGuard('/templates?tab=report-layouts')}
                         >
                             <ArrowLeft className="h-5 w-5" />
                         </Button>
                         <div>
-                            <h1 className="text-xl font-bold text-white flex items-center gap-2">
-                                <LayoutTemplate className="h-5 w-5 text-primary" />
+                            <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+                                <LayoutTemplate className="h-6 w-6 text-primary" />
                                 {isNew ? 'New Report Layout Template' : 'Edit Report Layout Template'}
                             </h1>
-                            <p className="text-sm text-slate-400 mt-0.5">Define the sections and structure for your report</p>
+                            <p className="text-slate-400 text-sm mt-0.5 truncate">Define the sections and structure for your report</p>
                         </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -330,7 +331,8 @@ export default function ReportLayoutTemplateEditPage() {
                         </Button>
                     </div>
                 </div>
-
+            </div>
+            <div className="p-6 max-w-7xl mx-auto w-full space-y-6">
                 {/* Name & Description */}
                 <Card className="border-slate-800 bg-slate-900/40">
                     <CardContent className="p-5 space-y-4">
@@ -478,6 +480,7 @@ export default function ReportLayoutTemplateEditPage() {
                         )}
                     </div>
                 </div>
+            </div>
             </div>
         </DashboardLayout>
     );

@@ -51,7 +51,7 @@ import { getEvidenceDownloadUrl } from '@/lib/evidence-download';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
-import { parseUTCDate } from '@/lib/utils';
+import { formatBytes, parseUTCDate } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useCanEdit, useCanDelete, usePermission } from '@/lib/hooks/use-permissions';
@@ -96,7 +96,7 @@ const ATTACHMENTS_COLUMNS: ColumnDef[] = [
     { key: 'actions',   label: 'Actions',    required: true },
 ];
 
-const AttachmentRow = ({ item, engagementId, router, getFileIcon, formatSize, handleToggleReportStatus, handleDelete, onLink, col = () => true }: any) => {
+const AttachmentRow = ({ item, engagementId, router, getFileIcon, handleToggleReportStatus, handleDelete, onLink, col = () => true }: any) => {
     const canEdit = useCanEdit(engagementId, 'evidence', item.created_by);
     const canDelete = useCanDelete(engagementId, 'evidence', item.created_by);
 
@@ -167,7 +167,7 @@ const AttachmentRow = ({ item, engagementId, router, getFileIcon, formatSize, ha
                     <span className="text-slate-600 text-sm">—</span>
                 )}
             </TableCell>}
-            {col('size') && <TableCell className="text-slate-400 text-xs">{formatSize(item.file_size)}</TableCell>}
+            {col('size') && <TableCell className="text-slate-400 text-xs">{formatBytes(item.file_size)}</TableCell>}
             {col('uploaded') && <TableCell className="text-slate-500 text-xs">{formatDistanceToNow(parseUTCDate(item.created_at), { addSuffix: true })}</TableCell>}
             {col('createdBy') && <TableCell>
                 <TooltipProvider delayDuration={200}>
@@ -374,14 +374,6 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
         return <FileIcon className="h-4 w-4" />;
     };
 
-    const formatSize = (bytes: number) => {
-        if (bytes === 0) return '0 Bytes';
-        const k = 1024;
-        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-        const i = Math.floor(Math.log(bytes) / Math.log(k));
-        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-    };
-
     return (
         <Card className="border-slate-800 bg-slate-900/50">
             <CardHeader className="flex flex-row items-center justify-between">
@@ -392,7 +384,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
                 <div className="flex items-center gap-2">
                     <div className="relative w-64 mr-2">
                         <Search className="absolute left-2 top-2.5 h-4 w-4 text-slate-400" />
-                        <Input placeholder="Search attachments..." className="pl-8 bg-slate-900/50 border-slate-700 text-xs h-9" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                        <Input placeholder="Search attachments…" className="pl-8 bg-slate-900/50 border-slate-700 text-xs h-9" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
                     </div>
                     {!isLoading && <ResultCount count={evTotal} total={evAll?.total} noun="attachment" className="mr-1" />}
                     <ColumnToggle columns={ATTACHMENTS_COLUMNS} visible={visibleCols} onToggle={toggleCol} />
@@ -440,7 +432,6 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
                                         engagementId={engagementId}
                                         router={router}
                                         getFileIcon={getFileIcon}
-                                        formatSize={formatSize}
                                         handleToggleReportStatus={handleToggleReportStatus}
                                         handleDelete={handleDelete}
                                         onLink={setLinkingItem}

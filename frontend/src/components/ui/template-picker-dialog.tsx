@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
 import {
     Dialog,
     DialogContent,
@@ -20,31 +19,18 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Search, BookOpen, FileText, Filter, Check, ChevronsUpDown, X, Eye, Shield, TrendingUp } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import api from '@/lib/api';
-import type { ListEnvelope } from '@/lib/fetch-page';
+import { cn, pluralize } from '@/lib/utils';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { TECHNIQUE_MAP } from '@/lib/attack-data';
 import { Spinner } from '@/components/ui/spinner';
 import { TemplateStatusBadge } from '@/components/templates/template-status-badge';
-import type { TemplateStatus } from '@/lib/types';
 import { track } from '@/lib/usage-features';
+import { useTemplatePicker, useRecordTemplateUse, type PickerTemplate } from '@/lib/hooks/use-template-picker';
 
-const PAGE_SIZE = 25;
-
-export type PickerTemplateStatus = TemplateStatus;
-
-/** The picker fetches full template rows; onSelect hands the caller the whole object. */
-export interface PickerTemplate {
-    id: string;
-    title: string;
-    category?: string | null;
-    description?: string | null;
-    status?: PickerTemplateStatus;
-    [key: string]: any;
-}
+export type { PickerTemplate };
+export type { TemplateStatus as PickerTemplateStatus } from '@/lib/types';
 // Back-compat alias for existing imports.
 export type TemplateItem = PickerTemplate;
 
@@ -76,8 +62,6 @@ export function TemplatePickerDialog({
     const [previewing, setPreviewing] = useState<PickerTemplate | null>(null);
     const [sortPopular, setSortPopular] = useState(false);   // false = A–Z, true = most-used
 
-    const endpoint = resource === 'finding' ? '/finding-templates' : '/testcase-templates';
-
     // Category options + colors from the configurable types (full set).
     const { data: categoryTypes = [] } = useConfigurableTypes(resource);
     const categoryColors = useMemo(() => {
@@ -92,30 +76,8 @@ export function TemplatePickerDialog({
     const sentinelRef = useRef<HTMLDivElement>(null);
 
     // Server-side search + infinite scroll (live). Only runs while the dialog is open.
-    const query = useInfiniteQuery({
-        // Under the template list's root, so template edits refresh the picker.
-        queryKey: [resource === 'finding' ? 'finding-templates' : 'testcase-templates', 'picker', { q: debouncedSearch, categories, includeNonPublished, sortPopular }],
-        queryFn: async ({ pageParam }) => {
-            // URLSearchParams so multi-category serializes as repeated ?category=A&category=B
-            const params = new URLSearchParams();
-            if (debouncedSearch.trim()) params.set('q', debouncedSearch.trim());
-            categories.forEach(c => params.append('category', c));
-            if (!includeNonPublished) params.set('status', 'PUBLISHED');
-            params.set('sort_by', sortPopular ? 'usage_count' : 'title');
-            params.set('sort_order', sortPopular ? 'desc' : 'asc');
-            params.set('skip', String(pageParam * PAGE_SIZE));
-            params.set('limit', String(PAGE_SIZE));
-            const { data } = await api.get<ListEnvelope<PickerTemplate>>(`${endpoint}?${params.toString()}`);
-            return { items: data.items, total: data.total, page: pageParam };
-        },
-        initialPageParam: 0,
-        getNextPageParam: (lastPage, allPages) => {
-            const loaded = allPages.reduce((n, p) => n + p.items.length, 0);
-            return loaded < lastPage.total ? allPages.length : undefined;
-        },
-        enabled: open,
-        staleTime: 30_000,
-    });
+    const query = useTemplatePicker(resource, { q: debouncedSearch, categories, includeNonPublished, sortPopular }, open);
+    const recordUse = useRecordTemplateUse(resource);
 
     const items = query.data?.pages.flatMap(p => p.items) ?? [];
     const total = query.data?.pages[0]?.total ?? 0;
@@ -152,7 +114,7 @@ export function TemplatePickerDialog({
     const handleSelect = (t: PickerTemplate) => {
         // Count this application for usage analytics (fire-and-forget; never
         // block or fail the apply on a counter hiccup).
-        api.post(`${endpoint}/${t.id}/use`).catch(() => {});
+        recordUse.mutate(t.id);
         onSelect(t);
         handleOpenChange(false);
     };
@@ -182,7 +144,7 @@ export function TemplatePickerDialog({
                         <div className="relative flex-1">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                             <Input
-                                placeholder="Search by title, category, or description..."
+                                placeholder="Search by title, category, or description…"
                                 className="pl-11 h-12 text-base bg-slate-950/50 border-slate-800 text-white rounded-lg focus:ring-primary/30 placeholder:text-slate-600"
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
@@ -313,7 +275,7 @@ export function TemplatePickerDialog({
                                                         <TemplateStatusBadge status={t.status} className="text-[9px] h-4 px-1.5 shrink-0" />
                                                     )}
                                                     {(t.usage_count ?? 0) > 0 && (
-                                                        <span className="flex items-center gap-0.5 text-[10px] text-slate-500 shrink-0" title={`Applied ${t.usage_count} time${t.usage_count === 1 ? '' : 's'}`}>
+                                                        <span className="flex items-center gap-0.5 text-[10px] text-slate-500 shrink-0" title={`Applied ${t.usage_count} ${pluralize(t.usage_count, 'time')}`}>
                                                             <TrendingUp className="h-3 w-3" />{t.usage_count}
                                                         </span>
                                                     )}

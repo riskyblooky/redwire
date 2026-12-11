@@ -17,7 +17,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Target, CheckSquare, FileText, Pencil, Trash2, Users, Calendar, Flag, AlertCircle, TrendingUp, Building2, Eye, Clock, Mail, User, Activity as ActivityIcon, History as HistoryIcon, Upload, Plus } from 'lucide-react';
-import { cn, parseUTCDate } from '@/lib/utils';
+import { cn, parseDateOnly, parseUTCDate } from '@/lib/utils';
 import { useFindingsTimeline } from '@/lib/hooks/use-stats';
 import { useEngagementCounts } from '@/lib/hooks/use-engagements';
 import { useEngagementTypes } from '@/lib/hooks/use-engagement-types';
@@ -44,7 +44,7 @@ import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { useRecentActivity, type ActivityLog as DiscussionActivityLog } from '@/lib/hooks/use-discussions';
 import { resourceLink } from '@/lib/resource-link';
 import { resourceTypeIcons, resourceTypeColors, openThreadFromLog } from './logs-tab';
-import { formatDayMonth } from '@/lib/dates';
+import { formatDate, formatDayMonth } from '@/lib/dates';
 import { activate } from '@/lib/a11y';
 
 // Types
@@ -93,7 +93,7 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
 
     // Stats
     const getDuration = () => {
-        if (!engagement?.start_date || !engagement?.end_date) return 'N/A';
+        if (!engagement?.start_date || !engagement?.end_date) return '—';
         const start = new Date(engagement.start_date);
         const end = new Date(engagement.end_date);
         const days = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
@@ -243,11 +243,11 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                             <div className="space-y-3">
                                 <div className="flex items-center gap-3">
                                     <div className="p-1.5 rounded-md bg-green-500/10"><Calendar className="h-3.5 w-3.5 text-green-500" /></div>
-                                    <div><p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Start Date</p><p className="text-sm text-white">{engagement.start_date ? new Date(engagement.start_date).toLocaleDateString(undefined, { dateStyle: 'long' }) : 'N/A'}</p></div>
+                                    <div><p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Start Date</p><p className="text-sm text-white">{engagement.start_date ? formatDate(parseDateOnly(engagement.start_date)) : '—'}</p></div>
                                 </div>
                                 <div className="flex items-center gap-3">
                                     <div className="p-1.5 rounded-md bg-red-500/10"><Calendar className="h-3.5 w-3.5 text-red-500" /></div>
-                                    <div><p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">End Date</p><p className="text-sm text-white">{engagement.end_date ? new Date(engagement.end_date).toLocaleDateString(undefined, { dateStyle: 'long' }) : 'N/A'}</p></div>
+                                    <div><p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">End Date</p><p className="text-sm text-white">{engagement.end_date ? formatDate(parseDateOnly(engagement.end_date)) : '—'}</p></div>
                                 </div>
                             </div>
                             {engagement.phases && engagement.phases.length > 0 && (

@@ -345,7 +345,7 @@ function PluginSettingsForm({ pluginId, canManage }: { pluginId: string; canMana
             <Button
                 onClick={handleSave}
                 disabled={saveSettings.isPending}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
+                className="gap-2"
                 size="sm"
             >
                 {saveSettings.isPending ? (

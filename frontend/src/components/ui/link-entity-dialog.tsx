@@ -407,7 +407,7 @@ function LinkEntityDialogBody({
                         <Input
                             value={search}
                             onChange={e => setSearch(e.target.value)}
-                            placeholder={`Search ${activeTabConfig?.label.toLowerCase() ?? ''}...`}
+                            placeholder={`Search ${activeTabConfig?.label.toLowerCase() ?? ''}…`}
                             className="h-8 text-xs pl-8 bg-slate-800/50 border-slate-700 focus:border-primary"
                         />
                     </div>

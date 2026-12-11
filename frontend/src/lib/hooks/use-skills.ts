@@ -142,6 +142,7 @@ export function useUserSkills(userId: string | undefined) {
         queryKey: ['user-skills', userId],
         queryFn: async () => (await api.get(`/skills/users/${userId}`)).data,
         enabled: !!userId,
+        staleTime: 30_000,
     });
 }
 
@@ -172,6 +173,7 @@ export function useAverageSkills() {
     return useQuery<UserSkill[]>({
         queryKey: ['user-skills', 'average'],  // under ['user-skills']: saving skills refreshes it
         queryFn: async () => (await api.get('/skills/users/average')).data,
+        staleTime: 30_000,
     });
 }
 

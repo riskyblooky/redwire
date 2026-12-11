@@ -35,6 +35,7 @@ import {
 import Link from 'next/link';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { cn } from '@/lib/utils';
+import { SEVERITY_SOLID } from '@/lib/severity';
 import { useRightPaneCollapsed, RightPaneCollapseButton, RightPaneExpandTab } from '@/components/ui/right-pane-collapse';
 import { AnchoredCommentsProvider } from '@/components/discussions/anchored-comments-context';
 import { VersionHistoryPanel } from '@/components/ui/version-history-panel';
@@ -136,11 +137,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                 <div className={cn("grid gap-6", rightCollapsed ? "lg:grid-cols-[1fr_auto]" : "lg:grid-cols-4")}>
                     <div className={cn("space-y-6", !rightCollapsed && "lg:col-span-3")}>
                         <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs overflow-hidden">
-                            <div className={cn("h-1.5 w-full",
-                                finding.severity === 'CRITICAL' ? 'bg-red-600' :
-                                    finding.severity === 'HIGH' ? 'bg-orange-500' :
-                                        finding.severity === 'MEDIUM' ? 'bg-amber-500' : 'bg-blue-500'
-                            )} />
+                            <div className={cn("h-1.5 w-full", SEVERITY_SOLID[finding.severity] ?? SEVERITY_SOLID.INFO)} />
                             <CardContent className="p-0">
                                 <div className="p-5 space-y-4">
                                     {/* Description Section */}

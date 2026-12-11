@@ -198,6 +198,25 @@ export function useAssignableRoles(engagementId: string | undefined, enabled: bo
     });
 }
 
+/** What an export of the engagement would carry (shown before downloading). */
+export interface EngagementExportPreview {
+    contains_plaintext_secrets?: boolean;
+    vault_item_count?: number;
+    webhook_rule_count?: number;
+}
+
+/** The export preview. Always refetched when the export dialog opens: the
+ *  secrets warning must reflect the engagement as it is now. */
+export function useEngagementExportPreview(engagementId: string) {
+    return useQuery({
+        queryKey: ['engagements', engagementId, 'export-preview'],
+        queryFn: async () => (await api.get<EngagementExportPreview>(`/engagements/${engagementId}/export/preview`)).data,
+        enabled: !!engagementId,
+        staleTime: 0,
+        gcTime: 0,
+    });
+}
+
 export function useEngagement(id: string) {
     return useQuery({
         queryKey: ['engagements', id],

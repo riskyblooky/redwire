@@ -275,7 +275,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
     const handleGeneratePhases = async () => {
         try {
             await generatePhases.mutateAsync(engagement.id);
-            toast.success('Phases generated!');
+            toast.success('Phases generated');
         } catch (error: unknown) {
             toast.error(apiErrorMessage(error, 'Failed to generate phases'));
         }

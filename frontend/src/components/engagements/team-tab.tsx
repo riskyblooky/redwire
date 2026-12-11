@@ -13,7 +13,7 @@
 
 import { useState } from 'react';
 import { Users, Mail, Check } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -37,7 +37,7 @@ export function TeamTab({ engagement, canManageMembers, onOpenTeamDialog }: Team
     const handleCopyEmails = async () => {
         if (emails.length === 0) return;
         await navigator.clipboard.writeText(emails.join(', '));
-        toast.success(`${emails.length} email${emails.length === 1 ? '' : 's'} copied to clipboard`);
+        toast.success(`${emails.length} ${pluralize(emails.length, 'email')} copied to clipboard`);
         setEmailsCopied(true);
         setTimeout(() => setEmailsCopied(false), 1500);
     };

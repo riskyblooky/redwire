@@ -19,18 +19,11 @@ import {
     isSameDay, isWithinInterval,
 } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { ENGAGEMENT_PHASE, ENGAGEMENT_DEFAULT_TILE } from '@/lib/engagement-phase';
 import { Target, Clock, TreePalm } from 'lucide-react';
 import type { FeedItem } from '@/lib/hooks/use-calendar';
 import { DayEventsPopover } from './day-events-popover';
 
-const PHASE_STYLE: Record<string, { tile: string; label: string }> = {
-    SCOPING: { tile: 'bg-cyan-500/10 border-cyan-500/20 text-cyan-300 border-l-cyan-500', label: 'Scoping' },
-    PLANNING: { tile: 'bg-amber-500/10 border-amber-500/20 text-amber-300 border-l-amber-500', label: 'Planning' },
-    IN_PROGRESS: { tile: 'bg-purple-500/10 border-purple-500/20 text-purple-300 border-l-purple-500', label: 'In Progress' },
-    REPORTING: { tile: 'bg-blue-500/10 border-blue-500/20 text-blue-300 border-l-blue-500', label: 'Reporting' },
-};
-
-const ENGAGEMENT_DEFAULT_TILE = 'bg-purple-500/10 border-purple-500/20 text-purple-400 border-l-purple-500';
 
 const WEEK_CAP = 8;
 
@@ -107,7 +100,7 @@ export function WeekView({ currentDate, feed, onSelect, onJumpToDay }: WeekViewP
                                     <>
                                         {shown.map(event => {
                                             const phaseStyle = event.type === 'engagement' && event.phase
-                                                ? PHASE_STYLE[event.phase] : null;
+                                                ? ENGAGEMENT_PHASE[event.phase] : null;
                                             const tile = event.type === 'engagement'
                                                 ? (phaseStyle?.tile ?? ENGAGEMENT_DEFAULT_TILE)
                                                 : event.type === 'ooo'

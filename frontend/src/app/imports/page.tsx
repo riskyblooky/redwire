@@ -391,7 +391,7 @@ export default function ImportsPage() {
             });
             setResult(data);
             setStep(2);
-            toast.success('Import complete!');
+            toast.success('Import complete');
         } catch (err: any) {
             toast.error('Import failed', {
                 description: apiErrorMessage(err, 'Unknown error'),
@@ -727,7 +727,7 @@ export default function ImportsPage() {
                                         <input
                                             value={searchFindings}
                                             onChange={(e) => setSearchFindings(e.target.value)}
-                                            placeholder="Search findings..."
+                                            placeholder="Search findings…"
                                             className="w-full rounded-lg border border-slate-800 bg-slate-900/50 pl-9 pr-3 py-2 text-sm text-white placeholder:text-slate-600 focus:border-primary focus:outline-none"
                                         />
                                     </div>
@@ -831,7 +831,7 @@ export default function ImportsPage() {
                                         <input
                                             value={searchAssets}
                                             onChange={(e) => setSearchAssets(e.target.value)}
-                                            placeholder="Search assets..."
+                                            placeholder="Search assets…"
                                             className="w-full rounded-lg border border-slate-800 bg-slate-900/50 pl-9 pr-3 py-2 text-sm text-white placeholder:text-slate-600 focus:border-primary focus:outline-none"
                                         />
                                     </div>

@@ -143,7 +143,7 @@ export function EvidenceLinkDialog({ open, onOpenChange, engagementId, evidence,
                         <Input
                             value={search}
                             onChange={e => setSearch(e.target.value)}
-                            placeholder={`Search ${activeCfg.label.toLowerCase()}...`}
+                            placeholder={`Search ${activeCfg.label.toLowerCase()}…`}
                             className="h-8 text-xs pl-8 bg-slate-800/50 border-slate-700 focus:border-primary"
                         />
                     </div>

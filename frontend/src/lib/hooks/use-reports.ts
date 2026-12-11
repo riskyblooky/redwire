@@ -90,7 +90,8 @@ export function useSaveReportToEngagement() {
         },
         onSuccess: (_data, variables) => {
             // Invalidate attachments / evidence queries so the saved report shows up
-            queryClient.invalidateQueries({ queryKey: ['engagements', variables.engagementId, 'evidence'] });
+            queryClient.invalidateQueries({ queryKey: ['evidence', 'engagement', variables.engagementId] });
+            queryClient.invalidateQueries({ queryKey: ['engagements', variables.engagementId, 'counts'] });
         },
     });
 }

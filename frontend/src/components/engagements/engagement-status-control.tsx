@@ -11,7 +11,7 @@ import { getErrorMessage } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
 import { useUpdateEngagement, type Engagement } from '@/lib/hooks/use-engagements';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
-import { ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK, ENGAGEMENT_TERMINAL, ENGAGEMENT_PIPELINE } from '@/lib/engagement-status';
+import { ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_LABELS, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK, ENGAGEMENT_TERMINAL, ENGAGEMENT_PIPELINE } from '@/lib/engagement-status';
 import { Spinner } from '@/components/ui/spinner';
 
 
@@ -79,7 +79,7 @@ export function EngagementStatusControl({ engagement, canEdit }: EngagementStatu
             </Select>
         ) : (
             <Badge className={cn("px-2 py-0.5", ENGAGEMENT_STATUS_BADGE[engagement.status])}>
-                {engagement.status.replace('_', ' ')}
+                {ENGAGEMENT_STATUS_LABELS[engagement.status] ?? engagement.status}
             </Badge>
         );
 }

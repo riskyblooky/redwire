@@ -20,7 +20,7 @@
  */
 
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -31,7 +31,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { LinkEntityDialog, type LinkedIdMap, type LinkResourceType } from '@/components/ui/link-entity-dialog';
 import {
-    useFinding, useUpdateFinding, useDeleteFinding, setAssetRemediation, useSetAssetRemediation,
+    useFinding, useUpdateFinding, useDeleteFinding, useSetAssetRemediation, useRemediateFinding,
     type Finding, type FindingUpdate,
 } from '@/lib/hooks/use-findings';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
@@ -164,24 +164,14 @@ export function useFindingDetail(id: string, { engagementId, onDeleted }: Option
         toggleRemediation.mutate({ findingId: id, assetId, remediated });
 
     // Move the finding to the remediation status (status only).
-    const markRemediated = useMutation({
-        mutationFn: async () => { await updateFinding.mutateAsync({ id, status: remediationTarget! }); },
+    const markRemediated = useRemediateFinding({
         onSuccess: () => { toast.success(`Finding marked as ${remediationLabel}`); setShowRemediatePrompt(false); },
         onError: () => { toast.error('Failed to update finding status'); },
     });
 
     // Mark every asset remediated, then move the finding to the remediation status.
-    const markAllAssetsAndRemediate = useMutation({
-        mutationFn: async () => {
-            const unremediated = findingAssets(finding).filter((a) => !a.remediated);
-            for (const asset of unremediated) {
-                await setAssetRemediation({ findingId: id, assetId: asset.id, remediated: true });
-            }
-            await updateFinding.mutateAsync({ id, status: remediationTarget! });
-        },
+    const markAllAssetsAndRemediate = useRemediateFinding({
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['findings', id] });
-            queryClient.invalidateQueries({ queryKey: ['remediation-summary'] });
             toast.success(`All assets remediated and finding marked as ${remediationLabel}`);
             setShowStatusRemediatePrompt(false);
         },
@@ -219,7 +209,7 @@ export function useFindingDetail(id: string, { engagementId, onDeleted }: Option
         }
         try {
             await updateFinding.mutateAsync({ id, status: newStatus });
-            toast.success(`Status updated to ${newStatus.replace('_', ' ')}`);
+            toast.success(`Status updated to ${statuses.label(newStatus)}`);
         } catch (err) {
             toast.error(getErrorMessage(err, 'Failed to update finding status'));
         }
@@ -310,7 +300,7 @@ export function useFindingDetail(id: string, { engagementId, onDeleted }: Option
                         <Button variant="ghost" className="text-slate-400 hover:text-white" onClick={() => setShowRemediatePrompt(false)}>
                             Not Now
                         </Button>
-                        <Button type="submit" className="bg-green-600 hover:bg-green-500 text-white" onClick={() => markRemediated.mutate()} disabled={markRemediated.isPending}>
+                        <Button type="submit" className="bg-green-600 hover:bg-green-500 text-white" onClick={() => markRemediated.mutate({ findingId: id, status: remediationTarget! })} disabled={markRemediated.isPending}>
                             {markRemediated.isPending ? (<><Spinner className="mr-2" /> Updating...</>) : `Mark as ${remediationLabel}`}
                         </Button>
                     </DialogFooter>
@@ -333,7 +323,7 @@ export function useFindingDetail(id: string, { engagementId, onDeleted }: Option
                         <Button variant="ghost" className="text-slate-400 hover:text-white" onClick={() => setShowStatusRemediatePrompt(false)}>
                             Cancel
                         </Button>
-                        <Button type="submit" className="bg-green-600 hover:bg-green-500 text-white" onClick={() => markAllAssetsAndRemediate.mutate()} disabled={markAllAssetsAndRemediate.isPending}>
+                        <Button type="submit" className="bg-green-600 hover:bg-green-500 text-white" onClick={() => markAllAssetsAndRemediate.mutate({ findingId: id, status: remediationTarget!, assetIds: findingAssets(finding).filter((a) => !a.remediated).map((a) => a.id) })} disabled={markAllAssetsAndRemediate.isPending}>
                             {markAllAssetsAndRemediate.isPending ? (<><Spinner className="mr-2" /> Remediating...</>) : 'Mark All & Remediate'}
                         </Button>
                     </DialogFooter>

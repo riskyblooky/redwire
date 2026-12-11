@@ -2,12 +2,6 @@
 
 import { useState, useEffect } from 'react';
 import {
-    ChevronLeft,
-    ChevronRight,
-    ChevronsLeft,
-    ChevronsRight,
-} from 'lucide-react';
-import {
     Table,
     TableBody,
     TableCell,
@@ -22,8 +16,8 @@ import {
     CardHeader,
     CardTitle
 } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { ListPagination } from '@/components/ui/list-pagination';
 import {
     Select,
     SelectContent,
@@ -32,8 +26,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import {
-    Search, History, Filter, ArrowUp, ArrowDown, User, Target, Bug, Server, CheckSquare, FileText as FileIcon,
-    Shield, MessageSquare, Sparkles,
+    Search, History, Filter, ArrowUp, ArrowDown, User,
 } from 'lucide-react';
 import { fetchThread, useActivityLog } from '@/lib/hooks/use-discussions';
 import { Badge } from '@/components/ui/badge';
@@ -42,8 +35,6 @@ import { parseUTCDate } from '@/lib/utils';
 import { displayName } from '@/lib/display-name';
 import { cn } from '@/lib/utils';
 import { useDebounce } from '@/lib/hooks/use-debounce';
-import { useCollaboration } from '@/lib/hooks/use-collaboration';
-import { useQueryClient } from '@tanstack/react-query';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { useEngagement } from '@/lib/hooks/use-engagements';
@@ -51,36 +42,14 @@ import { Spinner } from '@/components/ui/spinner';
 import { resourceLink } from '@/lib/resource-link';
 import { formatDateTime } from '@/lib/dates';
 import { activate } from '@/lib/a11y';
+import { resourceTypeIcons, resourceTypeColors } from '@/lib/activity-style';
 
 interface LogsTabProps {
     engagementId: string;
 }
 
-export const resourceTypeIcons: Record<string, any> = {
-    engagement: Target,
-    finding: Bug,
-    asset: Server,
-    testcase: CheckSquare,
-    evidence: FileIcon,
-    comment: MessageSquare,
-    thread: MessageSquare,
-    note: FileIcon,
-    vault: Shield,
-    cleanup_artifact: Sparkles,
-};
-
-export const resourceTypeColors: Record<string, string> = {
-    engagement: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20',
-    finding: 'bg-red-500/10 text-red-400 border-red-500/20',
-    asset: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-    testcase: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-    evidence: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-    comment: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
-    thread: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
-    note: 'bg-violet-500/10 text-violet-400 border-violet-500/20',
-    vault: 'bg-orange-500/10 text-orange-400 border-orange-500/20',
-    cleanup_artifact: 'bg-lime-500/10 text-lime-400 border-lime-500/20',
-};
+// Re-exported for activity-feed-tab / overview-tab, which import them from here.
+export { resourceTypeIcons, resourceTypeColors };
 
 const PAGE_SIZE = 25;
 
@@ -110,28 +79,19 @@ export function LogsTab({ engagementId }: LogsTabProps) {
     const [userFilter, setUserFilter] = useState<string>('all');
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
     const [currentPage, setCurrentPage] = useState(1);
-    const queryClient = useQueryClient();
 
     // Reset to page 1 when filters change
     useEffect(() => {
         setCurrentPage(1);
     }, [debouncedSearch, resourceType, actionFilter, userFilter, sortOrder]);
 
-    // Listen for real-time updates
-    useCollaboration({
-        resourceType: 'engagement',
-        resourceId: engagementId,
-        onMessage: (data) => {
-            if (data.type === 'activity_log') {
-                queryClient.invalidateQueries({ queryKey: ['activity', engagementId] });
-            }
-        }
-    });
+    // Live updates: the engagement page's activity_log handler invalidates
+    // ['activity', id] for this tab.
 
     // Fetch engagement details to get assigned users for filter
     const { data: engagement } = useEngagement(engagementId);
 
-    const { data: logsData, isLoading } = useActivityLog(engagementId, {
+    const { data: logsData, isLoading, isFetching } = useActivityLog(engagementId, {
         q: debouncedSearch,
         resource_type: resourceType !== 'all' ? resourceType : undefined,
         action: actionFilter !== 'all' ? actionFilter : undefined,
@@ -144,7 +104,6 @@ export function LogsTab({ engagementId }: LogsTabProps) {
 
     const logs = logsData?.items ?? [];
     const totalLogs = logsData?.total ?? 0;
-    const totalPages = Math.max(1, Math.ceil(totalLogs / PAGE_SIZE));
 
     // Extract unique actions for filter (from current page — best effort)
     const uniqueActions = Array.from(new Set(logs.map(log => log.action))).sort();
@@ -168,7 +127,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                     <div className="flex items-center gap-2 w-full md:w-auto flex-1 max-w-sm">
                         <Search className="h-4 w-4 text-slate-500" />
                         <Input
-                            placeholder="Search logs..."
+                            placeholder="Search logs…"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             className="bg-transparent border-none focus-visible:ring-0 h-8 text-sm px-0 placeholder:text-slate-600"
@@ -323,55 +282,14 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                     </div>
                 )}
 
-                {/* Pagination Controls */}
-                {totalLogs > 0 && (
-                    <div className="flex items-center justify-between pt-4 border-t border-slate-800/50">
-                        <p className="text-xs text-slate-500">
-                            Showing {((currentPage - 1) * PAGE_SIZE) + 1}–{Math.min(currentPage * PAGE_SIZE, totalLogs)} of {totalLogs} entries
-                        </p>
-                        <div className="flex items-center gap-1">
-                            <Button aria-label="First page"
-                                variant="outline"
-                                size="icon"
-                                className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30"
-                                onClick={() => setCurrentPage(1)}
-                                disabled={currentPage === 1}
-                            >
-                                <ChevronsLeft className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button aria-label="Previous"
-                                variant="outline"
-                                size="icon"
-                                className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30"
-                                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                                disabled={currentPage === 1}
-                            >
-                                <ChevronLeft className="h-3.5 w-3.5" />
-                            </Button>
-                            <span className="text-xs text-slate-400 px-3 font-medium">
-                                Page {currentPage} of {totalPages}
-                            </span>
-                            <Button aria-label="Next"
-                                variant="outline"
-                                size="icon"
-                                className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30"
-                                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                                disabled={currentPage === totalPages}
-                            >
-                                <ChevronRight className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button aria-label="Last page"
-                                variant="outline"
-                                size="icon"
-                                className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30"
-                                onClick={() => setCurrentPage(totalPages)}
-                                disabled={currentPage === totalPages}
-                            >
-                                <ChevronsRight className="h-3.5 w-3.5" />
-                            </Button>
-                        </div>
-                    </div>
-                )}
+                <ListPagination
+                    page={currentPage}
+                    pageSize={PAGE_SIZE}
+                    total={totalLogs}
+                    onPageChange={setCurrentPage}
+                    isFetching={isFetching}
+                    className="border-t border-slate-800/50"
+                />
             </CardContent>
         </Card>
     );

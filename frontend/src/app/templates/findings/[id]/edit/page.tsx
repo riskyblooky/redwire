@@ -42,6 +42,7 @@ import { cn } from '@/lib/utils';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { Spinner } from '@/components/ui/spinner';
+import { AccessDenied } from '@/components/ui/access-denied';
 import { UnsavedBadge } from '@/components/ui/unsaved-badge';
 
 const FINDING_CATEGORIES = [
@@ -167,11 +168,16 @@ export default function FindingTemplateEditPage() {
     if (!isNew && !isLoading && permsReady && !allowedToEdit) {
         return (
             <DashboardLayout>
-                <div className="flex items-center justify-center min-h-[400px] text-slate-400 text-center px-4">
-                    {isSubmitted
-                        ? "This template is locked while it's pending review. Withdraw the submission (or have a reviewer reject it) before editing."
-                        : "You don't have permission to edit this template."}
-                </div>
+                {isSubmitted ? (
+                    <div className="flex items-center justify-center min-h-[400px] text-slate-400 text-center px-4">
+                        This template is locked while it&apos;s pending review. Withdraw the submission (or have a reviewer reject it) before editing.
+                    </div>
+                ) : (
+                    <AccessDenied
+                        message="You don't have permission to edit this template."
+                        backPath="/templates?tab=findings"
+                    />
+                )}
             </DashboardLayout>
         );
     }
@@ -332,7 +338,7 @@ export default function FindingTemplateEditPage() {
                         <Button variant="ghost" size="sm" onClick={() => navigateWithGuard(backPath)} className="text-slate-400 hover:text-white">
                             Discard
                         </Button>
-                        <Button onClick={handleSave} disabled={isPending} size="sm" className="gap-2 bg-blue-600 hover:bg-blue-500 text-white">
+                        <Button onClick={handleSave} disabled={isPending} size="sm" className="gap-2">
                             {isPending ? <Spinner /> : <Save className="h-4 w-4" />}
                             {isNew ? 'Create Template' : 'Save Changes'}
                         </Button>

@@ -891,10 +891,8 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
                             onClick={handleSubmit}
                             disabled={updateFinding.isPending}
                             className={cn(
-                                'gap-2 text-white',
-                                hasConcurrentEditor
-                                    ? 'bg-amber-600 hover:bg-amber-500'
-                                    : 'bg-blue-600 hover:bg-blue-500'
+                                'gap-2',
+                                hasConcurrentEditor && 'bg-amber-600 hover:bg-amber-500 text-white'
                             )}
                             size="sm"
                             title={hasConcurrentEditor ? 'Another user is editing — saving will overwrite their work' : undefined}

@@ -154,7 +154,7 @@ export default function CustomFieldsManagement() {
 
     const remove = async (d: CustomFieldDef) => {
         const ok = await confirm({
-            title: 'Delete custom field',
+            title: 'Delete Custom Field',
             description: `Delete "${d.label}"? New records won't show it. Values already saved on existing records stay in the database but won't be displayed.`,
             confirmLabel: 'Delete field',
             variant: 'destructive',

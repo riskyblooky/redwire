@@ -132,7 +132,7 @@ export function MarkingProfilesManager() {
 
     const onDelete = async (p: MarkingProfile) => {
         const ok = await confirm({
-            title: 'Delete marking profile',
+            title: 'Delete Marking Profile',
             description: `Delete "${p.name}"? Engagements using it will fall back to no marking.`,
             confirmLabel: 'Delete',
             variant: 'destructive',

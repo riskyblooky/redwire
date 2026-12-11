@@ -1,18 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNow } from 'date-fns';
 import {
     Search, Filter, ArrowUp, ArrowDown, User as UserIcon,
-    History, X, ArrowRight, ChevronLeft, ChevronRight,
-    ChevronsLeft, ChevronsRight,
+    History, X, ArrowRight,
 } from 'lucide-react';
 import { useActivityFeed, type ActivityFeedChange, type ActivityFeedItem } from '@/lib/hooks/use-discussions';
-import { cn, parseUTCDate } from '@/lib/utils';
+import { cn, parseUTCDate, pluralize } from '@/lib/utils';
 import { displayName } from '@/lib/display-name';
 import { useDebounce } from '@/lib/hooks/use-debounce';
-import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,13 +25,14 @@ import { DateRangeFilter } from '@/components/ui/date-range-filter';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { useEngagement } from '@/lib/hooks/use-engagements';
 import { PageLoader } from '@/components/ui/spinner';
+import { ListPagination } from '@/components/ui/list-pagination';
 import { resourceLink } from '@/lib/resource-link';
 import { formatDateTime } from '@/lib/dates';
 
 type FeedChange = ActivityFeedChange;
 type FeedItem = ActivityFeedItem;
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 25; // ListPagination's smallest size: below it, rows 21-25 would sit under a hidden pager
 
 // Multi-select vocabulary — the content-bearing resource types.
 const ACTION_OPTIONS: { value: string; label: string }[] = [
@@ -122,7 +120,7 @@ function ChangeRow({ change }: { change: FeedChange }) {
             <div className="max-h-64 overflow-auto rounded-md border border-slate-800 bg-slate-950/60 p-2 font-mono text-[11px] leading-relaxed">
                 {diffRows.map((row) => row.kind === 'gap' ? (
                     <div key={`gap-${row.i}`} className="select-none px-1 py-0.5 text-center text-[10px] italic text-slate-600">
-                        ⋯ {row.count} unchanged line{row.count === 1 ? '' : 's'}
+                        ⋯ {row.count} unchanged {pluralize(row.count, 'line')}
                     </div>
                 ) : (
                     <div
@@ -218,25 +216,17 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
     const [includeAll, setIncludeAll] = useState(false);
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
     const [page, setPage] = useState(1);
-    const queryClient = useQueryClient();
 
     useEffect(() => {
         setPage(1);
     }, [debouncedSearch, types, itemIds, actionCategories, userIds, dateFrom, dateTo, includeAll, sortOrder]);
 
-    useCollaboration({
-        resourceType: 'engagement',
-        resourceId: engagementId,
-        onMessage: (data) => {
-            if (data.type === 'activity_log') {
-                queryClient.invalidateQueries({ queryKey: ['activity', engagementId] });
-            }
-        },
-    });
+    // Live updates: the engagement page's activity_log handler invalidates
+    // ['activity', id] for this tab.
 
     const { data: engagement } = useEngagement(engagementId);
 
-    const { data, isLoading } = useActivityFeed(engagementId, {
+    const { data, isLoading, isFetching } = useActivityFeed(engagementId, {
         q: debouncedSearch,
         resource_types: types.join(','),
         resource_ids: itemIds.join(','),
@@ -252,7 +242,6 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
 
     const items = data?.items ?? [];
     const total = data?.total ?? 0;
-    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
     const hasFilters = !!debouncedSearch || types.length > 0 || itemIds.length > 0 || actionCategories.length > 0 ||
         userIds.length > 0 || !!dateFrom || !!dateTo || includeAll;
@@ -356,21 +345,14 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
                     </div>
                 )}
 
-                {/* Pagination */}
-                {total > 0 && (
-                    <div className="flex items-center justify-between border-t border-slate-800/50 pt-4">
-                        <p className="text-xs text-slate-500">
-                            Showing {((page - 1) * PAGE_SIZE) + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}
-                        </p>
-                        <div className="flex items-center gap-1">
-                            <Button aria-label="First page" variant="outline" size="icon" className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30" onClick={() => setPage(1)} disabled={page === 1}><ChevronsLeft className="h-3.5 w-3.5" /></Button>
-                            <Button aria-label="Previous" variant="outline" size="icon" className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}><ChevronLeft className="h-3.5 w-3.5" /></Button>
-                            <span className="px-3 text-xs font-medium text-slate-400">Page {page} of {totalPages}</span>
-                            <Button aria-label="Next" variant="outline" size="icon" className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages}><ChevronRight className="h-3.5 w-3.5" /></Button>
-                            <Button aria-label="Last page" variant="outline" size="icon" className="h-7 w-7 border-slate-700 bg-slate-900/50 text-slate-400 hover:text-white disabled:opacity-30" onClick={() => setPage(totalPages)} disabled={page === totalPages}><ChevronsRight className="h-3.5 w-3.5" /></Button>
-                        </div>
-                    </div>
-                )}
+                <ListPagination
+                    page={page}
+                    pageSize={PAGE_SIZE}
+                    total={total}
+                    onPageChange={setPage}
+                    isFetching={isFetching}
+                    className="border-t border-slate-800/50"
+                />
             </CardContent>
         </Card>
     );

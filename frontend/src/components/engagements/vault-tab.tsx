@@ -905,11 +905,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
             setIsAddDialogOpen(false);
         } catch (error: any) {
             console.error('Failed to add vault item:', error);
-            const detail = apiErrorMessage(error);
-            const msg = Array.isArray(detail)
-                ? detail.map((d: any) => d.msg || String(d)).join('; ')
-                : (typeof detail === 'string' ? detail : 'Failed to add item to vault');
-            toast.error(msg);
+            toast.error(getErrorMessage(error, 'Failed to add item to vault'));
         } finally {
             setIsSubmitting(false);
         }
@@ -924,6 +920,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
 
         try {
             await deleteItem.mutateAsync(id);
+            toast.success('Vault item deleted');
         } catch (error: any) {
             console.error('Failed to delete vault item:', error);
             toast.error(getErrorMessage(error, 'Failed to delete vault item'));
@@ -1019,7 +1016,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                         <div className="relative flex-1 max-w-md">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                             <Input
-                                placeholder="Search vault items..."
+                                placeholder="Search vault items…"
                                 className="pl-10 bg-slate-900/50 border-slate-800 text-white h-10 w-full rounded-xl focus:ring-primary/20"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}

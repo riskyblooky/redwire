@@ -50,30 +50,8 @@ import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialo
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { Spinner } from '@/components/ui/spinner';
 import { track } from '@/lib/usage-features';
-
-const categoryLabels: Record<string, string> = {
-    RECONNAISSANCE: 'Reconnaissance',
-    SCANNING: 'Scanning',
-    EXPLOITATION: 'Exploitation',
-    POST_EXPLOITATION: 'Post Exploitation',
-    PRIVILEGE_ESCALATION: 'Privilege Escalation',
-    PERSISTENCE: 'Persistence',
-    LATERAL_MOVEMENT: 'Lateral Movement',
-    WEB_APPLICATION: 'Web App',
-    SOCIAL_ENGINEERING: 'Social Engineering',
-    PHYSICAL: 'Physical',
-    OTHER: 'Other',
-};
-
-const categoryColors: Record<string, string> = {
-    RECONNAISSANCE: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-    SCANNING: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
-    EXPLOITATION: 'bg-red-500/10 text-red-400 border-red-500/20',
-    POST_EXPLOITATION: 'bg-orange-500/10 text-orange-400 border-orange-500/20',
-    PRIVILEGE_ESCALATION: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
-    WEB_APPLICATION: 'bg-green-500/10 text-green-400 border-green-500/20',
-    OTHER: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
-};
+import { useTypeColor } from '@/lib/hooks/use-configurable-types';
+import { testcaseCategoryIcon, typeBadgeStyle } from '@/lib/type-style';
 
 const PAGE_SPEC = {
     q: { kind: 'string' },
@@ -126,6 +104,7 @@ function TestCasesList() {
     const { data: facets } = useTestCaseFacets();
     const deleteTestCase = useDeleteTestCase();
     const { confirm, ConfirmDialog } = useConfirmDialog();
+    const categoryColor = useTypeColor('testcase');
 
     // ── Live updates via WebSocket ───────────────────────────────
     useLiveInvalidate({ types: ['testcase'], keys: [['testcases']] });
@@ -353,9 +332,11 @@ function TestCasesList() {
                                                             </div>
                                                         </TableCell>
                                                         <TableCell>
-                                                            <Badge className={categoryColors[tc.category] || categoryColors.OTHER}>
-                                                                {categoryLabels[tc.category] || tc.category}
-                                                            </Badge>
+                                                            {(() => { const Icon = testcaseCategoryIcon(tc.category); return (
+                                                                <Badge className="gap-1.5 border" style={typeBadgeStyle(categoryColor(tc.category))}>
+                                                                    <Icon className="h-3 w-3" />{tc.category}
+                                                                </Badge>
+                                                            ); })()}
                                                         </TableCell>
                                                         <TableCell>
                                                             {tc.unresolved_thread_count && tc.unresolved_thread_count > 0 ? (

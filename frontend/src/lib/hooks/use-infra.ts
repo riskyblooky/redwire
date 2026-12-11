@@ -119,6 +119,7 @@ export function useUpdateInfraItem() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['infra-items'] });
+            queryClient.invalidateQueries({ queryKey: ['intel-infra-links'] }); // findings / test cases show linked names
         },
     });
 }
@@ -131,6 +132,7 @@ export function useDeleteInfraItem() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['infra-items'] });
+            queryClient.invalidateQueries({ queryKey: ['intel-infra-links'] }); // findings / test cases show linked names
         },
     });
 }
@@ -146,7 +148,7 @@ export function useLinkInfra() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['infra-items'] });
             queryClient.invalidateQueries({ queryKey: ['infra-by-entity'] });
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
+            queryClient.invalidateQueries({ queryKey: ['intel-infra-links'] });
         },
     });
 }
@@ -160,7 +162,7 @@ export function useUnlinkInfra() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['infra-items'] });
             queryClient.invalidateQueries({ queryKey: ['infra-by-entity'] });
-            queryClient.invalidateQueries({ queryKey: ['engagements'] });
+            queryClient.invalidateQueries({ queryKey: ['intel-infra-links'] });
         },
     });
 }

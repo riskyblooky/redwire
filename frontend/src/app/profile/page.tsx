@@ -257,7 +257,7 @@ export default function ProfilePage() {
             // Enabling 2FA revokes every session, this one included; the hook
             // adopts the fresh token the response carries so we stay signed in.
             const res = { data: await totpVerify.mutateAsync(totpCode) };
-            toast.success('Two-factor authentication enabled!');
+            toast.success('Two-factor authentication enabled');
             setTotpSetup(null);
             setTotpCode('');
             // Surface the freshly-issued recovery codes — modal blocks
@@ -798,7 +798,7 @@ export default function ProfilePage() {
                                                     <Button aria-label="Copy secret"
                                                         variant="ghost"
                                                         size="sm"
-                                                        onClick={async () => { if (await copyText(totpSetup.secret)) toast.success('Secret copied!'); }}
+                                                        onClick={async () => { if (await copyText(totpSetup.secret)) toast.success('Secret copied'); }}
                                                         className="h-6 px-2 text-slate-500 hover:text-slate-300"
                                                     >
                                                         <Copy className="h-3 w-3" />

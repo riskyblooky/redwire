@@ -67,7 +67,7 @@ import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
-import { timeAgo } from '@/lib/utils';
+import { pluralize, timeAgo } from '@/lib/utils';
 import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
 
@@ -250,7 +250,7 @@ function Intelligence() {
                                 <Input
                                     value={search}
                                     onChange={e => setSearch(e.target.value)}
-                                    placeholder="Search intel items, CVEs..."
+                                    placeholder="Search intel items, CVEs…"
                                     className="pl-9 bg-slate-900/50 border-slate-800 text-white h-9"
                                 />
                             </div>
@@ -501,7 +501,7 @@ function Intelligence() {
                             <div className="flex items-center gap-2">
                                 <label className="flex items-center gap-2 px-3 py-2 rounded-md border border-dashed border-slate-700 bg-slate-800/30 hover:bg-slate-800/50 cursor-pointer transition-colors text-sm text-slate-400 flex-1">
                                     <Paperclip className="h-4 w-4" />
-                                    {pendingFiles.length > 0 ? `${pendingFiles.length} file(s) selected` : 'Choose files...'}
+                                    {pendingFiles.length > 0 ? `${pendingFiles.length} ${pluralize(pendingFiles.length, 'file')} selected` : 'Choose files...'}
                                     <input
                                         type="file"
                                         multiple

@@ -56,6 +56,7 @@ import { TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDate } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
+import { ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
 
 
 const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const;
@@ -198,7 +199,7 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
                                             <div className="flex flex-wrap gap-1">
                                                 {Object.entries(stats.engagements_by_status).map(([k, v]) => (
                                                     <Badge key={k} variant="outline" className="text-[10px] border-slate-700 text-slate-300">
-                                                        {k.replace('_', ' ')} · {v}
+                                                        {ENGAGEMENT_STATUS_LABELS[k] ?? k} · {v}
                                                     </Badge>
                                                 ))}
                                             </div>
@@ -329,7 +330,7 @@ function SeverityBar({ counts }: { counts: Record<string, number> }) {
 }
 
 function EngagementRow({ eng, checked, onToggle, rootClientId }: { eng: EngagementSummary; checked: boolean; onToggle: () => void; rootClientId: string }) {
-    const status = eng.status.replace('_', ' ');
+    const status = ENGAGEMENT_STATUS_LABELS[eng.status] ?? eng.status;
     const isFromDescendant = eng.client_id && eng.client_id !== rootClientId && eng.client_name;
     return (
         <div className={`flex items-center gap-3 px-3 py-2 rounded-lg border transition-colors ${checked ? 'border-primary/50 bg-primary/5' : 'border-slate-800 bg-slate-900/30 hover:bg-slate-800/40'}`}>

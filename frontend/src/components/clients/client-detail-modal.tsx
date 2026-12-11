@@ -41,6 +41,7 @@ import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { pluralize } from '@/lib/utils';
 
 interface ClientDetailModalProps {
     client: Client | null;
@@ -286,7 +287,7 @@ export function ClientDetailModal({
                             <Separator className="bg-slate-800" />
                             <div className="flex items-center gap-2 text-sm text-slate-400">
                                 <Briefcase className="h-4 w-4" />
-                                <span>{client.engagement_count} linked engagement{client.engagement_count !== 1 ? 's' : ''}</span>
+                                <span>{client.engagement_count} linked {pluralize(client.engagement_count, 'engagement')}</span>
                             </div>
                         </>
                     )}

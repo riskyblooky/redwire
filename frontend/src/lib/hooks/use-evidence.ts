@@ -7,7 +7,7 @@ import { Evidence } from '../types';
 // Get all evidence for an engagement
 export function useEngagementEvidence(engagementId: string) {
     return useQuery({
-        queryKey: ['engagements', engagementId, 'evidence'],
+        queryKey: ['evidence', 'engagement', engagementId],
         staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get<ListEnvelope<Evidence>>(`/engagements/${engagementId}/evidence`);
@@ -26,11 +26,11 @@ export interface EvidencePageParams {
     limit: number;
 }
 
-/** One page of an engagement's evidence and the total matching. Under the
- *  engagement's evidence key, so the evidence mutations refresh it. */
+/** One page of an engagement's evidence and the total matching. Under
+ *  ['evidence', 'engagement', id], so the evidence mutations refresh it. */
 export function useEngagementEvidencePage(engagementId: string, params: EvidencePageParams) {
     return useQuery({
-        queryKey: ['engagements', engagementId, 'evidence', 'page', params],
+        queryKey: ['evidence', 'engagement', engagementId, 'page', params],
         queryFn: () => fetchPage<Evidence>(`/engagements/${engagementId}/evidence`, { ...params }),
         enabled: !!engagementId,
         placeholderData: (prev) => prev,
@@ -90,7 +90,7 @@ export function useUploadEvidence(ids: { findingId?: string; testcaseId?: string
                 queryClient.invalidateQueries({ queryKey: ['testcases'] });
             }
             if (data.engagement_id) {
-                queryClient.invalidateQueries({ queryKey: ['engagements', data.engagement_id, 'evidence'] });
+                queryClient.invalidateQueries({ queryKey: ['evidence', 'engagement', data.engagement_id] });
                 queryClient.invalidateQueries({ queryKey: ['engagements', data.engagement_id, 'counts'] });
             }
         },
@@ -123,7 +123,7 @@ export function useUpdateEvidence() {
             queryClient.invalidateQueries({ queryKey: ['findings'] });
             queryClient.invalidateQueries({ queryKey: ['testcases'] });
             if (data.engagement_id) {
-                queryClient.invalidateQueries({ queryKey: ['engagements', data.engagement_id, 'evidence'] });
+                queryClient.invalidateQueries({ queryKey: ['evidence', 'engagement', data.engagement_id] });
             }
         },
     });
@@ -147,7 +147,7 @@ export function useDeleteEvidence() {
                 queryClient.invalidateQueries({ queryKey: ['testcases', evidence.testcase_id] });
             }
             if (evidence.engagement_id) {
-                queryClient.invalidateQueries({ queryKey: ['engagements', evidence.engagement_id, 'evidence'] });
+                queryClient.invalidateQueries({ queryKey: ['evidence', 'engagement', evidence.engagement_id] });
                 queryClient.invalidateQueries({ queryKey: ['engagements', evidence.engagement_id, 'counts'] });
             }
         },
@@ -179,7 +179,7 @@ export function useReplaceEvidenceFile() {
                 queryClient.invalidateQueries({ queryKey: ['testcases', data.testcase_id] });
             }
             if (data.engagement_id) {
-                queryClient.invalidateQueries({ queryKey: ['engagements', data.engagement_id, 'evidence'] });
+                queryClient.invalidateQueries({ queryKey: ['evidence', 'engagement', data.engagement_id] });
             }
         },
     });

@@ -54,7 +54,7 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/popover';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -187,7 +187,7 @@ function TreeNode({ node, depth, expandedNodes, toggleNode, onEdit, onDelete, on
                         return (
                             <span
                                 className="flex items-center gap-1 text-[10px] text-slate-500 shrink-0"
-                                title={hasNested ? `${total} engagements (including sub-clients)` : `${total} engagement${total === 1 ? '' : 's'}`}
+                                title={hasNested ? `${total} engagements (including sub-clients)` : `${total} ${pluralize(total, 'engagement')}`}
                             >
                                 <Briefcase className="h-3 w-3" />
                                 {total}
@@ -517,7 +517,7 @@ export default function ClientsPage() {
     // Delete client
     const handleDeleteClient = async (target: Client) => {
         const linked = target.engagement_count > 0
-            ? ` It has ${target.engagement_count} linked engagement${target.engagement_count === 1 ? '' : 's'}: reassign them first.`
+            ? ` It has ${target.engagement_count} linked ${pluralize(target.engagement_count, 'engagement')}: reassign them first.`
             : '';
         if (await confirm({ title: 'Delete Client', description: `Delete ${target.name}?${linked}`, confirmLabel: 'Delete' }) !== true) return;
         try {
@@ -666,7 +666,7 @@ export default function ClientsPage() {
                             <div className="relative flex-1">
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                                 <Input
-                                    placeholder="Search clients..."
+                                    placeholder="Search clients…"
                                     value={searchQuery}
                                     onChange={e => setSearchQuery(e.target.value)}
                                     className="pl-9 bg-slate-800/50 border-slate-700 text-white"
@@ -867,7 +867,7 @@ export default function ClientsPage() {
                                     </PopoverTrigger>
                                     <PopoverContent className="w-[300px] p-0 bg-slate-900 border-slate-700">
                                         <Command className="bg-slate-900">
-                                            <CommandInput placeholder="Search clients..." className="text-white" />
+                                            <CommandInput placeholder="Search clients…" className="text-white" />
                                             <CommandList>
                                                 <CommandEmpty>No client found.</CommandEmpty>
                                                 <CommandGroup>

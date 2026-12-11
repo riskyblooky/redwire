@@ -25,6 +25,7 @@ export function useClients(enabled: boolean = true) {
             return data.items;
         },
         enabled,
+        staleTime: 30_000,
     });
 }
 
@@ -126,6 +127,7 @@ export function useClientAccess(clientId: string | null) {
             return data;
         },
         enabled: !!clientId,
+        staleTime: 30_000,
     });
 }
 

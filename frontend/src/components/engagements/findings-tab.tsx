@@ -570,7 +570,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
                     ))}
                     {filters.statuses.map(s => (
                         <Badge key={s} className="bg-primary/10 text-primary border border-primary/20 text-[10px] gap-1 pr-1 cursor-pointer hover:bg-primary/20" onClick={() => toggleMulti('statuses', s)}>
-                            {s.replace('_', ' ')}<X className="h-3 w-3" />
+                            {findingStatuses.label(s)}<X className="h-3 w-3" />
                         </Badge>
                     ))}
                     {filters.createdBy && (

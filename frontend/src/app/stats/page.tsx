@@ -114,7 +114,7 @@ export default function StatsPage() {
 
     const handleDelete = async (page: StatsPage) => {
         const ok = await confirm({
-            title: 'Delete stats page',
+            title: 'Delete Stats Page',
             description: `Delete "${page.name}"? This is a shared page — it will be removed for everyone.`,
             confirmLabel: 'Delete page',
             variant: 'destructive',

@@ -138,6 +138,7 @@ export function useCalendarFeed(start: Date, end: Date, userIds?: string[]) {
             return data;
         },
         enabled: !!start && !!end,
+        staleTime: 30_000,
     });
 }
 
@@ -154,6 +155,7 @@ export function useTeamAvailability(start: Date, end: Date, enabled = true) {
             return data;
         },
         enabled: enabled && !!start && !!end,
+        staleTime: 30_000,
     });
 }
 

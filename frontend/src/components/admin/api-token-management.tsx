@@ -112,7 +112,6 @@ export function ApiTokenManagement() {
                     <Button
                         size="sm"
                         onClick={() => { setShowCreate(true); setRawToken(null); }}
-                        className="bg-emerald-600 hover:bg-emerald-700"
                     >
                         <Plus className="h-4 w-4 mr-1" /> Service Token
                     </Button>
@@ -203,7 +202,7 @@ export function ApiTokenManagement() {
                             <Button size="sm" variant="ghost" onClick={() => setShowCreate(false)} className="text-slate-400">
                                 Cancel
                             </Button>
-                            <Button size="sm" onClick={handleCreate} disabled={creating || !newName.trim() || !selectedUser} className="bg-emerald-600 hover:bg-emerald-700">
+                            <Button size="sm" onClick={handleCreate} disabled={creating || !newName.trim() || !selectedUser}>
                                 {creating ? 'Creating...' : 'Create Service Token'}
                             </Button>
                         </div>

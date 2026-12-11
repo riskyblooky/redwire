@@ -9,6 +9,7 @@ import { FileDropzone, SelectedFileCard } from '@/components/ui/file-dropzone';
 import { useUploadLimits } from '@/lib/hooks/use-upload-limits';
 import { toast } from 'sonner';
 import { Spinner } from '@/components/ui/spinner';
+import { pluralize } from '@/lib/utils';
 
 interface EvidenceUploadProps {
     findingId?: string;
@@ -59,7 +60,7 @@ export function EvidenceUpload({ findingId, testcaseId }: EvidenceUploadProps) {
         }
 
         if (successCount > 0) {
-            toast.success(`Uploaded ${successCount} file${successCount > 1 ? 's' : ''}`);
+            toast.success(`Uploaded ${successCount} ${pluralize(successCount, 'file')}`);
         }
         if (failed.size > 0) {
             toast.error(`Failed to upload ${[...failed].map(f => f.name).join(', ')}`);
@@ -115,7 +116,7 @@ export function EvidenceUpload({ findingId, testcaseId }: EvidenceUploadProps) {
                         ) : (
                             <>
                                 <UploadCloud className="mr-2 h-4 w-4" />
-                                Upload {staged.length} file{staged.length > 1 ? 's' : ''}
+                                Upload {staged.length} {pluralize(staged.length, 'file')}
                             </>
                         )}
                     </Button>

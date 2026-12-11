@@ -34,11 +34,12 @@ import {
 } from '@/lib/hooks/use-stats';
 import { useDashboardStats } from '@/lib/hooks/use-analytics';
 import { useCustomWidgetData } from '@/lib/hooks/use-dashboard-widgets';
-import { severityHex } from '@/lib/severity';
+import { severityHex, SEVERITY_BADGE } from '@/lib/severity';
 import { ACCENT_COLORS, TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
-import { ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_HEX } from '@/lib/engagement-status';
+import { ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_HEX, ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
 import { CLEANUP_STATUS_HEX } from '@/lib/cleanup-status';
 import { activate } from '@/lib/a11y';
+import { resourceTypeIcons, resourceTypeColors } from '@/lib/activity-style';
 import { formatDayMonth } from '@/lib/dates';
 
 // Selects the backend scoping model for custom_query widget data. The
@@ -461,7 +462,7 @@ function ListWidget({ widget, stats, isEditing, onRemove }: {
                                         )}
                                     </div>
                                     <Badge variant="outline" className={`text-[9px] px-2 h-5 border shrink-0 font-bold ${badgeClass}`}>
-                                        {e.status?.replace('_', ' ')}
+                                        {ENGAGEMENT_STATUS_LABELS[e.status] ?? e.status}
                                     </Badge>
                                 </div>
                             );
@@ -476,9 +477,7 @@ function ListWidget({ widget, stats, isEditing, onRemove }: {
                 return (
                     <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 space-y-1">
                         {items.map((f: any) => {
-                            const sevColor = f.severity === 'CRITICAL'
-                                ? 'border-red-500/30 text-red-400 bg-red-500/5'
-                                : 'border-orange-500/30 text-orange-400 bg-orange-500/5';
+                            const sevColor = SEVERITY_BADGE[f.severity] ?? SEVERITY_BADGE.INFO;
                             return (
                                 <div key={f.id} {...activate(() => router.push(`/findings/${f.id}?engagementId=${f.engagement_id}`))}
                                     className="flex items-start gap-2 p-2.5 rounded-lg hover:bg-red-500/5 cursor-pointer transition-all group border border-transparent hover:border-red-500/10">
@@ -526,26 +525,13 @@ function ListWidget({ widget, stats, isEditing, onRemove }: {
             case 'activity':
             case 'recent_activity': {
                 const items = stats?.recent_activity || [];
-                const typeIcons: Record<string, any> = {
-                    engagement: Target, finding: Bug, asset: Server, testcase: CheckSquare,
-                    evidence: FileIcon, comment: MessageSquare, cleanup_artifact: Flame,
-                };
-                const typeColors: Record<string, string> = {
-                    engagement: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20',
-                    finding: 'bg-red-500/10 text-red-400 border-red-500/20',
-                    asset: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-                    testcase: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-                    evidence: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-                    comment: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
-                    cleanup_artifact: 'bg-orange-500/10 text-orange-400 border-orange-500/20',
-                };
                 if (items.length === 0) return <p className="text-slate-600 text-xs italic text-center py-6">No recent activity</p>;
                 return (
                     <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 space-y-0.5">
                         {items.map((a: any) => {
                             const type = a.type?.toLowerCase();
-                            const AIcon = typeIcons[type] || History;
-                            const colors = typeColors[type] || 'bg-slate-800 text-slate-400 border-slate-700';
+                            const AIcon = resourceTypeIcons[type] || History;
+                            const colors = resourceTypeColors[type] || 'bg-slate-800 text-slate-400 border-slate-700';
                             return (
                                 <div key={a.id} className="flex items-start gap-2.5 p-2.5 rounded-lg hover:bg-slate-800/40 transition-all cursor-pointer"
                                     {...((type === 'engagement' || type === 'finding') ? activate(() => {

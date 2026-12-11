@@ -38,7 +38,7 @@ import {
     XAxis, YAxis, CartesianGrid, AreaChart, Area, LineChart as RLineChart, Line, Legend,
 } from 'recharts';
 import { ACCENT_COLORS, TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
-import { parseDateOnly } from '@/lib/utils';
+import { parseDateOnly, pluralize } from '@/lib/utils';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 import { formatDate, formatDayMonth } from '@/lib/dates';
 
@@ -1287,7 +1287,7 @@ function PreviewChart({ data, chartType }: { data: any; chartType: string }) {
                             : total.toLocaleString()}
                 </div>
                 <div className="text-[10px] text-slate-500 uppercase tracking-wider mt-1">
-                    total across {chartData.length} group{chartData.length === 1 ? '' : 's'}
+                    total across {chartData.length} {pluralize(chartData.length, 'group')}
                 </div>
             </div>
         );

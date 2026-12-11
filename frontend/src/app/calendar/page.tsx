@@ -89,18 +89,10 @@ import {
 import { useCalendarFeed, useCreateCalendarEvent, useDeleteCalendarEvent, useTeamAvailability } from '@/lib/hooks/use-calendar';
 import { useAuthStore } from '@/stores/auth-store';
 
-// Phase styling — kept consistent with the planning page gantt
 // Month cells cap event tiles at this count; overflow rolls into the
 // "+N more…" popover. Chosen to match a 120px cell without wrapping.
 const MONTH_CAP = 3;
 
-const PHASE_STYLE: Record<string, { label: string; tile: string; sidebar: string }> = {
-    SCOPING:     { label: 'Scoping',     tile: 'bg-cyan-500/10 border-cyan-500/20 text-cyan-300 border-l-cyan-500',         sidebar: 'bg-cyan-500/20 text-cyan-300' },
-    PLANNING:    { label: 'Planning',    tile: 'bg-amber-500/10 border-amber-500/20 text-amber-300 border-l-amber-500',     sidebar: 'bg-amber-500/20 text-amber-300' },
-    IN_PROGRESS: { label: 'In Progress', tile: 'bg-purple-500/10 border-purple-500/20 text-purple-300 border-l-purple-500', sidebar: 'bg-purple-500/20 text-purple-300' },
-    REPORTING:   { label: 'Reporting',   tile: 'bg-blue-500/10 border-blue-500/20 text-blue-300 border-l-blue-500',         sidebar: 'bg-blue-500/20 text-blue-300' },
-};
-const ENGAGEMENT_DEFAULT_TILE = 'bg-purple-500/10 border-purple-500/20 text-purple-400 border-l-purple-500';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
@@ -108,6 +100,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 import { activate } from '@/lib/a11y';
+import { ENGAGEMENT_PHASE, ENGAGEMENT_DEFAULT_TILE } from '@/lib/engagement-phase';
 
 export default function CalendarPage() {
     const router = useRouter();
@@ -286,6 +279,7 @@ export default function CalendarPage() {
         if (!confirmed) return;
 
         await deleteEvent.mutateAsync(id);
+        toast.success('Event deleted');
         setSelectedEvent(null);
     };
 
@@ -658,7 +652,7 @@ export default function CalendarPage() {
                                                         </div>
                                                         <div className="space-y-1.5">
                                                             {shown.map(event => {
-                                                                const phaseStyle = event.type === 'engagement' && event.phase ? PHASE_STYLE[event.phase] : null;
+                                                                const phaseStyle = event.type === 'engagement' && event.phase ? ENGAGEMENT_PHASE[event.phase] : null;
                                                                 const tileClasses = event.type === 'engagement'
                                                                     ? (phaseStyle?.tile ?? ENGAGEMENT_DEFAULT_TILE)
                                                                     : event.type === 'ooo'
@@ -722,9 +716,9 @@ export default function CalendarPage() {
                                                 <Badge className={selectedEvent.type === 'engagement' ? 'bg-purple-500/20 text-purple-300' : selectedEvent.type === 'ooo' ? 'bg-red-500/20 text-red-400' : 'bg-blue-500/20 text-blue-400'}>
                                                     {selectedEvent.type === 'ooo' ? 'OUT OF OFFICE' : selectedEvent.type.toUpperCase()}
                                                 </Badge>
-                                                {selectedEvent.type === 'engagement' && selectedEvent.phase && PHASE_STYLE[selectedEvent.phase] && (
-                                                    <Badge className={`${PHASE_STYLE[selectedEvent.phase].sidebar} uppercase tracking-wider`}>
-                                                        {PHASE_STYLE[selectedEvent.phase].label} phase
+                                                {selectedEvent.type === 'engagement' && selectedEvent.phase && ENGAGEMENT_PHASE[selectedEvent.phase] && (
+                                                    <Badge className={`${ENGAGEMENT_PHASE[selectedEvent.phase].badge} uppercase tracking-wider`}>
+                                                        {ENGAGEMENT_PHASE[selectedEvent.phase].label} phase
                                                     </Badge>
                                                 )}
                                             </div>

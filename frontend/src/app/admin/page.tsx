@@ -67,7 +67,7 @@ import { useGlobalPermission, useGlobalPermissions } from '@/lib/hooks/use-permi
 import { canSeeAdminTab, ADMIN_TAB_ORDER } from '@/lib/admin-tabs';
 import { apiErrorMessage } from '@/lib/api';
 import { format, formatDistanceToNow } from 'date-fns';
-import { parseUTCDate, cn } from '@/lib/utils';
+import { parseUTCDate, cn, pluralize } from '@/lib/utils';
 import { User, UserRole } from '@/lib/hooks/use-auth';
 import { toast } from 'sonner';
 import { Label } from '@/components/ui/label';
@@ -138,6 +138,8 @@ export default function AdminPage() {
     // only VIEW_ALL_USERS sees the list but not the create/edit/delete actions).
     // Read-only admins see the tab but can't write (the API refuses them).
     const canManageUsers = useGlobalPermission('manage_users');
+    const canManageStatsPages = useGlobalPermission('manage_stats_pages');
+    const canManageSiteSettings = useGlobalPermission('manage_site_settings');
     // Land on the requested tab only if the user can see it; otherwise the first
     // tab they can (delegated permission-holders won't have 'users').
     const requestedTab = searchParams?.get('tab') || 'users';
@@ -723,8 +725,8 @@ export default function AdminPage() {
 
                     {show('policies') && (
 <TabsContent value="policies" className="space-y-6">
-                        {(isAdminView || myPerms.includes('manage_stats_pages')) && <StatsScopeSettings />}
-                        {(isAdminView || myPerms.includes('manage_site_settings')) && (
+                        {(isAdminView || canManageStatsPages) && <StatsScopeSettings />}
+                        {(isAdminView || canManageSiteSettings) && (
                             <>
                                 <FindingStatusSettings />
                                 <DetectionResultSettings />
@@ -882,7 +884,7 @@ export default function AdminPage() {
                                                     <span className="text-[10px] text-slate-500">{group.description}</span>
                                                 )}
                                                 <span className="text-[10px] text-slate-600">
-                                                    {group.permissions?.length || 0} permission{(group.permissions?.length || 0) !== 1 ? 's' : ''}
+                                                    {group.permissions?.length || 0} {pluralize((group.permissions?.length || 0), 'permission')}
                                                 </span>
                                             </div>
                                         </div>
@@ -1096,7 +1098,7 @@ function SkillsAdminPanel() {
 
     const handleDeleteCategory = async (cat: SkillCategory) => {
         const n = cat.skills.length;
-        if (!await confirm({ title: 'Delete Skill Category', description: `Delete skill category "${cat.name}"${n ? ` and its ${n} skill${n === 1 ? '' : 's'}` : ''}? This cannot be undone.`, confirmLabel: 'Delete' })) return;
+        if (!await confirm({ title: 'Delete Skill Category', description: `Delete skill category "${cat.name}"${n ? ` and its ${n} ${pluralize(n, 'skill')}` : ''}? This cannot be undone.`, confirmLabel: 'Delete' })) return;
         try {
             await deleteCategory.mutateAsync(cat.id);
             toast.success('Category deleted');

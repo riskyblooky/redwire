@@ -21,6 +21,7 @@ import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
+import { pluralize } from '@/lib/utils';
 
 export function AiSettingsManagement() {
     const { data: settings, isLoading } = useAiSettings();
@@ -180,7 +181,7 @@ export function AiSettingsManagement() {
         try {
             const result = await fetchModels.mutateAsync();
             setAvailableModels(result.models);
-            toast.success(`Found ${result.models.length} model(s)`);
+            toast.success(`Found ${result.models.length} ${pluralize(result.models.length, 'model')}`);
         } catch (error: any) {
             toast.error(apiErrorMessage(error, 'Failed to fetch models'));
         }
@@ -493,7 +494,7 @@ export function AiSettingsManagement() {
                         </div>
                         {availableModels.length > 0 && (
                             <p className="text-[11px] text-slate-500">
-                                {availableModels.length} model(s) available.{' '}
+                                {availableModels.length} {pluralize(availableModels.length, 'model')} available.{' '}
                                 <button
                                     className="text-violet-400 hover:underline"
                                     onClick={() => setAvailableModels([])}
@@ -753,7 +754,6 @@ export function AiSettingsManagement() {
                         <div className="flex items-center justify-end gap-2">
                             <Button
                                 onClick={handleSaveCompaction}
-                                className="bg-violet-600 hover:bg-violet-500 text-white"
                             >
                                 <Save className="h-4 w-4 mr-1.5" /> Save compaction settings
                             </Button>

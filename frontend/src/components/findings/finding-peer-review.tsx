@@ -10,7 +10,7 @@ import {
 } from '@/lib/hooks/use-finding-reviews';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { cn, timeAgo } from '@/lib/utils';
+import { cn, timeAgo, pluralize } from '@/lib/utils';
 import { toast } from 'sonner';
 import { getErrorMessage, useConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
@@ -97,7 +97,7 @@ export function FindingPeerReview({ findingId }: { findingId: string }) {
 
             {required && !satisfied && (
                 <p className="text-[11px] text-amber-400/80 leading-snug">
-                    Needs {min_approvals - approvals} more approval{min_approvals - approvals === 1 ? '' : 's'} before it can be marked Verified.
+                    Needs {min_approvals - approvals} more {pluralize(min_approvals - approvals, 'approval')} before it can be marked Verified.
                 </p>
             )}
             {required && satisfied && (
@@ -107,7 +107,7 @@ export function FindingPeerReview({ findingId }: { findingId: string }) {
             )}
             {changes_requested > 0 && (
                 <p className="text-[11px] text-orange-400/80 leading-snug">
-                    {changes_requested} reviewer{changes_requested === 1 ? '' : 's'} requested changes.
+                    {changes_requested} {pluralize(changes_requested, 'reviewer')} requested changes.
                 </p>
             )}
 

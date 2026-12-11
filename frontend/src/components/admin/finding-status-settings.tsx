@@ -36,6 +36,7 @@ import {
 } from '@/lib/hooks/use-finding-statuses';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 import { typeBadgeStyle } from '@/lib/type-style';
+import { pluralize } from '@/lib/utils';
 
 const ROLE_LABEL: Record<FindingStatusRole, string> = {
     initial: 'Initial',
@@ -245,7 +246,7 @@ export function FindingStatusSettings() {
                                     <div className="space-y-0.5">
                                         <LabelInput status={s} disabled={!canManage} onSave={label => save(s.key, { label }, 'Status renamed')} />
                                         <p className="font-mono text-[10px] text-muted-foreground px-1">
-                                            {s.key}{s.usage != null && ` · ${s.usage} finding${s.usage === 1 ? '' : 's'}`}
+                                            {s.key}{s.usage != null && ` · ${s.usage} ${pluralize(s.usage, 'finding')}`}
                                         </p>
                                     </div>
                                     <RolePicker status={s} roles={roles} disabled={!canManage || busy}

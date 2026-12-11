@@ -1,7 +1,7 @@
 'use client';
 
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
-import { FileDropzone, formatFileSize } from '@/components/ui/file-dropzone';
+import { FileDropzone } from '@/components/ui/file-dropzone';
 import { useUploadLimits } from '@/lib/hooks/use-upload-limits';
 
 import { Button } from '@/components/ui/button';
@@ -34,7 +34,7 @@ import { downloadBlob, filenameFromDisposition } from '@/lib/download';
 import { SEVERITY_BADGE } from '@/lib/severity';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
-import { timeAgo } from '@/lib/utils';
+import { formatBytes, timeAgo } from '@/lib/utils';
 import { Spinner } from '@/components/ui/spinner';
 
 // ── Constants ───────────────────────────────────────────────────
@@ -186,7 +186,7 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
                                             <div className="flex items-center gap-2 min-w-0 flex-1">
                                                 <FileText className="h-4 w-4 text-slate-500 shrink-0" />
                                                 <span className="text-sm text-slate-300 truncate">{att.original_filename}</span>
-                                                <span className="text-[10px] text-slate-600 shrink-0">{formatFileSize(att.file_size)}</span>
+                                                <span className="text-[10px] text-slate-600 shrink-0">{formatBytes(att.file_size)}</span>
                                             </div>
                                             <div className="flex items-center gap-1 shrink-0">
                                                 <Button aria-label="Download"
@@ -204,7 +204,7 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
                                                     aria-label="Delete attachment"
                                                     onClick={async () => {
                                                         if (!await confirm({
-                                                            title: 'Delete attachment',
+                                                            title: 'Delete Attachment',
                                                             description: `Delete "${att.original_filename}"? This cannot be undone.`,
                                                             confirmLabel: 'Delete',
                                                         })) return;

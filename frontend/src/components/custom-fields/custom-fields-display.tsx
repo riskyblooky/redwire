@@ -9,7 +9,7 @@
 
 import { useState } from 'react';
 import { ExternalLink, ChevronRight } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import {
     useCustomFieldDefs, type CustomFieldEntity, type CustomFieldDef, type CustomFieldValues,
@@ -65,7 +65,7 @@ export function CustomFieldsDisplay({
                     <ChevronRight className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-90')} />
                     {heading}
                     <span className="ml-1 text-[10px] font-medium text-slate-600 normal-case tracking-normal">
-                        {shown.length} field{shown.length === 1 ? '' : 's'}
+                        {shown.length} {pluralize(shown.length, 'field')}
                     </span>
                 </button>
                 {open && grid}

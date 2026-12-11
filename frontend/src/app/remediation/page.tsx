@@ -73,7 +73,6 @@ import {
     ChevronsUpDown,
 } from 'lucide-react';
 import { useEngagements } from '@/lib/hooks/use-engagements';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import Link from 'next/link';
@@ -83,8 +82,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { SEVERITY_BADGE } from '@/lib/severity';
 import { ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
-import { useSetAssetRemediation, useRemediationSummary, useUpdateFinding, type FindingUpdate } from '@/lib/hooks/use-findings';
-import { useUpdateCleanupArtifact } from '@/lib/hooks/use-cleanup-artifacts';
+import { useSetAssetRemediation, useRemediationSummary, useRemediateFinding } from '@/lib/hooks/use-findings';
+import { useUpdateCleanupArtifact, type CleanupArtifact } from '@/lib/hooks/use-cleanup-artifacts';
 import { cleanupStatusStyle, CLEANUP_STATUS_STYLE, cleanupArtifactType } from '@/lib/cleanup-status';
 import { Spinner } from '@/components/ui/spinner';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
@@ -125,7 +124,6 @@ export default function RemediationPage() {
     const [sortField, setSortField] = useState<string>('severity');
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
     const [assetFilter, setAssetFilter] = useState('ALL');
-    const queryClient = useQueryClient();
     const { user } = useAuthStore();
 
     // ── Live updates via WebSocket ───────────────────────────────
@@ -167,9 +165,7 @@ export default function RemediationPage() {
     });
 
     // Move the finding to the remediation-target status
-    const updateFinding = useUpdateFinding();
-    const updateFindingStatus = useMutation({
-        mutationFn: (findingId: string) => updateFinding.mutateAsync({ id: findingId, status: remediationTarget } as FindingUpdate),
+    const updateFindingStatus = useRemediateFinding({
         onSuccess: () => {
             toast.success(`Finding marked as ${remediationLabel}`);
             setRemediatePrompt(null);
@@ -181,16 +177,15 @@ export default function RemediationPage() {
 
     // Update cleanup artifact status
     const updateCleanup = useUpdateCleanupArtifact();
-    const updateCleanupStatus = useMutation({
-        mutationFn: ({ artifactId, newStatus }: { artifactId: string; newStatus: string }) =>
-            updateCleanup.mutateAsync({ id: artifactId, status: newStatus } as Parameters<typeof updateCleanup.mutateAsync>[0]),
-        onSuccess: () => {
-            toast.success('Cleanup artifact status updated');
-        },
-        onError: () => {
-            toast.error('Failed to update cleanup status');
-        },
-    });
+    const updateCleanupStatus = (artifactId: string, newStatus: string) =>
+        updateCleanup.mutate({ id: artifactId, status: newStatus as CleanupArtifact['status'] }, {
+            onSuccess: () => {
+                toast.success('Cleanup artifact status updated');
+            },
+            onError: () => {
+                toast.error('Failed to update cleanup status');
+            },
+        });
 
     const toggleFinding = (id: string) => {
         setExpandedFindings(prev => {
@@ -773,7 +768,7 @@ export default function RemediationPage() {
                                                             {/* Status Dropdown */}
                                                             <Select
                                                                 value={ca.status}
-                                                                onValueChange={(val) => updateCleanupStatus.mutate({ artifactId: ca.id, newStatus: val })}
+                                                                onValueChange={(val) => updateCleanupStatus(ca.id, val)}
                                                             >
                                                                 <SelectTrigger className={cn("w-40 h-8 text-[10px] font-bold uppercase border-none shrink-0 gap-1.5", csCfg.color, csCfg.bg)}>
                                                                     <StatusIcon className="h-3 w-3" />
@@ -836,7 +831,7 @@ export default function RemediationPage() {
                         </Button>
                         <Button type="submit"
                             className="bg-green-600 hover:bg-green-500 text-white"
-                            onClick={() => remediatePrompt && updateFindingStatus.mutate(remediatePrompt.findingId)}
+                            onClick={() => remediatePrompt && updateFindingStatus.mutate({ findingId: remediatePrompt.findingId, status: remediationTarget! })}
                             disabled={updateFindingStatus.isPending}
                         >
                             {updateFindingStatus.isPending ? (

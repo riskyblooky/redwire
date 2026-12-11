@@ -28,7 +28,7 @@ import { useState } from 'react';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useClientPage } from '@/lib/client-page';
 import { formatDistanceToNow } from 'date-fns';
-import { parseUTCDate } from '@/lib/utils';
+import { parseUTCDate, pluralize } from '@/lib/utils';
 import { displayName } from '@/lib/display-name';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
@@ -262,13 +262,13 @@ function RuleCard({
                         <>
                             <ArrowRight className="h-3 w-3 text-slate-500 shrink-0" />
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-purple-500/10 text-purple-400 border border-purple-500/20 font-medium">
-                                IF {rule.conditions.length} condition{rule.conditions.length > 1 ? 's' : ''}
+                                IF {rule.conditions.length} {pluralize(rule.conditions.length, 'condition')}
                             </span>
                         </>
                     )}
                     <ArrowRight className="h-3 w-3 text-slate-500 shrink-0" />
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-green-500/10 text-green-400 border border-green-500/20 font-medium">
-                        THEN {rule.actions.length} action{rule.actions.length > 1 ? 's' : ''}
+                        THEN {rule.actions.length} {pluralize(rule.actions.length, 'action')}
                     </span>
                 </div>
 
@@ -277,7 +277,7 @@ function RuleCard({
                     <div className="flex items-center gap-4 text-xs text-slate-500">
                         <span className="flex items-center gap-1">
                             <Activity className="h-3 w-3" />
-                            {rule.trigger_count} trigger{rule.trigger_count !== 1 ? 's' : ''}
+                            {rule.trigger_count} {pluralize(rule.trigger_count, 'trigger')}
                         </span>
                         {rule.last_triggered_at && (
                             <span>
@@ -958,7 +958,7 @@ export default function AutomationsPage() {
         <DashboardLayout>
             <PageShell width="medium">
                 {/* Header */}
-                <PageHeader icon={Zap} title="Automations" subtitle={<>{(rules || []).length} rule{(rules || []).length !== 1 ? 's' : ''} • {enabledCount} active</>} actions={<>
+                <PageHeader icon={Zap} title="Automations" subtitle={<>{(rules || []).length} {pluralize((rules || []).length, 'rule')} • {enabledCount} active</>} actions={<>
                     {canCreate && <Button onClick={handleCreate} className="bg-primary hover:bg-primary/90 text-white gap-2" {...track('automation.create')}>
                         <Plus className="h-4 w-4" />
                         {scope === 'personal' ? 'New Personal Rule' : 'New Rule'}
@@ -978,7 +978,7 @@ export default function AutomationsPage() {
                     <div className="relative mb-4">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                         <Input value={search} onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Search rules..."
+                            placeholder="Search rules…"
                             className="pl-10 bg-slate-800/50 border-slate-700 text-white" />
                     </div>
                 )}

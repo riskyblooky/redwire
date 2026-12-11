@@ -472,7 +472,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                                     ref={searchInputRef}
                                     value={headerSearch}
                                     onChange={(e) => setHeaderSearch(e.target.value)}
-                                    placeholder="Search..."
+                                    placeholder="Search…"
                                     {...track('ui.global_search')}
                                     className="w-64 pl-8 pr-9 h-9 bg-slate-900/50 border-slate-800 text-sm text-white placeholder:text-slate-500 focus:border-primary/50 focus:ring-primary/20"
                                 />

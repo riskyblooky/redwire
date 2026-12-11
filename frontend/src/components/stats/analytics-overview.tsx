@@ -70,13 +70,10 @@ import { SEVERITY_HEX as SEVERITY_COLORS } from '@/lib/severity';
 import { ENGAGEMENT_STATUS_HEX } from '@/lib/engagement-status';
 import { CLEANUP_STATUS_HEX } from '@/lib/cleanup-status';
 import { EmptyState } from '@/components/ui/empty-state';
-import { TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
+import { ACCENT_COLORS, TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
 import { formatDayMonth } from '@/lib/dates';
 
 type TimeRange = '7d' | '30d' | '90d' | '180d' | 'custom';
-
-// ─── Shared constants ───
-const ACCENT_COLORS = ['#818cf8', '#3b82f6', '#06b6d4', '#10b981', '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#8b5cf6', '#14b8a6'];
 
 
 /** Cap for growing chart datasets on this page. Recharts silently
@@ -737,16 +734,16 @@ export default function AnalyticsOverview() {
                                                         </td>
                                                         <td className="text-center py-2.5 px-2 text-primary font-bold">{c.engagement_count}</td>
                                                         <td className="text-center py-2.5 px-2 text-white font-bold">{c.total_findings}</td>
-                                                        <td className="text-center py-2.5 px-2 text-red-400">{c.critical || '-'}</td>
-                                                        <td className="text-center py-2.5 px-2 text-orange-400">{c.high || '-'}</td>
-                                                        <td className="text-center py-2.5 px-2 text-amber-400">{c.medium || '-'}</td>
-                                                        <td className="text-center py-2.5 px-2 text-blue-400">{c.low || '-'}</td>
+                                                        <td className="text-center py-2.5 px-2 text-red-400">{c.critical || '—'}</td>
+                                                        <td className="text-center py-2.5 px-2 text-orange-400">{c.high || '—'}</td>
+                                                        <td className="text-center py-2.5 px-2 text-amber-400">{c.medium || '—'}</td>
+                                                        <td className="text-center py-2.5 px-2 text-blue-400">{c.low || '—'}</td>
                                                         <td className="text-center py-2.5 px-2">
                                                             <span className={c.avg_cvss >= 7 ? 'text-red-400 font-bold' : c.avg_cvss >= 4 ? 'text-amber-400' : 'text-green-400'}>
-                                                                {c.avg_cvss || '-'}
+                                                                {c.avg_cvss || '—'}
                                                             </span>
                                                         </td>
-                                                        <td className="text-center py-2.5 px-2 text-slate-400">{c.avg_duration_days ? `${c.avg_duration_days}d` : '-'}</td>
+                                                        <td className="text-center py-2.5 px-2 text-slate-400">{c.avg_duration_days ? `${c.avg_duration_days}d` : '—'}</td>
                                                         <td className="py-2.5 px-3">
                                                             <div className="flex flex-wrap gap-1">
                                                                 {c.engagement_types.map(t => (
@@ -899,10 +896,10 @@ export default function AnalyticsOverview() {
                                                             </div>
                                                         </td>
                                                         <td className="text-center py-2.5 px-2 text-white font-bold">{op.total_findings}</td>
-                                                        <td className="text-center py-2.5 px-2 text-red-400">{op.critical || '-'}</td>
-                                                        <td className="text-center py-2.5 px-2 text-orange-400">{op.high || '-'}</td>
-                                                        <td className="text-center py-2.5 px-2 text-amber-400">{op.medium || '-'}</td>
-                                                        <td className="text-center py-2.5 px-2 text-blue-400">{op.low || '-'}</td>
+                                                        <td className="text-center py-2.5 px-2 text-red-400">{op.critical || '—'}</td>
+                                                        <td className="text-center py-2.5 px-2 text-orange-400">{op.high || '—'}</td>
+                                                        <td className="text-center py-2.5 px-2 text-amber-400">{op.medium || '—'}</td>
+                                                        <td className="text-center py-2.5 px-2 text-blue-400">{op.low || '—'}</td>
                                                         <td className="text-center py-2.5 px-2 text-primary">{op.engagement_count}</td>
                                                         <td className="text-center py-2.5 px-2">
                                                             <span className="text-cyan-400">{op.testcases_executed}</span>

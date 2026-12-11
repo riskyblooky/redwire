@@ -8,7 +8,7 @@ import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { MessageSquare, ChevronRight, Eye, EyeOff } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import ThreadCard from './thread-card';
 import NewThreadDialog from './new-thread-dialog';
 import { Spinner } from '@/components/ui/spinner';
@@ -131,7 +131,7 @@ export default function DiscussionSection({
                                     title={showAnchored ? 'Hide highlighted-text comments' : 'Show highlighted-text comments'}
                                 >
                                     {showAnchored ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                                    {showAnchored ? 'Hide' : 'Show'} {anchoredCount} highlight{anchoredCount === 1 ? '' : 's'}
+                                    {showAnchored ? 'Hide' : 'Show'} {anchoredCount} {pluralize(anchoredCount, 'highlight')}
                                 </button>
                             )}
                             </div>

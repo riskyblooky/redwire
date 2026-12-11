@@ -94,7 +94,6 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
 
     const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);
 
-    const canView = usePermission(engagementId, 'note_view');
     const canCreate = usePermission(engagementId, 'note_create');
 
     const [selectedNoteId, setSelectedNoteId] = useState<string | null>(initialNoteId || null);
@@ -404,16 +403,6 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
         setFilterAsset('all');
     };
 
-    if (!canView) {
-        return (
-            <div className="flex flex-col items-center justify-center py-20 text-slate-400">
-                <StickyNote className="h-12 w-12 mb-4 opacity-50" />
-                <p className="text-lg font-medium">Access Denied</p>
-                <p className="text-sm">You don't have permission to view notes.</p>
-            </div>
-        );
-    }
-
     if (isLoading) {
         return (
             <div className="flex items-center justify-center py-20">
@@ -596,7 +585,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                                 <Button
                                     aria-label="Create note"
                                     size="sm"
-                                    className="h-7 px-2 bg-teal-600 hover:bg-teal-700 text-white"
+                                    className="h-7 px-2"
                                     onClick={handleCreate}
                                     disabled={createNote.isPending}
                                 >
@@ -801,7 +790,6 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                         {notes.length === 0 && canCreate && (
                             <Button
                                 onClick={() => setIsCreating(true)}
-                                className="bg-teal-600 hover:bg-teal-700 text-white"
                                 {...track('note.create')}
                             >
                                 <Plus className="h-4 w-4 mr-2" />

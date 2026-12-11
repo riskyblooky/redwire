@@ -35,6 +35,7 @@ import Link from 'next/link';
 import { Spinner } from '@/components/ui/spinner';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { ENGAGEMENT_STATUSES } from '@/lib/engagement-status';
+import { pluralize } from '@/lib/utils';
 
 // ── category metadata ────────────────────────────────────────────────────
 
@@ -214,7 +215,7 @@ function ResultItem({ item, category, terms, onPreview }: {
                     </p>
                     {(item.match_count ?? 0) > 0 && (
                         <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/20">
-                            {item.match_count} field{item.match_count !== 1 ? 's' : ''}
+                            {item.match_count} {pluralize(item.match_count ?? 0, 'field')}
                         </span>
                     )}
                 </div>
@@ -263,7 +264,7 @@ function CategorySection({ cat, terms, onPreview }: {
                 </div>
                 <h3 className="text-sm font-semibold text-white flex-1">{meta.label}</h3>
                 <Badge variant="secondary" className="bg-slate-800 text-slate-400 text-[10px]">
-                    {cat.items.length} result{cat.items.length !== 1 ? 's' : ''}
+                    {cat.items.length} {pluralize(cat.items.length, 'result')}
                 </Badge>
                 <ChevronDown className={`h-4 w-4 text-slate-500 transition-transform duration-200 ${expanded ? '' : '-rotate-90'}`} />
             </button>
@@ -545,7 +546,7 @@ function SearchInput({ value, onChange, onSubmit, isLoading }: {
                     onKeyDown={handleKey}
                     onFocus={() => setFocused(true)}
                     onBlur={() => setTimeout(() => setFocused(false), 150)}
-                    placeholder="Type to search... e.g. severity:HIGH AND status:OPEN"
+                    placeholder="Type to search… e.g. severity:HIGH AND status:OPEN"
                     className="w-full pl-10 pr-10 py-3 bg-slate-900/80 border border-slate-700 rounded-xl font-mono text-sm text-transparent caret-white focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 resize-none leading-relaxed transition-all placeholder:text-slate-600 placeholder:font-sans"
                     style={{ caretColor: 'white' }}
                     spellCheck={false}

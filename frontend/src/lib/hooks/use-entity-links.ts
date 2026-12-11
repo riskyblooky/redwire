@@ -1,14 +1,27 @@
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
+
+/**
+ * Refresh the per-engagement lists that embed other records' links or titles
+ * (vault items, cleanup artifacts, evidence, the intel/infra link map). They
+ * live under their own roots, so a finding / test case / asset change that
+ * shows up in them has to name them. Scoped to one engagement when known.
+ */
+export function invalidateLinkedLists(queryClient: QueryClient, engagementId?: string) {
+    for (const root of ['vault', 'cleanup-artifacts', 'evidence', 'intel-infra-links']) {
+        queryClient.invalidateQueries({ queryKey: engagementId ? [root, 'engagement', engagementId] : [root] });
+    }
+}
 
 // ─── Generic factory ────────────────────────────────────────────────────────
 
 /**
  * A link / unlink mutation for `path(params)`. Every link touches two
- * records' embedded link lists, the vault / cleanup lists and counts (under
- * ['engagements', id, ...]) and the attack graph, so all of them refresh.
+ * records' embedded link lists, the vault / cleanup lists, the engagement
+ * (counts and anything else under ['engagements', id, ...]) and the attack
+ * graph, so all of them refresh.
  */
 export function linkMutationHook<P>(method: 'post' | 'delete', path: (p: P) => string) {
     return function useLinkMutation() {
@@ -18,7 +31,7 @@ export function linkMutationHook<P>(method: 'post' | 'delete', path: (p: P) => s
                 await api[method](path(params));
             },
             onSuccess: () => {
-                for (const queryKey of [['findings'], ['testcases'], ['assets'], ['engagements'], ['attack-graph']]) {
+                for (const queryKey of [['findings'], ['testcases'], ['assets'], ['vault'], ['cleanup-artifacts'], ['engagements'], ['attack-graph']]) {
                     queryClient.invalidateQueries({ queryKey });
                 }
             },

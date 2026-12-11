@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
 import { useEngagementViewGate } from './use-permissions';
+import { invalidateLinkedLists } from './use-entity-links';
 import { fetchAllPages } from '../fetch-all';
 import { fetchPage } from '../fetch-page';
 
@@ -144,7 +145,7 @@ export function useAssets(engagementIdOrOptions?: string | UseAssetsOptions) {
 
     const query = useQuery({
         enabled: (enabled ?? true) && allowed,
-        queryKey: ['assets', engagementId ?? 'all', search ?? '', port ?? '', service ?? '', version ?? '', portState ?? '', sortBy ?? '', sortOrder ?? '', skip ?? 0, limit ?? 'all'],
+        queryKey: ['assets', { engagementId: engagementId ?? null, search, port, service, version, portState, sortBy, sortOrder, skip, limit }],
         queryFn: async () => {
             const params: Record<string, string> = {};
             if (engagementId) params.engagement_id = engagementId;
@@ -217,6 +218,7 @@ export function useUpdateAsset() {
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['assets'] });
             queryClient.invalidateQueries({ queryKey: ['assets', data.id] });
+            invalidateLinkedLists(queryClient, data.engagement_id); // vault / cleanup rows show linked asset names
         },
     });
 }
@@ -232,6 +234,8 @@ export function useDeleteAsset() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['assets'] });
             queryClient.invalidateQueries({ queryKey: ['engagements'] });
+            // Vault items and cleanup artifacts list their linked assets.
+            invalidateLinkedLists(queryClient);
         },
     });
 }

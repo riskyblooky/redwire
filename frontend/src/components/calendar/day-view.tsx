@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils';
 import { Target, Clock, TreePalm } from 'lucide-react';
 import type { FeedItem } from '@/lib/hooks/use-calendar';
 import { formatTime } from '@/lib/dates';
+import { ENGAGEMENT_PHASE, ENGAGEMENT_DEFAULT_TILE } from '@/lib/engagement-phase';
 
 const HOUR_HEIGHT = 44; // px per hour
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -37,12 +38,6 @@ const HOURS = Array.from({ length: 24 }, (_, i) => i);
 // rather than obscuring the whole timeline.
 const ALL_DAY_THRESHOLD_MIN = 12 * 60;
 
-const PHASE_STYLE: Record<string, { tile: string; label: string }> = {
-    SCOPING: { tile: 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300', label: 'Scoping' },
-    PLANNING: { tile: 'bg-amber-500/15 border-amber-500/40 text-amber-300', label: 'Planning' },
-    IN_PROGRESS: { tile: 'bg-purple-500/15 border-purple-500/40 text-purple-300', label: 'In Progress' },
-    REPORTING: { tile: 'bg-blue-500/15 border-blue-500/40 text-blue-300', label: 'Reporting' },
-};
 
 interface DayViewProps {
     currentDate: Date;
@@ -169,12 +164,12 @@ export function DayView({ currentDate, feed, onSelect, selectedId }: DayViewProp
                         <div className="flex flex-col gap-1">
                             {allDay.map(item => {
                                 const phaseStyle = item.type === 'engagement' && item.phase
-                                    ? PHASE_STYLE[item.phase] : null;
+                                    ? ENGAGEMENT_PHASE[item.phase] : null;
                                 const tile = item.type === 'engagement'
-                                    ? (phaseStyle?.tile || 'bg-purple-500/15 border-purple-500/40 text-purple-300')
+                                    ? (phaseStyle?.tile ?? ENGAGEMENT_DEFAULT_TILE)
                                     : item.type === 'ooo'
-                                        ? 'bg-red-500/15 border-red-500/40 text-red-300'
-                                        : 'bg-blue-500/15 border-blue-500/40 text-blue-300';
+                                        ? 'bg-red-500/10 border-red-500/20 text-red-400 border-l-red-500'
+                                        : 'bg-blue-500/10 border-blue-500/20 text-blue-400 border-l-blue-500';
                                 const Icon = item.type === 'engagement' ? Target
                                     : item.type === 'ooo' ? TreePalm : Clock;
                                 return (
@@ -237,12 +232,12 @@ export function DayView({ currentDate, feed, onSelect, selectedId }: DayViewProp
                                 const widthPct = 100 / columns;
                                 const leftPct = column * widthPct;
                                 const phaseStyle = item.type === 'engagement' && item.phase
-                                    ? PHASE_STYLE[item.phase] : null;
+                                    ? ENGAGEMENT_PHASE[item.phase] : null;
                                 const tile = item.type === 'engagement'
-                                    ? (phaseStyle?.tile || 'bg-purple-500/15 border-purple-500/40 text-purple-300')
+                                    ? (phaseStyle?.tile ?? ENGAGEMENT_DEFAULT_TILE)
                                     : item.type === 'ooo'
-                                        ? 'bg-red-500/15 border-red-500/40 text-red-300'
-                                        : 'bg-blue-500/15 border-blue-500/40 text-blue-300';
+                                        ? 'bg-red-500/10 border-red-500/20 text-red-400 border-l-red-500'
+                                        : 'bg-blue-500/10 border-blue-500/20 text-blue-400 border-l-blue-500';
                                 const Icon = item.type === 'engagement' ? Target
                                     : item.type === 'ooo' ? TreePalm : Clock;
 

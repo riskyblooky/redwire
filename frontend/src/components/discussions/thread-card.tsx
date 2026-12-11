@@ -77,6 +77,7 @@ export default function ThreadCard({ thread, currentUserId, users, targetComment
         if (!confirmed) return;
         try {
             await deleteThread.mutateAsync(thread.id);
+            toast.success('Thread deleted');
         } catch (error) {
             toast.error(getErrorMessage(error, 'Failed to delete thread'));
         }

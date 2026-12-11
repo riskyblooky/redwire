@@ -15,6 +15,7 @@ import { useImportAssets, ImportResult } from '@/lib/hooks/use-assets';
 import { toast } from 'sonner';
 import { API_URL, apiErrorMessage } from '@/lib/api';
 import { Spinner } from '@/components/ui/spinner';
+import { formatBytes, pluralize } from '@/lib/utils';
 import { track } from '@/lib/usage-features';
 
 interface AssetImportDialogProps {
@@ -102,7 +103,7 @@ export function AssetImportDialog({ open, onOpenChange, engagementId }: AssetImp
             });
             setResult(importResult);
             if (importResult.created > 0) {
-                toast.success(`Imported ${importResult.created} asset${importResult.created !== 1 ? 's' : ''}`);
+                toast.success(`Imported ${importResult.created} ${pluralize(importResult.created, 'asset')}`);
             }
         } catch (error: any) {
             toast.error(apiErrorMessage(error, 'Failed to import assets'));
@@ -178,7 +179,7 @@ export function AssetImportDialog({ open, onOpenChange, engagementId }: AssetImp
                                         {selectedFile.name}
                                     </p>
                                     <p className="text-xs text-slate-500">
-                                        {(selectedFile.size / 1024).toFixed(1)} KB
+                                        {formatBytes(selectedFile.size)}
                                     </p>
                                     <Button
                                         variant="ghost"
@@ -248,7 +249,7 @@ export function AssetImportDialog({ open, onOpenChange, engagementId }: AssetImp
                                 <div className="mt-2 p-3 rounded-lg bg-red-500/10 border border-red-500/20">
                                     <p className="text-xs font-semibold text-red-400 flex items-center gap-1 mb-1">
                                         <AlertTriangle className="h-3 w-3" />
-                                        {result.errors.length} error{result.errors.length !== 1 ? 's' : ''}
+                                        {result.errors.length} {pluralize(result.errors.length, 'error')}
                                     </p>
                                     <ul className="text-xs text-red-400/80 space-y-0.5 max-h-24 overflow-y-auto">
                                         {result.errors.map((err, i) => (

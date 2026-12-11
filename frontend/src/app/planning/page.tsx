@@ -105,18 +105,12 @@ import { SchedulingAssistant } from '@/components/calendar/scheduling-assistant'
 import { useAuthStore } from '@/stores/auth-store';
 import { useFocusFit } from '@/lib/hooks/use-skills';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
-import { STATUS_PHASE_INDEX, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_TERMINAL, ENGAGEMENT_ACTIVE, ENGAGEMENT_UPCOMING, ENGAGEMENT_PIPELINE, ENGAGEMENT_APPROVED_TO } from '@/lib/engagement-status';
+import { STATUS_PHASE_INDEX, ENGAGEMENT_STATUS_LABELS, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_TERMINAL, ENGAGEMENT_ACTIVE, ENGAGEMENT_UPCOMING, ENGAGEMENT_PIPELINE, ENGAGEMENT_APPROVED_TO } from '@/lib/engagement-status';
 import { Spinner } from '@/components/ui/spinner';
 import { track } from '@/lib/usage-features';
 import { activate } from '@/lib/a11y';
+import { ENGAGEMENT_PHASE } from '@/lib/engagement-phase';
 
-// ── Phase colors (distinct from status colors) ─────────────────
-const PHASE_COLORS: Record<string, { bg: string; label: string; border: string }> = {
-    SCOPING: { bg: 'bg-cyan-500', label: 'Scoping', border: 'border-cyan-500/40' },
-    PLANNING: { bg: 'bg-amber-500', label: 'Planning', border: 'border-amber-500/40' },
-    IN_PROGRESS: { bg: 'bg-purple-500', label: 'In Progress', border: 'border-purple-500/40' },
-    REPORTING: { bg: 'bg-blue-500', label: 'Reporting', border: 'border-blue-500/40' },
-};
 
 // Status-to-phase index mapping for on-time/late calculation
 
@@ -992,7 +986,7 @@ export default function PlanningPage() {
                                                                     eng.phases.map((phase: EngagementPhase) => {
                                                                         if (!phase.planned_start || !phase.planned_end) return null;
                                                                         const pos = getPosition(phase.planned_start, phase.planned_end);
-                                                                        const phaseColor = PHASE_COLORS[phase.phase_name];
+                                                                        const phaseColor = ENGAGEMENT_PHASE[phase.phase_name];
                                                                         const phaseHealth = getPhaseHealth(phase, eng.status);
                                                                         if (!phaseColor) return null;
 
@@ -1061,7 +1055,7 @@ export default function PlanningPage() {
 
                             {/* Legend */}
                             <div className="flex items-center gap-5 mt-3 px-1">
-                                {Object.entries(PHASE_COLORS).map(([key, val]) => (
+                                {Object.entries(ENGAGEMENT_PHASE).map(([key, val]) => (
                                     <div key={key} className="flex items-center gap-1.5 text-[10px] text-slate-600">
                                         <div className={cn('w-3 h-2 rounded-sm', val.bg)} />
                                         <span>{val.label}</span>
@@ -1096,7 +1090,7 @@ export default function PlanningPage() {
                                         <div className="space-y-5">
                                             <div>
                                                 <Badge className={ENGAGEMENT_STATUS_BADGE[selectedEngagement.status] || ''}>
-                                                    {selectedEngagement.status.replace('_', ' ')}
+                                                    {ENGAGEMENT_STATUS_LABELS[selectedEngagement.status] ?? selectedEngagement.status}
                                                 </Badge>
                                                 <h3 className="text-lg font-bold text-white mt-2 leading-tight">{selectedEngagement.name}</h3>
                                                 <p className="text-sm text-slate-400 mt-0.5">{selectedEngagement.client_name}</p>
@@ -1182,7 +1176,7 @@ export default function PlanningPage() {
                                                     </div>
                                                     <div className="space-y-1.5">
                                                         {selectedEngagement.phases.map((phase: EngagementPhase) => {
-                                                            const phaseColor = PHASE_COLORS[phase.phase_name];
+                                                            const phaseColor = ENGAGEMENT_PHASE[phase.phase_name];
                                                             const health = getPhaseHealth(phase, selectedEngagement.status);
                                                             const isEditing = !!editingPhases[phase.id];
 

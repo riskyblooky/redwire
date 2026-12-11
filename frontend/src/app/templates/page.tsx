@@ -30,7 +30,7 @@ import { useRouter } from 'next/navigation';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { type ParamSpec } from '@/lib/list-params';
 import { useAuthStore } from '@/stores/auth-store';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import {
     useFindingTemplatesPaged,
     useDeleteFindingTemplate,
@@ -437,7 +437,7 @@ function Templates() {
                                         <div className="relative">
                                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                                             <Input
-                                                placeholder="Search templates..."
+                                                placeholder="Search templates…"
                                                 value={rltSearch}
                                                 onChange={e => setRltSearch(e.target.value)}
                                                 className="pl-9 w-64 bg-slate-800/50 border-slate-700"
@@ -533,7 +533,7 @@ function Templates() {
                                         <div className="relative">
                                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                                             <Input
-                                                placeholder="Search themes..."
+                                                placeholder="Search themes…"
                                                 value={rtSearch}
                                                 onChange={e => setRtSearch(e.target.value)}
                                                 className="pl-9 w-64 bg-slate-800/50 border-slate-700"
@@ -856,7 +856,7 @@ function Templates() {
                                             <div className="mt-2 flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
                                                 <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                                                 <span>
-                                                    Uses {archived.length} archived template{archived.length === 1 ? '' : 's'}: {archived.map(i => i.template?.title).join(', ')}.
+                                                    Uses {archived.length} archived {pluralize(archived.length, 'template')}: {archived.map(i => i.template?.title).join(', ')}.
                                                     {' '}It still applies, but can&apos;t be re-approved until {archived.length === 1 ? 'it is' : 'they are'} unarchived or swapped out.
                                                 </span>
                                             </div>

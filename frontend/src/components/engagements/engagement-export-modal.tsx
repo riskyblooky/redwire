@@ -11,6 +11,8 @@ import { isAxiosError } from 'axios';
 import { toast } from 'sonner';
 import { downloadBlob, filenameFromDisposition } from '@/lib/download';
 import { Spinner } from '@/components/ui/spinner';
+import { pluralize } from '@/lib/utils';
+import { useEngagementExportPreview } from '@/lib/hooks/use-engagements';
 
 const MIN_PW_LEN = 16;
 
@@ -23,10 +25,11 @@ export function EngagementExportModal({
     engagementName: string;
     onClose: () => void;
 }) {
-    const [previewLoading, setPreviewLoading] = useState(true);
-    const [containsSecrets, setContainsSecrets] = useState(false);
-    const [vaultCount, setVaultCount] = useState(0);
-    const [webhookCount, setWebhookCount] = useState(0);
+    const preview = useEngagementExportPreview(engagementId);
+    const previewLoading = preview.isLoading;
+    const containsSecrets = !!preview.data?.contains_plaintext_secrets;
+    const vaultCount = preview.data?.vault_item_count || 0;
+    const webhookCount = preview.data?.webhook_rule_count || 0;
     const [ack, setAck] = useState(false);
     const [showPwSection, setShowPwSection] = useState(false);
     const [passphrase, setPassphrase] = useState('');
@@ -36,17 +39,8 @@ export function EngagementExportModal({
     const [copied, setCopied] = useState(false);
 
     useEffect(() => {
-        api.get(`/engagements/${engagementId}/export/preview`)
-            .then((r) => {
-                setContainsSecrets(!!r.data.contains_plaintext_secrets);
-                setVaultCount(r.data.vault_item_count || 0);
-                setWebhookCount(r.data.webhook_rule_count || 0);
-            })
-            .catch((err: any) => {
-                toast.error(apiErrorMessage(err, 'Failed to load export preview'));
-            })
-            .finally(() => setPreviewLoading(false));
-    }, [engagementId]);
+        if (preview.error) toast.error(apiErrorMessage(preview.error, 'Failed to load export preview'));
+    }, [preview.error]);
 
     const pwTooShort = showPwSection && passphrase.length > 0 && passphrase.length < MIN_PW_LEN;
     const pwMismatch = showPwSection && passphrase.length > 0 && confirmPw.length > 0 && passphrase !== confirmPw;
@@ -85,7 +79,7 @@ export function EngagementExportModal({
             toast.success(showPwSection && passphrase ? 'Encrypted export downloaded' : 'Engagement exported');
             const missing = Number(resp.headers['x-export-missing-files'] || 0);
             if (missing > 0) {
-                toast.warning(`${missing} file${missing === 1 ? '' : 's'} could not be read from storage and ${missing === 1 ? 'is' : 'are'} not in the archive`, {
+                toast.warning(`${missing} ${pluralize(missing, 'file')} could not be read from storage and ${missing === 1 ? 'is' : 'are'} not in the archive`, {
                     description: 'The archive manifest lists them under missing_files.',
                     duration: 15000,
                 });
@@ -168,14 +162,14 @@ export function EngagementExportModal({
                                         </p>
                                         {vaultCount > 0 && (
                                             <p className="text-slate-300">
-                                                {vaultCount} vault item{vaultCount === 1 ? '' : 's'} on this engagement will be
+                                                {vaultCount} vault {pluralize(vaultCount, 'item')} on this engagement will be
                                                 written into the archive in cleartext (passwords, notes, and any uploaded
                                                 vault file attachments).
                                             </p>
                                         )}
                                         {webhookCount > 0 && (
                                             <p className="text-slate-300">
-                                                {webhookCount} automation rule{webhookCount === 1 ? '' : 's'} with webhook
+                                                {webhookCount} automation {pluralize(webhookCount, 'rule')} with webhook
                                                 URLs will be written in cleartext (a webhook URL is the receiver&apos;s credential).
                                             </p>
                                         )}

@@ -40,7 +40,7 @@ import {
     Vault,
     KeyRound,
 } from 'lucide-react';
-import { cn, parseUTCDate } from '@/lib/utils';
+import { cn, parseUTCDate, pluralize } from '@/lib/utils';
 import Link from 'next/link';
 import { usePermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
@@ -466,7 +466,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                                     <div className="flex items-center gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
                                         <AlertTriangle className="h-4 w-4 flex-shrink-0" />
                                         <span>
-                                            <strong>{importPreview.locked_out}</strong> account{importPreview.locked_out > 1 ? 's' : ''} locked out during this spray.
+                                            <strong>{importPreview.locked_out}</strong> {pluralize(importPreview.locked_out, 'account')} locked out during this spray.
                                         </span>
                                     </div>
                                 )}
@@ -669,7 +669,7 @@ function CampaignDetail({
                             {isVaulting ? (
                                 <><Spinner size="xs" className="mr-1" /> Vaulting...</>
                             ) : (
-                                <><KeyRound className="h-3 w-3 mr-1" /> Vault {unvaultedHits} Hit{unvaultedHits > 1 ? 's' : ''}</>
+                                <><KeyRound className="h-3 w-3 mr-1" /> Vault {unvaultedHits} {pluralize(unvaultedHits, 'Hit')}</>
                             )}
                         </Button>
                     )}
@@ -710,7 +710,7 @@ function CampaignDetail({
             {campaign.locked_out > 0 && (
                 <div className="flex items-center gap-2 p-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
                     <AlertTriangle className="h-4 w-4 flex-shrink-0" />
-                    <span><strong>{campaign.locked_out}</strong> account lockout{campaign.locked_out > 1 ? 's' : ''} detected in this campaign.</span>
+                    <span><strong>{campaign.locked_out}</strong> account {pluralize(campaign.locked_out, 'lockout')} detected in this campaign.</span>
                 </div>
             )}
 
@@ -719,7 +719,7 @@ function CampaignDetail({
                 <div className="relative flex-1 max-w-sm">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" />
                     <Input
-                        placeholder="Search usernames..."
+                        placeholder="Search usernames…"
                         className="pl-9 h-9 bg-slate-900/50 border-slate-800 text-white text-xs rounded-xl"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}

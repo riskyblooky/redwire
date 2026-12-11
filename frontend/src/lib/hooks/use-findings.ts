@@ -1,6 +1,7 @@
-import { useQuery, useMutation, useQueryClient, type UseMutationOptions } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, type QueryClient, type UseMutationOptions } from '@tanstack/react-query';
 import api from '../api';
 import { useEngagementViewGate } from './use-permissions';
+import { invalidateLinkedLists } from './use-entity-links';
 import { fetchAllPages } from '../fetch-all';
 import { fetchPage } from '../fetch-page';
 import { Asset, Evidence } from '../types';
@@ -199,14 +200,21 @@ export function useUpdateFinding() {
             const { data } = await api.put<Finding>(`/findings/${id}`, finding);
             return data;
         },
-        onSuccess: (data) => {
-            queryClient.invalidateQueries({ queryKey: ['findings'] });
-            queryClient.invalidateQueries({ queryKey: ['findings', data.id] });
-            queryClient.invalidateQueries({ queryKey: ['engagements', data.engagement_id] });
-            queryClient.invalidateQueries({ queryKey: ['versions', 'finding', data.id] });
-            queryClient.invalidateQueries({ queryKey: ['remediation-summary'] });
-        },
+        onSuccess: (data) => invalidateUpdatedFinding(queryClient, data),
     });
+}
+
+/** Everything a finding update can change: finding lists and detail, the
+ *  engagement (counts), lists that show its title, its version history and
+ *  the remediation summary. */
+function invalidateUpdatedFinding(queryClient: QueryClient, data: Finding) {
+    queryClient.invalidateQueries({ queryKey: ['findings'] });
+    queryClient.invalidateQueries({ queryKey: ['findings', data.id] });
+    queryClient.invalidateQueries({ queryKey: ['engagements', data.engagement_id] });
+    // Vault / cleanup / evidence lists show the finding's title.
+    invalidateLinkedLists(queryClient, data.engagement_id);
+    queryClient.invalidateQueries({ queryKey: ['versions', 'finding', data.id] });
+    queryClient.invalidateQueries({ queryKey: ['remediation-summary'] });
 }
 
 export function useDeleteFinding() {
@@ -219,6 +227,7 @@ export function useDeleteFinding() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['findings'] });
             queryClient.invalidateQueries({ queryKey: ['engagements'] });
+            invalidateLinkedLists(queryClient);
         },
     });
 }
@@ -264,6 +273,46 @@ export function useSetAssetRemediation<TContext = unknown>(
         onSettled: (...args) => {
             queryClient.invalidateQueries({ queryKey: ['findings'] });
             queryClient.invalidateQueries({ queryKey: ['remediation-summary'] });
+            return options.onSettled?.(...args);
+        },
+    });
+}
+
+export interface RemediateFindingVars {
+    findingId: string;
+    /** The remediation-target status to move the finding to. */
+    status: string;
+    /** Assets to mark remediated first (default: none). */
+    assetIds?: string[];
+}
+
+/**
+ * Move a finding to the remediation status, optionally marking the given
+ * assets remediated first. Callers add their own toasts / prompts via
+ * `options`; the finding, finding lists and remediation summary refresh
+ * afterwards either way (a failure can land part-way through the assets).
+ */
+export function useRemediateFinding(
+    options: Omit<UseMutationOptions<Finding, Error, RemediateFindingVars>, 'mutationFn'> = {},
+) {
+    const queryClient = useQueryClient();
+    return useMutation<Finding, Error, RemediateFindingVars>({
+        ...options,
+        mutationFn: async ({ findingId, status, assetIds = [] }) => {
+            for (const assetId of assetIds) {
+                await setAssetRemediation({ findingId, assetId, remediated: true });
+            }
+            const { data } = await api.put<Finding>(`/findings/${findingId}`, { status });
+            return data;
+        },
+        onSettled: (...args) => {
+            const [data] = args;
+            if (data) {
+                invalidateUpdatedFinding(queryClient, data);
+            } else {
+                queryClient.invalidateQueries({ queryKey: ['findings'] });
+                queryClient.invalidateQueries({ queryKey: ['remediation-summary'] });
+            }
             return options.onSettled?.(...args);
         },
     });

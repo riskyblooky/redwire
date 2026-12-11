@@ -77,6 +77,7 @@ export default function CommentItem({ comment, engagementId, currentUserId, user
 
         try {
             await deleteComment.mutateAsync({ id: comment.id, thread_id: comment.thread_id });
+            toast.success('Comment deleted');
         } catch (error: any) {
             console.error('Failed to delete comment:', error);
             toast.error(getErrorMessage(error, 'Failed to delete comment'));

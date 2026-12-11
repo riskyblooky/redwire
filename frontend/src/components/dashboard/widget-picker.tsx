@@ -86,7 +86,7 @@ export default function WidgetPicker({ open, onOpenChange, widgets, currentLayou
                         <Input
                             value={search}
                             onChange={e => setSearch(e.target.value)}
-                            placeholder="Search widgets..."
+                            placeholder="Search widgets…"
                             className="pl-9 bg-slate-900 border-slate-700 text-white placeholder:text-slate-500"
                         />
                     </div>

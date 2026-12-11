@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
-import api, { apiErrorMessage } from '@/lib/api';
+import { apiErrorMessage, API_URL } from '@/lib/api';
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
 import {
     useAuthSettings, useSaveLdapSettings, useSaveSamlSettings, useSaveLoginSplash,
@@ -12,6 +12,8 @@ import {
 import { useAuthStore } from '@/stores/auth-store';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { PageLoader } from '@/components/ui/spinner';
+import { pluralize } from '@/lib/utils';
 
 const DEFAULT_LDAP: LdapSettings = {
     enabled: false,
@@ -68,7 +70,7 @@ export function AuthSettingsManagement() {
     const savingSplash = saveLoginSplash.isPending;
 
     // Shown in the SAML setup hints (ACS / metadata URLs).
-    const API = api.defaults.baseURL || '';
+    const API = API_URL;
 
     // Seed the form once from the loaded settings; saves keep it current.
     useFormFromQuery(settings.data, (d) => {
@@ -82,7 +84,7 @@ export function AuthSettingsManagement() {
         try {
             const data = await saveLdapSettings.mutateAsync(ldap);
             setLdap(data.ldap);
-            setSuccessMessage('LDAP settings saved successfully');
+            setSuccessMessage('LDAP settings saved');
             setTimeout(() => setSuccessMessage(''), 3000);
         } catch (e) {
             toast.error(apiErrorMessage(e, 'Failed to save LDAP settings'));
@@ -94,7 +96,7 @@ export function AuthSettingsManagement() {
         try {
             const data = await saveSamlSettings.mutateAsync(saml);
             setSaml(data.saml);
-            setSuccessMessage('SAML settings saved successfully');
+            setSuccessMessage('SAML settings saved');
             setTimeout(() => setSuccessMessage(''), 3000);
         } catch (e) {
             toast.error(apiErrorMessage(e, 'Failed to save SAML settings'));
@@ -134,7 +136,7 @@ export function AuthSettingsManagement() {
         try {
             const data = await saveLoginSplash.mutateAsync(splash);
             setSplash(data);
-            setSuccessMessage('Login banner settings saved successfully');
+            setSuccessMessage('Login banner settings saved');
             setTimeout(() => setSuccessMessage(''), 3000);
         } catch (e) {
             toast.error(apiErrorMessage(e, 'Failed to save login banner'));
@@ -142,11 +144,7 @@ export function AuthSettingsManagement() {
     };
 
     if (loading) {
-        return (
-            <div className="flex justify-center py-12">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-            </div>
-        );
+        return <PageLoader label="Loading authentication settings" />;
     }
 
     if (loadError) {
@@ -388,7 +386,7 @@ export function AuthSettingsManagement() {
                                     Connection trace
                                 </span>
                                 <span className="text-[10px] text-foreground/50">
-                                    {testResult.trace.length} step{testResult.trace.length === 1 ? '' : 's'}
+                                    {testResult.trace.length} {pluralize(testResult.trace.length, 'step')}
                                 </span>
                             </div>
                             <ol className="divide-y divide-border/40 font-mono text-[11px]">
@@ -489,7 +487,7 @@ export function AuthSettingsManagement() {
                                                     Trace
                                                 </span>
                                                 <span className="text-[10px] text-foreground/50">
-                                                    {testLoginResult.trace.length} step{testLoginResult.trace.length === 1 ? '' : 's'}
+                                                    {testLoginResult.trace.length} {pluralize(testLoginResult.trace.length, 'step')}
                                                 </span>
                                             </div>
                                             <ol className="divide-y divide-border/40 font-mono text-[11px]">

@@ -5,7 +5,7 @@ import { UploadCloud, ClipboardPaste, FileIcon, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
+import { cn, formatBytes } from '@/lib/utils';
 
 /**
  * Shared upload affordance for every engagement-scoped attachment surface
@@ -283,12 +283,6 @@ export function FileDropzone({
     );
 }
 
-export function formatFileSize(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 /**
  * Thumbnail for a not-yet-uploaded image. Object URLs are revoked on
  * unmount — a paste-heavy session would otherwise leak a blob per
@@ -347,7 +341,7 @@ export function SelectedFileCard({
                 <FileThumb file={file} />
                 <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-foreground">{file.name}</p>
-                    <p className="text-[11px] text-muted-foreground">{formatFileSize(file.size)}</p>
+                    <p className="text-[11px] text-muted-foreground">{formatBytes(file.size)}</p>
                 </div>
                 <Button aria-label="Close"
                     type="button"
