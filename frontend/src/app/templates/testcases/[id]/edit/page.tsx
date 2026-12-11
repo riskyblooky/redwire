@@ -2,7 +2,7 @@
  * templates/testcases/[id]/edit/page.tsx — Test Case Template Editor
  *
  * Create / edit form for test-case templates. Fields: title, category
- * (select from `TEST_CASE_CATEGORIES`), description (MarkdownEditor),
+ * (select from the configured types), description (MarkdownEditor),
  * steps (MarkdownEditor), expected result (MarkdownEditor).
  *
  * Route `[id]=new` enters create mode; any other ID loads the existing
@@ -48,20 +48,8 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { AccessDenied } from '@/components/ui/access-denied';
 import { UnsavedBadge } from '@/components/ui/unsaved-badge';
-
-const TEST_CASE_CATEGORIES = [
-    { value: 'RECONNAISSANCE', label: 'Reconnaissance' },
-    { value: 'SCANNING', label: 'Scanning' },
-    { value: 'EXPLOITATION', label: 'Exploitation' },
-    { value: 'POST_EXPLOITATION', label: 'Post Exploitation' },
-    { value: 'PRIVILEGE_ESCALATION', label: 'Privilege Escalation' },
-    { value: 'PERSISTENCE', label: 'Persistence' },
-    { value: 'LATERAL_MOVEMENT', label: 'Lateral Movement' },
-    { value: 'WEB_APPLICATION', label: 'Web Application' },
-    { value: 'SOCIAL_ENGINEERING', label: 'Social Engineering' },
-    { value: 'PHYSICAL', label: 'Physical' },
-    { value: 'OTHER', label: 'Other' },
-];
+import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
+import { typeSelectOptions } from '@/lib/type-style';
 
 export default function TestCaseTemplateEditPage() {
     const params = useParams();
@@ -90,6 +78,8 @@ export default function TestCaseTemplateEditPage() {
 
     const [title, setTitle] = useState('');
     const [category, setCategory] = useState('');
+    const { data: configuredCategories = [] } = useConfigurableTypes('testcase');
+    const categorySelect = typeSelectOptions(configuredCategories.map((t) => t.name), category);
     const [description, setDescription] = useState('');
     const [steps, setSteps] = useState('');
     const [expectedResult, setExpectedResult] = useState('');
@@ -232,13 +222,13 @@ export default function TestCaseTemplateEditPage() {
                                 </div>
                                 <div className="space-y-2">
                                     <Label>Category *</Label>
-                                    <Select value={category} onValueChange={setCategory}>
+                                    <Select value={categorySelect.value} onValueChange={setCategory}>
                                         <SelectTrigger className="bg-slate-800/50 border-slate-700">
                                             <SelectValue placeholder="Select a category" />
                                         </SelectTrigger>
                                         <SelectContent className="bg-slate-900 border-slate-800">
-                                            {TEST_CASE_CATEGORIES.map(cat => (
-                                                <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
+                                            {categorySelect.options.map((name) => (
+                                                <SelectItem key={name} value={name}>{name}</SelectItem>
                                             ))}
                                         </SelectContent>
                                     </Select>

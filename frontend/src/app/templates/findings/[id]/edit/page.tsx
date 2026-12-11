@@ -2,7 +2,7 @@
  * templates/findings/[id]/edit/page.tsx — Finding Template Editor
  *
  * Create / edit form for finding templates. Fields: title, category
- * (select from `FINDING_CATEGORIES`), description (MarkdownEditor),
+ * (select from the configured types), description (MarkdownEditor),
  * impact (MarkdownEditor), mitigations (MarkdownEditor).
  *
  * Route `[id]=new` enters create mode; any other ID loads the existing
@@ -44,24 +44,8 @@ import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { Spinner } from '@/components/ui/spinner';
 import { AccessDenied } from '@/components/ui/access-denied';
 import { UnsavedBadge } from '@/components/ui/unsaved-badge';
-
-const FINDING_CATEGORIES = [
-    { value: 'Web Application', label: 'Web Application' },
-    { value: 'Network', label: 'Network' },
-    { value: 'API Security', label: 'API Security' },
-    { value: 'Authentication', label: 'Authentication' },
-    { value: 'Authorization', label: 'Authorization' },
-    { value: 'Input Validation', label: 'Input Validation' },
-    { value: 'Cryptography', label: 'Cryptography' },
-    { value: 'Session Management', label: 'Session Management' },
-    { value: 'Configuration', label: 'Configuration' },
-    { value: 'Information Disclosure', label: 'Information Disclosure' },
-    { value: 'Injection', label: 'Injection' },
-    { value: 'Mobile', label: 'Mobile' },
-    { value: 'Cloud', label: 'Cloud' },
-    { value: 'Infrastructure', label: 'Infrastructure' },
-    { value: 'Other', label: 'Other' },
-];
+import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
+import { typeSelectOptions } from '@/lib/type-style';
 
 export default function FindingTemplateEditPage() {
     const params = useParams();
@@ -95,6 +79,8 @@ export default function FindingTemplateEditPage() {
 
     const [title, setTitle] = useState('');
     const [category, setCategory] = useState('');
+    const { data: configuredCategories = [] } = useConfigurableTypes('finding');
+    const categorySelect = typeSelectOptions(configuredCategories.map((t) => t.name), category);
     const [description, setDescription] = useState('');
     const [impact, setImpact] = useState('');
     const [mitigations, setMitigations] = useState('');
@@ -237,13 +223,13 @@ export default function FindingTemplateEditPage() {
                                 </div>
                                 <div className="space-y-2">
                                     <Label>Category</Label>
-                                    <Select value={category} onValueChange={setCategory}>
+                                    <Select value={categorySelect.value} onValueChange={setCategory}>
                                         <SelectTrigger className="bg-slate-800/50 border-slate-700">
                                             <SelectValue placeholder="Select a category" />
                                         </SelectTrigger>
                                         <SelectContent className="bg-slate-900 border-slate-800">
-                                            {FINDING_CATEGORIES.map(cat => (
-                                                <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
+                                            {categorySelect.options.map((name) => (
+                                                <SelectItem key={name} value={name}>{name}</SelectItem>
                                             ))}
                                         </SelectContent>
                                     </Select>

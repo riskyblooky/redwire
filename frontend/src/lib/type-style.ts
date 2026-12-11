@@ -12,6 +12,20 @@ export function typeKey(name: string | null | undefined): string {
     return (name || '').trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '');
 }
 
+/**
+ * Options for a select over configured type names, keeping the current
+ * value usable: a stored value that matches a configured type under typeKey
+ * ("EXPLOITATION" vs "Exploitation") selects that type; one that matches
+ * none is kept as an extra option so opening an old record doesn't clear it.
+ * Returns the options and the value to show.
+ */
+export function typeSelectOptions(names: string[], current: string | null | undefined): { options: string[]; value: string } {
+    const raw = (current || '').trim();
+    if (!raw) return { options: names, value: '' };
+    const match = names.find((n) => typeKey(n) === typeKey(raw));
+    return match ? { options: names, value: match } : { options: [...names, raw], value: raw };
+}
+
 /** Fallback colour for a value no configured type matches (slate-500). */
 export const TYPE_FALLBACK_HEX = '#64748b';
 
