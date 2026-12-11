@@ -1321,7 +1321,7 @@ export default function PlanningPage() {
                             </DialogHeader>
                             <div className="grid gap-4 py-4">
                                 <div className="space-y-2">
-                                    <Label>Engagement Name</Label>
+                                    <Label>Engagement Name *</Label>
                                     <Input
                                         value={newEngagement.name}
                                         onChange={e => setNewEngagement({ ...newEngagement, name: e.target.value })}
@@ -1331,7 +1331,7 @@ export default function PlanningPage() {
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
-                                        <Label>Client</Label>
+                                        <Label>Client *</Label>
                                         <Select value={newEngagement.client_id}
                                             onValueChange={(val) => {
                                                 const c = clients.find((c: any) => c.id === val);
@@ -1360,20 +1360,20 @@ export default function PlanningPage() {
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
-                                        <Label>Proposed Start</Label>
+                                        <Label>Proposed Start *</Label>
                                         <Input type="date" value={newEngagement.start_date}
                                             onChange={e => setNewEngagement({ ...newEngagement, start_date: e.target.value })}
                                             className="bg-slate-800 border-slate-700 text-sm" required />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label>Proposed End</Label>
+                                        <Label>Proposed End *</Label>
                                         <Input type="date" value={newEngagement.end_date}
                                             onChange={e => setNewEngagement({ ...newEngagement, end_date: e.target.value })}
                                             className="bg-slate-800 border-slate-700 text-sm" required />
                                     </div>
                                 </div>
                                 <div className="space-y-2">
-                                    <Label>Description <span className="text-slate-500">(optional)</span></Label>
+                                    <Label>Description</Label>
                                     <Input value={newEngagement.description}
                                         onChange={e => setNewEngagement({ ...newEngagement, description: e.target.value })}
                                         placeholder="Brief scope or notes..." className="bg-slate-800 border-slate-700" />

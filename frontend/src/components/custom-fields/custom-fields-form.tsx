@@ -73,7 +73,7 @@ function FieldInput({ def, value, onChange, disabled, entity, engagementId }: {
     const labelEl = (
         <Label className="text-slate-300 text-sm flex items-center gap-1">
             {def.label}
-            {def.required && <span className="text-red-400">*</span>}
+            {def.required && ' *'}
         </Label>
     );
     const help = def.help_text ? (

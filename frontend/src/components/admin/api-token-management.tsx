@@ -145,7 +145,7 @@ export function ApiTokenManagement() {
                 {canManage && showCreate && (
                     <div className="bg-slate-900/50 border border-slate-700 rounded-lg p-4 space-y-3">
                         <div className="space-y-2">
-                            <Label className="text-slate-200">User</Label>
+                            <Label className="text-slate-200">User *</Label>
                             <Select value={selectedUser} onValueChange={setSelectedUser}>
                                 <SelectTrigger className="bg-slate-800 border-slate-600 text-white">
                                     <SelectValue placeholder="Select a user..." />
@@ -160,7 +160,7 @@ export function ApiTokenManagement() {
                             </Select>
                         </div>
                         <div className="space-y-2">
-                            <Label className="text-slate-200">Token Name</Label>
+                            <Label className="text-slate-200">Token Name *</Label>
                             <Input
                                 placeholder="e.g. CI Pipeline, Reporting Service"
                                 value={newName}
@@ -190,7 +190,7 @@ export function ApiTokenManagement() {
                             </div>
                         </div>
                         <div className="space-y-2">
-                            <Label className="text-slate-200">Expiration (optional)</Label>
+                            <Label className="text-slate-200">Expiration</Label>
                             <Input
                                 type="date"
                                 value={newExpiry}

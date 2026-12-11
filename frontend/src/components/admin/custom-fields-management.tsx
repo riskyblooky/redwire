@@ -282,7 +282,7 @@ export default function CustomFieldsManagement() {
 
                     <div className="space-y-4 py-2">
                         <div className="space-y-1.5">
-                            <Label className="text-xs text-slate-400">Label</Label>
+                            <Label className="text-xs text-slate-400">Label *</Label>
                             <Input value={draft.label} onChange={e => setDraft({ ...draft, label: e.target.value })}
                                 placeholder="e.g. Business Owner" className="bg-slate-950 border-slate-700 text-white" autoFocus disabled={!canManage} />
                         </div>
@@ -307,21 +307,21 @@ export default function CustomFieldsManagement() {
 
                         {OPTION_TYPES.has(draft.field_type) && (
                             <div className="space-y-1.5">
-                                <Label className="text-xs text-slate-400">Options (one per line)</Label>
+                                <Label className="text-xs text-slate-400">Options (one per line) *</Label>
                                 <Textarea value={draft.optionsText} onChange={e => setDraft({ ...draft, optionsText: e.target.value })}
                                     placeholder={'Production\nStaging\nDevelopment'} className="bg-slate-950 border-slate-700 text-white min-h-[90px]" disabled={!canManage} />
                             </div>
                         )}
 
                         <div className="space-y-1.5">
-                            <Label className="text-xs text-slate-400">Help text <span className="text-slate-600">(optional)</span></Label>
+                            <Label className="text-xs text-slate-400">Help text</Label>
                             <Input value={draft.help_text} onChange={e => setDraft({ ...draft, help_text: e.target.value })}
                                 placeholder="Shown under the field" className="bg-slate-950 border-slate-700 text-white" disabled={!canManage} />
                         </div>
 
                         {draft.field_type !== 'boolean' && draft.field_type !== 'multiselect' && (
                             <div className="space-y-1.5">
-                                <Label className="text-xs text-slate-400">Placeholder <span className="text-slate-600">(optional)</span></Label>
+                                <Label className="text-xs text-slate-400">Placeholder</Label>
                                 <Input value={draft.placeholder} onChange={e => setDraft({ ...draft, placeholder: e.target.value })}
                                     className="bg-slate-950 border-slate-700 text-white" disabled={!canManage} />
                             </div>

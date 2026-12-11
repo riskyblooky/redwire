@@ -86,12 +86,12 @@ export function EngagementDetailsFields<V extends EngagementDetailsValue>({
             <SectionDivider label="Identity" />
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-2">
-                    <Label htmlFor="name" className="text-slate-200 text-sm">Name <span className="text-red-400">*</span></Label>
+                    <Label htmlFor="name" className="text-slate-200 text-sm">Name *</Label>
                     <Input id="name" value={value.name} onChange={e => onChange({ name: e.target.value } as Partial<V>)}
                         placeholder="e.g., Q1 2024 External Pentest" required className="bg-slate-800/50 border-slate-700 text-white" />
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="client" className="text-slate-200 text-sm">Client <span className="text-red-400">*</span></Label>
+                    <Label htmlFor="client" className="text-slate-200 text-sm">Client *</Label>
                     {clientLocked ? (
                         <Input id="client" value={value.client_name} disabled readOnly
                             title="Moving an engagement to another client needs the manage_clients permission"
@@ -107,7 +107,7 @@ export function EngagementDetailsFields<V extends EngagementDetailsValue>({
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-2">
-                        <Label htmlFor="engagement_type" className="text-slate-200 text-sm">Type <span className="text-red-400">*</span></Label>
+                        <Label htmlFor="engagement_type" className="text-slate-200 text-sm">Type *</Label>
                         <Select key={`type-${engagementId ?? 'new'}-${value.engagement_type}-${engagementTypes.length}`}
                             value={value.engagement_type} onValueChange={v => onChange({ engagement_type: v } as Partial<V>)}>
                             <SelectTrigger id="engagement_type" className="bg-slate-800/50 border-slate-700 text-white">
@@ -140,7 +140,7 @@ export function EngagementDetailsFields<V extends EngagementDetailsValue>({
             <SectionDivider label="Schedule" />
             <div className="flex flex-wrap items-end gap-4">
                 <div className="space-y-2 w-44">
-                    <Label htmlFor="start_date" className="text-slate-200 text-sm">Start Date <span className="text-red-400">*</span></Label>
+                    <Label htmlFor="start_date" className="text-slate-200 text-sm">Start Date *</Label>
                     <Input id="start_date" type="date" value={value.start_date} required
                         onChange={e => onChange({ start_date: e.target.value } as Partial<V>)}
                         className="bg-slate-800/50 border-slate-700 text-white" />

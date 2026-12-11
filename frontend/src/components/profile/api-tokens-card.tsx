@@ -135,7 +135,7 @@ export function ApiTokensCard() {
                 {showCreate && (
                     <div className="bg-slate-900/50 border border-slate-700 rounded-lg p-4 space-y-3">
                         <div className="space-y-2">
-                            <Label className="text-slate-200">Token Name</Label>
+                            <Label className="text-slate-200">Token Name *</Label>
                             <Input
                                 placeholder="e.g. CI Pipeline, Reporting Script"
                                 value={newName}
@@ -165,7 +165,7 @@ export function ApiTokensCard() {
                             </div>
                         </div>
                         <div className="space-y-2">
-                            <Label className="text-slate-200">Expiration (optional)</Label>
+                            <Label className="text-slate-200">Expiration</Label>
                             <Input
                                 type="date"
                                 value={newExpiry}
@@ -175,7 +175,7 @@ export function ApiTokensCard() {
                         </div>
                         {isLocal && (
                             <div className="space-y-2 pt-2 border-t border-slate-700">
-                                <Label className="text-slate-200">Confirm with your password</Label>
+                                <Label className="text-slate-200">Confirm with your password *</Label>
                                 <Input
                                     type="password"
                                     placeholder="Current password"

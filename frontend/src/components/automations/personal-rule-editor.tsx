@@ -168,7 +168,7 @@ export function PersonalRuleEditor({
                 {/* Name + description */}
                 <div className="space-y-3 mb-4">
                     <div>
-                        <Label className="text-slate-300 text-xs">Rule Name</Label>
+                        <Label className="text-slate-300 text-xs">Rule Name *</Label>
                         <Input
                             value={name}
                             onChange={e => setName(e.target.value)}
@@ -177,7 +177,7 @@ export function PersonalRuleEditor({
                         />
                     </div>
                     <div>
-                        <Label className="text-slate-300 text-xs">Description (optional)</Label>
+                        <Label className="text-slate-300 text-xs">Description</Label>
                         <Input
                             value={description}
                             onChange={e => setDescription(e.target.value)}
@@ -338,7 +338,7 @@ export function PersonalRuleEditor({
                 {/* Message override */}
                 <div className="mt-4 pt-4 border-t border-slate-800">
                     <Label className="text-slate-300 text-xs font-medium flex items-center gap-1.5">
-                        <Bell className="h-3.5 w-3.5" /> Notification message (optional)
+                        <Bell className="h-3.5 w-3.5" /> Notification message
                     </Label>
                     <Textarea
                         value={message}

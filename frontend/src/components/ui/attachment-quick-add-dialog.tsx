@@ -98,7 +98,7 @@ export function AttachmentQuickAddDialog({
                     {/* Description */}
                     <div className="space-y-1.5">
                         <Label className="text-xs text-muted-foreground">
-                            Description <span className="text-muted-foreground/60">(optional)</span>
+                            Description
                         </Label>
                         <Input
                             value={description}

@@ -559,13 +559,13 @@ function RuleEditor({
                 {/* Name + Description */}
                 <div className="space-y-3 mb-4">
                     <div>
-                        <Label className="text-slate-300 text-xs">Rule Name</Label>
+                        <Label className="text-slate-300 text-xs">Rule Name *</Label>
                         <Input value={name} onChange={(e) => setName(e.target.value)}
                             placeholder="e.g. Alert on critical verified findings"
                             className="bg-slate-800 border-slate-700 text-white" />
                     </div>
                     <div>
-                        <Label className="text-slate-300 text-xs">Description (optional)</Label>
+                        <Label className="text-slate-300 text-xs">Description</Label>
                         <Input value={description} onChange={(e) => setDescription(e.target.value)}
                             placeholder="Briefly describe what this rule does"
                             className="bg-slate-800 border-slate-700 text-white" />

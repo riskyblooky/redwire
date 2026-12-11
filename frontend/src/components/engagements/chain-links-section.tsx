@@ -418,7 +418,7 @@ function ChainPickerDialog({
 
                 {/* Note */}
                 <div className="px-4 py-2 border-t border-slate-800/60">
-                    <label className="text-[11px] text-slate-500 mb-1 block">Note (optional)</label>
+                    <label className="text-[11px] text-slate-500 mb-1 block">Note</label>
                     <textarea value={note} onChange={e => setNote(e.target.value)}
                         placeholder="e.g. used dumped NTLM hash to pass-the-hash into DC01"
                         rows={2}

@@ -40,6 +40,7 @@ import type { TemplateStatus } from '@/lib/types';
 import { cn, parseUTCDate } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { formatDate } from '@/lib/dates';
+import { typeBadgeStyle } from '@/lib/type-style';
 
 /** What every library row has. */
 export interface LibraryItem {
@@ -94,7 +95,6 @@ export interface LibraryConfig<T extends LibraryItem> {
     groupValue: (item: T) => string | null | undefined;
     /** Group filter value meaning "all" ('all' for categories, '' for types). */
     groupAll: string;
-    groupFallbackColor: string;
     rowIcon?: ReactNode;
     extraColumn?: { header: string; className?: string; cell: (item: T) => ReactNode };
     usePaged: (q: LibraryQuery) => { data?: { items: T[]; total: number }; isLoading: boolean; isFetching: boolean };
@@ -135,7 +135,7 @@ function useLibraryList<S extends ReturnType<typeof libraryListSpec>>(prefix: st
 const iconButton = 'h-8 w-8 text-slate-400';
 
 export function LibraryTab<T extends LibraryItem>({
-    config: c, spec, canManage, canDelete, groupOptions, groupColors, onView,
+    config: c, spec, canManage, canDelete, groupOptions, groupColor, onView,
 }: {
     config: LibraryConfig<T>;
     spec: ReturnType<typeof libraryListSpec>;
@@ -144,7 +144,8 @@ export function LibraryTab<T extends LibraryItem>({
     /** Delete beyond one's own drafts (runbooks have their own permission). */
     canDelete: boolean;
     groupOptions: string[];
-    groupColors: Record<string, string>;
+    /** Configured colour for a group value (`useTypeColor`); unmatched values fall back to slate. */
+    groupColor: (name: string | null | undefined) => string | undefined;
     onView: (item: T) => void;
 }) {
     const router = useRouter();
@@ -411,7 +412,6 @@ export function LibraryTab<T extends LibraryItem>({
                                     const canEdit = (isDraft && (isOwner || canManage)) || (isPublished && canManage);
                                     const canDeleteRow = (isDraft && isOwner) || ((isDraft || isPublished || isArchived) && canDelete);
                                     const group = c.groupValue(item);
-                                    const color = group ? groupColors[group] || c.groupFallbackColor : '';
                                     const button = (label: string, hover: string, icon: ReactNode, onClick: () => void) => (
                                         <Button aria-label={label} title={label} variant="ghost" size="icon" className={cn(iconButton, hover)}
                                             onClick={e => { e.stopPropagation(); onClick(); }}>
@@ -435,7 +435,7 @@ export function LibraryTab<T extends LibraryItem>({
                                             <TableCell><TemplateStatusBadge status={item.status} /></TableCell>
                                             <TableCell>
                                                 {group ? (
-                                                    <Badge variant="outline" style={{ backgroundColor: `${color}15`, color, borderColor: `${color}33` }}>
+                                                    <Badge variant="outline" style={typeBadgeStyle(groupColor(group))}>
                                                         {group}
                                                     </Badge>
                                                 ) : <span className="text-slate-600">—</span>}

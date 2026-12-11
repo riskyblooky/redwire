@@ -474,7 +474,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
 
                     <div className="space-y-4 py-4">
                         <div className="space-y-2">
-                            <Label>File</Label>
+                            <Label>File *</Label>
                             {!uploadFile ? (
                                 <FileDropzone
                                     onFiles={(files) => setUploadFile(files[0])}
@@ -492,7 +492,7 @@ export function AttachmentsTab({ engagementId }: AttachmentsTabProps) {
                             )}
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="description">Description (Optional)</Label>
+                            <Label htmlFor="description">Description</Label>
                             <Textarea
                                 id="description"
                                 placeholder="Describe this attachment..."

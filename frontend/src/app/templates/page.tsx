@@ -75,7 +75,8 @@ import {
 import { useReportThemes, useDeleteReportTheme, ReportTheme } from '@/lib/hooks/use-report-themes';
 import { ReportLayoutTemplate, SectionType } from '@/lib/types';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
-import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
+import { useConfigurableTypes, useTypeColor } from '@/lib/hooks/use-configurable-types';
+import { typeBadgeStyle } from '@/lib/type-style';
 import { relevanceComparator } from '@/lib/search-relevance';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
@@ -152,11 +153,10 @@ function buildRunbookTree(items: RunbookItem[]): (RunbookItem & { children: any[
     return roots;
 }
 
-function RunbookTreePreview({ items, depth = 0, categoryColors }: { items: (RunbookItem & { children: any[] })[]; depth?: number; categoryColors?: Record<string, string> }) {
+function RunbookTreePreview({ items, depth = 0, categoryColor }: { items: (RunbookItem & { children: any[] })[]; depth?: number; categoryColor: (name: string | null | undefined) => string | undefined }) {
     return (
         <div className="space-y-1">
             {items.map(item => {
-                const catColor = categoryColors?.[item.template?.category || ''] || '#06b6d4';
                 return (
                     <div key={item.id}>
                         <div className="flex items-center gap-2 py-1.5 px-2 rounded-md hover:bg-slate-800/40" style={{ paddingLeft: `${depth * 24 + 8}px` }}>
@@ -164,11 +164,11 @@ function RunbookTreePreview({ items, depth = 0, categoryColors }: { items: (Runb
                             {item.children.length === 0 && <div className="w-3.5" />}
                             <span className="text-sm text-white">{item.template?.title || 'Unknown template'}</span>
                             {item.template?.status === 'ARCHIVED' && <TemplateStatusBadge status="ARCHIVED" className="text-[9px] h-4 px-1.5" />}
-                            <Badge variant="outline" className="ml-auto text-[10px]" style={{ backgroundColor: `${catColor}15`, color: catColor, borderColor: `${catColor}33` }}>
+                            <Badge variant="outline" className="ml-auto text-[10px]" style={typeBadgeStyle(categoryColor(item.template?.category))}>
                                 {item.template?.category || '—'}
                             </Badge>
                         </div>
-                        {item.children.length > 0 && <RunbookTreePreview items={item.children} depth={depth + 1} categoryColors={categoryColors} />}
+                        {item.children.length > 0 && <RunbookTreePreview items={item.children} depth={depth + 1} categoryColor={categoryColor} />}
                     </div>
                 );
             })}
@@ -201,7 +201,7 @@ const FT_LIBRARY: LibraryConfig<FindingTemplate> = {
     emptyText: 'No finding templates yet', newLabel: 'New Template',
     searchPlaceholder: 'Search title, category, description...',
     nameKey: 'title', nameLabel: 'Title', name: t => t.title,
-    groupKey: 'category', groupLabel: 'Category', groupValue: t => t.category, groupAll: 'all', groupFallbackColor: '#a855f7',
+    groupKey: 'category', groupLabel: 'Category', groupValue: t => t.category, groupAll: 'all',
     usePaged: q => useFindingTemplatesPaged({ ...pageParams(q), category: q.group }),
     useSubmit: useSubmitFindingTemplate, useWithdraw: useWithdrawFindingTemplate, useApprove: useApproveFindingTemplate,
     useReject: useRejectFindingTemplate, useUnpublish: useUnpublishFindingTemplate, useArchive: useArchiveFindingTemplate,
@@ -215,7 +215,7 @@ const TC_LIBRARY: LibraryConfig<TestCaseTemplate> = {
     emptyText: 'No test case templates yet', newLabel: 'New Template',
     searchPlaceholder: 'Search title, category, description...',
     nameKey: 'title', nameLabel: 'Title', name: t => t.title,
-    groupKey: 'category', groupLabel: 'Category', groupValue: t => t.category, groupAll: 'all', groupFallbackColor: '#06b6d4',
+    groupKey: 'category', groupLabel: 'Category', groupValue: t => t.category, groupAll: 'all',
     usePaged: q => useTestCaseTemplatesPaged({ ...pageParams(q), category: q.group }),
     useSubmit: useSubmitTestCaseTemplate, useWithdraw: useWithdrawTestCaseTemplate, useApprove: useApproveTestCaseTemplate,
     useReject: useRejectTestCaseTemplate, useUnpublish: useUnpublishTestCaseTemplate, useArchive: useArchiveTestCaseTemplate,
@@ -229,7 +229,7 @@ const RB_LIBRARY: LibraryConfig<Runbook> = {
     emptyText: 'No runbooks yet', newLabel: 'New Runbook',
     searchPlaceholder: 'Search name, description, type...',
     nameKey: 'name', nameLabel: 'Name', name: r => r.name,
-    groupKey: 'runbook_type', groupLabel: 'Type', groupValue: r => r.runbook_type, groupAll: '', groupFallbackColor: '#a855f7',
+    groupKey: 'runbook_type', groupLabel: 'Type', groupValue: r => r.runbook_type, groupAll: '',
     rowIcon: <GitBranch className="h-4 w-4 text-primary shrink-0" />,
     extraColumn: {
         header: 'Items', className: 'w-20 text-center',
@@ -267,17 +267,10 @@ function Templates() {
     const { data: findingCategoryTypes = [] } = useConfigurableTypes('finding');
     const { data: testcaseCategoryTypes = [] } = useConfigurableTypes('testcase');
 
-    const findingCategoryColors = useMemo(() => {
-        const map: Record<string, string> = {};
-        findingCategoryTypes.forEach(t => { map[t.name] = t.color; });
-        return map;
-    }, [findingCategoryTypes]);
-
-    const testcaseCategoryColors = useMemo(() => {
-        const map: Record<string, string> = {};
-        testcaseCategoryTypes.forEach(t => { map[t.name] = t.color; });
-        return map;
-    }, [testcaseCategoryTypes]);
+    // Finding templates carry a finding category ('finding' types); test case
+    // templates and runbook items carry a test case category ('testcase').
+    const findingCategoryColor = useTypeColor('finding');
+    const testcaseCategoryColor = useTypeColor('testcase');
 
     // Filter options come from the configurable types (the full set, not the
     // current page of results).
@@ -286,11 +279,7 @@ function Templates() {
 
     // ── Runbook types for colors/filter ──
     const { data: runbookTypeConfigs = [] } = useConfigurableTypes('runbook');
-    const runbookTypeColors = useMemo(() => {
-        const map: Record<string, string> = {};
-        runbookTypeConfigs.forEach(t => { map[t.name] = t.color; });
-        return map;
-    }, [runbookTypeConfigs]);
+    const runbookTypeColor = useTypeColor('runbook');
     const runbookTypeOptions = useMemo(() => runbookTypeConfigs.map(t => t.name), [runbookTypeConfigs]);
 
     // ── Report layout templates ──
@@ -409,19 +398,19 @@ function Templates() {
                     {/* ─── Finding Templates Tab ─── */}
                     <TabsContent value="findings">
                         <LibraryTab config={FT_LIBRARY} spec={FT_SPEC} canManage={canManageFT} canDelete={canManageFT}
-                            groupOptions={findingCategoryOptions} groupColors={findingCategoryColors} onView={setViewingFT} />
+                            groupOptions={findingCategoryOptions} groupColor={findingCategoryColor} onView={setViewingFT} />
                     </TabsContent>
 
                     {/* ─── Test Case Templates Tab ─── */}
                     <TabsContent value="testcases">
                         <LibraryTab config={TC_LIBRARY} spec={TC_SPEC} canManage={canManageTCT} canDelete={canManageTCT}
-                            groupOptions={testcaseCategoryOptions} groupColors={testcaseCategoryColors} onView={setViewingTC} />
+                            groupOptions={testcaseCategoryOptions} groupColor={testcaseCategoryColor} onView={setViewingTC} />
                     </TabsContent>
 
                     {/* ─── Runbooks Tab ─── */}
                     <TabsContent value="runbooks">
                         <LibraryTab config={RB_LIBRARY} spec={RB_SPEC} canManage={canManageRB} canDelete={canDeleteRB}
-                            groupOptions={runbookTypeOptions} groupColors={runbookTypeColors} onView={setViewingRB} />
+                            groupOptions={runbookTypeOptions} groupColor={runbookTypeColor} onView={setViewingRB} />
                     </TabsContent>
 
                     {/* ─── Report Layout Templates Tab ─── */}
@@ -644,9 +633,8 @@ function Templates() {
                                 {viewingFT && <TemplateStatusBadge status={viewingFT.status} />}
                             </DialogTitle>
                             {viewingFT?.category && (() => {
-                                const c = findingCategoryColors[viewingFT.category] || '#a855f7';
                                 return (
-                                    <Badge variant="outline" className="w-fit" style={{ backgroundColor: `${c}15`, color: c, borderColor: `${c}33` }}>
+                                    <Badge variant="outline" className="w-fit" style={typeBadgeStyle(findingCategoryColor(viewingFT.category))}>
                                         {viewingFT.category}
                                     </Badge>
                                 );
@@ -741,9 +729,8 @@ function Templates() {
                                 {viewingTC && <TemplateStatusBadge status={viewingTC.status} />}
                             </DialogTitle>
                             {viewingTC?.category && (() => {
-                                const c = testcaseCategoryColors[viewingTC.category] || '#06b6d4';
                                 return (
-                                    <Badge variant="outline" className="w-fit" style={{ backgroundColor: `${c}15`, color: c, borderColor: `${c}33` }}>
+                                    <Badge variant="outline" className="w-fit" style={typeBadgeStyle(testcaseCategoryColor(viewingTC.category))}>
                                         {viewingTC.category}
                                     </Badge>
                                 );
@@ -864,7 +851,7 @@ function Templates() {
                                     })()}
                                     <div className="mt-2 rounded-lg bg-slate-800/30 p-3 border border-slate-800">
                                         {viewingRB.items.length > 0 ? (
-                                            <RunbookTreePreview items={buildRunbookTree(viewingRB.items)} categoryColors={testcaseCategoryColors} />
+                                            <RunbookTreePreview items={buildRunbookTree(viewingRB.items)} categoryColor={testcaseCategoryColor} />
                                         ) : (
                                             <p className="text-sm text-slate-500 text-center py-4">No items in this runbook</p>
                                         )}

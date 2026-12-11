@@ -517,7 +517,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                         {importStep === 'confirm' && (
                             <div className="space-y-4 py-2">
                                 <div className="space-y-2">
-                                    <Label className="text-slate-300 text-xs">Campaign Name</Label>
+                                    <Label className="text-slate-300 text-xs">Campaign Name *</Label>
                                     <Input
                                         value={importName}
                                         onChange={(e) => setImportName(e.target.value)}
@@ -526,7 +526,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label className="text-slate-300 text-xs">Notes (optional)</Label>
+                                    <Label className="text-slate-300 text-xs">Notes</Label>
                                     <Textarea
                                         value={importNotes}
                                         onChange={(e) => setImportNotes(e.target.value)}

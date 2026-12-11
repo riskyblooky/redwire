@@ -958,7 +958,7 @@ export default function AdminPage() {
                         <div className="space-y-4 py-2">
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="space-y-1.5">
-                                    <Label className="text-slate-300 text-xs">Username <span className="text-red-400">*</span></Label>
+                                    <Label className="text-slate-300 text-xs">Username *</Label>
                                     <Input
                                         id="create-username"
                                         placeholder="jsmith"
@@ -980,7 +980,7 @@ export default function AdminPage() {
                                 </div>
                             </div>
                             <div className="space-y-1.5">
-                                <Label className="text-slate-300 text-xs">Email <span className="text-red-400">*</span></Label>
+                                <Label className="text-slate-300 text-xs">Email *</Label>
                                 <Input
                                     id="create-email"
                                     type="email"
@@ -992,7 +992,7 @@ export default function AdminPage() {
                                 />
                             </div>
                             <div className="space-y-1.5">
-                                <Label className="text-slate-300 text-xs">Password <span className="text-red-400">*</span></Label>
+                                <Label className="text-slate-300 text-xs">Password *</Label>
                                 <Input
                                     id="create-password"
                                     type="password"

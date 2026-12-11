@@ -1628,7 +1628,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                     </DialogHeader>
                     <div className="space-y-4 py-2">
                         <div className="space-y-1.5">
-                            <Label className="text-slate-300">Template Name</Label>
+                            <Label className="text-slate-300">Template Name *</Label>
                             <Input
                                 value={templateName}
                                 onChange={e => setTemplateName(e.target.value)}
@@ -1637,7 +1637,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                             />
                         </div>
                         <div className="space-y-1.5">
-                            <Label className="text-slate-300">Description (optional)</Label>
+                            <Label className="text-slate-300">Description</Label>
                             <Input
                                 value={templateDescription}
                                 onChange={e => setTemplateDescription(e.target.value)}

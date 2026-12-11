@@ -87,7 +87,7 @@ export function QuickCreateVaultDialog({ engagementId, target, open, onOpenChang
 
                 <div className="space-y-4 py-2">
                     <div className="space-y-2">
-                        <Label>Name</Label>
+                        <Label>Name *</Label>
                         <Input
                             value={item.name}
                             onChange={(e) => setItem(p => ({ ...p, name: e.target.value }))}
@@ -144,7 +144,7 @@ export function QuickCreateVaultDialog({ engagementId, target, open, onOpenChang
                         </div>
                     )}
                     <div className="space-y-2">
-                        <Label>Description (optional)</Label>
+                        <Label>Description</Label>
                         <Textarea
                             value={item.description}
                             onChange={(e) => setItem(p => ({ ...p, description: e.target.value }))}

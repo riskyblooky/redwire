@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     Dialog,
     DialogContent,
@@ -21,7 +21,8 @@ import { Switch } from '@/components/ui/switch';
 import { Search, BookOpen, FileText, Filter, Check, ChevronsUpDown, X, Eye, Shield, TrendingUp } from 'lucide-react';
 import { cn, pluralize } from '@/lib/utils';
 import { useDebounce } from '@/lib/hooks/use-debounce';
-import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
+import { useConfigurableTypes, useTypeColor } from '@/lib/hooks/use-configurable-types';
+import { TYPE_FALLBACK_HEX, typeBadgeStyle } from '@/lib/type-style';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { TECHNIQUE_MAP } from '@/lib/attack-data';
 import { Spinner } from '@/components/ui/spinner';
@@ -62,13 +63,11 @@ export function TemplatePickerDialog({
     const [previewing, setPreviewing] = useState<PickerTemplate | null>(null);
     const [sortPopular, setSortPopular] = useState(false);   // false = A–Z, true = most-used
 
-    // Category options + colors from the configurable types (full set).
+    // Category options + colours from the configurable types (full set): a
+    // finding template carries a 'finding' category, a test case template a
+    // 'testcase' one.
     const { data: categoryTypes = [] } = useConfigurableTypes(resource);
-    const categoryColors = useMemo(() => {
-        const m: Record<string, string> = {};
-        categoryTypes.forEach((t: any) => { m[t.name] = t.color; });
-        return m;
-    }, [categoryTypes]);
+    const categoryColor = useTypeColor(resource);
 
     const activeFilterCount = categories.length + (includeNonPublished ? 1 : 0);
 
@@ -191,7 +190,7 @@ export function TemplatePickerDialog({
                                         <Button variant="outline" role="combobox" className="h-10 w-72 justify-between bg-slate-800/50 border-slate-700 text-white font-normal hover:bg-slate-800 hover:text-white">
                                             <span className="flex items-center gap-2 min-w-0">
                                                 {categories.length === 1 && (
-                                                    <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: categoryColors[categories[0]] || '#6366f1' }} />
+                                                    <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: categoryColor(categories[0]) || TYPE_FALLBACK_HEX }} />
                                                 )}
                                                 <span className={cn('truncate', categories.length === 0 && 'text-slate-500')}>{categoryLabel}</span>
                                             </span>
@@ -214,7 +213,7 @@ export function TemplatePickerDialog({
                                                                 className="text-slate-200"
                                                             >
                                                                 <Check className={cn('mr-2 h-3.5 w-3.5', selected ? 'opacity-100' : 'opacity-0')} />
-                                                                <span className="h-2 w-2 rounded-full mr-2 shrink-0" style={{ backgroundColor: t.color || '#6366f1' }} />
+                                                                <span className="h-2 w-2 rounded-full mr-2 shrink-0" style={{ backgroundColor: t.color || TYPE_FALLBACK_HEX }} />
                                                                 <span className="truncate">{t.name.replace(/_/g, ' ')}</span>
                                                             </CommandItem>
                                                         );
@@ -254,7 +253,6 @@ export function TemplatePickerDialog({
                     ) : (
                         <div className="space-y-1.5 pb-2">
                             {items.map((t) => {
-                                const catColor = categoryColors[t.category || ''] || '#64748b';
                                 return (
                                     <button
                                         key={t.id}
@@ -308,7 +306,7 @@ export function TemplatePickerDialog({
                                                                 'text-[9px] px-1.5 py-0 h-5 transition-opacity hover:opacity-80',
                                                                 categories.includes(t.category) && 'ring-1 ring-inset ring-current',
                                                             )}
-                                                            style={{ backgroundColor: `${catColor}15`, color: catColor, borderColor: `${catColor}40` }}
+                                                            style={typeBadgeStyle(categoryColor(t.category))}
                                                         >
                                                             {t.category.replace(/_/g, ' ')}
                                                         </Badge>
@@ -356,9 +354,8 @@ export function TemplatePickerDialog({
                                 )}
                             </DialogTitle>
                             {previewing.category && (() => {
-                                const c = categoryColors[previewing.category] || '#6366f1';
                                 return (
-                                    <Badge variant="outline" className="w-fit text-[10px] px-1.5 h-5 mt-1" style={{ backgroundColor: `${c}15`, color: c, borderColor: `${c}40` }}>
+                                    <Badge variant="outline" className="w-fit text-[10px] px-1.5 h-5 mt-1" style={typeBadgeStyle(categoryColor(previewing.category))}>
                                         {previewing.category.replace(/_/g, ' ')}
                                     </Badge>
                                 );
