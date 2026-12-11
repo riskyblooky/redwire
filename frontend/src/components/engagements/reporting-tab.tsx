@@ -89,6 +89,7 @@ import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 import { formatTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
+import { activate } from '@/lib/a11y';
 
 const TiptapEditor = dynamic(() => import('@/components/ui/tiptap-editor'), { ssr: false });
 const AttackGraph = dynamic(
@@ -1597,7 +1598,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                 <div
                                     key={t.id}
                                     className="flex items-center justify-between p-3 rounded-lg border border-slate-800 bg-slate-900/40 hover:bg-slate-800/50 cursor-pointer transition-colors"
-                                    onClick={() => handleImportTemplate(t.id)}
+                                    {...activate(() => handleImportTemplate(t.id))}
                                 >
                                     <div>
                                         <p className="text-sm font-medium text-white">{t.name}</p>

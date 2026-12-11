@@ -45,6 +45,7 @@ import { useRecentActivity, type ActivityLog as DiscussionActivityLog } from '@/
 import { resourceLink } from '@/lib/resource-link';
 import { resourceTypeIcons, resourceTypeColors, openThreadFromLog } from './logs-tab';
 import { formatDayMonth } from '@/lib/dates';
+import { activate } from '@/lib/a11y';
 
 // Types
 type ActivityLog = DiscussionActivityLog;
@@ -302,7 +303,7 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                                     </div>
                                 ) : (
                                 <>
-                                <div className={`flex items-center gap-3 ${(engagement as any).client ? 'cursor-pointer group' : ''}`} onClick={() => (engagement as any).client && onViewClientDetail?.()}>
+                                <div className={`flex items-center gap-3 ${(engagement as any).client ? 'cursor-pointer group' : ''}`} {...((engagement as any).client ? activate(() => onViewClientDetail?.()) : {})}>
                                     <div className="p-1.5 rounded-md bg-indigo-500/10"><Building2 className="h-3.5 w-3.5 text-indigo-400" /></div>
                                     <div><p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Client</p><p className="text-sm text-white font-medium group-hover:text-primary transition-colors">{engagement.client_name}</p></div>
                                 </div>
@@ -470,7 +471,7 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                                         else if (thread) openThreadFromLog(activity.resource_id!, engagementId);
                                     };
                                     return (
-                                        <div key={activity.id} className={cn("flex items-start gap-4 pb-4 border-b border-slate-800/50 last:border-0 last:pb-0 group transition-all duration-200", clickable && "cursor-pointer hover:bg-slate-800/20 -mx-2 px-2 rounded-lg")} onClick={() => clickable && open()}>
+                                        <div key={activity.id} className={cn("flex items-start gap-4 pb-4 border-b border-slate-800/50 last:border-0 last:pb-0 group transition-all duration-200", clickable && "cursor-pointer hover:bg-slate-800/20 -mx-2 px-2 rounded-lg")} {...(clickable ? activate(open) : {})}>
                                             <div className={`w-8 h-8 rounded-md flex items-center justify-center border shrink-0 ${resourceTypeColors[type] || 'bg-slate-800 text-slate-400 border-slate-700'}`}><Icon className="h-4 w-4" /></div>
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center justify-between gap-2">

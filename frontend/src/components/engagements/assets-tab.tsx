@@ -75,6 +75,7 @@ import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { assetTypeIcon, typeBadgeStyle } from '@/lib/type-style';
 import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
+import { activate } from '@/lib/a11y';
 
 // ── Constants ────────────────────────────────────────────────────────
 /** "IP Address" / "ip_address" → IP_ADDRESS: stored types are the configured
@@ -182,7 +183,7 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                     "border-slate-800 transition-colors cursor-pointer",
                     asset.in_scope ? "hover:bg-slate-800/50" : "opacity-40 hover:opacity-100 grayscale hover:grayscale-0 bg-slate-950/30"
                 )}
-                onClick={() => onViewDetail ? onViewDetail(asset.id) : router.push(`/assets/${asset.id}?engagementId=${engagementId}&tab=assets`)}
+                {...activate(() => onViewDetail ? onViewDetail(asset.id) : router.push(`/assets/${asset.id}?engagementId=${engagementId}&tab=assets`))}
             >
                 <TableCell>
                     <div className="flex flex-col">

@@ -594,6 +594,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                                     }}
                                 />
                                 <Button
+                                    aria-label="Create note"
                                     size="sm"
                                     className="h-7 px-2 bg-teal-600 hover:bg-teal-700 text-white"
                                     onClick={handleCreate}
@@ -886,6 +887,8 @@ function NoteTreeNode({
                         {/* Expand/collapse toggle */}
                         {hasChildren ? (
                             <button
+                                aria-label={isExpanded ? 'Collapse' : 'Expand'}
+                                aria-expanded={isExpanded}
                                 onClick={(e) => { e.stopPropagation(); onToggleExpand(node.id); }}
                                 className="p-0.5 rounded hover:bg-slate-700/50 text-slate-500 hover:text-slate-300 shrink-0"
                             >

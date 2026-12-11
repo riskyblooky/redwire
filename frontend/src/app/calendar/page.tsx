@@ -107,6 +107,7 @@ import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
+import { activate } from '@/lib/a11y';
 
 export default function CalendarPage() {
     const router = useRouter();
@@ -666,7 +667,7 @@ export default function CalendarPage() {
                                                                 return (
                                                                     <div
                                                                         key={event.id}
-                                                                        onClick={() => setSelectedEvent(event)}
+                                                                        {...activate(() => setSelectedEvent(event))}
                                                                         title={event.type === 'engagement' && event.phase ? `${event.title} — ${phaseStyle?.label ?? event.phase}` : event.title}
                                                                         className={`text-[10px] p-1.5 rounded-md border cursor-pointer hover:brightness-125 transition-all border-l-[3px] shadow-md ${tileClasses} truncate font-bold flex items-center gap-1.5`}
                                                                     >

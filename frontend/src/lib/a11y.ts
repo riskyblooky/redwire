@@ -22,3 +22,13 @@ export function activate(onActivate: (e: MouseEvent | KeyboardEvent) => void) {
         },
     };
 }
+
+/**
+ * `activate()` for an on/off tile (a tag picker entry): announced as a
+ * checkbox with its state, Space or Enter toggles it.
+ *
+ *   <div {...checkable(selected.includes(id), () => toggle(id))}>
+ */
+export function checkable(checked: boolean, onToggle: (e: MouseEvent | KeyboardEvent) => void) {
+    return { ...activate(onToggle), role: 'checkbox' as const, 'aria-checked': checked };
+}

@@ -38,6 +38,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Target, Clock, TreePalm, CalendarDays } from 'lucide-react';
 import type { FeedItem } from '@/lib/hooks/use-calendar';
+import { activate } from '@/lib/a11y';
 
 const PHASE_COLORS: Record<string, { bg: string; label: string }> = {
     SCOPING: { bg: 'bg-cyan-500', label: 'Scoping' },
@@ -313,7 +314,8 @@ export function PersonalGanttView({
                                                     <Tooltip key={item.id}>
                                                         <TooltipTrigger asChild>
                                                             <div
-                                                                onClick={() => onSelect(item)}
+                                                                {...activate(() => onSelect(item))}
+                                                                aria-label={tooltipLabel}
                                                                 className={cn(
                                                                     'absolute top-1.5 bottom-1.5 rounded-sm cursor-pointer transition-opacity hover:opacity-100',
                                                                     barClass,

@@ -68,6 +68,7 @@ import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { track } from '@/lib/usage-features';
+import { checkable } from '@/lib/a11y';
 
 const severities = [
     { value: 'CRITICAL', label: 'Critical', color: 'text-red-500 bg-red-500/10 border-red-500/20' },
@@ -755,7 +756,7 @@ export default function NewFindingPage() {
                                             tags.map(tag => (
                                                 <div
                                                     key={tag.id}
-                                                    onClick={() => toggleTag(tag.id)}
+                                                    {...checkable(formData.tag_ids.includes(tag.id), () => toggleTag(tag.id))}
                                                     className={cn(
                                                         "flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-all",
                                                         formData.tag_ids.includes(tag.id)

@@ -200,7 +200,7 @@ export function ScoringCalculatorModal({
                         {result?.vector && (
                             <div className="bg-slate-900/50 border border-slate-800/60 rounded-lg px-3 py-2.5 flex items-center justify-between gap-2">
                                 <code className="text-[10px] font-mono text-slate-400 break-all select-all">{result.vector}</code>
-                                <Button variant="ghost" size="sm" className="h-6 w-6 p-0 shrink-0 text-slate-500 hover:text-white" onClick={handleCopy}>
+                                <Button aria-label={copied ? 'Copied' : 'Copy vector'} variant="ghost" size="sm" className="h-6 w-6 p-0 shrink-0 text-slate-500 hover:text-white" onClick={handleCopy}>
                                     {copied ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
                                 </Button>
                             </div>

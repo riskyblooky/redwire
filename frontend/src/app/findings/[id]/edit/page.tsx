@@ -70,6 +70,7 @@ import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
 import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { UnsavedBadge } from '@/components/ui/unsaved-badge';
 import { track } from '@/lib/usage-features';
+import { checkable } from '@/lib/a11y';
 
 const severities = [
     { value: 'CRITICAL', label: 'Critical', color: 'text-red-500 bg-red-500/10 border-red-500/20' },
@@ -827,7 +828,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
                                             tags.map(tag => (
                                                 <div
                                                     key={tag.id}
-                                                    onClick={() => toggleTag(tag.id)}
+                                                    {...checkable(formData.tag_ids.includes(tag.id), () => toggleTag(tag.id))}
                                                     className={cn(
                                                         "flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-all",
                                                         formData.tag_ids.includes(tag.id)

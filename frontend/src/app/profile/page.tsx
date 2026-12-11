@@ -374,6 +374,7 @@ export default function ProfilePage() {
                                             )}
                                         </div>
                                         <button
+                                            aria-label="Upload profile photo"
                                             onClick={() => fileInputRef.current?.click()}
                                             className="absolute bottom-0 right-0 p-2 rounded-full bg-purple-600 text-white hover:bg-purple-700 transition-colors shadow-lg"
                                             disabled={uploadPhoto.isPending}
@@ -788,6 +789,7 @@ export default function ProfilePage() {
                                                     <Button
                                                         variant="ghost"
                                                         size="sm"
+                                                        aria-label={showSecret ? 'Hide secret key' : 'Show secret key'}
                                                         onClick={() => setShowSecret(!showSecret)}
                                                         className="h-6 px-2 text-slate-500 hover:text-slate-300"
                                                     >

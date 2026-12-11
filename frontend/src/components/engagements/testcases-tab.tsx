@@ -95,6 +95,7 @@ import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { testcaseCategoryIcon, typeBadgeStyle } from '@/lib/type-style';
 import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
+import { activate } from '@/lib/a11y';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -245,7 +246,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
                 ref={isDraggable ? setNodeRef : undefined}
                 style={sortableStyle}
                 className={cn("border-slate-800 hover:bg-slate-800/50 cursor-pointer group", isDragging && "bg-slate-800/80 shadow-lg shadow-primary/10")}
-                onClick={() => onViewDetail ? onViewDetail(testcase.id) : router.push(`/testcases/${testcase.id}?engagementId=${engagementId}&tab=testcases`)}
+                {...activate(() => onViewDetail ? onViewDetail(testcase.id) : router.push(`/testcases/${testcase.id}?engagementId=${engagementId}&tab=testcases`))}
             >
                 <TableCell className="font-medium text-white" style={{ paddingLeft: `${depthPadding}px` }}>
                     <div className="flex items-center gap-1.5">
@@ -255,7 +256,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
                             </button>
                         )}
                         {hasChildren ? (
-                            <button onClick={(e) => { e.stopPropagation(); onToggleExpand?.(testcase.id); }} className="p-0.5 rounded hover:bg-slate-700/50 transition-colors shrink-0">
+                            <button aria-label={isExpanded ? 'Collapse' : 'Expand'} aria-expanded={isExpanded} onClick={(e) => { e.stopPropagation(); onToggleExpand?.(testcase.id); }} className="p-0.5 rounded hover:bg-slate-700/50 transition-colors shrink-0">
                                 {isExpanded ? <ChevronDown className="h-4 w-4 text-slate-400" /> : <ChevronRight className="h-4 w-4 text-slate-400" />}
                             </button>
                         ) : (

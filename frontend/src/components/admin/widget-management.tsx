@@ -576,7 +576,7 @@ export function WidgetManagement() {
                                         onCheckedChange={() => handleToggleActive(w)}
                                     />
                                     )}
-                                    <Button size="sm" variant="ghost" onClick={() => openEdit(w)}
+                                    <Button aria-label={canManage ? 'Edit widget' : 'View widget'} size="sm" variant="ghost" onClick={() => openEdit(w)}
                                         className="h-7 w-7 p-0 text-slate-400 hover:text-white">
                                         {canManage ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                                     </Button>

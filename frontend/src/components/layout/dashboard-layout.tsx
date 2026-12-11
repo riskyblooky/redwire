@@ -658,7 +658,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                                             className="bg-slate-800/50 border-slate-700 text-white pr-10"
                                             placeholder="Enter current password"
                                         />
-                                        <button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white" onClick={() => setFpShowCurrent(!fpShowCurrent)}>
+                                        <button type="button" aria-label={fpShowCurrent ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white" onClick={() => setFpShowCurrent(!fpShowCurrent)}>
                                             {fpShowCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                                         </button>
                                     </div>
@@ -676,7 +676,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                                             className="bg-slate-800/50 border-slate-700 text-white pr-10"
                                             placeholder="Min 8 characters"
                                         />
-                                        <button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white" onClick={() => setFpShowNew(!fpShowNew)}>
+                                        <button type="button" aria-label={fpShowNew ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white" onClick={() => setFpShowNew(!fpShowNew)}>
                                             {fpShowNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                                         </button>
                                     </div>

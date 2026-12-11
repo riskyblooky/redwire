@@ -11,6 +11,7 @@ import {
 } from '@/lib/hooks/use-auth-settings';
 import { useAuthStore } from '@/stores/auth-store';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 const DEFAULT_LDAP: LdapSettings = {
     enabled: false,
@@ -416,30 +417,16 @@ export function AuthSettingsManagement() {
             </div>
 
             {/* ── LDAP Test Login modal ─────────────────────────────── */}
-            {testLoginOpen && (
-                <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-                    onClick={() => setTestLoginOpen(false)}
-                >
-                    <div
-                        className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="px-5 py-3 border-b border-border flex items-center justify-between">
+            <Dialog open={testLoginOpen} onOpenChange={setTestLoginOpen}>
+                <DialogContent className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col p-0 gap-0">
+                        <div className="px-5 py-3 pr-12 border-b border-border flex items-center justify-between">
                             <div>
-                                <h3 className="text-base font-semibold text-white">LDAP Test Login</h3>
-                                <p className="text-xs text-muted-foreground mt-0.5">
+                                <DialogTitle className="text-base font-semibold text-white">LDAP Test Login</DialogTitle>
+                                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
                                     Runs a real two-stage bind (service → search → user) with the currently
                                     saved settings. Passwords stay out of the returned trace.
-                                </p>
+                                </DialogDescription>
                             </div>
-                            <button
-                                onClick={() => setTestLoginOpen(false)}
-                                className="text-slate-400 hover:text-white text-2xl leading-none px-1"
-                                aria-label="Close"
-                            >
-                                ×
-                            </button>
                         </div>
 
                         <div className="p-5 space-y-3 overflow-y-auto">
@@ -530,9 +517,8 @@ export function AuthSettingsManagement() {
                                 </div>
                             )}
                         </div>
-                    </div>
-                </div>
-            )}
+                </DialogContent>
+            </Dialog>
 
             {/* ── SAML SSO Section ────────────────────────────────── */}
             <div className="bg-card rounded-xl border border-border overflow-hidden">

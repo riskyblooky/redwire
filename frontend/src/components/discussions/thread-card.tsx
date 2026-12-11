@@ -160,7 +160,8 @@ export default function ThreadCard({ thread, currentUserId, users, targetComment
                                     <Trash2 className="h-4 w-4" />
                                 </Button>
                             )}
-                            <Button aria-label="Collapse"
+                            <Button aria-label={isExpanded ? 'Collapse' : 'Expand'}
+                                aria-expanded={isExpanded}
                                 variant="ghost"
                                 size="icon"
                                 className="h-6 w-6 text-slate-400"

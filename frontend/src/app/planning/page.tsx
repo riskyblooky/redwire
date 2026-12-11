@@ -108,6 +108,7 @@ import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { STATUS_PHASE_INDEX, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_TERMINAL, ENGAGEMENT_ACTIVE, ENGAGEMENT_UPCOMING, ENGAGEMENT_PIPELINE, ENGAGEMENT_APPROVED_TO } from '@/lib/engagement-status';
 import { Spinner } from '@/components/ui/spinner';
 import { track } from '@/lib/usage-features';
+import { activate } from '@/lib/a11y';
 
 // ── Phase colors (distinct from status colors) ─────────────────
 const PHASE_COLORS: Record<string, { bg: string; label: string; border: string }> = {
@@ -920,7 +921,7 @@ export default function PlanningPage() {
                                                                     : isLate ? 'hover:bg-red-500/5 border-l-2 border-l-red-500/50'
                                                                     : 'hover:bg-slate-800/30 border-l-2 border-l-transparent'
                                                             )}
-                                                            onClick={() => setSelectedEngagement(eng)}
+                                                            {...activate(() => setSelectedEngagement(eng))}
                                                         >
                                                             {/* Name column */}
                                                             <div className="w-[200px] shrink-0 min-w-0">

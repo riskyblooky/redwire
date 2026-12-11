@@ -621,7 +621,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                                             <code className="text-slate-300 font-mono bg-slate-900 px-2 py-0.5 rounded flex-1 truncate">
                                                                                 {isRevealed ? secret.password : '••••••••••••'}
                                                                             </code>
-                                                                            <button onClick={() => toggleReveal(vi)} className="p-1 text-slate-600 hover:text-white">
+                                                                            <button aria-label={isRevealed ? 'Hide password' : 'Show password'} onClick={() => toggleReveal(vi)} className="p-1 text-slate-600 hover:text-white">
                                                                                 {isRevealed ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                                                                             </button>
                                                                             <button aria-label="Copy password" onClick={() => copySecret(vi, 'password', 'Password')} className="p-1 text-slate-600 hover:text-white">
@@ -649,7 +649,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                                             <div className="flex items-center justify-between mb-1">
                                                                                 <span className="text-[10px] text-slate-500">Private Key</span>
                                                                                 <div className="flex items-center gap-1">
-                                                                                    <button onClick={() => toggleReveal(vi)} className="p-1 text-slate-600 hover:text-white" title={isRevealed ? 'Hide' : 'Show'}>
+                                                                                    <button aria-label={isRevealed ? 'Hide private key' : 'Show private key'} onClick={() => toggleReveal(vi)} className="p-1 text-slate-600 hover:text-white" title={isRevealed ? 'Hide' : 'Show'}>
                                                                                         {isRevealed ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                                                                                     </button>
                                                                                     <button aria-label="Copy" onClick={() => copySecret(vi, 'password', 'Key')} className="p-1 text-slate-600 hover:text-white" title="Copy">

@@ -9,6 +9,7 @@ import {
 } from '@/lib/hooks/use-spray';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { activate } from '@/lib/a11y';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -256,7 +257,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                             <Card
                                 key={campaign.id}
                                 className="border-slate-800 bg-slate-900/40 hover:border-indigo-500/30 transition-all cursor-pointer group"
-                                onClick={() => setSelectedCampaignId(campaign.id)}
+                                {...activate(() => setSelectedCampaignId(campaign.id))}
                             >
                                 <CardHeader className="p-4 pb-2">
                                     <div className="flex items-center justify-between">
@@ -698,7 +699,7 @@ function CampaignDetail({
                     color="text-indigo-400"
                     isText
                     action={campaign.password_used ? (
-                        <button onClick={() => setShowPassword(p => !p)} className="text-slate-500 hover:text-white">
+                        <button aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(p => !p)} className="text-slate-500 hover:text-white">
                             {showPassword ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                         </button>
                     ) : undefined}
@@ -852,7 +853,7 @@ function MetaRow({ label, value, masked }: { label: string; value: string; maske
                     {masked && !show ? '••••••••' : value}
                 </span>
                 {masked && (
-                    <button onClick={() => setShow(p => !p)} className="text-slate-500 hover:text-white">
+                    <button aria-label={`${show ? 'Hide' : 'Show'} ${label.toLowerCase()}`} onClick={() => setShow(p => !p)} className="text-slate-500 hover:text-white">
                         {show ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                     </button>
                 )}

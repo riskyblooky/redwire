@@ -46,6 +46,7 @@ import { TECHNIQUE_MAP } from '@/lib/attack-data';
 import { SEVERITY_BADGE } from '@/lib/severity';
 import { testcaseCategoryIcon, typeBadgeStyle } from '@/lib/type-style';
 import { cn } from '@/lib/utils';
+import { activate } from '@/lib/a11y';
 import { testcaseLinks, type SaveTestCaseField, type TestCaseExecution } from './use-testcase-detail';
 
 // ── Header fields ────────────────────────────────────────────────────
@@ -542,7 +543,7 @@ export function TestCaseLinkedResources({
                         </Link>
                     ))}
                     {intelItems.map((item) => (
-                        <div key={item.id} onClick={() => setIntelDetailId(item.id)} className={cn(ROW, 'w-full hover:border-violet-500/30 group text-left cursor-pointer')}>
+                        <div key={item.id} {...activate(() => setIntelDetailId(item.id))} className={cn(ROW, 'w-full hover:border-violet-500/30 group text-left cursor-pointer')}>
                             <Radar className="h-3.5 w-3.5 text-violet-400 shrink-0" />
                             <div className="flex-1 min-w-0">
                                 <span className="text-xs font-medium text-white group-hover:text-violet-300 truncate block" title={item.title}>{item.title}</span>

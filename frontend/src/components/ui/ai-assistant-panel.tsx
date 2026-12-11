@@ -344,6 +344,7 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
                         />
                         <button
                             type="button"
+                            aria-label="Send"
                             onClick={handleAiSend}
                             disabled={aiStreaming || !aiInput.trim()}
                             className="p-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white disabled:opacity-30 disabled:hover:bg-violet-600 transition-colors"

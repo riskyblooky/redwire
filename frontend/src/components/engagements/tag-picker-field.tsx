@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { CheckCircle2, TagsIcon } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
+import { checkable } from '@/lib/a11y';
 
 interface TagPickerFieldProps {
     selected: string[];
@@ -54,7 +55,7 @@ export function TagPickerField({ selected, onChange }: TagPickerFieldProps) {
                     {tags.map(tag => (
                         <div
                             key={tag.id}
-                            onClick={() => toggle(tag.id)}
+                            {...checkable(selected.includes(tag.id), () => toggle(tag.id))}
                             className={cn(
                                 'flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-all',
                                 selected.includes(tag.id)

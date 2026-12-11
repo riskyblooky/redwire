@@ -50,6 +50,7 @@ import { useEngagement } from '@/lib/hooks/use-engagements';
 import { Spinner } from '@/components/ui/spinner';
 import { resourceLink } from '@/lib/resource-link';
 import { formatDateTime } from '@/lib/dates';
+import { activate } from '@/lib/a11y';
 
 interface LogsTabProps {
     engagementId: string;
@@ -271,10 +272,10 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                                                 "border-slate-800 transition-all duration-200",
                                                 clickable ? "cursor-pointer hover:bg-primary/90/5" : "hover:bg-slate-800/30"
                                             )}
-                                            onClick={() => {
+                                            {...(clickable ? activate(() => {
                                                 if (link) window.location.assign(link);
                                                 else if (isThreadLog && log.resource_id) openThreadFromLog(log.resource_id, engagementId);
-                                            }}
+                                            }) : {})}
                                         >
                                             <TableCell className="text-xs text-slate-500 font-mono whitespace-nowrap">
                                                 {formatDateTime(parseUTCDate(log.created_at))}

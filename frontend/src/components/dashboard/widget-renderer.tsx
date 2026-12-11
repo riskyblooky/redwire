@@ -548,10 +548,10 @@ function ListWidget({ widget, stats, isEditing, onRemove }: {
                             const colors = typeColors[type] || 'bg-slate-800 text-slate-400 border-slate-700';
                             return (
                                 <div key={a.id} className="flex items-start gap-2.5 p-2.5 rounded-lg hover:bg-slate-800/40 transition-all cursor-pointer"
-                                    onClick={() => {
+                                    {...((type === 'engagement' || type === 'finding') ? activate(() => {
                                         if (type === 'engagement') router.push(`/engagements/${a.resource_id}`);
                                         else if (type === 'finding') router.push(`/findings/${a.resource_id}?engagementId=${a.engagement_id}`);
-                                    }}>
+                                    }) : {})}>
                                     <div className={`w-6 h-6 rounded-md flex items-center justify-center border shrink-0 mt-0.5 ${colors}`}>
                                         <AIcon className="h-3 w-3" />
                                     </div>

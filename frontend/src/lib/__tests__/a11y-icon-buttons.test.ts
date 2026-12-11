@@ -37,7 +37,7 @@ describe('icon-only buttons', () => {
         expect(bad).toEqual([]);
     });
 
-    it('every button whose only content is a lucide icon has an aria-label', () => {
+    it('every button whose only content is a lucide icon (or a ternary of two) has an aria-label', () => {
         const root = join(__dirname, '..', '..');
         const bad: string[] = [];
         const walk = (dir: string) => {
@@ -46,9 +46,12 @@ describe('icon-only buttons', () => {
                 if (statSync(p).isDirectory()) { if (name !== '__tests__') walk(p); continue; }
                 if (!name.endsWith('.tsx')) continue;
                 const s = readFileSync(p, 'utf8');
-                const imp = s.match(/import\s*\{([^}]*)\}\s*from\s*['"]lucide-react['"]/);
-                if (!imp) continue;
-                const icons = new Set(imp[1].split(',').map((x) => x.trim().split(/\s+as\s+/).pop()!).filter(Boolean));
+                // Every lucide import (some files have more than one), plus the
+                // busy-state Spinner that toggles with an icon (`{busy ? <Spinner/> : <Send/>}`).
+                const imps = [...s.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]lucide-react['"]/g)];
+                if (!imps.length) continue;
+                const icons = new Set(imps.flatMap((imp) => imp[1].split(',').map((x) => x.trim().split(/\s+as\s+/).pop()!)).filter(Boolean));
+                icons.add('Spinner');
                 for (const m of s.matchAll(/<(Button|button)\b/g)) {
                     const end = tagEnd(s, m.index! + m[0].length);
                     const tag = s.slice(m.index!, end + 1);
@@ -56,7 +59,9 @@ describe('icon-only buttons', () => {
                     const close = s.indexOf(`</${m[1]}>`, end);
                     const inner = s.slice(end + 1, close).replace(/\{\/\*[\s\S]*?\*\/\}/g, '').trim();
                     const only = inner.match(/^<([A-Z]\w*)\b[^<>]*\/>$/);
-                    if (only && icons.has(only[1])) bad.push(`${p.slice(root.length + 1)}:${s.slice(0, m.index).split('\n').length}`);
+                    // `{cond ? <IconA .../> : <IconB .../>}` (a toggle) is icon-only too.
+                    const either = inner.match(/^\{[^<]*?\?\s*<([A-Z]\w*)\b[^<>]*\/>\s*:\s*<([A-Z]\w*)\b[^<>]*\/>\s*\}$/);
+                    if ((only && icons.has(only[1])) || (either && icons.has(either[1]) && icons.has(either[2]))) bad.push(`${p.slice(root.length + 1)}:${s.slice(0, m.index).split('\n').length}`);
                 }
             }
         };

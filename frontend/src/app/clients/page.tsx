@@ -85,6 +85,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { Spinner } from '@/components/ui/spinner';
 import { submitOnEnter } from '@/lib/submit-on-enter';
+import { activate } from '@/lib/a11y';
 
 // ============ Client Tree Node Component ============
 
@@ -162,7 +163,7 @@ function TreeNode({ node, depth, expandedNodes, toggleNode, onEdit, onDelete, on
                 {/* Client Info - clickable to select for stats panel */}
                 <div
                     className="flex items-center gap-3 flex-1 min-w-0"
-                    onClick={() => onSelect(node)}
+                    {...activate(() => onSelect(node))}
                 >
                     <Building2 className="h-4 w-4 text-slate-400 shrink-0" />
                     <span className="text-sm font-medium text-white truncate hover:text-primary transition-colors">{node.name}</span>

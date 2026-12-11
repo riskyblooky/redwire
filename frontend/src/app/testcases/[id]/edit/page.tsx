@@ -62,6 +62,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
 import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { UnsavedBadge } from '@/components/ui/unsaved-badge';
+import { checkable } from '@/lib/a11y';
 
 
 export default function EditTestCasePage({ params }: { params: Promise<{ id: string }> }) {
@@ -479,7 +480,7 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
                                         tags.map(tag => (
                                             <div
                                                 key={tag.id}
-                                                onClick={() => toggleTag(tag.id)}
+                                                {...checkable(formData.tag_ids.includes(tag.id), () => toggleTag(tag.id))}
                                                 className={cn(
                                                     "flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-all",
                                                     formData.tag_ids.includes(tag.id)
