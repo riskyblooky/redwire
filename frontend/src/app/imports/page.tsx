@@ -17,6 +17,7 @@
  */
 'use client';
 
+import { activate } from '@/lib/a11y';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { toSkipLimit } from '@/lib/list-params';
 import { useState, useRef, useCallback, useMemo, useEffect } from 'react';
@@ -39,7 +40,7 @@ import {
     RefreshCw, ChevronDown, Search, Terminal, Copy, Clock, History,
     type LucideIcon,
 } from 'lucide-react';
-import { cn, parseUTCDate } from '@/lib/utils';
+import { cn, parseUTCDate, formatBytes } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
@@ -522,9 +523,10 @@ export default function ImportsPage() {
                             onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
                             onDragLeave={() => setIsDragOver(false)}
                             onDrop={handleDrop}
-                            onClick={() => fileInputRef.current?.click()}
+                            {...activate(() => fileInputRef.current?.click())}
+                            aria-label="Choose a scan file to import"
                             className={cn(
-                                'relative cursor-pointer rounded-xl border-2 border-dashed transition-all duration-300 p-16',
+                                'relative cursor-pointer rounded-xl border-2 border-dashed transition-all duration-300 p-16 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                                 isDragOver
                                     ? 'border-primary bg-primary/5 shadow-lg shadow-primary/10'
                                     : 'border-slate-700 bg-slate-900/30 hover:border-slate-600 hover:bg-slate-900/50',
@@ -617,7 +619,7 @@ export default function ImportsPage() {
                                             {selectedFile?.name}
                                         </span>
                                         <span className="text-xs text-slate-600">
-                                            ({((selectedFile?.size || 0) / 1024).toFixed(0)} KB)
+                                            ({formatBytes(selectedFile?.size ?? 0)})
                                         </span>
                                     </div>
                                     <Button

@@ -351,7 +351,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                         {importStep === 'upload' && (
                             <div
                                 className={cn(
-                                    'border-2 border-dashed rounded-xl p-12 text-center transition-all cursor-pointer',
+                                    'border-2 border-dashed rounded-xl p-12 text-center transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                                     isDragging
                                         ? 'border-indigo-500 bg-indigo-500/10'
                                         : 'border-slate-700 hover:border-slate-600 bg-slate-900/30',
@@ -360,7 +360,8 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                                 onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
                                 onDragLeave={() => setIsDragging(false)}
                                 onDrop={handleDrop}
-                                onClick={() => {
+                                {...activate(() => {
+                                    if (importSpray.isPending) return;
                                     const input = document.createElement('input');
                                     input.type = 'file';
                                     input.accept = '.txt,.log,.out';
@@ -369,7 +370,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                                         if (file) handleFileSelect(file);
                                     };
                                     input.click();
-                                }}
+                                })}
                             >
                                 {importSpray.isPending ? (
                                     <div className="flex flex-col items-center gap-3">
@@ -558,7 +559,6 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                                     <ArrowLeft className="h-4 w-4 mr-1" /> Back
                                 </Button>
                                 <Button
-                                    className="bg-emerald-600 hover:bg-emerald-500 text-white"
                                     onClick={handleCommit}
                                     disabled={commitSpray.isPending || !importName.trim()}
                                 >
@@ -662,7 +662,7 @@ function CampaignDetail({
                     {unvaultedHits > 0 && (
                         <Button
                             size="sm"
-                            className="bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs"
+                            className="rounded-xl text-xs"
                             onClick={() => onVaultHits(campaignId)}
                             disabled={isVaulting}
                         >

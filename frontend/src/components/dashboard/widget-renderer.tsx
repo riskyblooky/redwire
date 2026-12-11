@@ -1,4 +1,5 @@
 'use client';
+import { Spinner } from '@/components/ui/spinner';
 import { useDetectionResults } from '@/lib/hooks/use-detection-results';
 import { userRefName } from '@/lib/user-ref';
 
@@ -42,7 +43,7 @@ import { ACCENT_COLORS, TOOLTIP_STYLE } from '@/components/dashboard/chart-style
 import { ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_HEX, ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
 import { CLEANUP_STATUS_HEX } from '@/lib/cleanup-status';
 import { activate } from '@/lib/a11y';
-import { resourceTypeIcons, resourceTypeColors } from '@/lib/activity-style';
+import { resourceTypeIcons, resourceTypeColors, actionLabel } from '@/lib/activity-style';
 import { formatDayMonth } from '@/lib/dates';
 
 // Selects the backend scoping model for custom_query widget data. The
@@ -236,7 +237,7 @@ function BarChartWidget({ widget, isEditing, onRemove }: {
     return (
         <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
             {!chartData ? (
-                <div className="flex items-center justify-center text-slate-500 py-8 flex-1"><Activity className="h-4 w-4 animate-spin mr-2" /> Loading...</div>
+                <div className="flex items-center justify-center py-8 flex-1"><Spinner size="md" label="Loading" className="text-primary" /></div>
             ) : chartData.length === 0 ? (
                 <p className="text-slate-600 text-xs italic text-center py-8 flex-1">No data</p>
             ) : (
@@ -298,7 +299,7 @@ function PieChartWidget({ widget, isEditing, onRemove }: {
     return (
         <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
             {!chartData ? (
-                <div className="flex items-center justify-center text-slate-500 py-8 flex-1"><Activity className="h-4 w-4 animate-spin mr-2" /> Loading...</div>
+                <div className="flex items-center justify-center py-8 flex-1"><Spinner size="md" label="Loading" className="text-primary" /></div>
             ) : chartData.length === 0 ? (
                 <p className="text-slate-600 text-xs italic text-center py-8 flex-1">No data</p>
             ) : (
@@ -354,7 +355,7 @@ function AreaChartWidget({ widget, isEditing, onRemove }: {
     return (
         <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
             {!chartData ? (
-                <div className="flex items-center justify-center text-slate-500 py-8 flex-1"><Activity className="h-4 w-4 animate-spin mr-2" /> Loading...</div>
+                <div className="flex items-center justify-center py-8 flex-1"><Spinner size="md" label="Loading" className="text-primary" /></div>
             ) : (
                 <div className="flex-1 min-h-0">
                     <ResponsiveContainer width="100%" height="100%">
@@ -560,7 +561,7 @@ function ListWidget({ widget, stats, isEditing, onRemove }: {
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-2 mb-0.5">
-                                            <span className="text-[9px] font-bold text-slate-600 uppercase tracking-wider">{a.action?.replace(/_/g, ' ')}</span>
+                                            <span className="text-[9px] font-bold text-slate-600 uppercase tracking-wider">{actionLabel(a.action)}</span>
                                             <span className="text-[9px] text-slate-600 ml-auto shrink-0 flex items-center gap-0.5">
                                                 <Clock className="h-2 w-2" />
                                                 {formatDistanceToNow(parseUTCDate(a.time), { addSuffix: true })}

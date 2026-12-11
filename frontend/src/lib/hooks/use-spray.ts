@@ -140,7 +140,7 @@ export function useCommitSpray() {
             // Commit can create assets and vault credentials for valid hits.
             queryClient.invalidateQueries({ queryKey: ['assets'] });
             queryClient.invalidateQueries({ queryKey: ['engagements', variables.engagement_id] });
-            queryClient.invalidateQueries({ queryKey: ['vault', 'engagement', variables.engagement_id] });
+            queryClient.invalidateQueries({ queryKey: ['vault-items', 'engagement', variables.engagement_id] });
         },
     });
 }
@@ -170,7 +170,7 @@ export function useVaultSprayHits() {
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['spray', 'campaigns', data.engagementId] });
             queryClient.invalidateQueries({ queryKey: ['spray', 'campaign', data.campaignId] });
-            queryClient.invalidateQueries({ queryKey: ['vault', 'engagement', data.engagementId] });
+            queryClient.invalidateQueries({ queryKey: ['vault-items', 'engagement', data.engagementId] });
             queryClient.invalidateQueries({ queryKey: ['engagements', data.engagementId, 'counts'] });
         },
     });

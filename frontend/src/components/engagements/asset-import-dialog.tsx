@@ -1,5 +1,6 @@
 'use client';
 
+import { activate } from '@/lib/a11y';
 import React, { useState, useCallback, useRef } from 'react';
 import {
     Dialog,
@@ -147,13 +148,13 @@ export function AssetImportDialog({ open, onOpenChange, engagementId }: AssetImp
                     {/* Drop Zone */}
                     {!result && (
                         <div
-                            className={`relative border-2 border-dashed rounded-xl p-8 text-center transition-all cursor-pointer
+                            className={`relative border-2 border-dashed rounded-xl p-8 text-center transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring
                                 ${isDragOver ? 'border-primary bg-primary/10' : 'border-slate-700 hover:border-slate-600 bg-slate-950/50'}
                             `}
                             onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
                             onDragLeave={() => setIsDragOver(false)}
                             onDrop={handleDrop}
-                            onClick={() => fileInputRef.current?.click()}
+                            {...activate(() => fileInputRef.current?.click())}
                         >
                             <input
                                 ref={fileInputRef}

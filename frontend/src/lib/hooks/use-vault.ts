@@ -57,10 +57,10 @@ export interface VaultPageParams {
 }
 
 /** One page of vault items (metadata only) and the total matching. Under
- *  ['vault', 'engagement', id], so the vault mutations refresh it. */
+ *  ['vault-items', 'engagement', id], so the vault mutations refresh it. */
 export function useVaultItemsPage(params: VaultPageParams) {
     return useQuery({
-        queryKey: ['vault', 'engagement', params.engagement_id, 'page', params],
+        queryKey: ['vault-items', 'engagement', params.engagement_id, 'page', params],
         queryFn: () => fetchPage<VaultItem>('/vault', { ...params }),
         enabled: !!params.engagement_id,
         placeholderData: (prev) => prev,
@@ -71,7 +71,7 @@ export function useVaultItemsPage(params: VaultPageParams) {
 /** The engagement's vault count, in all and by type. */
 export function useVaultFacets(engagementId: string) {
     return useQuery({
-        queryKey: ['vault', 'engagement', engagementId, 'facets'],
+        queryKey: ['vault-items', 'engagement', engagementId, 'facets'],
         queryFn: async () => {
             const { data } = await api.get<{ total: number; types: Record<string, number> }>('/vault/facets', {
                 params: { engagement_id: engagementId },
@@ -85,7 +85,7 @@ export function useVaultFacets(engagementId: string) {
 
 export function useVaultItems(engagementId: string, enabled: boolean = true) {
     return useQuery({
-        queryKey: ['vault', 'engagement', engagementId],
+        queryKey: ['vault-items', 'engagement', engagementId],
         staleTime: 30_000,
         queryFn: async () => {
             const { data } = await api.get<ListEnvelope<VaultItem>>(`/vault?engagement_id=${engagementId}`);
@@ -128,7 +128,7 @@ export interface VaultItemUpdate {
 function useInvalidateVault(engagementId: string) {
     const queryClient = useQueryClient();
     return () => {
-        queryClient.invalidateQueries({ queryKey: ['vault', 'engagement', engagementId] });
+        queryClient.invalidateQueries({ queryKey: ['vault-items', 'engagement', engagementId] });
         queryClient.invalidateQueries({ queryKey: ['engagements', engagementId, 'counts'] });
     };
 }

@@ -67,7 +67,7 @@ import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
-import { pluralize, timeAgo } from '@/lib/utils';
+import { pluralize, timeAgo, formatBytes } from '@/lib/utils';
 import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
 
@@ -520,7 +520,7 @@ function Intelligence() {
                             {pendingFiles.length > 0 && (
                                 <div className="text-xs text-slate-500 space-y-0.5">
                                     {pendingFiles.map((f, i) => (
-                                        <div key={i} className="truncate">{f.name} ({(f.size / 1024).toFixed(0)} KB)</div>
+                                        <div key={i} className="truncate">{f.name} ({formatBytes(f.size)})</div>
                                     ))}
                                 </div>
                             )}

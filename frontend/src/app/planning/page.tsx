@@ -92,7 +92,7 @@ import { useEngagementTypes } from '@/lib/hooks/use-engagement-types';
 import { useClients } from '@/lib/hooks/use-clients';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import {
     format, startOfMonth, endOfMonth, addMonths, subMonths,
     parseISO, differenceInDays, eachWeekOfInterval,
@@ -186,7 +186,7 @@ export default function PlanningPage() {
         const emails = users.map((u) => u.email).filter(Boolean);
         if (emails.length === 0) return;
         await navigator.clipboard.writeText(emails.join(', '));
-        toast.success(`${emails.length} email${emails.length === 1 ? '' : 's'} copied to clipboard`);
+        toast.success(`${emails.length} ${pluralize(emails.length, 'email')} copied to clipboard`);
         setInspectorEmailsCopied(true);
         setTimeout(() => setInspectorEmailsCopied(false), 1500);
     };
@@ -932,7 +932,7 @@ export default function PlanningPage() {
                                                                             <TooltipContent side="top" className="bg-slate-800 border-slate-700 text-xs max-w-xs">
                                                                                 {isManageRole ? (
                                                                                     <div className="space-y-1.5">
-                                                                                        <div className="font-medium text-fuchsia-300">Growth fit for {matches.length} team member{matches.length !== 1 ? 's' : ''}</div>
+                                                                                        <div className="font-medium text-fuchsia-300">Growth fit for {matches.length} {pluralize(matches.length, 'team member')}</div>
                                                                                         {matches.slice(0, 5).map(m => (
                                                                                             <div key={m.user_id} className="flex items-center gap-1.5 text-slate-300">
                                                                                                 <UserAvatar

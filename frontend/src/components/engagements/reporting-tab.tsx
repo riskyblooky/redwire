@@ -49,7 +49,7 @@ import {
     ClipboardList, Type, ChevronDown, LayoutTemplate, Palette, Sparkles, Package, Network, Maximize2,
     Minimize2, Eye, Paperclip, X, Archive, ShieldAlert, MessageSquare,
 } from 'lucide-react';
-import { cn, pluralize } from '@/lib/utils';
+import { cn, pluralize, formatBytes } from '@/lib/utils';
 import { useGenerateReport, useSaveReportToEngagement, type GenerateReportResult } from '@/lib/hooks/use-reports';
 import { usePermission } from '@/lib/hooks/use-permissions';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
@@ -887,7 +887,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
             setLastGenerated(formatTime(new Date()));
 
             if (result.markingWarnings && result.markingWarnings > 0) {
-                toast.warning(`${result.markingWarnings} portion(s) are using the inherited default classification`, {
+                toast.warning(`${result.markingWarnings} ${pluralize(result.markingWarnings, 'portion')} ${result.markingWarnings === 1 ? 'is' : 'are'} using the inherited default classification`, {
                     description: 'Marking profile enforcement is set to WARN. Mark them explicitly to silence this.',
                 });
             }
@@ -1720,7 +1720,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                 <>
                                     <span className="font-medium text-slate-300">{previewResult.filename}</span>
                                     <Badge variant="outline" className="text-[10px] border-slate-700 text-slate-400">
-                                        {(previewResult.blob.size / 1024).toFixed(0)} KB
+                                        {formatBytes(previewResult.blob.size)}
                                     </Badge>
                                     <Badge variant="outline" className={cn(
                                         'text-[10px]',
@@ -1769,7 +1769,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                     <div>
                                         <p className="text-lg font-bold text-white">JSON Export Archive</p>
                                         <p className="text-sm text-slate-400 mt-1">
-                                            {previewResult.filename} · {(previewResult.blob.size / 1024).toFixed(0)} KB
+                                            {previewResult.filename} · {formatBytes(previewResult.blob.size)}
                                         </p>
                                         <p className="text-xs text-slate-500 mt-2 max-w-sm">
                                             ZIP archive containing engagement data as JSON with evidence attachments.

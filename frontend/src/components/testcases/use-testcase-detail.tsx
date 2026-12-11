@@ -237,14 +237,14 @@ export function useTestCaseDetail(id: string, { engagementId, open, onDeleted }:
     const handleEntityLink = async (type: LinkResourceType, resourceId: string) => {
         if (type === 'findings') await linkFinding.mutateAsync({ entityId: id, resourceId });
         if (type === 'assets') await linkAsset.mutateAsync({ entityId: id, resourceId });
-        if (type === 'vault') await linkVault.mutateAsync({ entityId: id, resourceId });
-        if (type === 'cleanup') await linkCleanup.mutateAsync({ entityId: id, resourceId });
+        if (type === 'vault_items') await linkVault.mutateAsync({ entityId: id, resourceId });
+        if (type === 'cleanup_artifacts') await linkCleanup.mutateAsync({ entityId: id, resourceId });
     };
     const handleEntityUnlink = async (type: LinkResourceType, resourceId: string) => {
         if (type === 'findings') await unlinkFindingLink.mutateAsync({ entityId: id, resourceId });
         if (type === 'assets') await unlinkAssetLink.mutateAsync({ entityId: id, resourceId });
-        if (type === 'vault') await unlinkVault.mutateAsync({ entityId: id, resourceId });
-        if (type === 'cleanup') await unlinkCleanup.mutateAsync({ entityId: id, resourceId });
+        if (type === 'vault_items') await unlinkVault.mutateAsync({ entityId: id, resourceId });
+        if (type === 'cleanup_artifacts') await unlinkCleanup.mutateAsync({ entityId: id, resourceId });
     };
 
     const links = testcaseLinks(testcase);
@@ -252,8 +252,8 @@ export function useTestCaseDetail(id: string, { engagementId, open, onDeleted }:
         findings: new Set(links.findings.map((f) => f.id)),
         testcases: new Set(),
         assets: new Set(links.assets.map((a) => a.id)),
-        vault: new Set(links.vaultItems.map((v) => v.id)),
-        cleanup: new Set(links.cleanups.map((c) => c.id)),
+        vault_items: new Set(links.vaultItems.map((v) => v.id)),
+        cleanup_artifacts: new Set(links.cleanups.map((c) => c.id)),
         intel: new Set(intelItems.map((i) => i.id)),
         infra: new Set(infraItems.map((i) => i.id)),
     };

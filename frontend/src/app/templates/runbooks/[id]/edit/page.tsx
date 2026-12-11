@@ -506,35 +506,32 @@ export default function RunbookEditorPage() {
     return (
         <DashboardLayout>
             <ConfirmDialog />
-            <div className="p-6 max-w-7xl mx-auto space-y-6">
-                {/* Header */}
-                <div className="flex items-center justify-between">
+            <div className="flex flex-col min-h-full">
+            {/* ── Sticky page header ── */}
+            <div className="sticky top-0 z-20 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/50">
+                <div className="flex items-center justify-between px-6 pt-5 pb-4">
                     <div className="flex items-center gap-4">
-                        <Button aria-label="Back" variant="ghost" size="icon" onClick={() => navigateWithGuard('/templates?tab=runbooks')} className="text-slate-400 hover:text-white">
+                        <Button aria-label="Back" variant="ghost" size="icon" onClick={() => navigateWithGuard('/templates?tab=runbooks')} className="text-slate-400 hover:text-white hover:bg-slate-800">
                             <ArrowLeft className="h-5 w-5" />
                         </Button>
                         <div>
-                            <h1 className="text-2xl font-bold text-white flex items-center gap-3">
-                                <div className="p-2 rounded-lg bg-linear-to-br from-purple-500/20 to-pink-500/20">
-                                    <GitBranch className="h-6 w-6 text-primary" />
-                                </div>
+                            <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+                                <GitBranch className="h-6 w-6 text-primary" />
                                 {isNew ? 'New Runbook' : 'Edit Runbook'}
                             </h1>
-                            <p className="text-slate-400 mt-1">
+                            <p className="text-slate-400 text-sm mt-0.5 truncate">
                                 Build a hierarchical template tree for test cases
                             </p>
                         </div>
                     </div>
-                    <Button
-                        className="bg-primary hover:bg-primary/90 text-white gap-2"
-                        onClick={handleSave}
-                        disabled={saving}
-                    >
+                    <Button className="gap-2" onClick={handleSave} disabled={saving}>
                         {saving ? <Spinner /> : <Save className="h-4 w-4" />}
                         {isNew ? 'Create Runbook' : 'Save Changes'}
                     </Button>
                 </div>
+            </div>
 
+            <div className="p-6 max-w-7xl mx-auto space-y-6 w-full flex-1">
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     {/* Left: Runbook details + tree */}
                     <div className="lg:col-span-2 space-y-6">
@@ -683,6 +680,7 @@ export default function RunbookEditorPage() {
                         </Card>
                     </div>
                 </div>
+            </div>
             </div>
         </DashboardLayout>
     );

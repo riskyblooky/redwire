@@ -10,7 +10,7 @@ import api from '@/lib/api';
  * shows up in them has to name them. Scoped to one engagement when known.
  */
 export function invalidateLinkedLists(queryClient: QueryClient, engagementId?: string) {
-    for (const root of ['vault', 'cleanup-artifacts', 'evidence', 'intel-infra-links']) {
+    for (const root of ['vault-items', 'cleanup-artifacts', 'evidence', 'intel-infra-links']) {
         queryClient.invalidateQueries({ queryKey: engagementId ? [root, 'engagement', engagementId] : [root] });
     }
 }
@@ -19,9 +19,9 @@ export function invalidateLinkedLists(queryClient: QueryClient, engagementId?: s
 
 /**
  * A link / unlink mutation for `path(params)`. Every link touches two
- * records' embedded link lists, the vault / cleanup lists, the engagement
- * (counts and anything else under ['engagements', id, ...]) and the attack
- * graph, so all of them refresh.
+ * records' embedded link lists (findings, test cases, assets, vault items,
+ * cleanup artifacts) and the attack graph, so those refresh. Links don't
+ * move the engagement's counts, so the ['engagements'] tree is left alone.
  */
 export function linkMutationHook<P>(method: 'post' | 'delete', path: (p: P) => string) {
     return function useLinkMutation() {
@@ -31,7 +31,7 @@ export function linkMutationHook<P>(method: 'post' | 'delete', path: (p: P) => s
                 await api[method](path(params));
             },
             onSuccess: () => {
-                for (const queryKey of [['findings'], ['testcases'], ['assets'], ['vault'], ['cleanup-artifacts'], ['engagements'], ['attack-graph']]) {
+                for (const queryKey of [['findings'], ['testcases'], ['assets'], ['vault-items'], ['cleanup-artifacts'], ['attack-graph']]) {
                     queryClient.invalidateQueries({ queryKey });
                 }
             },

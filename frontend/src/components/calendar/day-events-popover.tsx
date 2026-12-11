@@ -9,7 +9,7 @@
 
 import { ReactNode } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import { ENGAGEMENT_PHASE, ENGAGEMENT_DEFAULT_TILE } from '@/lib/engagement-phase';
 import { Target, Clock, TreePalm } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
@@ -45,7 +45,7 @@ export function DayEventsPopover({
                         {format(day, 'MMMM d')}
                     </div>
                     <div className="text-[10px] text-slate-600 mt-0.5">
-                        {events.length} event{events.length === 1 ? '' : 's'}
+                        {events.length} {pluralize(events.length, 'event')}
                     </div>
                 </div>
                 <div className="max-h-72 overflow-y-auto p-2 space-y-1.5">

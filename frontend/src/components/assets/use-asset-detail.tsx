@@ -17,6 +17,7 @@
  *    delete, where links point, closing the sheet).
  */
 
+import { actionLabel } from '@/lib/activity-style';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
@@ -149,7 +150,7 @@ export function useAssetDetail(id: string, { engagementId, active = true, onDele
         try {
             await updateAsset.mutateAsync({ id, [field]: !asset[field] });
         } catch (e) {
-            toast.error(getErrorMessage(e, `Failed to update ${field.replace('_', ' ')}`));
+            toast.error(getErrorMessage(e, `Failed to update ${actionLabel(field)}`));
         }
     };
 
@@ -208,22 +209,22 @@ export function useAssetDetail(id: string, { engagementId, active = true, onDele
     const handleEntityLink = async (type: LinkResourceType, resourceId: string) => {
         if (type === 'findings') await linkFinding.mutateAsync({ entityId: id, resourceId });
         if (type === 'testcases') await linkTC.mutateAsync({ entityId: id, resourceId });
-        if (type === 'vault') await linkVault.mutateAsync({ entityId: id, resourceId });
-        if (type === 'cleanup') await linkCleanup.mutateAsync({ entityId: id, resourceId });
+        if (type === 'vault_items') await linkVault.mutateAsync({ entityId: id, resourceId });
+        if (type === 'cleanup_artifacts') await linkCleanup.mutateAsync({ entityId: id, resourceId });
     };
     const handleEntityUnlink = async (type: LinkResourceType, resourceId: string) => {
         if (type === 'findings') await unlinkFinding.mutateAsync({ entityId: id, resourceId });
         if (type === 'testcases') await unlinkTC.mutateAsync({ entityId: id, resourceId });
-        if (type === 'vault') await unlinkVault.mutateAsync({ entityId: id, resourceId });
-        if (type === 'cleanup') await unlinkCleanup.mutateAsync({ entityId: id, resourceId });
+        if (type === 'vault_items') await unlinkVault.mutateAsync({ entityId: id, resourceId });
+        if (type === 'cleanup_artifacts') await unlinkCleanup.mutateAsync({ entityId: id, resourceId });
     };
 
     const linkedIds: LinkedIdMap = {
         findings: new Set(assetFindings.map((f) => f.id)),
         testcases: new Set(assetTestcases(asset).map((t) => t.id)),
         assets: new Set(),
-        vault: new Set(assetVaultItems(asset).map((v) => v.id)),
-        cleanup: new Set(assetCleanups(asset).map((c) => c.id)),
+        vault_items: new Set(assetVaultItems(asset).map((v) => v.id)),
+        cleanup_artifacts: new Set(assetCleanups(asset).map((c) => c.id)),
         intel: new Set(),
         infra: new Set(),
     };

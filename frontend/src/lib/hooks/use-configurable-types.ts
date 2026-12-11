@@ -91,3 +91,14 @@ export function useTypeColor(category: string) {
         return (name: string | null | undefined): string | undefined => byKey.get(typeKey(name)) || undefined;
     }, [data]);
 }
+
+/** Display-name lookup for a category's configured types: `nameOf(value)`
+ *  returns the configured name a stored value matches under typeKey
+ *  ("EXPLOITATION" → "Exploitation"), or the raw value when none does. */
+export function useTypeName(category: string) {
+    const { data = [] } = useConfigurableTypes(category);
+    return useMemo(() => {
+        const byKey = new Map(data.map(t => [typeKey(t.name), t.name]));
+        return (name: string | null | undefined): string => byKey.get(typeKey(name)) ?? (name || '');
+    }, [data]);
+}

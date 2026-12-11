@@ -7,6 +7,7 @@
  */
 'use client';
 
+import { actionLabel } from '@/lib/activity-style';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -55,7 +56,7 @@ function AnchorGrid({ label, value, onChange }: { label: string; value: MarkAnch
                 ? 'bg-red-500/20 border-red-500/50 text-red-300'
                 : 'bg-slate-950/50 border-slate-800 text-slate-500 hover:border-slate-600'}`}
         >
-            {a.replace('_', ' ')}
+            {actionLabel(a)}
         </button>
     );
     return (

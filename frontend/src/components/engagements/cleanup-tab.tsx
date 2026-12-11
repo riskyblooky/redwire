@@ -150,7 +150,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
     // Note count per cleanup artifact
     const noteCountByCleanup = useMemo(() => {
         const map: Record<string, number> = {};
-        Object.entries(noteLinks?.cleanup || {}).forEach(([cid, arr]) => { map[cid] = arr.length; });
+        Object.entries((noteLinks?.cleanup_artifact ?? {})).forEach(([cid, arr]) => { map[cid] = arr.length; });
         return map;
     }, [noteLinks]);
 
@@ -291,8 +291,8 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
         findings: new Set((linkingArtifact?.findings ?? []).map((f) => f.id)),
         testcases: new Set((linkingArtifact?.testcases ?? []).map((t) => t.id)),
         assets: new Set((linkingArtifact?.assets ?? []).map((a) => a.id)),
-        vault: new Set(),
-        cleanup: new Set(),
+        vault_items: new Set(),
+        cleanup_artifacts: new Set(),
         intel: new Set(),
         infra: new Set(),
     };
@@ -534,7 +534,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
                     open={isLinkOpen}
                     onOpenChange={setIsLinkOpen}
                     engagementId={engagementId}
-                    entityType="cleanup"
+                    entityType="cleanup_artifact"
                     entityId={linkingArtifact.id}
                     entityName={linkingArtifact.title}
                     linkedIds={linkingArtifactLinkedIds}

@@ -55,7 +55,7 @@ import { type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useEngagementTypes } from '@/lib/hooks/use-engagement-types';
 import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import { useCanEdit, useCanDelete, useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import api, { apiErrorMessage } from '@/lib/api';
@@ -791,7 +791,7 @@ function EngagementsList() {
                                     </button>
                                 )}
                                 <span className="ml-auto text-xs text-slate-500">
-                                    {totalEngagements} result{totalEngagements !== 1 ? 's' : ''}
+                                    {totalEngagements} {pluralize(totalEngagements, 'result')}
                                 </span>
                             </div>
                             )}

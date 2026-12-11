@@ -60,6 +60,7 @@ import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import { toast } from 'sonner';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
+import { typeKey, typeSelectOptions } from '@/lib/type-style';
 import { ScoringCalculatorModal } from '@/components/findings/scoring-calculator-modal';
 import { useEffectiveScoringPolicy } from '@/lib/hooks/use-scoring';
 import { TechniquePicker } from '@/components/ui/technique-picker';
@@ -112,6 +113,7 @@ export default function NewFindingPage() {
         attack_technique_ids: [] as string[],
         custom_fields: {} as Record<string, unknown>,
     });
+    const categorySelect = typeSelectOptions(findingCategories.map((t) => t.name), formData.category);
     // Creating needs finding_create on the chosen engagement (the API's check).
     const createAccess = useEngagementAccess(formData.engagement_id || undefined);
     const cannotCreateHere = !!formData.engagement_id && createAccess.ready && !createAccess.can('finding_create');
@@ -412,14 +414,14 @@ export default function NewFindingPage() {
                                                 </div>
                                                 <div className="space-y-2">
                                                     <Label className="text-slate-300 font-medium tracking-wide uppercase text-[10px]">Category</Label>
-                                                    <Select value={formData.category} onValueChange={(value) => handleChange('category', value)}>
+                                                    <Select value={categorySelect.value} onValueChange={(value) => handleChange('category', value)}>
                                                         <SelectTrigger className="bg-slate-950/50 border-slate-800 text-white h-11">
                                                             <SelectValue placeholder="Select category..." />
                                                         </SelectTrigger>
                                                         <SelectContent className="bg-slate-900 border-slate-800 text-white">
-                                                            {findingCategories.map((type) => (
-                                                                <SelectItem key={type.id} value={type.name}>
-                                                                    {type.name}
+                                                            {categorySelect.options.map((name) => (
+                                                                <SelectItem key={name} value={name}>
+                                                                    {name}
                                                                 </SelectItem>
                                                             ))}
                                                         </SelectContent>
@@ -568,8 +570,7 @@ export default function NewFindingPage() {
                                                                                 <span className="text-[10px] text-slate-500 font-mono truncate uppercase tracking-tighter mt-0.5">{asset.identifier}</span>
                                                                             </div>
                                                                             {(() => {
-                                                                                const normalized = asset.asset_type?.replace(/_/g, ' ').toLowerCase();
-                                                                                const typeConfig = assetTypes.find(t => t.name.toLowerCase() === normalized);
+                                                                                const typeConfig = assetTypes.find(t => typeKey(t.name) === typeKey(asset.asset_type));
                                                                                 const color = typeConfig?.color || '#64748b';
                                                                                 const r = parseInt(color.slice(1, 3), 16);
                                                                                 const g = parseInt(color.slice(3, 5), 16);

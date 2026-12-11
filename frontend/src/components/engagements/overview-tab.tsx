@@ -43,7 +43,8 @@ import { ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { useRecentActivity, type ActivityLog as DiscussionActivityLog } from '@/lib/hooks/use-discussions';
 import { resourceLink } from '@/lib/resource-link';
-import { resourceTypeIcons, resourceTypeColors, openThreadFromLog } from './logs-tab';
+import { openThreadFromLog } from './logs-tab';
+import { resourceTypeIcons, resourceTypeColors, actionLabel } from '@/lib/activity-style';
 import { formatDate, formatDayMonth } from '@/lib/dates';
 import { activate } from '@/lib/a11y';
 import type { EngagementDetail } from './types';
@@ -476,7 +477,7 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                                             <div className={`w-8 h-8 rounded-md flex items-center justify-center border shrink-0 ${resourceTypeColors[type] || 'bg-slate-800 text-slate-400 border-slate-700'}`}><Icon className="h-4 w-4" /></div>
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center justify-between gap-2">
-                                                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider truncate">{activity.action?.replace('_', ' ')}</p>
+                                                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider truncate">{actionLabel(activity.action)}</p>
                                                     <span className="flex items-center gap-1 text-[9px] text-slate-600 shrink-0"><Clock className="h-2.5 w-2.5" />{formatDistanceToNow(parseUTCDate(activity.created_at), { addSuffix: true })}</span>
                                                 </div>
                                                 <p className="text-sm font-medium text-slate-200 group-hover:text-blue-400 transition-colors truncate">{activity.details}</p>

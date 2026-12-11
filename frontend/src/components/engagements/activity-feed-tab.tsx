@@ -18,7 +18,8 @@ import { Switch } from '@/components/ui/switch';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { computeLineDiff } from '@/lib/line-diff';
-import { resourceTypeIcons, resourceTypeColors, openThreadFromLog } from './logs-tab';
+import { openThreadFromLog } from './logs-tab';
+import { resourceTypeIcons, resourceTypeColors, actionLabel } from '@/lib/activity-style';
 import { FeedItemPicker } from './feed-item-picker';
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { DateRangeFilter } from '@/components/ui/date-range-filter';
@@ -166,11 +167,11 @@ function FeedCard({ item, engagementId }: { item: FeedItem; engagementId: string
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="text-sm font-semibold text-slate-200">{userRefName(item, 'actor')}</span>
                         <Badge variant="outline" className={cn('h-4 px-1.5 text-[10px] font-bold uppercase', ACTION_CATEGORY_STYLE[item.action_category] || ACTION_CATEGORY_STYLE.other)}>
-                            {ACTION_CATEGORY_LABEL[item.action_category] || item.action}
+                            {ACTION_CATEGORY_LABEL[item.action_category] || actionLabel(item.action)}
                         </Badge>
                         <Badge variant="outline" className={cn('flex h-4 items-center gap-1 px-1.5 text-[10px]', resourceTypeColors[item.resource_type?.toLowerCase()] || 'bg-slate-800 text-slate-400 border-none')}>
                             <Icon className="h-3 w-3" />
-                            {item.resource_type}
+                            {actionLabel(item.resource_type)}
                         </Badge>
                         <button
                             type="button"

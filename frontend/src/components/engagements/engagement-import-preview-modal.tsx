@@ -4,11 +4,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
-    Upload, ShieldAlert, CheckCircle2, AlertCircle, Briefcase, Bug, Server, ListChecks,
-    Paperclip, KeyRound, StickyNote, Brush, MessageSquare, Network, FileText, Fingerprint,
+    Upload, ShieldAlert, CheckCircle2, AlertCircle, Briefcase, ListChecks, Paperclip, Fingerprint,
     type LucideIcon,
 } from 'lucide-react';
 import { formatDate } from '@/lib/dates';
+import { resourceTypeIcons } from '@/lib/activity-style';
+import { ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
 
 /** A user referenced by the archive (schemas.engagement_transfer.ArchivedUser);
  *  when matched, ``suggested_id`` is the local account found by ``match``. */
@@ -54,19 +55,19 @@ export interface ImportPreview {
 }
 
 const COUNT_ROWS: Array<{ key: string; label: string; Icon: LucideIcon }> = [
-    { key: 'findings', label: 'Findings', Icon: Bug },
-    { key: 'assets', label: 'Assets', Icon: Server },
-    { key: 'testcases', label: 'Test cases', Icon: ListChecks },
-    { key: 'evidence', label: 'Evidence files', Icon: Paperclip },
-    { key: 'vault_items', label: 'Vault items', Icon: KeyRound },
-    { key: 'notes', label: 'Notes', Icon: StickyNote },
-    { key: 'cleanup_artifacts', label: 'Cleanup artifacts', Icon: Brush },
-    { key: 'threads', label: 'Discussion threads', Icon: MessageSquare },
-    { key: 'attacker_nodes', label: 'Attacker nodes', Icon: Network },
-    { key: 'report_layouts', label: 'Report layouts', Icon: FileText },
+    { key: 'findings', label: 'Findings', Icon: resourceTypeIcons.finding },
+    { key: 'assets', label: 'Assets', Icon: resourceTypeIcons.asset },
+    { key: 'testcases', label: 'Test cases', Icon: resourceTypeIcons.testcase },
+    { key: 'evidence', label: 'Evidence files', Icon: resourceTypeIcons.evidence },
+    { key: 'vault_items', label: 'Vault items', Icon: resourceTypeIcons.vault_item },
+    { key: 'notes', label: 'Notes', Icon: resourceTypeIcons.note },
+    { key: 'cleanup_artifacts', label: 'Cleanup artifacts', Icon: resourceTypeIcons.cleanup_artifact },
+    { key: 'threads', label: 'Discussion threads', Icon: resourceTypeIcons.thread },
+    { key: 'attacker_nodes', label: 'Attacker nodes', Icon: resourceTypeIcons.attacker_node },
+    { key: 'report_layouts', label: 'Report layouts', Icon: resourceTypeIcons.report_layout },
     { key: 'markdown_images', label: 'Inline images', Icon: Paperclip },
-    { key: 'spray_campaigns', label: 'Spray campaigns', Icon: KeyRound },
-    { key: 'scan_imports', label: 'Scan imports', Icon: Server },
+    { key: 'spray_campaigns', label: 'Spray campaigns', Icon: resourceTypeIcons.spray },
+    { key: 'scan_imports', label: 'Scan imports', Icon: resourceTypeIcons.import },
     { key: 'automation_rules', label: 'Automation rules (imported off)', Icon: ListChecks },
 ];
 
@@ -118,7 +119,7 @@ export function EngagementImportPreviewModal({
                             </div>
                             {preview.engagement.status && (
                                 <Badge variant="outline" className="border-slate-600 text-slate-300 shrink-0">
-                                    {String(preview.engagement.status).replace(/_/g, ' ')}
+                                    {ENGAGEMENT_STATUS_LABELS[String(preview.engagement.status)] ?? String(preview.engagement.status).replace(/_/g, ' ')}
                                 </Badge>
                             )}
                         </div>

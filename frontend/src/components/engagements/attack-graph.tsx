@@ -1,5 +1,6 @@
 'use client';
 
+import { activate } from '@/lib/a11y';
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { usePermission } from '@/lib/hooks/use-permissions';
 import { createPortal } from 'react-dom';
@@ -117,6 +118,12 @@ const typeConfig: Record<string, { bg: string; border: string; text: string; ico
     attacker: { bg: '#1a0d1f', border: '#a855f7', text: '#a855f7', icon: Crosshair, accent: 'bg-primary/20 text-primary' },
     infra: { bg: '#06201d', border: '#2dd4bf', text: '#2dd4bf', icon: Server, accent: 'bg-teal-500/20 text-teal-300' },
     vault_item: { bg: '#1a1705', border: '#eab308', text: '#eab308', icon: Key, accent: 'bg-yellow-500/20 text-yellow-400' },
+};
+
+// Legend labels per node type.
+const GRAPH_TYPE_LABEL: Record<string, string> = {
+    asset: 'Assets', testcase: 'Tests', finding: 'Findings', cleanup: 'Cleanup',
+    attacker: 'Attackers', infra: 'Infra', vault_item: 'Vault',
 };
 
 // Colour for operator-authored causal chain edges — distinct from the muted
@@ -319,14 +326,12 @@ function LayoutsPopover({ engagementId, layouts, onRefreshLayouts, onRefreshGrap
                                     key={layout.id}
                                     className={`group flex items-center gap-2 px-3 py-2 border-b border-slate-800/50 last:border-0 transition-colors ${
                                         !layout.is_active && renamingId !== layout.id
-                                            ? 'cursor-pointer hover:bg-primary/90/10'
+                                            ? 'cursor-pointer hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
                                             : 'hover:bg-slate-900'
                                     }`}
-                                    onClick={() => {
-                                        if (!layout.is_active && renamingId !== layout.id) {
-                                            handleActivate(layout);
-                                        }
-                                    }}
+                                    {...(!layout.is_active && renamingId !== layout.id
+                                        ? activate(() => handleActivate(layout))
+                                        : {})}
                                     title={!layout.is_active ? 'Click to apply this layout' : undefined}
                                     {...track('attack.layout.change')}
                                 >
@@ -1009,19 +1014,12 @@ ${edgeCells.join('\n')}
         }
     }, [engagementId, onRefresh, snapshotPositions]);
 
-    // Counts for the legend
+    // Counts for the legend, keyed by node type (the typeConfig keys).
     const counts = useMemo(() => {
-        if (!graphData) return { assets: 0, testcases: 0, findings: 0, cleanup: 0, attackers: 0, infra: 0, vault: 0 };
-        return {
-            assets: graphData.nodes.filter((n) => n.type === 'asset').length,
-            testcases: graphData.nodes.filter((n) => n.type === 'testcase').length,
-            findings: graphData.nodes.filter((n) => n.type === 'finding').length,
-            cleanup: graphData.nodes.filter((n) => n.type === 'cleanup').length,
-            attackers: graphData.nodes.filter((n) => n.type === 'attacker').length,
-            infra: graphData.nodes.filter((n) => n.type === 'infra').length,
-            vault: graphData.nodes.filter((n) => n.type === 'vault_item').length,
-        };
-    }, [graphData, showUnlinked, linkedNodeIds]);
+        const byType: Record<string, number> = {};
+        for (const n of graphData?.nodes ?? []) byType[n.type] = (byType[n.type] ?? 0) + 1;
+        return byType;
+    }, [graphData]);
 
     if (nodes.length === 0 && !showUnlinked) {
         return (
@@ -1082,16 +1080,8 @@ ${edgeCells.join('\n')}
                 <Panel position="top-left">
                     <div className="flex items-center gap-3 bg-slate-900/90 backdrop-blur-xl border border-slate-800 rounded-lg px-3 py-2 shadow-xl">
                         {Object.entries(typeConfig).map(([type, cfg]) => {
-                            const countKey =
-                                type === 'testcase' ? 'testcases'
-                                : type === 'finding' ? 'findings'
-                                : type === 'asset' ? 'assets'
-                                : type === 'attacker' ? 'attackers'
-                                : type === 'infra' ? 'infra'
-                                : type === 'vault_item' ? 'vault'
-                                : 'cleanup';
-                            const count = counts[countKey as keyof typeof counts];
-                            const label = type === 'testcase' ? 'Tests' : type === 'infra' ? 'Infra' : type === 'vault_item' ? 'Vault' : type + 's';
+                            const count = counts[type] ?? 0;
+                            const label = GRAPH_TYPE_LABEL[type] ?? type;
                             return (
                                 <div key={type} className="flex items-center gap-1.5">
                                     <div className="w-2.5 h-2.5 rounded-sm" style={{ background: cfg.border }} />

@@ -4,6 +4,7 @@
  * WidgetPicker — dialog for browsing and adding widgets to the dashboard.
  */
 
+import { WIDGET_CATEGORY_COLORS } from '@/lib/widget-layout';
 import { useState } from 'react';
 import {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -36,14 +37,6 @@ const TYPE_LABELS: Record<string, string> = {
     table: 'Table', list: 'List',
 };
 
-const CATEGORY_COLORS: Record<string, string> = {
-    overview: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-    findings: 'bg-red-500/10 text-red-400 border-red-500/20',
-    engagements: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
-    operators: 'bg-green-500/10 text-green-400 border-green-500/20',
-    clients: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-    custom: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
-};
 
 interface WidgetPickerProps {
     open: boolean;
@@ -136,7 +129,7 @@ export default function WidgetPicker({ open, onOpenChange, widgets, currentLayou
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2">
                                         <span className="text-sm font-semibold text-white">{widget.name}</span>
-                                        <Badge variant="outline" className={`text-[9px] px-1.5 h-4 border ${CATEGORY_COLORS[widget.category] || ''}`}>
+                                        <Badge variant="outline" className={`text-[9px] px-1.5 h-4 border ${WIDGET_CATEGORY_COLORS[widget.category] || ''}`}>
                                             {widget.category}
                                         </Badge>
                                     </div>

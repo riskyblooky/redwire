@@ -5,16 +5,19 @@ import { ChevronRight, History } from 'lucide-react';
 import { useDeletedEngagementLogEntries, useDeletedEngagementLogs } from '@/lib/hooks/use-admin';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 import { PageLoader } from '@/components/ui/spinner';
 import { formatDateTime } from '@/lib/dates';
+import { ListPagination } from '@/components/ui/list-pagination';
+import { PAGE_SIZES } from '@/lib/list-params';
+import { cn, pluralize } from '@/lib/utils';
 
-
-const fmt = (d?: string | null) => (d ? formatDateTime(new Date(d + (d.endsWith('Z') ? '' : 'Z'))) : '—');
+// formatDateTime parses a string as UTC (lib/dates.ts).
+const fmt = (d?: string | null) => (d ? formatDateTime(d) : '—');
 
 function GroupRows({ engagementId }: { engagementId: string }) {
-    const { rows: data, total, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useDeletedEngagementLogEntries(engagementId);
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState<number>(PAGE_SIZES[1]);
+    const { rows: data, total, isLoading, isFetching } = useDeletedEngagementLogEntries(engagementId, page, pageSize);
     if (isLoading) return <PageLoader size="md" className="py-4" />;
     return (
         <div className="max-h-[420px] overflow-auto">
@@ -43,16 +46,11 @@ function GroupRows({ engagementId }: { engagementId: string }) {
                     ))}
                 </tbody>
             </table>
-            {total > 0 && (
-                <div className="flex items-center justify-between border-t border-slate-800/60 px-3 py-2 text-xs text-slate-500">
-                    <span>Showing {data.length.toLocaleString()} of {total.toLocaleString()}</span>
-                    {hasNextPage && (
-                        <Button size="sm" variant="outline" className="h-7 text-xs" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
-                            {isFetchingNextPage ? 'Loading…' : 'Load more'}
-                        </Button>
-                    )}
-                </div>
-            )}
+            <ListPagination
+                page={page} pageSize={pageSize} total={total} isFetching={isFetching}
+                onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }}
+                className="border-t border-slate-800/60 px-3 py-2"
+            />
         </div>
     );
 }
@@ -94,7 +92,7 @@ export function DeletedEngagementLogs() {
                                 {g.deleted_at ? `Deleted ${fmt(g.deleted_at)}${g.deleted_by ? ` by ${g.deleted_by}` : ''}` : 'Deletion record missing'}
                             </span>
                             <Badge variant="outline" className="shrink-0 border-slate-700 text-[10px] text-slate-400">
-                                {g.log_count} {g.log_count === 1 ? 'entry' : 'entries'}
+                                {g.log_count} {pluralize(g.log_count, 'entry', 'entries')}
                             </Badge>
                         </button>
                         {open === g.engagement_id && (

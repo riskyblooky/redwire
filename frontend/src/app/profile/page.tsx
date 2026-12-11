@@ -181,14 +181,11 @@ export default function ProfilePage() {
                 if (user?.totp_enabled) payload.totp_code = emailChangeTotpCode;
             }
             await updateProfile.mutateAsync(payload);
-            setProfileMessage({ type: 'success', text: 'Profile updated successfully!' });
+            toast.success(emailChanged ? 'Email updated. Signing you out…' : 'Profile updated');
             setEmailChangePassword('');
             setEmailChangeTotpCode('');
             // Email change revokes all sessions server-side — bounce to login.
-            if (emailChanged) {
-                setProfileMessage({ type: 'success', text: 'Email updated. Signing you out…' });
-                setTimeout(logout, 1200);
-            }
+            if (emailChanged) setTimeout(logout, 1200);
         } catch (error) {
             setProfileMessage({ type: 'error', text: apiErrorMessage(error, 'Failed to update profile') });
             setEmailChangePassword('');
@@ -232,9 +229,9 @@ export default function ProfilePage() {
 
         try {
             await uploadPhoto.mutateAsync(file);
-            setProfileMessage({ type: 'success', text: 'Profile photo updated!' });
+            toast.success('Profile photo updated');
         } catch (error) {
-            setProfileMessage({ type: 'error', text: 'Failed to upload photo' });
+            toast.error(apiErrorMessage(error, 'Failed to upload photo'));
         }
     };
 
@@ -377,7 +374,7 @@ export default function ProfilePage() {
                                         <button
                                             aria-label="Upload profile photo"
                                             onClick={() => fileInputRef.current?.click()}
-                                            className="absolute bottom-0 right-0 p-2 rounded-full bg-purple-600 text-white hover:bg-purple-700 transition-colors shadow-lg"
+                                            className="absolute bottom-0 right-0 p-2 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 transition-colors shadow-lg"
                                             disabled={uploadPhoto.isPending}
                                         >
                                             {uploadPhoto.isPending ? <Spinner /> : <Camera className="h-4 w-4" />}
@@ -828,7 +825,7 @@ export default function ProfilePage() {
                                             <Button
                                                 onClick={handleTotpVerify}
                                                 disabled={totpLoading || totpCode.length !== 6}
-                                                className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+                                                className="flex-1"
                                             >
                                                 {totpLoading && <Spinner className="mr-2" />}
                                                 Verify & Enable
@@ -865,7 +862,7 @@ export default function ProfilePage() {
                                             <Button
                                                 onClick={handleTotpSetup}
                                                 disabled={totpLoading || !setupPassword}
-                                                className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+                                                className="flex-1"
                                             >
                                                 {totpLoading && <Spinner className="mr-2" />}
                                                 Continue
@@ -888,7 +885,6 @@ export default function ProfilePage() {
                                         <Button
                                             onClick={() => setShowSetupPrompt(true)}
                                             disabled={totpLoading}
-                                            className="bg-emerald-600 hover:bg-emerald-700"
                                         >
                                             {totpLoading ? <Spinner className="mr-2" /> : <Shield className="h-4 w-4 mr-2" />}
                                             Set Up Two-Factor Authentication

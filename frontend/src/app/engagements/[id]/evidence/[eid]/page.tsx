@@ -48,7 +48,7 @@ import { ResourceType } from '@/lib/hooks/use-discussions';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
+import { cn, formatBytes } from '@/lib/utils';
 import { Textarea } from '@/components/ui/textarea';
 import { Pencil, Save, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -588,7 +588,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                         <div>
                                             <p className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">File Size</p>
                                             <p className="text-sm text-slate-200">
-                                                {(evidence.file_size / 1024).toFixed(2)} KB
+                                                {formatBytes(evidence.file_size)}
                                             </p>
                                         </div>
                                     </div>

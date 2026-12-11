@@ -50,6 +50,7 @@ import {
     useLinkAssetToFinding, useUnlinkAssetFromFinding,
 } from '@/lib/hooks/use-entity-links';
 import type { Asset } from '@/lib/types';
+import { pluralize } from '@/lib/utils';
 
 /** A finding's affected asset as the finding endpoint returns it. */
 export type FindingAsset = Asset & { remediated?: boolean; port_ids?: string[] };
@@ -191,7 +192,7 @@ export function useFindingDetail(id: string, { engagementId, onDeleted }: Option
         if (statuses.has(newStatus, 'needs_peer_review') && reviewSummary && reviewSummary.required && !reviewSummary.satisfied) {
             const remaining = reviewSummary.min_approvals - reviewSummary.approvals;
             toast.error(
-                `Peer review required: this finding needs ${remaining} more approval${remaining === 1 ? '' : 's'} ` +
+                `Peer review required: this finding needs ${remaining} more ${pluralize(remaining, 'approval')} ` +
                 `(${reviewSummary.approvals}/${reviewSummary.min_approvals}) before it can be set to ${statuses.label(newStatus)}.`
             );
             return;
@@ -243,14 +244,14 @@ export function useFindingDetail(id: string, { engagementId, onDeleted }: Option
 
     const handleEntityLink = async (type: LinkResourceType, resourceId: string) => {
         if (type === 'testcases') await linkTC.mutateAsync({ entityId: id, resourceId });
-        if (type === 'vault') await linkVault.mutateAsync({ entityId: id, resourceId });
-        if (type === 'cleanup') await linkCleanup.mutateAsync({ entityId: id, resourceId });
+        if (type === 'vault_items') await linkVault.mutateAsync({ entityId: id, resourceId });
+        if (type === 'cleanup_artifacts') await linkCleanup.mutateAsync({ entityId: id, resourceId });
         if (type === 'assets') await linkAsset.mutateAsync({ entityId: resourceId, resourceId: id });
     };
     const handleEntityUnlink = async (type: LinkResourceType, resourceId: string) => {
         if (type === 'testcases') await unlinkTC.mutateAsync({ entityId: id, resourceId });
-        if (type === 'vault') await unlinkVault.mutateAsync({ entityId: id, resourceId });
-        if (type === 'cleanup') await unlinkCleanup.mutateAsync({ entityId: id, resourceId });
+        if (type === 'vault_items') await unlinkVault.mutateAsync({ entityId: id, resourceId });
+        if (type === 'cleanup_artifacts') await unlinkCleanup.mutateAsync({ entityId: id, resourceId });
         if (type === 'assets') await unlinkAsset.mutateAsync({ entityId: resourceId, resourceId: id });
     };
 
@@ -258,8 +259,8 @@ export function useFindingDetail(id: string, { engagementId, onDeleted }: Option
         findings: new Set(),
         testcases: new Set((finding?.testcases ?? []).map((t) => t.id)),
         assets: new Set(findingAssets(finding).map((a) => a.id)),
-        vault: new Set((finding?.vault_items ?? []).map((v) => v.id)),
-        cleanup: new Set((finding?.cleanup_artifacts ?? []).map((c) => c.id)),
+        vault_items: new Set((finding?.vault_items ?? []).map((v) => v.id)),
+        cleanup_artifacts: new Set((finding?.cleanup_artifacts ?? []).map((c) => c.id)),
         intel: new Set(intelItems.map((i) => i.id)),
         infra: new Set(infraItems.map((i) => i.id)),
     };
@@ -316,7 +317,7 @@ export function useFindingDetail(id: string, { engagementId, onDeleted }: Option
                             Unremediated Assets
                         </DialogTitle>
                         <DialogDescription className="text-slate-400">
-                            There {unremediatedCount === 1 ? 'is' : 'are'} <span className="text-white font-semibold">{unremediatedCount}</span> unremediated asset{unremediatedCount === 1 ? '' : 's'} on this finding. Marking the finding as <span className="text-green-400 font-semibold">{remediationLabel}</span> will also mark all assets as remediated.
+                            There {unremediatedCount === 1 ? 'is' : 'are'} <span className="text-white font-semibold">{unremediatedCount}</span> unremediated {pluralize(unremediatedCount, 'asset')} on this finding. Marking the finding as <span className="text-green-400 font-semibold">{remediationLabel}</span> will also mark all assets as remediated.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter className="gap-2 sm:gap-0">

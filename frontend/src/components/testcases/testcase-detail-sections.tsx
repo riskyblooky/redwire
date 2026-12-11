@@ -282,7 +282,20 @@ export function TestCaseExecutionResult({ testcase, canEdit, execution, compact 
                     />
                 ) : (
                     <div className={cn('bg-slate-950/50 border border-slate-800 overflow-hidden', compact ? 'p-3 rounded-lg min-h-[80px]' : 'p-6 rounded-xl min-h-[150px]')}>
-                        <MarkdownPreview value={testcase.actual_result || 'No result recorded'} theme="dark" />
+                        {/* Read-only here (it's edited by recording a result), but
+                            text can be selected and commented on like the other fields. */}
+                        <InlineMarkdownField
+                            value={testcase.actual_result || ''}
+                            canEdit={false}
+                            collaborative={false}
+                            onSave={async () => {}}
+                            engagementId={testcase.engagement_id}
+                            annotatable
+                            resourceType="testcase"
+                            resourceId={testcase.id}
+                            field="actual_result"
+                            emptyText="No result recorded"
+                        />
                     </div>
                 )}
             </div>
@@ -416,7 +429,7 @@ export function TestCaseLinkButton({ onClick }: { onClick: () => void }) {
         <Button
             variant="ghost"
             size="sm"
-            className="h-6 px-2 text-[10px] text-indigo-400 hover:text-indigo-300 hover:bg-primary/90/10 gap-1"
+            className="h-6 px-2 text-[10px] text-indigo-400 hover:text-indigo-300 hover:bg-primary/10 gap-1"
             onClick={onClick}
         >
             <Link2 className="h-3 w-3" />

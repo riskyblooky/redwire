@@ -35,7 +35,7 @@ import { downloadBlob, filenameFromDisposition } from '@/lib/download';
 import { SEVERITY_BADGE } from '@/lib/severity';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
-import { formatBytes, timeAgo } from '@/lib/utils';
+import { formatBytes, timeAgo, pluralize } from '@/lib/utils';
 import { Spinner } from '@/components/ui/spinner';
 
 // ── Constants ───────────────────────────────────────────────────
@@ -100,7 +100,7 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
         if (files.length === 0) return;
         try {
             await uploadAttachment.mutateAsync({ itemId, files });
-            toast.success(`${files.length} file(s) uploaded`);
+            toast.success(`${files.length} ${pluralize(files.length, 'file')} uploaded`);
         } catch {
             toast.error('Upload failed');
         }

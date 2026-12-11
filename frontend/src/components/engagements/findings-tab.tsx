@@ -146,16 +146,16 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
     const unlinkTC = useUnlinkFindingFromTestCase();
 
     const handleEntityLink = async (type: LinkResourceType, resourceId: string) => {
-        if (type === 'vault') await linkVault.mutateAsync({ entityId: finding.id, resourceId });
-        if (type === 'cleanup') await linkCleanup.mutateAsync({ entityId: finding.id, resourceId });
+        if (type === 'vault_items') await linkVault.mutateAsync({ entityId: finding.id, resourceId });
+        if (type === 'cleanup_artifacts') await linkCleanup.mutateAsync({ entityId: finding.id, resourceId });
         if (type === 'testcases') await linkTC.mutateAsync({ entityId: finding.id, resourceId });
         // For assets: API is /assets/{assetId}/findings/{findingId} — pass the asset
         // as the entity and the finding as the resource so the URL builds correctly.
         if (type === 'assets') await linkAsset.mutateAsync({ entityId: resourceId, resourceId: finding.id });
     };
     const handleEntityUnlink = async (type: LinkResourceType, resourceId: string) => {
-        if (type === 'vault') await unlinkVault.mutateAsync({ entityId: finding.id, resourceId });
-        if (type === 'cleanup') await unlinkCleanup.mutateAsync({ entityId: finding.id, resourceId });
+        if (type === 'vault_items') await unlinkVault.mutateAsync({ entityId: finding.id, resourceId });
+        if (type === 'cleanup_artifacts') await unlinkCleanup.mutateAsync({ entityId: finding.id, resourceId });
         if (type === 'testcases') await unlinkTC.mutateAsync({ entityId: finding.id, resourceId });
         if (type === 'assets') await unlinkAsset.mutateAsync({ entityId: resourceId, resourceId: finding.id });
     };
@@ -164,8 +164,8 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
         findings: new Set(),
         testcases: new Set((finding.testcases ?? []).map((t) => t.id)),
         assets: new Set((finding.assets ?? []).map((a) => a.id)),
-        vault: new Set((finding.vault_items ?? []).map((v) => v.id)),
-        cleanup: new Set((finding.cleanup_artifacts ?? []).map((c) => c.id)),
+        vault_items: new Set((finding.vault_items ?? []).map((v) => v.id)),
+        cleanup_artifacts: new Set((finding.cleanup_artifacts ?? []).map((c) => c.id)),
         intel: new Set(findingIntelItems.map((i) => i.id)),
         infra: new Set(findingInfraItems.map((i) => i.id)),
     };
@@ -337,7 +337,7 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
                 linkedIds={linkedIds}
                 onLink={handleEntityLink}
                 onUnlink={handleEntityUnlink}
-                allowedTypes={['testcases', 'vault', 'cleanup', 'assets', 'intel', 'infra']}
+                allowedTypes={['testcases', 'vault_items', 'cleanup_artifacts', 'assets', 'intel', 'infra']}
             />
             <ChainLinksDialog
                 open={chainDialogOpen}
@@ -529,7 +529,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
                 <div className="flex items-center gap-2">
                     <div className="relative w-64 mr-2">
                         <Search className="absolute left-2 top-2.5 h-4 w-4 text-slate-400" />
-                        <Input placeholder="Search findings..." className="pl-8 bg-slate-900/50 border-slate-700 text-xs h-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+                        <Input placeholder="Search findings…" className="pl-8 bg-slate-900/50 border-slate-700 text-xs h-9" value={search} onChange={(e) => setSearch(e.target.value)} />
                     </div>
                     <span className="w-32 shrink-0 flex justify-end overflow-hidden mr-1">
                         {!isLoading && <ResultCount count={total} total={facets?.total} noun="finding" />}

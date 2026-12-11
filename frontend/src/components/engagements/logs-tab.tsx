@@ -42,14 +42,11 @@ import { Spinner } from '@/components/ui/spinner';
 import { resourceLink } from '@/lib/resource-link';
 import { formatDateTime } from '@/lib/dates';
 import { activate } from '@/lib/a11y';
-import { resourceTypeIcons, resourceTypeColors } from '@/lib/activity-style';
+import { resourceTypeIcons, resourceTypeColors, actionLabel } from '@/lib/activity-style';
 
 interface LogsTabProps {
     engagementId: string;
 }
-
-// Re-exported for activity-feed-tab / overview-tab, which import them from here.
-export { resourceTypeIcons, resourceTypeColors };
 
 const PAGE_SIZE = 25;
 
@@ -162,7 +159,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                             <SelectContent className="bg-slate-900 border-slate-800">
                                 <SelectItem value="all">All Actions</SelectItem>
                                 {uniqueActions.map(action => (
-                                    <SelectItem key={action} value={action} className="capitalize">{action.replace('_', ' ')}</SelectItem>
+                                    <SelectItem key={action} value={action} className="capitalize">{actionLabel(action)}</SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
@@ -229,7 +226,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                                             key={log.id}
                                             className={cn(
                                                 "border-slate-800 transition-all duration-200",
-                                                clickable ? "cursor-pointer hover:bg-primary/90/5" : "hover:bg-slate-800/30"
+                                                clickable ? "cursor-pointer hover:bg-primary/5" : "hover:bg-slate-800/30"
                                             )}
                                             {...(clickable ? activate(() => {
                                                 if (link) window.location.assign(link);
@@ -255,7 +252,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                                             </TableCell>
                                             <TableCell>
                                                 <Badge variant="outline" className="text-[10px] uppercase font-bold bg-slate-800 border-none text-slate-400">
-                                                    {log.action}
+                                                    {actionLabel(log.action)}
                                                 </Badge>
                                             </TableCell>
                                             <TableCell>

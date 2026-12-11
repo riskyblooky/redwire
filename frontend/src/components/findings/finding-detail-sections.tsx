@@ -395,7 +395,7 @@ export function FindingLinkButton({ onClick }: { onClick: () => void }) {
         <Button
             variant="ghost"
             size="sm"
-            className="h-6 px-2 text-[10px] text-indigo-400 hover:text-indigo-300 hover:bg-primary/90/10 gap-1"
+            className="h-6 px-2 text-[10px] text-indigo-400 hover:text-indigo-300 hover:bg-primary/10 gap-1"
             onClick={onClick}
         >
             <Link2 className="h-3 w-3" />

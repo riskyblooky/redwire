@@ -8,6 +8,7 @@
  * three plain objects instead of refs and flags).
  */
 
+import { typeSelectOptions } from '@/lib/type-style';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { differenceInDays, format, isAfter, parseISO } from 'date-fns';
 import { AlertTriangle, CalendarRange, CheckCircle2, Info, Plus, Radar } from 'lucide-react';
@@ -114,8 +115,8 @@ export function EngagementDetailsFields<V extends EngagementDetailsValue>({
                                 <SelectValue placeholder="Type" />
                             </SelectTrigger>
                             <SelectContent>
-                                {engagementTypes.map(type => (
-                                    <SelectItem key={type.name} value={type.name}>{type.description || type.name}</SelectItem>
+                                {typeSelectOptions(engagementTypes.map(t => t.name), value.engagement_type).options.map(name => (
+                                    <SelectItem key={name} value={name}>{engagementTypes.find(t => t.name === name)?.description || name}</SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>

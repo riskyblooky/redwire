@@ -181,30 +181,33 @@ export default function TestCaseTemplateEditPage() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 space-y-6 w-full max-w-5xl mx-auto">
-                {/* Header */}
-                <div className="flex items-center justify-between">
+          <div className="flex flex-col min-h-full">
+            {/* ── Sticky page header ── */}
+            <div className="sticky top-0 z-20 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/50">
+                <div className="flex items-center justify-between px-6 pt-5 pb-4">
                     <div className="flex items-center gap-4">
                         <Button aria-label="Back"
                             variant="ghost"
                             size="icon"
                             onClick={() => navigateWithGuard(backPath)}
-                            className="text-slate-400 hover:text-white"
+                            className="text-slate-400 hover:text-white hover:bg-slate-800"
                         >
                             <ArrowLeft className="h-5 w-5" />
                         </Button>
                         <div>
-                            <h1 className="text-2xl font-bold text-white flex items-center gap-3">
+                            <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
                                 <ClipboardList className="h-6 w-6 text-cyan-400" />
                                 {isNew ? 'New Test Case Template' : 'Edit Test Case Template'}
                             </h1>
                             {!isNew && template && (
-                                <p className="text-slate-400 mt-1">{template.title}</p>
+                                <p className="text-slate-400 text-sm mt-0.5 truncate">{template.title}</p>
                             )}
                         </div>
                     </div>
                 </div>
+            </div>
 
+            <div className="p-6 space-y-6 w-full max-w-5xl mx-auto flex-1">
                 {/* Form */}
                 <div className="space-y-6">
                     <Card className="border-slate-800 bg-slate-900/50">
@@ -313,6 +316,7 @@ export default function TestCaseTemplateEditPage() {
                     </div>
                 </div>
             </div>
+          </div>
             <ConfirmDialog />
         </DashboardLayout>
     );

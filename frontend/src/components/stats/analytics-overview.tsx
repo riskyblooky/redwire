@@ -33,6 +33,7 @@
  */
 'use client';
 
+import { Spinner } from '@/components/ui/spinner';
 import { useDetectionResults } from '@/lib/hooks/use-detection-results';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { useState, useMemo } from 'react';
@@ -100,7 +101,7 @@ function pieLabel(field: string) {
 }
 
 function LoadingPlaceholder({ height = 300 }: { height?: number }) {
-    return <div className={`flex items-center justify-center text-slate-500`} style={{ height }}><Activity className="h-5 w-5 animate-spin mr-2" /> Loading...</div>;
+    return <div className="flex items-center justify-center" style={{ height }}><Spinner size="lg" label="Loading" className="text-primary" /></div>;
 }
 
 
@@ -296,8 +297,8 @@ export default function AnalyticsOverview() {
                                         <AreaChart data={timeline?.timeline || []}>
                                             <defs>
                                                 <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
-                                                    <stop offset="5%" stopColor="#818cf8" stopOpacity={0.3} />
-                                                    <stop offset="95%" stopColor="#818cf8" stopOpacity={0} />
+                                                    <stop offset="5%" stopColor={ACCENT_COLORS[0]} stopOpacity={0.3} />
+                                                    <stop offset="95%" stopColor={ACCENT_COLORS[0]} stopOpacity={0} />
                                                 </linearGradient>
                                             </defs>
                                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
@@ -305,7 +306,7 @@ export default function AnalyticsOverview() {
                                                 tickFormatter={v => formatDayMonth(parseDateOnly(String(v).slice(0, 10)))} />
                                             <YAxis stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }} allowDecimals={false} />
                                             <Tooltip {...TOOLTIP_STYLE} labelFormatter={v => parseDateOnly(String(v).slice(0, 10)).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} />
-                                            <Area type="monotone" dataKey="count" stroke="#818cf8" strokeWidth={2} fill="url(#colorCount)" dot={{ fill: '#818cf8', r: 3 }} activeDot={{ r: 5 }} />
+                                            <Area type="monotone" dataKey="count" stroke={ACCENT_COLORS[0]} strokeWidth={2} fill="url(#colorCount)" dot={{ fill: ACCENT_COLORS[0], r: 3 }} activeDot={{ r: 5 }} />
                                         </AreaChart>
                                     </ResponsiveContainer>
                                 )}
@@ -349,7 +350,7 @@ export default function AnalyticsOverview() {
                                                 <Tooltip {...TOOLTIP_STYLE} />
                                                 <Bar dataKey="count" radius={[0, 6, 6, 0]}>
                                                     {engagementStatus?.distribution.map((e, i) => (
-                                                        <Cell key={i} fill={ENGAGEMENT_STATUS_HEX[e.status] || '#818cf8'} />
+                                                        <Cell key={i} fill={ENGAGEMENT_STATUS_HEX[e.status] || ACCENT_COLORS[0]} />
                                                     ))}
                                                 </Bar>
                                             </BarChart>
@@ -427,7 +428,7 @@ export default function AnalyticsOverview() {
                                             <XAxis type="number" stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }} />
                                             <YAxis type="category" dataKey="category" stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }} width={160} />
                                             <Tooltip {...TOOLTIP_STYLE} />
-                                            <Bar dataKey="count" fill="#818cf8" radius={[0, 6, 6, 0]} />
+                                            <Bar dataKey="count" fill={ACCENT_COLORS[0]} radius={[0, 6, 6, 0]} />
                                         </BarChart>
                                     </ResponsiveContainer>
                                     );
@@ -450,7 +451,7 @@ export default function AnalyticsOverview() {
                                             <YAxis yAxisId="left" stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }} allowDecimals={false} />
                                             <YAxis yAxisId="right" orientation="right" stroke="#94a3b8" tick={{ fill: '#f59e0b', fontSize: 10 }} domain={[0, 10]} />
                                             <Tooltip {...TOOLTIP_STYLE} />
-                                            <Bar yAxisId="left" dataKey="findings_count" fill="#818cf8" radius={[6, 6, 0, 0]} name="Findings" />
+                                            <Bar yAxisId="left" dataKey="findings_count" fill={ACCENT_COLORS[0]} radius={[6, 6, 0, 0]} name="Findings" />
                                             <Bar yAxisId="right" dataKey="avg_cvss" fill="#f59e0b" radius={[6, 6, 0, 0]} name="Avg CVSS" />
                                         </BarChart>
                                     </ResponsiveContainer>

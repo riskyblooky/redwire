@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Search, FolderTree, ChevronRight, ChevronDown, CornerDownRight, Home, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useTypeName } from '@/lib/hooks/use-configurable-types';
 import { Spinner } from '@/components/ui/spinner';
 
 export interface MoveTestCaseItem {
@@ -87,6 +88,7 @@ export function MoveTestCaseDialog({
     onMove,
 }: MoveTestCaseDialogProps) {
     const [search, setSearch] = useState('');
+    const categoryName = useTypeName('testcase');
     const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
     // IDs to disable (the moving test case + all its descendants)
@@ -298,7 +300,7 @@ export function MoveTestCaseDialog({
                                     >
                                         <span className="text-sm text-slate-300 truncate flex-1">{t.title}</span>
                                         <Badge variant="outline" className="text-[9px] px-1.5 h-4 border-slate-700 text-slate-500 shrink-0">
-                                            {t.category.replace(/_/g, ' ')}
+                                            {categoryName(t.category)}
                                         </Badge>
                                         {isCurrentParent(t.id) && (
                                             <Check className="h-3.5 w-3.5 text-indigo-400 shrink-0" />

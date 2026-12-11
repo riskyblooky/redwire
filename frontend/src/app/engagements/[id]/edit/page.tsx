@@ -48,6 +48,7 @@ import {
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { typeSelectOptions } from '@/lib/type-style';
 import { useGlobalPermission, usePermission } from '@/lib/hooks/use-permissions';
 import { useAuthStore } from '@/stores/auth-store';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -72,13 +73,10 @@ const EMPTY_DETAILS = {
 };
 type Details = typeof EMPTY_DETAILS;
 
-// Normalize a stored engagement_type string against the loaded types list
-// (handles old SCREAMING_SNAKE_CASE values like RED_TEAM vs current "Red Team")
+// A stored engagement_type that matches a configured type under typeKey
+// (RED_TEAM vs "Red Team") selects it; an unknown one is kept.
 function normalizeType(raw: string, types: { name: string }[]) {
-    if (!raw || !types.length) return raw;
-    const normalize = (s: string) => s.toLowerCase().replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
-    const match = types.find(t => normalize(t.name) === normalize(raw));
-    return match ? match.name : raw;
+    return typeSelectOptions(types.map(t => t.name), raw).value;
 }
 
 function detailsOf(e: Engagement, types: { name: string }[]): Details {
@@ -471,7 +469,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                                         </div>
                                         {canManageMembers && <Button type="button" variant="outline" size="sm"
                                             onClick={() => setIsTeamDialogOpen(true)}
-                                            className="border-indigo-500/30 bg-indigo-500/10 text-indigo-400 hover:bg-primary/90/20 gap-2">
+                                            className="border-indigo-500/30 bg-indigo-500/10 text-indigo-400 hover:bg-primary/20 gap-2">
                                             <Users className="h-4 w-4" /> Manage Team
                                         </Button>}
                                     </div>
@@ -503,7 +501,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                                             <p className="text-sm text-slate-500 italic">No team members assigned.</p>
                                             {canManageMembers && <Button type="button" variant="outline" size="sm"
                                                 onClick={() => setIsTeamDialogOpen(true)}
-                                                className="border-indigo-500/30 bg-indigo-500/10 text-indigo-400 hover:bg-primary/90/20 gap-2 mt-1">
+                                                className="border-indigo-500/30 bg-indigo-500/10 text-indigo-400 hover:bg-primary/20 gap-2 mt-1">
                                                 <Users className="h-4 w-4" /> Add Team Members
                                             </Button>}
                                         </div>

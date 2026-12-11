@@ -4,23 +4,12 @@ import { useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Bug, CheckSquare, StickyNote, Trash2, Search } from 'lucide-react';
+import { Trash2, Search } from 'lucide-react';
+import { resourceTypeClass, resourceTypeIcons } from '@/lib/activity-style';
 import { cn } from '@/lib/utils';
 
 import type { LinkedEntity } from '@/lib/types';
 export type { LinkedEntity };
-
-const TYPE_ICON: Record<LinkedEntity['type'], React.ElementType> = {
-    finding: Bug,
-    testcase: CheckSquare,
-    note: StickyNote,
-};
-
-const TYPE_COLOR: Record<LinkedEntity['type'], string> = {
-    finding: 'text-red-400',
-    testcase: 'text-emerald-400',
-    note: 'text-teal-400',
-};
 
 interface LinkedEntitiesListProps {
     entities: LinkedEntity[];
@@ -86,14 +75,14 @@ export function LinkedEntitiesList({
                     <p className="text-xs text-slate-500 italic py-2">No matches.</p>
                 ) : (
                     visible.map(entity => {
-                        const Icon = TYPE_ICON[entity.type];
+                        const Icon = resourceTypeIcons[entity.type];
                         return (
                             <div
                                 key={`${entity.type}-${entity.id}`}
                                 className="flex items-center justify-between rounded-lg bg-slate-950/50 border border-slate-800 px-3 py-2 min-w-0"
                             >
                                 <div className="flex items-center gap-2 min-w-0 flex-1">
-                                    {Icon && <Icon className={cn('h-3.5 w-3.5 shrink-0', TYPE_COLOR[entity.type])} />}
+                                    {Icon && <Icon className={cn('h-3.5 w-3.5 shrink-0', resourceTypeClass(entity.type, 'text'))} />}
                                     <Badge className="text-[10px] py-0 bg-slate-800 text-slate-400 border-slate-700 capitalize shrink-0">
                                         {entity.type}
                                     </Badge>

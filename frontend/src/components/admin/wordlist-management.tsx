@@ -1,5 +1,6 @@
 'use client';
 
+import { activate } from '@/lib/a11y';
 import { useState, useRef } from 'react';
 import {
     useWordlistStatus,
@@ -207,14 +208,14 @@ export function WordlistManagement() {
                 </CardHeader>
                 <CardContent>
                     <div
-                        className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer ${isDragOver
+                        className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isDragOver
                             ? 'border-indigo-500 bg-indigo-500/5'
                             : 'border-slate-700 hover:border-slate-600'
                             }`}
                         onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
                         onDragLeave={() => setIsDragOver(false)}
                         onDrop={handleDrop}
-                        onClick={() => fileInputRef.current?.click()}
+                        {...activate(() => fileInputRef.current?.click())}
                     >
                         <Upload className="h-8 w-8 text-slate-500 mx-auto mb-3" />
                         <p className="text-sm text-slate-400 mb-1">

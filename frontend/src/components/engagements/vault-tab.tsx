@@ -722,7 +722,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
     // Note count per vault item
     const noteCountByVaultItem = useMemo(() => {
         const map: Record<string, number> = {};
-        Object.entries(noteLinks?.vault || {}).forEach(([vid, arr]) => { map[vid] = arr.length; });
+        Object.entries((noteLinks?.vault_item ?? {})).forEach(([vid, arr]) => { map[vid] = arr.length; });
         return map;
     }, [noteLinks]);
     const linkToFinding = useLinkVaultToFinding();
@@ -775,8 +775,8 @@ export function VaultTab({ engagementId }: VaultTabProps) {
         findings: new Set((linkingItem?.findings ?? []).map((f) => f.id)),
         testcases: new Set((linkingItem?.testcases ?? []).map((t) => t.id)),
         assets: new Set((linkingItem?.assets ?? []).map((a) => a.id)),
-        vault: new Set(),
-        cleanup: new Set(),
+        vault_items: new Set(),
+        cleanup_artifacts: new Set(),
         intel: new Set(),
         infra: new Set(),
     };
@@ -1403,7 +1403,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                     open={isLinkDialogOpen}
                     onOpenChange={setIsLinkDialogOpen}
                     engagementId={engagementId}
-                    entityType="vault"
+                    entityType="vault_item"
                     entityId={linkingItem.id}
                     entityName={linkingItem.name}
                     linkedIds={linkingItemLinkedIds}

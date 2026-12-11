@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
+import { ENGAGEMENT_STATUS_LABELS, ENGAGEMENT_STATUS_SOLID } from '@/lib/engagement-status';
 import {
     Tooltip,
     TooltipContent,
@@ -33,6 +33,7 @@ import {
     CommandList,
 } from '@/components/ui/command';
 import { cn, parseDateOnly } from '@/lib/utils';
+import { checkable } from '@/lib/a11y';
 import {
     Users,
     Clock,
@@ -418,17 +419,7 @@ export function SchedulingAssistant({
         };
     };
 
-    const statusColor = (status: string) => {
-        switch (status) {
-            case 'SCOPING': return 'bg-cyan-500';
-            case 'IN_PROGRESS': return 'bg-purple-500';
-            case 'PLANNING': return 'bg-amber-500';
-            case 'REPORTING': return 'bg-blue-500';
-            case 'ON_HOLD': return 'bg-slate-500';
-            case 'COMPLETED': return 'bg-green-500';
-            default: return 'bg-primary';
-        }
-    };
+    const statusColor = (status: string) => ENGAGEMENT_STATUS_SOLID[status] ?? ENGAGEMENT_STATUS_SOLID.ON_HOLD;
 
     const getRowDiffStyle = (userId: string) => {
         if (!hasAssignmentContext) {
@@ -535,7 +526,7 @@ export function SchedulingAssistant({
                                     </PopoverTrigger>
                                     <PopoverContent className="w-[480px] p-0 bg-slate-900 border-slate-700">
                                         <Command className="bg-slate-900">
-                                            <CommandInput placeholder="Search engagements..." className="text-white" />
+                                            <CommandInput placeholder="Search engagements…" className="text-white" />
                                             <CommandList>
                                                 <CommandEmpty>No engagement found.</CommandEmpty>
                                                 <CommandGroup>
@@ -680,7 +671,7 @@ export function SchedulingAssistant({
                                 ))}
                             </SelectContent>
                         </Select>
-                        <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-500 text-white ml-auto gap-1.5"
+                        <Button size="sm" className="h-7 text-xs ml-auto gap-1.5"
                             onClick={handleAssignSelected} disabled={updateEngagement.isPending || !assignEngId}>
                             {updateEngagement.isPending ? <Spinner size="sm" /> : <UserPlus className="h-3.5 w-3.5" />}
                             Assign
@@ -721,7 +712,7 @@ export function SchedulingAssistant({
                                     key={member.user.id}
                                     className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-all cursor-pointer group border
                                     ${getRowDiffStyle(member.user.id)}`}
-                                    onClick={() => toggleUserSelection(member.user.id)}
+                                    {...checkable(isSelected, () => toggleUserSelection(member.user.id))}
                                 >
                                     {/* Profile Photo / Avatar */}
                                     {member.user.profile_photo ? (
@@ -934,15 +925,10 @@ export function SchedulingAssistant({
 
                         {/* Status Legend */}
                         <div className="flex items-center gap-3">
-                            {[
-                                { label: 'In Progress', color: 'bg-primary' },
-                                { label: 'Planning', color: 'bg-amber-500' },
-                                { label: 'Reporting', color: 'bg-blue-500' },
-                                { label: 'Completed', color: 'bg-green-500' },
-                            ].map(item => (
-                                <div key={item.label} className="flex items-center gap-1 text-[10px] text-slate-600">
-                                    <div className={`w-2 h-2 rounded-sm ${item.color}`} />
-                                    <span>{item.label}</span>
+                            {['IN_PROGRESS', 'PLANNING', 'REPORTING', 'COMPLETED'].map(st => (
+                                <div key={st} className="flex items-center gap-1 text-[10px] text-slate-600">
+                                    <div className={`w-2 h-2 rounded-sm ${statusColor(st)}`} />
+                                    <span>{ENGAGEMENT_STATUS_LABELS[st]}</span>
                                 </div>
                             ))}
                         </div>

@@ -37,6 +37,7 @@ import { ArrowLeft, Save, CornerDownRight, BookOpen, CheckCircle2 } from 'lucide
 import { useCreateTestCase, useTestCases } from '@/lib/hooks/use-testcases';
 import { useEngagements } from '@/lib/hooks/use-engagements';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
+import { typeSelectOptions } from '@/lib/type-style';
 import { toast } from 'sonner';
 import { useTags } from '@/lib/hooks/use-tags';
 import { Badge } from '@/components/ui/badge';
@@ -79,6 +80,7 @@ export default function NewTestCasePage() {
         attack_technique_ids: [] as string[],
         custom_fields: {} as Record<string, unknown>,
     });
+    const categorySelect = typeSelectOptions(categories.map((t) => t.name), formData.category);
     // Creating needs testcase_create on the chosen engagement (the API's check).
     const createAccess = useEngagementAccess(formData.engagement_id || undefined);
     const cannotCreateHere = !!formData.engagement_id && createAccess.ready && !createAccess.can('testcase_create');
@@ -245,12 +247,12 @@ export default function NewTestCasePage() {
 
                                 <div className="space-y-2">
                                     <Label htmlFor="category" className="text-slate-200">Category *</Label>
-                                    <Select value={formData.category} onValueChange={(val) => handleChange('category', val)}>
+                                    <Select value={categorySelect.value} onValueChange={(val) => handleChange('category', val)}>
                                         <SelectTrigger id="category" className="bg-slate-800/50 border-slate-700 text-white">
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent className="bg-slate-900 border-slate-800 text-white">
-                                            {categories.map((c) => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
+                                            {categorySelect.options.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
                                         </SelectContent>
                                     </Select>
                                 </div>

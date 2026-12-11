@@ -38,15 +38,15 @@ import { useEngagementAccess, useGlobalPermissionsQuery } from '@/lib/hooks/use-
 import { useAuthStore } from '@/stores/auth-store';
 import { Spinner } from '@/components/ui/spinner';
 
-export type EntityType = 'finding' | 'testcase' | 'asset' | 'vault' | 'cleanup';
-export type LinkResourceType = 'findings' | 'testcases' | 'assets' | 'vault' | 'cleanup' | 'intel' | 'infra';
+export type EntityType = 'finding' | 'testcase' | 'asset' | 'vault_item' | 'cleanup_artifact';
+export type LinkResourceType = 'findings' | 'testcases' | 'assets' | 'vault_items' | 'cleanup_artifacts' | 'intel' | 'infra';
 
 const ALL_TABS: { key: LinkResourceType; label: string; icon: React.ElementType; color: string; selectedBg: string; selectedBorder: string }[] = [
     { key: 'findings',  label: 'Findings',    icon: Bug,    color: 'text-red-400',     selectedBg: 'bg-red-500',     selectedBorder: 'border-red-500/30 bg-red-500/5'     },
     { key: 'testcases', label: 'Test Cases',  icon: Target, color: 'text-primary',  selectedBg: 'bg-primary',  selectedBorder: 'border-primary/30 bg-primary/5'},
     { key: 'assets',    label: 'Assets',      icon: Server, color: 'text-blue-400',    selectedBg: 'bg-blue-500',    selectedBorder: 'border-blue-500/30 bg-blue-500/5'   },
-    { key: 'vault',     label: 'Vault',       icon: Key,    color: 'text-amber-400',   selectedBg: 'bg-amber-500',   selectedBorder: 'border-amber-500/30 bg-amber-500/5' },
-    { key: 'cleanup',   label: 'Cleanup',     icon: Trash2, color: 'text-emerald-400', selectedBg: 'bg-emerald-500', selectedBorder: 'border-emerald-500/30 bg-emerald-500/5'},
+    { key: 'vault_items', label: 'Vault',       icon: Key,    color: 'text-amber-400',   selectedBg: 'bg-amber-500',   selectedBorder: 'border-amber-500/30 bg-amber-500/5' },
+    { key: 'cleanup_artifacts', label: 'Cleanup',     icon: Trash2, color: 'text-emerald-400', selectedBg: 'bg-emerald-500', selectedBorder: 'border-emerald-500/30 bg-emerald-500/5'},
     { key: 'intel',     label: 'Intel',       icon: Radar,  color: 'text-cyan-400',    selectedBg: 'bg-cyan-500',    selectedBorder: 'border-cyan-500/30 bg-cyan-500/5'   },
     { key: 'infra',     label: 'Infra',       icon: Server, color: 'text-teal-400',    selectedBg: 'bg-teal-500',    selectedBorder: 'border-teal-500/30 bg-teal-500/5'   },
 ];
@@ -55,8 +55,8 @@ const EXCLUDED_TABS: Record<EntityType, LinkResourceType[]> = {
     finding:  ['findings'],
     testcase: ['testcases'],
     asset:    ['assets', 'intel', 'infra'],  // intel/infra API doesn't support asset entity type
-    vault:    ['vault', 'intel', 'infra', 'cleanup'],   // vault items link to findings/testcases/assets only
-    cleanup:  ['cleanup', 'intel', 'infra', 'vault'],   // cleanup artifacts link to findings/testcases/assets only
+    vault_item:       ['vault_items', 'intel', 'infra', 'cleanup_artifacts'],   // vault items link to findings/testcases/assets only
+    cleanup_artifact: ['cleanup_artifacts', 'intel', 'infra', 'vault_items'],   // cleanup artifacts link to findings/testcases/assets only
 };
 
 const intelTypeColors: Record<string, string> = {
@@ -72,8 +72,8 @@ export interface LinkedIdMap {
     findings:  Set<string>;
     testcases: Set<string>;
     assets:    Set<string>;
-    vault:     Set<string>;
-    cleanup:   Set<string>;
+    vault_items:       Set<string>;
+    cleanup_artifacts: Set<string>;
     intel:     Set<string>;
     infra:     Set<string>;
 }
@@ -99,8 +99,8 @@ const LINK_TYPE_PERMISSION: Record<LinkResourceType, { permission: string; globa
     findings:  { permission: 'finding_view' },
     testcases: { permission: 'testcase_view' },
     assets:    { permission: 'asset_view' },
-    vault:     { permission: 'vault_view' },
-    cleanup:   { permission: 'cleanup_view' },
+    vault_items:       { permission: 'vault_view' },
+    cleanup_artifacts: { permission: 'cleanup_view' },
     intel:     { permission: 'intel_view', global: true },
     infra:     { permission: 'infra_view', global: true },
 };
@@ -159,7 +159,7 @@ function LinkEntityDialogBody({
     const pickerSearch = useDebounce(search.trim(), 250);
     const [selectionMap, setSelectionMap] = useState<Record<LinkResourceType, Set<string>>>({
         findings: new Set(), testcases: new Set(), assets: new Set(),
-        vault: new Set(), cleanup: new Set(), intel: new Set(), infra: new Set(),
+        vault_items: new Set(), cleanup_artifacts: new Set(), intel: new Set(), infra: new Set(),
     });
     const [lastClickedIndex, setLastClickedIndex] = useState<number | null>(null);
     const [isApplying, setIsApplying] = useState(false);
@@ -170,8 +170,8 @@ function LinkEntityDialogBody({
     const { data: findings = [] } = useFindings({ engagement_id: engagementId }, shown('findings'));
     const { data: testcases = [] } = useTestCases(engagementId, shown('testcases'));
     const { data: assets = [] } = useAssets({ engagementId, enabled: shown('assets') });
-    const { data: vaultItems = [] } = useVaultItems(engagementId, shown('vault'));
-    const { data: cleanupArtifacts = [] } = useCleanupArtifacts(engagementId, shown('cleanup'));
+    const { data: vaultItems = [] } = useVaultItems(engagementId, shown('vault_items'));
+    const { data: cleanupArtifacts = [] } = useCleanupArtifacts(engagementId, shown('cleanup_artifacts'));
     const { data: intelData } = useIntelItems({ limit: 200, q: pickerSearch || undefined }, shown('intel'));
     const intelItems = intelData?.items ?? [];
     // intel/infra hooks only support 'finding' | 'testcase' | 'note'.
@@ -218,8 +218,8 @@ function LinkEntityDialogBody({
             findings:  filter(findings.map(f => ({ id: f.id, label: f.title, sub: f.severity }))),
             testcases: filter(testcases.map(t => ({ id: t.id, label: t.title, sub: t.category || undefined }))),
             assets:    filter(assets.map(a => ({ id: a.id, label: a.name, sub: a.asset_type }))),
-            vault:     filter(vaultItems.map(v => ({ id: v.id, label: v.name, sub: v.item_type }))),
-            cleanup:   filter(cleanupArtifacts.map(c => ({ id: c.id, label: c.title, sub: c.artifact_type }))),
+            vault_items:       filter(vaultItems.map(v => ({ id: v.id, label: v.name, sub: v.item_type }))),
+            cleanup_artifacts: filter(cleanupArtifacts.map(c => ({ id: c.id, label: c.title, sub: c.artifact_type }))),
             intel:     filter(intelItems.map(i => ({ id: i.id, label: i.title, sub: i.cve_id || i.item_type }))),
             infra:     filter(infraItems.map(i => ({ id: i.id, label: i.name, sub: i.infra_type }))),
         };
@@ -232,8 +232,8 @@ function LinkEntityDialogBody({
                 findings:  new Set(linkedIds.findings),
                 testcases: new Set(linkedIds.testcases),
                 assets:    new Set(linkedIds.assets),
-                vault:     new Set(linkedIds.vault),
-                cleanup:   new Set(linkedIds.cleanup),
+                vault_items:       new Set(linkedIds.vault_items),
+                cleanup_artifacts: new Set(linkedIds.cleanup_artifacts),
                 intel:     new Set(),
                 infra:     new Set(),
             });
@@ -296,7 +296,7 @@ function LinkEntityDialogBody({
         let firstError: unknown = null;
 
         // Standard types
-        const standardTypes: LinkResourceType[] = ['findings', 'testcases', 'assets', 'vault', 'cleanup'];
+        const standardTypes: LinkResourceType[] = ['findings', 'testcases', 'assets', 'vault_items', 'cleanup_artifacts'];
         for (const type of standardTypes) {
             if (excluded.includes(type)) continue;
             const currentlyLinked = linkedIds[type];

@@ -14,6 +14,7 @@ export const TESTCASE_FIELD_LABELS: Record<string, string> = {
     description: 'Description',
     steps: 'Execution Steps',
     expected_result: 'Expected Result',
+    actual_result: 'Actual Result',
     notes: 'Notes',
 };
 

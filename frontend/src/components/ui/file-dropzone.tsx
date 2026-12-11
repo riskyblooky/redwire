@@ -1,5 +1,6 @@
 'use client';
 
+import { activate } from '@/lib/a11y';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { UploadCloud, ClipboardPaste, FileIcon, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -222,9 +223,11 @@ export function FileDropzone({
             onDragLeave={handleDrag}
             onDragOver={handleDrag}
             onDrop={handleDrop}
-            onClick={() => !disabled && inputRef.current?.click()}
+            {...activate(() => { if (!disabled) inputRef.current?.click(); })}
+            tabIndex={disabled ? -1 : 0}
+            aria-disabled={disabled || undefined}
             className={cn(
-                'relative flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed text-center transition-all',
+                'relative flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 compact ? 'p-6' : 'p-8',
                 disabled
                     ? 'cursor-not-allowed border-border bg-muted/20 opacity-60'

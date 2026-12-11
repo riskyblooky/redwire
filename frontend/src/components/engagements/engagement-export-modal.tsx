@@ -196,7 +196,7 @@ export function EngagementExportModal({
                             >
                                 <span className="flex items-center gap-2">
                                     <KeyRound className="h-4 w-4 text-violet-400" />
-                                    Encrypt archive with passphrase (optional)
+                                    Encrypt archive with passphrase
                                 </span>
                                 {showPwSection ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                             </button>

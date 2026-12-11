@@ -173,14 +173,14 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
     const unlinkTC = useUnlinkAssetFromTestCase();
 
     const handleEntityLink = async (type: LinkResourceType, resourceId: string) => {
-        if (type === 'vault') await linkVault.mutateAsync({ entityId: asset.id, resourceId });
-        if (type === 'cleanup') await linkCleanup.mutateAsync({ entityId: asset.id, resourceId });
+        if (type === 'vault_items') await linkVault.mutateAsync({ entityId: asset.id, resourceId });
+        if (type === 'cleanup_artifacts') await linkCleanup.mutateAsync({ entityId: asset.id, resourceId });
         if (type === 'findings') await linkFinding.mutateAsync({ entityId: asset.id, resourceId });
         if (type === 'testcases') await linkTC.mutateAsync({ entityId: asset.id, resourceId });
     };
     const handleEntityUnlink = async (type: LinkResourceType, resourceId: string) => {
-        if (type === 'vault') await unlinkVault.mutateAsync({ entityId: asset.id, resourceId });
-        if (type === 'cleanup') await unlinkCleanup.mutateAsync({ entityId: asset.id, resourceId });
+        if (type === 'vault_items') await unlinkVault.mutateAsync({ entityId: asset.id, resourceId });
+        if (type === 'cleanup_artifacts') await unlinkCleanup.mutateAsync({ entityId: asset.id, resourceId });
         if (type === 'findings') await unlinkFinding.mutateAsync({ entityId: asset.id, resourceId });
         if (type === 'testcases') await unlinkTC.mutateAsync({ entityId: asset.id, resourceId });
     };
@@ -189,8 +189,8 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
         findings: new Set((asset.findings ?? []).map((f) => f.id)),
         testcases: new Set((asset.testcases ?? []).map((t) => t.id)),
         assets: new Set(),
-        vault: new Set((asset.vault_items ?? []).map((v) => v.id)),
-        cleanup: new Set((asset.cleanup_artifacts ?? []).map((c) => c.id)),
+        vault_items: new Set((asset.vault_items ?? []).map((v) => v.id)),
+        cleanup_artifacts: new Set((asset.cleanup_artifacts ?? []).map((c) => c.id)),
         intel: new Set(),
         infra: new Set(),
     };
@@ -408,7 +408,7 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                 linkedIds={linkedIds}
                 onLink={handleEntityLink}
                 onUnlink={handleEntityUnlink}
-                allowedTypes={['findings', 'testcases', 'vault', 'cleanup']}
+                allowedTypes={['findings', 'testcases', 'vault_items', 'cleanup_artifacts']}
             />
         </>
     );

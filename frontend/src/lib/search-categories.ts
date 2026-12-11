@@ -1,11 +1,22 @@
 import {
-    Briefcase, AlertTriangle, Monitor, ClipboardCheck, Building2, Lock, StickyNote, MessageSquare,
-    Brush, Paperclip, Radar, Server, GitBranch, FileText, ClipboardList, FileQuestion, type LucideIcon,
+    Briefcase, AlertTriangle, Monitor, ClipboardCheck, Building2, StickyNote, MessageSquare,
+    Radar, Server, GitBranch, FileText, ClipboardList, FileQuestion, type LucideIcon,
 } from 'lucide-react';
+import { resourceTypeClass, resourceTypeIcons } from '@/lib/activity-style';
 
 /** How each global-search result kind is labelled and drawn: the search
  *  page and the command palette's results share it. */
 export interface SearchCategoryMeta { label: string; singularLabel: string; icon: LucideIcon; color: string; borderColor: string }
+
+/** Kinds that are also activity-log resource types draw with the activity
+ *  map's icon and colour (lib/activity-style.ts), so a vault item looks the
+ *  same in search, the activity feed and the overview. */
+function fromActivity(type: string, label: string, singularLabel: string): SearchCategoryMeta {
+    return {
+        label, singularLabel, icon: resourceTypeIcons[type],
+        color: resourceTypeClass(type, 'text'), borderColor: resourceTypeClass(type, 'border'),
+    };
+}
 
 export const SEARCH_CATEGORY_META: Record<string, SearchCategoryMeta> = {
     engagements: { label: 'Engagements', singularLabel: 'Engagement', icon: Briefcase, color: 'text-purple-400', borderColor: 'border-purple-500/20' },
@@ -13,11 +24,11 @@ export const SEARCH_CATEGORY_META: Record<string, SearchCategoryMeta> = {
     assets:      { label: 'Assets',      singularLabel: 'Asset',      icon: Monitor,       color: 'text-cyan-400',   borderColor: 'border-cyan-500/20' },
     testcases:   { label: 'Test Cases',  singularLabel: 'Test Case',  icon: ClipboardCheck, color: 'text-amber-400', borderColor: 'border-amber-500/20' },
     clients:     { label: 'Clients',     singularLabel: 'Client',     icon: Building2,     color: 'text-emerald-400', borderColor: 'border-emerald-500/20' },
-    vault:       { label: 'Vault Items', singularLabel: 'Vault Item', icon: Lock,          color: 'text-orange-400', borderColor: 'border-orange-500/20' },
+    vault:       fromActivity('vault_item', 'Vault Items', 'Vault Item'),
     notes:       { label: 'Notes',       singularLabel: 'Note',       icon: StickyNote,    color: 'text-teal-400',   borderColor: 'border-teal-500/20' },
     comments:    { label: 'Comments',    singularLabel: 'Comment',    icon: MessageSquare, color: 'text-indigo-400', borderColor: 'border-indigo-500/20' },
-    cleanup:     { label: 'Cleanup Artifacts', singularLabel: 'Cleanup Artifact', icon: Brush, color: 'text-lime-400', borderColor: 'border-lime-500/20' },
-    evidence:    { label: 'Evidence',    singularLabel: 'Evidence',   icon: Paperclip,     color: 'text-sky-400',    borderColor: 'border-sky-500/20' },
+    cleanup:     fromActivity('cleanup_artifact', 'Cleanup Artifacts', 'Cleanup Artifact'),
+    evidence:    fromActivity('evidence', 'Evidence', 'Evidence'),
     intel:       { label: 'Threat Intel', singularLabel: 'Intel Item', icon: Radar,        color: 'text-rose-400',   borderColor: 'border-rose-500/20' },
     infra:       { label: 'Infrastructure', singularLabel: 'Infra Item', icon: Server,     color: 'text-slate-300',  borderColor: 'border-slate-600/40' },
     runbooks:    { label: 'Runbooks',    singularLabel: 'Runbook',    icon: GitBranch,     color: 'text-fuchsia-400', borderColor: 'border-fuchsia-500/20' },

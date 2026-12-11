@@ -6,6 +6,7 @@
  * time-series bucketing, multi-series support, and live preview.
  */
 
+import { WIDGET_CATEGORY_COLORS } from '@/lib/widget-layout';
 import { useState } from 'react';
 import {
     useDashboardWidgets, useCreateWidget, useUpdateWidget, useDeleteWidget, useQueryPreview,
@@ -148,14 +149,6 @@ const AGGREGATIONS = [
     { value: 'p99', label: 'P99' },
 ];
 
-const CATEGORY_COLORS: Record<string, string> = {
-    overview: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-    findings: 'bg-red-500/10 text-red-400 border-red-500/20',
-    engagements: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
-    operators: 'bg-green-500/10 text-green-400 border-green-500/20',
-    clients: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-    custom: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
-};
 
 
 
@@ -547,7 +540,7 @@ export function WidgetManagement() {
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2">
                                         <span className="text-sm font-medium text-white">{w.name}</span>
-                                        <Badge variant="outline" className={`text-[9px] px-1.5 h-4 border ${CATEGORY_COLORS[w.category] || ''}`}>
+                                        <Badge variant="outline" className={`text-[9px] px-1.5 h-4 border ${WIDGET_CATEGORY_COLORS[w.category] || ''}`}>
                                             {w.category}
                                         </Badge>
                                         {w.is_system && (
@@ -1052,7 +1045,7 @@ export function WidgetManagement() {
                                         {canManage && (
                                         <Button size="sm" onClick={handlePreview}
                                             disabled={queryPreview.isPending || queryPreviewMulti.isPending}
-                                            className="bg-cyan-600 hover:bg-cyan-500 text-white h-7 text-xs gap-1.5">
+                                            className="h-7 text-xs gap-1.5">
                                             <Play className="h-3 w-3" />
                                             {queryPreview.isPending || queryPreviewMulti.isPending
                                                 ? 'Running...'

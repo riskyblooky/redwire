@@ -592,7 +592,7 @@ export function AuthSettingsManagement() {
                             />
                         </div>
                         <div>
-                            <label className="block text-sm text-muted-foreground mb-1">IdP SLO URL (optional)</label>
+                            <label className="block text-sm text-muted-foreground mb-1">IdP SLO URL</label>
                             <input
                                 type="text"
                                 value={saml.idp_slo_url}

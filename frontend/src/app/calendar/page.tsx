@@ -460,7 +460,7 @@ export default function CalendarPage() {
                         </PopoverTrigger>
                         <PopoverContent className="w-[300px] p-0 bg-slate-900 border-slate-800">
                             <Command className="bg-slate-900 border-none">
-                                <CommandInput placeholder="Search engagements..." className="text-white bg-slate-900" />
+                                <CommandInput placeholder="Search engagements…" className="text-white bg-slate-900" />
                                 <CommandList>
                                     <CommandEmpty>No engagement found.</CommandEmpty>
                                     <CommandGroup>

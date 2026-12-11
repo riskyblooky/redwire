@@ -52,6 +52,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { track } from '@/lib/usage-features';
 import { useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { testcaseCategoryIcon, typeBadgeStyle } from '@/lib/type-style';
+import { pluralize } from '@/lib/utils';
 
 const PAGE_SPEC = {
     q: { kind: 'string' },
@@ -179,7 +180,7 @@ function TestCasesList() {
             const childCount = testcases.filter(tc => tc.parent_id === id).length;
             const result = await confirm({
                 title: 'Delete Test Case with Children',
-                description: `This test case has ${childCount} direct sub-test case${childCount !== 1 ? 's' : ''}. What would you like to do?`,
+                description: `This test case has ${childCount} direct ${pluralize(childCount, 'sub-test case')}. What would you like to do?`,
                 confirmLabel: 'Delete All (with children)',
                 variant: 'destructive',
                 extraAction: {
@@ -232,7 +233,7 @@ function TestCasesList() {
                             <div className="relative flex-1">
                                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
                                 <Input
-                                    placeholder="Search test cases..."
+                                    placeholder="Search test cases…"
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
                                     className="pl-10 bg-slate-800/50 border-slate-700 text-white focus:ring-primary focus:border-primary"

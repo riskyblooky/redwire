@@ -81,7 +81,7 @@ import DiscussionSection from '@/components/discussions/discussion-section';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { SEVERITY_BADGE } from '@/lib/severity';
-import { ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
+import { ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK, ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
 import { useSetAssetRemediation, useRemediationSummary, useRemediateFinding, type RemediationCleanup, type RemediationTotals } from '@/lib/hooks/use-findings';
 import { useUpdateCleanupArtifact, type CleanupArtifact } from '@/lib/hooks/use-cleanup-artifacts';
 import { cleanupStatusStyle, CLEANUP_STATUS_STYLE, cleanupArtifactType } from '@/lib/cleanup-status';
@@ -283,7 +283,7 @@ export default function RemediationPage() {
                                                     "text-[9px] px-1.5 h-4 border-none uppercase font-bold shrink-0",
                                                     ENGAGEMENT_STATUS_BADGE[selectedEngagement.status] || ENGAGEMENT_STATUS_BADGE_FALLBACK
                                                 )}>
-                                                    {selectedEngagement.status?.replace(/_/g, ' ')}
+                                                    {ENGAGEMENT_STATUS_LABELS[selectedEngagement.status] ?? selectedEngagement.status}
                                                 </Badge>
                                             </span>
                                         ) : (
@@ -322,7 +322,7 @@ export default function RemediationPage() {
                                                             "text-[9px] px-1.5 h-4 border-none uppercase font-bold ml-2 shrink-0",
                                                             ENGAGEMENT_STATUS_BADGE[eng.status] || ENGAGEMENT_STATUS_BADGE_FALLBACK
                                                         )}>
-                                                            {eng.status?.replace(/_/g, ' ')}
+                                                            {ENGAGEMENT_STATUS_LABELS[eng.status] ?? eng.status}
                                                         </Badge>
                                                     </CommandItem>
                                                 ))}
@@ -460,7 +460,7 @@ export default function RemediationPage() {
                                         <Input
                                             value={searchFilter}
                                             onChange={(e) => setSearchFilter(e.target.value)}
-                                            placeholder="Search findings..."
+                                            placeholder="Search findings…"
                                             className="pl-10 bg-slate-950/50 border-slate-800 text-white h-10"
                                         />
                                     </div>
@@ -778,7 +778,7 @@ export default function RemediationPage() {
                                                                     {Object.entries(CLEANUP_STATUS_STYLE).map(([st, cfg]) => (
                                                                         <SelectItem key={st} value={st}>
                                                                             <span className={cn("text-xs font-bold uppercase", cfg.color)}>
-                                                                                {st.replace(/_/g, ' ')}
+                                                                                {cfg.label}
                                                                             </span>
                                                                         </SelectItem>
                                                                     ))}

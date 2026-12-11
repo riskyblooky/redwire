@@ -361,8 +361,8 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
             case 'findings': await linkToFinding.mutateAsync(args); break;
             case 'testcases': await linkToTestCase.mutateAsync(args); break;
             case 'assets': await linkToAsset.mutateAsync(args); break;
-            case 'vault': await linkToVaultItem.mutateAsync(args); break;
-            case 'cleanup': await linkToCleanupArtifact.mutateAsync(args); break;
+            case 'vault_items': await linkToVaultItem.mutateAsync(args); break;
+            case 'cleanup_artifacts': await linkToCleanupArtifact.mutateAsync(args); break;
         }
     };
 
@@ -373,8 +373,8 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
             case 'findings': await unlinkFromFinding.mutateAsync(args); break;
             case 'testcases': await unlinkFromTestCase.mutateAsync(args); break;
             case 'assets': await unlinkFromAsset.mutateAsync(args); break;
-            case 'vault': await unlinkFromVaultItem.mutateAsync(args); break;
-            case 'cleanup': await unlinkFromCleanupArtifact.mutateAsync(args); break;
+            case 'vault_items': await unlinkFromVaultItem.mutateAsync(args); break;
+            case 'cleanup_artifacts': await unlinkFromCleanupArtifact.mutateAsync(args); break;
         }
     };
 
@@ -1149,7 +1149,7 @@ function LinkedResourcesBar({
                     <Key className="h-2.5 w-2.5" />
                     <span className="max-w-[120px] truncate" title={v.name}>{v.name}</span>
                     {canEditNote && (
-                        <button aria-label="Unlink vault item" onClick={() => onUnlink('vault', v.id)} className="ml-0.5 hover:text-white">
+                        <button aria-label="Unlink vault item" onClick={() => onUnlink('vault_items', v.id)} className="ml-0.5 hover:text-white">
                             <X className="h-2.5 w-2.5" />
                         </button>
                     )}
@@ -1162,7 +1162,7 @@ function LinkedResourcesBar({
                     <Trash className="h-2.5 w-2.5" />
                     <span className="max-w-[120px] truncate" title={c.title}>{c.title}</span>
                     {canEditNote && (
-                        <button aria-label="Unlink cleanup artifact" onClick={() => onUnlink('cleanup', c.id)} className="ml-0.5 hover:text-white">
+                        <button aria-label="Unlink cleanup artifact" onClick={() => onUnlink('cleanup_artifacts', c.id)} className="ml-0.5 hover:text-white">
                             <X className="h-2.5 w-2.5" />
                         </button>
                     )}

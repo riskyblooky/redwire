@@ -36,6 +36,7 @@ import { useEngagements } from '@/lib/hooks/use-engagements';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { typeSelectOptions } from '@/lib/type-style';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { apiErrorMessage } from '@/lib/api';
@@ -163,14 +164,10 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
         custom_fields: {} as Record<string, unknown>,
     });
 
-    // Normalize a stored asset_type string against the loaded types list
-    // (handles old SCREAMING_SNAKE_CASE values like IP_ADDRESS vs current "IP Address")
-    const normalizeType = (raw: string, types: { name: string }[]) => {
-        if (!raw || !types.length) return raw;
-        const normalize = (s: string) => s.toLowerCase().replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
-        const match = types.find(t => normalize(t.name) === normalize(raw));
-        return match ? match.name : raw;
-    };
+    // A stored asset_type that matches a configured type under typeKey
+    // (IP_ADDRESS vs "IP Address") selects it; an unknown one is kept.
+    const normalizeType = (raw: string, types: { name: string }[]) =>
+        typeSelectOptions(types.map(t => t.name), raw).value;
 
     // Populate form when asset data loads
     useEffect(() => {
@@ -335,9 +332,9 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent className="bg-slate-900 border-slate-800 text-white">
-                                            {assetTypes.map((type) => (
-                                                <SelectItem key={type.id} value={type.name}>
-                                                    {type.name}
+                                            {typeSelectOptions(assetTypes.map(t => t.name), formData.asset_type).options.map((name) => (
+                                                <SelectItem key={name} value={name}>
+                                                    {name}
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>
@@ -493,7 +490,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
                                         Cancel
                                     </Button>
                                     <Button size="sm" onClick={handleAddPort} disabled={addPort.isPending}
-                                        className="bg-cyan-600 hover:bg-cyan-500 text-white h-7 text-xs gap-1">
+                                        className="h-7 text-xs gap-1">
                                         {addPort.isPending ? <Spinner size="xs" /> : <Plus className="h-3 w-3" />}
                                         Add
                                     </Button>

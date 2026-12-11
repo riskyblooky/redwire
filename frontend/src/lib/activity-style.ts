@@ -1,6 +1,6 @@
 import {
     Target, Bug, Server, CheckSquare, FileText as FileIcon, Shield, MessageSquare, Sparkles,
-    FileBarChart, KeyRound, Upload, type LucideIcon,
+    FileBarChart, KeyRound, Upload, Network, Wrench, type LucideIcon,
 } from 'lucide-react';
 
 /** Activity-log resource types (lowercase resource_type) → icon. The one map
@@ -19,6 +19,9 @@ export const resourceTypeIcons: Record<string, LucideIcon> = {
     cleanup_artifact: Sparkles,
     report: FileBarChart,
     report_layout: FileBarChart,
+    report_section: FileBarChart,
+    attacker_node: Network,
+    finding_remediation: Wrench,
     spray: KeyRound,
     import: Upload,
 };
@@ -37,6 +40,23 @@ export const resourceTypeColors: Record<string, string> = {
     cleanup_artifact: 'bg-lime-500/10 text-lime-400 border-lime-500/20',
     report: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
     report_layout: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
+    report_section: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
+    attacker_node: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
+    finding_remediation: 'bg-green-500/10 text-green-400 border-green-500/20',
     spray: 'bg-orange-500/10 text-orange-400 border-orange-500/20',
     import: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
 };
+
+/** One class out of a resource type's badge classes: the text colour
+ *  (`text-red-400`) or the border (`border-red-500/20`), for places that
+ *  draw the type as a coloured icon rather than a badge. */
+export function resourceTypeClass(type: string, part: 'text' | 'border'): string {
+    const cls = (resourceTypeColors[type] ?? resourceTypeColors.comment).split(' ');
+    return cls.find((c) => c.startsWith(`${part}-`)) ?? '';
+}
+
+/** An activity-log action ("created", "linked_vault_item") or another
+ *  snake_case key as words: every underscore becomes a space. */
+export function actionLabel(action: string | null | undefined): string {
+    return (action || '').replace(/_/g, ' ');
+}

@@ -75,3 +75,9 @@ export const ENGAGEMENT_STATUS_HEX: Record<string, string> = {
     PROPOSED: '#14b8a6', SCOPING: '#06b6d4', PLANNING: '#f59e0b', IN_PROGRESS: '#a855f7',
     REPORTING: '#3b82f6', COMPLETED: '#22c55e', ON_HOLD: '#64748b',
 };
+
+/** The same palette as solid fills (bars, dots, legend swatches). */
+export const ENGAGEMENT_STATUS_SOLID: Record<string, string> = {
+    PROPOSED: 'bg-teal-500', SCOPING: 'bg-cyan-500', PLANNING: 'bg-amber-500', IN_PROGRESS: 'bg-purple-500',
+    REPORTING: 'bg-blue-500', COMPLETED: 'bg-green-500', ON_HOLD: 'bg-slate-500',
+};

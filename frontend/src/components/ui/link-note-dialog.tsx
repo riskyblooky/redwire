@@ -28,14 +28,14 @@ import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { Spinner } from '@/components/ui/spinner';
 
-type ResourceType = 'findings' | 'testcases' | 'assets' | 'vault' | 'cleanup' | 'intel' | 'infra';
+type ResourceType = 'findings' | 'testcases' | 'assets' | 'vault_items' | 'cleanup_artifacts' | 'intel' | 'infra';
 
 const TABS: { key: ResourceType; label: string; icon: React.ElementType; color: string; selectedBg: string; selectedBorder: string }[] = [
     { key: 'findings', label: 'Findings', icon: Bug, color: 'text-red-400', selectedBg: 'bg-red-500', selectedBorder: 'border-red-500/30 bg-red-500/5' },
     { key: 'testcases', label: 'Test Cases', icon: Target, color: 'text-primary', selectedBg: 'bg-primary', selectedBorder: 'border-primary/30 bg-primary/5' },
     { key: 'assets', label: 'Assets', icon: Server, color: 'text-blue-400', selectedBg: 'bg-blue-500', selectedBorder: 'border-blue-500/30 bg-blue-500/5' },
-    { key: 'vault', label: 'Vault', icon: Key, color: 'text-amber-400', selectedBg: 'bg-amber-500', selectedBorder: 'border-amber-500/30 bg-amber-500/5' },
-    { key: 'cleanup', label: 'Cleanup', icon: Trash2, color: 'text-emerald-400', selectedBg: 'bg-emerald-500', selectedBorder: 'border-emerald-500/30 bg-emerald-500/5' },
+    { key: 'vault_items', label: 'Vault', icon: Key, color: 'text-amber-400', selectedBg: 'bg-amber-500', selectedBorder: 'border-amber-500/30 bg-amber-500/5' },
+    { key: 'cleanup_artifacts', label: 'Cleanup', icon: Trash2, color: 'text-emerald-400', selectedBg: 'bg-emerald-500', selectedBorder: 'border-emerald-500/30 bg-emerald-500/5' },
     { key: 'intel', label: 'Intel', icon: Radar, color: 'text-cyan-400', selectedBg: 'bg-cyan-500', selectedBorder: 'border-cyan-500/30 bg-cyan-500/5' },
     { key: 'infra', label: 'Infra', icon: Server, color: 'text-orange-400', selectedBg: 'bg-orange-500', selectedBorder: 'border-orange-500/30 bg-orange-500/5' },
 ];
@@ -74,7 +74,7 @@ export function LinkNoteDialog({
     // Per-type selection maps so switching tabs preserves selections
     const [selectionMap, setSelectionMap] = useState<Record<ResourceType, Set<string>>>({
         findings: new Set(), testcases: new Set(), assets: new Set(),
-        vault: new Set(), cleanup: new Set(), intel: new Set(), infra: new Set(),
+        vault_items: new Set(), cleanup_artifacts: new Set(), intel: new Set(), infra: new Set(),
     });
     const [lastClickedIndex, setLastClickedIndex] = useState<number | null>(null);
     const [isApplying, setIsApplying] = useState(false);
@@ -103,8 +103,8 @@ export function LinkNoteDialog({
         findings: new Set(note.linked_findings?.map(f => f.id) || []),
         testcases: new Set(note.linked_testcases?.map(t => t.id) || []),
         assets: new Set(note.linked_assets?.map(a => a.id) || []),
-        vault: new Set(note.linked_vault_items?.map(v => v.id) || []),
-        cleanup: new Set(note.linked_cleanup_artifacts?.map(c => c.id) || []),
+        vault_items: new Set(note.linked_vault_items?.map(v => v.id) || []),
+        cleanup_artifacts: new Set(note.linked_cleanup_artifacts?.map(c => c.id) || []),
         intel: new Set(linkedIntelItems.map(i => i.id)),
         infra: new Set(linkedInfraItems.map(i => i.id)),
     }), [note, linkedIntelItems, linkedInfraItems]);
@@ -119,8 +119,8 @@ export function LinkNoteDialog({
             findings: filter(findings.map(f => ({ id: f.id, label: f.title, sub: f.severity }))),
             testcases: filter(testcases.map(t => ({ id: t.id, label: t.title, sub: t.category || undefined }))),
             assets: filter(assets.map(a => ({ id: a.id, label: a.name, sub: a.asset_type }))),
-            vault: filter(vaultItems.map(v => ({ id: v.id, label: v.name, sub: v.item_type }))),
-            cleanup: filter(cleanupArtifacts.map(c => ({ id: c.id, label: c.title, sub: c.artifact_type }))),
+            vault_items: filter(vaultItems.map(v => ({ id: v.id, label: v.name, sub: v.item_type }))),
+            cleanup_artifacts: filter(cleanupArtifacts.map(c => ({ id: c.id, label: c.title, sub: c.artifact_type }))),
             intel: filter(intelItems.map(i => ({ id: i.id, label: i.title, sub: i.cve_id || i.item_type }))),
             infra: filter(infraItems.map(i => ({ id: i.id, label: i.name, sub: i.infra_type }))),
         };
@@ -133,8 +133,8 @@ export function LinkNoteDialog({
                 findings: new Set(linkedIds.findings),
                 testcases: new Set(linkedIds.testcases),
                 assets: new Set(linkedIds.assets),
-                vault: new Set(linkedIds.vault),
-                cleanup: new Set(linkedIds.cleanup),
+                vault_items: new Set(linkedIds.vault_items),
+                cleanup_artifacts: new Set(linkedIds.cleanup_artifacts),
                 intel: new Set(linkedIds.intel),
                 infra: new Set(linkedIds.infra),
             });
@@ -183,8 +183,8 @@ export function LinkNoteDialog({
         let linked = 0, unlinked = 0, errors = 0;
         let firstError: unknown = null;
 
-        // Process standard types (findings, testcases, assets, vault, cleanup)
-        for (const type of ['findings', 'testcases', 'assets', 'vault', 'cleanup'] as ResourceType[]) {
+        // Process standard types (findings, testcases, assets, vault items, cleanup artifacts)
+        for (const type of ['findings', 'testcases', 'assets', 'vault_items', 'cleanup_artifacts'] as ResourceType[]) {
             const currentlyLinked = linkedIds[type];
             const selected = selectionMap[type];
             const toLink = [...selected].filter(id => !currentlyLinked.has(id));

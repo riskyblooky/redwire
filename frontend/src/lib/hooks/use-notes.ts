@@ -66,8 +66,8 @@ export interface EngagementNoteLinks {
     finding: Record<string, NoteLinkRef[]>;
     testcase: Record<string, NoteLinkRef[]>;
     asset: Record<string, NoteLinkRef[]>;
-    vault: Record<string, NoteLinkRef[]>;
-    cleanup: Record<string, NoteLinkRef[]>;
+    vault_item: Record<string, NoteLinkRef[]>;
+    cleanup_artifact: Record<string, NoteLinkRef[]>;
 }
 
 /**

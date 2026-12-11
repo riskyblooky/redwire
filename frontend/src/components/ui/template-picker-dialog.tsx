@@ -21,7 +21,7 @@ import { Switch } from '@/components/ui/switch';
 import { Search, BookOpen, FileText, Filter, Check, ChevronsUpDown, X, Eye, Shield, TrendingUp } from 'lucide-react';
 import { cn, pluralize } from '@/lib/utils';
 import { useDebounce } from '@/lib/hooks/use-debounce';
-import { useConfigurableTypes, useTypeColor } from '@/lib/hooks/use-configurable-types';
+import { useConfigurableTypes, useTypeColor, useTypeName } from '@/lib/hooks/use-configurable-types';
 import { TYPE_FALLBACK_HEX, typeBadgeStyle } from '@/lib/type-style';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { TECHNIQUE_MAP } from '@/lib/attack-data';
@@ -68,6 +68,7 @@ export function TemplatePickerDialog({
     // 'testcase' one.
     const { data: categoryTypes = [] } = useConfigurableTypes(resource);
     const categoryColor = useTypeColor(resource);
+    const categoryName = useTypeName(resource);
 
     const activeFilterCount = categories.length + (includeNonPublished ? 1 : 0);
 
@@ -122,7 +123,7 @@ export function TemplatePickerDialog({
     const categoryLabel = categories.length === 0
         ? 'All categories'
         : categories.length === 1
-            ? categories[0].replace(/_/g, ' ')
+            ? categoryName(categories[0])
             : `${categories.length} categories`;
 
     return (
@@ -214,7 +215,7 @@ export function TemplatePickerDialog({
                                                             >
                                                                 <Check className={cn('mr-2 h-3.5 w-3.5', selected ? 'opacity-100' : 'opacity-0')} />
                                                                 <span className="h-2 w-2 rounded-full mr-2 shrink-0" style={{ backgroundColor: t.color || TYPE_FALLBACK_HEX }} />
-                                                                <span className="truncate">{t.name.replace(/_/g, ' ')}</span>
+                                                                <span className="truncate">{t.name}</span>
                                                             </CommandItem>
                                                         );
                                                     })}
@@ -297,7 +298,7 @@ export function TemplatePickerDialog({
                                                         role="button"
                                                         tabIndex={0}
                                                         onClick={(e) => { e.stopPropagation(); const c = t.category!; setCategories(prev => prev.includes(c) ? prev.filter(x => x !== c) : [...prev, c]); setShowFilters(true); }}
-                                                        title={`Filter by ${t.category.replace(/_/g, ' ')}`}
+                                                        title={`Filter by ${categoryName(t.category)}`}
                                                         className="cursor-pointer"
                                                     >
                                                         <Badge
@@ -308,7 +309,7 @@ export function TemplatePickerDialog({
                                                             )}
                                                             style={typeBadgeStyle(categoryColor(t.category))}
                                                         >
-                                                            {t.category.replace(/_/g, ' ')}
+                                                            {categoryName(t.category)}
                                                         </Badge>
                                                     </span>
                                                 )}
@@ -356,7 +357,7 @@ export function TemplatePickerDialog({
                             {previewing.category && (() => {
                                 return (
                                     <Badge variant="outline" className="w-fit text-[10px] px-1.5 h-5 mt-1" style={typeBadgeStyle(categoryColor(previewing.category))}>
-                                        {previewing.category.replace(/_/g, ' ')}
+                                        {categoryName(previewing.category)}
                                     </Badge>
                                 );
                             })()}

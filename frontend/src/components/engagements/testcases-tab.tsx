@@ -27,7 +27,7 @@ import { CustomFieldListHeads, CustomFieldListCells, useCustomFieldListDefs, cus
 import { ColumnToggle } from '@/components/ui/column-toggle';
 import { useRouter } from 'next/navigation';
 import { Search, Plus, Bug, ArrowUpDown, ArrowUp, ArrowDown, Lock, Sparkles, Server, MoreVertical, Trash2, Pencil, MessageSquare, StickyNote, Radar, Paperclip, CheckSquare, ChevronDown, ChevronRight, CornerDownRight, GripVertical, FolderTree, TreePine, Table2, ArrowUpCircle, GitBranch, Settings, Filter, X } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import { toast } from 'sonner';
 import { ResultCount } from '@/components/ui/result-count';
 import {
@@ -182,22 +182,22 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
     const handleEntityLink = async (type: LinkResourceType, resourceId: string) => {
         if (type === 'findings') await linkFinding.mutateAsync({ entityId: testcase.id, resourceId });
         if (type === 'assets') await linkAsset.mutateAsync({ entityId: testcase.id, resourceId });
-        if (type === 'vault') await linkVault.mutateAsync({ entityId: testcase.id, resourceId });
-        if (type === 'cleanup') await linkCleanup.mutateAsync({ entityId: testcase.id, resourceId });
+        if (type === 'vault_items') await linkVault.mutateAsync({ entityId: testcase.id, resourceId });
+        if (type === 'cleanup_artifacts') await linkCleanup.mutateAsync({ entityId: testcase.id, resourceId });
     };
     const handleEntityUnlink = async (type: LinkResourceType, resourceId: string) => {
         if (type === 'findings') await unlinkFinding.mutateAsync({ entityId: testcase.id, resourceId });
         if (type === 'assets') await unlinkAsset.mutateAsync({ entityId: testcase.id, resourceId });
-        if (type === 'vault') await unlinkVault.mutateAsync({ entityId: testcase.id, resourceId });
-        if (type === 'cleanup') await unlinkCleanup.mutateAsync({ entityId: testcase.id, resourceId });
+        if (type === 'vault_items') await unlinkVault.mutateAsync({ entityId: testcase.id, resourceId });
+        if (type === 'cleanup_artifacts') await unlinkCleanup.mutateAsync({ entityId: testcase.id, resourceId });
     };
 
     const linkedIds: LinkedIdMap = {
         findings: new Set((testcase.findings ?? []).map((f) => f.id)),
         testcases: new Set(),
         assets: new Set((testcase.assets ?? []).map((a) => a.id)),
-        vault: new Set((testcase.vault_items ?? []).map((v) => v.id)),
-        cleanup: new Set((testcase.cleanup_artifacts ?? []).map((c) => c.id)),
+        vault_items: new Set((testcase.vault_items ?? []).map((v) => v.id)),
+        cleanup_artifacts: new Set((testcase.cleanup_artifacts ?? []).map((c) => c.id)),
         intel: new Set(testcaseIntelItems.map((i) => i.id)),
         infra: new Set(testcaseInfraItems.map((i) => i.id)),
     };
@@ -221,7 +221,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
             const childCount = testcase.children?.length || 0;
             const result = await confirm({
                 title: 'Delete Test Case with Children',
-                description: `"${testcase.title}" has ${childCount} direct sub-test case${childCount !== 1 ? 's' : ''}. What would you like to do?`,
+                description: `"${testcase.title}" has ${childCount} direct ${pluralize(childCount, 'sub-test case')}. What would you like to do?`,
                 confirmLabel: 'Delete All (with children)',
                 variant: 'destructive',
                 extraAction: {
@@ -664,7 +664,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                 <div className="flex items-center gap-2">
                     <div className="relative w-64 mr-2">
                         <Search className="absolute left-2 top-2.5 h-4 w-4 text-slate-400" />
-                        <Input placeholder="Search test cases..." className="pl-8 bg-slate-900/50 border-slate-700 text-xs h-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+                        <Input placeholder="Search test cases…" className="pl-8 bg-slate-900/50 border-slate-700 text-xs h-9" value={search} onChange={(e) => setSearch(e.target.value)} />
                     </div>
                     <span className="w-36 shrink-0 flex justify-end overflow-hidden mr-1">
                         {!isLoading && !isTreeView && <ResultCount count={total} total={facets?.total} noun="test case" />}
@@ -745,7 +745,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                         </Badge>
                     ))}
                     {filters.createdBy && (
-                        <Badge className="bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 text-[10px] gap-1 pr-1 cursor-pointer hover:bg-primary/90/20" onClick={() => setFilters(p => ({ ...p, createdBy: '' }))}>
+                        <Badge className="bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 text-[10px] gap-1 pr-1 cursor-pointer hover:bg-primary/20" onClick={() => setFilters(p => ({ ...p, createdBy: '' }))}>
                             By: {filters.createdBy}<X className="h-3 w-3" />
                         </Badge>
                     )}
@@ -899,7 +899,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                         <div className="relative">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                             <Input
-                                placeholder="Search runbooks..."
+                                placeholder="Search runbooks…"
                                 value={rbImportSearch}
                                 onChange={e => setRbImportSearch(e.target.value)}
                                 className="pl-9 bg-slate-800/50 border-slate-700 text-sm"
