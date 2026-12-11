@@ -367,6 +367,9 @@ def type_view_permissions() -> dict:
         # Activity-only types: a spray campaign holds tried credentials (the
         # spray routes need vault_view); a scan import creates assets.
         "spray": P.VAULT_VIEW, "import": P.ASSET_VIEW,
+        # Report generation entries name the layout and carry the file hash;
+        # layouts and sections are read under report_view.
+        "report": P.REPORT_VIEW, "report_layout": P.REPORT_VIEW, "report_section": P.REPORT_VIEW,
     }
 
 

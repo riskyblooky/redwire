@@ -31,3 +31,24 @@ async def test_spray_and_import_rows_need_their_view_permission(client, db_sessi
         authenticate_as(full)
         rows = (await client.get(path, params=params)).json()["items"]
         assert sorted(r["resource_type"] for r in rows) == ["engagement", "import", "spray"], path
+
+
+async def test_report_rows_need_report_view(client, db_session, make_user, authenticate_as):
+    """Report generation entries name the layout and carry the file's hash;
+    layouts are read under report_view, so their activity is too."""
+    from models.discussion import ActivityLog
+    eng = await _make_engagement(db_session)
+    for rtype in ("report", "report_layout", "engagement"):
+        db_session.add(ActivityLog(engagement_id=eng.id, action=f"generated_{rtype}", resource_type=rtype,
+                                   resource_id=str(uuid.uuid4()), resource_name=f"{rtype} name"))
+    plain, reader = await make_user(), await make_user()
+    await _assign(db_session, plain, eng, await _make_engagement_role(db_session, ["engagement_view"]))
+    await _assign(db_session, reader, eng, await _make_engagement_role(db_session, ["engagement_view", "report_view"]))
+    await db_session.commit()
+
+    params = {"engagement_id": eng.id}
+    authenticate_as(plain)
+    assert [r["resource_type"] for r in (await client.get("/discussions/activity", params=params)).json()["items"]] == ["engagement"]
+    authenticate_as(reader)
+    got = sorted(r["resource_type"] for r in (await client.get("/discussions/activity", params=params)).json()["items"])
+    assert got == ["engagement", "report", "report_layout"]
