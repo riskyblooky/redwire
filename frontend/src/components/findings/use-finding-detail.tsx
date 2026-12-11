@@ -31,7 +31,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { LinkEntityDialog, type LinkedIdMap, type LinkResourceType } from '@/components/ui/link-entity-dialog';
 import {
-    useFinding, useUpdateFinding, useDeleteFinding, setAssetRemediation,
+    useFinding, useUpdateFinding, useDeleteFinding, setAssetRemediation, useSetAssetRemediation,
     type Finding, type FindingUpdate,
 } from '@/lib/hooks/use-findings';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
@@ -129,9 +129,7 @@ export function useFindingDetail(id: string, { engagementId, onDeleted }: Option
     };
 
     // Toggle asset remediation with optimistic updates.
-    const toggleRemediation = useMutation({
-        mutationFn: ({ assetId, remediated }: { assetId: string; remediated: boolean }) =>
-            setAssetRemediation({ findingId: id, assetId, remediated }),
+    const toggleRemediation = useSetAssetRemediation<{ previousFinding?: Finding }>({
         onMutate: async ({ assetId }) => {
             // Cancel outgoing refetches so they don't overwrite the optimistic update.
             await queryClient.cancelQueries({ queryKey: ['findings', id] });
@@ -144,7 +142,6 @@ export function useFindingDetail(id: string, { engagementId, onDeleted }: Option
             return { previousFinding };
         },
         onSuccess: (data) => {
-            queryClient.invalidateQueries({ queryKey: ['findings', id] });
             toast.success(data.remediated ? 'Asset marked as remediated' : 'Asset remediation reverted');
             // Every asset now remediated → offer to move the finding.
             const cached = queryClient.getQueryData<Finding>(['findings', id]);
@@ -164,7 +161,7 @@ export function useFindingDetail(id: string, { engagementId, onDeleted }: Option
         },
     });
     const toggleAssetRemediation = (assetId: string, remediated: boolean) =>
-        toggleRemediation.mutate({ assetId, remediated });
+        toggleRemediation.mutate({ findingId: id, assetId, remediated });
 
     // Move the finding to the remediation status (status only).
     const markRemediated = useMutation({
@@ -184,6 +181,7 @@ export function useFindingDetail(id: string, { engagementId, onDeleted }: Option
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['findings', id] });
+            queryClient.invalidateQueries({ queryKey: ['remediation-summary'] });
             toast.success(`All assets remediated and finding marked as ${remediationLabel}`);
             setShowStatusRemediatePrompt(false);
         },

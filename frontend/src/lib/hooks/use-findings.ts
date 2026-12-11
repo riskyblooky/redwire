@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, type UseMutationOptions } from '@tanstack/react-query';
 import api from '../api';
 import { useEngagementViewGate } from './use-permissions';
 import { fetchAllPages } from '../fetch-all';
@@ -237,10 +237,34 @@ export function useRemediationSummary(engagementId: string | undefined) {
     });
 }
 
+export interface AssetRemediationVars { findingId: string; assetId: string; remediated: boolean }
+export interface AssetRemediationResult { remediated: boolean; [k: string]: unknown }
+
 /** Mark one of a finding's assets remediated, or reopen it. */
 export async function setAssetRemediation(
-    { findingId, assetId, remediated }: { findingId: string; assetId: string; remediated: boolean },
-) {
+    { findingId, assetId, remediated }: AssetRemediationVars,
+): Promise<AssetRemediationResult> {
     const { data } = await api.post(`/findings/${findingId}/assets/${assetId}/${remediated ? 'remediate' : 'reopen'}`);
     return data;
+}
+
+/**
+ * Remediate / reopen one of a finding's assets. Whatever the caller adds
+ * (optimistic update, toasts, prompts), every view that shows remediation
+ * is refreshed afterwards: the finding, finding lists and the remediation
+ * summary.
+ */
+export function useSetAssetRemediation<TContext = unknown>(
+    options: Omit<UseMutationOptions<AssetRemediationResult, Error, AssetRemediationVars, TContext>, 'mutationFn'> = {},
+) {
+    const queryClient = useQueryClient();
+    return useMutation<AssetRemediationResult, Error, AssetRemediationVars, TContext>({
+        ...options,
+        mutationFn: setAssetRemediation,
+        onSettled: (...args) => {
+            queryClient.invalidateQueries({ queryKey: ['findings'] });
+            queryClient.invalidateQueries({ queryKey: ['remediation-summary'] });
+            return options.onSettled?.(...args);
+        },
+    });
 }

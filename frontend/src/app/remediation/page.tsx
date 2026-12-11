@@ -83,11 +83,12 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { SEVERITY_BADGE } from '@/lib/severity';
 import { ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
-import { setAssetRemediation, useRemediationSummary, useUpdateFinding, type FindingUpdate } from '@/lib/hooks/use-findings';
+import { useSetAssetRemediation, useRemediationSummary, useUpdateFinding, type FindingUpdate } from '@/lib/hooks/use-findings';
 import { useUpdateCleanupArtifact } from '@/lib/hooks/use-cleanup-artifacts';
 import { cleanupStatusStyle, CLEANUP_STATUS_STYLE, cleanupArtifactType } from '@/lib/cleanup-status';
 import { Spinner } from '@/components/ui/spinner';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
+import { activate } from '@/lib/a11y';
 
 // ── Config Maps ───────────────────────────────────────────────────
 
@@ -144,10 +145,8 @@ export default function RemediationPage() {
     const { data: summary, isLoading: isLoadingSummary } = useRemediationSummary(selectedEngagementId || undefined);
 
     // Toggle asset remediation
-    const toggleRemediation = useMutation({
-        mutationFn: setAssetRemediation,
+    const toggleRemediation = useSetAssetRemediation({
         onSuccess: (data, variables) => {
-            queryClient.invalidateQueries({ queryKey: ['remediation-summary', selectedEngagementId] });
             toast.success(data.remediated ? 'Asset marked as remediated' : 'Asset remediation reverted');
 
             // Check if ALL assets for this finding are now remediated
@@ -572,7 +571,8 @@ export default function RemediationPage() {
                                                     {/* Finding Header Row */}
                                                     <div
                                                         className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-slate-800/30 transition-colors"
-                                                        onClick={() => toggleFinding(finding.id)}
+                                                        {...activate(() => toggleFinding(finding.id))}
+                                                        aria-expanded={isExpanded}
                                                     >
                                                         {isExpanded ? (
                                                             <ChevronDown className="h-4 w-4 text-slate-500 shrink-0" />
