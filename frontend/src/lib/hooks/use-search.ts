@@ -30,12 +30,12 @@ export interface SearchResponse {
     total: number;
 }
 
-export function useGlobalSearch(query: string, sort: string = 'relevance') {
+export function useGlobalSearch(query: string, sort: string = 'relevance', limit = 10) {
     return useQuery({
-        queryKey: ['global-search', query, sort],
+        queryKey: ['global-search', query, sort, limit],
         queryFn: async () => {
             const { data } = await api.get<SearchResponse>('/search', {
-                params: { q: query, limit: 10, sort },
+                params: { q: query, limit, sort },
             });
             return data;
         },

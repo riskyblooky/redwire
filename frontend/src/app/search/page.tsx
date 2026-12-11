@@ -24,13 +24,12 @@ import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'rea
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { useGlobalSearch, SearchResultCategory, SearchResultItem } from '@/lib/hooks/use-search';
+import { searchCategoryMeta } from '@/lib/search-categories';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import {
-    Search, Briefcase, AlertTriangle, Monitor, ClipboardCheck, Building2, Lock, ArrowRight, FileQuestion,
-    ExternalLink, ChevronDown, StickyNote, MessageSquare, BookOpen, Clock, X, Zap, Sparkles, HelpCircle,
-    ChevronRight, Tag, Brush, Paperclip, Radar, Server, GitBranch, FileText, ClipboardList, type LucideIcon,
+    Search, ArrowRight, FileQuestion, ExternalLink, ChevronDown, BookOpen, Clock, X, Zap, Sparkles, HelpCircle, ChevronRight, Tag,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Spinner } from '@/components/ui/spinner';
@@ -38,25 +37,6 @@ import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { ENGAGEMENT_STATUSES } from '@/lib/engagement-status';
 import { pluralize } from '@/lib/utils';
 
-// ── category metadata ────────────────────────────────────────────────────
-
-const categoryMeta: Record<string, { label: string; singularLabel: string; icon: LucideIcon; color: string; borderColor: string }> = {
-    engagements: { label: 'Engagements', singularLabel: 'Engagement', icon: Briefcase, color: 'text-purple-400', borderColor: 'border-purple-500/20' },
-    findings:    { label: 'Findings',    singularLabel: 'Finding',    icon: AlertTriangle, color: 'text-red-400',    borderColor: 'border-red-500/20' },
-    assets:      { label: 'Assets',      singularLabel: 'Asset',      icon: Monitor,       color: 'text-cyan-400',   borderColor: 'border-cyan-500/20' },
-    testcases:   { label: 'Test Cases',  singularLabel: 'Test Case',  icon: ClipboardCheck, color: 'text-amber-400', borderColor: 'border-amber-500/20' },
-    clients:     { label: 'Clients',     singularLabel: 'Client',     icon: Building2,     color: 'text-emerald-400', borderColor: 'border-emerald-500/20' },
-    vault:       { label: 'Vault Items', singularLabel: 'Vault Item', icon: Lock,          color: 'text-orange-400', borderColor: 'border-orange-500/20' },
-    notes:       { label: 'Notes',       singularLabel: 'Note',       icon: StickyNote,    color: 'text-teal-400',   borderColor: 'border-teal-500/20' },
-    comments:    { label: 'Comments',    singularLabel: 'Comment',    icon: MessageSquare, color: 'text-indigo-400', borderColor: 'border-indigo-500/20' },
-    cleanup:     { label: 'Cleanup Artifacts', singularLabel: 'Cleanup Artifact', icon: Brush, color: 'text-lime-400', borderColor: 'border-lime-500/20' },
-    evidence:    { label: 'Evidence',    singularLabel: 'Evidence',   icon: Paperclip,     color: 'text-sky-400',    borderColor: 'border-sky-500/20' },
-    intel:       { label: 'Threat Intel', singularLabel: 'Intel Item', icon: Radar,        color: 'text-rose-400',   borderColor: 'border-rose-500/20' },
-    infra:       { label: 'Infrastructure', singularLabel: 'Infra Item', icon: Server,     color: 'text-slate-300',  borderColor: 'border-slate-600/40' },
-    runbooks:    { label: 'Runbooks',    singularLabel: 'Runbook',    icon: GitBranch,     color: 'text-fuchsia-400', borderColor: 'border-fuchsia-500/20' },
-    finding_templates:  { label: 'Finding Templates',   singularLabel: 'Finding Template',   icon: FileText,      color: 'text-pink-400',   borderColor: 'border-pink-500/20' },
-    testcase_templates: { label: 'Test Case Templates', singularLabel: 'Test Case Template', icon: ClipboardList, color: 'text-yellow-400', borderColor: 'border-yellow-500/20' },
-};
 
 /** The category keywords the backend understands ("intel:" scopes to intel). */
 const CATEGORY_KEYWORDS = [
@@ -265,7 +245,7 @@ function CategorySection({ cat, terms, onPreview }: {
     terms: string[];
     onPreview: (item: SearchResultItem, category: string) => void;
 }) {
-    const meta = categoryMeta[cat.category] || { label: cat.category, singularLabel: cat.category, icon: FileQuestion, color: 'text-slate-400', borderColor: 'border-slate-700' };
+    const meta = searchCategoryMeta(cat.category);
     const Icon = meta.icon;
     const [expanded, setExpanded] = useState(true);
 
@@ -312,7 +292,7 @@ function PreviewModal({ item, category, terms, open, onClose }: {
 }) {
     const statusText = useStatusText(category ?? '', item?.status);
     if (!item || !category) return null;
-    const meta = categoryMeta[category] || { label: category, singularLabel: category, icon: FileQuestion, color: 'text-slate-400', borderColor: '' };
+    const meta = searchCategoryMeta(category);
     const Icon = meta.icon;
 
     const allFields = item.fields || {};

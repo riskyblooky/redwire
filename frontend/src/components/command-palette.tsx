@@ -12,6 +12,9 @@
  *    filter across name + client name.
  *  - **Navigate**: top-level nav destinations (dashboard, engagements,
  *    calendar, planning, admin, profile, imports, help).
+ *  - **Search results**: once something is typed, the top global-search
+ *    hits per kind (the same /search API and permissions as the search
+ *    page), plus a row that opens the full results.
  *
  * Vim-style two-key sequences work when the palette is CLOSED:
  *   N F  — new finding
@@ -44,7 +47,12 @@ import {
     CommandSeparator,
     CommandShortcut,
 } from '@/components/ui/command';
+import { defaultFilter } from 'cmdk';
 import { useEngagements } from '@/lib/hooks/use-engagements';
+import { useGlobalSearch } from '@/lib/hooks/use-search';
+import { searchCategoryMeta } from '@/lib/search-categories';
+import { useDebounce } from '@/lib/hooks/use-debounce';
+import { Spinner } from '@/components/ui/spinner';
 import { useAuthStore } from '@/stores/auth-store';
 import { ADMIN_SURFACE_PERMISSIONS } from '@/lib/admin-tabs';
 import { useGlobalPermissions } from '@/lib/hooks/use-permissions';
@@ -62,7 +70,20 @@ import {
     Server,
     StickyNote,
     ArrowRight,
+    Search,
 } from 'lucide-react';
+
+/** cmdk value prefix of the "see all results" row (query last, so it ranks below the hits). */
+const SEE_ALL = 'see all search results ';
+
+/** cmdk's fuzzy scoring, except search hits (already matched by the server)
+ *  score just below a good command match and "see all" ranks last. */
+const SEARCH_HIT = 'search-hit ';
+function paletteFilter(value: string, search: string, keywords?: string[]): number {
+    if (value.startsWith(SEE_ALL)) return 0.01;
+    if (value.startsWith(SEARCH_HIT)) return 0.5;
+    return defaultFilter(value, search, keywords);
+}
 
 /** Sniff the current engagement id from /engagements/[id]/* URLs. */
 function useCurrentEngagementId(): string | null {
@@ -218,6 +239,30 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
         return false;
     });
 
+    // Global search: the top hits per kind for what's typed (paletteFilter
+    // keeps them; the server already decided they match).
+    const [query, setQuery] = useState('');
+    useEffect(() => { if (!open) setQuery(''); }, [open]);
+    const debouncedQuery = useDebounce(query.trim(), 250);
+    const { data: search, isFetching: searching } = useGlobalSearch(open ? debouncedQuery : '', 'relevance', 3);
+    const searchHits = useMemo(
+        () => (search && search.query === debouncedQuery ? search.results : [])
+            .flatMap((cat) => cat.items.map((item) => ({ ...item, category: cat.category }))),
+        [search, debouncedQuery],
+    );
+    // Hits arrive after cmdk has selected a row, and cmdk keeps it. When
+    // that row is only "see all results" or a weak fuzzy command match, move
+    // the selection to the top hit so Enter opens it; a command that matches
+    // what's typed keeps the selection.
+    const [selected, setSelected] = useState('');
+    const queryRef = useRef(query);
+    queryRef.current = query;
+    const topHit = searchHits[0] ? `${SEARCH_HIT}${searchHits[0].category} ${searchHits[0].id}` : '';
+    useEffect(() => {
+        // Weak (fuzzy-only) command matches give way too; a hit scores 0.5.
+        if (topHit) setSelected((cur) => (!cur || paletteFilter(cur, queryRef.current) < 0.5 ? topHit : cur));
+    }, [topHit]);
+
     // Cache-friendly derivations
     const engagementItems = useMemo(
         () => engagements.slice(0, 30).map((e) => ({
@@ -229,10 +274,10 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
     );
 
     return (
-        <CommandDialog open={open} onOpenChange={setOpen}>
-            <CommandInput placeholder="Type a command or search…" />
+        <CommandDialog open={open} onOpenChange={setOpen} commandProps={{ value: selected, onValueChange: setSelected, filter: paletteFilter }}>
+            <CommandInput placeholder="Type a command or search…" value={query} onValueChange={setQuery} />
             <CommandList>
-                <CommandEmpty>No results.</CommandEmpty>
+                <CommandEmpty>{searching ? 'Searching…' : 'No results.'}</CommandEmpty>
 
                 <CommandGroup heading="Create">
                     <CommandItem onSelect={newFinding}>
@@ -332,6 +377,38 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
                         <span>Help / Docs</span>
                     </CommandItem>
                 </CommandGroup>
+                {/* Last: cmdk doesn't re-rank a group that mounts while typing, so a
+                    command matching what's typed stays first and keeps Enter. */}
+                {query.trim() && (
+                    <>
+                        <CommandSeparator />
+                        <CommandGroup heading="Search results">
+                            {searchHits.map((hit) => {
+                                const meta = searchCategoryMeta(hit.category);
+                                const Icon = meta.icon;
+                                return (
+                                    <CommandItem
+                                        key={`${hit.category}:${hit.id}`}
+                                        value={`${SEARCH_HIT}${hit.category} ${hit.id}`}
+                                        onSelect={() => go(hit.url)}
+                                    >
+                                        <Icon className={meta.color} />
+                                        <span className="flex-1 truncate">{hit.title}</span>
+                                        <span className="text-xs text-slate-500 ml-2 shrink-0">{meta.singularLabel}</span>
+                                    </CommandItem>
+                                );
+                            })}
+                            <CommandItem
+                                value={`${SEE_ALL}${query}`}
+                                onSelect={() => go(`/search?q=${encodeURIComponent(query.trim())}`)}
+                            >
+                                {searching ? <Spinner className="h-5 w-5" /> : <Search />}
+                                <span className="flex-1 truncate">See all results for &ldquo;{query.trim()}&rdquo;</span>
+                                <ArrowRight className="text-slate-600" />
+                            </CommandItem>
+                        </CommandGroup>
+                    </>
+                )}
             </CommandList>
         </CommandDialog>
     );
