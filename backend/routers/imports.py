@@ -72,6 +72,15 @@ _SEVERITY_ENUM = {
 }
 
 
+def _fit_asset_type(value: str) -> str:
+    """A parsed asset type, cut to the assets.asset_type column. Parsers take
+    it from the scan file, so it can be any length; preview and commit use
+    the same cut, so the preview shows what will be stored."""
+    from models.asset import Asset
+    limit = Asset.__table__.c.asset_type.type.length
+    return (value or "").strip()[:limit]
+
+
 def _parsed_to_preview(
     parsed: ParsedImportData,
     existing_identifiers: set[str],
@@ -83,7 +92,7 @@ def _parsed_to_preview(
         preview_assets.append(PreviewAsset(
             index=i,
             name=a.name,
-            asset_type=a.asset_type,
+            asset_type=_fit_asset_type(a.asset_type),
             identifier=a.identifier,
             description=a.description,
             ports=[PreviewPort(
@@ -337,7 +346,7 @@ async def commit_import(
                     id=str(uuid.uuid4()),
                     engagement_id=engagement_id,
                     name=parsed_asset.name,
-                    asset_type=canonical_name(parsed_asset.asset_type, type_names) or parsed_asset.asset_type,
+                    asset_type=canonical_name(parsed_asset.asset_type, type_names) or _fit_asset_type(parsed_asset.asset_type),
                     identifier=normalize_identifier(parsed_asset.identifier),
                     description=parsed_asset.description,
                     is_scanned=is_port_scan,
