@@ -147,6 +147,9 @@ def frozen_clock(monkeypatch):
     import utils.reports.pdf.cover as cover
     for mod in (content, md, cover):
         monkeypatch.setattr(mod, "utcnow", lambda: FIXED_NOW)
+    # Reports print the app version; pin it so a release bump isn't a golden diff.
+    import version
+    monkeypatch.setattr(version, "VERSION", "0.0.0-golden")
 
 
 def _check(text: str, name: str):
