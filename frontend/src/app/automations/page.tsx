@@ -741,9 +741,10 @@ function RuleEditor({
                                                     </SelectTrigger>
                                                     <SelectContent>
                                                         <SelectItem value="admin">Admin</SelectItem>
+                                                        <SelectItem value="read_only_admin">Read-only Admin</SelectItem>
                                                         <SelectItem value="team_lead">Team Lead</SelectItem>
                                                         <SelectItem value="operator">Operator</SelectItem>
-                                                        <SelectItem value="viewer">Viewer</SelectItem>
+                                                        <SelectItem value="read_only">Read-only</SelectItem>
                                                     </SelectContent>
                                                 </Select>
                                             </div>

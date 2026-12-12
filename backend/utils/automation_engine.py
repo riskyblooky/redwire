@@ -339,6 +339,10 @@ async def _execute_notify_role(
     from utils.collaboration import create_notification
 
     role = action.get("role", "admin")
+    # The editor used to offer "viewer", which is no role; rules saved with it
+    # meant the read-only accounts.
+    if role == "viewer":
+        role = "read_only"
     message = action.get("message", f"Automation '{rule_name}' triggered")
     link = context.get("link")
     if not link:

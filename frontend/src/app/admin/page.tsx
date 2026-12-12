@@ -51,7 +51,7 @@ import { Badge } from '@/components/ui/badge';
 import {
     Shield, Users, AlertTriangle, CheckCircle2, XCircle, MoreVertical, Trash2, Pencil, UserMinus, UserCheck,
     Settings, Check, Key, Clock, Ticket, Layers, Lock, KeyRound, BookOpen, Brain, Radar, Plus, LayoutGrid,
-    Plug, Mail, History, ListPlus, Filter, Search, X, SlidersHorizontal, ShieldAlert, BarChart3,
+    Plug, Mail, History, ListPlus, Filter, Search, X, SlidersHorizontal, ShieldAlert, BarChart3, Info,
 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
@@ -402,6 +402,9 @@ export default function AdminPage() {
                             <History className="h-3.5 w-3.5" /> Audit
                         </TabsTrigger>
 )}
+<TabsTrigger value="about" className="rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-200 data-[state=active]:bg-slate-500/10 data-[state=active]:text-slate-200 data-[state=active]:shadow-[0_0_12px_rgba(148,163,184,0.15)] hover:bg-slate-800/60 hover:text-slate-200 gap-1.5">
+                            <Info className="h-3.5 w-3.5" /> About
+                        </TabsTrigger>
                     </TabsList>
 
                     {show('users') && (

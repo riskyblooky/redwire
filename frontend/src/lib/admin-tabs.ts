@@ -30,8 +30,11 @@ export const ADMIN_TAB_PERMISSIONS: Record<string, string[]> = {
 export const ADMIN_TAB_ORDER = [
     'users', 'security', 'usage', 'permissions', 'policies', 'registration-codes', 'types', 'authentication',
     'api-tokens', 'wordlists', 'ai', 'skills', 'widgets', 'custom-fields',
-    'plugins', 'email', 'audit',
+    'plugins', 'email', 'audit', 'about',
 ];
+
+/** Tabs anyone who can enter the admin area sees (version and build info). */
+const OPEN_ADMIN_TABS = new Set(['about']);
 
 /** The union of delegatable admin-surface permissions — holding ANY of these
  *  grants entry to the admin area (in addition to the admin roles). */
@@ -42,7 +45,7 @@ export const ADMIN_SURFACE_PERMISSIONS: string[] = Array.from(
 /** Can this user see a given admin tab? Admin roles see everything; otherwise
  *  the user must hold one of the tab's permissions. */
 export function canSeeAdminTab(tab: string, isAdminView: boolean, perms: string[]): boolean {
-    if (isAdminView) return true;
+    if (isAdminView || OPEN_ADMIN_TABS.has(tab)) return true;
     const required = ADMIN_TAB_PERMISSIONS[tab] || [];
     return required.length > 0 && required.some((p) => perms.includes(p));
 }

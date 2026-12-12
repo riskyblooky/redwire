@@ -225,3 +225,28 @@ async def test_approved_runbook_applies_frozen_content(client, db_session, make_
     assert applied.status_code == 204, applied.text
     tc = (await db_session.execute(select(TestCase).where(TestCase.engagement_id == eng.id))).scalar_one()
     assert tc.description == "original body"
+
+
+async def test_applied_runbook_keeps_template_attack_techniques(client, db_session, make_user, authenticate_as):
+    """Applying a runbook copies each template's ATT&CK techniques onto the
+    test case it creates (they used to be dropped)."""
+    from models.associations import TestCaseAttackTechnique
+    from models.runbook import Runbook, RunbookItem
+    from models.testcase import TestCase
+    admin = await make_user(role="admin")
+    tpl = TestCaseTemplate(id=str(uuid.uuid4()), title="Kerberoast", category="Recon", description="d",
+                           status=TemplateStatus.PUBLISHED, created_by=admin.id,
+                           attack_technique_ids=["T1558.003", "T1087", "T1558.003"])
+    rb = Runbook(id=str(uuid.uuid4()), name="rb", runbook_type="Recon", status=TemplateStatus.PUBLISHED,
+                 created_by=admin.id)
+    db_session.add_all([tpl, rb])
+    await db_session.flush()
+    db_session.add(RunbookItem(id=str(uuid.uuid4()), runbook_id=rb.id, template_id=tpl.id, sort_order=0))
+    eng = await _make_engagement(db_session)
+    await db_session.commit()
+    authenticate_as(admin)
+    assert (await client.post(f"/runbooks/{rb.id}/apply/{eng.id}")).status_code == 204
+    tc = (await db_session.execute(select(TestCase).where(TestCase.engagement_id == eng.id))).scalar_one()
+    techniques = (await db_session.execute(select(TestCaseAttackTechnique.technique_id)
+                                           .where(TestCaseAttackTechnique.testcase_id == tc.id))).scalars().all()
+    assert sorted(techniques) == ["T1087", "T1558.003"]

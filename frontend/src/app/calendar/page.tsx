@@ -20,6 +20,7 @@
  */
 'use client';
 
+import { ENGAGEMENT_ACTIVE, ENGAGEMENT_TERMINAL } from '@/lib/engagement-status';
 import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
@@ -185,12 +186,13 @@ export default function CalendarPage() {
         const now = new Date();
         const soon = addDays(now, 7);
 
-        // Active engagements (in_progress)
-        const active = allEngagements.filter(e => e.status === 'in_progress');
+        // Active = the same set the rest of the app counts (planning, in
+        // progress, reporting); statuses are stored upper case.
+        const active = allEngagements.filter(e => ENGAGEMENT_ACTIVE.has(e.status));
 
         // Engagements ending within 7 days
         const endingSoon = allEngagements.filter(e => {
-            if (!e.end_date || e.status === 'completed' || e.status === 'cancelled') return false;
+            if (!e.end_date || e.status === ENGAGEMENT_TERMINAL) return false;
             const end = parseISO(e.end_date);
             return isAfter(end, now) && isBefore(end, soon);
         });
@@ -210,7 +212,7 @@ export default function CalendarPage() {
         // Proposed engagements can land in the list with a null start_date —
         // treat them as not-yet-scheduled and skip.
         const thisMonthEngs = allEngagements.filter(e => {
-            if (e.status === 'completed' || e.status === 'cancelled') return false;
+            if (e.status === ENGAGEMENT_TERMINAL) return false;
             if (!e.start_date) return false;
             const start = parseISO(e.start_date);
             const end = e.end_date ? parseISO(e.end_date) : addDays(now, 365);

@@ -5,7 +5,7 @@
  * an engagement:
  *
  * **Step 1 — Upload**: Drag-and-drop zone with engagement selector
- * and supported format badges (Nessus, Burp, Nuclei, Nmap, httpx, NetExec, CSV, XLSX).
+ * and supported format badges (Nessus, Burp, Nuclei, Nmap, httpx, NetExec).
  *
  * **Step 2 — Preview**: Two-tab view (Assets / Findings) showing
  * parsed results with duplicate indicators, severity badges, and
@@ -75,11 +75,10 @@ const TOOL_BADGES: Record<string, { label: string; color: string }> = {
 /* ── Supported format badges ────────────────────────────────────── */
 
 const FORMATS = [
-    { ext: '.nessus', tool: 'Nessus / OpenVAS', color: 'text-green-400' },
+    { ext: '.nessus', tool: 'Nessus', color: 'text-green-400' },
     { ext: '.xml', tool: 'Burp Suite / Nmap', color: 'text-orange-400' },
     { ext: '.json / .jsonl', tool: 'Nuclei / httpx', color: 'text-purple-400' },
     { ext: '.txt / .log', tool: 'NetExec (nxc)', color: 'text-rose-400' },
-    { ext: '.csv / .xlsx', tool: 'Spreadsheet', color: 'text-blue-400' },
 ];
 
 /* ── Step Indicator ─────────────────────────────────────────────── */
@@ -372,6 +371,29 @@ export default function ImportsPage() {
         }
     }, [previewMutation, selectedEngagement]);
 
+    // Changing the target engagement on the preview step re-runs the
+    // duplicate check against the new engagement. The file parses the same,
+    // so the row selections still line up; only the duplicate flags change.
+    const previewSeq = useRef(0);
+    const changePreviewEngagement = useCallback(async (engagementId: string) => {
+        setSelectedEngagement(engagementId);
+        if (!selectedFile) return;
+        const seq = ++previewSeq.current;
+        try {
+            const data = await previewMutation.mutateAsync({
+                file: selectedFile,
+                engagementId: engagementId || undefined,
+            });
+            if (seq === previewSeq.current) setPreview(data);
+        } catch (err) {
+            if (seq === previewSeq.current) {
+                toast.error('Could not re-check duplicates', {
+                    description: apiErrorMessage(err, 'Unknown error'),
+                });
+            }
+        }
+    }, [previewMutation, selectedFile]);
+
     const handleDrop = useCallback((e: React.DragEvent) => {
         e.preventDefault();
         setIsDragOver(false);
@@ -537,7 +559,7 @@ export default function ImportsPage() {
                                 ref={fileInputRef}
                                 type="file"
                                 className="hidden"
-                                accept=".nessus,.xml,.json,.jsonl,.txt,.log,.csv,.xlsx,.xls"
+                                accept=".nessus,.xml,.json,.jsonl,.txt,.log"
                                 onChange={(e) => {
                                     const file = e.target.files?.[0];
                                     if (file) handleFile(file);
@@ -570,7 +592,7 @@ export default function ImportsPage() {
                                                 Drop a scanner output file here, or click to browse
                                             </p>
                                             <p className="text-slate-600 text-sm mt-1">
-                                                Supports Nessus, Burp Suite, Nuclei, Nmap, httpx, NetExec, CSV, and XLSX
+                                                Supports Nessus, Burp Suite, Nuclei, Nmap, httpx and NetExec
                                             </p>
                                         </div>
                                     </>
@@ -940,7 +962,8 @@ export default function ImportsPage() {
                                         </Badge>
                                         <select
                                             value={selectedEngagement}
-                                            onChange={(e) => setSelectedEngagement(e.target.value)}
+                                            onChange={(e) => { if (e.target.value) void changePreviewEngagement(e.target.value); }}
+                                            disabled={previewMutation.isPending}
                                             className="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs text-white focus:border-primary focus:outline-none"
                                         >
                                             <option value="">Change...</option>

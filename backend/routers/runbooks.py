@@ -668,6 +668,13 @@ async def apply_runbook_to_engagement(
             created_by=current_user.id,
         )
         db.add(testcase)
+        # The template's ATT&CK techniques come along (runbook items have no
+        # frozen copy of them, so a frozen item takes its template's current
+        # mapping), or the engagement's ATT&CK coverage misses them.
+        if template is not None:
+            from models.associations import TestCaseAttackTechnique
+            for tid in dict.fromkeys(template.attack_technique_ids or []):
+                db.add(TestCaseAttackTechnique(testcase_id=testcase_id, technique_id=tid))
         runbook_item_id_to_testcase_id[item.id] = testcase_id
         created_testcases.append(testcase)
         used_template_ids.append(item.template_id)
