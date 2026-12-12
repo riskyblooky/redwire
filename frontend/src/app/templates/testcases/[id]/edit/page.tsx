@@ -14,6 +14,7 @@
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
 import { useGlobalPermission, useGlobalPermissions } from '@/lib/hooks/use-permissions';
 import { useState } from 'react';
+import type { AiDraftTarget } from '@/lib/types';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth-store';
 import {
@@ -84,6 +85,13 @@ export default function TestCaseTemplateEditPage() {
     const [steps, setSteps] = useState('');
     const [expectedResult, setExpectedResult] = useState('');
     const [attackTechniqueIds, setAttackTechniqueIds] = useState<string[]>([]);
+    // Draft with AI: the saved template is loaded server-side by its id; the
+    // form's values go along too (unsaved edits, or a new template).
+    const draftTarget = (field: string, label: string): AiDraftTarget => {
+        const recordContext: Record<string, string> = { Title: title, Category: category, Description: description, Steps: steps, 'Expected result': expectedResult };
+        delete recordContext[label];
+        return { resourceType: 'testcase_template', field, resourceId: templateId, recordContext };
+    };
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const [initialSnapshot, setInitialSnapshot] = useState(() => JSON.stringify({
         title: '', category: '', description: '', steps: '', expectedResult: '', attackTechniqueIds: [] as string[],
@@ -249,7 +257,7 @@ export default function TestCaseTemplateEditPage() {
                                 onChange={setDescription}
                                 placeholder="What this test case verifies..."
                                 minHeight="200px"
-                                fieldContext={{ resourceType: 'testcase template', fieldName: 'Description' }}
+                                fieldContext={{ resourceType: 'testcase template', fieldName: 'Description', draft: draftTarget('description', 'Description') }}
                             />
                         </CardContent>
                     </Card>
@@ -263,7 +271,7 @@ export default function TestCaseTemplateEditPage() {
                                 onChange={setSteps}
                                 placeholder="Step-by-step test procedure..."
                                 minHeight="200px"
-                                fieldContext={{ resourceType: 'testcase template', fieldName: 'Steps' }}
+                                fieldContext={{ resourceType: 'testcase template', fieldName: 'Steps', draft: draftTarget('steps', 'Steps') }}
                             />
                         </CardContent>
                     </Card>
@@ -277,7 +285,7 @@ export default function TestCaseTemplateEditPage() {
                                 onChange={setExpectedResult}
                                 placeholder="What should happen if the test passes..."
                                 minHeight="150px"
-                                fieldContext={{ resourceType: 'testcase template', fieldName: 'Expected Result' }}
+                                fieldContext={{ resourceType: 'testcase template', fieldName: 'Expected Result', draft: draftTarget('expected_result', 'Expected result') }}
                             />
                         </CardContent>
                     </Card>

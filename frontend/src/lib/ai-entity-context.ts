@@ -78,3 +78,39 @@ export function buildAssetContext(a: AssetContextSource | null | undefined): Ctx
         Status: a.status,
     });
 }
+
+/** A new finding's form for Draft with AI (`recordContext`): the facts above
+ *  plus its narrative fields other than the one being drafted. The record
+ *  isn't saved yet, so the backend has nothing to load. */
+export interface FindingDraftSource extends FindingContextSource {
+    description?: string; impact?: string; steps_to_reproduce?: string;
+    technical_details?: string; mitigations?: string; references?: string;
+}
+
+const FINDING_NARRATIVE: [keyof FindingDraftSource, string][] = [
+    ['description', 'Description'], ['impact', 'Impact'], ['steps_to_reproduce', 'Steps to reproduce'],
+    ['technical_details', 'Technical details'], ['mitigations', 'Mitigations'], ['references', 'References'],
+];
+
+export function buildFindingDraftContext(f: FindingDraftSource | null | undefined, skip: string): Ctx {
+    if (!f) return {};
+    const ctx = buildFindingContext(f);
+    for (const [key, label] of FINDING_NARRATIVE) if (key !== skip) ctx[label] = f[key];
+    return compact(ctx);
+}
+
+/** A new test case's form for Draft with AI, as buildFindingDraftContext. */
+export interface TestcaseDraftSource extends TestcaseContextSource {
+    description?: string; steps?: string; expected_result?: string;
+}
+
+const TESTCASE_NARRATIVE: [keyof TestcaseDraftSource, string][] = [
+    ['description', 'Description'], ['steps', 'Steps'], ['expected_result', 'Expected result'],
+];
+
+export function buildTestcaseDraftContext(t: TestcaseDraftSource | null | undefined, skip: string): Ctx {
+    if (!t) return {};
+    const ctx = buildTestcaseContext(t);
+    for (const [key, label] of TESTCASE_NARRATIVE) if (key !== skip) ctx[label] = t[key];
+    return compact(ctx);
+}

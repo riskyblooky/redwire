@@ -57,6 +57,8 @@ import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useSnapshotDirty } from '@/lib/hooks/use-snapshot-dirty';
 import { Spinner } from '@/components/ui/spinner';
+import { AiDraftButton } from '@/components/ui/ai-draft-button';
+import { applyDraftText } from '@/lib/ai-draft';
 import { AccessDenied } from '@/components/ui/access-denied';
 
 // ─── Types ────────────────────────────────────────────────────────
@@ -100,6 +102,11 @@ function flattenTree(nodes: TreeNode[]): RunbookItemCreate[] {
     };
     walk(nodes);
     return items;
+}
+
+/** The tree's test case titles, depth first (Draft with AI context). */
+function treeTitles(nodes: TreeNode[]): string[] {
+    return nodes.flatMap(n => [n.template?.title ?? '', ...treeTitles(n.children)]).filter(Boolean);
 }
 
 function deepCloneTree(nodes: TreeNode[]): TreeNode[] {
@@ -573,7 +580,23 @@ export default function RunbookEditorPage() {
                                     </Select>
                                 </div>
                                 <div>
-                                    <Label className="text-slate-300">Description</Label>
+                                    <div className="flex items-center justify-between">
+                                        <Label className="text-slate-300">Description</Label>
+                                        <AiDraftButton
+                                            fieldLabel="Description"
+                                            target={{
+                                                resourceType: 'runbook_template', field: 'description',
+                                                resourceId: isNew ? undefined : runbookId,
+                                                // The form's values: unsaved edits, or a new runbook.
+                                                recordContext: {
+                                                    Name: name, Type: runbookType,
+                                                    'Test cases': treeTitles(tree).slice(0, 60).join('; '),
+                                                },
+                                            }}
+                                            getCurrentText={() => description}
+                                            onApply={(text, mode) => setDescription(prev => applyDraftText(prev, text, mode))}
+                                        />
+                                    </div>
                                     <Textarea
                                         value={description}
                                         onChange={e => setDescription(e.target.value)}

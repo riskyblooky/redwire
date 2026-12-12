@@ -7,7 +7,7 @@ license like the rest of the source.
 | File | Purpose | Used by |
 |---|---|---|
 | `review-checklist.md` | What the reviewer looks for in a draft field, by severity | The editor's **Review** action (`mode: "review"` on `/ai/chat`) |
-| `field-writing.md` | What each record field is for, how to write it, with examples, and rules for an assistant drafting one | Not wired in yet |
+| `field-writing.md` | What each record field is for and how to write it | **Draft with AI** (`POST /ai/draft`): the target field's paragraph plus the Voice section |
 | `evidence-standards.md` | What a finding of each type must show, and what is not enough on its own | Not wired in yet |
 
 `backend/utils/writing_skills.py` reads these from disk and builds the prompt

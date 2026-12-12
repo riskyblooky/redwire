@@ -145,7 +145,7 @@ export function FindingMarkdownField({ finding, field, canEdit, saveField, previ
             resourceId={finding.id}
             field={field}
             engagementId={finding.engagement_id}
-            fieldContext={{ resourceType: 'finding', fieldName: field, entityContext: buildFindingContext(finding) }}
+            fieldContext={{ resourceType: 'finding', fieldName: field, entityContext: buildFindingContext(finding), draft: { resourceType: 'finding', field, resourceId: finding.id } }}
             previewWrapperClassName={previewWrapperClassName}
             emptyText={emptyText ?? NARRATIVE_EMPTY_TEXT[field]}
         />

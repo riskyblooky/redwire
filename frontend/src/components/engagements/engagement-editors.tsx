@@ -76,11 +76,25 @@ export function EngagementDetailsFields<V extends EngagementDetailsValue>({
     clientLocked?: boolean;
 }) {
     const context = buildEngagementContext(value);
+    // Draft with AI loads the saved engagement by id; the form's values go
+    // along (a new engagement has nothing saved yet).
+    const draftContext = (field: 'description' | 'scope' | 'objectives') => {
+        const ctx: Record<string, string | number | null | undefined> = {
+            ...context,
+            'Start date': value.start_date, 'End date': value.end_date,
+            Description: value.description, Scope: value.scope, Objectives: value.objectives,
+        };
+        delete ctx[field.charAt(0).toUpperCase() + field.slice(1)];
+        return ctx;
+    };
     const markdown = (field: 'description' | 'scope' | 'objectives', fieldName: string, placeholder: string, minHeight: string) => (
         <MarkdownEditor engagementId={engagementId} id={field} value={value[field]}
             onChange={val => onChange({ [field]: val } as Partial<V>)}
             placeholder={placeholder} minHeight={minHeight}
-            fieldContext={{ resourceType: 'engagement', fieldName, entityContext: context }} />
+            fieldContext={{
+                resourceType: 'engagement', fieldName, entityContext: context,
+                draft: { resourceType: 'engagement', field, resourceId: engagementId, recordContext: draftContext(field) },
+            }} />
     );
     return (
         <>

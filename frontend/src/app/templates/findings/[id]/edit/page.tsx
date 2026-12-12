@@ -14,6 +14,7 @@
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
 import { useGlobalPermission, useGlobalPermissions } from '@/lib/hooks/use-permissions';
 import { useState } from 'react';
+import type { AiDraftTarget } from '@/lib/types';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth-store';
 import { useFindingTemplate, useCreateFindingTemplate, useUpdateFindingTemplate } from '@/lib/hooks/use-finding-templates';
@@ -86,6 +87,13 @@ export default function FindingTemplateEditPage() {
     const [mitigations, setMitigations] = useState('');
     const [references, setReferences] = useState('');
     const [attackTechniqueIds, setAttackTechniqueIds] = useState<string[]>([]);
+    // Draft with AI: the saved template is loaded server-side by its id; the
+    // form's values go along too (unsaved edits, or a new template).
+    const draftTarget = (field: string, label: string): AiDraftTarget => {
+        const recordContext: Record<string, string> = { Title: title, Category: category, Description: description, Impact: impact, Mitigations: mitigations, References: references };
+        delete recordContext[label];
+        return { resourceType: 'finding_template', field, resourceId: templateId, recordContext };
+    };
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const [initialSnapshot, setInitialSnapshot] = useState(() => JSON.stringify({
         title: '', category: '', description: '', impact: '', mitigations: '', references: '', attackTechniqueIds: [] as string[],
@@ -250,7 +258,7 @@ export default function FindingTemplateEditPage() {
                                 onChange={setDescription}
                                 placeholder="Detailed description of the finding..."
                                 minHeight="200px"
-                                fieldContext={{ resourceType: 'finding template', fieldName: 'Description' }}
+                                fieldContext={{ resourceType: 'finding template', fieldName: 'Description', draft: draftTarget('description', 'Description') }}
                             />
                         </CardContent>
                     </Card>
@@ -264,7 +272,7 @@ export default function FindingTemplateEditPage() {
                                 onChange={setImpact}
                                 placeholder="Business/technical impact..."
                                 minHeight="150px"
-                                fieldContext={{ resourceType: 'finding template', fieldName: 'Impact' }}
+                                fieldContext={{ resourceType: 'finding template', fieldName: 'Impact', draft: draftTarget('impact', 'Impact') }}
                             />
                         </CardContent>
                     </Card>
@@ -278,7 +286,7 @@ export default function FindingTemplateEditPage() {
                                 onChange={setMitigations}
                                 placeholder="Recommended remediation steps..."
                                 minHeight="150px"
-                                fieldContext={{ resourceType: 'finding template', fieldName: 'Mitigations' }}
+                                fieldContext={{ resourceType: 'finding template', fieldName: 'Mitigations', draft: draftTarget('mitigations', 'Mitigations') }}
                             />
                         </CardContent>
                     </Card>
@@ -295,7 +303,7 @@ export default function FindingTemplateEditPage() {
                                 onChange={setReferences}
                                 placeholder={'- [CWE-89: SQL Injection](https://cwe.mitre.org/data/definitions/89.html)\n- [OWASP SQLi Prevention](https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html)'}
                                 minHeight="150px"
-                                fieldContext={{ resourceType: 'finding template', fieldName: 'References' }}
+                                fieldContext={{ resourceType: 'finding template', fieldName: 'References', draft: draftTarget('references', 'References') }}
                             />
                         </CardContent>
                     </Card>

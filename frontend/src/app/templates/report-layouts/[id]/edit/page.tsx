@@ -442,6 +442,19 @@ export default function ReportLayoutTemplateEditPage() {
                                                 onChange={val => updateSectionContent(selectedSectionIdx!, val)}
                                                 placeholder="Write your section content here..."
                                                 minHeight="350px"
+                                                fieldContext={{
+                                                    resourceType: 'report layout template section',
+                                                    fieldName: selectedSection.title || 'Section',
+                                                    entityContext: { Section: selectedSection.title, Template: name },
+                                                    // The saved template is loaded by id; its sections are
+                                                    // re-created on save, so the section goes by title.
+                                                    draft: {
+                                                        resourceType: 'report_layout_template_section', field: 'content',
+                                                        resourceId: isNew ? undefined : templateId,
+                                                        sectionTitle: selectedSection.title,
+                                                        recordContext: { 'Template name': name, 'Template description': description },
+                                                    },
+                                                }}
                                             />
                                         </div>
                                     ) : (

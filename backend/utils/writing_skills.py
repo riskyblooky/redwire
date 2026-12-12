@@ -13,9 +13,9 @@ from functools import lru_cache
 _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 _SKILLS_ROOT = os.path.normpath(os.path.join(_THIS_DIR, "..", "ai_skills"))
 
-# Logical name → file on disk. Only the review checklist is used today; the
-# field-writing guide and the evidence standards are there for the generation
-# and review prompts to pick up later.
+# Logical name → file on disk. The review checklist feeds the Review action,
+# the field-writing guide feeds Draft with AI (field_writing_guidance); the
+# evidence standards are there for a later prompt to pick up.
 _SKILL_FILES = {
     "review_checklist": os.path.join(_SKILLS_ROOT, "review-checklist.md"),
     "field_writing": os.path.join(_SKILLS_ROOT, "field-writing.md"),
@@ -137,3 +137,115 @@ def build_review_system_prompt(
         f"{draft}\n"
         "=== END DRAFT ==="
     )
+
+
+# field-writing.md: each "## Heading" is a record kind; within it, a paragraph
+# opening "**Label.**" is one field's guidance. These map headings and labels
+# to the draft endpoint's resource and field keys.
+_GUIDE_HEADINGS = {
+    "findings": "finding",
+    "test cases": "testcase",
+    "engagements": "engagement",
+    "assets": "asset",
+    "report sections": "report_section",
+    "runbooks": "runbook",
+    "templates": "templates",
+}
+# Draft resource types → the guide's section for their fields.
+_GUIDE_KIND = {
+    "finding": "finding",
+    "finding_template": "finding",
+    "testcase": "testcase",
+    "testcase_template": "testcase",
+    "engagement": "engagement",
+    "asset": "asset",
+    "report_section": "report_section",
+    "report_layout_template_section": "report_section",
+    "runbook_template": "runbook",
+}
+_TEMPLATE_TYPES = {"finding_template", "testcase_template", "report_layout_template_section"}
+
+
+def _norm_label(label: str) -> str:
+    return label.strip().rstrip(".").strip().lower().replace(" ", "_")
+
+
+@lru_cache(maxsize=None)
+def _field_guide() -> dict[str, dict[str, str]]:
+    """field-writing.md parsed into {kind: {field: text}}. A field's block is
+    its "**Label.**" paragraph and everything after it (lists, examples) up to
+    the next label or heading. Text under a heading that belongs to no field
+    is kept under the key "": the heading's intro, and prose paragraphs
+    trailing its last field (e.g. "Faults to avoid across a finding")."""
+    import re
+    label_re = re.compile(r"^\*\*([^*]+?)\*\*")
+    blocks: dict[str, list[tuple[str, list[str]]]] = {}
+    kind = ""
+    for line in _read("field_writing").splitlines():
+        if line.startswith("## "):
+            title = line[3:].strip().lower()
+            kind = _GUIDE_HEADINGS.get(title, title)
+            blocks.setdefault(kind, [("", [])])
+            continue
+        if not kind:
+            continue
+        m = label_re.match(line)
+        if m:
+            blocks[kind].append((_norm_label(m.group(1)), [line]))
+        else:
+            blocks[kind][-1][1].append(line)
+
+    out: dict[str, dict[str, str]] = {}
+    for kind, items in blocks.items():
+        fields: dict[str, str] = {}
+        general = ["\n".join(items[0][1]).strip()]
+        for i, (key, lines) in enumerate(items[1:], start=1):
+            paras = [p.strip() for p in "\n".join(lines).split("\n\n") if p.strip()]
+            if i == len(items) - 1:
+                # Plain prose after the last field's own paragraph is about
+                # the whole kind, not that field.
+                while len(paras) > 1 and paras[-1][:1].isalpha():
+                    general.append(paras.pop())
+            fields[key] = "\n\n".join(paras)
+        fields[""] = "\n\n".join(g for g in general if g)
+        out[kind] = fields
+    return out
+
+
+def _report_section_key(section_title: str) -> str:
+    """Which report-section paragraph fits a text section, by its title."""
+    t = (section_title or "").lower()
+    if "executive" in t or "summary" in t:
+        return "executive_summary"
+    if "scope" in t or "method" in t:
+        return "scope_and_methodology"
+    if "conclusion" in t or "closing" in t:
+        return "conclusion"
+    return "other_sections"
+
+
+def field_writing_guidance(resource_type: str, field: str, section_title: str = "") -> str:
+    """The part of field-writing.md a draft of this field needs: the Voice
+    rules, the target field's paragraph, and the template note for
+    templates. "" when the guide isn't on disk."""
+    guide = _field_guide()
+    if not guide:
+        return ""
+    kind = _GUIDE_KIND.get(resource_type, resource_type)
+    key = _report_section_key(section_title) if kind == "report_section" else _norm_label(field)
+    parts = []
+    for heading in ("voice", "rules for an assistant drafting a field"):
+        text = guide.get(heading, {}).get("", "").strip()
+        if text:
+            parts.append(f"{heading.capitalize()}:\n{text}")
+    general = guide.get(kind, {}).get("", "").strip()
+    if general:
+        parts.append(general)
+    para = guide.get(kind, {}).get(key, "").strip()
+    if para:
+        parts.append("This field:\n" + para)
+    if resource_type in _TEMPLATE_TYPES:
+        note = guide.get("templates", {}).get("", "").strip()
+        if note:
+            parts.append("Templates:\n" + note)
+    return "\n\n".join(parts)

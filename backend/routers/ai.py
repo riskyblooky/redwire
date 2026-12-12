@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 import httpx
+from dataclasses import dataclass
 
 from database import get_db
 from models.user import User
@@ -175,6 +176,52 @@ async def _get_ai_settings(db: AsyncSession) -> dict:
     result = await db.execute(select(AiSetting))
     rows = result.scalars().all()
     return {r.key: r.value for r in rows}
+
+
+@dataclass(frozen=True)
+class _ProviderConfig:
+    """How to reach the admin's OpenAI-compatible provider: the settings
+    every completion call needs, resolved once per request."""
+    api_url: str
+    api_key: str
+    model: str
+    tls_verify: bool
+    custom_headers: dict
+    extra_query: dict
+    request_timeout: float
+    streaming_on: bool
+
+    def headers(self) -> dict:
+        return _merge_headers(
+            {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+            self.custom_headers,
+        )
+
+
+def _require_provider(settings: dict) -> _ProviderConfig:
+    """The provider config, or the refusal every AI completion route gives:
+    403 while the admin has AI off, 400 with no API key. Raised before any
+    stream starts, so the client gets a plain HTTP error."""
+    if settings.get("ai_enabled", "false").lower() != "true":
+        raise HTTPException(status_code=403, detail="AI assistant is disabled")
+    api_key = settings.get("ai_api_key", "")
+    if not api_key:
+        raise HTTPException(status_code=400, detail="API key not configured")
+    return _ProviderConfig(
+        api_url=settings.get("ai_api_url", "https://api.openai.com/v1").rstrip("/"),
+        api_key=api_key,
+        model=settings.get("ai_default_model", "gpt-4o"),
+        tls_verify=_ai_tls_verify(settings),
+        custom_headers=_ai_custom_headers(settings),
+        extra_query=_ai_extra_query(settings),
+        request_timeout=_ai_request_timeout(settings),
+        streaming_on=_ai_streaming_enabled(settings),
+    )
+
+
+def _ai_http_client(cfg: _ProviderConfig) -> httpx.AsyncClient:
+    """The HTTP client for one provider call (a seam the tests replace)."""
+    return httpx.AsyncClient(timeout=cfg.request_timeout, verify=cfg.tls_verify)
 
 
 # ── schemas ───────────────────────────────────────────────────────────
@@ -541,6 +588,81 @@ def _sse(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
 
 
+async def _stream_completion(cfg: _ProviderConfig, messages: list[dict]):
+    """One tool-free completion as SSE ``chunk`` events (no ``done``; the
+    caller ends the stream). Streams when the admin's toggle is on; otherwise
+    fetches the whole answer and sends it as ONE OpenAI-style delta, so the
+    frontend parser (lib/ai-chat-stream.ts) can't tell the modes apart.
+    Corporate proxies that strip event-stream buffering fall through cleanly
+    this way. Provider errors and empty answers become ``{"error": ...}``
+    chunks. Shared by /ai/chat's final answer and /ai/draft."""
+    if cfg.streaming_on:
+        async with _ai_http_client(cfg) as client:
+            async with client.stream(
+                "POST",
+                f"{cfg.api_url}/chat/completions",
+                headers=cfg.headers(),
+                params=cfg.extra_query or None,
+                json={"model": cfg.model, "messages": messages, "stream": True},
+            ) as resp:
+                if resp.status_code != 200:
+                    body = await resp.aread()
+                    yield _sse("chunk", {"error": f"API error {resp.status_code}: {body.decode()[:200]}"})
+                    return
+                # Track whether any actual content came through and the last
+                # finish_reason, so we can explain an empty answer (e.g. a
+                # reasoning model that spent its whole token budget "thinking"
+                # and hit `length` before writing any content — the delta
+                # carries reasoning_content, not content, so nothing streams).
+                content_seen = False
+                last_finish = None
+                async for line in resp.aiter_lines():
+                    # SSE makes the space after "data:" optional and some
+                    # upstreams omit it: match the colon only, strip after.
+                    if not line.startswith("data:"):
+                        continue
+                    payload_str = line[5:].strip()
+                    if payload_str == "[DONE]":
+                        continue
+                    # Pass the provider's chunk through unchanged under our
+                    # ``chunk`` event; the frontend parses the OpenAI delta.
+                    try:
+                        parsed = json.loads(payload_str)
+                    except json.JSONDecodeError:
+                        yield _sse("chunk", {"error": "malformed upstream chunk"})
+                        continue
+                    choice0 = (parsed.get("choices") or [{}])[0]
+                    if (choice0.get("delta") or {}).get("content"):
+                        content_seen = True
+                    if choice0.get("finish_reason"):
+                        last_finish = choice0["finish_reason"]
+                    yield _sse("chunk", parsed)
+                if not content_seen:
+                    yield _sse("chunk", {"error": _empty_completion_message(last_finish)})
+        return
+
+    async with _ai_http_client(cfg) as client:
+        resp = await client.post(
+            f"{cfg.api_url}/chat/completions",
+            headers=cfg.headers(),
+            params=cfg.extra_query or None,
+            json={"model": cfg.model, "messages": messages, "stream": False},
+        )
+    if resp.status_code != 200:
+        yield _sse("chunk", {"error": f"API error {resp.status_code}: {resp.text[:200]}"})
+        return
+    text, finish = "", None
+    try:
+        choice0 = resp.json()["choices"][0]
+        text = choice0["message"].get("content", "") or ""
+        finish = choice0.get("finish_reason")
+    except (KeyError, IndexError, TypeError, ValueError):
+        text = ""
+    if not text:
+        text = _empty_completion_message(finish)
+    yield _sse("chunk", {"choices": [{"delta": {"content": text}, "finish_reason": "stop"}]})
+
+
 @router.post("/chat", response_class=StreamingResponse,
              responses={200: {"content": {"text/event-stream": {}}, "description": "Server-sent events"}})
 async def ai_chat(
@@ -577,20 +699,10 @@ async def ai_chat(
     tool_caller = ToolCaller.from_request(http_request)
     settings = await _get_ai_settings(db)
 
-    if settings.get("ai_enabled", "false").lower() != "true":
-        raise HTTPException(status_code=403, detail="AI assistant is disabled")
-
-    api_url = settings.get("ai_api_url", "https://api.openai.com/v1").rstrip("/")
-    api_key = settings.get("ai_api_key", "")
-    model = settings.get("ai_default_model", "gpt-4o")
-    tls_verify = _ai_tls_verify(settings)
-    custom_headers = _ai_custom_headers(settings)
-    extra_query = _ai_extra_query(settings)
-    request_timeout = _ai_request_timeout(settings)
-    streaming_on = _ai_streaming_enabled(settings)
-
-    if not api_key:
-        raise HTTPException(status_code=400, detail="API key not configured")
+    cfg = _require_provider(settings)
+    api_url, api_key, model = cfg.api_url, cfg.api_key, cfg.model
+    tls_verify, custom_headers = cfg.tls_verify, cfg.custom_headers
+    extra_query, request_timeout = cfg.extra_query, cfg.request_timeout
 
     # Build system prompt from field context
     field_ctx = request.field_context or {}
@@ -935,116 +1047,9 @@ async def ai_chat(
                 return
 
             # Otherwise (no tools, tools failed, or the loop ended still wanting
-            # tools) make the final call. Streaming or non-streaming based on
-            # ``ai_streaming_enabled``. When streaming is off the whole response
-            # is fetched with a single POST and forwarded as ONE chunk event —
-            # the frontend SSE contract doesn't change, it just fires once.
-            # Corporate proxies that strip event-stream buffering fall through
-            # cleanly this way.
-            base_headers = _merge_headers(
-                {
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": "application/json",
-                },
-                custom_headers,
-            )
-            if streaming_on:
-                async with httpx.AsyncClient(timeout=request_timeout, verify=tls_verify) as client:
-                    payload = {
-                        "model": model,
-                        "messages": api_messages,
-                        "stream": True,
-                    }
-                    async with client.stream(
-                        "POST",
-                        f"{api_url}/chat/completions",
-                        headers=base_headers,
-                        params=extra_query or None,
-                        json=payload,
-                    ) as resp:
-                        if resp.status_code != 200:
-                            body = await resp.aread()
-                            yield _sse("chunk", {
-                                "error": f"API error {resp.status_code}: {body.decode()[:200]}",
-                            })
-                            yield _sse("done", {})
-                            return
-                        # Track whether any actual content came through and the
-                        # last finish_reason, so we can explain an empty answer
-                        # (e.g. a reasoning model that spent its whole token
-                        # budget "thinking" and hit `length` before writing any
-                        # content — the delta carries reasoning_content, not
-                        # content, so nothing streams to the user).
-                        content_seen = False
-                        last_finish = None
-                        async for line in resp.aiter_lines():
-                            # SSE spec makes the space after "data:" optional
-                            # ("data:foo" and "data: foo" both mean the same
-                            # thing). Some upstreams omit it, which the old
-                            # `startswith("data: ")` check silently dropped.
-                            # Match the colon only; .strip() below handles
-                            # either shape.
-                            if line.startswith("data:"):
-                                payload_str = line[5:].strip()
-                                if payload_str == "[DONE]":
-                                    continue
-                                # Pass the upstream provider's chunk through
-                                # under our ``chunk`` event type. Frontend
-                                # parses the unchanged OpenAI-style delta.
-                                try:
-                                    parsed = json.loads(payload_str)
-                                    choice0 = (parsed.get("choices") or [{}])[0]
-                                    if (choice0.get("delta") or {}).get("content"):
-                                        content_seen = True
-                                    if choice0.get("finish_reason"):
-                                        last_finish = choice0["finish_reason"]
-                                    yield _sse("chunk", parsed)
-                                except json.JSONDecodeError:
-                                    # Malformed upstream — surface as error.
-                                    yield _sse("chunk", {"error": "malformed upstream chunk"})
-                        if not content_seen:
-                            yield _sse("chunk", {"error": _empty_completion_message(last_finish)})
-            else:
-                # Non-streaming fallback. Fetch the full response and
-                # re-shape it into ONE OpenAI-style streaming delta so
-                # the frontend renderer doesn't care which mode it was.
-                async with httpx.AsyncClient(timeout=request_timeout, verify=tls_verify) as client:
-                    payload = {
-                        "model": model,
-                        "messages": api_messages,
-                        "stream": False,
-                    }
-                    resp = await client.post(
-                        f"{api_url}/chat/completions",
-                        headers=base_headers,
-                        params=extra_query or None,
-                        json=payload,
-                    )
-                    if resp.status_code != 200:
-                        yield _sse("chunk", {
-                            "error": f"API error {resp.status_code}: {resp.text[:200]}",
-                        })
-                        yield _sse("done", {})
-                        return
-                    data = resp.json()
-                    text = ""
-                    finish = None
-                    try:
-                        choice0 = data["choices"][0]
-                        text = choice0["message"].get("content", "") or ""
-                        finish = choice0.get("finish_reason")
-                    except (KeyError, IndexError, TypeError):
-                        text = ""
-                    if not text:
-                        text = _empty_completion_message(finish)
-                    # Shape as an OpenAI-style delta so the frontend
-                    # stream handler processes it identically.
-                    yield _sse("chunk", {
-                        "choices": [{
-                            "delta": {"content": text},
-                            "finish_reason": "stop",
-                        }],
-                    })
+            # tools) make the final call, streamed or not per the admin toggle.
+            async for event in _stream_completion(cfg, api_messages):
+                yield event
             yield _sse("done", {})
         except Exception as e:
             logger.exception("ai_chat stream failed")
@@ -1201,15 +1206,24 @@ async def field_examples(
     """A few real examples of ONE field's text from records the caller can
     view, newest first, so the assistant can match the house style. Only
     that field (and each record's title), never a whole record."""
-    from sqlalchemy import select
+    rt = resource_type.strip().lower().replace(" template", "")
+    fname = field_name.strip().lower().replace(" ", "_")
+    examples = await _field_examples(db, current_user, rt, fname, limit)
+    return {"resource_type": rt, "field": fname, "examples": examples}
+
+
+async def _field_examples(db: AsyncSession, user: User, rt: str, fname: str, limit: int,
+                          exclude_id: str | None = None) -> list[dict]:
+    """The rows behind /ai/field-examples (and Draft with AI's house-style
+    block): ``fname`` from up to ``limit`` records of type ``rt`` the user
+    may view, newest first, ``exclude_id`` left out. 400 on an unknown
+    type or field."""
     from auth.rbac import scope_filter
     from models.asset import Asset
     from models.engagement import Engagement
     from models.finding import Finding
     from models.testcase import TestCase
 
-    rt = resource_type.strip().lower().replace(" template", "")
-    fname = field_name.strip().lower().replace(" ", "_")
     field_map = _EXAMPLE_FIELD_COLUMNS.get(rt)
     if not field_map:
         raise HTTPException(status_code=400, detail=f"Unknown resource_type {rt!r}. Valid: {', '.join(_EXAMPLE_FIELD_COLUMNS)}.")
@@ -1224,7 +1238,9 @@ async def field_examples(
     }[rt]
     col = getattr(Model, column)
     query = select(Model).where(col.isnot(None), col != "")
-    if (clause := scope_filter(current_user, eid_col, perm)) is not None:
+    if exclude_id:
+        query = query.where(Model.id != exclude_id)
+    if (clause := scope_filter(user, eid_col, perm)) is not None:
         query = query.where(clause)
     # A few extra absorb whitespace-only values, dropped below.
     rows = (await db.execute(query.order_by(Model.created_at.desc(), Model.id).limit(limit * 3))).scalars().all()
@@ -1235,4 +1251,69 @@ async def field_examples(
             examples.append({"title": getattr(r, "title", None) or getattr(r, "name", None), fname: val[:2000]})
         if len(examples) >= limit:
             break
-    return {"resource_type": rt, "field": fname, "examples": examples}
+    return examples
+
+
+# ── Draft with AI ────────────────────────────────────────────────────
+
+@router.post("/draft", response_class=StreamingResponse,
+             responses={200: {"content": {"text/event-stream": {}}, "description": "Server-sent events"}})
+async def ai_draft(
+    request: ai_schemas.DraftRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Draft (or redraft) one field of a record and stream the text back.
+
+    The record is loaded as its own GET loads it for the caller, so a record
+    they can't view gets that GET's 403/404; the prompt is built from its
+    other fields (utils/ai_draft.py), the field's writing guidance
+    (ai_skills/field-writing.md) and a couple of house-style examples.
+    Streams the same SSE events as /ai/chat (``chunk``…, ``done``), without
+    tools. Writes nothing: the editor inserts the text, and the field's own
+    save path stores it."""
+    from utils import ai_draft
+    from utils.writing_skills import field_writing_guidance
+
+    settings = await _get_ai_settings(db)
+    cfg = _require_provider(settings)
+    field = ai_draft.normalize_field(request.resource_type, request.field)
+    ctx = await ai_draft.build_context(request, field, db, current_user)
+
+    examples: list[str] = []
+    source = ai_draft.EXAMPLE_SOURCE.get(request.resource_type)
+    if source and field in _EXAMPLE_FIELD_COLUMNS.get(source, {}):
+        rows = await _field_examples(db, current_user, source, field, 2, exclude_id=request.resource_id)
+        examples = [f"{r.get('title') or 'Untitled'}:\n{r.get(field) or ''}" for r in rows]
+
+    try:
+        max_tokens = int(settings.get("ai_max_context_tokens") or 8000)
+    except ValueError:
+        max_tokens = 8000
+    messages = ai_draft.build_messages(
+        ctx,
+        instruction=request.instruction or "",
+        current_text=request.current_text or "",
+        guidance=field_writing_guidance(request.resource_type, field, ctx.section_title),
+        examples=examples,
+        humanize_rules=EDITOR_HUMANIZE_RULES,
+        wrap=_wrap_untrusted,
+        max_context_tokens=max(1000, max_tokens),
+    )
+
+    async def stream():
+        try:
+            async for event in _stream_completion(cfg, messages):
+                yield event
+        except Exception as e:
+            logger.exception("ai_draft stream failed")
+            yield _sse("chunk", {"error": str(e)})
+        yield _sse("done", {})
+
+    # End the request's read transaction before the LLM wait (as /chat does).
+    await db.commit()
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

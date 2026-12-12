@@ -9,7 +9,7 @@ from pydantic import ConfigDict
 from schemas.base import ResponseModel
 from pydantic import BaseModel
 from pydantic import Field
-from schemas._field_limits import ENUM_STR, LONG_TEXT, NAME, SLUG, URL
+from schemas._field_limits import ENUM_STR, IDENTIFIER, LONG_TEXT, NAME, SHORT_TEXT, SLUG, TITLE, URL, UUID_FIELD
 
 
 class ToolCatalogEntry(ResponseModel):
@@ -131,6 +131,34 @@ class ChatRequest(BaseModel):
     # so it can only shape the user's own output. Key count and value length
     # are bounded in _render_editor_entity_context.
     entity_context: Optional[dict] = None
+
+
+DraftResourceType = Literal[
+    "finding", "testcase", "finding_template", "testcase_template",
+    "report_section", "report_layout_template_section", "runbook_template", "engagement",
+]
+
+
+class DraftRequest(BaseModel):
+    """POST /ai/draft: draft one field of a record (utils/ai_draft.py).
+
+    ``resource_id`` names the saved record, loaded server-side under its own
+    GET's view check: the record for most types, the section for
+    ``report_section``, the layout template for
+    ``report_layout_template_section`` (its sections are re-created on save,
+    so they have no stable id). Without it (a new record, an unsaved
+    section) the draft works from ``record_context``, the author's unsaved
+    form values, plus ``engagement_id`` for an unsaved report section."""
+    resource_type: DraftResourceType
+    resource_id: Optional[str] = Field(None, max_length=UUID_FIELD)
+    field: str = Field(..., min_length=1, max_length=IDENTIFIER)
+    instruction: Optional[str] = Field(None, max_length=SHORT_TEXT)
+    current_text: Optional[str] = Field(None, max_length=LONG_TEXT)
+    engagement_id: Optional[str] = Field(None, max_length=UUID_FIELD)
+    section_title: Optional[str] = Field(None, max_length=TITLE)
+    # Label → value; key count and value length are capped when rendered
+    # (utils/ai_draft.render_client_context), as entity_context is for chat.
+    record_context: Optional[dict] = None
 
 
 class AiSettingsUpdate(BaseModel):

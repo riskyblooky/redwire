@@ -160,3 +160,41 @@ the end it can be marked reached or not reached.
 
 **Notes.** Working facts for the team: how to reach it, known fragility, who
 owns it, anything agreed with the client about handling it.
+
+## Report sections
+
+Report text sections sit around the findings and test case tables that the
+report builds itself. Do not repeat those tables in prose; summarize them.
+
+**Executive summary.** For a reader who will not read the findings. Open with
+what was tested, for whom and when, then the overall result in one or two
+sentences: how far the team got and what that means for the client. Give the
+finding counts by severity and name the few findings that matter most, in
+plain terms. If test cases were run, say how many were detected. End with the
+two or three actions that would change the result most. No technique detail,
+no tool names, no CVSS vectors.
+
+**Scope and methodology.** What was in scope and what was not, the dates of
+testing, the starting position and accounts provided, and the approach taken,
+phase by phase. List restrictions and anything agreed with the client that
+shaped the testing. Name the methodology only if one was actually followed.
+
+**Conclusion.** The overall picture after the findings: what the client does
+well, what the recurring weaknesses are, and what to fix first. Do not
+introduce new findings or new facts here.
+
+**Other sections.** Write what the section title asks for, using the
+engagement facts given. Keep it short; the findings carry the detail.
+
+## Runbooks
+
+**Description.** What the runbook is for: the kind of engagement or
+objective it supports, what its test cases cover, and when to apply it.
+Two to four sentences.
+
+## Templates
+
+Finding, test case and report layout templates are reused across
+engagements. Write their fields as for a record, but keep them generic:
+put a bracketed placeholder such as `[affected host]` or `[client name]`
+wherever an engagement-specific detail will go.

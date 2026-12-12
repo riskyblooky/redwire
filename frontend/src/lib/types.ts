@@ -10,6 +10,31 @@ export interface EditorFieldContext {
     resourceType: string;
     fieldName: string;
     entityContext?: Record<string, string | number | null | undefined>;
+    /** Set on fields that offer Draft with AI (POST /ai/draft). */
+    draft?: AiDraftTarget;
+}
+
+/** The record types POST /ai/draft drafts (schemas/ai.py DraftResourceType). */
+export type AiDraftResourceType =
+    | 'finding' | 'testcase' | 'finding_template' | 'testcase_template'
+    | 'report_section' | 'report_layout_template_section' | 'runbook_template' | 'engagement';
+
+/**
+ * What Draft with AI drafts. The backend loads the saved record by
+ * `resourceId` under its own GET's view check (the section for
+ * report_section, the layout template for report_layout_template_section);
+ * a new record has none and sends `recordContext`, the unsaved form values.
+ */
+export interface AiDraftTarget {
+    resourceType: AiDraftResourceType;
+    /** The column: description, steps_to_reproduce, content, … */
+    field: string;
+    resourceId?: string;
+    /** An unsaved report section's engagement. */
+    engagementId?: string;
+    /** The section being drafted (report and layout-template sections). */
+    sectionTitle?: string;
+    recordContext?: Record<string, string | number | null | undefined>;
 }
 
 // User types

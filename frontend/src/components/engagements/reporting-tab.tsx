@@ -69,7 +69,7 @@ import { useMarkingProfiles } from '@/lib/hooks/use-marking-profiles';
 import { useEngagement } from '@/lib/hooks/use-engagements';
 import { EntityClassificationField } from '@/components/marking/entity-classification-field';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
-import { SectionType, type ReportLayout } from '@/lib/types';
+import { SectionType, type EditorFieldContext, type ReportLayout } from '@/lib/types';
 import { type LocalSection, toSectionPayload, toTemplateSectionPayload, adoptSavedSectionIds } from '@/lib/report-sections';
 import { isAxiosError } from 'axios';
 import { toast } from 'sonner';
@@ -541,6 +541,17 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
         setIsDirty(true);
     };
 
+    // AI for a text section (Ask AI / Review, and Draft with AI). A saved
+    // section is drafted by id; an unsaved one from its engagement.
+    const sectionFieldContext = (section: LocalSection): EditorFieldContext => ({
+        resourceType: 'report section',
+        fieldName: section.title || 'Section',
+        entityContext: { Section: section.title, Engagement: engagement?.name },
+        draft: section.id
+            ? { resourceType: 'report_section', field: 'content', resourceId: section.id, sectionTitle: section.title }
+            : { resourceType: 'report_section', field: 'content', engagementId, sectionTitle: section.title },
+    });
+
     // Text section body. Once the section is saved it's an annotation editor
     // (select text → review comment, highlights + comment rail); before that it
     // has no id for threads to attach to, so it's a plain editor.
@@ -562,6 +573,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
             resourceType="report_section"
             resourceId={section.id}
             field="content"
+            fieldContext={sectionFieldContext(section)}
             minHeight="250px"
             placeholder="Write your section content here..."
             focusThreadId={focusSectionId === section.id ? targetThreadId : null}
@@ -575,6 +587,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                 minHeight="250px"
                 disabled={!canGenerateReport}
                 engagementId={engagementId}
+                fieldContext={sectionFieldContext(section)}
             />
             <p className="text-[11px] text-slate-500">Save the layout to enable review comments on this section.</p>
         </>

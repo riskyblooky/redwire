@@ -10,22 +10,8 @@ import { EditorFieldContext } from '@/lib/types';
 import { ChatMarkdown, ChatMarkdownStyles } from './chat-markdown';
 import { useAiStatus } from '@/lib/hooks/use-ai';
 import { Spinner } from '@/components/ui/spinner';
-
-// Sentinel markers the backend wraps around untrusted tool output. They must
-// never reach the field, but a weaker model can echo them into its answer.
-const TOOL_DATA_BEGIN = '<<<REDWIRE_UNTRUSTED_TOOL_DATA_BEGIN>>>';
-const TOOL_DATA_END = '<<<REDWIRE_UNTRUSTED_TOOL_DATA_END>>>';
-
-/** Strip any tool-data block the model echoed back so raw tool JSON never lands
- *  in the editor: complete BEGIN…END spans, an unclosed BEGIN still streaming,
- *  and stray markers. */
-function sanitizeAiOutput(s: string): string {
-    if (!s) return s;
-    let out = s.replace(new RegExp(`${TOOL_DATA_BEGIN}[\\s\\S]*?${TOOL_DATA_END}`, 'g'), '');
-    const begin = out.indexOf(TOOL_DATA_BEGIN);
-    if (begin !== -1) out = out.slice(0, begin);
-    return out.split(TOOL_DATA_END).join('');
-}
+import { AiDraftButton } from './ai-draft-button';
+import { sanitizeAiOutput, type DraftApplyMode } from '@/lib/ai-draft';
 
 /** Three bouncing dots — a live "thinking / working" indicator. */
 const AiThinkingDots = () => (
@@ -112,6 +98,26 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
         } else {
             editor.chain().focus().insertContent(content).run();
         }
+    }, [editor]);
+
+    // Draft with AI goes in through the editor like "Insert into editor"
+    // above, so a live (collaborative) field syncs it to the room and every
+    // field saves it through its own path.
+    const handleApplyDraft = useCallback((content: string, mode: DraftApplyMode) => {
+        if (!editor || !editor.isEditable) return;
+        const size = editor.state.doc.content.size;
+        if (mode === 'append') editor.chain().focus().insertContentAt(size, content).run();
+        else editor.chain().focus().insertContentAt({ from: 0, to: size }, content).run();
+    }, [editor]);
+
+    // Whether the field is empty, for the Draft / Redraft label.
+    const [editorEmpty, setEditorEmpty] = useState(true);
+    useEffect(() => {
+        if (!editor) return;
+        const sync = () => setEditorEmpty(editor.isEmpty);
+        sync();
+        editor.on('update', sync);
+        return () => { editor.off('update', sync); };
     }, [editor]);
 
     // Runs one chat turn. The caller appends the assistant
@@ -216,6 +222,18 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
 
     if (!aiEnabled) return null;
 
+    const draftTarget = fieldContext?.draft;
+    const draftButton = draftTarget && editor?.isEditable ? (
+        <AiDraftButton
+            target={draftTarget}
+            fieldLabel={fieldContext?.fieldName}
+            empty={editorEmpty}
+            getCurrentText={currentEditorMarkdown}
+            onApply={handleApplyDraft}
+            disabled={aiStreaming}
+        />
+    ) : null;
+
     return (
         <div
             className="border-t border-slate-800 flex flex-col shrink-0"
@@ -231,14 +249,17 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
                 </div>
             )}
             {!aiOpen ? (
-                <button
-                    type="button"
-                    onClick={() => { setAiOpen(true); setTimeout(() => aiInputRef.current?.focus(), 100); }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-500 hover:text-violet-400 hover:bg-slate-900/50 transition-colors"
-                >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>Ask AI for help with this {fieldContext?.fieldName?.toLowerCase() || 'field'}...</span>
-                </button>
+                <div className="flex items-center">
+                    <button
+                        type="button"
+                        onClick={() => { setAiOpen(true); setTimeout(() => aiInputRef.current?.focus(), 100); }}
+                        className="flex-1 min-w-0 flex items-center gap-2 px-3 py-2 text-xs text-slate-500 hover:text-violet-400 hover:bg-slate-900/50 transition-colors"
+                    >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span className="truncate">Ask AI for help with this {fieldContext?.fieldName?.toLowerCase() || 'field'}...</span>
+                    </button>
+                    {draftButton && <div className="shrink-0 pr-2">{draftButton}</div>}
+                </div>
             ) : (
                 <div className="bg-slate-950/60 backdrop-blur-sm flex flex-col flex-1 min-h-0">
                     <div className="flex items-center justify-between px-3 py-1.5 border-b border-slate-800/60">
@@ -247,6 +268,7 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
                             {aiStatus?.model && <span className="text-slate-600 font-normal">· {aiStatus.model}</span>}
                         </span>
                         <div className="flex items-center gap-1">
+                            {draftButton}
                             <button
                                 type="button"
                                 onClick={handleAiReview}

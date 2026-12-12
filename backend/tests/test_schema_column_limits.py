@@ -59,6 +59,7 @@ NO_MODEL = {
     "ConditionSchema": "automation condition, stored inside a JSON column",
     "ChatMessage": "AI chat, not persisted",
     "ChatRequest": "AI chat, not persisted",
+    "DraftRequest": "AI draft, returns text only",
     "CheckPasswordRequest": "wordlist lookup, not persisted",
     "ClientAccessGrant": "user id only",
     "CommitRequest": "import commit envelope",

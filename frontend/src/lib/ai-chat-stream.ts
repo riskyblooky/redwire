@@ -1,7 +1,8 @@
 import { authedFetch } from '@/lib/api';
 
 /**
- * POST /ai/chat and hand each server-sent event to `onEvent`.
+ * POST /ai/chat (or another AI route that streams the same events, such as
+ * /ai/draft, via `path`) and hand each server-sent event to `onEvent`.
  *
  * The backend frames every event as `event: <name>\ndata: <json>\n\n`
  * (names: chunk, tool_call_pending, tool_call_result, tool_call_denied,
@@ -49,15 +50,18 @@ export async function streamAiChat(
         onEvent,
         onOpen,
         signal,
+        path = '/ai/chat',
     }: {
         onEvent: (...args: AiChatEventArgs) => void;
         onOpen?: () => void;
         signal?: AbortSignal;
+        /** The route to POST to; defaults to /ai/chat. */
+        path?: string;
     },
 ): Promise<void> {
     // authedFetch: a stream needs fetch, but not a stale token (raw fetch
     // skips the 401 refresh, so an expired token failed chat).
-    const resp = await authedFetch('/ai/chat', {
+    const resp = await authedFetch(path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal,

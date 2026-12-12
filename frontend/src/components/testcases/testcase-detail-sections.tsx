@@ -225,7 +225,7 @@ export function TestCaseMarkdownField({ testcase, field, canEdit, saveField, pre
             resourceType="testcase"
             resourceId={testcase.id}
             field={field}
-            fieldContext={{ resourceType: 'testcase', fieldName: field, entityContext: buildTestcaseContext(testcase) }}
+            fieldContext={{ resourceType: 'testcase', fieldName: field, entityContext: buildTestcaseContext(testcase), draft: { resourceType: 'testcase', field, resourceId: testcase.id } }}
             previewWrapperClassName={previewWrapperClassName}
             emptyText={NARRATIVE_EMPTY_TEXT[field]}
         />
