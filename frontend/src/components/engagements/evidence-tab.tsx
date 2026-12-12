@@ -158,7 +158,7 @@ const EvidenceRow = ({ item, engagementId, router, getFileIcon, handleToggleRepo
                         className="flex items-center gap-2 text-sm text-red-400 hover:text-red-300 transition-colors group/link"
                         onClick={(e) => {
                             e.stopPropagation();
-                            router.push(`/findings/${item.finding_id}?engagementId=${engagementId}`);
+                            router.push(`/findings/${item.finding_id}?engagementId=${engagementId}&tab=evidence`);
                         }}
                     >
                         <Bug className="h-3.5 w-3.5 shrink-0" />
@@ -169,7 +169,7 @@ const EvidenceRow = ({ item, engagementId, router, getFileIcon, handleToggleRepo
                         className="flex items-center gap-2 text-sm text-emerald-400 hover:text-emerald-300 transition-colors group/link"
                         onClick={(e) => {
                             e.stopPropagation();
-                            router.push(`/testcases/${item.testcase_id}?engagementId=${engagementId}`);
+                            router.push(`/testcases/${item.testcase_id}?engagementId=${engagementId}&tab=evidence`);
                         }}
                     >
                         <CheckSquare className="h-3.5 w-3.5 shrink-0" />

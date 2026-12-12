@@ -72,7 +72,7 @@ const ACTION_CATEGORY_LABEL: Record<string, string> = {
 };
 
 function feedLink(item: FeedItem, engagementId: string): string | null {
-    return resourceLink(item.resource_type, item.resource_id, engagementId);
+    return resourceLink(item.resource_type, item.resource_id, engagementId, 'logs');
 }
 
 function ChangeRow({ change }: { change: FeedChange }) {

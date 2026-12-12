@@ -439,7 +439,7 @@ function GroupHeading({ title, count }: { title: string; count: number }) {
 /** Associated findings (always, with an empty state), then the linked test
  *  cases, vault items, cleanup artifacts and — when passed — notes, each
  *  group only when non-empty. Owns the cleanup-artifact detail dialog. */
-export function AssetLinkedResources({ asset, engagementId, findings, notes, onNavigate }: {
+export function AssetLinkedResources({ asset, engagementId, findings, notes, onNavigate, returnTab = 'assets' }: {
     asset: Asset;
     engagementId: string;
     findings: Pick<FindingListItem, 'id' | 'title' | 'severity'>[];
@@ -447,6 +447,8 @@ export function AssetLinkedResources({ asset, engagementId, findings, notes, onN
     notes?: { id: string; title: string }[];
     /** Called when a row navigates away (the sheet closes itself). */
     onNavigate?: () => void;
+    /** The engagement tab Back leads to from a linked record. */
+    returnTab?: string;
 }) {
     const [viewCleanup, setViewCleanup] = useState<AssetCleanupRef | null>(null);
     const testcases = assetTestcases(asset);
@@ -462,7 +464,7 @@ export function AssetLinkedResources({ asset, engagementId, findings, notes, onN
                     {findings.length > 0 ? findings.map((finding) => (
                         <Link
                             key={finding.id}
-                            href={`/findings/${finding.id}?engagementId=${engagementId}&tab=assets`}
+                            href={`/findings/${finding.id}?engagementId=${engagementId}&tab=${returnTab}`}
                             onClick={onNavigate}
                             className={cn(ROW, 'justify-between hover:border-slate-700 group')}
                         >
@@ -490,7 +492,7 @@ export function AssetLinkedResources({ asset, engagementId, findings, notes, onN
                             {testcases.map((tc) => (
                                 <Link
                                     key={tc.id}
-                                    href={`/testcases/${tc.id}?engagementId=${engagementId}&tab=testcases`}
+                                    href={`/testcases/${tc.id}?engagementId=${engagementId}&tab=${returnTab}`}
                                     onClick={onNavigate}
                                     className={cn(ROW, 'hover:border-emerald-500/30 group')}
                                 >

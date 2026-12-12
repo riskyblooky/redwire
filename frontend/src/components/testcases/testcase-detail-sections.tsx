@@ -458,7 +458,7 @@ function UnlinkButton({ onClick }: { onClick: () => void }) {
  *  can unlink findings and assets in place. Owns the cleanup-artifact and
  *  intel detail dialogs its rows open. */
 export function TestCaseLinkedResources({
-    testcase, engagementId, canEdit, intelItems, infraItems, notes, onUnlinkFinding, onUnlinkAsset, onNavigate,
+    testcase, engagementId, canEdit, intelItems, infraItems, notes, onUnlinkFinding, onUnlinkAsset, onNavigate, returnTab = 'testcases',
 }: {
     testcase: TestCase;
     engagementId: string;
@@ -471,13 +471,15 @@ export function TestCaseLinkedResources({
     onUnlinkAsset: (assetId: string) => void;
     /** Called when a row navigates away (the sheet closes itself). */
     onNavigate?: () => void;
+    /** The engagement tab Back leads to from a linked record. */
+    returnTab?: string;
 }) {
     const [viewCleanup, setViewCleanup] = useState<NonNullable<TestCase['cleanup_artifacts']>[number] | null>(null);
     const [intelDetailId, setIntelDetailId] = useState<string | null>(null);
     const { findings, assets, vaultItems, cleanups } = testcaseLinks(testcase);
     const noteRows = notes ?? [];
     const total = findings.length + assets.length + vaultItems.length + cleanups.length + noteRows.length + intelItems.length + infraItems.length;
-    const linkQuery = `?engagementId=${engagementId}&tab=testcases`;
+    const linkQuery = `?engagementId=${engagementId}&tab=${returnTab}`;
 
     return (
         <>

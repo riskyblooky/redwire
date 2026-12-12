@@ -229,6 +229,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
                                     engagementId={asset.engagement_id}
                                     findings={d.assetFindings}
                                     notes={d.linkedNotes}
+                                    returnTab={returnTab}
                                 />
 
                                 {/* Metadata — pinned to bottom */}

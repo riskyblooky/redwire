@@ -721,7 +721,7 @@ function ArtifactRow({
                     <LinkTooltip
                         icon={<Bug className="h-3 w-3" />}
                         count={findingsCount}
-                        items={(artifact.findings || []).map((f) => ({ name: f.title, href: `/findings/${f.id}?engagementId=${engagementId}` }))}
+                        items={(artifact.findings || []).map((f) => ({ name: f.title, href: `/findings/${f.id}?engagementId=${engagementId}&tab=cleanup` }))}
                         label="Findings"
                         colorClass="text-red-400"
                         countClass="text-[10px] font-bold"
@@ -729,7 +729,7 @@ function ArtifactRow({
                     <LinkTooltip
                         icon={<CheckSquare className="h-3 w-3" />}
                         count={testcasesCount}
-                        items={(artifact.testcases || []).map((t) => ({ name: t.title, href: `/testcases/${t.id}?engagementId=${engagementId}` }))}
+                        items={(artifact.testcases || []).map((t) => ({ name: t.title, href: `/testcases/${t.id}?engagementId=${engagementId}&tab=cleanup` }))}
                         label="Test Cases"
                         colorClass="text-emerald-400"
                         countClass="text-[10px] font-bold"
@@ -737,7 +737,7 @@ function ArtifactRow({
                     <LinkTooltip
                         icon={<Server className="h-3 w-3" />}
                         count={assetsCount}
-                        items={(artifact.assets || []).map((a) => ({ name: a.name, href: `/assets/${a.id}?engagementId=${engagementId}` }))}
+                        items={(artifact.assets || []).map((a) => ({ name: a.name, href: `/assets/${a.id}?engagementId=${engagementId}&tab=cleanup` }))}
                         label="Assets"
                         colorClass="text-primary"
                         countClass="text-[10px] font-bold"

@@ -27,6 +27,7 @@ section becomes one release entry.
 
 ### Fixed
 - **MTTR measures time to close, not time to last edit.** Client and engagement MTTR used a finding's last edit time as its close time, so any edit after closing stretched it. It now uses the new `closed_at`. The upgrade backfills `closed_at` for findings that are already closed from their version history (when they last moved into a closed status), falling back to their last edit time where the history doesn't say; `status_changed_at` is backfilled the same way and `executed_at` from each executed test case's last edit.
+- **Back returns to the engagement tab you came from.** Records opened from the Vault, Cleanup, Notes, Evidence, ATT&CK, Logs and Overview tabs, and linked records opened from a finding, test case or asset page, now go back to that tab. Several of these went to the all-engagements Findings, Test Cases or Assets list, as did saving an asset edit.
 
 ## [2.2.0] — 2026-12-11
 

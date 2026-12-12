@@ -437,7 +437,7 @@ const VaultItemCard = ({
                         <LinkTooltip
                             icon={<Bug className="h-3 w-3" />}
                             count={item.findings?.length || 0}
-                            items={(item.findings || []).map((f) => ({ name: f.title, href: `/findings/${f.id}?engagementId=${engagementId}` }))}
+                            items={(item.findings || []).map((f) => ({ name: f.title, href: `/findings/${f.id}?engagementId=${engagementId}&tab=vault` }))}
                             label="Findings"
                             colorClass="text-red-400"
                             countClass="text-[10px] font-bold"
@@ -445,7 +445,7 @@ const VaultItemCard = ({
                         <LinkTooltip
                             icon={<CheckSquare className="h-3 w-3" />}
                             count={item.testcases?.length || 0}
-                            items={(item.testcases || []).map((t) => ({ name: t.title, href: `/testcases/${t.id}?engagementId=${engagementId}` }))}
+                            items={(item.testcases || []).map((t) => ({ name: t.title, href: `/testcases/${t.id}?engagementId=${engagementId}&tab=vault` }))}
                             label="Test Cases"
                             colorClass="text-emerald-400"
                             countClass="text-[10px] font-bold"
@@ -453,7 +453,7 @@ const VaultItemCard = ({
                         <LinkTooltip
                             icon={<Server className="h-3 w-3" />}
                             count={item.assets?.length || 0}
-                            items={(item.assets || []).map((a) => ({ name: a.name || a.identifier || '', href: `/assets/${a.id}` }))}
+                            items={(item.assets || []).map((a) => ({ name: a.name || a.identifier || '', href: `/assets/${a.id}?engagementId=${engagementId}&tab=vault` }))}
                             label="Assets"
                             colorClass="text-blue-400"
                             countClass="text-[10px] font-bold"
@@ -572,7 +572,7 @@ const VaultItemRow = ({
                 <LinkTooltip
                     icon={<Bug className="h-3 w-3" />}
                     count={item.findings?.length || 0}
-                    items={(item.findings || []).map((f) => ({ name: f.title, href: `/findings/${f.id}?engagementId=${engagementId}` }))}
+                    items={(item.findings || []).map((f) => ({ name: f.title, href: `/findings/${f.id}?engagementId=${engagementId}&tab=vault` }))}
                     label="Findings"
                     colorClass="text-red-400"
                     countClass="text-[10px] font-bold"
@@ -580,7 +580,7 @@ const VaultItemRow = ({
                 <LinkTooltip
                     icon={<CheckSquare className="h-3 w-3" />}
                     count={item.testcases?.length || 0}
-                    items={(item.testcases || []).map((t) => ({ name: t.title, href: `/testcases/${t.id}?engagementId=${engagementId}` }))}
+                    items={(item.testcases || []).map((t) => ({ name: t.title, href: `/testcases/${t.id}?engagementId=${engagementId}&tab=vault` }))}
                     label="Test Cases"
                     colorClass="text-emerald-400"
                     countClass="text-[10px] font-bold"
@@ -588,7 +588,7 @@ const VaultItemRow = ({
                 <LinkTooltip
                     icon={<Server className="h-3 w-3" />}
                     count={item.assets?.length || 0}
-                    items={(item.assets || []).map((a) => ({ name: a.name || a.identifier || '', href: `/assets/${a.id}` }))}
+                    items={(item.assets || []).map((a) => ({ name: a.name || a.identifier || '', href: `/assets/${a.id}?engagementId=${engagementId}&tab=vault` }))}
                     label="Assets"
                     colorClass="text-blue-400"
                     countClass="text-[10px] font-bold"

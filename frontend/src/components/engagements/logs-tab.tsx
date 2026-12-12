@@ -54,7 +54,7 @@ const PAGE_SIZE = 25;
 // parent entity), so resolve the thread on click and deep-link to the finding
 // / testcase / asset / engagement it lives on, opening (?threadId=) the thread.
 const THREAD_ROUTE: Record<string, string> = { finding: '/findings', testcase: '/testcases', asset: '/assets' };
-export async function openThreadFromLog(threadId: string, engagementId: string) {
+export async function openThreadFromLog(threadId: string, engagementId: string, returnTab = 'logs') {
     const thread = await fetchThread(threadId);
     if (!thread) return; // deleted: nothing to navigate to
     {
@@ -62,7 +62,7 @@ export async function openThreadFromLog(threadId: string, engagementId: string) 
         let base: string;
         if (rt === 'engagement') base = `/engagements/${thread.resource_id || engagementId}?tab=overview`;
         else if (rt === 'report_section' && thread.resource_id) base = `/engagements/${thread.engagement_id || engagementId}?tab=reporting&sectionId=${thread.resource_id}`;
-        else if (THREAD_ROUTE[rt] && thread.resource_id) base = `${THREAD_ROUTE[rt]}/${thread.resource_id}?engagementId=${thread.engagement_id || engagementId}`;
+        else if (THREAD_ROUTE[rt] && thread.resource_id) base = `${THREAD_ROUTE[rt]}/${thread.resource_id}?engagementId=${thread.engagement_id || engagementId}&tab=${returnTab}`;
         else base = `/engagements/${engagementId}?tab=overview`;
         window.location.assign(`${base}&threadId=${thread.id}`);
     }
@@ -215,7 +215,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                                     const resourceType = log.resource_type?.toLowerCase();
                                     // Where the logged record lives (lib/resource-link); null for
                                     // types with no page (user, stats_page, spray, import, ...).
-                                    const link = resourceLink(resourceType, log.resource_id, engagementId);
+                                    const link = resourceLink(resourceType, log.resource_id, engagementId, 'logs');
 
                                     // comment/thread logs resolve their thread on click (link is null above).
                                     const isThreadLog = resourceType === 'comment' || resourceType === 'thread';

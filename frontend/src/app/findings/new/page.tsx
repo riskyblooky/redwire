@@ -86,6 +86,9 @@ export default function NewFindingPage() {
     const searchParams = useSearchParams();
     const engagementIdParam = searchParams?.get('engagementId');
     const testCaseIdParam = searchParams?.get('testCaseId');
+    // The engagement tab the form was opened from (a test case's "new finding"
+    // comes from the test cases tab); Back and the created finding return there.
+    const returnTab = searchParams?.get('tab') || 'findings';
 
     const createFinding = useCreateFinding();
     const { data: engagements = [], isLoading: isLoadingEngagements } = useEngagements();
@@ -304,7 +307,7 @@ export default function NewFindingPage() {
 
         try {
             const newFinding = await createFinding.mutateAsync(payload);
-            router.push(`/findings/${newFinding.id}?engagementId=${formData.engagement_id}&tab=findings`);
+            router.push(`/findings/${newFinding.id}?engagementId=${formData.engagement_id}&tab=${returnTab}`);
         } catch (error) {
             console.error('Failed to create finding:', error);
             const message = apiErrorMessage(error, 'Verification failed. Ensure all fields are valid.');
@@ -322,7 +325,7 @@ export default function NewFindingPage() {
                     <div className="flex items-center gap-4">
                         <Button aria-label="Back" variant="ghost" size="icon" onClick={() => {
                             const backPath = engagementIdParam
-                                ? `/engagements/${engagementIdParam}?tab=findings`
+                                ? `/engagements/${engagementIdParam}?tab=${returnTab}`
                                 : '/findings';
                             navigateWithGuard(backPath);
                         }} className="text-slate-400 hover:text-white">

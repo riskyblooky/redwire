@@ -208,7 +208,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
         } else {
             // Fallback logic
             if (evidence?.finding_id) {
-                router.push(`/findings/${evidence.finding_id}`);
+                router.push(`/findings/${evidence.finding_id}?engagementId=${evidence.engagement_id || id}&tab=evidence`);
             } else {
                 router.push(`/engagements/${id}?tab=evidence`);
             }
@@ -697,7 +697,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                             {evidence.finding_id && (
                                                 <button
                                                     className="w-full flex items-center gap-3 p-3 rounded-lg bg-red-500/5 border border-red-500/10 hover:bg-red-500/10 hover:border-red-500/20 transition-all group text-left"
-                                                    onClick={() => router.push(`/findings/${evidence.finding_id}?engagementId=${id}`)}
+                                                    onClick={() => router.push(`/findings/${evidence.finding_id}?engagementId=${evidence.engagement_id || id}&tab=evidence`)}
                                                 >
                                                     <div className="h-8 w-8 rounded-lg bg-red-500/10 flex items-center justify-center text-red-400 shrink-0">
                                                         <Bug className="h-4 w-4" />
@@ -714,7 +714,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                             {evidence.testcase_id && (
                                                 <button
                                                     className="w-full flex items-center gap-3 p-3 rounded-lg bg-emerald-500/5 border border-emerald-500/10 hover:bg-emerald-500/10 hover:border-emerald-500/20 transition-all group text-left"
-                                                    onClick={() => router.push(`/testcases/${evidence.testcase_id}?engagementId=${id}`)}
+                                                    onClick={() => router.push(`/testcases/${evidence.testcase_id}?engagementId=${evidence.engagement_id || id}&tab=evidence`)}
                                                 >
                                                     <div className="h-8 w-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400 shrink-0">
                                                         <CheckSquare className="h-4 w-4" />

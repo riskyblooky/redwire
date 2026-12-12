@@ -470,11 +470,11 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                                     const type = activity.resource_type?.toLowerCase();
                                     const Icon = resourceTypeIcons[type] || HistoryIcon;
                                     const thread = isThreadLog(type) && !!activity.resource_id;
-                                    const link = thread ? null : resourceLink(type, activity.resource_id, activity.engagement_id);
+                                    const link = thread ? null : resourceLink(type, activity.resource_id, activity.engagement_id, 'overview');
                                     const clickable = !!link || thread;
                                     const open = () => {
                                         if (link) router.push(link);
-                                        else if (thread) openThreadFromLog(activity.resource_id!, engagementId);
+                                        else if (thread) openThreadFromLog(activity.resource_id!, engagementId, 'overview');
                                     };
                                     return (
                                         <div key={activity.id} className={cn("flex items-start gap-4 pb-4 border-b border-slate-800/50 last:border-0 last:pb-0 group transition-all duration-200", clickable && "cursor-pointer hover:bg-slate-800/20 -mx-2 px-2 rounded-lg")} {...(clickable ? activate(open) : {})}>

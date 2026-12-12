@@ -1101,7 +1101,7 @@ function LinkedResourcesBar({
             {/* Findings */}
             {note.linked_findings?.map(f => (
                 <Badge key={f.id} className="text-[10px] h-5 px-1.5 bg-red-500/10 text-red-400 border-red-500/20 gap-1 shrink-0 cursor-pointer hover:bg-red-500/20"
-                    onClick={() => router.push(`/findings/${f.id}?engagementId=${engagementId}`)}
+                    onClick={() => router.push(`/findings/${f.id}?engagementId=${engagementId}&tab=notes`)}
                 >
                     <Bug className="h-2.5 w-2.5" />
                     <span className="max-w-[120px] truncate" title={f.title}>{f.title}</span>
@@ -1116,7 +1116,7 @@ function LinkedResourcesBar({
             {/* Test Cases */}
             {note.linked_testcases?.map(t => (
                 <Badge key={t.id} className="text-[10px] h-5 px-1.5 bg-purple-500/10 text-purple-400 border-purple-500/20 gap-1 shrink-0 cursor-pointer hover:bg-primary/20"
-                    onClick={() => router.push(`/testcases/${t.id}?engagementId=${engagementId}`)}
+                    onClick={() => router.push(`/testcases/${t.id}?engagementId=${engagementId}&tab=notes`)}
                 >
                     <Target className="h-2.5 w-2.5" />
                     <span className="max-w-[120px] truncate" title={t.title}>{t.title}</span>
@@ -1131,7 +1131,7 @@ function LinkedResourcesBar({
             {/* Assets */}
             {note.linked_assets?.map(a => (
                 <Badge key={a.id} className="text-[10px] h-5 px-1.5 bg-blue-500/10 text-blue-400 border-blue-500/20 gap-1 shrink-0 cursor-pointer hover:bg-blue-500/20"
-                    onClick={() => router.push(`/assets/${a.id}?engagementId=${engagementId}`)}
+                    onClick={() => router.push(`/assets/${a.id}?engagementId=${engagementId}&tab=notes`)}
                 >
                     <Server className="h-2.5 w-2.5" />
                     <span className="max-w-[120px] truncate" title={a.title}>{a.title}</span>

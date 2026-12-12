@@ -331,7 +331,7 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                 </TableCell>}
                 {col('links') && <TableCell>
                     <div className="flex items-center gap-3">
-                        <LinkTooltip icon={<Bug className="h-3.5 w-3.5" />} count={(asset.findings || findingItems).length} items={(asset.findings || findingItems).map((f: AssetRowLinkRef) => ({ name: f.title || f.name || '', href: `/findings/${f.id}?engagementId=${engagementId}` }))} label="Findings" colorClass="text-red-400" />
+                        <LinkTooltip icon={<Bug className="h-3.5 w-3.5" />} count={(asset.findings || findingItems).length} items={(asset.findings || findingItems).map((f: AssetRowLinkRef) => ({ name: f.title || f.name || '', href: `/findings/${f.id}?engagementId=${engagementId}&tab=assets` }))} label="Findings" colorClass="text-red-400" />
                         <LinkTooltip icon={<CheckSquare className="h-3.5 w-3.5" />} count={(asset.testcases || testcaseItems).length} items={(asset.testcases || testcaseItems).map((t: AssetRowLinkRef) => ({ name: t.title || t.name || '', href: `/engagements/${engagementId}?tab=testcases&testcaseId=${t.id}` }))} label="Test Cases" colorClass="text-emerald-400" />
                         <LinkTooltip icon={<Lock className="h-3.5 w-3.5" />} count={asset.vault_items?.length || 0} items={(asset.vault_items || []).map((v) => ({ name: v.name }))} label="Vault Items" colorClass="text-amber-400" />
                         <LinkTooltip icon={<Sparkles className="h-3.5 w-3.5" />} count={asset.cleanup_artifacts?.length || 0} items={(asset.cleanup_artifacts || []).map((c) => ({ name: c.title || 'Cleanup artifact' }))} label="Cleanup Artifacts" colorClass="text-lime-400" />

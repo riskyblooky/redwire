@@ -134,7 +134,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                             )}
                             {d.canCreateFinding && (
                                 <Button
-                                    onClick={() => router.push(`/findings/new?engagementId=${testcase.engagement_id}&testCaseId=${id}`)}
+                                    onClick={() => router.push(`/findings/new?engagementId=${testcase.engagement_id}&testCaseId=${id}&tab=${returnTab}`)}
                                     {...track('finding.create')}
                                     variant="outline"
                                     className="border-primary/30 text-primary hover:bg-primary/10"
@@ -381,6 +381,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                                             notes={d.linkedNotes}
                                             onUnlinkFinding={d.unlinkFinding}
                                             onUnlinkAsset={d.unlinkAsset}
+                                            returnTab={returnTab}
                                         />
                                     </div>
 

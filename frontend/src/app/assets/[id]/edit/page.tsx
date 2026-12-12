@@ -214,7 +214,8 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
         try {
             await updateAsset.mutateAsync({ id: id, ...formData });
             setIsDirty(false);
-            router.push(`/assets/${id}`);
+            const query = returnEngagementId ? `?engagementId=${returnEngagementId}&tab=${returnTab}` : '';
+            router.push(`/assets/${id}${query}`);
         } catch (error) {
             console.error('Failed to update asset:', error);
             toast.error(apiErrorMessage(error, 'Failed to update asset'));

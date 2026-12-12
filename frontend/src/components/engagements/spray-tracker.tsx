@@ -782,7 +782,7 @@ function CampaignDetail({
                                     <td className="px-4 py-2 font-mono text-slate-400 text-[11px]">
                                         {r.target_host
                                             ? (r.asset_id
-                                                ? <Link href={`/assets/${r.asset_id}`} className="hover:text-blue-400 hover:underline">{r.target_host}</Link>
+                                                ? <Link href={`/assets/${r.asset_id}?engagementId=${engagementId}&tab=vault`} className="hover:text-blue-400 hover:underline">{r.target_host}</Link>
                                                 : r.target_host)
                                             : '—'}
                                     </td>

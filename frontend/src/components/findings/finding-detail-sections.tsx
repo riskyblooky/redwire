@@ -236,12 +236,14 @@ export function FindingRemediationCount({ finding }: { finding: Finding }) {
 }
 
 /** Progress bar + one row per affected asset with its remediation checkbox. */
-export function FindingAffectedTargets({ finding, canEdit, onToggle, onNavigate }: {
+export function FindingAffectedTargets({ finding, canEdit, onToggle, onNavigate, linkQuery = `?engagementId=${finding.engagement_id}&tab=findings` }: {
     finding: Finding;
     canEdit: boolean;
     onToggle: (assetId: string, remediated: boolean) => void;
     /** Called when an asset link is followed (the sheet closes itself). */
     onNavigate?: () => void;
+    /** Return query for the asset links: the engagement tab Back leads to. */
+    linkQuery?: string;
 }) {
     const assetTypeColor = useTypeColor('asset');
     const { assets, done, total, pct } = remediationProgress(finding);
@@ -255,7 +257,7 @@ export function FindingAffectedTargets({ finding, canEdit, onToggle, onNavigate 
             )}
             <div className="space-y-2">
                 {total > 0 ? assets.map((asset) => (
-                    <AffectedAssetRow key={asset.id} asset={asset} canEdit={canEdit} onToggle={onToggle} onNavigate={onNavigate} typeColor={assetTypeColor(asset.asset_type)} />
+                    <AffectedAssetRow key={asset.id} asset={asset} canEdit={canEdit} onToggle={onToggle} onNavigate={onNavigate} linkQuery={linkQuery} typeColor={assetTypeColor(asset.asset_type)} />
                 )) : (
                     <div className="text-[10px] text-slate-500 italic p-3 text-center border border-dashed border-slate-800 rounded-lg">
                         No specific assets linked
@@ -266,11 +268,12 @@ export function FindingAffectedTargets({ finding, canEdit, onToggle, onNavigate 
     );
 }
 
-function AffectedAssetRow({ asset, canEdit, onToggle, onNavigate, typeColor }: {
+function AffectedAssetRow({ asset, canEdit, onToggle, onNavigate, linkQuery, typeColor }: {
     asset: FindingAsset;
     canEdit: boolean;
     onToggle: (assetId: string, remediated: boolean) => void;
     onNavigate?: () => void;
+    linkQuery: string;
     typeColor: string | undefined;
 }) {
     const selectedPorts = asset.port_ids && asset.ports
@@ -288,7 +291,7 @@ function AffectedAssetRow({ asset, canEdit, onToggle, onNavigate, typeColor }: {
                     className={cn('shrink-0', asset.remediated && 'data-[state=checked]:bg-green-500 data-[state=checked]:border-green-500')}
                     disabled={!canEdit}
                 />
-                <Link href={`/assets/${asset.id}`} className="flex-1 min-w-0 group" onClick={(e) => { e.stopPropagation(); onNavigate?.(); }}>
+                <Link href={`/assets/${asset.id}${linkQuery}`} className="flex-1 min-w-0 group" onClick={(e) => { e.stopPropagation(); onNavigate?.(); }}>
                     <div className="flex items-center justify-between gap-2">
                         <span className={cn(
                             'text-xs font-bold truncate group-hover:text-primary transition-colors',
@@ -408,7 +411,7 @@ const ROW = 'flex items-center gap-2 p-2 bg-slate-900/40 rounded-lg border borde
 
 /** One row per linked resource — the coloured icon carries the type. Owns the
  *  cleanup-artifact and intel detail dialogs its rows open. */
-export function FindingLinkedResources({ finding, engagementId, intelItems, infraItems, notes, showAssets, linkQuery = '', onNavigate }: {
+export function FindingLinkedResources({ finding, engagementId, intelItems, infraItems, notes, showAssets, linkQuery = `?engagementId=${engagementId}&tab=findings`, onNavigate }: {
     finding: Finding;
     engagementId: string;
     intelItems: IntelItem[];

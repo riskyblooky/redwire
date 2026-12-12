@@ -108,7 +108,7 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
                                         <Button
                                             size="sm" variant="outline"
                                             className="border-primary/30 text-primary hover:bg-primary/10 text-xs h-8"
-                                            onClick={() => { close(); router.push(`/findings/new?engagementId=${testcase.engagement_id}&testCaseId=${testcase.id}`); }}
+                                            onClick={() => { close(); router.push(`/findings/new?engagementId=${testcase.engagement_id}&testCaseId=${testcase.id}&tab=testcases`); }}
                                             {...track('finding.create')}
                                         >
                                             <Bug className="h-3.5 w-3.5 mr-1.5" /> Add Finding

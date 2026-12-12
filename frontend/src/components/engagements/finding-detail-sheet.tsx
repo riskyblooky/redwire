@@ -206,7 +206,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                                     iconColor="text-cyan-400"
                                     right={<FindingRemediationCount finding={finding} />}
                                 >
-                                    <FindingAffectedTargets finding={finding} canEdit={canEdit} onToggle={d.toggleAssetRemediation} onNavigate={close} />
+                                    <FindingAffectedTargets finding={finding} canEdit={canEdit} onToggle={d.toggleAssetRemediation} linkQuery={returnQuery} onNavigate={close} />
                                 </CollapsibleSection>
                                 <Separator className="bg-slate-800/60" />
 

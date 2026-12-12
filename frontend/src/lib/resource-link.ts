@@ -5,9 +5,11 @@
  * (user, spray, import, auth_setting, ...).
  */
 export function resourceLink(resourceType: string | null | undefined, resourceId: string | null | undefined,
-                             engagementId: string | null | undefined): string | null {
+                             engagementId: string | null | undefined, returnTab?: string): string | null {
     const rt = (resourceType || '').toLowerCase();
-    const eq = engagementId ? `?engagementId=${engagementId}` : '';
+    // returnTab: the engagement tab the link is followed from, so the record
+    // page's Back returns there (it defaults to the record's own tab).
+    const eq = engagementId ? `?engagementId=${engagementId}${returnTab ? `&tab=${returnTab}` : ''}` : '';
     if (resourceId) {
         if (rt === 'engagement') return `/engagements/${resourceId}`;
         if (rt === 'finding' || rt === 'asset' || rt === 'testcase') return `/${rt}s/${resourceId}${eq}`;

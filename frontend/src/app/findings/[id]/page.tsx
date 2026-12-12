@@ -315,7 +315,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                                             <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Affected Targets</h4>
                                             <FindingRemediationCount finding={finding} />
                                         </div>
-                                        <FindingAffectedTargets finding={finding} canEdit={canEdit} onToggle={d.toggleAssetRemediation} />
+                                        <FindingAffectedTargets finding={finding} canEdit={canEdit} onToggle={d.toggleAssetRemediation} linkQuery={`?engagementId=${finding.engagement_id}&tab=${returnTab}`} />
                                     </div>
 
                                     {/* Classification (portion marking) */}
@@ -365,6 +365,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                                             intelItems={d.intelItems}
                                             infraItems={d.infraItems}
                                             notes={d.linkedNotes}
+                                            linkQuery={`?engagementId=${finding.engagement_id}&tab=${returnTab}`}
                                         />
                                     </div>
                                 </div>

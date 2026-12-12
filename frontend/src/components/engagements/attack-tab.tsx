@@ -813,7 +813,7 @@ function TechniqueDetail({
                                 return (
                                     <a
                                         key={tc.id}
-                                        href={`${linkBase}/${tc.id}?engagementId=${engagementId}`}
+                                        href={`${linkBase}/${tc.id}?engagementId=${engagementId}&tab=attack`}
                                         className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-950/50 border border-slate-800/50 hover:border-primary/30 transition-colors group"
                                     >
                                         <CheckSquare className="h-3.5 w-3.5 text-slate-500 group-hover:text-primary shrink-0" />
@@ -828,7 +828,7 @@ function TechniqueDetail({
                             return (
                                 <a
                                     key={f.id}
-                                    href={`${linkBase}/${f.id}?engagementId=${engagementId}`}
+                                    href={`${linkBase}/${f.id}?engagementId=${engagementId}&tab=attack`}
                                     className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-950/50 border border-slate-800/50 hover:border-primary/30 transition-colors group"
                                 >
                                     <Bug className="h-3.5 w-3.5 text-slate-500 group-hover:text-primary shrink-0" />
