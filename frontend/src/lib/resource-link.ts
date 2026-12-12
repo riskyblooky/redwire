@@ -21,6 +21,7 @@ export function resourceLink(resourceType: string | null | undefined, resourceId
         case 'evidence': return resourceId
             ? `/engagements/${engagementId}/evidence/${resourceId}`
             : `/engagements/${engagementId}?tab=evidence`;
+        case 'infra_assignment': return `/engagements/${engagementId}`;
         case 'report_layout': return `/engagements/${engagementId}?tab=reporting`;
         case 'report_section': return `/engagements/${engagementId}?tab=reporting` + (resourceId ? `&sectionId=${resourceId}` : '');
         default: return null;

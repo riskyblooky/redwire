@@ -1,4 +1,5 @@
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
+from models.infra_item import InfraStatus
 from schemas.base import Instant
 from typing import Optional, List
 from schemas._field_limits import (
@@ -16,6 +17,19 @@ from schemas._field_limits import (
 
 # ── Infra Item Schemas ───────────────────────────────────────────
 
+_INFRA_STATUSES = tuple(s.value for s in InfraStatus)
+
+
+def _infra_status(value):
+    """ACTIVE / STANDBY / DECOMMISSIONED, any case (a 422 otherwise). The
+    type is checked against the configured infra types in the router (400)."""
+    if value is None:
+        raise ValueError("status can't be empty")
+    v = value.strip().upper()
+    if v not in _INFRA_STATUSES:
+        raise ValueError(f"status must be one of {', '.join(_INFRA_STATUSES)}")
+    return v
+
 class InfraItemCreate(BaseModel):
     name: str = Field(..., max_length=NAME)
     infra_type: Optional[str] = Field("OTHER", max_length=SHORT_ENUM_STR)
@@ -28,6 +42,8 @@ class InfraItemCreate(BaseModel):
     os: Optional[str] = Field(None, max_length=NARROW_LABEL)
     point_of_presence: Optional[str] = Field(None, max_length=SHORT_LABEL)
     notes: Optional[str] = Field(None, max_length=LONG_TEXT)
+
+    _v_status = field_validator("status")(_infra_status)
 
 
 class InfraItemUpdate(BaseModel):
@@ -42,6 +58,8 @@ class InfraItemUpdate(BaseModel):
     os: Optional[str] = Field(None, max_length=NARROW_LABEL)
     point_of_presence: Optional[str] = Field(None, max_length=SHORT_LABEL)
     notes: Optional[str] = Field(None, max_length=LONG_TEXT)
+
+    _v_status = field_validator("status")(_infra_status)
 
 
 class InfraItemResponse(BaseModel):

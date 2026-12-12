@@ -175,14 +175,23 @@ async def create_infra_item(
 ):
     """Create a new infra item."""
     await require_global_permission(Permission.INFRA_CREATE, current_user, db)
+    from utils.infra_lifecycle import resolve_infra_type
+    from utils.collaboration import create_activity_log
 
+    fields = data.model_dump()
+    fields["infra_type"] = await resolve_infra_type(fields.get("infra_type"), db)
     item = InfraItem(
-        **data.model_dump(),
+        **fields,
         created_by=current_user.id,
     )
     db.add(item)
     await db.commit()
     await db.refresh(item)
+    await create_activity_log(
+        db=db, engagement_id=None, user_id=current_user.id, action="created_infra_item",
+        resource_type="infra_item", resource_id=item.id, resource_name=item.name,
+        extra_context={"infra_type": item.infra_type, "status": item.status},
+    )
     await _notify_infra_change()
     return item
 
@@ -254,11 +263,27 @@ async def update_infra_item(
     if not item:
         raise HTTPException(status_code=404, detail="Infra item not found")
 
-    for field, value in data.model_dump(exclude_unset=True).items():
+    from utils.infra_lifecycle import resolve_infra_type
+    from utils.collaboration import compute_changes_dict, create_activity_log
+    updates = data.model_dump(exclude_unset=True)
+    if "infra_type" in updates:
+        updates["infra_type"] = await resolve_infra_type(updates["infra_type"], db)
+    for required in ("name", "infra_type", "status"):
+        if required in updates and updates[required] is None:
+            raise HTTPException(status_code=400, detail=f"{required} can't be cleared")
+    changes = compute_changes_dict(item, updates)
+    for field, value in updates.items():
         setattr(item, field, value)
     item.updated_at = datetime.utcnow()
     await db.commit()
     await db.refresh(item)
+    if changes:
+        await create_activity_log(
+            db=db, engagement_id=None, user_id=current_user.id, action="updated_infra_item",
+            resource_type="infra_item", resource_id=item.id, resource_name=item.name,
+            details="Changed: " + ", ".join(sorted(changes)),
+            extra_context={"changes": changes, "infra_type": item.infra_type, "status": item.status},
+        )
     await _notify_infra_change()
     return item
 
@@ -298,8 +323,14 @@ async def delete_infra_item(
         if file_path:
             storage_tx.delete_after_commit(db, file_path)  # once the rows are gone
 
+    name = item.name
     await db.delete(item)
     await db.commit()
+    from utils.collaboration import create_activity_log
+    await create_activity_log(
+        db=db, engagement_id=None, user_id=current_user.id, action="deleted_infra_item",
+        resource_type="infra_item", resource_id=infra_item_id, resource_name=name,
+    )
     await _notify_infra_change()
 
 

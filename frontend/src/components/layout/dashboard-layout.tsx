@@ -240,6 +240,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             case 'finding_review_requested': return '👀';
             case 'template_submitted': return '📥';
             case 'template_reviewed': return '📝';
+            case 'domain_expiring': return '⏳';
             default: return '🔔';
         }
     };

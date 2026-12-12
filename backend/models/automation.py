@@ -139,6 +139,21 @@ TRIGGER_TYPES = {
         "icon": "🚫",
         "fields": ["engagement_id", "resource_name"],
     },
+    "infra_assigned": {
+        "label": "Infrastructure Assigned to Engagement",
+        "icon": "🛰️",
+        "fields": ["engagement_id", "resource_name", "kind", "purpose"],
+    },
+    "domain_burned": {
+        "label": "Domain Marked Burned",
+        "icon": "🔥",
+        "fields": ["resource_name", "status"],
+    },
+    "domain_expiring": {
+        "label": "Domain Expiring / Expired",
+        "icon": "⏳",
+        "fields": ["resource_name", "days_left", "status"],
+    },
     "manual": {
         "label": "Manual Only",
         "icon": "▶️",

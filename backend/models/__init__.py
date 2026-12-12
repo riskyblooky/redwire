@@ -46,6 +46,7 @@ from models.intel_item import IntelItem, IntelItemType, IntelSeverity
 from models.intel_attachment import IntelAttachment
 from models.infra_item import InfraItem, InfraType, InfraStatus
 from models.infra_vault_item import InfraVaultItem
+from models.infra_domain import InfraDomain, InfraDomainServer, InfraDomainStatus, InfraAssignment
 from models.skill import SkillCategory, Skill, UserSkill, EngagementSkill
 from models.dashboard_widget import DashboardWidget
 from models.stats_page import StatsPage

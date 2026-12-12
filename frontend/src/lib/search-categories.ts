@@ -1,6 +1,6 @@
 import {
     Briefcase, AlertTriangle, Monitor, ClipboardCheck, Building2, StickyNote, MessageSquare,
-    Radar, Server, GitBranch, FileText, ClipboardList, FileQuestion, type LucideIcon,
+    Radar, Server, Globe, GitBranch, FileText, ClipboardList, FileQuestion, type LucideIcon,
 } from 'lucide-react';
 import { resourceTypeClass, resourceTypeIcons } from '@/lib/activity-style';
 
@@ -31,6 +31,7 @@ export const SEARCH_CATEGORY_META: Record<string, SearchCategoryMeta> = {
     evidence:    fromActivity('evidence', 'Evidence', 'Evidence'),
     intel:       { label: 'Threat Intel', singularLabel: 'Intel Item', icon: Radar,        color: 'text-rose-400',   borderColor: 'border-rose-500/20' },
     infra:       { label: 'Infrastructure', singularLabel: 'Infra Item', icon: Server,     color: 'text-slate-300',  borderColor: 'border-slate-600/40' },
+    domains:     { label: 'Domains',     singularLabel: 'Domain',     icon: Globe,         color: 'text-teal-400',   borderColor: 'border-teal-500/20' },
     runbooks:    { label: 'Runbooks',    singularLabel: 'Runbook',    icon: GitBranch,     color: 'text-fuchsia-400', borderColor: 'border-fuchsia-500/20' },
     finding_templates:  { label: 'Finding Templates',   singularLabel: 'Finding Template',   icon: FileText,      color: 'text-pink-400',   borderColor: 'border-pink-500/20' },
     testcase_templates: { label: 'Test Case Templates', singularLabel: 'Test Case Template', icon: ClipboardList, color: 'text-yellow-400', borderColor: 'border-yellow-500/20' },

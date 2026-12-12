@@ -15,6 +15,9 @@
  *    region, OS, point-of-presence, notes).
  *  - Permission-gated create/delete actions.
  *  - Pagination controls at the bottom (50 items per page).
+ *  - Servers / Domains tabs (?tab=domains): domains live in
+ *    components/infrastructure/domains-tab.tsx; both show engagement usage
+ *    history (components/infrastructure/infra-usage-history.tsx).
  */
 'use client';
 
@@ -62,6 +65,10 @@ import { ListPagination } from '@/components/ui/list-pagination';
 import { cn, timeAgo, pluralize } from '@/lib/utils';
 import { copyText } from '@/lib/clipboard';
 import { activate } from '@/lib/a11y';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
+import { DomainsTab } from '@/components/infrastructure/domains-tab';
+import { InfraUsageHistory } from '@/components/infrastructure/infra-usage-history';
 
 // ── Constants ───────────────────────────────────────────────────
 
@@ -938,6 +945,10 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
 
                     <Separator className="bg-slate-800/60" />
 
+                    <InfraUsageHistory target={{ kind: 'server', id: item.id }} targetName={item.name} />
+
+                    <Separator className="bg-slate-800/60" />
+
                     {/* Linked Entities */}
                     <div className="space-y-2">
                         <h4 className="text-sm font-semibold text-white flex items-center gap-2">
@@ -977,7 +988,10 @@ const emptyForm = {
 
 /** The list's view state in the URL (search, filters, page). */
 const SPEC = {
+    tab: { kind: 'enum', values: ['servers', 'domains'], default: 'servers' },
     q: { kind: 'string' },
+    dstatus: { kind: 'string' },
+    expiring: { kind: 'string' },
     type: { kind: 'string' },
     status: { kind: 'string' },
     page: { kind: 'int', default: 1, min: 1 },
@@ -1001,16 +1015,17 @@ function Infrastructure() {
 
     // Live updates: infra is a shared global resource — refresh when any user
     // creates/edits/deletes an item (broadcast to dashboard/global).
-    useLiveInvalidate({ events: ['infra_updated'], keys: [['infra-items']] });
+    useLiveInvalidate({ events: ['infra_updated'], keys: [['infra-items'], ['infra-domains'], ['infra-assignments']] });
 
     const { data: infraTypes = [] } = useConfigurableTypes('infra');
 
+    const onServers = p.tab === 'servers';
     const { data, isLoading, isFetching } = useInfraItems({
         q: p.q || undefined,
         infra_type: typeFilter || undefined,
         status: statusFilter || undefined,
         ...toSkipLimit(p.page, p.size),
-    });
+    }, onServers);
     const items = data?.items || [];
     const totalItems = data?.total || 0;
 
@@ -1083,7 +1098,7 @@ function Infrastructure() {
             <PageShell>
                 {/* Page Header */}
                 <PageHeader icon={Server} title="Infrastructure" actions={<>
-                    {canCreate && (
+                    {canCreate && onServers && (
                         <Button onClick={openCreate} className="bg-primary hover:bg-primary/90 text-white gap-2">
                             <Plus className="h-4 w-4" />
                             Add Infrastructure
@@ -1091,6 +1106,24 @@ function Infrastructure() {
                     )}
                 </>} />
 
+                <Tabs value={p.tab} onValueChange={v => setP({ tab: v, page: 1 })} className="space-y-4">
+                <SubTabsList>
+                    <SubTabsTrigger value="servers" icon={Server}>Servers</SubTabsTrigger>
+                    <SubTabsTrigger value="domains" icon={Globe}>Domains</SubTabsTrigger>
+                </SubTabsList>
+
+                <TabsContent value="domains" className="mt-0">
+                    {!onServers && (
+                        <DomainsTab
+                            q={p.q} search={search} onSearch={setSearch}
+                            status={p.dstatus} onStatus={v => setP({ dstatus: v, page: 1 })}
+                            expiring={p.expiring === '1'} onExpiring={v => setP({ expiring: v ? '1' : '', page: 1 })}
+                            page={p.page} size={p.size} onPage={n => setP({ page: n })} onSize={n => setP({ size: n })}
+                        />
+                    )}
+                </TabsContent>
+
+                <TabsContent value="servers" className="mt-0 space-y-4">
                 {/* Filters */}
                 <div className="flex items-center gap-3 flex-wrap">
                     <div className="relative flex-1 max-w-sm">
@@ -1173,6 +1206,8 @@ function Infrastructure() {
                     page={p.page} pageSize={p.size} total={totalItems} isFetching={isFetching}
                     onPageChange={(n) => setP({ page: n })} onPageSizeChange={(n) => setP({ size: n })}
                 />
+                </TabsContent>
+                </Tabs>
             </PageShell>
 
             {/* ── Create Dialog ─────────────────────────────────── */}

@@ -81,6 +81,19 @@ async def _drive_every_action(client, db_session, make_user):
         "engagement_id": eid, "resource_type": "finding", "resource_id": fid, "title": "t"}))
     _ok(await client.post("/discussions/comments", json={"thread_id": thread["id"], "content": "hello"}))
 
+    # Infrastructure: assign a domain, burn it, and run the expiry job over one due a notice.
+    did = _ok(await client.post("/infra/domains", json={"name": "trigger-contract.example"}))["id"]
+    _ok(await client.post("/infra/assignments", json={
+        "domain_id": did, "engagement_id": eid, "started_on": "2027-01-01", "purpose": "PHISHING"}))
+    _ok(await client.put(f"/infra/domains/{did}", json={"status": "BURNED"}))
+    from datetime import datetime, timedelta
+    from models.infra_domain import InfraDomain
+    from utils.infra_lifecycle import run_domain_expiry_check
+    db_session.add(InfraDomain(name="expiring-contract.example",
+                               expires_on=datetime.utcnow().date() + timedelta(days=3)))
+    await db_session.commit()
+    assert await run_domain_expiry_check(db_session)
+
 
 async def test_every_catalog_trigger_fires_with_its_fields(client, db_session, make_user, authenticate_as, fired, no_minio):
     from models.automation import TRIGGER_TYPES
@@ -191,6 +204,7 @@ def test_every_catalog_trigger_has_an_emitter():
     from pathlib import Path
     from models.automation import TRIGGER_TYPES  # noqa: F401  (name checked below)
     src = "\n".join(p.read_text() for p in Path(".").glob("routers/*.py")) + Path("utils/collaboration.py").read_text()
+    src += Path("utils/infra_lifecycle.py").read_text()  # the daily domain expiry job
     for trigger in TRIGGER_TYPES:
         if trigger == "manual" or trigger.endswith("_status_changed"):
             continue  # run-now button; status triggers are derived in collaboration.py

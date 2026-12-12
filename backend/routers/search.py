@@ -65,6 +65,7 @@ from models.cleanup_artifact import CleanupArtifact
 from models.evidence import Evidence
 from models.finding_template import FindingTemplate
 from models.infra_item import InfraItem
+from models.infra_domain import InfraDomain
 from models.intel_item import IntelItem
 from models.runbook import Runbook
 from models.testcase_template import TestCaseTemplate
@@ -676,6 +677,15 @@ build_infra_clause = _kind_clause_builder(
     {"status": _equals_ci(InfraItem.status), "type": _contains(InfraItem.infra_type)},
     engagement_scoped=False,
 )
+# Domains share the infra: keyword (they're infrastructure too) and its
+# infra_view gate; their own columns only.
+build_infra_domain_clause = _kind_clause_builder(
+    "infra",
+    [InfraDomain.name, InfraDomain.registrar, InfraDomain.dns_provider, InfraDomain.categorisation,
+     InfraDomain.notes],
+    {"status": _equals_ci(InfraDomain.status)},
+    engagement_scoped=False,
+)
 build_runbook_clause = _kind_clause_builder(
     "runbook",
     [Runbook.name, Runbook.runbook_type, Runbook.description],
@@ -1258,6 +1268,29 @@ async def global_search(
                 "Notes": _snippet(row.notes),
             },
             "url": f"/infrastructure?q={quote(row.name or '', safe='')}",
+        })
+
+        clause = build_infra_domain_clause(ast) if ast else None
+        dom_q = select(
+            InfraDomain.id, InfraDomain.name, InfraDomain.status, InfraDomain.registrar,
+            InfraDomain.expires_on, InfraDomain.notes,
+        )
+        if clause is not None:
+            dom_q = dom_q.where(clause)
+        dom_q = dom_q.order_by(InfraDomain.updated_at.desc())
+        await add_category("domains", dom_q, lambda row: {
+            "id": row.id,
+            "title": row.name,
+            "subtitle": " · ".join(p for p in [row.registrar,
+                                               f"expires {row.expires_on.isoformat()}" if row.expires_on else None] if p),
+            "status": row.status or None,
+            "description": _snippet(row.notes),
+            "fields": {
+                "Domain": row.name or "",
+                "Registrar": row.registrar or "",
+                "Notes": _snippet(row.notes),
+            },
+            "url": f"/infrastructure?tab=domains&q={quote(row.name or '', safe='')}",
         })
 
     # ── Runbooks (GET /runbooks visibility) ──────────────────────────────

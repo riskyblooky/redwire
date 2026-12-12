@@ -148,6 +148,19 @@ case, asset, or vault item so your working thoughts stay attached to the work.
 - <span class="rw-icon rw-icon-Network text-teal-400"></span> **Infrastructure**
   items (redirectors, C2, phishing infra) can be tracked and linked, so the
   report shows the kit behind the test.
+- **Domains** have their own tab on the Infrastructure page: registrar,
+  purchase and expiry dates, auto-renew, status (Available, In use, Burned,
+  Expired, Retired), categorisation and health notes you type in, and the
+  servers the domain points at. Cards count down to expiry (amber under 30
+  days, red under 14). Holders of `infra_edit` are notified 30, 14 and 3 days
+  before a domain expires and when it lapses.
+- **Usage history.** Open a server or domain and use **Assign to engagement**
+  to record which engagement uses it, for what, and from when; **End** closes
+  the assignment. The engagement overview's **Infrastructure** card lists
+  what's assigned and can assign more. Assigning a burned domain, or one
+  already used against the same client, shows a warning you confirm first.
+- If an admin has enabled it, **Check now** on a domain looks up its A, AAAA
+  and CNAME records and compares them with the linked servers' IP addresses.
 
 ## <span class="rw-icon rw-icon-Upload text-primary"></span> Imports
 

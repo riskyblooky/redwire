@@ -656,9 +656,33 @@ internet-facing endpoint, so only do this if you need it.
 The tools call the REST API as that user, so they show exactly what the
 web app would. Besides the engagement records (findings, assets, test
 cases, notes, vault metadata, cleanup artifacts), templates and intel, an
-MCP client can read infrastructure items (never their vault secrets),
-runbooks, evidence metadata, clients, discussion threads and comments, and
+MCP client can read infrastructure items and domains (never their vault
+secrets), runbooks, evidence metadata, clients, discussion threads and comments, and
 calendar events. These extra read tools aren't offered to the in-app chat.
+
+## Infrastructure domains
+
+Domains live on the Infrastructure page next to servers and use the same
+global permissions (`infra_view`, `infra_create`, `infra_edit`,
+`infra_delete`). Assigning a server or domain to an engagement needs
+`infra_edit` and access to that engagement; usage history only lists
+engagements the viewer can see.
+
+- **Expiry alerts.** A background job (one worker at a time) runs every
+  `DOMAIN_EXPIRY_CHECK_INTERVAL` seconds (default 86400). It notifies every
+  `infra_edit` holder 30, 14 and 3 days before a domain's expiry date and
+  when it lapses, once per threshold; changing the expiry date re-arms them.
+  A lapsed domain is marked Expired unless auto-renew is on. Users can mute
+  the "domain expiring" event in their notification preferences.
+- **DNS check.** Off by default. Turn it on under **Admin › Policies ›
+  Infrastructure domains** (`manage_site_settings`). It then lets `infra_edit`
+  holders look up a domain's A, AAAA and CNAME records on demand, from the
+  backend through its configured resolvers. Each lookup times out after
+  `INFRA_DNS_TIMEOUT` seconds (default 3). Nothing runs automatically and
+  there are no WHOIS or categorisation lookups.
+- **Automations** can trigger on *Infrastructure Assigned to Engagement*,
+  *Domain Marked Burned* and *Domain Expiring / Expired*. The last two have
+  no engagement, so only global rules match them.
 
 ---
 

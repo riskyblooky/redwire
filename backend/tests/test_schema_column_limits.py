@@ -68,6 +68,7 @@ NO_MODEL = {
     "ForceChangePasswordRequest": "password, stored hashed",
     "ForgotPasswordRequest": "lookup by email",
     "InfraLinkRequest": "link envelope",
+    "InfraSettingsUpdate": "site setting",
     "InfraVaultAccessGrant": "user id only",
     "IntelLinkRequest": "link envelope",
     "LdapSettings": "stored as JSON in auth_settings",

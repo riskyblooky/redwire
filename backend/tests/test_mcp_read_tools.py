@@ -15,7 +15,7 @@ from tests.factories import _assign, _grant, _make_engagement, _make_engagement_
 from utils.ai_tool_registry import BY_NAME, mcp_catalog, openai_tools, plan_request, shape_result
 
 NEW_TOOLS = (
-    "list_infra_items", "get_infra_item", "list_runbooks", "get_runbook", "list_evidence", "get_evidence",
+    "list_infra_items", "get_infra_item", "list_infra_domains", "list_runbooks", "get_runbook", "list_evidence", "get_evidence",
     "list_clients", "get_client", "list_discussion_threads", "get_discussion_thread", "list_thread_comments",
     "list_calendar_events",
 )
@@ -38,6 +38,7 @@ async def world(db_session, make_user):
     from models.client import Client
     from models.discussion import Comment, Thread
     from models.evidence import Evidence
+    from models.infra_domain import InfraDomain
     from models.infra_item import InfraItem
     from models.runbook import Runbook
     from models.template_status import TemplateStatus
@@ -51,6 +52,7 @@ async def world(db_session, make_user):
            "runbook_id": str(uuid.uuid4()), "evidence_id": str(uuid.uuid4()), "thread_id": str(uuid.uuid4())}
     db_session.add_all([
         InfraItem(id=ids["infra_item_id"], name="redir-1", hostname="r.example"),
+        InfraDomain(name=f"mcp-{uuid.uuid4().hex[:6]}.example"),
         Runbook(id=ids["runbook_id"], name="AD sweep", status=TemplateStatus.PUBLISHED),
         Evidence(id=ids["evidence_id"], engagement_id=eng.id, filename="a.png", original_filename="a.png",
                  file_path="k/a", file_size=1),
@@ -67,6 +69,7 @@ async def world(db_session, make_user):
 def _args(name, ids):
     return {
         "list_infra_items": {}, "get_infra_item": {"infra_item_id": ids["infra_item_id"]},
+        "list_infra_domains": {},
         "list_runbooks": {}, "get_runbook": {"runbook_id": ids["runbook_id"]},
         "list_evidence": {"engagement_id": ids["engagement_id"]},
         "get_evidence": {"evidence_id": ids["evidence_id"]},
@@ -101,7 +104,7 @@ async def test_permissions_are_the_routes(client, db_session, make_user, authent
     """A user without the permissions gets the routes' refusals, not data."""
     outsider = await make_user()
     authenticate_as(outsider)
-    for name in ("list_infra_items", "get_infra_item", "list_evidence", "get_evidence",
+    for name in ("list_infra_items", "get_infra_item", "list_infra_domains", "list_evidence", "get_evidence",
                  "get_discussion_thread", "list_thread_comments", "list_calendar_events"):
         _, r = await _plan_and_get(client, name, world)
         assert r.status_code in (403, 404), (name, r.status_code)
@@ -111,7 +114,7 @@ async def test_permissions_are_the_routes(client, db_session, make_user, authent
     await _assign(db_session, outsider, await _engagement(db_session, world),
                   await _make_engagement_role(db_session, ["engagement_view", "evidence_view", "discussion_view"]))
     await db_session.commit()
-    for name in ("list_infra_items", "get_infra_item", "list_evidence", "get_evidence",
+    for name in ("list_infra_items", "get_infra_item", "list_infra_domains", "list_evidence", "get_evidence",
                  "get_discussion_thread", "list_thread_comments", "list_calendar_events"):
         _, r = await _plan_and_get(client, name, world)
         assert r.status_code == 200, (name, r.text)

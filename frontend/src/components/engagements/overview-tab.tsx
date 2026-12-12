@@ -8,6 +8,7 @@
  *  - Team preview with avatar carousel
  *  - Recent activity feed (latest engagement actions)
  *  - Skills radar card (delegated to EngagementSkillsOverviewCard)
+ *  - Infrastructure card: assigned servers / domains (EngagementInfraOverviewCard, infra_view)
  *
  * Props are injected by the parent page.tsx, which acts as the controller
  * for all cross-tab state (edit/delete callbacks, client detail modal, etc).
@@ -27,6 +28,7 @@ import { CustomFieldsDisplay } from '@/components/custom-fields/custom-fields-di
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { EngagementSkillsOverviewCard } from '@/components/engagements/engagement-skills-overview-card';
+import { EngagementInfraOverviewCard } from '@/components/engagements/engagement-infra-overview-card';
 
 import { formatDistanceToNow } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -385,6 +387,8 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                     </Card>
 
                     <EngagementSkillsOverviewCard engagementId={engagement.id} />
+
+                    <EngagementInfraOverviewCard engagementId={engagement.id} />
                 </div>
 
                 {/* Main Content Area */}

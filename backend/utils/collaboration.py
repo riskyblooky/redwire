@@ -479,6 +479,11 @@ async def _evaluate_automations(db, action, resource_type, context, extra_contex
         if (resource_type == "testcase" and isinstance(executed, dict)
                 and executed.get("new") is True and not executed.get("old")):
             derived.append("executed_testcase")
+        # Marking a domain burned is a domain update that moved status to BURNED.
+        domain_status = changes.get("status")
+        if (resource_type == "infra_domain" and isinstance(domain_status, dict)
+                and domain_status.get("new") == "BURNED"):
+            derived.append("domain_burned")
         for trigger in derived:
             await evaluate_rules(db, trigger, context)
 

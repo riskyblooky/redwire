@@ -81,6 +81,7 @@ import { RegistrationCodeManagement } from '@/components/admin/registration-code
 import { PermissionsManagement } from '@/components/admin/permissions-management';
 import { StatsScopeSettings } from '@/components/admin/stats-scope-settings';
 import { PeerReviewSettings } from '@/components/admin/peer-review-settings';
+import { InfraSettings } from '@/components/admin/infra-settings';
 import { FindingStatusSettings } from '@/components/admin/finding-status-settings';
 import { DetectionResultSettings } from '@/components/admin/detection-result-settings';
 import { TemplateWorkflowSettings } from '@/components/admin/template-workflow-settings';
@@ -733,6 +734,7 @@ export default function AdminPage() {
                                 <TemplateWorkflowSettings />
                                 <PeerReviewSettings />
                                 <ScoringPolicySettings />
+                                <InfraSettings />
                             </>
                         )}
                     </TabsContent>

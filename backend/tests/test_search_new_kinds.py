@@ -33,6 +33,7 @@ async def seeded(db_session, make_user):
     from models.cleanup_artifact import CleanupArtifact
     from models.evidence import Evidence
     from models.finding_template import FindingTemplate
+    from models.infra_domain import InfraDomain
     from models.infra_item import InfraItem
     from models.intel_item import IntelItem
     from models.runbook import Runbook
@@ -50,6 +51,7 @@ async def seeded(db_session, make_user):
         ("evidence", "via finding"): str(uuid.uuid4()),
         ("intel", "item"): str(uuid.uuid4()),
         ("infra", "item"): str(uuid.uuid4()),
+        ("domains", "domain"): str(uuid.uuid4()),
         ("runbooks", "published"): str(uuid.uuid4()),
         ("runbooks", "draft"): str(uuid.uuid4()),
         ("finding_templates", "published"): str(uuid.uuid4()),
@@ -67,6 +69,7 @@ async def seeded(db_session, make_user):
                  original_filename="b.png", description=f"{tag} proof", file_path="k/b", file_size=1),
         IntelItem(id=ids[("intel", "item")], title=f"{tag} advisory", item_type="ADVISORY", severity="HIGH"),
         InfraItem(id=ids[("infra", "item")], name=f"{tag}-redirector", hostname="r.example"),
+        InfraDomain(id=ids[("domains", "domain")], name=f"{tag}.example.com"),
         Runbook(id=ids[("runbooks", "published")], name=f"{tag} AD runbook", status=pub, created_by=author.id),
         Runbook(id=ids[("runbooks", "draft")], name=f"{tag} AD draft", status=draft, created_by=author.id),
         FindingTemplate(id=ids[("finding_templates", "published")], title=f"{tag} SQLi",
@@ -140,13 +143,14 @@ async def test_global_kinds_need_their_global_permission(client, db_session, mak
     authenticate_as(analyst)
     assert await _found(client, tag, ids) - PUBLISHED_LIBRARY == _of(ids, "intel")
     authenticate_as(infra)
-    assert await _found(client, tag, ids) - PUBLISHED_LIBRARY == _of(ids, "infra")
+    assert await _found(client, tag, ids) - PUBLISHED_LIBRARY == _of(ids, "infra", "domains")
 
 
 async def test_category_keywords_and_dorks(client, make_user, authenticate_as, seeded):
     tag, eng, _, ids = seeded
     authenticate_as(await make_user(role="admin"))
     assert await _found(client, f"intel:{tag}", ids) == _of(ids, "intel")
+    assert await _found(client, f"infra:{tag}", ids) == _of(ids, "infra", "domains")
     assert await _found(client, f"template:{tag}", ids) == _of(ids, "finding_templates", "testcase_templates") - DRAFTS
     assert await _found(client, f"intel: severity:HIGH {tag}", ids) == _of(ids, "intel")
     # engagement: filters the engagement-scoped kinds and matches no global one.

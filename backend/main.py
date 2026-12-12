@@ -22,7 +22,7 @@ from database import Base, engine
 import utils.storage_tx  # noqa: F401  registers the session events that keep storage in step
 
 # Import routers
-from routers import auth, engagements, engagements_transfer, findings, users, assets, testcases, calendar, analytics, reports, admin, websocket, stats, templates, discussions, evidence, vault, testcase_templates, permissions, notes, tags, runbooks, report_layouts, report_layout_templates, report_themes, marking_profiles, clients, cleanup_artifacts, auth_settings, api_tokens, configurable_types, search, attack_graph, chain_links, wordlist, notifications, automations, ai, intel, infra, skills, dashboard_widgets, stats_pages, custom_fields, changelog, upload_limits, scoring, finding_statuses, detection_results, template_workflow, plugins as plugins_router
+from routers import auth, engagements, engagements_transfer, findings, users, assets, testcases, calendar, analytics, reports, admin, websocket, stats, templates, discussions, evidence, vault, testcase_templates, permissions, notes, tags, runbooks, report_layouts, report_layout_templates, report_themes, marking_profiles, clients, cleanup_artifacts, auth_settings, api_tokens, configurable_types, search, attack_graph, chain_links, wordlist, notifications, automations, ai, intel, infra, skills, dashboard_widgets, stats_pages, custom_fields, changelog, upload_limits, scoring, finding_statuses, detection_results, template_workflow, infra_domains, plugins as plugins_router
 from routers import imports as imports_router
 from routers import spray as spray_router
 from routers import help as help_router
@@ -93,7 +93,7 @@ openapi_tags = [
     {"name": "wordlist", "description": "Password and wordlist management for credential testing"},
     {"name": "spray", "description": "Password-spraying job orchestration and results tracking"},
     {"name": "intelligence", "description": "Threat intelligence feeds, CVEs, advisories, and intel-to-engagement linking"},
-    {"name": "infrastructure", "description": "Red team infrastructure and asset tracking for C2, VPS, redirectors, and point of presence"},
+    {"name": "infrastructure", "description": "Red team infrastructure and asset tracking for C2, VPS, redirectors, and point of presence; domains, expiry alerts and engagement usage history"},
     {"name": "skills", "description": "Skill categories, individual skills, user proficiency, and engagement skill requirements"},
     {"name": "imports", "description": "Scanner and tool output import (Nessus, Burp Suite, Nuclei, Nmap) with preview and commit workflow"},
 
@@ -157,6 +157,33 @@ async def _refresh_intel_feeds_background():
         except Exception as e:
             logger.warning(f"[Intel] Background refresh error: {e}")
 
+        await asyncio.sleep(interval)
+
+
+# ── Daily domain expiry check ────────────────────────────────────
+
+async def _domain_expiry_background():
+    """Once a day (DOMAIN_EXPIRY_CHECK_INTERVAL seconds), notify infra_edit
+    holders about domains 30 / 14 / 3 days from expiry or expired, and mark
+    lapsed ones EXPIRED (utils/infra_lifecycle.run_domain_expiry_check)."""
+    from database import AsyncSessionLocal
+    from utils.cluster import claim
+    from utils.infra_lifecycle import run_domain_expiry_check
+
+    interval = max(300, int(os.getenv("DOMAIN_EXPIRY_CHECK_INTERVAL", "86400")))  # Default: daily
+    logger.info(f"[Infra] Domain expiry check enabled (every {interval}s)")
+    await asyncio.sleep(60)
+    while True:
+        # One worker per interval; the per-domain notice marker also keeps a
+        # second run from notifying twice.
+        if await claim("domain-expiry", max(60, interval - 60)):
+            try:
+                async with AsyncSessionLocal() as db:
+                    notices = await run_domain_expiry_check(db)
+                if notices:
+                    logger.info(f"[Infra] Domain expiry check: {len(notices)} notice(s) sent")
+            except Exception as e:
+                logger.warning(f"[Infra] Domain expiry check error: {e}")
         await asyncio.sleep(interval)
 
 
@@ -302,6 +329,7 @@ async def lifespan(app):
     bloom_task = asyncio.create_task(_load_bloom())
     start_background_backfills()
     intel_task = asyncio.create_task(_refresh_intel_feeds_background())
+    domain_expiry_task = asyncio.create_task(_domain_expiry_background())
     # Cross-worker WebSocket fan-out (Redis pub/sub). Degrades to
     # single-process delivery if Redis is unreachable.
     from utils.ws_bus import bus as ws_bus
@@ -345,11 +373,12 @@ async def lifespan(app):
     await ws_bus.stop()
     bloom_task.cancel()
     intel_task.cancel()
+    domain_expiry_task.cancel()
     plugin_sync_task.cancel()
     security_log_task.cancel()
     retention_task.cancel()
     usage_task.cancel()
-    for task in (bloom_task, intel_task, plugin_sync_task, security_log_task, retention_task, usage_task):
+    for task in (bloom_task, intel_task, domain_expiry_task, plugin_sync_task, security_log_task, retention_task, usage_task):
         try:
             await task
         except asyncio.CancelledError:
@@ -578,6 +607,7 @@ app.include_router(automations.router)
 app.include_router(ai.router)
 app.include_router(intel.router)
 app.include_router(infra.router)
+app.include_router(infra_domains.router)
 app.include_router(skills.router)
 app.include_router(dashboard_widgets.router)
 app.include_router(stats_pages.router)

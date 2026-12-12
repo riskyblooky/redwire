@@ -35,7 +35,7 @@ import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import {
     Zap, Plus, Trash2, Search, ArrowRight, Bell, Globe, Mail, Users, Shield,
     Settings, Activity, FileText, AlertTriangle, CheckCircle, Pencil, X, Play,
-    Tag as TagIcon, Server, Lock, Trash, type LucideIcon,
+    Tag as TagIcon, Server, Lock, Trash, Flame, Clock, type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -98,6 +98,9 @@ const TRIGGER_ICONS: Record<string, LucideIcon> = {
     cleanup_status_changed: Activity,
     assigned_user: Users,
     removed_user: Users,
+    infra_assigned: Server,
+    domain_burned: Flame,
+    domain_expiring: Clock,
     manual: Play,
 };
 
