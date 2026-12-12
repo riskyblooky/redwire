@@ -107,12 +107,22 @@ interface CleanupStats {
     distribution: { status: string; count: number }[];
 }
 
+/** Range + scope of a stats query. ``clientId`` narrows to a client and its
+ *  descendants (on the endpoints that also take an engagement). */
+export interface StatsParams {
+    startDate?: string;
+    endDate?: string;
+    engagementId?: string;
+    clientId?: string;
+}
+
 // Shared param builder
-function buildParams(params?: { startDate?: string; endDate?: string; engagementId?: string }) {
+function buildParams(params?: StatsParams) {
     const p = new URLSearchParams();
     if (params?.startDate) p.append('start_date', params.startDate);
     if (params?.endDate) p.append('end_date', params.endDate);
     if (params?.engagementId && params.engagementId !== 'global') p.append('engagement_id', params.engagementId);
+    if (params?.clientId) p.append('client_id', params.clientId);
     return p.toString();
 }
 
@@ -131,12 +141,13 @@ export interface TimeOnTask {
     total_minutes: number;
 }
 
-export function useTimeOnTask(engagementId?: string, days: number = 30) {
+export function useTimeOnTask(engagementId?: string, days: number = 30, clientId?: string) {
     return useQuery<TimeOnTask>({
-        queryKey: ['stats', 'time-on-task', engagementId, days],
+        queryKey: ['stats', 'time-on-task', engagementId, days, clientId],
         queryFn: async () => {
             const params = new URLSearchParams();
             if (engagementId && engagementId !== 'global') params.append('engagement_id', engagementId);
+            if (clientId) params.append('client_id', clientId);
             params.append('days', String(days));
             return (await api.get(`/stats/time-on-task?${params.toString()}`)).data;
         },
@@ -145,12 +156,13 @@ export function useTimeOnTask(engagementId?: string, days: number = 30) {
 
 // ─── Existing hooks (enhanced) ───
 
-export function useOverviewStats(engagementId?: string) {
+export function useOverviewStats(engagementId?: string, clientId?: string) {
     return useQuery<OverviewStats>({
-        queryKey: ['stats', 'overview', engagementId],
+        queryKey: ['stats', 'overview', engagementId, clientId],
         queryFn: async () => {
             const params = new URLSearchParams();
             if (engagementId && engagementId !== 'global') params.append('engagement_id', engagementId);
+            if (clientId) params.append('client_id', clientId);
             return (await api.get(`/stats/overview?${params.toString()}`)).data;
         },
     });
@@ -161,6 +173,7 @@ interface FindingsTimelineParams {
     startDate?: string;
     endDate?: string;
     engagementId?: string;
+    clientId?: string;
 }
 
 export function useFindingsTimeline(params: number | FindingsTimelineParams = 30, options?: { enabled?: boolean }) {
@@ -174,13 +187,14 @@ export function useFindingsTimeline(params: number | FindingsTimelineParams = 30
             if (queryParams.endDate) urlParams.append('end_date', queryParams.endDate);
             if (queryParams.engagementId && queryParams.engagementId !== 'global')
                 urlParams.append('engagement_id', queryParams.engagementId);
+            if (queryParams.clientId) urlParams.append('client_id', queryParams.clientId);
             return (await api.get(`/stats/findings-timeline?${urlParams.toString()}`)).data;
         },
         enabled: options?.enabled ?? true,
     });
 }
 
-export function useSeverityDistribution(params?: { startDate?: string; endDate?: string; engagementId?: string }, options?: { enabled?: boolean }) {
+export function useSeverityDistribution(params?: StatsParams, options?: { enabled?: boolean }) {
     return useQuery<{ distribution: SeverityDistribution[] }>({
         queryKey: ['stats', 'severity-distribution', params],
         queryFn: async () => (await api.get(`/stats/severity-distribution?${buildParams(params)}`)).data,
@@ -188,7 +202,7 @@ export function useSeverityDistribution(params?: { startDate?: string; endDate?:
     });
 }
 
-export function useUserActivity(params?: { startDate?: string; endDate?: string; engagementId?: string }, options?: { enabled?: boolean }) {
+export function useUserActivity(params?: StatsParams, options?: { enabled?: boolean }) {
     return useQuery<{ top_contributors: UserActivity[] }>({
         queryKey: ['stats', 'user-activity', params],
         queryFn: async () => (await api.get(`/stats/user-activity?${buildParams(params)}`)).data,
@@ -196,7 +210,7 @@ export function useUserActivity(params?: { startDate?: string; endDate?: string;
     });
 }
 
-export function useEngagementStatus(params?: { startDate?: string; endDate?: string; engagementId?: string }, options?: { enabled?: boolean }) {
+export function useEngagementStatus(params?: StatsParams, options?: { enabled?: boolean }) {
     return useQuery<{ distribution: EngagementStatusDistribution[] }>({
         queryKey: ['stats', 'engagement-status', params],
         queryFn: async () => (await api.get(`/stats/engagement-status?${buildParams(params)}`)).data,
@@ -206,7 +220,7 @@ export function useEngagementStatus(params?: { startDate?: string; endDate?: str
 
 // ─── New hooks ───
 
-export function useFindingsByCategory(params?: { startDate?: string; endDate?: string; engagementId?: string }, options?: { enabled?: boolean }) {
+export function useFindingsByCategory(params?: StatsParams, options?: { enabled?: boolean }) {
     return useQuery<{ categories: FindingsByCategory[] }>({
         queryKey: ['stats', 'findings-by-category', params],
         queryFn: async () => (await api.get(`/stats/findings-by-category?${buildParams(params)}`)).data,
@@ -214,7 +228,7 @@ export function useFindingsByCategory(params?: { startDate?: string; endDate?: s
     });
 }
 
-export function useFindingsByStatus(params?: { startDate?: string; endDate?: string; engagementId?: string }, options?: { enabled?: boolean }) {
+export function useFindingsByStatus(params?: StatsParams, options?: { enabled?: boolean }) {
     return useQuery<{ statuses: FindingsByStatus[] }>({
         queryKey: ['stats', 'findings-by-status', params],
         queryFn: async () => (await api.get(`/stats/findings-by-status?${buildParams(params)}`)).data,
@@ -244,7 +258,7 @@ export function useOperatorPerformance(params?: { startDate?: string; endDate?: 
     });
 }
 
-export function useTestCaseStats(params?: { startDate?: string; endDate?: string; engagementId?: string }, options?: { enabled?: boolean }) {
+export function useTestCaseStats(params?: StatsParams, options?: { enabled?: boolean }) {
     return useQuery<TestCaseStats>({
         queryKey: ['stats', 'testcase-stats', params],
         queryFn: async () => (await api.get(`/stats/testcase-stats?${buildParams(params)}`)).data,
@@ -252,7 +266,7 @@ export function useTestCaseStats(params?: { startDate?: string; endDate?: string
     });
 }
 
-export function useCleanupStats(params?: { startDate?: string; endDate?: string; engagementId?: string }, options?: { enabled?: boolean }) {
+export function useCleanupStats(params?: StatsParams, options?: { enabled?: boolean }) {
     return useQuery<CleanupStats>({
         queryKey: ['stats', 'cleanup-stats', params],
         queryFn: async () => (await api.get(`/stats/cleanup-stats?${buildParams(params)}`)).data,
@@ -262,6 +276,8 @@ export function useCleanupStats(params?: { startDate?: string; endDate?: string;
 
 interface ClientStat {
     client: string | null;
+    /** The client record; null for engagements grouped by their free-text client name. */
+    client_id: string | null;
     engagement_count: number;
     avg_duration_days: number;
     total_findings: number;

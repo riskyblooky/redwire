@@ -257,8 +257,10 @@ async def delete_finding_status(
         if "needs_peer_review" in (target.roles or []):
             raise HTTPException(status_code=400, detail=(
                 f"Can't move findings into '{target.label}': it needs peer review"))
+        from utils.record_lifecycle import finding_status_move_values
         await db.execute(update(Finding).where(Finding.status == status_key)
-                         .values(status=target.key, updated_by=current_user.id))
+                         .values(updated_by=current_user.id,
+                                 **finding_status_move_values(status_key, target.key, R.FindingStatuses(rows))))
     await db.delete(row)
     await db.commit()
     await _audit(db, current_user, "deleted_finding_status", status_key, row.label,

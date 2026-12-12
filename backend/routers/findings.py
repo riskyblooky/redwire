@@ -29,6 +29,7 @@ from models.permission import Permission
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
 from utils.custom_fields import validate_custom_fields
 from utils.versioning import create_version_snapshot
+from utils.record_lifecycle import set_finding_status
 
 
 logger = logging.getLogger(__name__)
@@ -514,17 +515,31 @@ async def create_finding(
     tag_ids = finding_data.tag_ids
     testcase_id = finding_data.testcase_id
     attack_technique_ids = finding_data.attack_technique_ids
-    finding_dict = finding_data.model_dump(exclude={"asset_ids", "asset_port_ids", "tag_ids", "testcase_id", "attack_technique_ids"})
+    finding_dict = finding_data.model_dump(exclude={"asset_ids", "asset_port_ids", "tag_ids", "testcase_id",
+                                                    "attack_technique_ids", "template_id"})
     # Enforce the engagement's scoring policy, then authoritatively score.
     if finding_data.score_model:
         await assert_model_allowed(db, finding_data.engagement_id, finding_data.score_model)
     _apply_scoring(finding_dict)
 
+    # The template it was made from (recurring-finding analytics). Only one
+    # the caller can see: the picker's own visibility rule, so the id can't
+    # probe for drafts.
+    source_template_id = None
+    if finding_data.template_id:
+        from routers.templates import _get_visible_template
+        try:
+            source_template_id = (await _get_visible_template(finding_data.template_id, db, current_user)).id
+        except HTTPException:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Finding template not found")
+
     new_finding = Finding(
         **finding_dict,
-        status=(await status_roles.finding_statuses(db)).initial,
+        source_template_id=source_template_id,
         created_by=current_user.id
     )
+    statuses = await status_roles.finding_statuses(db)
+    set_finding_status(new_finding, statuses.initial, statuses, is_new=True)
     new_finding.custom_fields = await validate_custom_fields("finding", finding_data.custom_fields, db)
 
     # Add assets if provided — only assets in the SAME engagement; foreign
@@ -753,9 +768,13 @@ async def update_finding(
     from utils.peer_review import withdraw_approvals_if_reviewed_changed
     await withdraw_approvals_if_reviewed_changed(db, finding.id, changes.keys())
 
+    new_status_val = update_data.pop("status", None)
     for field, value in update_data.items():
         setattr(finding, field, value)
-    
+    if new_status_val is not None:
+        set_finding_status(finding, new_status_val, statuses)
+        update_data["status"] = new_status_val
+
     finding.updated_by = current_user.id
     
     # Update assets if provided — only assets in the SAME engagement; foreign
@@ -1051,8 +1070,11 @@ async def restore_finding_version(
     from utils.peer_review import withdraw_approvals_if_reviewed_changed
     await withdraw_approvals_if_reviewed_changed(
         db, finding.id, [f for f, v in update_data.items() if getattr(finding, f, None) != v])
+    restored_status = update_data.pop("status", None)
     for field, value in update_data.items():
         setattr(finding, field, value)
+    if restored_status is not None:
+        set_finding_status(finding, restored_status, await status_roles.finding_statuses(db))
     finding.updated_by = current_user.id
     await db.commit()
 

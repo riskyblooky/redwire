@@ -32,6 +32,7 @@ from utils.asset_identity import identifier_key, load_assets_by_key, normalize_i
 from utils.collaboration import create_activity_log
 from utils.uploads import read_upload_capped, scanner_import_max_bytes
 from utils import status_roles
+from utils.record_lifecycle import set_finding_status
 import logging
 import uuid
 
@@ -353,7 +354,8 @@ async def commit_import(
     # ── Phase 2: Create Findings ─────────────────────────────────────────
     if import_findings:
         asset_labels = {i: a.identifier for i, a in enumerate(parsed.assets)}
-        initial_status = (await status_roles.finding_statuses(db)).initial
+        import_statuses = await status_roles.finding_statuses(db)
+        initial_status = import_statuses.initial
         for i, parsed_finding in enumerate(parsed.findings):
             if selected_finding_idx is not None and i not in selected_finding_idx:
                 continue
@@ -401,6 +403,7 @@ async def commit_import(
                 technical_details=render_instances(parsed_finding.instances, asset_labels) or None,
                 created_by=current_user.id,
             )
+            set_finding_status(db_finding, initial_status, import_statuses, is_new=True)
             db.add(db_finding)
 
             # Link finding to assets

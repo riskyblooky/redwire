@@ -234,6 +234,40 @@ flowchart LR
     class V vlt
 ```
 
+## <span class="rw-icon rw-icon-BarChart3 text-primary"></span> Clients & analytics
+
+The **Clients** page shows each client's track record across its engagements.
+Pick a client in the hierarchy; **Include descendants** rolls its sub-clients in
+(every tab follows it).
+
+- **Overview** — engagement and finding counts, open findings, average **MTTR**,
+  the **remediation rate** (findings closed as fixed ÷ all findings, Withdrawn
+  left out), MTTR per severity, and how long the open findings have been open
+  (< 30, 30–90, 90–180, > 180 days).
+- **Engagements** — one row per engagement; tick two to compare them.
+- **Trends** — *By engagement* charts each engagement in start order; *By month*
+  shows findings opened and closed per calendar month with the open backlog at
+  each month end, over the range you pick (6 / 12 / 24 months or your own
+  dates). Below them, **detection coverage**: per engagement, test cases by
+  detection outcome (detected, partial, missed, not assessed) and the detection
+  rate (detected ÷ assessed).
+- **Recurring** — findings that came up in two or more engagements: made from
+  the same finding template, or with the same title once case, punctuation and
+  numbering such as "(#24)" are ignored. Each shows its highest severity, the
+  engagements it appeared in with its status there, and **Still open** when it
+  is open in the latest one. Only engagements whose findings you can view are
+  listed here.
+
+**MTTR** is the time from when a finding was raised to when it was closed as
+fixed. RedWire records when a finding enters a resolved status (Closed – Fixed,
+Risk Accepted) and clears that time if it is reopened. Starting a finding from
+a template (**Use Template…**) records the template, which is what groups it
+under **Recurring**.
+
+On **Stats**, the client picker narrows the findings, engagements, test case and
+cleanup numbers to one client and its sub-clients. The **Clients** tab there has
+one row per client.
+
 ## <span class="rw-icon rw-icon-BookOpen text-primary"></span> Templates
 
 Templates let you standardise work so you're not rebuilding it every engagement.

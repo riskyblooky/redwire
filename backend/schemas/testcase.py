@@ -111,6 +111,7 @@ class TestCaseResponse(read_fields(TestCaseBase), UserRef("created_by")):
     detection_result: str = "NOT_ASSESSED"
     created_at: Instant
     updated_at: Instant
+    executed_at: Optional[Instant] = None
     updated_by: Optional[str] = None
     unresolved_thread_count: int = 0
     findings: list[LinkedFindingResponse] = []

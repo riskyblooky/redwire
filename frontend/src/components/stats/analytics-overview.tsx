@@ -3,7 +3,9 @@
  *
  * Comprehensive analytics page with five tabs and a configurable
  * time-range selector (7d / 30d / 90d / 6mo / custom date range).
- * Optionally scopes all queries to the currently-selected engagement.
+ * Optionally scopes all queries to the currently-selected engagement, and
+ * the engagement-scoped ones to a client (and its sub-clients) picked from
+ * the clients the user can see.
  *
  * **Overview tab** — KPI strip (total findings, active engagements,
  * avg CVSS, team members), findings discovery timeline (area chart),
@@ -43,6 +45,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useClients } from '@/lib/hooks/use-clients';
 import {
     useOverviewStats,
     useFindingsTimeline,
@@ -139,6 +143,11 @@ export default function AnalyticsOverview() {
     const [customStartDate, setCustomStartDate] = useState('');
     const [customEndDate, setCustomEndDate] = useState('');
     const [appliedCustomDates, setAppliedCustomDates] = useState<{ start: string; end: string } | null>(null);
+    // '' = every client. The list is the clients this user can see.
+    const [clientFilter, setClientFilter] = useState('');
+    const { data: clients } = useClients();
+    const clientId = clientFilter || undefined;
+    const selectedClient = clients?.find(c => c.id === clientId);
 
     const engagementId = selectedEngagementId && selectedEngagementId !== 'global' ? selectedEngagementId : undefined;
     const selectedEngagement = engagements?.find(e => e.id === engagementId);
@@ -146,25 +155,31 @@ export default function AnalyticsOverview() {
     // Memoize query params
     const queryParams = useMemo(() => {
         if (timeRange === 'custom' && appliedCustomDates) {
-            return { startDate: appliedCustomDates.start, endDate: appliedCustomDates.end };
+            return { startDate: appliedCustomDates.start, endDate: appliedCustomDates.end, engagementId, clientId };
         }
         const daysMap = { '7d': 7, '30d': 30, '90d': 90, '180d': 180, custom: 30 };
-        return { days: daysMap[timeRange], engagementId };
-    }, [timeRange, appliedCustomDates, engagementId]);
+        return { days: daysMap[timeRange], engagementId, clientId };
+    }, [timeRange, appliedCustomDates, engagementId, clientId]);
 
     const dateRangeParams = useMemo(() => {
         if (timeRange === 'custom' && appliedCustomDates) {
-            return { startDate: appliedCustomDates.start, endDate: appliedCustomDates.end };
+            return { startDate: appliedCustomDates.start, endDate: appliedCustomDates.end, engagementId, clientId };
         }
         const daysMap = { '7d': 7, '30d': 30, '90d': 90, '180d': 180, custom: 30 };
         const end = new Date();
         const start = new Date();
         start.setDate(start.getDate() - daysMap[timeRange]);
-        return { startDate: start.toISOString(), endDate: end.toISOString(), engagementId };
-    }, [timeRange, appliedCustomDates, engagementId]);
+        return { startDate: start.toISOString(), endDate: end.toISOString(), engagementId, clientId };
+    }, [timeRange, appliedCustomDates, engagementId, clientId]);
+
+    // The endpoints with no engagement / client scope get the range alone.
+    const rangeOnly = useMemo(
+        () => ({ startDate: dateRangeParams.startDate, endDate: dateRangeParams.endDate }),
+        [dateRangeParams.startDate, dateRangeParams.endDate],
+    );
 
     // ─── Data hooks ───
-    const { data: overview, isLoading: overviewLoading } = useOverviewStats(engagementId);
+    const { data: overview, isLoading: overviewLoading } = useOverviewStats(engagementId, clientId);
     const { data: timeline, isLoading: timelineLoading } = useFindingsTimeline(queryParams);
     const { data: severity, isLoading: severityLoading } = useSeverityDistribution(dateRangeParams);
     const { data: activity, isLoading: activityLoading } = useUserActivity(dateRangeParams);
@@ -173,14 +188,14 @@ export default function AnalyticsOverview() {
     const { data: findingsByStatus, isLoading: fStatusLoading } = useFindingsByStatus(dateRangeParams);
     const findingStatuses = useFindingStatuses();
     const statusSlices = (findingsByStatus?.statuses || []).map(e => ({ ...e, key: e.status, status: findingStatuses.label(e.status) }));
-    const { data: engTypes, isLoading: typesLoading } = useEngagementTypeStats(dateRangeParams);
-    const { data: engMetrics, isLoading: metricsLoading } = useEngagementMetrics(dateRangeParams);
-    const { data: operators, isLoading: opsLoading } = useOperatorPerformance(dateRangeParams);
+    const { data: engTypes, isLoading: typesLoading } = useEngagementTypeStats(rangeOnly);
+    const { data: engMetrics, isLoading: metricsLoading } = useEngagementMetrics(rangeOnly);
+    const { data: operators, isLoading: opsLoading } = useOperatorPerformance(rangeOnly);
     const { data: tcStats, isLoading: tcLoading } = useTestCaseStats(dateRangeParams);
     const detection = useDetectionResults();
     const { data: cleanupStats, isLoading: cleanupLoading } = useCleanupStats(dateRangeParams);
-    const { data: clientStats, isLoading: clientsLoading } = useStatsByClient(dateRangeParams);
-    const { data: timeOnTask, isLoading: totLoading } = useTimeOnTask(engagementId, queryParams.days);
+    const { data: clientStats, isLoading: clientsLoading } = useStatsByClient(rangeOnly);
+    const { data: timeOnTask, isLoading: totLoading } = useTimeOnTask(engagementId, queryParams.days, clientId);
 
     const handleCustomDateApply = () => {
         if (customStartDate && customEndDate) {
@@ -203,11 +218,27 @@ export default function AnalyticsOverview() {
             <div className="space-y-6">
                 {/* Scope note + date controls (the page title/tab bar is the
                     shell's responsibility). */}
-                <div className="flex items-center justify-between gap-3">
-                    <div>
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <div className="flex items-center gap-3 flex-wrap">
+                        <Select value={clientFilter || 'all'} onValueChange={v => setClientFilter(v === 'all' ? '' : v)}>
+                            <SelectTrigger className="h-8 w-56 text-xs" aria-label="Client">
+                                <Building2 className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All clients</SelectItem>
+                                {(clients ?? []).map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
                         {selectedEngagement && (
                             <p className="text-slate-400 text-sm">
                                 Scoped to <span className="text-white font-medium">{selectedEngagement.name}</span> · {selectedEngagement.client_name}
+                            </p>
+                        )}
+                        {selectedClient && (
+                            <p className="text-muted-foreground text-xs">
+                                Findings, engagements, test cases and cleanup for {selectedClient.name} and its sub-clients.
+                                Engagement types and durations, Clients and Operators stay across all clients.
                             </p>
                         )}
                     </div>

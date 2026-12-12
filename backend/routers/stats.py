@@ -34,6 +34,25 @@ def _parse_date_range(start_date: str = None, end_date: str = None, days: int = 
     return None, None
 
 
+async def _client_engagements(client_id: Optional[str], db: AsyncSession, current_user):
+    """The ``client_id`` filter: None when not given, else a subquery of the
+    engagements of that client and its descendants. 404s (like the client
+    pages) when the caller can't see the client, so the filter can't be used
+    to read a hidden client's numbers. It narrows the stats scope; it never
+    widens it."""
+    if not client_id:
+        return None
+    from routers.clients import _ensure_client_visible, get_descendant_client_ids
+    await _ensure_client_visible(client_id, current_user, db)
+    ids = await get_descendant_client_ids(db, {client_id})
+    return select(Engagement.id).where(Engagement.client_id.in_(ids)).scalar_subquery()
+
+
+def _in_client(query, column, client_engs):
+    """Narrow ``query`` to the client's engagements (see _client_engagements)."""
+    return query if client_engs is None else query.where(column.in_(client_engs))
+
+
 def _numeric_cvss():
     """Finding.cvss_score for findings scored on a numeric scale, else NULL
     (which AVG skips). A categorical model (USAF RAC...) stores a nominal
@@ -49,12 +68,15 @@ def _numeric_cvss():
 @router.get("/overview", response_model=stats_schemas.OverviewStats)
 async def get_overview_stats(
     engagement_id: str = None,
+    client_id: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Get high-level overview statistics."""
 
     is_admin, allowed, strip_identifiers = await apply_stats_scope(engagement_id, db, current_user)
+
+    client_engs = await _client_engagements(client_id, db, current_user)
 
     # Base queries — evidence joins through Finding so engagement scoping
     # can be applied on Finding.engagement_id uniformly.
@@ -89,13 +111,13 @@ async def get_overview_stats(
     total_users_query = select(func.count(User.id)).where(User.is_active == True)
 
     # Apply engagement scoping
-    findings_query = scope_to_assignments(findings_query, Finding.engagement_id, engagement_id, is_admin, allowed)
-    engagements_query = scope_to_assignments(engagements_query, Engagement.id, engagement_id, is_admin, allowed)
-    active_engagements_query = scope_to_assignments(active_engagements_query, Engagement.id, engagement_id, is_admin, allowed)
-    evidence_query = scope_to_assignments(evidence_query, evidence_engagement, engagement_id, is_admin, allowed)
-    critical_high_query = scope_to_assignments(critical_high_query, Finding.engagement_id, engagement_id, is_admin, allowed)
-    avg_cvss_query = scope_to_assignments(avg_cvss_query, Finding.engagement_id, engagement_id, is_admin, allowed)
-    user_activity_query = scope_to_assignments(user_activity_query, Finding.engagement_id, engagement_id, is_admin, allowed)
+    findings_query = _in_client(scope_to_assignments(findings_query, Finding.engagement_id, engagement_id, is_admin, allowed), Finding.engagement_id, client_engs)
+    engagements_query = _in_client(scope_to_assignments(engagements_query, Engagement.id, engagement_id, is_admin, allowed), Engagement.id, client_engs)
+    active_engagements_query = _in_client(scope_to_assignments(active_engagements_query, Engagement.id, engagement_id, is_admin, allowed), Engagement.id, client_engs)
+    evidence_query = _in_client(scope_to_assignments(evidence_query, evidence_engagement, engagement_id, is_admin, allowed), evidence_engagement, client_engs)
+    critical_high_query = _in_client(scope_to_assignments(critical_high_query, Finding.engagement_id, engagement_id, is_admin, allowed), Finding.engagement_id, client_engs)
+    avg_cvss_query = _in_client(scope_to_assignments(avg_cvss_query, Finding.engagement_id, engagement_id, is_admin, allowed), Finding.engagement_id, client_engs)
+    user_activity_query = _in_client(scope_to_assignments(user_activity_query, Finding.engagement_id, engagement_id, is_admin, allowed), Finding.engagement_id, client_engs)
     
     # Run queries sequentially (AsyncSession uses a single connection, not concurrency-safe)
     total_findings = (await db.execute(findings_query)).scalar()
@@ -125,12 +147,15 @@ async def get_findings_timeline(
     start_date: str = None,
     end_date: str = None,
     engagement_id: str = None,
+    client_id: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Get findings created over time (grouped by day)."""
 
     is_admin, allowed, strip_identifiers = await apply_stats_scope(engagement_id, db, current_user)
+
+    client_engs = await _client_engagements(client_id, db, current_user)
 
     # Determine date range
     start, end = _parse_date_range(start_date, end_date, days or 30)
@@ -143,7 +168,7 @@ async def get_findings_timeline(
         func.count(Finding.id).label('count')
     ).where(Finding.created_at >= start, Finding.created_at <= end)
 
-    query = scope_to_assignments(query, Finding.engagement_id, engagement_id, is_admin, allowed)
+    query = _in_client(scope_to_assignments(query, Finding.engagement_id, engagement_id, is_admin, allowed), Finding.engagement_id, client_engs)
 
     result = await db.execute(
         query.group_by(date_col)
@@ -166,12 +191,15 @@ async def get_severity_distribution(
     start_date: str = None,
     end_date: str = None,
     engagement_id: str = None,
+    client_id: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Get distribution of findings by severity."""
 
     is_admin, allowed, strip_identifiers = await apply_stats_scope(engagement_id, db, current_user)
+
+    client_engs = await _client_engagements(client_id, db, current_user)
 
     query = select(
         Finding.severity,
@@ -184,7 +212,7 @@ async def get_severity_distribution(
         end = parse_iso_utc(end_date)
         query = query.where(Finding.created_at >= start, Finding.created_at <= end)
 
-    query = scope_to_assignments(query, Finding.engagement_id, engagement_id, is_admin, allowed)
+    query = _in_client(scope_to_assignments(query, Finding.engagement_id, engagement_id, is_admin, allowed), Finding.engagement_id, client_engs)
 
     result = await db.execute(query)
     
@@ -204,12 +232,15 @@ async def get_user_activity(
     start_date: str = None,
     end_date: str = None,
     engagement_id: str = None,
+    client_id: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Get top contributors by all activity log entries (excluding note auto-saves)."""
 
     is_admin, allowed, strip_identifiers = await apply_stats_scope(engagement_id, db, current_user)
+
+    client_engs = await _client_engagements(client_id, db, current_user)
 
     query = select(
         User.username,
@@ -227,7 +258,7 @@ async def get_user_activity(
         end = parse_iso_utc(end_date)
         query = query.where(ActivityLog.created_at >= start, ActivityLog.created_at <= end)
 
-    query = scope_to_assignments(query, ActivityLog.engagement_id, engagement_id, is_admin, allowed)
+    query = _in_client(scope_to_assignments(query, ActivityLog.engagement_id, engagement_id, is_admin, allowed), ActivityLog.engagement_id, client_engs)
 
     query = query.group_by(
         User.id, User.username, User.full_name, User.profile_photo, User.role
@@ -258,12 +289,15 @@ async def get_engagement_status(
     start_date: str = None,
     end_date: str = None,
     engagement_id: str = None,
+    client_id: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Get distribution of engagements by status."""
 
     is_admin, allowed, strip_identifiers = await apply_stats_scope(engagement_id, db, current_user)
+
+    client_engs = await _client_engagements(client_id, db, current_user)
 
     query = select(
         Engagement.status,
@@ -276,7 +310,7 @@ async def get_engagement_status(
         end = parse_iso_utc(end_date)
         query = query.where(Engagement.created_at >= start, Engagement.created_at <= end)
 
-    query = scope_to_assignments(query, Engagement.id, engagement_id, is_admin, allowed)
+    query = _in_client(scope_to_assignments(query, Engagement.id, engagement_id, is_admin, allowed), Engagement.id, client_engs)
 
     result = await db.execute(query)
     
@@ -300,11 +334,13 @@ async def get_findings_by_category(
     start_date: str = None,
     end_date: str = None,
     engagement_id: str = None,
+    client_id: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Get distribution of findings by category."""
     is_admin, allowed, strip_identifiers = await apply_stats_scope(engagement_id, db, current_user)
+    client_engs = await _client_engagements(client_id, db, current_user)
 
     query = select(
         func.coalesce(Finding.category, 'Uncategorized').label('category'),
@@ -314,7 +350,7 @@ async def get_findings_by_category(
     start, end = _parse_date_range(start_date, end_date)
     if start and end:
         query = query.where(Finding.created_at >= start, Finding.created_at <= end)
-    query = scope_to_assignments(query, Finding.engagement_id, engagement_id, is_admin, allowed)
+    query = _in_client(scope_to_assignments(query, Finding.engagement_id, engagement_id, is_admin, allowed), Finding.engagement_id, client_engs)
 
     query = query.order_by(func.count(Finding.id).desc()).limit(15)
     result = await db.execute(query)
@@ -327,11 +363,13 @@ async def get_findings_by_status(
     start_date: str = None,
     end_date: str = None,
     engagement_id: str = None,
+    client_id: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Get distribution of findings by status."""
     is_admin, allowed, strip_identifiers = await apply_stats_scope(engagement_id, db, current_user)
+    client_engs = await _client_engagements(client_id, db, current_user)
 
     query = select(
         Finding.status,
@@ -341,7 +379,7 @@ async def get_findings_by_status(
     start, end = _parse_date_range(start_date, end_date)
     if start and end:
         query = query.where(Finding.created_at >= start, Finding.created_at <= end)
-    query = scope_to_assignments(query, Finding.engagement_id, engagement_id, is_admin, allowed)
+    query = _in_client(scope_to_assignments(query, Finding.engagement_id, engagement_id, is_admin, allowed), Finding.engagement_id, client_engs)
 
     result = await db.execute(query)
 
@@ -555,12 +593,15 @@ async def get_testcase_stats(
     start_date: str = None,
     end_date: str = None,
     engagement_id: str = None,
+    client_id: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Test case execution, success and detection rates."""
 
     is_admin, allowed, strip_identifiers = await apply_stats_scope(engagement_id, db, current_user)
+
+    client_engs = await _client_engagements(client_id, db, current_user)
     start, end = _parse_date_range(start_date, end_date)
 
     base = select(
@@ -570,7 +611,7 @@ async def get_testcase_stats(
     )
     if start and end:
         base = base.where(TestCase.created_at >= start, TestCase.created_at <= end)
-    base = scope_to_assignments(base, TestCase.engagement_id, engagement_id, is_admin, allowed)
+    base = _in_client(scope_to_assignments(base, TestCase.engagement_id, engagement_id, is_admin, allowed), TestCase.engagement_id, client_engs)
 
     result = await db.execute(base)
     row = result.one()
@@ -584,7 +625,7 @@ async def get_testcase_stats(
     ).group_by(TestCase.category).order_by(func.count(TestCase.id).desc())
     if start and end:
         cat_query = cat_query.where(TestCase.created_at >= start, TestCase.created_at <= end)
-    cat_query = scope_to_assignments(cat_query, TestCase.engagement_id, engagement_id, is_admin, allowed)
+    cat_query = _in_client(scope_to_assignments(cat_query, TestCase.engagement_id, engagement_id, is_admin, allowed), TestCase.engagement_id, client_engs)
     cat_result = await db.execute(cat_query)
 
     # Detection results
@@ -593,7 +634,7 @@ async def get_testcase_stats(
     det_query = select(TestCase.detection_result, func.count(TestCase.id)).group_by(TestCase.detection_result)
     if start and end:
         det_query = det_query.where(TestCase.created_at >= start, TestCase.created_at <= end)
-    det_query = scope_to_assignments(det_query, TestCase.engagement_id, engagement_id, is_admin, allowed)
+    det_query = _in_client(scope_to_assignments(det_query, TestCase.engagement_id, engagement_id, is_admin, allowed), TestCase.engagement_id, client_engs)
     det_counts = dict((await db.execute(det_query)).all())
     by_outcome = {o: 0 for o in ("detected", "partial", "missed", "not_assessed")}
     for key, n in det_counts.items():
@@ -630,12 +671,15 @@ async def get_cleanup_stats(
     start_date: str = None,
     end_date: str = None,
     engagement_id: str = None,
+    client_id: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Get cleanup artifact status distribution."""
 
     is_admin, allowed, strip_identifiers = await apply_stats_scope(engagement_id, db, current_user)
+
+    client_engs = await _client_engagements(client_id, db, current_user)
     start, end = _parse_date_range(start_date, end_date)
 
     query = select(
@@ -645,14 +689,14 @@ async def get_cleanup_stats(
 
     if start and end:
         query = query.where(CleanupArtifact.created_at >= start, CleanupArtifact.created_at <= end)
-    query = scope_to_assignments(query, CleanupArtifact.engagement_id, engagement_id, is_admin, allowed)
+    query = _in_client(scope_to_assignments(query, CleanupArtifact.engagement_id, engagement_id, is_admin, allowed), CleanupArtifact.engagement_id, client_engs)
 
     result = await db.execute(query)
 
     total_query = select(func.count(CleanupArtifact.id))
     if start and end:
         total_query = total_query.where(CleanupArtifact.created_at >= start, CleanupArtifact.created_at <= end)
-    total_query = scope_to_assignments(total_query, CleanupArtifact.engagement_id, engagement_id, is_admin, allowed)
+    total_query = _in_client(scope_to_assignments(total_query, CleanupArtifact.engagement_id, engagement_id, is_admin, allowed), CleanupArtifact.engagement_id, client_engs)
     total_result = await db.execute(total_query)
     total = total_result.scalar()
 
@@ -669,81 +713,88 @@ async def get_client_stats(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Get comprehensive per-client statistics."""
+    """Per-client statistics, one row per client record (Engagement.client_id,
+    named from the client). Engagements with no client record group by their
+    free-text client_name, as before clients existed."""
+    from models.client import Client
 
     is_admin, allowed, strip_identifiers = await apply_stats_scope(None, db, current_user)
     start, end = _parse_date_range(start_date, end_date)
 
+    # The group: the client record, else the free-text name (prefixed so a
+    # name can't collide with an id).
+    client_key = case(
+        (Engagement.client_id.isnot(None), func.concat("id:", Engagement.client_id)),
+        else_=func.concat("name:", Engagement.client_name),
+    ).label("client_key")
+    client_label = func.max(func.coalesce(Client.name, Engagement.client_name)).label("client")
+    client_ref = func.max(Engagement.client_id).label("client_id")
+    has_client = or_(Engagement.client_id.isnot(None), Engagement.client_name.isnot(None))
+
+    def by_client(query):
+        query = query.outerjoin(Client, Client.id == Engagement.client_id).where(has_client)
+        if start and end:
+            query = query.where(Engagement.created_at >= start, Engagement.created_at <= end)
+        return scope_to_assignments(query, Engagement.id, None, is_admin, allowed)
+
     # ── Per-client engagement count, avg duration ──
-    eng_query = select(
-        Engagement.client_name.label('client'),
+    eng_query = by_client(select(
+        client_key, client_label, client_ref,
         func.count(Engagement.id).label('engagement_count'),
         func.avg(
             extract('epoch', Engagement.end_date) - extract('epoch', Engagement.start_date)
         ).label('avg_seconds'),
-    ).where(
-        Engagement.client_name.isnot(None),
+    ).select_from(Engagement).where(
         Engagement.start_date.isnot(None),
         Engagement.end_date.isnot(None),
-    ).group_by(Engagement.client_name)
-
-    if start and end:
-        eng_query = eng_query.where(Engagement.created_at >= start, Engagement.created_at <= end)
-    eng_query = scope_to_assignments(eng_query, Engagement.id, None, is_admin, allowed)
-
-    eng_result = await db.execute(eng_query)
-    client_eng = {r.client: r for r in eng_result.all()}
+    ).group_by(client_key))
+    client_eng = {r.client_key: r for r in (await db.execute(eng_query)).all()}
 
     # ── Per-client engagement types ──
-    type_query = select(
-        Engagement.client_name.label('client'),
+    type_query = by_client(select(
+        client_key, client_label, client_ref,
         Engagement.engagement_type,
         func.count(Engagement.id).label('cnt'),
-    ).where(Engagement.client_name.isnot(None)).group_by(
-        Engagement.client_name, Engagement.engagement_type
-    )
-    if start and end:
-        type_query = type_query.where(Engagement.created_at >= start, Engagement.created_at <= end)
-    type_query = scope_to_assignments(type_query, Engagement.id, None, is_admin, allowed)
-    type_result = await db.execute(type_query)
+    ).select_from(Engagement).group_by(client_key, Engagement.engagement_type))
     client_types: dict = {}
-    for r in type_result.all():
-        client_types.setdefault(r.client, []).append({"type": r.engagement_type, "count": r.cnt})
+    names: dict = {}
+    for r in (await db.execute(type_query)).all():
+        client_types.setdefault(r.client_key, []).append({"type": r.engagement_type, "count": r.cnt})
+        names[r.client_key] = (r.client, r.client_id)
 
     # ── Per-client findings with severity breakdown ──
     severity_cases = {
         sev: func.count(case((Finding.severity == sev, Finding.id))).label(sev.value.lower())
         for sev in Severity
     }
-
     findings_query = select(
-        Engagement.client_name.label('client'),
+        client_key, client_label, client_ref,
         func.count(Finding.id).label('total_findings'),
         func.avg(_numeric_cvss()).label('avg_cvss'),
         *severity_cases.values(),
-    ).join(Finding, Finding.engagement_id == Engagement.id).where(
-        Engagement.client_name.isnot(None)
-    ).group_by(Engagement.client_name)
-
+    ).select_from(Engagement).join(Finding, Finding.engagement_id == Engagement.id) \
+        .outerjoin(Client, Client.id == Engagement.client_id).where(has_client).group_by(client_key)
     if start and end:
         findings_query = findings_query.where(Finding.created_at >= start, Finding.created_at <= end)
     findings_query = scope_to_assignments(findings_query, Engagement.id, None, is_admin, allowed)
-
-    findings_result = await db.execute(findings_query)
-    client_findings = {r.client: r for r in findings_result.all()}
+    client_findings = {r.client_key: r for r in (await db.execute(findings_query)).all()}
 
     # ── Merge ──
-    all_clients = set(client_eng.keys()) | set(client_findings.keys())
+    for rows in (client_eng, client_findings):
+        for k, r in rows.items():
+            names.setdefault(k, (r.client, r.client_id))
     clients = []
-    for client in sorted(all_clients):
-        e = client_eng.get(client)
-        f = client_findings.get(client)
+    for key in sorted(set(client_eng) | set(client_findings)):
+        e = client_eng.get(key)
+        f = client_findings.get(key)
+        name, cid = names.get(key, (None, None))
         avg_seconds = e.avg_seconds if e else None
         clients.append({
-            # Client name stripped in global mode for non-admins. The page
-            # remains usable as a platform-wide volume view (engagement
+            # Client name and id stripped in global mode for non-admins. The
+            # page remains usable as a platform-wide volume view (engagement
             # count, findings, avg CVSS) without naming customers.
-            "client": None if strip_identifiers else client,
+            "client": None if strip_identifiers else name,
+            "client_id": None if strip_identifiers else cid,
             "engagement_count": e.engagement_count if e else 0,
             "avg_duration_days": round(avg_seconds / 86400, 1) if avg_seconds else 0,
             "total_findings": f.total_findings if f else 0,
@@ -753,7 +804,7 @@ async def get_client_stats(
             "low": f.low if f else 0,
             "info": f.info if f else 0,
             "avg_cvss": round(f.avg_cvss, 1) if f and f.avg_cvss else 0,
-            "engagement_types": client_types.get(client, []),
+            "engagement_types": client_types.get(key, []),
         })
 
     # Sort by total findings desc
@@ -765,6 +816,7 @@ async def get_client_stats(
 @router.get("/time-on-task", response_model=stats_schemas.TimeOnTask)
 async def time_on_task(
     engagement_id: Optional[str] = None,
+    client_id: Optional[str] = None,
     days: int = 30,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -781,6 +833,8 @@ async def time_on_task(
     from models.activity_ping import ActivityPing
 
     is_admin, allowed, _strip = await apply_stats_scope(engagement_id, db, current_user)
+
+    client_engs = await _client_engagements(client_id, db, current_user)
     days = max(1, min(days, 365))
     cutoff = datetime.utcnow() - timedelta(days=days)
 
@@ -800,7 +854,7 @@ async def time_on_task(
             order_by=ActivityPing.created_at,
         )).label("gap"),
     ).where(ActivityPing.created_at >= cutoff)
-    pings = scope_to_assignments(pings, ActivityPing.engagement_id, engagement_id, is_admin, allowed).subquery()
+    pings = _in_client(scope_to_assignments(pings, ActivityPing.engagement_id, engagement_id, is_admin, allowed), ActivityPing.engagement_id, client_engs).subquery()
     in_session = pings.c.gap <= IDLE_SECONDS
     rows = (await db.execute(
         select(

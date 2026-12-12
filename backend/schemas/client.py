@@ -112,6 +112,108 @@ class ClientStatsResponse(BaseModel):
     last_engagement_at: Optional[WallClock] = None
 
 
+# ============ Client analytics (GET /clients/{id}/analytics) ============
+
+class SeverityMttr(ResponseModel):
+    severity: str
+    mttr_days: Optional[float] = None
+    count: int = 0  # fixed findings the average is over
+
+
+class AgeingBucket(ResponseModel):
+    bucket: str  # lt_30 | 30_90 | 90_180 | gt_180
+    label: str
+    by_severity: Dict[str, int]
+    total: int
+
+
+class EngagementRemediation(ResponseModel):
+    engagement_id: str
+    name: str
+    start_date: Optional[WallClock] = None
+    counted: int
+    fixed: int
+    resolved: int
+    remediation_rate: Optional[float] = None  # percent; null with no counted findings
+    mttr_days: Optional[float] = None
+
+
+class ClientRemediation(ResponseModel):
+    counted: int  # findings not in an excluded status
+    fixed: int
+    resolved: int
+    open: int
+    remediation_rate: Optional[float] = None  # fixed / counted, percent
+    mttr_days: Optional[float] = None  # closed_at - created_at over fixed findings
+    mttr_by_severity: List[SeverityMttr]
+    ageing: List[AgeingBucket]  # open findings, by days since created
+    per_engagement: List[EngagementRemediation]
+
+
+class MonthPoint(ResponseModel):
+    month: str  # YYYY-MM
+    opened: int
+    closed: int
+    backlog: int  # open at month end
+    critical_high_backlog: int
+    critical_high_share: Optional[float] = None  # percent of the backlog
+
+
+class DetectionCounts(ResponseModel):
+    total: int
+    executed: int
+    detected: int
+    partial: int
+    missed: int
+    not_assessed: int
+    assessed: int
+    detection_rate: Optional[float] = None  # detected / assessed, percent
+
+
+class EngagementDetection(DetectionCounts):
+    engagement_id: str
+    name: str
+    start_date: Optional[WallClock] = None
+
+
+class ClientDetection(ResponseModel):
+    engagements: List[EngagementDetection]  # chronological: the rate trend
+    overall: DetectionCounts
+
+
+class RecurringEngagement(ResponseModel):
+    engagement_id: str
+    name: str
+    start_date: Optional[WallClock] = None
+    status: str  # the finding's status key there
+    status_label: str
+    open: bool
+    finding_count: int
+
+
+class RecurringFinding(ResponseModel):
+    key: str
+    group_by: str  # template | title
+    template_id: Optional[str] = None
+    title: str  # as written in the latest engagement
+    severity: str  # highest across the group
+    engagement_count: int
+    still_open: bool  # open in the latest engagement it appears in
+    engagements: List[RecurringEngagement]
+
+
+class ClientAnalyticsResponse(ResponseModel):
+    client_id: str
+    include_descendants: bool
+    range_start: str  # YYYY-MM-DD, the monthly series' range
+    range_end: str
+    remediation: ClientRemediation
+    monthly: List[MonthPoint]
+    detection: ClientDetection
+    recurring: List[RecurringFinding]
+    recurring_total: int  # groups before the cap
+
+
 class EngagementCompareResponse(BaseModel):
     a: EngagementSummary
     b: EngagementSummary

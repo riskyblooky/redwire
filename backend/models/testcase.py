@@ -25,6 +25,10 @@ class TestCase(Base, AuditMixin):
                                                      name="fk_testcases_detection_result"),
                               nullable=False, server_default="NOT_ASSESSED", index=True)
     notes = Column(Text)
+    # When a result was first recorded (executed, or a detection verdict
+    # given); stamped by utils.record_lifecycle, cleared only if the test
+    # case goes back to having no result at all.
+    executed_at = Column(DateTime, nullable=True)
 
     # Portion marking — null level means inherit (report/engagement default).
     classification_level = Column(String(20), nullable=True)

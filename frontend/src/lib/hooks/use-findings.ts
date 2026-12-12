@@ -34,6 +34,12 @@ export interface Finding {
     created_by: string;
     created_at: string;
     updated_at: string;
+    /** The last status transition (creation counts). */
+    status_changed_at?: string | null;
+    /** When it last entered a resolved status; null while open. */
+    closed_at?: string | null;
+    /** The finding template it was created from. */
+    source_template_id?: string | null;
     evidence?: Evidence[];
     asset_ids: string[];
     /** Linked assets (schemas/finding.py FindingLinkedAssetResponse): the asset plus its selected ports. */
@@ -71,6 +77,8 @@ export interface FindingCreate {
     tag_ids?: string[];
     testcase_id?: string;
     attack_technique_ids?: string[];
+    /** The template the form was filled from (picker): recorded for recurring-finding analytics. */
+    template_id?: string;
 }
 
 // Optional text the edit form can clear: send null to clear (undefined
@@ -78,7 +86,7 @@ export interface FindingCreate {
 type ClearableFindingField = 'category' | 'impact' | 'technical_details' | 'steps_to_reproduce'
     | 'mitigations' | 'references' | 'cvss_vector' | 'cvss_score';
 
-export interface FindingUpdate extends Omit<Partial<FindingCreate>, ClearableFindingField> {
+export interface FindingUpdate extends Omit<Partial<FindingCreate>, ClearableFindingField | 'template_id'> {
     id: string;
     status?: string;
     category?: string | null;

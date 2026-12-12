@@ -95,6 +95,9 @@ class FindingCreate(FindingBase):
     tag_ids: list[IdStr] = Field([], max_length=ID_LIST)
     testcase_id: Optional[str] = Field(None, max_length=UUID_FIELD)
     attack_technique_ids: list[IdStr] = Field([], max_length=ID_LIST)
+    # The finding template the form was filled from (picker), recorded as
+    # source_template_id for recurring-finding analytics.
+    template_id: Optional[str] = Field(None, max_length=UUID_FIELD)
 
 class FindingUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=TITLE)
@@ -136,6 +139,9 @@ class FindingListItemResponse(read_fields(FindingBase, exclude=FINDING_LIST_OMIT
     status: str
     created_at: Instant
     updated_at: Instant
+    status_changed_at: Optional[Instant] = None
+    closed_at: Optional[Instant] = None
+    source_template_id: Optional[str] = None
     updated_by: Optional[str] = None
     evidence: list[EvidenceResponse] = []
     assets: list[FindingLinkedAssetResponse] = []

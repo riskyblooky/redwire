@@ -160,6 +160,8 @@ class CleanupStats(ResponseModel):
 
 class ClientStats(ResponseModel):
     client: Optional[str] = None
+    # The client record; null for engagements grouped by free-text name.
+    client_id: Optional[str] = None
     engagement_count: int
     avg_duration_days: float
     total_findings: int

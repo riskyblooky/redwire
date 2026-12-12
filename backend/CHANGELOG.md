@@ -16,10 +16,17 @@ section becomes one release entry.
 - **Automation triggers:** infrastructure assigned to an engagement, domain marked burned, and domain expiring.
 - Infrastructure servers, domains and assignments are recorded in the activity log, and a server's type must be one of the configured infrastructure types.
 - Global search (`infra:`) and the MCP tools (`list_infra_domains`) cover domains.
+- **Client analytics.** A client's page adds a remediation rate (findings closed as fixed ÷ all findings, Withdrawn left out), MTTR per severity and how long open findings have been open (< 30, 30–90, 90–180, > 180 days). Trends gets a *By month* view: findings opened and closed per calendar month and the open backlog at each month end, over a range you pick. A detection coverage chart shows each engagement's test cases by detection outcome with the detection rate. A new **Recurring** tab lists findings that came up in two or more engagements (same template, or the same title once case, punctuation and "(#24)"-style numbering are ignored) with their highest severity, the engagements they appeared in and whether they're still open in the latest one; it only draws on engagements whose findings you can view. Every piece follows the include-sub-clients toggle. API: `GET /clients/{id}/analytics?include_descendants=&from=&to=`.
+- **Findings record when they close.** A finding now carries `status_changed_at`, `closed_at` (set when it enters a resolved status, cleared when it's reopened) and `source_template_id` (the template it was created from: send `template_id` on `POST /findings`; the new-finding page does when you use a template). Test cases carry `executed_at`, set when a result is first recorded.
+- **Stats by client.** The Stats page has a client picker, and the `/stats/*` endpoints that take `engagement_id` also take `client_id` (that client and its sub-clients; a client you can't see answers 404).
 
 ### Changed
 - **AI Review gives a verdict.** A review opens with an Assessment (Ready, Needs work or Not ready), then lists what's blocking, what's worth fixing, polish, and what to keep. It also checks the field against the record's facts, such as severity and CVSS.
 - **The AI writing guidance is RedWire's own.** The vendored GPL-3.0 `yeswehack/claude-kit` skills are gone; the review checklist, field-writing and evidence guidance live in `backend/ai_skills/` under RedWire's Apache-2.0 licence.
+- **Stats › Clients groups by client record.** `/stats/client-stats` has one row per client (named from the client, with its `client_id`) instead of one per free-text client name, so renamed clients and differently-spelled names no longer split. Engagements with no client record still group by their client name.
+
+### Fixed
+- **MTTR measures time to close, not time to last edit.** Client and engagement MTTR used a finding's last edit time as its close time, so any edit after closing stretched it. It now uses the new `closed_at`. The upgrade backfills `closed_at` for findings that are already closed from their version history (when they last moved into a closed status), falling back to their last edit time where the history doesn't say; `status_changed_at` is backfilled the same way and `executed_at` from each executed test case's last edit.
 
 ## [2.2.0] — 2026-12-11
 

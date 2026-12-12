@@ -129,6 +129,9 @@ export default function NewFindingPage() {
 
     const { data: assets = [], isLoading: isLoadingAssets } = useAssets(formData.engagement_id);
     const [templateOpen, setTemplateOpen] = useState(false);
+    // The last template applied: sent as template_id so the finding
+    // remembers it (recurring findings on the client analytics).
+    const [templateId, setTemplateId] = useState<string | undefined>(undefined);
     const [cvssCalcOpen, setCvssCalcOpen] = useState(false);
     const { data: scoringPolicy } = useEffectiveScoringPolicy(formData.engagement_id || undefined);
     const scoringModels = scoringPolicy?.allowed ?? [];
@@ -234,6 +237,7 @@ export default function NewFindingPage() {
 
     const applyTemplate = (template: PickerTemplate) => {
         if (template) {
+            setTemplateId(template.id);
             setFormData(prev => ({
                 ...prev,
                 title: template.title,
@@ -294,6 +298,7 @@ export default function NewFindingPage() {
             tag_ids: formData.tag_ids || [],
             attack_technique_ids: formData.attack_technique_ids || [],
             testcase_id: testCaseIdParam || undefined,
+            template_id: templateId,
             custom_fields: formData.custom_fields,
         };
 

@@ -244,3 +244,106 @@ export function useCompareEngagements(a: string | null, b: string | null) {
     });
 }
 
+
+
+// ============ Analytics (GET /clients/{id}/analytics) ============
+
+export type AgeingBucketKey = 'lt_30' | '30_90' | '90_180' | 'gt_180';
+
+export interface ClientAnalytics {
+    client_id: string;
+    include_descendants: boolean;
+    /** YYYY-MM-DD: the monthly series' range. */
+    range_start: string;
+    range_end: string;
+    remediation: {
+        /** Findings not in an excluded status. */
+        counted: number;
+        fixed: number;
+        resolved: number;
+        open: number;
+        /** Fixed ÷ counted, percent; null with nothing counted. */
+        remediation_rate: number | null;
+        mttr_days: number | null;
+        mttr_by_severity: { severity: string; mttr_days: number | null; count: number }[];
+        ageing: { bucket: AgeingBucketKey; label: string; by_severity: Record<string, number>; total: number }[];
+        per_engagement: {
+            engagement_id: string;
+            name: string;
+            start_date: string | null;
+            counted: number;
+            fixed: number;
+            resolved: number;
+            remediation_rate: number | null;
+            mttr_days: number | null;
+        }[];
+    };
+    monthly: {
+        /** YYYY-MM */
+        month: string;
+        opened: number;
+        closed: number;
+        /** Open at month end. */
+        backlog: number;
+        critical_high_backlog: number;
+        critical_high_share: number | null;
+    }[];
+    detection: {
+        engagements: (DetectionCounts & { engagement_id: string; name: string; start_date: string | null })[];
+        overall: DetectionCounts;
+    };
+    recurring: RecurringFinding[];
+    /** Groups before the server's cap. */
+    recurring_total: number;
+}
+
+export interface DetectionCounts {
+    total: number;
+    executed: number;
+    detected: number;
+    partial: number;
+    missed: number;
+    not_assessed: number;
+    assessed: number;
+    /** Detected ÷ assessed, percent. */
+    detection_rate: number | null;
+}
+
+export interface RecurringFinding {
+    key: string;
+    group_by: 'template' | 'title';
+    template_id: string | null;
+    title: string;
+    severity: string;
+    engagement_count: number;
+    still_open: boolean;
+    engagements: {
+        engagement_id: string;
+        name: string;
+        start_date: string | null;
+        status: string;
+        status_label: string;
+        open: boolean;
+        finding_count: number;
+    }[];
+}
+
+/** Range of the monthly series; omit both for the server default (the last 12 months). */
+export interface AnalyticsRange {
+    from?: string;
+    to?: string;
+}
+
+export function useClientAnalytics(clientId: string | null, includeDescendants = true, range: AnalyticsRange = {}) {
+    return useQuery({
+        queryKey: ['clients', clientId, 'analytics', includeDescendants, range.from ?? null, range.to ?? null],
+        queryFn: async () => {
+            const { data } = await api.get<ClientAnalytics>(`/clients/${clientId}/analytics`, {
+                params: { include_descendants: includeDescendants, from: range.from, to: range.to },
+            });
+            return data;
+        },
+        enabled: !!clientId,
+        staleTime: 30_000,
+    });
+}

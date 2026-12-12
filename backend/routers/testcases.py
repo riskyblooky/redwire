@@ -30,6 +30,7 @@ from utils.versioning import get_version, list_versions, load_version
 
 from schemas.facets import CategoryFacets
 from models.detection_result import DetectionResultDef
+from utils.record_lifecycle import stamp_testcase_execution
 
 router = APIRouter(prefix="/testcases", tags=["testcases"])
 
@@ -325,6 +326,7 @@ async def create_testcase(
         **testcase_dict
     )
     db_testcase.custom_fields = await validate_custom_fields("testcase", testcase_data.custom_fields, db)
+    stamp_testcase_execution(db_testcase)
 
     # Add tags if provided
     if tag_ids:
@@ -420,6 +422,7 @@ async def update_testcase(
 
     for field, value in update_data.items():
         setattr(db_testcase, field, value)
+    stamp_testcase_execution(db_testcase)
 
     # Update tags if provided
     if testcase_update.tag_ids is not None:
@@ -555,6 +558,7 @@ async def restore_testcase_version(
     await create_version_snapshot(db, tc, "testcase", update_data, current_user.id)
     for field, value in update_data.items():
         setattr(tc, field, value)
+    stamp_testcase_execution(tc)
     tc.updated_by = current_user.id
     await db.commit()
 

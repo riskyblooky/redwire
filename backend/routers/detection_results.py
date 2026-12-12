@@ -182,8 +182,16 @@ async def delete_detection_result(
         target = next((r for r in rows if r.key == move_to and r.key != result_key), None)
         if target is None:
             raise HTTPException(status_code=400, detail="move_to must be another existing detection result")
+        # executed_at follows (utils/record_lifecycle): moved to "not
+        # assessed", only an executed test case still has a result.
+        from sqlalchemy import case
+        from utils.timeutil import utcnow
+        executed_at = (case((TestCase.is_executed.is_(True), TestCase.executed_at), else_=None)
+                       if target.key == R.DETECTION_DEFAULT_KEY
+                       else func.coalesce(TestCase.executed_at, utcnow()))
         await db.execute(update(TestCase).where(TestCase.detection_result == result_key)
-                         .values(detection_result=target.key, updated_by=current_user.id))
+                         .values(detection_result=target.key, executed_at=executed_at,
+                                 updated_by=current_user.id))
     await db.delete(row)
     await db.commit()
     await _audit(db, current_user, "deleted_detection_result", result_key, row.label,

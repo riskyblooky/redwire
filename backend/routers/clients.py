@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from datetime import date
 from utils import listing
 from schemas.page import Page
 from auth.rbac import sees_every_engagement
@@ -13,7 +14,7 @@ from models.engagement import Engagement
 from schemas.client import (
     ClientCreate, ClientUpdate, ClientResponse, ClientTreeNode,
     ClientReorderRequest,
-    ClientStatsResponse, EngagementSummary,
+    ClientStatsResponse, EngagementSummary, ClientAnalyticsResponse,
 )
 from auth.dependencies import get_current_user
 from auth.permissions import (
@@ -572,9 +573,9 @@ async def revoke_client_access(
 
 # ============ Stats / Trends / Engagement list ============
 
-# A client's "closed" count is its resolved findings; MTTR averages over the
-# fixed ones. There's no closed_at column, so Finding.updated_at stands in for
-# when the closure happened (a later edit skews it slightly upward).
+# A client's "closed" count is its resolved findings; MTTR averages
+# closed_at - created_at over the fixed ones (closed_at is stamped by
+# utils/record_lifecycle when a finding enters a resolved status).
 
 
 async def _ensure_client_visible(client_id: str, current_user: User, db: AsyncSession) -> None:
@@ -657,17 +658,18 @@ async def _build_engagement_summaries(client_ids: set[str], db: AsyncSession, *,
         else:
             bucket["open"] += cnt
 
-    # Second query: average MTTR (in days) per engagement, only for closed findings
+    # Second query: average MTTR (in days) per engagement, over fixed findings
     mttr_rows = await db.execute(
         select(
             Finding.engagement_id,
             func.avg(
-                func.extract("epoch", Finding.updated_at - Finding.created_at) / 86400.0
+                func.extract("epoch", Finding.closed_at - Finding.created_at) / 86400.0
             ),
         )
         .where(
             Finding.engagement_id.in_(eng_ids),
             Finding.status.in_(list(statuses.fixed)),
+            Finding.closed_at.isnot(None),
         )
         .group_by(Finding.engagement_id)
     )
@@ -771,3 +773,39 @@ async def get_client_engagements(
     scope = await _resolve_client_scope(client_id, include_descendants, db)
     return await _build_engagement_summaries(scope, db)
 
+
+
+@router.get("/{client_id}/analytics", response_model=ClientAnalyticsResponse)
+async def get_client_analytics(
+    client_id: str,
+    include_descendants: bool = True,
+    from_date: Optional[date] = Query(None, alias="from", description="First day of the monthly series (default: 11 months before this month)"),
+    to_date: Optional[date] = Query(None, alias="to", description="Last day of the monthly series (default: today)"),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Remediation (rate, MTTR overall and by severity, open-finding ageing),
+    a monthly opened / closed / backlog series over ``from``..``to``,
+    detection coverage per engagement, and findings that recur across
+    engagements. Counts cover every engagement of the client (the same
+    visibility rule as /stats); recurring findings only come from
+    engagements whose findings the caller can view."""
+    from utils.client_analytics import MAX_MONTHS, client_analytics, default_range, month_starts
+
+    await _ensure_client_visible(client_id, current_user, db)
+    end = to_date or default_range()[1]
+    start = from_date or default_range(end)[0]
+    if start > end:
+        raise HTTPException(status_code=400, detail="'from' must be on or before 'to'")
+    if len(month_starts(start, end)) > MAX_MONTHS:
+        raise HTTPException(status_code=400, detail=f"The range can span at most {MAX_MONTHS} months")
+
+    scope = await _resolve_client_scope(client_id, include_descendants, db)
+    data = await client_analytics(db, current_user, scope, start=start, end=end)
+    return ClientAnalyticsResponse(
+        client_id=client_id,
+        include_descendants=include_descendants,
+        range_start=start.isoformat(),
+        range_end=end.isoformat(),
+        **data,
+    )

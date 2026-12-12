@@ -83,6 +83,19 @@ class Finding(Base, AuditMixin):
     # Admin-defined custom field values, keyed by CustomFieldDefinition.field_key.
     custom_fields = Column(JSON, nullable=True, default=dict)
 
+    # Lifecycle timestamps, stamped by utils.record_lifecycle on every path
+    # that moves the status (never set by hand). status_changed_at: the last
+    # status transition (creation counts). closed_at: when the finding last
+    # entered a *resolved* status; cleared when it moves back out. MTTR is
+    # closed_at - created_at over the *fixed* status.
+    status_changed_at = Column(DateTime, nullable=True)
+    closed_at = Column(DateTime, nullable=True, index=True)
+    # The finding template it was created from, if any (groups recurring
+    # findings across engagements). Deleting the template clears the link.
+    source_template_id = Column(String, ForeignKey("finding_templates.id", ondelete="SET NULL",
+                                                   name="fk_findings_source_template_id"),
+                                nullable=True, index=True)
+
     # Relationships
     engagement = relationship("Engagement", back_populates="findings")
     created_by_user = relationship("User", back_populates="findings", foreign_keys="Finding.created_by")

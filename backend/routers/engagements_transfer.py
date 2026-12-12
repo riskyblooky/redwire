@@ -1727,11 +1727,12 @@ async def import_engagement(
                         return cand
             return statuses.initial
 
+        from utils.record_lifecycle import fill_missing_close_times, stamp_testcase_execution
         finding_author: dict[str, str] = {}
         for f in rows("findings"):
             fid = new_id(f["id"])
             finding_author[fid] = resolve_user(f.get("created_by"))
-            db.add(Finding(
+            finding = Finding(
                 id=fid,
                 engagement_id=eng_new_id,
                 status=_status(f.get("status")),
@@ -1739,7 +1740,11 @@ async def import_engagement(
                 description=f.get("description") if isinstance(f.get("description"), str) else "",
                 created_by=finding_author[fid],
                 updated_by=resolve_user(f.get("updated_by")),
-            ))
+            )
+            # The archive's close times round-trip; an older archive (or a
+            # status that didn't map) gets them from the status.
+            fill_missing_close_times(finding, statuses)
+            db.add(finding)
         await db.flush()
 
         # ── 5. TestCases (parent hierarchy) ──────────────────────────
@@ -1751,17 +1756,22 @@ async def import_engagement(
             # A configured key, else "not assessed" (older archives have none).
             return v if isinstance(v, str) and v in detection else DETECTION_DEFAULT_KEY
 
-        await insert_parents_first(rows("testcases"), lambda tc: TestCase(
-            id=remap(tc["id"]),
-            engagement_id=eng_new_id,
-            parent_id=remap(tc.get("parent_id")),
-            **plain(TestCase, tc, handled={"category", "description"}),
-            category=tc.get("category") if isinstance(tc.get("category"), str) and tc.get("category") else "Other",
-            description=tc.get("description") if isinstance(tc.get("description"), str) else "",
-            detection_result=_detection(tc.get("detection_result")),
-            created_by=resolve_user(tc.get("created_by")),
-            updated_by=resolve_user(tc.get("updated_by")),
-        ))
+        def _testcase(tc):
+            t = TestCase(
+                id=remap(tc["id"]),
+                engagement_id=eng_new_id,
+                parent_id=remap(tc.get("parent_id")),
+                **plain(TestCase, tc, handled={"category", "description"}),
+                category=tc.get("category") if isinstance(tc.get("category"), str) and tc.get("category") else "Other",
+                description=tc.get("description") if isinstance(tc.get("description"), str) else "",
+                detection_result=_detection(tc.get("detection_result")),
+                created_by=resolve_user(tc.get("created_by")),
+                updated_by=resolve_user(tc.get("updated_by")),
+            )
+            stamp_testcase_execution(t, now=t.created_at)
+            return t
+
+        await insert_parents_first(rows("testcases"), _testcase)
 
         # ── 6. Links between findings, test cases, assets, tags ──────
         # A row is kept only when every end was created by this import

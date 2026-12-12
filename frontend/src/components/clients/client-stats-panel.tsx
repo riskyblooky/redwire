@@ -30,6 +30,7 @@ import {
     Minus,
     Calendar,
     Clock,
+    Percent,
 } from 'lucide-react';
 import {
     Bar,
@@ -44,11 +45,21 @@ import {
     Legend,
 } from 'recharts';
 import {
+    type AnalyticsRange,
     EngagementSummary,
+    useClientAnalytics,
     useClientEngagements,
     useClientStats,
     useCompareEngagements,
 } from '@/lib/hooks/use-clients';
+import {
+    AnalyticsRangeControl,
+    DetectionCoverage,
+    MonthlyTrend,
+    RecurringTable,
+    RemediationSummary,
+    presetRange,
+} from '@/components/clients/client-analytics-views';
 import { Client } from '@/lib/types';
 import Link from 'next/link';
 import { SEVERITY_HEX as SEVERITY_COLORS } from '@/lib/severity';
@@ -92,8 +103,13 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
     const effectiveInclude = hasDescendants && includeDescendants;
     const { data: stats, isLoading: statsLoading } = useClientStats(clientId, effectiveInclude);
     const { data: engagements, isLoading: engsLoading } = useClientEngagements(clientId, effectiveInclude);
+    // One analytics query feeds the Overview additions, both Trends views and
+    // the Recurring tab; the range only moves the monthly series.
+    const [range, setRange] = useState<AnalyticsRange>(() => presetRange(12));
+    const { data: analytics, isLoading: analyticsLoading } = useClientAnalytics(clientId, effectiveInclude, range);
 
-    const [tab, setTab] = useState<'overview' | 'engagements' | 'trends'>('overview');
+    const [tab, setTab] = useState<'overview' | 'engagements' | 'trends' | 'recurring'>('overview');
+    const [trendView, setTrendView] = useState<'engagement' | 'month'>('engagement');
     const [compareIds, setCompareIds] = useState<string[]>([]);
     const [compareOpen, setCompareOpen] = useState(false);
 
@@ -162,6 +178,9 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
                             Engagements{engagements ? ` (${engagements.length})` : ''}
                         </TabsTrigger>
                         <TabsTrigger value="trends" className="text-xs">Trends</TabsTrigger>
+                        <TabsTrigger value="recurring" className="text-xs">
+                            Recurring{analytics ? ` (${analytics.recurring_total})` : ''}
+                        </TabsTrigger>
                     </TabsList>
 
                     {/* OVERVIEW */}
@@ -172,14 +191,30 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
                             </div>
                         ) : !stats ? null : (
                             <>
-                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                                     <KpiCard label="Engagements" value={stats.engagement_count} icon={Briefcase} color="text-amber-400 bg-amber-500/10" />
                                     <KpiCard label="Findings" value={stats.finding_count} icon={ShieldAlert} color="text-rose-400 bg-rose-500/10" />
                                     <KpiCard label="Open" value={stats.open_findings} icon={ShieldAlert} color="text-orange-400 bg-orange-500/10" />
                                     <KpiCard label="Avg MTTR" value={fmtMttr(stats.mttr_days)} icon={Clock} color="text-cyan-400 bg-cyan-500/10" />
+                                    <KpiCard
+                                        label="Remediated"
+                                        value={analytics?.remediation.remediation_rate != null ? `${analytics.remediation.remediation_rate.toFixed(1)}%` : '—'}
+                                        hint={analytics ? `${analytics.remediation.fixed} of ${analytics.remediation.counted} fixed` : undefined}
+                                        icon={Percent}
+                                        color="text-emerald-400 bg-emerald-500/10"
+                                    />
                                 </div>
 
+
                                 <SeverityBar counts={stats.findings_by_severity} />
+
+                                {analyticsLoading ? (
+                                    <div className="flex items-center justify-center py-6 text-slate-500">
+                                        <Spinner className="text-primary" />
+                                    </div>
+                                ) : analytics && stats.finding_count > 0 ? (
+                                    <RemediationSummary data={analytics} />
+                                ) : null}
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-400">
                                     <div className="rounded-lg border border-slate-800 bg-slate-900/30 p-3">
@@ -252,7 +287,33 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
 
                     {/* TRENDS */}
                     <TabsContent value="trends" className="space-y-4">
-                        {engsLoading ? (
+                        <div className="flex items-center justify-between gap-3 flex-wrap">
+                            <div className="inline-flex rounded-lg border border-slate-800 bg-slate-950/40 p-0.5">
+                                {([['engagement', 'By engagement'], ['month', 'By month']] as const).map(([v, label]) => (
+                                    <button
+                                        key={v}
+                                        type="button"
+                                        onClick={() => setTrendView(v)}
+                                        className={`px-3 py-1 text-xs rounded-md transition-colors ${trendView === v
+                                            ? 'bg-primary/15 text-primary'
+                                            : 'text-slate-400 hover:text-slate-200 hover:bg-accent'}`}
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
+                            </div>
+                            {trendView === 'month' && <AnalyticsRangeControl value={range} onChange={setRange} />}
+                        </div>
+
+                        {trendView === 'month' ? (
+                            analyticsLoading || !analytics ? (
+                                <div className="flex items-center justify-center py-12 text-slate-500">
+                                    <Spinner size="lg" className="text-primary" />
+                                </div>
+                            ) : (
+                                <MonthlyTrend data={analytics} />
+                            )
+                        ) : engsLoading ? (
                             <div className="flex items-center justify-center py-12 text-slate-500">
                                 <Spinner size="lg" className="text-primary" />
                             </div>
@@ -262,6 +323,19 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
                             </div>
                         ) : (
                             <TrendsView engagements={engagements} rootClientId={client.id} />
+                        )}
+
+                        {analytics && analytics.detection.engagements.length > 0 && <DetectionCoverage data={analytics} />}
+                    </TabsContent>
+
+                    {/* RECURRING */}
+                    <TabsContent value="recurring" className="space-y-3">
+                        {analyticsLoading || !analytics ? (
+                            <div className="flex items-center justify-center py-12 text-slate-500">
+                                <Spinner size="lg" className="text-primary" />
+                            </div>
+                        ) : (
+                            <RecurringTable data={analytics} />
                         )}
                     </TabsContent>
                 </Tabs>
@@ -279,7 +353,7 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
 
 // ───────────────────────────── Sub-pieces ─────────────────────────────
 
-function KpiCard({ label, value, icon: Icon, color }: { label: string; value: number | string; icon: React.ElementType; color: string }) {
+function KpiCard({ label, value, hint, icon: Icon, color }: { label: string; value: number | string; hint?: string; icon: React.ElementType; color: string }) {
     return (
         <div className="rounded-lg border border-slate-800 bg-slate-900/30 p-3">
             <div className="flex items-center gap-2 mb-1.5">
@@ -289,6 +363,7 @@ function KpiCard({ label, value, icon: Icon, color }: { label: string; value: nu
                 <span className="text-[10px] uppercase tracking-wider text-slate-500">{label}</span>
             </div>
             <div className="text-xl font-bold text-white">{value}</div>
+            {hint && <div className="text-[11px] text-muted-foreground mt-0.5">{hint}</div>}
         </div>
     );
 }

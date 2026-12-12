@@ -44,12 +44,13 @@ async def _seed(db, users):
         id=u(), engagement_id=eng.id, title="SMB signing", description="d", severity=Severity.HIGH,
         cvss_score=7.5, cvss_vector="CVSS:3.1/AV:N", score_model="cvss31", score_inputs={"av": "N"},
         classification_level="SECRET", classification_suffix="REL", custom_fields={"ticket": "T-1"},
+        status="CLOSED", status_changed_at=datetime(2026, 1, 4), closed_at=datetime(2026, 1, 4),
         created_by=author.id,
     )
     parent = TestCase(id=u(), engagement_id=eng.id, title="parent", category="Recon", description="p",
                       classification_level="CUI", custom_fields={"k": 1})
     child = TestCase(id=u(), engagement_id=eng.id, parent_id=parent.id, title="child", category="Recon",
-                     description="c", is_executed=True)
+                     description="c", is_executed=True, executed_at=datetime(2026, 1, 3))
     note_p = Note(id=u(), engagement_id=eng.id, title="parent note", content="x")
     note_c = Note(id=u(), engagement_id=eng.id, parent_id=note_p.id, title="child note", content="y")
     vault = VaultItem(id=u(), engagement_id=eng.id, name="svc", item_type="password", username="svc", password="pw")

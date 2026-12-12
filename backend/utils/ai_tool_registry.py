@@ -184,6 +184,10 @@ TOOLS: list[ToolSpec] = [
                                      'mitigations': {'type': 'string',
                                                      'description': 'Recommended remediation (markdown)'},
                                      'category': {'type': 'string', 'description': 'Finding category'},
+                                     'template_id': {'type': 'string',
+                                                     'description': 'Optional: the finding template UUID the '
+                                                                    'finding was written from, so recurring '
+                                                                    'findings group across engagements'},
                                      'score_model': {'type': 'string',
                                                      'description': "Optional scoring model id (e.g. 'cvss31', "
                                                                     "'usaf-rac'). Call list_scoring_models for the "

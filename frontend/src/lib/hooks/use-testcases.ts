@@ -25,6 +25,8 @@ export interface TestCase {
     classification_suffix?: string | null;
     created_at: string;
     updated_at: string;
+    /** When a result was first recorded (executed, or a detection verdict). */
+    executed_at?: string | null;
     created_by: string;
     unresolved_thread_count?: number;
     created_by_username?: string;
