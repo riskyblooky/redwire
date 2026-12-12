@@ -42,6 +42,10 @@ reportlab==4.0.9
 # Evidence EXIF / image handling (also pulled in by reportlab and qrcode)
 pillow==13.0.0
 markdown==3.11.3
+# Word reports from customer templates (Jinja in .docx); docxcompose is
+# docxtpl's optional 'subdoc' extra, which rich fields need.
+docxtpl==0.20.2
+docxcompose==2.2.0
 
 # WebSockets
 websockets==12.0

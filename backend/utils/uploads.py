@@ -54,6 +54,14 @@ MAX_WORDLIST_BYTES = int(os.getenv("WORDLIST_MAX_BYTES", str(200 * 1024 * 1024))
 IMPORT_MAX_ARCHIVE_BYTES = int(
     os.getenv("ENGAGEMENT_IMPORT_MAX_ARCHIVE_BYTES", str(200 * 1024 * 1024))
 )
+# Word report templates (routers/report_docx_templates.py); the zip-bomb caps
+# on the package's contents are in utils/reports/word/validate.py.
+MAX_DOCX_TEMPLATE_BYTES = int(os.getenv("DOCX_TEMPLATE_MAX_BYTES", str(20 * 1024 * 1024)))
+
+DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+# The image's mime database doesn't know .docx, so a saved Word report (and a
+# .docx evidence upload) was stored as application/octet-stream.
+mimetypes.add_type(DOCX_MIME, ".docx")
 
 
 _SCANNER_IMPORT_DEFAULT_BYTES = 50 * 1024 * 1024

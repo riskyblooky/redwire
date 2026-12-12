@@ -1,10 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
 
+export type ReportFormat = 'pdf' | 'markdown' | 'html' | 'docx' | 'json_zip' | 'json_layout_zip';
+
 export interface ReportConfiguration {
     engagement_id: string;
     layout_id: string;
-    report_format: 'pdf' | 'markdown' | 'html' | 'json_zip' | 'json_layout_zip';
+    report_format: ReportFormat;
     exclude_severities: string[];
     theme_id?: string;
     marking_profile_id?: string;
@@ -12,6 +14,8 @@ export interface ReportConfiguration {
     finding_ids?: string[];
     testcase_ids?: string[];
     cleanup_ids?: string[];
+    /** Word template for docx; omitted → the default template, else the starter. */
+    docx_template_id?: string;
 }
 
 export interface GenerateReportResult {

@@ -596,6 +596,24 @@ Admin → Auth Settings → SMTP:
 - Enable STARTTLS if your server supports it (most do on port 587).
 - Test with the "send test email" button before enabling in production.
 
+### Word report templates
+
+Word reports are built from customer .docx templates (docxtpl / Jinja), managed under **Templates → Word Templates**. Uploading, replacing, editing, making default and deleting need `manage_report_layout_templates`; listing, downloading and the variable reference need `template_view` (anyone with `report_generate` on an engagement can also pick from the list in that engagement's report builder). Generating a Word report uses the normal report permissions. With no template chosen and none marked default, the built-in starter (`backend/report_templates/docx/starter.docx`, rebuilt by `scripts/build_docx_starter_template.py`) is used.
+
+Uploads are checked before they are stored: .docx only (macro-enabled files and anything carrying a VBA project are refused), a size limit, zip-bomb caps, and a test render with sample data. Templates render in a Jinja sandbox in a separate process with a time and memory limit. Every upload, replacement, edit and deletion is in the activity log.
+
+Settings in `.env` (recreate the backend after changing them):
+
+| Variable | Default | What it limits |
+|---|---|---|
+| `DOCX_TEMPLATE_MAX_BYTES` | `20971520` (20 MB) | Size of an uploaded template. |
+| `DOCX_RENDER_TIMEOUT_S` | `120` | How long one Word report may render. |
+| `DOCX_VALIDATE_TIMEOUT_S` | `30` | How long the test render at upload may take. |
+| `DOCX_RENDER_MAX_MEMORY_MB` | `1536` | Address-space cap for the render process. |
+| `DOCX_REPORT_MAX_EMBED_BYTES` | `52428800` (50 MB) | Evidence and pasted images embedded in one report; beyond it images are left out. |
+
+Upgrading adds `docxtpl`, `python-docx` and `jinja2` to the backend image, so rebuild it (`docker compose build backend`) rather than only restarting.
+
 ### Signed HTML reports
 
 Every generated report's SHA-256 is written to the engagement's activity log ("Generated html report … · SHA-256 …") and returned in the `X-Report-SHA256` header. A client can compare their copy against it with `sha256sum` or `Get-FileHash`. Each HTML report also carries a manifest. Its *About this file* page checks the report data against that manifest, which catches damage but does not prove where the file came from.

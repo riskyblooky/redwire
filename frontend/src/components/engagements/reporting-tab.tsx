@@ -47,10 +47,11 @@ import {
 import {
     FileText, Download, AlertTriangle, CheckCircle, Plus, GripVertical, Trash2, Save, Import, Upload, Search,
     ClipboardList, Type, ChevronDown, LayoutTemplate, Palette, Sparkles, Package, Network, Maximize2,
-    Minimize2, Eye, Paperclip, X, Archive, ShieldAlert, MessageSquare,
+    Minimize2, Eye, Paperclip, X, Archive, ShieldAlert, MessageSquare, FileType2,
 } from 'lucide-react';
 import { cn, pluralize, formatBytes } from '@/lib/utils';
-import { useGenerateReport, useSaveReportToEngagement, type GenerateReportResult } from '@/lib/hooks/use-reports';
+import { useGenerateReport, useSaveReportToEngagement, type GenerateReportResult, type ReportFormat } from '@/lib/hooks/use-reports';
+import { useReportDocxTemplates } from '@/lib/hooks/use-report-docx-templates';
 import { usePermission } from '@/lib/hooks/use-permissions';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
@@ -105,6 +106,9 @@ interface ReportPickItem {
     severity?: string;
     status?: string;
 }
+
+// The Word-template picker's "no explicit template" choice (the server's default).
+const DOCX_DEFAULT = '_default';
 
 function newLocalId() {
     return 'local_' + Math.random().toString(36).slice(2, 10);
@@ -289,7 +293,13 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     const { activeUsers } = useCollaboration({ resourceType: 'report', resourceId: engagementId });
 
     // ── Report generation ──
-    const [format, setFormat] = useState<'pdf' | 'markdown' | 'html' | 'json_zip' | 'json_layout_zip'>('pdf');
+    const [format, setFormat] = useState<ReportFormat>('pdf');
+    // Word template: the user's pick, else the newest one linked to this
+    // engagement's client (the list puts those first), else the server's
+    // default (the default template, or the built-in starter).
+    const [docxChoice, setDocxChoice] = useState<string | null>(null);
+    const { data: docxTemplates = [] } = useReportDocxTemplates({ engagement_id: engagementId }, format === 'docx');
+    const docxTemplateId = docxChoice ?? docxTemplates.find(t => t.client_linked)?.id ?? DOCX_DEFAULT;
     const [isGenerating, setIsGenerating] = useState(false);
     const [lastGenerated, setLastGenerated] = useState<string | null>(null);
     const [includeEvidence, setIncludeEvidence] = useState(true);
@@ -896,6 +906,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                 finding_ids: selectedFindingIds ? Array.from(selectedFindingIds) : undefined,
                 testcase_ids: selectedTestcaseIds ? Array.from(selectedTestcaseIds) : undefined,
                 cleanup_ids: selectedCleanupIds ? Array.from(selectedCleanupIds) : undefined,
+                docx_template_id: format === 'docx' && docxTemplateId !== DOCX_DEFAULT ? docxTemplateId : undefined,
             });
             setLastGenerated(formatTime(new Date()));
 
@@ -1443,6 +1454,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                     <SelectItem value="pdf" className="focus:bg-indigo-500/20 focus:text-indigo-400">PDF Document (.pdf)</SelectItem>
                                     <SelectItem value="markdown" className="focus:bg-indigo-500/20 focus:text-indigo-400">Markdown File (.md)</SelectItem>
                                     <SelectItem value="html" className="focus:bg-indigo-500/20 focus:text-indigo-400">HTML Document (.html)</SelectItem>
+                                    <SelectItem value="docx" className="focus:bg-indigo-500/20 focus:text-indigo-400">Word Document (.docx)</SelectItem>
                                     <SelectItem value="json_zip" className="focus:bg-indigo-500/20 focus:text-indigo-400">
                                         JSON Export (.zip)
                                     </SelectItem>
@@ -1456,9 +1468,43 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                     ? 'Exports engagement data as JSON with evidence attachments in a ZIP archive'
                                     : format === 'json_layout_zip'
                                     ? 'Same as JSON Export, plus the selected layout (section order and custom text content) so consumers can render the report in the same structure as the PDF/Markdown formats'
+                                    : format === 'docx'
+                                    ? 'An editable Word document built from a Word template (Templates → Word Templates)'
                                     : 'PDF is recommended for final delivery'}
                             </p>
                         </div>
+
+                        {format === 'docx' && (
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium text-slate-300 flex items-center gap-1.5">
+                                    <FileType2 className="h-3.5 w-3.5 text-indigo-400" /> Word Template
+                                </label>
+                                <Select value={docxTemplateId} onValueChange={setDocxChoice}>
+                                    <SelectTrigger className="bg-slate-950/50 border-slate-800 text-white h-11">
+                                        <SelectValue placeholder="Default template" />
+                                    </SelectTrigger>
+                                    <SelectContent className="bg-slate-900 border-slate-800 text-white">
+                                        <SelectItem value={DOCX_DEFAULT} className="focus:bg-indigo-500/20 focus:text-indigo-400">
+                                            {docxTemplates.find(t => t.is_default)
+                                                ? `Default (${docxTemplates.find(t => t.is_default)?.name})`
+                                                : 'Default (built-in starter)'}
+                                        </SelectItem>
+                                        {docxTemplates.map(t => (
+                                            <SelectItem key={t.id} value={t.id} className="focus:bg-indigo-500/20 focus:text-indigo-400">
+                                                <span className="flex items-center gap-2">
+                                                    {t.name}
+                                                    {t.client_linked && <span className="text-[10px] text-indigo-300">{t.client_name ?? 'client'}</span>}
+                                                    {t.validation_status === 'warning' && <AlertTriangle className="h-3 w-3 text-amber-400" aria-label="Has validation warnings" />}
+                                                </span>
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <p className="text-xs text-slate-500">
+                                    Templates linked to this engagement&apos;s client are listed first. The theme still supplies the title, version, reference and severity colours.
+                                </p>
+                            </div>
+                        )}
 
                         {(format === 'json_zip' || format === 'json_layout_zip') && (
                             <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-950/30 border border-slate-800/50">
@@ -1557,7 +1603,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                             <Button
                                 onClick={handleGenerateReport}
                                 disabled={isGenerating || !canGenerateReport || !selectedLayoutId}
-                                {...(format === 'pdf' ? track('report.generate.pdf') : format === 'html' ? track('report.generate.html') : format === 'markdown' ? track('report.generate.markdown') : format === 'json_zip' || format === 'json_layout_zip' ? track('report.generate.json') : {})}
+                                {...(format === 'pdf' ? track('report.generate.pdf') : format === 'html' ? track('report.generate.html') : format === 'markdown' ? track('report.generate.markdown') : format === 'docx' ? track('report.generate.docx') : format === 'json_zip' || format === 'json_layout_zip' ? track('report.generate.json') : {})}
                                 className={cn(
                                     'bg-primary hover:bg-primary/90 text-white min-w-[160px] h-11 rounded-lg transition-all duration-300 shadow-lg shadow-primary/20',
                                     (!canGenerateReport || !selectedLayoutId) && 'opacity-50 cursor-not-allowed',
@@ -1740,9 +1786,10 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                         format === 'pdf' ? 'border-red-500/30 text-red-400' :
                                         format === 'markdown' ? 'border-blue-500/30 text-blue-400' :
                                         format === 'html' ? 'border-emerald-500/30 text-emerald-400' :
+                                        format === 'docx' ? 'border-sky-500/30 text-sky-400' :
                                         'border-amber-500/30 text-amber-400'
                                     )}>
-                                        {format === 'pdf' ? 'PDF' : format === 'markdown' ? 'Markdown' : format === 'html' ? 'HTML' : format === 'json_layout_zip' ? 'JSON+Layout ZIP' : 'JSON ZIP'}
+                                        {format === 'pdf' ? 'PDF' : format === 'markdown' ? 'Markdown' : format === 'html' ? 'HTML' : format === 'docx' ? 'Word' : format === 'json_layout_zip' ? 'JSON+Layout ZIP' : 'JSON ZIP'}
                                     </Badge>
                                     {lastGenerated && (
                                         <span className="text-[10px] text-slate-500 flex items-center gap-1">
@@ -1773,6 +1820,24 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                             />
                         ) : format === 'markdown' && previewResult ? (
                             <MarkdownReportPreview blob={previewResult.blob} />
+                        ) : format === 'docx' && previewResult ? (
+                            <div className="flex items-center justify-center h-full min-h-[300px]">
+                                <div className="text-center space-y-4">
+                                    <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/20 inline-block">
+                                        <FileType2 className="h-12 w-12 text-sky-400" />
+                                    </div>
+                                    <div>
+                                        <p className="text-lg font-bold text-white">Word Document</p>
+                                        <p className="text-sm text-slate-400 mt-1">
+                                            {previewResult.filename} · {formatBytes(previewResult.blob.size)}
+                                        </p>
+                                        <p className="text-xs text-slate-500 mt-2 max-w-sm">
+                                            Word documents can&apos;t be previewed here. Download it, or save it to the engagement.
+                                            Word asks to update fields on opening so the table of contents fills in.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
                         ) : (format === 'json_zip' || format === 'json_layout_zip') && previewResult ? (
                             <div className="flex items-center justify-center h-full min-h-[300px]">
                                 <div className="text-center space-y-4">

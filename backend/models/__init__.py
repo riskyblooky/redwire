@@ -25,6 +25,7 @@ from models.runbook import Runbook, RunbookItem
 from models.report_layout import ReportLayout, ReportSection, SectionType
 from models.report_layout_template import ReportLayoutTemplate, ReportLayoutTemplateSection
 from models.report_theme import ReportTheme
+from models.report_docx_template import ReportDocxTemplate
 from models.marking_profile import MarkingProfile, MarkingScheme, MarkingEnforcement
 from models.client import Client
 from models.cleanup_artifact import CleanupArtifact, CleanupArtifactStatus
@@ -104,6 +105,7 @@ __all__ = [
     "ReportLayoutTemplate",
     "ReportLayoutTemplateSection",
     "ReportTheme",
+    "ReportDocxTemplate",
     "MarkingProfile",
     "MarkingScheme",
     "MarkingEnforcement",

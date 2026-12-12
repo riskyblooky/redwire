@@ -22,7 +22,7 @@ from database import Base, engine
 import utils.storage_tx  # noqa: F401  registers the session events that keep storage in step
 
 # Import routers
-from routers import auth, engagements, engagements_transfer, findings, users, assets, testcases, calendar, analytics, reports, admin, websocket, stats, templates, discussions, evidence, vault, testcase_templates, permissions, notes, tags, runbooks, report_layouts, report_layout_templates, report_themes, marking_profiles, clients, cleanup_artifacts, auth_settings, api_tokens, configurable_types, search, attack_graph, chain_links, wordlist, notifications, automations, ai, intel, infra, skills, dashboard_widgets, stats_pages, custom_fields, changelog, upload_limits, scoring, finding_statuses, detection_results, template_workflow, infra_domains, plugins as plugins_router
+from routers import auth, engagements, engagements_transfer, findings, users, assets, testcases, calendar, analytics, reports, admin, websocket, stats, templates, discussions, evidence, vault, testcase_templates, permissions, notes, tags, runbooks, report_layouts, report_layout_templates, report_docx_templates, report_themes, marking_profiles, clients, cleanup_artifacts, auth_settings, api_tokens, configurable_types, search, attack_graph, chain_links, wordlist, notifications, automations, ai, intel, infra, skills, dashboard_widgets, stats_pages, custom_fields, changelog, upload_limits, scoring, finding_statuses, detection_results, template_workflow, infra_domains, plugins as plugins_router
 from routers import imports as imports_router
 from routers import spray as spray_router
 from routers import help as help_router
@@ -69,6 +69,7 @@ openapi_tags = [
     {"name": "reports", "description": "Report generation and export (PDF, JSON archive)"},
     {"name": "report-layouts", "description": "Per-engagement report section layouts and ordering"},
     {"name": "report-layout-templates", "description": "Reusable report layout templates"},
+    {"name": "report-docx-templates", "description": "Customer Word (.docx) report templates (docxtpl / Jinja), their variable reference and the starter template"},
     {"name": "report-themes", "description": "Report visual themes and branding customization"},
     {"name": "marking-profiles", "description": "Classification / portion-marking policies (TLP, IC/DoD, custom)"},
 
@@ -426,6 +427,7 @@ _UNIQUE_CONFLICTS = {
     "uq_attacker_node_edges_pair": "Connection already exists",
     "uq_groups_one_default": "Another group was made the default at the same time; try again.",
     "uq_report_themes_one_default": "Another theme was made the default at the same time; try again.",
+    "uq_report_docx_templates_default": "Another Word template was made the default at the same time; try again.",
     "uq_marking_profiles_one_default": "Another marking profile was made the default at the same time; try again.",
     "uq_report_layouts_one_default": "Another layout was made the default at the same time; try again.",
 }
@@ -591,6 +593,7 @@ app.include_router(attack_graph.router)
 app.include_router(chain_links.router)
 app.include_router(report_layouts.router)
 app.include_router(report_layout_templates.router)
+app.include_router(report_docx_templates.router)
 app.include_router(report_themes.router)
 app.include_router(marking_profiles.router)
 app.include_router(clients.router)

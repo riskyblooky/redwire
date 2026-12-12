@@ -18,6 +18,10 @@
  * **Report Themes** — table with name, colour swatches, font family,
  *   default badge. Inline edit and delete actions.
  *
+ * **Word Templates** — customer .docx report templates (docxtpl / Jinja):
+ *   upload, replace, default, download, plus the variable reference
+ *   (components/templates/word-templates-tab.tsx).
+ *
  * Helpers: `buildRunbookTree`,
  * `RunbookTreePreview`. All tab lists use `relevanceComparator` for
  * search sorting. Deep-link to a tab via `?tab=` query parameter.
@@ -120,8 +124,11 @@ import {
     LayoutTemplate,
     Palette,
     AlertTriangle,
+    FileType2,
 } from 'lucide-react';
 import { MarkingProfilesManager } from '@/components/marking/marking-profiles-manager';
+import { WordTemplatesTab } from '@/components/templates/word-templates-tab';
+import { useReportDocxTemplates } from '@/lib/hooks/use-report-docx-templates';
 import { useMarkingProfiles } from '@/lib/hooks/use-marking-profiles';
 import { PageLoader } from '@/components/ui/spinner';
 import { TemplateStatusBadge } from '@/components/templates/template-status-badge';
@@ -183,7 +190,7 @@ function RunbookTreePreview({ items, depth = 0, categoryColor }: { items: Runboo
 // ═══════════════════════════════════════════════════════════════════
 // ─── Server-side paging controls ───
 const TAB_SPEC = {
-    tab: { kind: 'enum', values: ['findings', 'testcases', 'runbooks', 'report-layouts', 'report-themes', 'marking-profiles'], default: 'findings' },
+    tab: { kind: 'enum', values: ['findings', 'testcases', 'runbooks', 'report-layouts', 'report-themes', 'word-templates', 'marking-profiles'], default: 'findings' },
 } satisfies ParamSpec;
 const FT_SORTS = ['title', 'status', 'category', 'updated_at', 'usage_count'] as const;
 const RB_SORTS = ['name', 'status', 'runbook_type', 'updated_at', 'usage_count'] as const;
@@ -290,6 +297,7 @@ function Templates() {
 
     // ── Report themes ──
     const { data: reportThemes = [], isLoading: rtLoading } = useReportThemes();
+    const { data: wordTemplates = [] } = useReportDocxTemplates();
     const { data: markingProfiles = [] } = useMarkingProfiles();
     const deleteRT = useDeleteReportTheme();
 
@@ -389,6 +397,11 @@ function Templates() {
                             <Palette className="h-4 w-4" />
                             Report Themes
                             <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{reportThemes.length}</Badge>
+                        </TabsTrigger>
+                        <TabsTrigger value="word-templates" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2" {...track('template.tab.switch')}>
+                            <FileType2 className="h-4 w-4" />
+                            Word Templates
+                            <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{wordTemplates.length}</Badge>
                         </TabsTrigger>
                         <TabsTrigger value="marking-profiles" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2" {...track('template.tab.switch')}>
                             <ShieldAlert className="h-4 w-4" />
@@ -618,6 +631,11 @@ function Templates() {
                                 )}
                             </CardContent>
                         </Card>
+                    </TabsContent>
+
+                    {/* ─── Word Templates Tab ─── */}
+                    <TabsContent value="word-templates">
+                        <WordTemplatesTab />
                     </TabsContent>
 
                     {/* ─── Marking Profiles Tab ─── */}

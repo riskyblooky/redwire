@@ -85,9 +85,10 @@ Prioritized. Items 1–3 are the foundation and share a seam with portion markin
   markdown block.
 - **Custom/embedded TTF fonts** via `pdfmetrics.registerFont` (today only the 14
   standard PDF fonts work). Brand fonts, real monospace, non-Latin support.
-- **DOCX / HTML export** alongside PDF/Markdown — clients often need an editable
-  Word deliverable. Fits the existing `MarkdownReportGenerator` second-backend
-  pattern.
+- ~~**DOCX / HTML export** alongside PDF/Markdown~~ — **done.** HTML shipped
+  earlier; Word ships as customer .docx templates (docxtpl / Jinja, sandboxed,
+  rendered in an isolated process) under `utils/reports/word/`, managed at
+  Templates → Word Templates (`/report-docx-templates`).
 - **Live preview / thumbnail** of the theme.
 
 ---
@@ -234,7 +235,7 @@ Generator gains a thin "marking" layer:
   placement (profile-level), per-row table marks, caption marks, cover legend +
   distribution statement, soft lint.
 - **Phase C — deep control:** finding-field selection/reorder/custom fields,
-  finding filtering/grouping, custom TTF fonts, cover templates, DOCX export,
+  finding filtering/grouping, custom TTF fonts, cover templates, DOCX export (done: Word templates),
   live preview, per-entity placement override.
 
 ---
@@ -274,7 +275,7 @@ Generator gains a thin "marking" layer:
 - Enforcement (`WARN`/`BLOCK`) is stored on the profile but **not yet enforced** at generation time (no pre-gen lint).
 - Live TOC page numbers (multiBuild `TableOfContents`) and "Page X of Y" total count — current TOC kept; PDF outline added.
 - Inline markdown images are not stamped (conceptually inherit the finding's mark).
-- Cover templates beyond the existing one, custom TTF fonts, DOCX export, per-entity placement override (Phase C).
+- Cover templates beyond the existing one, custom TTF fonts, per-entity placement override (Phase C). DOCX export is done (Word templates).
 - Nav: the marking-profiles page is not yet linked from the templates hub / sidebar.
 - One-off: an unrelated pre-existing schema drift (spray_*, *_attack_techniques, markdown_images indexes/FKs) surfaced during autogenerate and was intentionally left out — worth its own cleanup migration.
 
@@ -290,7 +291,7 @@ Now implemented:
 - **Enforcement lint** at generation: `BLOCK` returns HTTP 400 listing portions with no effective mark (no explicit + no engagement default); `WARN` proceeds and surfaces a count of portions riding the inherited default via the `X-Marking-Warnings` response header → toast in the generate flow. CORS now exposes `Content-Disposition` + `X-Marking-Warnings`.
 - **Live TOC** via reportlab `TableOfContents` + `multiBuild` + `afterFlowable` `TOCEntry` notifications (replaces the fake dot-leader table; real page numbers + dot leaders; the TOC's own header is excluded). **"Page X of Y"** via a counting canvas (`_make_numbered_canvas`), gated by the new `show_page_x_of_y` theme toggle (exposed in the theme editor), skipping the cover page.
 
-Remaining deferred: cover templates beyond the current one, custom/embedded TTF fonts, DOCX/HTML export, inline-markdown-image stamping, and the separate cleanup migration for the unrelated spray_*/attack-technique/markdown_images drift.
+Remaining deferred: cover templates beyond the current one, custom/embedded TTF fonts, inline-markdown-image stamping (DOCX and HTML export have since shipped), and the separate cleanup migration for the unrelated spray_*/attack-technique/markdown_images drift.
 
 ### Update (2026-06-04, batch 4 — Phase C + loose ends)
 Now implemented:
@@ -300,7 +301,7 @@ Now implemented:
 - **HTML export** (`HTMLReportGenerator`, uses the `markdown` lib): self-contained styled doc with base64-embedded evidence images, banner + portion marks + legend, severity/zebra theming. New `ReportFormat.HTML`; format picker + iframe preview in the reporting tab.
 - **Schema-drift cleanup migration** (`b80ed9333c61`): aligned the pre-existing spray_*/attack-technique/markdown_images NOT NULL / index / FK drift; autogenerate is now clean.
 
-Remaining Phase C (still deferred, lower priority): custom/embedded TTF fonts (needs regular+bold font upload), DOCX export (needs python-docx dep + image rebuild), finding field selection/reorder/custom-fields, findings grouping/filtering, exec-summary charts / appendix / methodology block types, and a live theme preview/thumbnail.
+Remaining Phase C (still deferred, lower priority): custom/embedded TTF fonts (needs regular+bold font upload), finding field selection/reorder/custom-fields, findings grouping/filtering, exec-summary charts / appendix / methodology block types, and a live theme preview/thumbnail.
 
 Operational note: applying b80ed9333c61 in dev surfaced lock contention from stale "idle in transaction" sessions — two concurrent `alembic upgrade` runs stacked on an ALTER TABLE. Resolved by terminating the stuck backends; run migrations one at a time.
 

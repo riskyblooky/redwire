@@ -8,6 +8,7 @@
 - ``markdown_report.py``  Markdown
 - ``html_report.py``      interactive single-file HTML
                           (template: ``backend/report_templates/interactive``)
+- ``word/``               Word (.docx) from a customer docxtpl template
 
 JSON/ZIP exports are not rendered documents; they are built in
 ``routers/reports.py`` (``_do_generate_report``).

@@ -1,0 +1,244 @@
+"""``ReportDocument`` → the plain context a Word template renders from.
+
+The output is only str / int / float / bool / None, dicts and lists, plus
+two marker dicts (``variables.rich`` for markdown fields and
+``variables.image_ref`` for evidence images) that the sandboxed render step
+turns into Word content. No ORM row, dataclass or callable gets through:
+every value is picked field by field here, and the whole structure is pickled
+into the render process, so anything else would fail loudly.
+
+The shape is documented, path by path, in ``variables.VARIABLES``;
+``tests/test_docx_templates.py`` checks the two agree.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Optional
+
+from utils.reports.common import _SEV_COLORS, _SEV_THEME_KEY, _t
+from utils.reports.content import SEVERITY_ORDER, ReportDocument
+from utils.reports.word.variables import image_ref, rich
+
+# Characters XML 1.0 can't carry; a stray one in a finding would make the
+# whole document unreadable to Word.
+_XML_ILLEGAL = re.compile('[\x00-\x08\x0b\x0c\x0e-\x1f￾￿]')
+
+_STATUS_GROUPS = ('open', 'progress', 'remediated', 'accepted')
+
+
+def clean(value) -> str:
+    if value is None:
+        return ''
+    return _XML_ILLEGAL.sub('', value if isinstance(value, str) else str(value))
+
+
+def _hex(color: Optional[str], fallback: str) -> str:
+    c = (color or fallback or '').lstrip('#')
+    return c.upper() if re.fullmatch(r'[0-9A-Fa-f]{6}', c) else fallback.lstrip('#').upper()
+
+
+def _long_date(d) -> str:
+    if not d:
+        return ''
+    return f'{d.day} {d.strftime("%B %Y")}'
+
+
+def _title(val) -> str:
+    v = getattr(val, 'value', val)
+    return clean(v).replace('_', ' ').title() if v else ''
+
+
+def _fields(item, spec: list[tuple[str, str]]) -> tuple[dict, list]:
+    """Every documented rich field (empty ones too, so the keys are stable)
+    plus the non-empty ones in order, as ``fields``."""
+    present = {f.key: f for f in item.fields}
+    by_key = {}
+    ordered = []
+    for key, label in spec:
+        f = present.get(key)
+        r = rich(key, f.label if f else label, clean(f.markdown) if f else '')
+        by_key[key] = r
+        if f:
+            ordered.append(r)
+    return by_key, ordered
+
+
+def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', client=None,
+                     finding_statuses=None, evidence_image_keys: Optional[dict] = None) -> dict:
+    """The plain template context for ``doc``.
+
+    ``client`` is the linked client row (only ``name`` / ``contact_name``
+    are read). ``evidence_image_keys`` maps an evidence id to the key of its
+    fetched image in the images map; evidence without one gets ``image: None``.
+    """
+    from utils.reports.content import _FINDING_FIELDS, _TESTCASE_FIELDS, _CLEANUP_FIELDS
+    from utils.status_roles import DEFAULT_FINDING_STATUSES
+
+    statuses = finding_statuses or DEFAULT_FINDING_STATUSES
+    images = evidence_image_keys or {}
+    eng = doc.engagement
+
+    def sev_color(sev: str) -> str:
+        key = _SEV_THEME_KEY.get(sev)
+        return _hex(_t(theme, key) if key else None, _SEV_COLORS.get(sev, '#64748B'))
+
+    # The layout decides what the client receives, as in the HTML report:
+    # a kind the layout doesn't list contributes nothing, not even counts.
+    kinds = {s.kind for s in doc.sections}
+    f_items = doc.findings if 'FINDINGS' in kinds else []
+    t_items = doc.testcases if 'TESTCASES' in kinds else []
+    c_items = doc.cleanup if 'CLEANUP_ARTIFACTS' in kinds else []
+
+    findings = []
+    for f in f_items:
+        by_key, ordered = _fields(f, _FINDING_FIELDS)
+        score = f.score or {}
+        findings.append({
+            'ref': f.ref, 'title': clean(f.title), 'severity': f.severity,
+            'severity_label': f.severity.title(), 'severity_color': sev_color(f.severity),
+            'status': clean(f.status), 'status_label': clean(statuses.label(f.status)) if f.status else '',
+            'status_group': clean(f.status_group),
+            'score': {'label': clean(score.get('label')), 'numeric': bool(score.get('numeric')),
+                      'value': score.get('score'), 'outcome': clean(score.get('outcome')),
+                      'vector': clean(score.get('vector')), 'text': clean(score.get('text'))},
+            'category': clean(f.category),
+            'assets': [{'name': clean(a.name), 'type': clean(a.asset_type)} for a in f.assets],
+            'asset_names': ', '.join(clean(a.name) for a in f.assets),
+            **by_key,
+            'fields': ordered,
+            'custom_fields': [{'label': clean(label), 'value': clean(value)} for label, value in f.custom_fields],
+            'evidence': [{
+                'caption': clean(e.description or e.filename), 'description': clean(e.description),
+                'filename': clean(e.filename), 'mark': clean(e.mark.token), 'is_image': e.is_image,
+                'image': image_ref(images.get(e.id)) if e.is_image else None,
+            } for e in f.evidence],
+            'mark': clean(f.mark.token), 'mark_level': clean(f.mark.level),
+        })
+
+    testcases = []
+    for t in t_items:
+        by_key, ordered = _fields(t, _TESTCASE_FIELDS)
+        testcases.append({
+            'ref': t.ref, 'number': t.number, 'depth': t.depth, 'parent_ref': t.parent_ref or '',
+            'title': clean(t.title), 'category': clean(t.category), 'status': t.status,
+            'status_label': t.status_label, 'detection': clean(t.detection),
+            'detection_outcome': t.detection_outcome,
+            'assets': [clean(a) for a in t.assets], 'asset_names': ', '.join(clean(a) for a in t.assets),
+            'findings': [{'ref': lf.ref or '', 'title': clean(lf.title), 'severity': lf.severity}
+                         for lf in t.findings],
+            'finding_refs': ', '.join(lf.ref for lf in t.findings if lf.ref),
+            **by_key, 'fields': ordered,
+            'mark': clean(t.mark.token), 'mark_level': clean(t.mark.level),
+        })
+
+    cleanup = []
+    for c in c_items:
+        by_key, ordered = _fields(c, _CLEANUP_FIELDS)
+        cleanup.append({
+            'title': clean(c.title), 'type': clean(c.artifact_type), 'status': clean(c.status),
+            'location': clean(c.location), 'assets': [clean(a) for a in c.assets],
+            'asset_names': ', '.join(clean(a) for a in c.assets),
+            'finding_refs': list(c.finding_refs), **by_key, 'fields': ordered,
+            'mark': clean(c.mark.token), 'mark_level': clean(c.mark.level),
+        })
+
+    sections = [{
+        'kind': s.kind, 'title': clean(s.title),
+        'content': rich('content', clean(s.title), clean(s.content) if s.kind == 'TEXT' else ''),
+        'mark': clean(s.mark.token), 'heading_mark': clean(s.heading_mark.token),
+        'page_break_before': bool(s.page_break_before),
+    } for s in doc.sections]
+
+    # Counts over what this report contains.
+    sev_counts = {s: 0 for s in SEVERITY_ORDER}
+    status_counts: dict[str, int] = {}
+    group_counts = {g: 0 for g in _STATUS_GROUPS}
+    for f in findings:
+        sev_counts[f['severity']] = sev_counts.get(f['severity'], 0) + 1
+        status_counts[f['status']] = status_counts.get(f['status'], 0) + 1
+        group_counts[f['status_group']] = group_counts.get(f['status_group'], 0) + 1
+    tc_status = [t['status'] for t in testcases]
+    tc_out = [t['detection_outcome'] for t in testcases]
+    executed = sum(1 for t in t_items if getattr(t.src, 'is_executed', None))
+
+    m = doc.marking
+    banner = doc.banner
+    marking = {
+        'enabled': m is not None,
+        'banner': clean(banner.text) if banner else '',
+        'banner_level': clean(banner.level) if banner else '',
+        'banner_color': _hex(banner.bg, '#FFFFFF') if banner else '',
+        'banner_text_color': _hex(banner.fg, '#000000') if banner else '',
+        'distribution_statement': clean(getattr(m, 'distribution_statement', None)) if m else '',
+        'default_mark': clean(doc.default_mark.token),
+        'structural_mark': clean(doc.structural_mark.token),
+    }
+
+    client_name = clean(getattr(client, 'name', None)) or clean(doc.client)
+    return {
+        'report': {
+            'title': clean(doc.title),
+            'subtitle': clean(getattr(theme, 'cover_subtitle', None) if theme else None),
+            'date': _long_date(doc.generated_on), 'date_iso': doc.generated_on.isoformat(),
+            'version': clean(getattr(theme, 'report_version', None) if theme else None),
+            'ref': clean(getattr(theme, 'report_reference', None) if theme else None),
+            'layout': clean(layout_name),
+        },
+        'engagement': {
+            'name': clean(doc.engagement_name), 'client': clean(doc.client),
+            'type': _title(getattr(eng, 'engagement_type', None)),
+            'status': _title(getattr(eng, 'status', None)),
+            'start_date': _long_date(getattr(eng, 'start_date', None)),
+            'end_date': _long_date(getattr(eng, 'end_date', None)),
+            'description': rich('description', 'Description', clean(getattr(eng, 'description', None))),
+            'scope': rich('scope', 'Scope', clean(getattr(eng, 'scope', None))),
+            'objectives': rich('objectives', 'Objectives', clean(getattr(eng, 'objectives', None))),
+        },
+        'client': {'name': client_name, 'contact_name': clean(getattr(client, 'contact_name', None))},
+        'marking': marking,
+        'sections': sections,
+        'findings': findings,
+        'testcases': testcases,
+        'cleanup': cleanup,
+        'counts': {
+            'findings': len(findings),
+            'severity': sev_counts,
+            'severity_rows': [{'severity': s, 'label': s.title(), 'count': sev_counts[s],
+                               'color': sev_color(s)} for s in SEVERITY_ORDER],
+            'status': status_counts,
+            'status_rows': [{'status': k, 'label': clean(statuses.label(k)) if k else '', 'count': n}
+                            for k, n in status_counts.items()],
+            'status_group': group_counts,
+            'testcases': {
+                'total': len(testcases), 'executed': executed,
+                'passed': tc_status.count('pass'), 'failed': tc_status.count('fail'),
+                'detected': tc_out.count('detected'), 'partial': tc_out.count('partial'),
+                'missed': tc_out.count('missed'),
+            },
+            'shows_detection': any(o != 'not_assessed' for o in tc_out),
+            'cleanup': len(cleanup),
+        },
+    }
+
+
+_MD_IMAGE_RE = re.compile(r'/markdown-images/([0-9A-Za-z-]{8,64})')
+
+
+def markdown_image_ids(ctx) -> set[str]:
+    """Ids of every app-hosted markdown image a context's rich fields use."""
+    from utils.reports.word.variables import RICH
+    found: set[str] = set()
+
+    def walk(v):
+        if isinstance(v, dict):
+            if RICH in v:
+                found.update(_MD_IMAGE_RE.findall(v.get('text') or ''))
+                return
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+    walk(ctx)
+    return found

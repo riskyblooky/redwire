@@ -12,6 +12,7 @@ class ReportFormat(str, Enum):
     HTML = "html"
     JSON_ZIP = "json_zip"
     JSON_LAYOUT_ZIP = "json_layout_zip"
+    DOCX = "docx"
 
 
 class ReportConfiguration(BaseModel):
@@ -27,6 +28,9 @@ class ReportConfiguration(BaseModel):
     finding_ids: Optional[List[str]] = None      # None = all, [] = none, [...] = specific
     testcase_ids: Optional[List[str]] = None
     cleanup_ids: Optional[List[str]] = None
+    # Word template (report_docx_templates) for DOCX. None → the default
+    # template, else the built-in starter.
+    docx_template_id: Optional[str] = Field(None, max_length=UUID_FIELD)
 
 
 class SavedReport(ResponseModel):

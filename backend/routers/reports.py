@@ -122,7 +122,8 @@ async def get_report_signing_key(current_user: User = Depends(get_current_user))
     return info
 
 @router.post("/generate", response_class=Response, responses={200: {"content": {
-    "application/pdf": {}, "text/markdown": {}, "text/html": {}, "application/zip": {}},
+    "application/pdf": {}, "text/markdown": {}, "text/html": {}, "application/zip": {},
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {}},
     "description": "The report in the requested format (a zip for JSON layout exports)"}})
 async def generate_report(
     config: ReportConfiguration,
@@ -457,6 +458,58 @@ async def _do_generate_report(
             headers={"Content-Disposition": content_disposition_attachment(filename),
                      "X-Report-SHA256": generator.file_sha256,
                      "X-Report-Id": generator.manifest["report_id"], **marking_warning_headers}
+        )
+
+    elif config.report_format == ReportFormat.DOCX:
+        # Template: the one asked for, else the default, else the built-in
+        # starter (empty bytes → the generator loads it).
+        from models.report_docx_template import ReportDocxTemplate
+        from models.client import Client
+        from utils.reports.word.generator import DocxReportGenerator
+        from utils.reports.word.render import DocxRenderError
+        from utils.uploads import DOCX_MIME
+        tpl_row = None
+        if config.docx_template_id:
+            tpl_row = (await db.execute(select(ReportDocxTemplate).where(
+                ReportDocxTemplate.id == config.docx_template_id))).scalar_one_or_none()
+            if not tpl_row:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Word template not found")
+        else:
+            tpl_row = (await db.execute(select(ReportDocxTemplate).where(
+                ReportDocxTemplate.is_default.is_(True)))).scalar_one_or_none()
+        template_bytes = b""
+        if tpl_row:
+            try:
+                template_bytes = await storage_service.download_file(tpl_row.storage_key)
+            except Exception:
+                logger.exception("Word template %s: file missing from the object store", tpl_row.id)
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                                    detail="The Word template's file is missing from storage")
+        client_row = None
+        if engagement.client_id:
+            client_row = (await db.execute(select(Client).where(Client.id == engagement.client_id))).scalar_one_or_none()
+        generator = DocxReportGenerator(
+            engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service,
+            markdown_image_map=markdown_image_map, marking_profile=marking_profile,
+            finding_custom_fields=finding_custom_fields, finding_statuses=statuses, detection_results=detection,
+            layout_name=getattr(layout, "name", None), client=client_row, template_bytes=template_bytes)
+        try:
+            docx_content = await _render(generator)
+        except DocxRenderError as exc:
+            if exc.kind == "internal":
+                raise
+            # The template's own problem (a bad variable, a loop that ran
+            # too long): the author's message, not a server error.
+            which = f"“{tpl_row.name}”" if tpl_row else "the starter template"
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                                detail=f"The Word template {which} could not be rendered: {exc.message}")
+        await _announce_generated(docx_content)
+        filename = f"Report_{safe_name}.docx"
+        return Response(
+            content=docx_content,
+            media_type=DOCX_MIME,
+            headers={"Content-Disposition": content_disposition_attachment(filename),
+                     "X-Report-SHA256": _sha(docx_content), **marking_warning_headers}
         )
 
     elif config.report_format in (ReportFormat.JSON_ZIP, ReportFormat.JSON_LAYOUT_ZIP):

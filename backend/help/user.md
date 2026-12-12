@@ -205,6 +205,7 @@ Open **Reporting** on an engagement to generate the deliverable:
 |---|---|
 | <span class="rw-icon rw-icon-FileText text-green-400"></span> **PDF** | The polished client report. |
 | <span class="rw-icon rw-icon-Globe text-blue-400"></span> **HTML** | A self-contained interactive report you can email or open offline. |
+| <span class="rw-icon rw-icon-FileText text-sky-400"></span> **Word** | An editable .docx built from your own Word template (see [Word report templates](#word-report-templates)). |
 | <span class="rw-icon rw-icon-Braces text-amber-400"></span> **JSON** | A structured export (with entity relationships) for tooling. |
 
 Output honours the evidence you flagged include-in-report, classification /
@@ -287,6 +288,8 @@ The **Templates** hub has a tab per kind:
   — the section structure and order of a report.
 - <span class="rw-icon rw-icon-Sparkles text-lime-400"></span> **Report themes** —
   the visual styling (cover, fonts, colours) of a report.
+- <span class="rw-icon rw-icon-FileText text-sky-400"></span> **Word templates**
+  — your own .docx report designs for the Word format (below).
 - <span class="rw-icon rw-icon-Shield text-violet-400"></span> **Marking profiles**
   — classification / portion-marking sets applied to an engagement and carried
   into its reports.
@@ -295,6 +298,131 @@ The **Templates** hub has a tab per kind:
 a template at create time; runbooks are *applied* to an engagement to materialise
 test cases; layouts, themes, and marking profiles are chosen when you generate the
 report.
+
+## <span class="rw-icon rw-icon-FileText text-sky-400"></span> Word report templates
+
+A Word template is an ordinary .docx with **Jinja** tags in it. RedWire fills
+the tags with the engagement's data when you generate a **Word** report, so the
+deliverable comes out in your own (or your client's) house style. Fonts,
+headers, footers, logos, page layout and styles all come from the template.
+
+**Getting started:** on **Templates → Word Templates**, click **Starter
+template** to download a working example (cover, table of contents,
+classification header, text sections, severity summary, findings with evidence,
+test case and cleanup tables). Change it in Word, then **Upload Template**.
+Every upload is checked and test-rendered with sample data: a template whose
+tags don't parse is refused with the line it failed on; one that parses but
+trips on the sample data (a misspelt variable, say) is kept with a **Warnings**
+badge, which you can click to read. **Make default** picks the template used
+when nobody chooses one; with no default the starter is used. Link a template
+to a **client** and it's listed (and preselected) first when you generate for
+that client's engagements.
+
+The **Template reference** panel under the list has every variable, with a
+description, an example, and a snippet you can click to copy.
+
+### The tags
+
+| Write | For |
+|---|---|
+| `{{ f.title }}` | A value, inside a sentence. Values are escaped: data can't change the document's structure. |
+| `{% if f.category %}…{% endif %}` | A condition inside one paragraph. |
+| `{%p if findings %}` … `{%p endif %}` | A condition around whole paragraphs or tables. Each `{%p … %}` tag sits in a paragraph of its own, which is removed. |
+| `{%p for f in findings %}` … `{%p endfor %}` | Repeat paragraphs (and tables) per item. |
+| `{%tr for f in findings %}` … `{%tr endfor %}` | Repeat a table row. Put each tag in the first cell of its own row; those rows are removed. |
+| `{% cellbg f.severity_color %}` | At the start of a cell: shade the cell (hex colour, no `#`). |
+| `{{p f.description }}` | A rich field (below), on a paragraph of its own. |
+| `{{ e.image }}` | An evidence image, inside a paragraph. |
+
+Write each tag in one go: Word sometimes splits text you edit afterwards into
+several pieces, and a split tag won't be recognised. If a tag misbehaves, delete
+it and type it again.
+
+### The main variables
+
+- `report` — `title`, `subtitle`, `date`, `version`, `ref` (from the report
+  theme), `layout`.
+- `engagement` — `name`, `client`, `type`, `status`, `start_date`, `end_date`,
+  and the rich fields `description`, `scope`, `objectives`. `client.name`,
+  `client.contact_name`.
+- `sections` — the report layout's sections in order: `kind` (`TEXT`,
+  `FINDINGS`, `TESTCASES`, `CLEANUP_ARTIFACTS`), `title`, `content` (rich),
+  `mark`, `heading_mark`, `page_break_before`. An executive summary is usually
+  `{%p for s in sections if s.kind == 'TEXT' %}`.
+- `findings` — most severe first: `ref` (F01), `title`, `severity`,
+  `severity_label`, `severity_color`, `status_label`, `score.text`, `category`,
+  `asset_names`, `custom_fields` (`label`, `value`), `evidence`, `mark`, and the
+  rich fields `description`, `impact`, `steps_to_reproduce`,
+  `technical_details`, `mitigations`, `references`.
+- `testcases` — as a tree: `number` (1.2), `depth`, `title`, `status_label`,
+  `detection`, `finding_refs`, rich `description`, `steps`, … `cleanup` —
+  `title`, `type`, `status`, `location`, `finding_refs`.
+- `counts` — for summary tables: `findings`, `severity` (`counts.severity['HIGH']`),
+  `severity_rows` (one row per severity with `label`, `count`, `color`),
+  `status_rows`, `testcases.passed` …, `cleanup`.
+
+What's in the lists follows the report builder: the findings, test cases and
+cleanup items you selected, and only the kinds the layout has a section for (a
+layout without a Test Cases section gives an empty `testcases`).
+
+### Rich fields
+
+Finding, test case, cleanup and section text is markdown. Put it on a paragraph
+of its own as `{{p f.description }}` and it becomes real Word content:
+headings, paragraphs, bold / italic / strikethrough / code, links, nested
+numbered and bulleted lists, code blocks (monospace, shaded), tables,
+blockquotes and pasted images (scaled to the page width). A remote image is
+never downloaded; its alt text is shown, linked to the address.
+
+- `{% if f.impact %}` is false when the field is empty.
+- `f.impact.text` is the raw markdown and `f.impact.label` its label.
+- `f.fields` lists the non-empty fields in report order, so one loop prints them
+  all:
+
+```
+{%p for fld in f.fields %}
+{{ fld.label }}            ← style this paragraph as Heading 3
+{{p fld }}
+{%p endfor %}
+```
+
+To restyle the converted content, add paragraph styles named **Markdown Body**,
+**Markdown Heading 1** … **6**, **Markdown Code** and **Markdown Quote**, and a
+table style named **Markdown Table**, to your template; whichever exist are
+used instead of the built-in formatting.
+
+### Evidence
+
+Each finding's `evidence` holds the items marked *include in report*:
+`caption`, `filename`, `mark`, `is_image` and `image`. `{{ e.image }}` places
+the image at the page width (never enlarged); `{{ image(e, 3) }}` places it 3
+inches wide. Non-image evidence has `image` set to nothing, so guard it:
+
+```
+{%p for e in f.evidence %}
+{%p if e.image %}
+{{ e.image }}
+{%p endif %}
+Figure {{ loop.index }}: {{ e.caption }} {{ e.mark }}
+{%p endfor %}
+```
+
+### Classification marks
+
+With a marking profile, every finding, test case, cleanup item, evidence item
+and section has a `mark` (the portion mark, such as `(S//NF)`, or empty), and
+`marking.banner` is the overall banner (the highest classification in the
+report). Put `{{ marking.banner }}` in the header and footer, and the marks
+where they belong: `{% if f.mark %}{{ f.mark }} {% endif %}{{ f.title }}`.
+Images aren't stamped in Word reports; put `e.mark` in the caption.
+
+### Limits
+
+Templates run in a sandbox: they can read the report data and nothing else
+(no Python attribute tricks, no `|safe`), `range()` stops at 10,000, and a
+render that runs too long or uses too much memory is stopped. Word asks to
+update fields when the report is opened; say yes to fill in the table of
+contents and page numbers.
 
 ## <span class="rw-icon rw-icon-Bell text-primary"></span> Notifications & email
 
