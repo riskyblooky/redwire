@@ -187,6 +187,7 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
             messages: [{ role: 'user', content: userMsg.content }],
             editor_content: editorContent,
             field_context: fieldContext ? { resourceType: fieldContext.resourceType, fieldName: fieldContext.fieldName } : undefined,
+            entity_context: fieldContext?.entityContext,
         });
     }, [aiStreaming, fieldContext, streamChat, currentEditorMarkdown]);
 

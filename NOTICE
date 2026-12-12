@@ -12,10 +12,5 @@ limitations under the License.
 
 --------------------------------------------------------------------------
 
-This product bundles third-party components under their own licenses,
-kept isolated with their upstream license text. See THIRD_PARTY_LICENSES.md
-for the consolidated record. Notably:
-
-  - yeswehack/claude-kit skills (GPL-3.0-only), in
-    backend/third_party/yeswehack-claude-kit/ — used by the AI writing-review
-    feature and remaining under GPL-3.0.
+This product bundles third-party components under their own licenses.
+See THIRD_PARTY_LICENSES.md for the consolidated record.

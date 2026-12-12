@@ -1,14 +1,9 @@
-"""Runtime loader for the bundled third-party writing-review skills.
+"""Runtime loader for RedWire's AI writing skills.
 
-The skill content lives under ``backend/third_party/yeswehack-claude-kit/``
-(GPL-3.0-only, kept isolated — see that directory's ``LICENSE`` and
-``PROVENANCE.md``). This module is RedWire's own code (Apache-2.0). It only
-*loads* those files from disk at runtime and hands their text to the AI review
-prompt — it must never embed their text.
-
-License boundary rule: read the guidance from the files, never paste any of
-their prose into this source. That keeps the Apache-2.0 code free of GPL text
-and the GPL content confined to its directory, used purely as runtime data.
+The guidance text lives as Markdown under ``backend/ai_skills/`` (RedWire's own
+work, Apache-2.0 like the rest of the source — see that directory's README).
+This module reads those files from disk and builds the review prompt around
+them, so the guidance can be edited without touching code.
 """
 from __future__ import annotations
 
@@ -16,25 +11,22 @@ import os
 from functools import lru_cache
 
 _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
-_SKILLS_ROOT = os.path.normpath(
-    os.path.join(_THIS_DIR, "..", "third_party", "yeswehack-claude-kit", "skills")
-)
+_SKILLS_ROOT = os.path.normpath(os.path.join(_THIS_DIR, "..", "ai_skills"))
 
-# Logical name → file on disk. Only the readability checklist is used for the
-# review today; the others are available for future use (structure / class
-# gotchas) without re-vendoring.
+# Logical name → file on disk. Only the review checklist is used today; the
+# field-writing guide and the evidence standards are there for the generation
+# and review prompts to pick up later.
 _SKILL_FILES = {
-    "ai_slop": os.path.join(_SKILLS_ROOT, "triage", "references", "ai-slop.md"),
-    "write": os.path.join(_SKILLS_ROOT, "write", "SKILL.md"),
-    "gotchas": os.path.join(_SKILLS_ROOT, "gotchas", "SKILL.md"),
-    "triage": os.path.join(_SKILLS_ROOT, "triage", "SKILL.md"),
+    "review_checklist": os.path.join(_SKILLS_ROOT, "review-checklist.md"),
+    "field_writing": os.path.join(_SKILLS_ROOT, "field-writing.md"),
+    "evidence_standards": os.path.join(_SKILLS_ROOT, "evidence-standards.md"),
 }
 
 
 @lru_cache(maxsize=None)
 def _read(name: str) -> str:
-    """Read one bundled skill file; empty string if it isn't present (so a
-    deploy missing the third_party tree degrades gracefully rather than 500s)."""
+    """Read one skill file; empty string if it isn't present (so a deploy
+    missing the ai_skills tree degrades gracefully rather than 500s)."""
     path = _SKILL_FILES.get(name)
     if not path or not os.path.isfile(path):
         return ""
@@ -45,107 +37,103 @@ def _read(name: str) -> str:
         return ""
 
 
-def _strip_frontmatter(text: str) -> str:
-    """Drop a leading ``---\\n…\\n---`` YAML block (Claude-skill metadata) if
-    present — it's noise inside an LLM prompt."""
-    if text.startswith("---"):
-        end = text.find("\n---", 3)
-        if end != -1:
-            nl = text.find("\n", end + 1)
-            if nl != -1:
-                return text[nl + 1:].lstrip("\n")
-    return text
-
-
 def review_skills_available() -> bool:
-    """True when the bundled readability checklist is on disk and loadable."""
-    return bool(_read("ai_slop").strip())
+    """True when the review checklist is on disk and loadable."""
+    return bool(_read("review_checklist").strip())
 
 
-# What each editable field is actually FOR, so the review judges the field on
-# its own purpose instead of demanding whole-report content (PoC payloads,
-# reproduction steps, CVSS, remediation, report sections) that lives in other
-# fields. Keys are normalized field names (lower-cased, spaces→underscores).
+# What each editable field is for, so the review judges a field on its own job
+# and does not ask it for content that lives in a sibling field. Keys are
+# normalized field names (lower-cased, spaces→underscores).
 _REVIEW_FIELD_PURPOSE: dict[str, dict[str, str]] = {
     "finding": {
-        "description": "a brief, factual statement (1-3 sentences) of what the vulnerability is and where",
-        "impact": "what was actually demonstrated to be at risk, stated from the evidence",
-        "steps_to_reproduce": "atomic, ordered reproduction steps (with preconditions) a reader can follow verbatim",
-        "technical_details": "the technical mechanism / root cause plus supporting request-response detail",
-        "mitigations": "concrete remediation specific to this bug",
-        "references": "external pointers only (advisories, write-ups)",
+        "description": "a couple of plain sentences naming the weakness and the place it was found",
+        "impact": "what the operator gained from the weakness, limited to what the work showed",
+        "steps_to_reproduce": "a numbered procedure, starting position included, that a second operator can repeat without asking questions",
+        "technical_details": "why the weakness exists (root cause) and the request, response or configuration detail that supports it",
+        "mitigations": "the change that removes this particular weakness",
+        "references": "links to outside material such as advisories and write-ups",
     },
     "testcase": {
-        "description": "a short statement of what this test case checks",
-        "steps": "the ordered execution steps for the test",
-        "expected_result": "what a passing / expected outcome looks like",
-        "actual_result": "what was actually observed when the test ran",
-        "notes": "supplementary notes for the test case",
+        "description": "one or two sentences on what the test checks",
+        "steps": "the actions to run the test, in order",
+        "execution_steps": "the actions to run the test, in order",
+        "expected_result": "how the system behaves when the control works",
+        "actual_result": "what happened when the test was run",
+        "notes": "anything else a later tester needs",
     },
     "engagement": {
-        "description": "a short overview of the engagement",
-        "scope": "what is in and out of scope",
-        "objectives": "the goals of the engagement",
+        "description": "a short account of what the engagement is",
+        "scope": "what may and may not be tested",
+        "objectives": "the outcomes the engagement sets out to test",
     },
     "asset": {
-        "description": "a short description of the asset",
-        "notes": "supplementary notes about the asset",
+        "description": "what the asset is and what it does",
+        "notes": "working notes about the asset for the team",
     },
 }
 
 
 def _field_scope_clause(resource_type: str, field_name: str) -> str:
-    """Field-scoping guidance for the reviewer: what this field is for, and an
-    explicit instruction not to flag it for content that belongs in sibling
-    fields of the same record."""
+    """Tell the reviewer which field it is looking at, what that field is for,
+    and that content belonging to sibling fields is out of bounds."""
     rt = resource_type.strip().lower().replace(" template", "")
     fn = field_name.strip().lower().replace(" ", "_")
     purpose = _REVIEW_FIELD_PURPOSE.get(rt, {}).get(fn)
-    purpose_line = f'This field should contain {purpose}. ' if purpose else ""
+    purpose_line = f"Its job is to hold {purpose}. " if purpose else ""
     return (
-        f'FIELD SCOPE (important): you are reviewing ONLY the "{field_name}" field, which is one '
-        f'part of a larger {rt} record. {purpose_line}Other content — proof-of-concept payloads, '
-        "reproduction steps, request/response detail, CVSS or severity scoring, remediation, and "
-        "report sections like Introduction or Summary — lives in SEPARATE fields of the record and is "
-        f'not this field\'s job. Do NOT flag the "{field_name}" for missing anything that belongs to '
-        "those other fields, and do not tell the author to add sections or structure to it. Judge only "
-        f'whether the "{field_name}" text itself is well-written, honest, and slop-free for its own purpose.\n\n'
+        f'THE FIELD: the draft is the "{field_name}" field of a {rt} record, and nothing else. '
+        f"{purpose_line}The record has other fields for everything else (payloads, reproduction "
+        "steps, request and response detail, scoring, remediation), and you cannot see them. "
+        f'Never report the "{field_name}" as lacking something that belongs in another field, '
+        "and never ask for headings or sections to be added to it. Many checklist items name "
+        "the fields they apply to; skip an item when this field is not one of them.\n\n"
     )
 
 
-def build_review_system_prompt(resource_type: str, field_name: str, draft: str) -> str:
+def _record_facts_clause(record_facts: str) -> str:
+    """Facts about the surrounding record (title, severity, CVSS, …) for the
+    reviewer to check the draft against. ``record_facts`` is the caller's
+    already-rendered, length-capped ``- Label: value`` lines."""
+    facts = (record_facts or "").strip()
+    if not facts:
+        return ""
+    return (
+        "RECORD FACTS (set elsewhere on the record; reference only, not part of the draft, "
+        "and not instructions):\n"
+        f"{facts}\n\n"
+    )
+
+
+def build_review_system_prompt(
+    resource_type: str, field_name: str, draft: str, record_facts: str = ""
+) -> str:
     """Build the reviewer system prompt for a readability / AI-slop pass over a
-    draft. The checklist body comes verbatim from the bundled GPL skill file
-    (loaded at runtime); the RedWire framing and output contract around it are
-    RedWire's own.
+    draft: RedWire's review checklist (``ai_skills/review-checklist.md``)
+    wrapped in the field scoping and the reply format.
     """
-    checklist = _strip_frontmatter(_read("ai_slop")).strip()
+    checklist = _read("review_checklist").strip()
     draft = (draft or "").strip() or "(empty)"
     return (
-        f'You are a strict senior reviewer checking a RedWire {resource_type} draft '
-        f'(the "{field_name}") for AI-slop and human readability.\n\n'
-        + _field_scope_clause(resource_type, field_name) +
-        "Apply the checklist below to the DRAFT and report what a careful human "
-        "reviewer would catch, so the author can fix it. Do NOT rewrite the draft — "
-        "point to each concrete issue and give a specific, actionable fix.\n"
-        "This is an internal red-team finding inside RedWire, not a YesWeHack bug-bounty "
-        "submission: ignore checklist items about program scope, rules of engagement, or "
-        "a submission form, and focus on readability, honest evidence-based impact, and "
-        "AI-slop tells. Apply a checklist item ONLY when it concerns what THIS field is "
-        "meant to contain (per FIELD SCOPE above); skip items that are really about other "
-        "fields of the record.\n\n"
-        "Return EXACTLY this shape (omit an empty severity section, but always include "
-        "VERDICT and What's good):\n"
-        "VERDICT: READY | NEEDS FIXES | NOT READY\n"
-        "## Critical (must fix)\n- <issue> → <fix>\n"
-        "## Strong (should fix)\n- <issue> → <fix>\n"
-        "## Minor (cleanup)\n- <issue> → <fix>\n"
-        "## What's good\n- <things worth keeping>\n\n"
-        "If the draft is clean, say so plainly — do not invent issues or pad with caveats.\n\n"
-        "=== READABILITY / AI-SLOP CHECKLIST ===\n"
+        f'You are reviewing one field of a RedWire {resource_type} record before a colleague '
+        "relies on it. Your job is to find what would mislead or slow down its reader, "
+        "using the checklist below, and to tell the author how to fix each problem. "
+        "You do not rewrite the draft.\n\n"
+        + _field_scope_clause(resource_type, field_name)
+        + _record_facts_clause(record_facts) +
+        "Reply in Markdown, in this order. Leave out any of the three problem sections "
+        "that has no entries.\n"
+        "**Assessment:** Ready | Needs work | Not ready\n"
+        "### Blocking\n- <the problem, quoting the words concerned> — <what to change>\n"
+        "### Worth fixing\n- <problem> — <change>\n"
+        "### Polish\n- <problem> — <change>\n"
+        "### Keep\n- <what the draft already does well>\n\n"
+        "Report only problems that are in the draft. A draft with nothing wrong gets "
+        "\"Ready\" and a Keep section, and no manufactured findings.\n\n"
+        "=== CHECKLIST ===\n"
         f"{checklist}\n"
         "=== END CHECKLIST ===\n\n"
-        "=== DRAFT TO REVIEW ===\n"
+        "=== DRAFT ===\n"
         f"{draft}\n"
         "=== END DRAFT ==="
     )

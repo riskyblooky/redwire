@@ -358,10 +358,8 @@ Current editor content{content_note}:
 
 
 # Human-readability directives folded into the generation prompt so AI-written
-# field content avoids the usual LLM tells. These are RedWire's own wording of
-# general anti-slop principles — deliberately NOT copied from the bundled GPL
-# review skill (that skill is applied verbatim only in the on-demand review
-# path, via utils/writing_skills.py). Keep this block self-authored.
+# field content avoids the usual LLM tells. The on-demand review path applies
+# the fuller checklist in backend/ai_skills/ (via utils/writing_skills.py).
 EDITOR_HUMANIZE_RULES = (
     "\nHUMAN-READABILITY (write like a practitioner's notes, not an AI):\n"
     "- State only what is evidenced. Avoid \"could\", \"may\", \"potentially\", "
@@ -406,16 +404,11 @@ EDITOR_TOOLS_BLOCK = (
 )
 
 
-def _render_editor_entity_context(entity_context, resource_type: str) -> str:
-    """Render client-supplied structured facts about the record being edited
-    into a short read-only context block for the editor system prompt.
-
-    This is purely additive grounding for the model (e.g. a finding's title,
-    severity, CVSS, status). The editor chat path attaches no tools, so at
-    worst a user shapes the wording of their own output — but we still cap the
-    key count and value length so an over-large client payload can't bloat the
-    prompt, and coerce every value to a one-line display string.
-    """
+def _render_entity_facts(entity_context) -> str:
+    """Client-supplied facts about a record as capped ``- Label: value`` lines
+    ("" when there are none). Key count and value length are capped so an
+    over-large payload can't bloat a prompt, and every value is coerced to a
+    one-line display string."""
     if not isinstance(entity_context, dict) or not entity_context:
         return ""
     lines: list[str] = []
@@ -427,9 +420,21 @@ def _render_editor_entity_context(entity_context, resource_type: str) -> str:
         if not label or not text:
             continue
         lines.append(f"- {label}: {text}")
-    if not lines:
+    return "\n".join(lines)[:2000]
+
+
+def _render_editor_entity_context(entity_context, resource_type: str) -> str:
+    """Render client-supplied structured facts about the record being edited
+    into a short read-only context block for the editor system prompt.
+
+    This is purely additive grounding for the model (e.g. a finding's title,
+    severity, CVSS, status). The editor chat path attaches no tools, so at
+    worst a user shapes the wording of their own output; the caps live in
+    ``_render_entity_facts``.
+    """
+    body = _render_entity_facts(entity_context)
+    if not body:
         return ""
-    body = "\n".join(lines)[:2000]
     return (
         f"Context for this {resource_type} (read-only background about the "
         "record — use it to keep your output accurate and consistent; do not "
@@ -614,8 +619,8 @@ async def ai_chat(
     # returns read-only tools only, so they auto-execute (RBAC-scoped to the
     # caller) with no approval round-trip the editor UI couldn't answer.
     mcp_enabled = settings.get("mcp_enabled", "false").lower() == "true"
-    # Readability/AI-slop review over the current draft (editor path only). Uses
-    # the bundled GPL review skill as-designed — a critique, never a rewrite.
+    # Readability/AI-slop review over the current draft (editor path only): a
+    # critique against RedWire's review checklist, never a rewrite.
     is_review = request.mode == "review" and not is_chatbot
 
     if is_review:
@@ -633,6 +638,7 @@ async def ai_chat(
             resource_type,
             field_name,
             request.editor_content[:12000] if request.editor_content else "",
+            record_facts=_render_entity_facts(request.entity_context),
         )
     elif is_chatbot:
         system_prompt = CHATBOT_SYSTEM_PROMPT

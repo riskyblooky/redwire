@@ -1,0 +1,18 @@
+# AI writing skills
+
+Guidance text for RedWire's AI writing features. These files are RedWire's own
+work, written for this project and covered by the repository's Apache-2.0
+license like the rest of the source.
+
+| File | Purpose | Used by |
+|---|---|---|
+| `review-checklist.md` | What the reviewer looks for in a draft field, by severity | The editor's **Review** action (`mode: "review"` on `/ai/chat`) |
+| `field-writing.md` | What each record field is for, how to write it, with examples, and rules for an assistant drafting one | Not wired in yet |
+| `evidence-standards.md` | What a finding of each type must show, and what is not enough on its own | Not wired in yet |
+
+`backend/utils/writing_skills.py` reads these from disk and builds the prompt
+around them. Edit the Markdown to change the guidance; no code change is
+needed, but the backend caches each file after first read, so restart it.
+
+Keep the files as plain Markdown with no front matter. They are pasted into an
+LLM prompt as they are.
