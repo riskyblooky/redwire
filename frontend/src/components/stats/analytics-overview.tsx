@@ -75,6 +75,7 @@ import { SEVERITY_HEX as SEVERITY_COLORS } from '@/lib/severity';
 import { ENGAGEMENT_STATUS_HEX } from '@/lib/engagement-status';
 import { CLEANUP_STATUS_HEX } from '@/lib/cleanup-status';
 import { EmptyState } from '@/components/ui/empty-state';
+import { QueryError } from '@/components/ui/query-error';
 import { ACCENT_COLORS, TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
 import { formatDayMonth } from '@/lib/dates';
 
@@ -106,6 +107,16 @@ function pieLabel(field: string) {
 
 function LoadingPlaceholder({ height = 300 }: { height?: number }) {
     return <div className="flex items-center justify-center" style={{ height }}><Spinner size="lg" label="Loading" className="text-primary" /></div>;
+}
+
+/** A chart / table whose request failed: the error and a Retry, in the
+ *  space the chart would take, instead of "No data available". */
+function SectionError({ query, height = 300 }: { query: { error: unknown; refetch: () => unknown }; height?: number }) {
+    return (
+        <div className="flex items-center justify-center" style={{ minHeight: height }}>
+            <QueryError compact title="Couldn't load this data" error={query.error} onRetry={() => { void query.refetch(); }} />
+        </div>
+    );
 }
 
 
@@ -179,23 +190,37 @@ export default function AnalyticsOverview() {
     );
 
     // ─── Data hooks ───
-    const { data: overview, isLoading: overviewLoading } = useOverviewStats(engagementId, clientId);
-    const { data: timeline, isLoading: timelineLoading } = useFindingsTimeline(queryParams);
-    const { data: severity, isLoading: severityLoading } = useSeverityDistribution(dateRangeParams);
-    const { data: activity, isLoading: activityLoading } = useUserActivity(dateRangeParams);
-    const { data: engagementStatus, isLoading: engStatusLoading } = useEngagementStatus(dateRangeParams);
-    const { data: findingsByCategory, isLoading: catLoading } = useFindingsByCategory(dateRangeParams);
-    const { data: findingsByStatus, isLoading: fStatusLoading } = useFindingsByStatus(dateRangeParams);
+    const overviewQ = useOverviewStats(engagementId, clientId);
+    const { data: overview, isLoading: overviewLoading } = overviewQ;
+    const timelineQ = useFindingsTimeline(queryParams);
+    const { data: timeline, isLoading: timelineLoading } = timelineQ;
+    const severityQ = useSeverityDistribution(dateRangeParams);
+    const { data: severity, isLoading: severityLoading } = severityQ;
+    const activityQ = useUserActivity(dateRangeParams);
+    const { data: activity, isLoading: activityLoading } = activityQ;
+    const engStatusQ = useEngagementStatus(dateRangeParams);
+    const { data: engagementStatus, isLoading: engStatusLoading } = engStatusQ;
+    const catQ = useFindingsByCategory(dateRangeParams);
+    const { data: findingsByCategory, isLoading: catLoading } = catQ;
+    const fStatusQ = useFindingsByStatus(dateRangeParams);
+    const { data: findingsByStatus, isLoading: fStatusLoading } = fStatusQ;
     const findingStatuses = useFindingStatuses();
     const statusSlices = (findingsByStatus?.statuses || []).map(e => ({ ...e, key: e.status, status: findingStatuses.label(e.status) }));
-    const { data: engTypes, isLoading: typesLoading } = useEngagementTypeStats(rangeOnly);
-    const { data: engMetrics, isLoading: metricsLoading } = useEngagementMetrics(rangeOnly);
-    const { data: operators, isLoading: opsLoading } = useOperatorPerformance(rangeOnly);
-    const { data: tcStats, isLoading: tcLoading } = useTestCaseStats(dateRangeParams);
+    const typesQ = useEngagementTypeStats(rangeOnly);
+    const { data: engTypes, isLoading: typesLoading } = typesQ;
+    const metricsQ = useEngagementMetrics(rangeOnly);
+    const { data: engMetrics, isLoading: metricsLoading } = metricsQ;
+    const opsQ = useOperatorPerformance(rangeOnly);
+    const { data: operators, isLoading: opsLoading } = opsQ;
+    const tcQ = useTestCaseStats(dateRangeParams);
+    const { data: tcStats, isLoading: tcLoading } = tcQ;
     const detection = useDetectionResults();
-    const { data: cleanupStats, isLoading: cleanupLoading } = useCleanupStats(dateRangeParams);
-    const { data: clientStats, isLoading: clientsLoading } = useStatsByClient(rangeOnly);
-    const { data: timeOnTask, isLoading: totLoading } = useTimeOnTask(engagementId, queryParams.days, clientId);
+    const cleanupQ = useCleanupStats(dateRangeParams);
+    const { data: cleanupStats, isLoading: cleanupLoading } = cleanupQ;
+    const clientsQ = useStatsByClient(rangeOnly);
+    const { data: clientStats, isLoading: clientsLoading } = clientsQ;
+    const totQ = useTimeOnTask(engagementId, queryParams.days, clientId);
+    const { data: timeOnTask, isLoading: totLoading } = totQ;
 
     const handleCustomDateApply = () => {
         if (customStartDate && customEndDate) {
@@ -301,16 +326,16 @@ export default function AnalyticsOverview() {
                     <TabsContent value="overview" className="space-y-6">
                         {/* KPI Cards */}
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                            <StatCard title="Total Findings" value={overviewLoading ? '...' : overview?.total_findings || 0}
+                            <StatCard title="Total Findings" value={overviewQ.isError ? '—' : overviewLoading ? '...' : overview?.total_findings || 0}
                                 subtitle={`${overview?.critical_high_findings || 0} critical`}
                                 icon={FileText} color="text-blue-400" bgColor="bg-blue-500/10" />
-                            <StatCard title="Active Engagements" value={overviewLoading ? '...' : overview?.active_engagements || 0}
+                            <StatCard title="Active Engagements" value={overviewQ.isError ? '—' : overviewLoading ? '...' : overview?.active_engagements || 0}
                                 subtitle={`${overview?.total_engagements || 0} total`}
                                 icon={Target} color="text-purple-400" bgColor="bg-purple-500/10" />
-                            <StatCard title="Avg CVSS" value={overviewLoading ? '...' : overview?.avg_cvss || 0}
+                            <StatCard title="Avg CVSS" value={overviewQ.isError ? '—' : overviewLoading ? '...' : overview?.avg_cvss || 0}
                                 subtitle="across all findings"
                                 icon={Shield} color="text-red-400" bgColor="bg-red-500/10" />
-                            <StatCard title="Team Members" value={overviewLoading ? '...' : overview?.total_users || 0}
+                            <StatCard title="Team Members" value={overviewQ.isError ? '—' : overviewLoading ? '...' : overview?.total_users || 0}
                                 subtitle={`${overview?.active_users || 0} active (30d)`}
                                 icon={Users} color="text-green-400" bgColor="bg-green-500/10" />
                         </div>
@@ -323,7 +348,7 @@ export default function AnalyticsOverview() {
                                 </CardTitle>
                             </CardHeader>
                             <CardContent>
-                                {timelineLoading ? <LoadingPlaceholder /> : (
+                                {timelineQ.isError ? <SectionError query={timelineQ} /> : timelineLoading ? <LoadingPlaceholder /> : (
                                     <ResponsiveContainer width="100%" height={300}>
                                         <AreaChart data={timeline?.timeline || []}>
                                             <defs>
@@ -351,7 +376,7 @@ export default function AnalyticsOverview() {
                                     <CardTitle className="text-white text-sm">Severity Distribution</CardTitle>
                                 </CardHeader>
                                 <CardContent>
-                                    {severityLoading ? <LoadingPlaceholder /> : (
+                                    {severityQ.isError ? <SectionError query={severityQ} /> : severityLoading ? <LoadingPlaceholder /> : (
                                         <ResponsiveContainer width="100%" height={260}>
                                             <PieChart>
                                                 <Pie data={severity?.distribution || []} cx="50%" cy="50%" innerRadius={55} outerRadius={95}
@@ -372,7 +397,7 @@ export default function AnalyticsOverview() {
                                     <CardTitle className="text-white text-sm">Engagement Pipeline</CardTitle>
                                 </CardHeader>
                                 <CardContent>
-                                    {engStatusLoading ? <LoadingPlaceholder /> : (
+                                    {engStatusQ.isError ? <SectionError query={engStatusQ} /> : engStatusLoading ? <LoadingPlaceholder /> : (
                                         <ResponsiveContainer width="100%" height={260}>
                                             <BarChart data={engagementStatus?.distribution || []} layout="vertical">
                                                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
@@ -402,7 +427,7 @@ export default function AnalyticsOverview() {
                                     <CardDescription>Current status of all findings</CardDescription>
                                 </CardHeader>
                                 <CardContent>
-                                    {fStatusLoading ? <LoadingPlaceholder /> : (
+                                    {fStatusQ.isError ? <SectionError query={fStatusQ} /> : fStatusLoading ? <LoadingPlaceholder /> : (
                                         <ResponsiveContainer width="100%" height={280}>
                                             <PieChart>
                                                 <Pie data={statusSlices} nameKey="status" cx="50%" cy="50%" innerRadius={50} outerRadius={90}
@@ -424,7 +449,7 @@ export default function AnalyticsOverview() {
                                     <CardDescription>Breakdown by severity level</CardDescription>
                                 </CardHeader>
                                 <CardContent>
-                                    {severityLoading ? <LoadingPlaceholder /> : (
+                                    {severityQ.isError ? <SectionError query={severityQ} /> : severityLoading ? <LoadingPlaceholder /> : (
                                         <ResponsiveContainer width="100%" height={280}>
                                             <BarChart data={severity?.distribution || []}>
                                                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
@@ -450,7 +475,7 @@ export default function AnalyticsOverview() {
                                 <CardDescription>Top vulnerability categories</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                {catLoading ? <LoadingPlaceholder /> : (findingsByCategory?.categories?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (() => {
+                                {catQ.isError ? <SectionError query={catQ} /> : catLoading ? <LoadingPlaceholder /> : (findingsByCategory?.categories?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (() => {
                                     const rows = topN(findingsByCategory?.categories, 'count');
                                     return (
                                     <ResponsiveContainer width="100%" height={Math.min(700, Math.max(200, rows.length * 35))}>
@@ -474,7 +499,7 @@ export default function AnalyticsOverview() {
                                 <CardDescription>Average CVSS score and finding count per engagement</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                {metricsLoading ? <LoadingPlaceholder /> : (engMetrics?.per_engagement?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (
+                                {metricsQ.isError ? <SectionError query={metricsQ} /> : metricsLoading ? <LoadingPlaceholder /> : (engMetrics?.per_engagement?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (
                                     <ResponsiveContainer width="100%" height={300}>
                                         <BarChart data={topN(engMetrics?.per_engagement, 'findings_count')}>
                                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
@@ -495,14 +520,14 @@ export default function AnalyticsOverview() {
                     <TabsContent value="engagements" className="space-y-6">
                         {/* KPI Row */}
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                            <StatCard title="Avg Duration" value={metricsLoading ? '...' : `${engMetrics?.avg_duration_days || 0}d`}
+                            <StatCard title="Avg Duration" value={metricsQ.isError ? '—' : metricsLoading ? '...' : `${engMetrics?.avg_duration_days || 0}d`}
                                 subtitle="start to end" icon={Clock} color="text-blue-400" bgColor="bg-blue-500/10" />
-                            <StatCard title="Total Engagements" value={overviewLoading ? '...' : overview?.total_engagements || 0}
+                            <StatCard title="Total Engagements" value={overviewQ.isError ? '—' : overviewLoading ? '...' : overview?.total_engagements || 0}
                                 subtitle={`${overview?.active_engagements || 0} active`} icon={Target} color="text-purple-400" bgColor="bg-purple-500/10" />
-                            <StatCard title="Test Case Exec Rate" value={tcLoading ? '...' : `${tcStats?.execution_rate || 0}%`}
+                            <StatCard title="Test Case Exec Rate" value={tcQ.isError ? '—' : tcLoading ? '...' : `${tcStats?.execution_rate || 0}%`}
                                 subtitle={`${tcStats?.executed || 0} of ${tcStats?.total || 0} executed`}
                                 icon={ClipboardCheck} color="text-cyan-400" bgColor="bg-cyan-500/10" />
-                            <StatCard title="Cleanup Items" value={cleanupLoading ? '...' : cleanupStats?.total || 0}
+                            <StatCard title="Cleanup Items" value={cleanupQ.isError ? '—' : cleanupLoading ? '...' : cleanupStats?.total || 0}
                                 icon={Trash2} color="text-amber-400" bgColor="bg-amber-500/10" />
                         </div>
 
@@ -513,7 +538,7 @@ export default function AnalyticsOverview() {
                                     <CardTitle className="text-white text-sm">Engagements by Type</CardTitle>
                                 </CardHeader>
                                 <CardContent>
-                                    {typesLoading ? <LoadingPlaceholder height={250} /> : (
+                                    {typesQ.isError ? <SectionError query={typesQ} height={250} /> : typesLoading ? <LoadingPlaceholder height={250} /> : (
                                         <ResponsiveContainer width="100%" height={250}>
                                             <PieChart>
                                                 <Pie data={engTypes?.types || []} cx="50%" cy="45%" innerRadius={50} outerRadius={90}
@@ -533,7 +558,7 @@ export default function AnalyticsOverview() {
                                     <CardTitle className="text-white text-sm">Engagements by Client</CardTitle>
                                 </CardHeader>
                                 <CardContent>
-                                    {metricsLoading ? <LoadingPlaceholder height={250} /> : (
+                                    {metricsQ.isError ? <SectionError query={metricsQ} height={250} /> : metricsLoading ? <LoadingPlaceholder height={250} /> : (
                                         <ResponsiveContainer width="100%" height={250}>
                                             <BarChart data={topN(engMetrics?.by_client, 'count')} layout="vertical">
                                                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
@@ -557,7 +582,9 @@ export default function AnalyticsOverview() {
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
-                                {totLoading ? (
+                                {totQ.isError ? (
+                                    <SectionError query={totQ} height={120} />
+                                ) : totLoading ? (
                                     <LoadingPlaceholder height={120} />
                                 ) : !timeOnTask || timeOnTask.by_resource_type.length === 0 ? (
                                     <EmptyState title="No activity recorded yet for this period." />
@@ -604,7 +631,7 @@ export default function AnalyticsOverview() {
                                 </div>
                             </CardHeader>
                             <CardContent>
-                                {tcLoading ? <LoadingPlaceholder /> : (tcStats?.assessed ?? 0) === 0 ? (
+                                {tcQ.isError ? <SectionError query={tcQ} /> : tcLoading ? <LoadingPlaceholder /> : (tcStats?.assessed ?? 0) === 0 ? (
                                     <EmptyState title="No detection verdicts recorded yet" />
                                 ) : (
                                     <div className="space-y-3">
@@ -634,7 +661,7 @@ export default function AnalyticsOverview() {
                                     <CardTitle className="text-white text-sm">Test Case Coverage by Category</CardTitle>
                                 </CardHeader>
                                 <CardContent>
-                                    {tcLoading ? <LoadingPlaceholder /> : (tcStats?.by_category?.length ?? 0) === 0 ? <EmptyState title="No test cases" /> : (
+                                    {tcQ.isError ? <SectionError query={tcQ} /> : tcLoading ? <LoadingPlaceholder /> : (tcStats?.by_category?.length ?? 0) === 0 ? <EmptyState title="No test cases" /> : (
                                         <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2">
                                             {tcStats?.by_category.map((cat) => {
                                                 return (
@@ -659,7 +686,7 @@ export default function AnalyticsOverview() {
                                     <CardTitle className="text-white text-sm">Cleanup Status</CardTitle>
                                 </CardHeader>
                                 <CardContent>
-                                    {cleanupLoading ? <LoadingPlaceholder /> : (cleanupStats?.distribution?.length ?? 0) === 0 ? <EmptyState title="No cleanup artifacts" /> : (
+                                    {cleanupQ.isError ? <SectionError query={cleanupQ} /> : cleanupLoading ? <LoadingPlaceholder /> : (cleanupStats?.distribution?.length ?? 0) === 0 ? <EmptyState title="No cleanup artifacts" /> : (
                                         <ResponsiveContainer width="100%" height={250}>
                                             <PieChart>
                                                 <Pie data={cleanupStats?.distribution || []} cx="50%" cy="50%" innerRadius={50} outerRadius={90}
@@ -683,7 +710,7 @@ export default function AnalyticsOverview() {
                                 <CardTitle className="text-white text-sm">Findings per Engagement</CardTitle>
                             </CardHeader>
                             <CardContent>
-                                {metricsLoading ? <LoadingPlaceholder /> : (engMetrics?.per_engagement?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (
+                                {metricsQ.isError ? <SectionError query={metricsQ} /> : metricsLoading ? <LoadingPlaceholder /> : (engMetrics?.per_engagement?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (
                                     <ResponsiveContainer width="100%" height={300}>
                                         <BarChart data={topN(engMetrics?.per_engagement, 'findings_count')}>
                                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
@@ -702,20 +729,20 @@ export default function AnalyticsOverview() {
                     <TabsContent value="clients" className="space-y-6">
                         {/* KPI Cards */}
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                            <StatCard title="Total Clients" value={clientsLoading ? '...' : clientStats?.clients?.length || 0}
+                            <StatCard title="Total Clients" value={clientsQ.isError ? '—' : clientsLoading ? '...' : clientStats?.clients?.length || 0}
                                 subtitle="with engagements" icon={Building2} color="text-violet-400" bgColor="bg-violet-500/10" />
                             <StatCard title="Avg Findings / Client"
-                                value={clientsLoading ? '...' : clientStats?.clients?.length
+                                value={clientsQ.isError ? '—' : clientsLoading ? '...' : clientStats?.clients?.length
                                     ? Math.round(clientStats.clients.reduce((s, c) => s + c.total_findings, 0) / clientStats.clients.length)
                                     : 0}
                                 icon={FileText} color="text-blue-400" bgColor="bg-blue-500/10" />
                             <StatCard title="Avg CVSS"
-                                value={clientsLoading ? '...' : clientStats?.clients?.length
+                                value={clientsQ.isError ? '—' : clientsLoading ? '...' : clientStats?.clients?.length
                                     ? (clientStats.clients.reduce((s, c) => s + c.avg_cvss, 0) / clientStats.clients.filter(c => c.avg_cvss > 0).length || 0).toFixed(1)
                                     : 0}
                                 icon={Shield} color="text-red-400" bgColor="bg-red-500/10" />
                             <StatCard title="Avg Duration"
-                                value={clientsLoading ? '...' : clientStats?.clients?.length
+                                value={clientsQ.isError ? '—' : clientsLoading ? '...' : clientStats?.clients?.length
                                     ? `${Math.round(clientStats.clients.reduce((s, c) => s + c.avg_duration_days, 0) / clientStats.clients.filter(c => c.avg_duration_days > 0).length || 0)}d`
                                     : '0d'}
                                 icon={Clock} color="text-amber-400" bgColor="bg-amber-500/10" />
@@ -728,7 +755,7 @@ export default function AnalyticsOverview() {
                                 <CardDescription>Findings, severity breakdown, and CVSS by client</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                {clientsLoading ? <LoadingPlaceholder height={200} /> : (clientStats?.clients?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (() => {
+                                {clientsQ.isError ? <SectionError query={clientsQ} height={200} /> : clientsLoading ? <LoadingPlaceholder height={200} /> : (clientStats?.clients?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (() => {
                                     const shown = topN(clientStats?.clients, 'total_findings');
                                     const total = clientStats?.clients?.length ?? 0;
                                     return (
@@ -815,7 +842,7 @@ export default function AnalyticsOverview() {
                                 <CardDescription>Stacked vulnerability output per client</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                {clientsLoading ? <LoadingPlaceholder /> : (clientStats?.clients?.filter(c => c.total_findings > 0).length ?? 0) === 0 ? <EmptyState title="No data available" /> : (
+                                {clientsQ.isError ? <SectionError query={clientsQ} /> : clientsLoading ? <LoadingPlaceholder /> : (clientStats?.clients?.filter(c => c.total_findings > 0).length ?? 0) === 0 ? <EmptyState title="No data available" /> : (
                                     <ResponsiveContainer width="100%" height={300}>
                                         <BarChart data={topN((clientStats?.clients || []).filter(c => c.total_findings > 0), 'total_findings')}>
                                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
@@ -840,7 +867,7 @@ export default function AnalyticsOverview() {
                                 <CardDescription>Number of engagements per client</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                {clientsLoading ? <LoadingPlaceholder height={250} /> : (clientStats?.clients?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (
+                                {clientsQ.isError ? <SectionError query={clientsQ} height={250} /> : clientsLoading ? <LoadingPlaceholder height={250} /> : (clientStats?.clients?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (
                                     <ResponsiveContainer width="100%" height={250}>
                                         <BarChart data={topN(clientStats?.clients, 'engagement_count')} layout="vertical">
                                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
@@ -864,7 +891,7 @@ export default function AnalyticsOverview() {
                                 <CardDescription>Most active operators by all logged activity</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                {activityLoading ? <LoadingPlaceholder /> : (
+                                {activityQ.isError ? <SectionError query={activityQ} /> : activityLoading ? <LoadingPlaceholder /> : (
                                     <ResponsiveContainer width="100%" height={280}>
                                         <BarChart data={topN(activity?.top_contributors, 'activity_count').map((r) => ({ ...r, display: r.full_name || r.username || '—' }))}>
                                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
@@ -885,7 +912,7 @@ export default function AnalyticsOverview() {
                                 <CardDescription>Comprehensive per-operator breakdown</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                {opsLoading ? <LoadingPlaceholder height={200} /> : (operators?.operators?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (() => {
+                                {opsQ.isError ? <SectionError query={opsQ} height={200} /> : opsLoading ? <LoadingPlaceholder height={200} /> : (operators?.operators?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (() => {
                                     const shownOps = topN(operators?.operators, 'total_findings');
                                     const totalOps = operators?.operators?.length ?? 0;
                                     return (
@@ -970,7 +997,7 @@ export default function AnalyticsOverview() {
                                 <CardDescription>Stacked view of operator vulnerability output</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                {opsLoading ? <LoadingPlaceholder /> : (
+                                {opsQ.isError ? <SectionError query={opsQ} /> : opsLoading ? <LoadingPlaceholder /> : (
                                     <ResponsiveContainer width="100%" height={300}>
                                         <BarChart data={topN((operators?.operators || []).filter(o => o.total_findings > 0), 'total_findings').map((r) => ({ ...r, display: r.full_name || r.username || '—' }))}>
                                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />

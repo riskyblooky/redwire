@@ -29,6 +29,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ListPagination } from '@/components/ui/list-pagination';
@@ -313,7 +314,8 @@ function DomainFormDialog({ editing, onClose }: { editing: InfraDomain | null; o
 // ── Detail dialog ───────────────────────────────────────────────
 
 function DomainDetailDialog({ domainId, onClose }: { domainId: string; onClose: () => void }) {
-    const { data: d, isLoading } = useInfraDomain(domainId);
+    const domainQuery = useInfraDomain(domainId);
+    const { data: d, isLoading } = domainQuery;
     const { data: settings } = useInfraSettings();
     const canEdit = useGlobalPermission('infra_edit');
     const dnsCheck = useDnsCheckDomain();
@@ -334,7 +336,10 @@ function DomainDetailDialog({ domainId, onClose }: { domainId: string; onClose: 
                 <DialogContent className="bg-slate-900 border-slate-700 text-white">
                     <DialogHeader><DialogTitle className="sr-only">Loading</DialogTitle></DialogHeader>
                     <div className="flex items-center justify-center py-12">
-                        {isLoading ? <Spinner size="xl" className="text-primary" /> : <p className="text-sm text-slate-500">Domain not found.</p>}
+                        {isLoading ? <Spinner size="xl" className="text-primary" />
+                            : domainQuery.isError && (domainQuery.error as { response?: { status?: number } }).response?.status !== 404
+                                ? <QueryError title="Couldn't load this domain" error={domainQuery.error} onRetry={() => { void domainQuery.refetch(); }} />
+                                : <p className="text-sm text-slate-500">Domain not found.</p>}
                     </div>
                 </DialogContent>
             </Dialog>
@@ -471,13 +476,14 @@ export function DomainsTab({ q, search, onSearch, status, onStatus, expiring, on
     onPage: (n: number) => void;
     onSize: (n: number) => void;
 }) {
-    const { data, isLoading, isFetching } = useInfraDomains({
+    const domainsQuery = useInfraDomains({
         q: q || undefined,
         status: status || undefined,
         expiring_within: expiring ? 30 : undefined,
         sort_by: expiring ? 'expires_on' : undefined,
         ...toSkipLimit(page, size),
     });
+    const { data, isLoading, isFetching } = domainsQuery;
     const domains = data?.items ?? [];
     const total = data?.total ?? 0;
     const canCreate = useGlobalPermission('infra_create');
@@ -536,6 +542,8 @@ export function DomainsTab({ q, search, onSearch, status, onStatus, expiring, on
 
             {isLoading ? (
                 <div className="flex items-center justify-center py-20"><Spinner size="xl" className="text-primary" /></div>
+            ) : domainsQuery.isError ? (
+                <QueryError title="Couldn't load domains" error={domainsQuery.error} onRetry={() => { void domainsQuery.refetch(); }} />
             ) : domains.length === 0 ? (
                 <Card className="border-slate-800 bg-slate-900/30">
                     <CardContent className="flex flex-col items-center justify-center py-16 text-center">

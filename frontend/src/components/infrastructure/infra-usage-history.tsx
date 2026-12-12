@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Spinner } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -135,7 +136,8 @@ export function AssignmentRow({ a, show, canEdit }: {
 
 /** A server's or domain's usage history, with the assign action. */
 export function InfraUsageHistory({ target, targetName }: { target: InfraAssignmentTarget; targetName: string }) {
-    const { data: rows = [], isLoading } = useInfraHistory(target);
+    const historyQuery = useInfraHistory(target);
+    const { data: rows = [], isLoading } = historyQuery;
     const canEdit = useGlobalPermission('infra_edit');
     const [assignOpen, setAssignOpen] = useState(false);
 
@@ -155,6 +157,8 @@ export function InfraUsageHistory({ target, targetName }: { target: InfraAssignm
             </div>
             {isLoading ? (
                 <div className="flex justify-center py-3"><Spinner className="text-primary" /></div>
+            ) : historyQuery.isError ? (
+                <QueryError compact title="Couldn't load usage history" error={historyQuery.error} onRetry={() => { void historyQuery.refetch(); }} />
             ) : rows.length === 0 ? (
                 <p className="text-xs text-muted-foreground italic py-3 text-center border border-dashed border-border rounded-lg">
                     Not used by any engagement you can see.

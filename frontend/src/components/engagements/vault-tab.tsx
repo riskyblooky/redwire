@@ -1,5 +1,6 @@
 'use client';
 
+import { QueryError } from '@/components/ui/query-error';
 import { EmptyState } from '@/components/ui/empty-state';
 import { readPref, writePref } from '@/lib/prefs';
 import { useState, useEffect, useMemo } from 'react';
@@ -704,7 +705,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
     const setSortBy = (v: 'name' | 'date' | 'type') => setVp({ sort: v });
     const filterType = vp.type as 'ALL' | 'CREDENTIAL' | 'KEY' | 'FILE' | 'NOTE';
     const setFilterType = (v: typeof filterType) => setVp({ type: v });
-    const { data: vaultPage, isLoading, isFetching: vaultFetching } = useVaultItemsPage({
+    const { data: vaultPage, isLoading, isFetching: vaultFetching, isError: loadFailed, error: loadError, refetch: refetchList } = useVaultItemsPage({
         engagement_id: engagementId,
         q: vp.q || undefined,
         item_type: filterType === 'ALL' ? undefined : [filterType],
@@ -1325,6 +1326,8 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                     <div className="flex justify-center py-20">
                         <Spinner size="xl" className="text-indigo-500" />
                     </div>
+                ) : loadFailed ? (
+                    <QueryError title="Couldn't load vault items" error={loadError} onRetry={() => { void refetchList(); }} />
                 ) : processedItems.length === 0 ? (
                     <EmptyState icon={Shield}
                         title={!vaultFacets?.total ? 'No vault items yet' : 'No vault items match your search or filters'}

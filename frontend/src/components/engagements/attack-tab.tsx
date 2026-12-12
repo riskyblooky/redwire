@@ -9,6 +9,7 @@
 
 'use client';
 
+import { QueryError } from '@/components/ui/query-error';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -95,7 +96,7 @@ function getTestcaseCellTone(items: CoverageTestCase[]): string | undefined {
 // ── Component ─────────────────────────────────────────────────────────
 
 export function AttackTab({ engagementId, source = 'finding' }: AttackTabProps) {
-    const { data: coverage, isLoading } = useAttackCoverage(engagementId);
+    const { data: coverage, isLoading, isError: loadFailed, error: loadError, refetch: refetchCoverage } = useAttackCoverage(engagementId);
     const navigatorExport = useAttackNavigatorExport(engagementId);
     const aiSuggest = useAiSuggestTechniques(engagementId);
     const updateFinding = useUpdateFinding();
@@ -237,6 +238,10 @@ export function AttackTab({ engagementId, source = 'finding' }: AttackTabProps) 
                 <Spinner size="xl" className="text-primary" />
             </div>
         );
+    }
+
+    if (loadFailed) {
+        return <QueryError title="Couldn't load ATT&CK coverage" error={loadError} onRetry={() => { void refetchCoverage(); }} />;
     }
 
     return (

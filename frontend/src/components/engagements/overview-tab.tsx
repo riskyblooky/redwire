@@ -15,6 +15,7 @@
  */
 'use client';
 
+import { QueryError } from '@/components/ui/query-error';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Target, CheckSquare, FileText, Pencil, Trash2, Users, Calendar, Flag, AlertCircle, TrendingUp, Building2, Eye, Clock, Mail, User, Activity as ActivityIcon, History as HistoryIcon, Upload, Plus } from 'lucide-react';
@@ -85,15 +86,18 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
     // Data hooks
     // Summary stats come from the lightweight counts endpoint — the overview
     // never needs the full findings / test-case lists.
-    const { data: counts } = useEngagementCounts(engagementId);
+    const countsQuery = useEngagementCounts(engagementId);
+    const counts = countsQuery.data;
     const canImport = usePermission(engagementId, 'asset_create');
-    const { data: timelineData } = useFindingsTimeline({ engagementId, days: 30 });
+    const timelineQuery = useFindingsTimeline({ engagementId, days: 30 });
+    const timelineData = timelineQuery.data;
     const { data: engagementTypes = [] } = useEngagementTypes();
 
     const typeLabels: Record<string, string> = {};
     engagementTypes.forEach((t) => { typeLabels[t.name] = t.description || t.name; });
 
-    const { data: activities = [] } = useRecentActivity(engagementId);
+    const activityQuery = useRecentActivity(engagementId);
+    const activities = activityQuery.data ?? [];
 
     // Stats
     const getDuration = () => {
@@ -116,6 +120,8 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
     // The counts leave out what the caller can't view; say so rather than 0.
     const noFindingAccess = !!counts && counts.findings === undefined;
     const noTestCaseAccess = !!counts && counts.testcases === undefined;
+    // A failed counts request must not read as "0 critical findings".
+    const countsFailed = countsQuery.isError;
 
     return (
         <>
@@ -161,6 +167,10 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
             </div>
 
             {/* Top Stats Hub */}
+            {countsFailed && (
+                <QueryError compact title="Couldn't load the engagement's counts" error={countsQuery.error}
+                    onRetry={() => { void countsQuery.refetch(); }} className="rounded-xl border border-border bg-card" />
+            )}
             <div className="grid gap-6 md:grid-cols-4">
                 <Card className="border-slate-800 bg-linear-to-br from-slate-900 to-slate-950 shadow-xl overflow-hidden relative">
                     <div className="absolute top-0 right-0 w-24 h-24 bg-red-500/5 rounded-full blur-3xl -mr-12 -mt-12" />
@@ -168,8 +178,8 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                         <CardDescription className="flex items-center gap-2"><AlertCircle className="h-3 w-3 text-red-500" />Critical Findings</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <div className="text-3xl font-bold text-white">{noFindingAccess ? '—' : findingStats.critical}</div>
-                        <p className="text-xs text-slate-500 mt-1">{noFindingAccess ? 'No access to findings' : 'Requires immediate attention'}</p>
+                        <div className="text-3xl font-bold text-white">{noFindingAccess || countsFailed ? '—' : findingStats.critical}</div>
+                        <p className="text-xs text-slate-500 mt-1">{countsFailed ? "Couldn't load" : noFindingAccess ? 'No access to findings' : 'Requires immediate attention'}</p>
                     </CardContent>
                 </Card>
 
@@ -181,6 +191,13 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                         </div>
                     </CardHeader>
                     <CardContent className="p-0 h-[80px] mt-4">
+                        {timelineQuery.isError ? (
+                            <div role="alert" className="flex h-full items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                                Couldn&apos;t load.
+                                <button type="button" onClick={() => { void timelineQuery.refetch(); }}
+                                    className="font-semibold text-primary hover:underline">Retry</button>
+                            </div>
+                        ) : (
                         <ResponsiveContainer width="100%" height="100%">
                             <AreaChart data={timelineData?.timeline || []} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
                                 <defs>
@@ -198,6 +215,7 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                                 }} />
                             </AreaChart>
                         </ResponsiveContainer>
+                        )}
                     </CardContent>
                 </Card>
 
@@ -207,9 +225,9 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                         <CardDescription className="flex items-center gap-2"><CheckSquare className="h-3 w-3 text-blue-500" />Test Progress</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        {noTestCaseAccess ? (<>
+                        {noTestCaseAccess || countsFailed ? (<>
                             <div className="text-3xl font-bold text-white">—</div>
-                            <p className="text-xs text-slate-500 mt-1">No access to test cases</p>
+                            <p className="text-xs text-slate-500 mt-1">{countsFailed ? "Couldn't load" : 'No access to test cases'}</p>
                         </>) : (<>
                         <div className="text-3xl font-bold text-white">{testCaseStats.total > 0 ? Math.round((testCaseStats.executed / testCaseStats.total) * 100) : 0}%</div>
                         <div className="w-full bg-slate-800 h-1 mt-3 rounded-full overflow-hidden">
@@ -466,7 +484,10 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                         </CardHeader>
                         <CardContent>
                             <div className="space-y-4">
-                                {activities.length > 0 ? activities.map((activity: ActivityLog) => {
+                                {activityQuery.isError ? (
+                                    <QueryError compact title="Couldn't load recent activity" error={activityQuery.error}
+                                        onRetry={() => { void activityQuery.refetch(); }} />
+                                ) : activities.length > 0 ? activities.map((activity: ActivityLog) => {
                                     const type = activity.resource_type?.toLowerCase();
                                     const Icon = resourceTypeIcons[type] || HistoryIcon;
                                     const thread = isThreadLog(type) && !!activity.resource_id;

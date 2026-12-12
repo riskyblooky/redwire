@@ -13,6 +13,7 @@
 'use client';
 
 import { EmptyState } from '@/components/ui/empty-state';
+import { QueryError } from '@/components/ui/query-error';
 import { readPref, writePref } from '@/lib/prefs';
 import { Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
@@ -809,9 +810,7 @@ function EngagementsList() {
                                 <Spinner size="xl" className="text-primary" />
                             </div>
                         ) : error ? (
-                            <div className="text-center py-10 text-red-400">
-                                Failed to load engagements. Please try again.
-                            </div>
+                            <QueryError title="Couldn't load engagements" error={error} onRetry={() => { void engagementsQuery.refetch(); }} />
                         ) : (
                             <div className="rounded-md border border-slate-800">
                                 <Table>

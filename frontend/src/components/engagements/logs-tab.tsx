@@ -1,5 +1,6 @@
 'use client';
 
+import { QueryError } from '@/components/ui/query-error';
 import { useState, useEffect } from 'react';
 import {
     Table,
@@ -88,7 +89,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
     // Fetch engagement details to get assigned users for filter
     const { data: engagement } = useEngagement(engagementId);
 
-    const { data: logsData, isLoading, isFetching } = useActivityLog(engagementId, {
+    const { data: logsData, isLoading, isFetching, isError: loadFailed, error: loadError, refetch: refetchList } = useActivityLog(engagementId, {
         q: debouncedSearch,
         resource_type: resourceType !== 'all' ? resourceType : undefined,
         action: actionFilter !== 'all' ? actionFilter : undefined,
@@ -185,6 +186,8 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                     <div className="flex justify-center py-12">
                         <Spinner size="xl" className="text-primary" />
                     </div>
+                ) : loadFailed ? (
+                    <QueryError title="Couldn't load the activity log" error={loadError} onRetry={() => { void refetchList(); }} />
                 ) : logs.length === 0 ? (
                     <div className="text-center py-12 border border-dashed border-slate-800 rounded-xl">
                         <History className="h-12 w-12 mx-auto mb-4 text-slate-600 opacity-20" />

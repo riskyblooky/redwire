@@ -1,5 +1,6 @@
 'use client';
 
+import { QueryError } from '@/components/ui/query-error';
 import { useEffect, useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import {
@@ -227,7 +228,7 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
 
     const { data: engagement } = useEngagement(engagementId);
 
-    const { data, isLoading, isFetching } = useActivityFeed(engagementId, {
+    const { data, isLoading, isFetching, isError: loadFailed, error: loadError, refetch: refetchList } = useActivityFeed(engagementId, {
         q: debouncedSearch,
         resource_types: types.join(','),
         resource_ids: itemIds.join(','),
@@ -335,6 +336,8 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
                 {/* Feed */}
                 {isLoading ? (
                     <PageLoader />
+                ) : loadFailed ? (
+                    <QueryError title="Couldn't load the activity feed" error={loadError} onRetry={() => { void refetchList(); }} />
                 ) : items.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-slate-800 py-12 text-center">
                         <History className="mx-auto mb-4 h-12 w-12 text-slate-600 opacity-20" />

@@ -1,5 +1,6 @@
 'use client';
 
+import { QueryError } from '@/components/ui/query-error';
 import { EmptyState } from '@/components/ui/empty-state';
 import { readPref, writePref } from '@/lib/prefs';
 import { useState, useMemo, useEffect } from 'react';
@@ -133,7 +134,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
     const setStatusFilter = (v: string) => setCp({ status: v });
     const sortField = cp.sort;
     const sortOrder = cp.dir as 'asc' | 'desc';
-    const { data: cleanupPage, isLoading, isFetching: cleanupFetching, refetch } = useCleanupArtifactsPage({
+    const { data: cleanupPage, isLoading, isFetching: cleanupFetching, refetch, isError: loadFailed, error: loadError } = useCleanupArtifactsPage({
         engagement_id: engagementId,
         q: cp.q || undefined,
         status: statusFilter === 'ALL' ? undefined : [statusFilter],
@@ -405,6 +406,8 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
                     <div className="flex justify-center py-20">
                         <Spinner size="xl" className="text-indigo-500" />
                     </div>
+                ) : loadFailed ? (
+                    <QueryError title="Couldn't load cleanup artifacts" error={loadError} onRetry={() => { void refetch(); }} />
                 ) : filtered.length === 0 ? (
                     <EmptyState icon={Package}
                         title={totalCount ? 'No cleanup artifacts match your search or filters' : 'No cleanup artifacts yet'}

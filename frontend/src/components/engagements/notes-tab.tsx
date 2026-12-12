@@ -1,5 +1,6 @@
 'use client';
 
+import { QueryError } from '@/components/ui/query-error';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import {
     useNotes, useCreateNote, useUpdateNote, useDeleteNote, Note,
@@ -71,7 +72,7 @@ interface NotesTabProps {
 }
 
 export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
-    const { data: notes = [], isLoading } = useNotes(engagementId);
+    const { data: notes = [], isLoading, isError: loadFailed, error: loadError, refetch: refetchNotes } = useNotes(engagementId);
     const createNote = useCreateNote();
     const updateNote = useUpdateNote();
     const deleteNote = useDeleteNote();
@@ -450,6 +451,10 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                 <Spinner size="xl" className="text-teal-500" />
             </div>
         );
+    }
+
+    if (loadFailed) {
+        return <QueryError title="Couldn't load notes" error={loadError} onRetry={() => { void refetchNotes(); }} />;
     }
 
     return (

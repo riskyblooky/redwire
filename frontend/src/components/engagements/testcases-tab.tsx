@@ -18,6 +18,7 @@
 'use client';
 
 import { EmptyState } from '@/components/ui/empty-state';
+import { QueryError } from '@/components/ui/query-error';
 import { readPref, writePref } from '@/lib/prefs';
 import { DetectionResultBadge } from '@/components/testcases/detection-result';
 import { useDetectionResults } from '@/lib/hooks/use-detection-results';
@@ -498,7 +499,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
     const isTreeView = !p.q && !hasActiveFilters && sortField === 'title' && sortOrder === 'asc';
 
     // Data: one server page plus the facets (unfiltered total, categories).
-    const { data: page, isLoading, isFetching } = useTestCasesPage({
+    const { data: page, isLoading, isFetching, isError: loadFailed, error: loadError, refetch: refetchList } = useTestCasesPage({
         engagement_id: engagementId,
         q: p.q || undefined,
         category: p.cat,
@@ -842,6 +843,8 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
             <CardContent>
                 {isLoading ? (
                     <PageLoader size="lg" className="py-8" />
+                ) : loadFailed ? (
+                    <QueryError title="Couldn't load test cases" error={loadError} onRetry={() => { void refetchList(); }} />
                 ) : displayTestCases.length === 0 ? (
                     <EmptyState icon={CheckSquare} title={search || hasActiveFilters ? 'No test cases match your search or filters' : 'No test cases yet'} />
                 ) : (

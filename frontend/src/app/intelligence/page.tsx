@@ -69,6 +69,7 @@ import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { pluralize, timeAgo, formatBytes } from '@/lib/utils';
 import { Spinner } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 import { activate } from '@/lib/a11y';
 
 // ── Constants ───────────────────────────────────────────────────
@@ -113,15 +114,17 @@ function Intelligence() {
     const { data: intelTypes = [] } = useConfigurableTypes('intel');
 
     // Data
-    const { data: itemsData, isLoading: itemsLoading, isFetching: itemsFetching } = useIntelItems({
+    const itemsQuery = useIntelItems({
         q: p.q || undefined,
         item_type: typeFilter || undefined,
         severity: severityFilter || undefined,
         ...toSkipLimit(p.page, p.size),
     });
+    const { data: itemsData, isLoading: itemsLoading, isFetching: itemsFetching } = itemsQuery;
     const items = itemsData?.items ?? [];
     const totalItems = itemsData?.total ?? 0;
-    const { data: feeds = [], isLoading: feedsLoading } = useIntelFeeds();
+    const feedsQuery = useIntelFeeds();
+    const { data: feeds = [], isLoading: feedsLoading } = feedsQuery;
     const refreshFeeds = useRefreshFeeds();
     const createItem = useCreateIntelItem();
     const deleteItem = useDeleteIntelItem();
@@ -285,6 +288,8 @@ function Intelligence() {
                             <div className="flex items-center justify-center py-20">
                                 <Spinner size="xl" className="text-primary" />
                             </div>
+                        ) : itemsQuery.isError ? (
+                            <QueryError title="Couldn't load intel items" error={itemsQuery.error} onRetry={() => { void itemsQuery.refetch(); }} />
                         ) : items.length === 0 ? (
                             <Card className="border-slate-800 bg-slate-900/30">
                                 <CardContent className="flex flex-col items-center justify-center py-16 text-center">
@@ -339,6 +344,8 @@ function Intelligence() {
                             <div className="flex items-center justify-center py-20">
                                 <Spinner size="xl" className="text-primary" />
                             </div>
+                        ) : feedsQuery.isError ? (
+                            <QueryError title="Couldn't load feed sources" error={feedsQuery.error} onRetry={() => { void feedsQuery.refetch(); }} />
                         ) : (
                             <div className="grid gap-3">
                                 {feeds.map(feed => (

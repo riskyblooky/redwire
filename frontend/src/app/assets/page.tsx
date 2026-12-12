@@ -12,6 +12,7 @@
 'use client';
 
 import { EmptyState } from '@/components/ui/empty-state';
+import { QueryError } from '@/components/ui/query-error';
 import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { activate } from '@/lib/a11y';
 import { readPref, writePref } from '@/lib/prefs';
@@ -215,7 +216,7 @@ function AssetsList() {
                 <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs shadow-xl">
                     <CardHeader>
                         <CardTitle className="text-white">
-                            All Assets {!isLoading && `(${total})`}
+                            All Assets {!isLoading && !error && `(${total})`}
                         </CardTitle>
                         <CardDescription>View and manage your target assets</CardDescription>
                     </CardHeader>
@@ -225,9 +226,7 @@ function AssetsList() {
                                 <Spinner size="xl" className="text-primary" />
                             </div>
                         ) : error ? (
-                            <div className="text-center py-10 text-red-400">
-                                Failed to load assets. Please try again.
-                            </div>
+                            <QueryError title="Couldn't load assets" error={error} onRetry={() => { void refetch(); }} />
                         ) : (
                             <div className="rounded-md border border-slate-800">
                                 <Table>

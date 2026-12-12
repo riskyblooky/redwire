@@ -31,6 +31,7 @@ import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { PageLoader } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 
@@ -78,7 +79,7 @@ function NotificationsList() {
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
     const { data: prefs = [] } = useNotificationPreferences();
-    const { data, isLoading, isFetching } = useNotificationsBrowse({
+    const notificationsQuery = useNotificationsBrowse({
         ...toSkipLimit(p.page, p.size),
         read_status: readStatus === 'all' ? '' : readStatus,
         event_type: eventType === 'all' ? '' : eventType,
@@ -86,6 +87,7 @@ function NotificationsList() {
         sort_order: sortOrder,
     });
 
+    const { data, isLoading, isFetching } = notificationsQuery;
     const items = data?.items ?? [];
     const total = data?.total ?? 0;
 
@@ -194,6 +196,8 @@ function NotificationsList() {
                 {/* List */}
                 {isLoading ? (
                     <PageLoader className="py-16" />
+                ) : notificationsQuery.isError ? (
+                    <QueryError title="Couldn't load notifications" error={notificationsQuery.error} onRetry={() => { void notificationsQuery.refetch(); }} />
                 ) : items.length === 0 ? (
                     <Card className="border-slate-800 bg-slate-900/50">
                         <CardContent className="py-16 text-center">

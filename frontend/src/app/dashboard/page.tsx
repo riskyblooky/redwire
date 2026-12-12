@@ -32,6 +32,7 @@ import {
 import WidgetRenderer from '@/components/dashboard/widget-renderer';
 import WidgetPicker from '@/components/dashboard/widget-picker';
 import { PageLoader } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 import { SIZE_SPANS, layoutToRGL, rglToLayout } from '@/lib/widget-layout';
 import { loginUrlForCurrentPage } from '@/lib/login-redirect';
 
@@ -77,8 +78,10 @@ export default function DashboardPage() {
     const { isLoading: isStatsLoading } = useDashboardStats(engagementId);
 
     // Widget system
-    const { data: widgets = [], isLoading: widgetsLoading } = useDashboardWidgets();
-    const { data: layoutData, isLoading: layoutLoading } = useDashboardLayout();
+    const widgetsQuery = useDashboardWidgets();
+    const layoutQuery = useDashboardLayout();
+    const { data: widgets = [], isLoading: widgetsLoading } = widgetsQuery;
+    const { data: layoutData, isLoading: layoutLoading } = layoutQuery;
     const saveLayout = useSaveLayout();
     const resetLayout = useResetLayout();
 
@@ -176,6 +179,25 @@ export default function DashboardPage() {
     }
 
     if (!isAuthenticated) return null;
+
+    // Without the widget catalogue or the layout there's nothing to draw; an
+    // empty grid would read as "no widgets". (A failed stats request shows
+    // in the stat cards and lists themselves.)
+    const pageError = widgetsQuery.isError ? widgetsQuery : layoutQuery.isError ? layoutQuery : null;
+    if (pageError) {
+        return (
+            <DashboardLayout>
+                <PageShell width="wide">
+                    <QueryError
+                        title="Couldn't load your dashboard"
+                        error={pageError.error}
+                        onRetry={() => { void widgetsQuery.refetch(); void layoutQuery.refetch(); }}
+                        className="min-h-[50vh]"
+                    />
+                </PageShell>
+            </DashboardLayout>
+        );
+    }
 
     // Build widget map for quick lookup
     const widgetMap = new Map(widgets.map(w => [w.id, w]));

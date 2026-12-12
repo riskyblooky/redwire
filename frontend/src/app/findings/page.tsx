@@ -12,6 +12,7 @@
 'use client';
 
 import { EmptyState } from '@/components/ui/empty-state';
+import { QueryError } from '@/components/ui/query-error';
 import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { activate } from '@/lib/a11y';
 import { readPref, writePref } from '@/lib/prefs';
@@ -250,7 +251,7 @@ function FindingsList() {
                 <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs overflow-hidden">
                     <CardHeader>
                         <CardTitle className="text-white">
-                            All Findings {!isLoading && `(${total})`}
+                            All Findings {!isLoading && !error && `(${total})`}
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="px-0">
@@ -259,9 +260,7 @@ function FindingsList() {
                                 <Spinner size="xl" className="text-primary" />
                             </div>
                         ) : error ? (
-                            <div className="text-center py-20 text-red-400">
-                                Failed to load findings. Please check your connection.
-                            </div>
+                            <QueryError title="Couldn't load findings" error={error} onRetry={() => { void refetch(); }} />
                         ) : (
                             <div className="border-t border-slate-800">
                                 <Table>

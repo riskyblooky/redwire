@@ -14,6 +14,7 @@
  */
 'use client';
 
+import { QueryError } from '@/components/ui/query-error';
 import { EmptyState } from '@/components/ui/empty-state';
 import { readPref, writePref } from '@/lib/prefs';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
@@ -434,7 +435,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
     const setSearch = setSearchText;
 
     // Data: one server page plus the facets (unfiltered total, categories).
-    const { data: page, isLoading, isFetching } = useFindingsPage({
+    const { data: page, isLoading, isFetching, isError: loadFailed, error: loadError, refetch: refetchList } = useFindingsPage({
         engagement_id: engagementId,
         q: p.q || undefined,
         severity: p.sev,
@@ -685,6 +686,8 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
                     <div className="flex justify-center py-8">
                         <Spinner size="lg" className="text-primary" />
                     </div>
+                ) : loadFailed ? (
+                    <QueryError title="Couldn't load findings" error={loadError} onRetry={() => { void refetchList(); }} />
                 ) : total === 0 ? (
                     <EmptyState icon={Bug} title={search || hasActiveFilters ? 'No findings match your search or filters' : 'No findings yet'} />
                 ) : (

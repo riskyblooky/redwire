@@ -1,5 +1,6 @@
 'use client';
 import { Spinner } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 import { useDetectionResults } from '@/lib/hooks/use-detection-results';
 import { userRefName } from '@/lib/user-ref';
 
@@ -11,7 +12,7 @@ import { userRefName } from '@/lib/user-ref';
 
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import type { FindingStatuses } from '@/lib/finding-status';
-import { useMemo, createContext, useContext } from 'react';
+import { useMemo, createContext, useContext, type ReactNode } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { DashboardWidgetDef, QueryResultRow, WidgetQueryResult } from '@/lib/hooks/use-dashboard-widgets';
@@ -52,6 +53,30 @@ import { formatDayMonth } from '@/lib/dates';
 // Mode. Only custom_query widgets read this — built-in /stats/* data sources
 // already scope server-side.
 export const WidgetDataContext = createContext<'dashboard' | 'stats'>('dashboard');
+
+// The engagement the dashboard is scoped to (null = all). WidgetRenderer
+// provides it so every built-in chart passes it to its /stats/* endpoint;
+// custom_query widgets can't be narrowed and say "All engagements" instead.
+const WidgetScopeContext = createContext<string | null>(null);
+
+/** The state of a widget's request, for its error / loading display. */
+interface QueryState {
+    isError: boolean;
+    isLoading: boolean;
+    error: unknown;
+    refetch: () => unknown;
+}
+
+const IDLE_QUERY: QueryState = { isError: false, isLoading: false, error: null, refetch: () => undefined };
+
+/** In-card error for a widget whose request failed. */
+function WidgetError({ query, title = "Couldn't load this widget" }: { query: QueryState; title?: string }) {
+    return <QueryError compact title={title} error={query.error} onRetry={() => { void query.refetch(); }} />;
+}
+
+function WidgetLoading() {
+    return <div className="flex items-center justify-center py-8 flex-1"><Spinner size="md" label="Loading" className="text-primary" /></div>;
+}
 
 // ── Icons ──────────────────────────────────────────────────────────
 const ICON_MAP: Record<string, LucideIcon> = {
@@ -106,11 +131,29 @@ interface WidgetRendererProps {
 export default function WidgetRenderer({ widget, isEditing, engagementId, onRemove }: WidgetRendererProps) {
     // Only stat cards read these totals; every other widget type used to
     // trigger the request too.
-    const { data: dashStats } = useDashboardStats(engagementId, widget.widget_type === 'stat_card');
+    // (gauge and list read them too; they share the stat cards' cached query.)
+    const usesStats = widget.widget_type === 'stat_card' || widget.widget_type === 'gauge' || widget.widget_type === 'list';
+    const statsQuery = useDashboardStats(engagementId, usesStats);
+    const dashStats = statsQuery.data;
+    const statsState: QueryState = {
+        isError: statsQuery.isError, isLoading: statsQuery.isLoading,
+        error: statsQuery.error, refetch: statsQuery.refetch,
+    };
 
+    return (
+        <WidgetScopeContext.Provider value={engagementId ?? null}>
+            {renderWidget(widget, dashStats, statsState, isEditing, onRemove)}
+        </WidgetScopeContext.Provider>
+    );
+}
+
+function renderWidget(
+    widget: DashboardWidgetDef, dashStats: DashboardStats | undefined, statsState: QueryState,
+    isEditing: boolean | undefined, onRemove: (() => void) | undefined,
+): ReactNode {
     switch (widget.widget_type) {
         case 'stat_card':
-            return <StatCardWidget widget={widget} stats={dashStats} isEditing={isEditing} onRemove={onRemove} />;
+            return <StatCardWidget widget={widget} stats={dashStats} statsState={statsState} isEditing={isEditing} onRemove={onRemove} />;
         case 'bar_chart':
         case 'stacked_bar':
             return <BarChartWidget widget={widget} isEditing={isEditing} onRemove={onRemove} />;
@@ -119,9 +162,9 @@ export default function WidgetRenderer({ widget, isEditing, engagementId, onRemo
         case 'area_chart':
             return <AreaChartWidget widget={widget} isEditing={isEditing} onRemove={onRemove} />;
         case 'gauge':
-            return <GaugeWidget widget={widget} stats={dashStats} isEditing={isEditing} onRemove={onRemove} />;
+            return <GaugeWidget widget={widget} stats={dashStats} statsState={statsState} isEditing={isEditing} onRemove={onRemove} />;
         case 'list':
-            return <ListWidget widget={widget} stats={dashStats} isEditing={isEditing} onRemove={onRemove} />;
+            return <ListWidget widget={widget} stats={dashStats} statsState={statsState} isEditing={isEditing} onRemove={onRemove} />;
         case 'heatmap':
             return <HeatmapWidget widget={widget} isEditing={isEditing} onRemove={onRemove} />;
         case 'scatter':
@@ -151,6 +194,9 @@ function WidgetShell({ widget, children, isEditing, onRemove }: {
     isEditing?: boolean; onRemove?: () => void;
 }) {
     const Icon = ICON_MAP[widget.icon || ''] || BarChart3;
+    const scopedTo = useContext(WidgetScopeContext);
+    // A custom query isn't narrowed to the dashboard's engagement scope.
+    const unscoped = !!scopedTo && widget.data_source === 'custom_query';
     return (
         <Card className="border-slate-800/60 bg-slate-900/50 backdrop-blur-md h-full relative group/widget flex flex-col">
             {isEditing && onRemove && (
@@ -167,6 +213,12 @@ function WidgetShell({ widget, children, isEditing, onRemove }: {
                         <Icon className="h-3.5 w-3.5 text-slate-400" />
                     </div>
                     <span className="truncate">{widget.name}</span>
+                    {unscoped && (
+                        <span className="ml-auto shrink-0 text-[9px] font-semibold uppercase tracking-wider text-slate-500"
+                            title="Custom query widgets aren't narrowed to the selected engagement">
+                            All engagements
+                        </span>
+                    )}
                 </CardTitle>
             </CardHeader>
             <CardContent className="px-4 pb-3 flex-1 min-h-0 flex flex-col">
@@ -180,8 +232,8 @@ function WidgetShell({ widget, children, isEditing, onRemove }: {
 //  STAT CARD
 // ══════════════════════════════════════════════════════════════════
 
-function StatCardWidget({ widget, stats, isEditing, onRemove }: {
-    widget: DashboardWidgetDef; stats: DashboardStats | undefined; isEditing?: boolean; onRemove?: () => void;
+function StatCardWidget({ widget, stats, statsState, isEditing, onRemove }: {
+    widget: DashboardWidgetDef; stats: DashboardStats | undefined; statsState: QueryState; isEditing?: boolean; onRemove?: () => void;
 }) {
     const Icon = ICON_MAP[widget.icon || ''] || BarChart3;
     const variant = widgetConfig(widget)?.variant || 'default';
@@ -213,8 +265,21 @@ function StatCardWidget({ widget, stats, isEditing, onRemove }: {
                     <Icon className="h-4 w-4" />
                 </div>
             </div>
-            <div className="text-3xl font-black text-white tracking-tight">{formatValue(value)}</div>
-            {widget.description && <p className="text-[11px] text-slate-500 mt-1.5">{widget.description}</p>}
+            {statsState.isError ? (
+                <div role="alert">
+                    <div className="text-3xl font-black text-slate-600 tracking-tight">—</div>
+                    <p className="text-[11px] text-muted-foreground mt-1.5">
+                        Couldn&apos;t load.{' '}
+                        <button type="button" onClick={() => { void statsState.refetch(); }}
+                            className="font-semibold text-primary hover:underline">Retry</button>
+                    </p>
+                </div>
+            ) : (
+                <>
+                    <div className="text-3xl font-black text-white tracking-tight">{formatValue(value)}</div>
+                    {widget.description && <p className="text-[11px] text-slate-500 mt-1.5">{widget.description}</p>}
+                </>
+            )}
         </div>
     );
 }
@@ -228,16 +293,18 @@ function BarChartWidget({ widget, isEditing, onRemove }: {
 }) {
     const findingStatuses = useFindingStatuses();
     const resolved = useResolvedChartData(widget);
-    const chartData = resolved?.data ?? null;
-    const seriesKeys = resolved?.series;
+    const chartData = resolved.data ?? null;
+    const seriesKeys = resolved.series;
     const isVertical = widgetConfig(widget)?.layout === 'vertical';
     const dataKey = getDataKey(widget);
     const valueKey = widget.data_source === 'custom_query' ? 'value' : 'count';
 
     return (
         <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
-            {!chartData ? (
-                <div className="flex items-center justify-center py-8 flex-1"><Spinner size="md" label="Loading" className="text-primary" /></div>
+            {resolved.query.isError ? (
+                <WidgetError query={resolved.query} title="Couldn't load chart data" />
+            ) : !chartData ? (
+                <WidgetLoading />
             ) : chartData.length === 0 ? (
                 <p className="text-slate-600 text-xs italic text-center py-8 flex-1">No data</p>
             ) : (
@@ -292,14 +359,16 @@ function PieChartWidget({ widget, isEditing, onRemove }: {
 }) {
     const findingStatuses = useFindingStatuses();
     const resolved = useResolvedChartData(widget);
-    const chartData = resolved?.data ?? null;
+    const chartData = resolved.data ?? null;
     const nameKey = getDataKey(widget);
     const valueKey = widget.data_source === 'custom_query' ? 'value' : 'count';
 
     return (
         <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
-            {!chartData ? (
-                <div className="flex items-center justify-center py-8 flex-1"><Spinner size="md" label="Loading" className="text-primary" /></div>
+            {resolved.query.isError ? (
+                <WidgetError query={resolved.query} title="Couldn't load chart data" />
+            ) : !chartData ? (
+                <WidgetLoading />
             ) : chartData.length === 0 ? (
                 <p className="text-slate-600 text-xs italic text-center py-8 flex-1">No data</p>
             ) : (
@@ -347,15 +416,17 @@ function AreaChartWidget({ widget, isEditing, onRemove }: {
     widget: DashboardWidgetDef; isEditing?: boolean; onRemove?: () => void;
 }) {
     const resolved = useResolvedChartData(widget);
-    const chartData = resolved?.data ?? null;
-    const seriesKeys = resolved?.series;
-    const isTimeSeries = resolved?.mode === 'time_series' || resolved?.mode === 'multi_series';
+    const chartData = resolved.data ?? null;
+    const seriesKeys = resolved.series;
+    const isTimeSeries = resolved.mode === 'time_series' || resolved?.mode === 'multi_series';
     const xKey = isTimeSeries ? 'date' : 'date';
 
     return (
         <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
-            {!chartData ? (
-                <div className="flex items-center justify-center py-8 flex-1"><Spinner size="md" label="Loading" className="text-primary" /></div>
+            {resolved.query.isError ? (
+                <WidgetError query={resolved.query} title="Couldn't load chart data" />
+            ) : !chartData ? (
+                <WidgetLoading />
             ) : (
                 <div className="flex-1 min-h-0">
                     <ResponsiveContainer width="100%" height="100%">
@@ -415,9 +486,16 @@ function AreaChartWidget({ widget, isEditing, onRemove }: {
 //  GAUGE — SVG ring gauge
 // ══════════════════════════════════════════════════════════════════
 
-function GaugeWidget({ widget, stats, isEditing, onRemove }: {
-    widget: DashboardWidgetDef; stats: DashboardStats | undefined; isEditing?: boolean; onRemove?: () => void;
+function GaugeWidget({ widget, stats, statsState, isEditing, onRemove }: {
+    widget: DashboardWidgetDef; stats: DashboardStats | undefined; statsState: QueryState; isEditing?: boolean; onRemove?: () => void;
 }) {
+    if (statsState.isError) {
+        return (
+            <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
+                <WidgetError query={statsState} />
+            </WidgetShell>
+        );
+    }
     const utilData = stats?.team_utilization || { total_operators: 0, assigned_operators: 0, utilization_pct: 0 };
     const pct = utilData.utilization_pct;
     const circumference = 2 * Math.PI * 36;
@@ -452,13 +530,16 @@ function GaugeWidget({ widget, stats, isEditing, onRemove }: {
 //  Uses flex-1 + overflow-y-auto so it fills available space
 // ══════════════════════════════════════════════════════════════════
 
-function ListWidget({ widget, stats, isEditing, onRemove }: {
-    widget: DashboardWidgetDef; stats: ListWidgetStats | undefined; isEditing?: boolean; onRemove?: () => void;
+function ListWidget({ widget, stats, statsState, isEditing, onRemove }: {
+    widget: DashboardWidgetDef; stats: ListWidgetStats | undefined; statsState: QueryState; isEditing?: boolean; onRemove?: () => void;
 }) {
     const router = useRouter();
     const listType = widgetConfig(widget)?.list_type || widget.data_source;
 
     const renderItem = () => {
+        // A failed or pending request must not read as "No active engagements".
+        if (statsState.isError) return <WidgetError query={statsState} />;
+        if (!stats) return <WidgetLoading />;
         switch (listType) {
             case 'engagements':
             case 'my_engagements': {
@@ -599,13 +680,24 @@ function ListWidget({ widget, stats, isEditing, onRemove }: {
 //  DATA HOOKS — stable params, supports both built-in + custom_query
 // ══════════════════════════════════════════════════════════════════
 
-function useResolvedChartData(widget: DashboardWidgetDef): { data: ChartRow[] | null; series?: string[]; mode?: string } {
+interface ResolvedChart {
+    data: ChartRow[] | null;
+    series?: string[];
+    mode?: string;
+    /** The request behind `data`, for the error / loading display. */
+    query: QueryState;
+}
+
+function useResolvedChartData(widget: DashboardWidgetDef): ResolvedChart {
     const dataContext = useContext(WidgetDataContext);
-    const builtInData = useWidgetChartData(widget.data_source === 'custom_query' ? '__none__' : widget.data_source);
-    const { data: customData } = useCustomWidgetData(
+    const engagementId = useContext(WidgetScopeContext);
+    const builtIn = useWidgetChartData(widget.data_source === 'custom_query' ? '__none__' : widget.data_source, engagementId);
+    const builtInData = builtIn.rows;
+    const customQuery = useCustomWidgetData(
         widget.data_source === 'custom_query' ? widget.id : undefined,
         dataContext,
     );
+    const customData = customQuery.data;
     // Finding statuses are configured: chart them by label, coloured by
     // their configured colour (status_key keeps the key for getColor).
     const findingStatuses = useFindingStatuses();
@@ -626,9 +718,13 @@ function useResolvedChartData(widget: DashboardWidgetDef): { data: ChartRow[] | 
             data: customData?.data || null,
             series: customData?.series,
             mode: customData?.mode,
+            query: {
+                isError: customQuery.isError, isLoading: customQuery.isLoading,
+                error: customQuery.error, refetch: customQuery.refetch,
+            },
         };
     }
-    return { data };
+    return { data, query: builtIn.query };
 }
 
 /** Built-in /stats rows are typed per endpoint; the charts read them by key. */
@@ -636,14 +732,19 @@ function asRows<T extends object>(rows: T[] | null | undefined): ChartRow[] | nu
     return (rows as ChartRow[] | null | undefined) || null;
 }
 
-function useWidgetChartData(dataSource: string): ChartRow[] | null {
-    // CRITICAL: useMemo creates stable param objects.
+function useWidgetChartData(dataSource: string, engagementId: string | null): { rows: ChartRow[] | null; query: QueryState } {
+    // CRITICAL: useMemo creates stable param objects. engagementId narrows
+    // every built-in chart to the dashboard's engagement scope.
     const stableParams = useMemo(() => {
         const end = new Date();
         const start = new Date();
         start.setDate(start.getDate() - 30);
-        return { startDate: start.toISOString().split('T')[0], endDate: end.toISOString().split('T')[0] };
-    }, []);
+        return {
+            startDate: start.toISOString().split('T')[0], endDate: end.toISOString().split('T')[0],
+            engagementId: engagementId ?? undefined,
+        };
+    }, [engagementId]);
+    const timelineParams = useMemo(() => ({ days: 30, engagementId: engagementId ?? undefined }), [engagementId]);
 
     const skip = dataSource === '__none__';
 
@@ -651,31 +752,56 @@ function useWidgetChartData(dataSource: string): ChartRow[] | null {
     // source. (Passing undefined params didn't disable the others — they
     // still fetched, under a different key, for every chart on the page.)
     const on = (source: string) => ({ enabled: !skip && dataSource === source });
-    const { data: severity } = useSeverityDistribution(stableParams, on('severity_distribution'));
-    const { data: engStatus } = useEngagementStatus(stableParams, on('engagement_status'));
-    const { data: findingStatus } = useFindingsByStatus(stableParams, on('findings_by_status'));
-    const { data: timeline } = useFindingsTimeline(30, on('findings_timeline'));
-    const { data: engTypes } = useEngagementTypeStats(stableParams, on('engagement_types'));
-    const { data: cleanup } = useCleanupStats(stableParams, on('cleanup_status'));
-    const { data: activity } = useUserActivity(stableParams, on('top_contributors'));
-    const { data: tcStats } = useTestCaseStats(stableParams, { enabled: !skip && (dataSource === 'testcase_coverage' || dataSource === 'testcase_detection') });
-    const { data: catStats } = useFindingsByCategory(stableParams, on('findings_by_category'));
+    const severityQ = useSeverityDistribution(stableParams, on('severity_distribution'));
+    const engStatusQ = useEngagementStatus(stableParams, on('engagement_status'));
+    const findingStatusQ = useFindingsByStatus(stableParams, on('findings_by_status'));
+    const timelineQ = useFindingsTimeline(timelineParams, on('findings_timeline'));
+    const engTypesQ = useEngagementTypeStats(stableParams, on('engagement_types'));
+    const cleanupQ = useCleanupStats(stableParams, on('cleanup_status'));
+    const activityQ = useUserActivity(stableParams, on('top_contributors'));
+    const tcStatsQ = useTestCaseStats(stableParams, { enabled: !skip && (dataSource === 'testcase_coverage' || dataSource === 'testcase_detection') });
+    const catStatsQ = useFindingsByCategory(stableParams, on('findings_by_category'));
 
-    if (skip) return null;
+    if (skip) return { rows: null, query: IDLE_QUERY };
+
+    const state = (q: QueryState): QueryState => ({ isError: q.isError, isLoading: q.isLoading, error: q.error, refetch: q.refetch });
 
     switch (dataSource) {
-        case 'severity_distribution': return asRows(severity?.distribution);
-        case 'engagement_status': return asRows(engStatus?.distribution);
-        case 'findings_by_status': return asRows(findingStatus?.statuses);
-        case 'findings_timeline': return asRows(timeline?.timeline);
-        case 'engagement_types': return asRows(engTypes?.types);
-        case 'cleanup_status': return asRows(cleanup?.distribution);
-        case 'top_contributors': return (activity?.top_contributors || null)?.map((r) => ({ ...r, display: r.full_name || r.username || '—' })) ?? null;
-        case 'testcase_coverage': return asRows(tcStats?.by_category);
-        case 'testcase_detection': return asRows(tcStats?.by_detection);
-        case 'findings_by_category': return asRows(catStats?.categories);
-        default: return null;
+        case 'severity_distribution': return { rows: asRows(severityQ.data?.distribution), query: state(severityQ) };
+        case 'engagement_status': return { rows: asRows(engStatusQ.data?.distribution), query: state(engStatusQ) };
+        case 'findings_by_status': return { rows: asRows(findingStatusQ.data?.statuses), query: state(findingStatusQ) };
+        case 'findings_timeline': return { rows: asRows(timelineQ.data?.timeline), query: state(timelineQ) };
+        case 'engagement_types': return { rows: asRows(engTypesQ.data?.types), query: state(engTypesQ) };
+        case 'cleanup_status': return { rows: asRows(cleanupQ.data?.distribution), query: state(cleanupQ) };
+        case 'top_contributors': return {
+            rows: (activityQ.data?.top_contributors || null)?.map((r) => ({ ...r, display: r.full_name || r.username || '—' })) ?? null,
+            query: state(activityQ),
+        };
+        case 'testcase_coverage': return { rows: asRows(tcStatsQ.data?.by_category), query: state(tcStatsQ) };
+        case 'testcase_detection': return { rows: asRows(tcStatsQ.data?.by_detection), query: state(tcStatsQ) };
+        case 'findings_by_category': return { rows: asRows(catStatsQ.data?.categories), query: state(catStatsQ) };
+        default: return { rows: null, query: IDLE_QUERY };
     }
+}
+
+/** The shell a composite / custom widget shows while its data is failed or
+ *  still loading, else null (render the widget). */
+function pendingShell(widget: DashboardWidgetDef, resolved: ResolvedChart, isEditing?: boolean, onRemove?: () => void): ReactNode {
+    if (resolved.query.isError) {
+        return (
+            <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
+                <WidgetError query={resolved.query} title="Couldn't load chart data" />
+            </WidgetShell>
+        );
+    }
+    if (resolved.query.isLoading) {
+        return (
+            <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
+                <WidgetLoading />
+            </WidgetShell>
+        );
+    }
+    return null;
 }
 
 // ── Helper: identify the label key for each data source ──────────
@@ -744,7 +870,10 @@ function pearsonR(xs: number[], ys: number[]): number {
 function HeatmapWidget({ widget, isEditing, onRemove }: {
     widget: DashboardWidgetDef; isEditing?: boolean; onRemove?: () => void;
 }) {
-    const { data: raw } = useResolvedChartData(widget);
+    const resolved = useResolvedChartData(widget);
+    const raw = resolved.data;
+    const pending = pendingShell(widget, resolved, isEditing, onRemove);
+    if (pending) return pending;
     const cells: QueryResultRow[] = Array.isArray(raw) ? raw : [];
     // Extract axis dims from the first row's labels[]; skip if not 2D.
     if (!cells.length || !Array.isArray(cells[0]?.labels) || cells[0].labels.length < 2) {
@@ -811,7 +940,10 @@ function HeatmapWidget({ widget, isEditing, onRemove }: {
 function ScatterWidget({ widget, isEditing, onRemove }: {
     widget: DashboardWidgetDef; isEditing?: boolean; onRemove?: () => void;
 }) {
-    const { data: raw } = useResolvedChartData(widget);
+    const resolved = useResolvedChartData(widget);
+    const raw = resolved.data;
+    const pending = pendingShell(widget, resolved, isEditing, onRemove);
+    if (pending) return pending;
     // Composite response? { results: [{data:[...]}, {data:[...]}] } lives on `raw`.
     const results = compositeResults(raw);
     if (!results || results.length < 2) {
@@ -857,8 +989,10 @@ function ScatterWidget({ widget, isEditing, onRemove }: {
 function RatioWidget({ widget, isEditing, onRemove, mode }: {
     widget: DashboardWidgetDef; isEditing?: boolean; onRemove?: () => void; mode: 'ratio' | 'percentage';
 }) {
-    const { data: raw } = useResolvedChartData(widget);
-    const results = compositeResults(raw);
+    const resolved = useResolvedChartData(widget);
+    const pending = pendingShell(widget, resolved, isEditing, onRemove);
+    if (pending) return pending;
+    const results = compositeResults(resolved.data);
     if (!results || results.length < 2) {
         return (
             <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
@@ -892,8 +1026,10 @@ function RatioWidget({ widget, isEditing, onRemove, mode }: {
 function DeltaWidget({ widget, isEditing, onRemove }: {
     widget: DashboardWidgetDef; isEditing?: boolean; onRemove?: () => void;
 }) {
-    const { data: raw } = useResolvedChartData(widget);
-    const results = compositeResults(raw);
+    const resolved = useResolvedChartData(widget);
+    const pending = pendingShell(widget, resolved, isEditing, onRemove);
+    if (pending) return pending;
+    const results = compositeResults(resolved.data);
     if (!results || results.length < 2) {
         return (
             <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
@@ -928,8 +1064,10 @@ function DeltaWidget({ widget, isEditing, onRemove }: {
 function OverlayWidget({ widget, isEditing, onRemove }: {
     widget: DashboardWidgetDef; isEditing?: boolean; onRemove?: () => void;
 }) {
-    const { data: raw } = useResolvedChartData(widget);
-    const results = compositeResults(raw);
+    const resolved = useResolvedChartData(widget);
+    const pending = pendingShell(widget, resolved, isEditing, onRemove);
+    if (pending) return pending;
+    const results = compositeResults(resolved.data);
     if (!results || results.length < 2) {
         return (
             <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>

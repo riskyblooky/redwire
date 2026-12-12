@@ -390,11 +390,13 @@ async def get_findings_by_status(
 async def get_engagement_types(
     start_date: str = None,
     end_date: str = None,
+    engagement_id: str = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Get distribution of engagements by type."""
-    is_admin, allowed, strip_identifiers = await apply_stats_scope(None, db, current_user)
+    """Get distribution of engagements by type. ``engagement_id`` narrows it
+    to that one engagement (the dashboard's engagement scope)."""
+    is_admin, allowed, strip_identifiers = await apply_stats_scope(engagement_id, db, current_user)
 
     query = select(
         Engagement.engagement_type,
@@ -404,7 +406,7 @@ async def get_engagement_types(
     start, end = _parse_date_range(start_date, end_date)
     if start and end:
         query = query.where(Engagement.created_at >= start, Engagement.created_at <= end)
-    query = scope_to_assignments(query, Engagement.id, None, is_admin, allowed)
+    query = scope_to_assignments(query, Engagement.id, engagement_id, is_admin, allowed)
 
     query = query.order_by(func.count(Engagement.id).desc())
     result = await db.execute(query)

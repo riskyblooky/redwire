@@ -29,7 +29,7 @@ export function useHelpDocs() {
 export function useHelpDoc(slug: string | null | undefined) {
     return useQuery<HelpDoc>({
         queryKey: ['help', 'doc', slug],
-        queryFn: async () => (await api.get<HelpDoc>(`/help/docs/${slug}`)).data,
+        queryFn: async () => (await api.get<HelpDoc>(`/help/docs/${encodeURIComponent(slug ?? '')}`)).data,
         enabled: !!slug,
         staleTime: 5 * 60_000,
     });

@@ -8,6 +8,7 @@
  */
 'use client';
 
+import { QueryError } from '@/components/ui/query-error';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Globe, Plus, Server } from 'lucide-react';
@@ -20,7 +21,8 @@ import { AssignInfraDialog, AssignmentRow } from '@/components/infrastructure/in
 export function EngagementInfraOverviewCard({ engagementId }: { engagementId: string }) {
     const canView = useGlobalPermission('infra_view');
     const canEdit = useGlobalPermission('infra_edit');
-    const { data } = useEngagementInfrastructure(canView ? engagementId : undefined);
+    const infraQuery = useEngagementInfrastructure(canView ? engagementId : undefined);
+    const { data } = infraQuery;
     const [assignOpen, setAssignOpen] = useState(false);
 
     if (!canView) return null;
@@ -43,7 +45,10 @@ export function EngagementInfraOverviewCard({ engagementId }: { engagementId: st
                 </CardTitle>
             </CardHeader>
             <CardContent className="pt-4 space-y-3">
-                {empty ? (
+                {infraQuery.isError ? (
+                    <QueryError compact title="Couldn't load infrastructure" error={infraQuery.error}
+                        onRetry={() => { void infraQuery.refetch(); }} />
+                ) : !data ? null : empty ? (
                     <p className="text-xs text-muted-foreground italic">No servers or domains assigned yet.</p>
                 ) : (
                     <>

@@ -1,5 +1,6 @@
 'use client';
 
+import { QueryError } from '@/components/ui/query-error';
 import { EmptyState } from '@/components/ui/empty-state';
 import { readPref, writePref } from '@/lib/prefs';
 import { useState, useMemo, useEffect } from 'react';
@@ -289,7 +290,7 @@ export function EvidenceTab({ engagementId }: EvidenceTabProps) {
     // several lists); the sort default is the last one this browser used.
     const evSpec = useMemo(() => evidenceListSpec(), []);
     const [ep, setEp] = useListParams(evSpec, 'e_');
-    const { data: evPage, isLoading, isFetching: evFetching } = useEngagementEvidencePage(engagementId, {
+    const { data: evPage, isLoading, isFetching: evFetching, isError: loadFailed, error: loadError, refetch: refetchList } = useEngagementEvidencePage(engagementId, {
         q: ep.q || undefined, sort_by: ep.sort, sort_order: ep.dir as 'asc' | 'desc', ...toSkipLimit(ep.page, ep.size),
     });
     // The unfiltered count, for "N of M" and the empty state.
@@ -418,6 +419,8 @@ export function EvidenceTab({ engagementId }: EvidenceTabProps) {
                     <div className="flex justify-center py-8">
                         <Spinner size="lg" className="text-primary" />
                     </div>
+                ) : loadFailed ? (
+                    <QueryError title="Couldn't load evidence" error={loadError} onRetry={() => { void refetchList(); }} />
                 ) : evidence.length === 0 ? (
                     <EmptyState icon={FileIcon} title={ep.q ? 'No evidence match your search' : 'No evidence yet'} />
                 ) : (

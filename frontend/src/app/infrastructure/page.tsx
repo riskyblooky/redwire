@@ -205,6 +205,7 @@ import { Separator } from '@/components/ui/separator';
 import { usePasswordBreachWarning } from '@/lib/hooks/use-wordlist';
 import { downloadBlob } from '@/lib/download';
 import { Spinner } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 
 // Bloom filter password warning component
 function PasswordWarning({ password }: { password: string }) {
@@ -229,12 +230,14 @@ const VAULT_TYPE_CONFIG: Record<string, { icon: LucideIcon; label: string; color
 
 function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () => void }) {
     const uploadLimits = useUploadLimits();
-    const { data: item, isLoading } = useInfraItem(itemId);
+    const itemQuery = useInfraItem(itemId);
+    const { data: item, isLoading } = itemQuery;
     const unlinkInfra = useUnlinkInfra();
 
     // Vault state
     const { data: accessCheck } = useInfraVaultAccessCheck(itemId);
-    const { data: vaultItems = [], isLoading: vaultLoading } = useInfraVault(itemId);
+    const vaultQuery = useInfraVault(itemId);
+    const { data: vaultItems = [], isLoading: vaultLoading } = vaultQuery;
     const { data: vaultAccess = [] } = useInfraVaultAccessList(itemId);
     const { data: allUsers = [] } = useUsers();
     const createVault = useCreateInfraVaultItem();
@@ -377,6 +380,17 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
         );
     }
 
+    if (!item && itemQuery.isError) {
+        return (
+            <Dialog open onOpenChange={() => onClose()}>
+                <DialogContent className="bg-slate-900 border-slate-700 text-white">
+                    <DialogHeader><DialogTitle className="sr-only">Couldn&apos;t load item</DialogTitle></DialogHeader>
+                    <QueryError title="Couldn't load this item" error={itemQuery.error} onRetry={() => { void itemQuery.refetch(); }} />
+                </DialogContent>
+            </Dialog>
+        );
+    }
+
     if (!item) return null;
 
     const typeColor = getTypeColor(item.infra_type);
@@ -479,6 +493,8 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                             <div className="flex items-center justify-center py-4">
                                                 <Spinner size="lg" className="text-primary" />
                                             </div>
+                                        ) : vaultQuery.isError ? (
+                                            <QueryError compact title="Couldn't load credentials" error={vaultQuery.error} onRetry={() => { void vaultQuery.refetch(); }} />
                                         ) : vaultItems.length === 0 ? (
                                             <p className="text-xs text-slate-500 italic py-3 text-center border border-dashed border-slate-800 rounded-lg">
                                                 No credentials stored yet.
@@ -1020,12 +1036,13 @@ function Infrastructure() {
     const { data: infraTypes = [] } = useConfigurableTypes('infra');
 
     const onServers = p.tab === 'servers';
-    const { data, isLoading, isFetching } = useInfraItems({
+    const itemsQuery = useInfraItems({
         q: p.q || undefined,
         infra_type: typeFilter || undefined,
         status: statusFilter || undefined,
         ...toSkipLimit(p.page, p.size),
     }, onServers);
+    const { data, isLoading, isFetching } = itemsQuery;
     const items = data?.items || [];
     const totalItems = data?.total || 0;
 
@@ -1167,6 +1184,8 @@ function Infrastructure() {
                     <div className="flex items-center justify-center py-20">
                         <Spinner size="xl" className="text-primary" />
                     </div>
+                ) : itemsQuery.isError ? (
+                    <QueryError title="Couldn't load infrastructure" error={itemsQuery.error} onRetry={() => { void itemsQuery.refetch(); }} />
                 ) : items.length === 0 ? (
                     <Card className="border-slate-800 bg-slate-900/30">
                         <CardContent className="flex flex-col items-center justify-center py-16 text-center">

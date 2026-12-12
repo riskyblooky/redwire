@@ -83,6 +83,7 @@ import { CustomFieldsForm } from '@/components/custom-fields/custom-fields-form'
 import { ClientStatsPanel } from '@/components/clients/client-stats-panel';
 import { apiErrorMessage } from '@/lib/api';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { QueryError } from '@/components/ui/query-error';
 import { Spinner } from '@/components/ui/spinner';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 import { activate } from '@/lib/a11y';
@@ -279,7 +280,8 @@ function TreeNode({ node, depth, expandedNodes, toggleNode, onEdit, onDelete, on
 // ============ Main Page ============
 
 export default function ClientsPage() {
-    const { data: tree, isLoading: treeLoading } = useClientTree();
+    const treeQuery = useClientTree();
+    const { data: tree, isLoading: treeLoading } = treeQuery;
     const canManage = useGlobalPermission('manage_clients');
     const { data: flatClients } = useClients();
     const { data: clientTypes = [] } = useClientTypes();
@@ -748,6 +750,8 @@ export default function ClientsPage() {
                             <div className="flex items-center justify-center py-12">
                                 <Spinner size="xl" className="text-primary" />
                             </div>
+                        ) : treeQuery.isError ? (
+                            <QueryError title="Couldn't load clients" error={treeQuery.error} onRetry={() => { void treeQuery.refetch(); }} />
                         ) : filteredTree.length === 0 ? (
                             <div className="flex flex-col items-center justify-center py-12 text-slate-500">
                                 <Building2 className="h-12 w-12 mb-3 opacity-20" />

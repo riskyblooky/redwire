@@ -17,6 +17,7 @@
 'use client';
 
 import { EmptyState } from '@/components/ui/empty-state';
+import { QueryError } from '@/components/ui/query-error';
 import { readPref, writePref } from '@/lib/prefs';
 import { fetchAllPages } from '@/lib/fetch-all';
 import { useState, useMemo, useEffect } from 'react';
@@ -487,7 +488,7 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
     const yesNo = (v: string) => (v === 'yes' ? true : v === 'no' ? false : undefined);
 
     // Data: one server page (all filters applied there) plus the facets.
-    const { data: page, isLoading, isFetching } = useAssetsPage({
+    const { data: page, isLoading, isFetching, isError: loadFailed, error: loadError, refetch: refetchList } = useAssetsPage({
         engagement_id: engagementId,
         q: parsedSearch.search || undefined,
         port: parsedSearch.port,
@@ -833,6 +834,8 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
             <CardContent>
                 {isLoading ? (
                     <PageLoader size="lg" className="py-8" />
+                ) : loadFailed ? (
+                    <QueryError title="Couldn't load assets" error={loadError} onRetry={() => { void refetchList(); }} />
                 ) : assets.length === 0 ? (
                     <EmptyState icon={Server} title={p.q || hasAssetFilters ? 'No assets match your search or filters' : 'No assets yet'} />
                 ) : (

@@ -26,6 +26,7 @@ import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { PageLoader } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useDashboardWidgets } from '@/lib/hooks/use-dashboard-widgets';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
@@ -48,8 +49,10 @@ export default function StatsPage() {
     // stale. Refresh stats when any tracked change lands on the firehose.
     useLiveInvalidate({ keys: [['stats']] });
 
-    const { data: pages = [], isLoading: pagesLoading } = useStatsPages();
-    const { data: widgets = [], isLoading: widgetsLoading } = useDashboardWidgets();
+    const pagesQuery = useStatsPages();
+    const widgetsQuery = useDashboardWidgets();
+    const { data: pages = [], isLoading: pagesLoading } = pagesQuery;
+    const { data: widgets = [], isLoading: widgetsLoading } = widgetsQuery;
     const createPage = useCreateStatsPage();
     const updatePage = useUpdateStatsPage();
     const deletePage = useDeleteStatsPage();
@@ -169,9 +172,18 @@ export default function StatsPage() {
                     )}
                 </div>
 
+                {/* The shared pages list failed: say so instead of showing only Analytics. */}
+                {pagesQuery.isError && (
+                    <QueryError compact title="Couldn't load the shared stats pages" error={pagesQuery.error}
+                        onRetry={() => { void pagesQuery.refetch(); }} />
+                )}
+
                 {/* Active tab content */}
                 {activeId === ANALYTICS_TAB ? (
                     <AnalyticsOverview />
+                ) : activePage && widgetsQuery.isError ? (
+                    <QueryError title="Couldn't load the widgets for this page" error={widgetsQuery.error}
+                        onRetry={() => { void widgetsQuery.refetch(); }} />
                 ) : activePage ? (
                     <StatsPageView
                         page={activePage}

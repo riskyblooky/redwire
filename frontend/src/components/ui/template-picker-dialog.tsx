@@ -26,6 +26,7 @@ import { TYPE_FALLBACK_HEX, typeBadgeStyle } from '@/lib/type-style';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { TECHNIQUE_MAP } from '@/lib/attack-data';
 import { Spinner } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 import { TemplateStatusBadge } from '@/components/templates/template-status-badge';
 import { track } from '@/lib/usage-features';
 import { useTemplatePicker, useRecordTemplateUse, type PickerTemplate } from '@/lib/hooks/use-template-picker';
@@ -245,6 +246,8 @@ export function TemplatePickerDialog({
                             <Spinner size="lg" className="text-indigo-400 mb-2" />
                             <p className="text-slate-500 text-sm">Loading templates...</p>
                         </div>
+                    ) : query.isError && items.length === 0 ? (
+                        <QueryError title="Couldn't load templates" error={query.error} onRetry={() => { void query.refetch(); }} />
                     ) : items.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-16">
                             <FileText className="h-10 w-10 text-slate-700 mb-3" />

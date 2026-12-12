@@ -236,7 +236,8 @@ export function useFindingsByStatus(params?: StatsParams, options?: { enabled?: 
     });
 }
 
-export function useEngagementTypeStats(params?: { startDate?: string; endDate?: string }, options?: { enabled?: boolean }) {
+/** ``engagementId`` narrows to one engagement (the dashboard scope); ``clientId`` isn't supported here. */
+export function useEngagementTypeStats(params?: Omit<StatsParams, 'clientId'>, options?: { enabled?: boolean }) {
     return useQuery<{ types: EngagementType[] }>({
         queryKey: ['stats', 'engagement-types', params],
         queryFn: async () => (await api.get(`/stats/engagement-types?${buildParams(params)}`)).data,

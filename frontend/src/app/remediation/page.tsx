@@ -86,6 +86,7 @@ import { useSetAssetRemediation, useRemediationSummary, useRemediateFinding, typ
 import { useUpdateCleanupArtifact, type CleanupArtifact } from '@/lib/hooks/use-cleanup-artifacts';
 import { cleanupStatusStyle, CLEANUP_STATUS_STYLE, cleanupArtifactType } from '@/lib/cleanup-status';
 import { Spinner } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { activate } from '@/lib/a11y';
 
@@ -109,7 +110,8 @@ export default function RemediationPage() {
     const statuses = useFindingStatuses();
     const remediationTarget = statuses.one('remediation_target');
     const remediationLabel = statuses.label(remediationTarget);
-    const { data: engagements = [], isLoading: isLoadingEngagements } = useEngagements();
+    const engagementsQuery = useEngagements();
+    const { data: engagements = [], isLoading: isLoadingEngagements } = engagementsQuery;
     const [selectedEngagementId, setSelectedEngagementId] = useState('');
     const [searchFilter, setSearchFilter] = useState('');
     const [severityFilter, setSeverityFilter] = useState('ALL');
@@ -140,7 +142,8 @@ export default function RemediationPage() {
     const [isViewCleanupOpen, setIsViewCleanupOpen] = useState(false);
 
     // Fetch remediation summary
-    const { data: summary, isLoading: isLoadingSummary } = useRemediationSummary(selectedEngagementId || undefined);
+    const summaryQuery = useRemediationSummary(selectedEngagementId || undefined);
+    const { data: summary, isLoading: isLoadingSummary } = summaryQuery;
 
     // Toggle asset remediation
     const toggleRemediation = useSetAssetRemediation({
@@ -335,8 +338,13 @@ export default function RemediationPage() {
                     </CardContent>
                 </Card>
 
+                {/* The engagement list itself failed: the picker would just say "No engagement found". */}
+                {!selectedEngagementId && engagementsQuery.isError && (
+                    <QueryError title="Couldn't load engagements" error={engagementsQuery.error} onRetry={() => { void engagementsQuery.refetch(); }} />
+                )}
+
                 {/* No engagement selected */}
-                {!selectedEngagementId && (
+                {!selectedEngagementId && !engagementsQuery.isError && (
                     <div className="flex flex-col items-center justify-center py-20 border border-dashed border-slate-800 rounded-xl">
                         <ClipboardCheck className="h-16 w-16 text-slate-700 mb-4" />
                         <p className="text-slate-400 text-lg font-medium">Select an engagement above</p>
@@ -349,6 +357,10 @@ export default function RemediationPage() {
                     <div className="flex items-center justify-center py-20">
                         <Spinner size="xl" className="text-green-500" />
                     </div>
+                )}
+
+                {selectedEngagementId && !summary && summaryQuery.isError && (
+                    <QueryError title="Couldn't load remediation progress" error={summaryQuery.error} onRetry={() => { void summaryQuery.refetch(); }} />
                 )}
 
                 {/* Dashboard Content */}

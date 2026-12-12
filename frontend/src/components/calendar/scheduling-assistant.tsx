@@ -1,5 +1,6 @@
 'use client';
 
+import { QueryError } from '@/components/ui/query-error';
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -157,7 +158,7 @@ export function SchedulingAssistant({
     const effectiveStart = rangeStart;
     const effectiveEnd = rangeEnd;
 
-    const { data: availability = [], isLoading } = useTeamAvailability(effectiveStart, effectiveEnd);
+    const { data: availability = [], isLoading, isError: availabilityFailed, error: availabilityError, refetch: refetchAvailability } = useTeamAvailability(effectiveStart, effectiveEnd);
 
     const totalDays = Math.max(differenceInDays(effectiveEnd, effectiveStart), 1);
 
@@ -693,6 +694,9 @@ export function SchedulingAssistant({
                     <div className="flex items-center justify-center py-6">
                         <Spinner size="lg" className="text-primary" />
                     </div>
+                ) : availabilityFailed ? (
+                    <QueryError compact title="Couldn't load team availability" error={availabilityError}
+                        onRetry={() => { void refetchAvailability(); }} />
                 ) : (
                     <div className="space-y-1">
                         {/* Render user rows: assigned group first, then separator, then others */}
