@@ -4,6 +4,23 @@ All notable user-facing changes to RedWire. This file is the source for the
 in-app **What's New** modal and the `/changelog` page — each `## [version] — date`
 section becomes one release entry.
 
+## [Unreleased]
+
+### Added
+- **Draft with AI.** Finding and test case fields, finding and test case templates, report builder and report layout template sections, the runbook template description, and an engagement's description, scope and objectives get a *Draft with AI* button. Once the field has text it reads *Redraft*. It writes the field from the record's other fields and shows a preview; nothing goes in until you choose Insert, Replace or Append, and nothing is saved until the field is. Report sections draw on the engagement's facts, findings and test cases, limited to what you can view. A test case's actual result is never drafted.
+- Report builder sections now also offer the editor's Ask AI and Review panel.
+- **Domains on the Infrastructure page.** A new Domains tab tracks each domain's registrar, purchase and expiry dates, auto-renew, status (Available, In use, Burned, Expired, Retired), burned date and reason, categorisation and health notes, DNS provider and the servers it points at. The list counts down to expiry (amber under 30 days, red under 14) and filters by status and "expiring soon".
+- **Engagement usage history for servers and domains.** Assign a server or domain to an engagement with a purpose and start date, end it when the engagement is done, and see every engagement that used it. The engagement overview has an Infrastructure card listing what's assigned. Assigning a burned domain, or one already used against the same client, asks you to confirm first.
+- **Domain expiry alerts.** A daily check notifies everyone with `infra_edit` 30, 14 and 3 days before a domain expires and when it lapses, once each. Lapsed domains are marked Expired unless they auto-renew. The interval is `DOMAIN_EXPIRY_CHECK_INTERVAL`.
+- **On-demand DNS check** (Admin › Policies › Infrastructure domains, off by default). Looks up a domain's A, AAAA and CNAME records and says whether they point at its linked servers. It runs only when someone clicks Check now.
+- **Automation triggers:** infrastructure assigned to an engagement, domain marked burned, and domain expiring.
+- Infrastructure servers, domains and assignments are recorded in the activity log, and a server's type must be one of the configured infrastructure types.
+- Global search (`infra:`) and the MCP tools (`list_infra_domains`) cover domains.
+
+### Changed
+- **AI Review gives a verdict.** A review opens with an Assessment (Ready, Needs work or Not ready), then lists what's blocking, what's worth fixing, polish, and what to keep. It also checks the field against the record's facts, such as severity and CVSS.
+- **The AI writing guidance is RedWire's own.** The vendored GPL-3.0 `yeswehack/claude-kit` skills are gone; the review checklist, field-writing and evidence guidance live in `backend/ai_skills/` under RedWire's Apache-2.0 licence.
+
 ## [2.2.0] — 2026-12-11
 
 ### Upgrade notes
