@@ -3,6 +3,9 @@
  *
  * Per-engagement remediation tracker with two tabs:
  *
+ * Before an engagement is picked: the cross-engagement queue
+ * (`RemediationQueueTable`, GET /remediation/queue); a row selects it.
+ *
  * **Findings tab**
  *  - Engagement selector dropdown.
  *  - Summary metric strip: Total Findings, Remediation %, Open Findings,
@@ -89,6 +92,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { QueryError } from '@/components/ui/query-error';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { activate } from '@/lib/a11y';
+import { RemediationQueueTable } from '@/components/remediation/remediation-queue-table';
 
 // ── Config Maps ───────────────────────────────────────────────────
 
@@ -131,7 +135,7 @@ export default function RemediationPage() {
     // ── Live updates via WebSocket ───────────────────────────────
     useLiveInvalidate({
         types: ['finding', 'asset', 'cleanup_artifact'],
-        keys: [['remediation-summary'], ['findings'], ['cleanup-artifacts']],
+        keys: [['remediation-summary'], ['remediation-queue'], ['findings'], ['cleanup-artifacts']],
     });
 
     // Remediation prompt dialog
@@ -334,6 +338,12 @@ export default function RemediationPage() {
                                     </Command>
                                 </PopoverContent>
                             </Popover>
+                            {selectedEngagementId && (
+                                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground"
+                                    onClick={() => setSelectedEngagementId('')}>
+                                    All engagements
+                                </Button>
+                            )}
                         </div>
                     </CardContent>
                 </Card>
@@ -343,13 +353,9 @@ export default function RemediationPage() {
                     <QueryError title="Couldn't load engagements" error={engagementsQuery.error} onRetry={() => { void engagementsQuery.refetch(); }} />
                 )}
 
-                {/* No engagement selected */}
-                {!selectedEngagementId && !engagementsQuery.isError && (
-                    <div className="flex flex-col items-center justify-center py-20 border border-dashed border-slate-800 rounded-xl">
-                        <ClipboardCheck className="h-16 w-16 text-slate-700 mb-4" />
-                        <p className="text-slate-400 text-lg font-medium">Select an engagement above</p>
-                        <p className="text-slate-500 text-sm mt-1">to view its remediation progress and manage findings</p>
-                    </div>
+                {/* No engagement selected: the cross-engagement queue; a row selects its engagement. */}
+                {!selectedEngagementId && (
+                    <RemediationQueueTable onSelect={setSelectedEngagementId} />
                 )}
 
                 {/* Loading */}

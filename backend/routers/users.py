@@ -23,6 +23,8 @@ logger = logging.getLogger(__name__)
 
 from utils.security_events import record_security_event
 
+from schemas.work_queue import MyQueue
+
 router = APIRouter(prefix="/users", tags=["users"])
 
 
@@ -63,6 +65,21 @@ async def get_current_user_info(
 ):
     """Get current user information."""
     return current_user
+
+@router.get("/me/queue", response_model=MyQueue)
+async def get_my_queue(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """What is waiting on the caller, counted per group with the first five
+    of each: findings in a review status they'd be asked to review (member
+    of the engagement with finding_view, not the author, not yet answered),
+    unread mentions, engagements they're assigned to that end within seven
+    days, and, for a template curator, submissions waiting in the libraries
+    they manage (null otherwise). Every group is scoped like its own pages."""
+    from utils.work_queue import my_queue
+    return await my_queue(db, current_user)
+
 
 @router.get("/me/permissions", response_model=list[str])
 async def get_my_global_permissions(

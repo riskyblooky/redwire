@@ -58,6 +58,7 @@ from models.plugin import PluginState, PluginSetting
 from models.spray import SprayCampaign, SprayResult
 from models.markdown_image import MarkdownImage
 from models.recovery_code import RecoveryCode
+from models.saved_view import SavedView
 
 __all__ = [
     "User",
@@ -171,4 +172,5 @@ __all__ = [
     "SprayCampaign",
     "SprayResult",
     "RecoveryCode",
+    "SavedView",
 ]

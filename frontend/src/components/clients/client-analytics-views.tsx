@@ -37,6 +37,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
 import { SEVERITY_BADGE, SEVERITY_HEX } from '@/lib/severity';
+import { CountLink } from '@/components/ui/count-link';
 import { formatDate } from '@/lib/dates';
 import { parseDateOnly } from '@/lib/utils';
 import type { AnalyticsRange, ClientAnalytics, RecurringFinding } from '@/lib/hooks/use-clients';
@@ -85,7 +86,10 @@ function monthLabel(ym: string): string {
 
 // ───────────────────────────── Overview ─────────────────────────────
 
-export function RemediationSummary({ data }: { data: ClientAnalytics }) {
+/** ``openHref``: the findings list of the open findings counted here, when
+ *  the caller's list scope matches (the panel decides). The ageing buckets
+ *  are age ranges the list can't filter on, so they don't link. */
+export function RemediationSummary({ data, openHref }: { data: ClientAnalytics; openHref?: string | null }) {
     const r = data.remediation;
     return (
         <div className="space-y-3">
@@ -113,7 +117,7 @@ export function RemediationSummary({ data }: { data: ClientAnalytics }) {
             <div className="rounded-lg border border-slate-800 bg-slate-900/30 p-3">
                 <div className="flex items-center justify-between mb-2">
                     <span className="text-[10px] uppercase tracking-wider text-slate-500">Open findings by age</span>
-                    <span className="text-[11px] text-muted-foreground">{r.open} open</span>
+                    <CountLink href={openHref} className="text-[11px] text-muted-foreground">{r.open} open</CountLink>
                 </div>
                 <div className="overflow-x-auto">
                     <table className="w-full text-xs">

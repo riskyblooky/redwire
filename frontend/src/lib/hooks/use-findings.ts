@@ -12,6 +12,10 @@ export interface Finding {
     custom_fields?: Record<string, unknown>;
     id: string;
     engagement_id: string;
+    /** Set by the global list (GET /<list>) for its Engagement / Client columns. */
+    engagement_name?: string | null;
+    client_id?: string | null;
+    client_name?: string | null;
     title: string;
     category: string | null;
     description: string;
@@ -131,7 +135,11 @@ export type FindingListItem = Omit<Finding, 'impact' | 'technical_details' | 'st
 
 /** Query parameters of ``GET /findings`` for one server page. */
 export interface FindingPageParams {
-    engagement_id?: string;
+    /** One engagement (the engagement tabs) or several (the global list's filter). */
+    engagement_id?: string | string[];
+    /** Client ids; with include_descendants (default true) their sub-clients too. */
+    client_id?: string[];
+    include_descendants?: boolean;
     q?: string;
     severity?: string[];
     status?: string[];
@@ -139,6 +147,7 @@ export interface FindingPageParams {
     tag?: string[];
     created_by?: string;
     created_after?: string;
+    created_before?: string;
     sort_by?: string;
     sort_order?: 'asc' | 'desc';
     skip: number;
@@ -148,7 +157,7 @@ export interface FindingPageParams {
 /** One page of findings plus the total matching the filters. Keeps the
  *  current page on screen while the next one loads. */
 export function useFindingsPage(params: FindingPageParams, enabled: boolean = true) {
-    const allowed = useEngagementViewGate(params.engagement_id, 'finding_view');
+    const allowed = useEngagementViewGate(typeof params.engagement_id === 'string' ? params.engagement_id : undefined, 'finding_view');
     return useQuery({
         queryKey: ['findings', 'page', params],
         queryFn: () => fetchPage<FindingListItem>('/findings', { ...params }),

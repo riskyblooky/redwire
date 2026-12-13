@@ -2,8 +2,12 @@
  * findings/page.tsx — Findings List Page
  *
  * Sortable, searchable table of all findings across every engagement.
- * Columns: title, severity (with icon), status, unresolved discussions,
- * primary asset, and created date. Supports:
+ * Columns: title, severity (with icon), status, engagement, client,
+ * unresolved discussions, primary asset, and created date. Supports:
+ *  - Filters (severity, status, category, created range, tag, engagement,
+ *    client) in the
+ *    URL (lib/list-filters), so numbers elsewhere can link here
+ *  - Saved views (personal, pinned ones as chips)
  *  - Column-header sort (title, severity, status, date) with localStorage persistence
  *  - Relevance-ranked search across title, description, and asset names
  *  - Per-row action buttons (view, edit, delete) permission-gated per engagement
@@ -16,7 +20,6 @@ import { QueryError } from '@/components/ui/query-error';
 import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { activate } from '@/lib/a11y';
 import { readPref, writePref } from '@/lib/prefs';
-import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { useState, useEffect, useMemo, Suspense, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
@@ -36,9 +39,20 @@ import {
 } from '@/components/ui/table';
 import { CustomFieldListHeads, CustomFieldListCells } from '@/components/custom-fields/custom-field-list-columns';
 import { Plus, Search, Eye, Pencil, Trash2, Bug, AlertTriangle, AlertCircle, Info, ShieldAlert, MessageSquare, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
-import { useFindingsPage, useDeleteFinding, type FindingListItem } from '@/lib/hooks/use-findings';
+import { useFindingsPage, useFindingFacets, useDeleteFinding, type FindingListItem } from '@/lib/hooks/use-findings';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
+import {
+    FINDING_FILTERS, SEVERITIES, clearedFilters, filterKeys, filtersToApiParams, hasActiveFilters, pruneFilters,
+    type FindingFilters,
+} from '@/lib/list-filters';
+import { ListFilterBar, FilterField, useScopeReference } from '@/components/lists/list-filter-bar';
+import { SavedViewsBar } from '@/components/lists/saved-views-bar';
+import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
+import { DateRangeFilter } from '@/components/ui/date-range-filter';
+import { useFindingStatuses, useFindingStatusCatalog } from '@/lib/hooks/use-finding-statuses';
+import { useTags } from '@/lib/hooks/use-tags';
+import { Tag as TagIcon } from 'lucide-react';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useHasPermissionSomewhere } from '@/lib/hooks/use-engagements';
@@ -82,6 +96,15 @@ const FindingRow = ({ finding, router, severityColors, getSeverityIcon, handleDe
                 <Badge variant="outline" style={statuses.badgeStyle(finding.status)}>
                     {statuses.label(finding.status)}
                 </Badge>
+            </TableCell>
+            <TableCell className="text-sm max-w-[12rem]">
+                <Link href={`/engagements/${finding.engagement_id}`} onClick={(e) => e.stopPropagation()}
+                    className="block truncate text-slate-300 hover:text-primary hover:underline underline-offset-4">
+                    {finding.engagement_name ?? '—'}
+                </Link>
+            </TableCell>
+            <TableCell className="text-slate-400 text-sm max-w-[10rem] truncate">
+                {finding.client_name || '—'}
             </TableCell>
             <TableCell>
                 {finding.unresolved_thread_count && finding.unresolved_thread_count > 0 ? (
@@ -132,6 +155,7 @@ function findingsPageSpec() {
         dir: { kind: 'enum', values: ['asc', 'desc'], default: readPref('redwire_sort_findings_order') === 'asc' ? 'asc' : 'desc' },
         page: { kind: 'int', default: 1, min: 1 },
         size: { kind: 'int', default: 50, min: 1, max: 500 },
+        ...FINDING_FILTERS,
     } satisfies ParamSpec;
 }
 
@@ -152,9 +176,29 @@ function FindingsList() {
     const sortField = p.sort as SortField;
     const sortOrder = p.dir as SortOrder;
 
+    // Filters from the URL, less any value that no longer resolves (a
+    // deleted tag or status, an engagement / client the caller can't see).
+    // The request waits for the lists an id filter is checked against.
+    const scope = useScopeReference();
+    const { data: tags } = useTags('finding');
+    const { data: statusCatalog } = useFindingStatusCatalog();
+    const { data: facets } = useFindingFacets();
+    const statuses = useFindingStatuses();
+    const filters = useMemo(() => pruneFilters(
+        Object.fromEntries(filterKeys('findings').map((k) => [k, p[k]])) as FindingFilters,
+        {
+            engagement_id: scope.engagementIds, client_id: scope.clientIds,
+            tag: tags?.map((t) => t.id), status: statusCatalog?.statuses.map((st) => st.key),
+        },
+    ), [p, scope.engagementIds, scope.clientIds, tags, statusCatalog]);
+    const referencesReady = (!p.engagement_id.length || !!scope.engagementIds)
+        && (!p.client_id.length || !!scope.clientIds) && (!p.tag.length || !!tags);
+    const filtering = hasActiveFilters('findings', filters);
+
     const { data: page, isLoading, isFetching, error, refetch } = useFindingsPage({
         q: p.q || undefined, sort_by: p.sort, sort_order: sortOrder, ...toSkipLimit(p.page, p.size),
-    });
+        ...filtersToApiParams(filters),
+    }, referencesReady);
     const findings = page?.rows ?? [];
     const total = page?.total ?? 0;
     const deleteFinding = useDeleteFinding();
@@ -230,9 +274,11 @@ function FindingsList() {
                     </Button>}
                 </>} />
 
+                <SavedViewsBar resource="findings" />
+
                 {/* Search and Filters */}
                 <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
-                    <CardContent className="pt-6">
+                    <CardContent className="pt-6 space-y-4">
                         <div className="flex gap-4">
                             <div className="relative flex-1">
                                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -244,6 +290,50 @@ function FindingsList() {
                                 />
                             </div>
                         </div>
+                        <ListFilterBar
+                            scope={scope}
+                            engagementIds={filters.engagement_id} clientIds={filters.client_id}
+                            includeDescendants={filters.include_descendants !== 'false'}
+                            active={filtering}
+                            onScopeChange={setP}
+                            onClear={() => { setSearchTerm(''); setP({ ...clearedFilters('findings'), q: '' }); }}
+                        >
+                            <FilterField label="Severity">
+                                <MultiSelectFilter
+                                    label="All severities" countNoun="severity" countNounPlural="severities" searchable={false}
+                                    options={SEVERITIES.map((sv) => ({ value: sv, label: sv, badgeClass: severityColors[sv] }))}
+                                    selected={filters.severity} onChange={(v) => setP({ severity: v })}
+                                />
+                            </FilterField>
+                            <FilterField label="Status">
+                                <MultiSelectFilter
+                                    label="All statuses" countNoun="status" countNounPlural="statuses"
+                                    options={statuses.list.map((st) => ({ value: st.key, label: st.label, color: st.color }))}
+                                    selected={filters.status} onChange={(v) => setP({ status: v })}
+                                    searchPlaceholder="Search statuses…"
+                                />
+                            </FilterField>
+                            <FilterField label="Category">
+                                <MultiSelectFilter
+                                    label="All categories" countNoun="category" countNounPlural="categories"
+                                    options={[...new Set([...(facets?.categories ?? []), ...filters.category])].map((c) => ({ value: c, label: c }))}
+                                    selected={filters.category} onChange={(v) => setP({ category: v })}
+                                    searchPlaceholder="Search categories…"
+                                />
+                            </FilterField>
+                            <FilterField label="Created">
+                                <DateRangeFilter from={filters.created_after} to={filters.created_before}
+                                    onChange={(from, to) => setP({ created_after: from, created_before: to })} />
+                            </FilterField>
+                            <FilterField label="Tags">
+                                <MultiSelectFilter
+                                    label="All tags" icon={TagIcon} countNoun="tag"
+                                    options={(tags ?? []).map((t) => ({ value: t.id, label: t.name, color: t.color }))}
+                                    selected={filters.tag} onChange={(v) => setP({ tag: v })}
+                                    searchPlaceholder="Search tags…"
+                                />
+                            </FilterField>
+                        </ListFilterBar>
                     </CardContent>
                 </Card>
 
@@ -290,6 +380,8 @@ function FindingsList() {
                                                     Status <SortIcon field="status" />
                                                 </div>
                                             </TableHead>
+                                            <TableHead className="text-slate-300 font-semibold">Engagement</TableHead>
+                                            <TableHead className="text-slate-300 font-semibold">Client</TableHead>
                                             <TableHead className="text-slate-300 font-semibold">Discussions</TableHead>
                                             <TableHead className="text-slate-300 font-semibold">Asset</TableHead>
                                             <TableHead
@@ -307,8 +399,8 @@ function FindingsList() {
                                     <TableBody>
                                         {sortedFindings.length === 0 ? (
                                             <TableRow>
-                                                <TableCell colSpan={7} className="p-0">
-                                                    <EmptyState icon={Bug} title={p.q ? 'No findings match your search' : 'No findings yet'} />
+                                                <TableCell colSpan={10} className="p-0">
+                                                    <EmptyState icon={Bug} title={filtering ? 'No findings match your filters' : p.q ? 'No findings match your search' : 'No findings yet'} />
                                                 </TableCell>
                                             </TableRow>
                                         ) : (

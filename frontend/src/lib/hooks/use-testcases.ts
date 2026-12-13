@@ -9,6 +9,10 @@ export interface TestCase {
     custom_fields?: Record<string, unknown>;
     id: string;
     engagement_id: string;
+    /** Set by the global list (GET /<list>) for its Engagement / Client columns. */
+    engagement_name?: string | null;
+    client_id?: string | null;
+    client_name?: string | null;
     parent_id: string | null;
     title: string;
     category: string;
@@ -152,12 +156,17 @@ export function useTestCases(engagementId?: string, enabled: boolean = true) {
  *  ``tree`` the page is of top-level test cases plus all their descendants,
  *  and the total counts the top-level ones. */
 export interface TestCasePageParams {
-    engagement_id?: string;
+    /** One engagement (the engagement tabs) or several (the global list's filter). */
+    engagement_id?: string | string[];
+    /** Client ids; with include_descendants (default true) their sub-clients too. */
+    client_id?: string[];
+    include_descendants?: boolean;
     q?: string;
     category?: string[];
     tag?: string[];
     executed?: boolean;
-    result?: 'passed' | 'failed';
+    /** Run and passed / failed / with no result, or not run; any of them (one value also accepted). */
+    result?: 'passed' | 'failed' | ('passed' | 'failed' | 'no_result' | 'not_run')[];
     /** Detection result keys; any of them. */
     detection?: string[];
     created_by?: string;
@@ -170,7 +179,7 @@ export interface TestCasePageParams {
 }
 
 export function useTestCasesPage(params: TestCasePageParams, enabled: boolean = true) {
-    const allowed = useEngagementViewGate(params.engagement_id, 'testcase_view');
+    const allowed = useEngagementViewGate(typeof params.engagement_id === 'string' ? params.engagement_id : undefined, 'testcase_view');
     return useQuery({
         queryKey: ['testcases', 'page', params],
         queryFn: () => fetchPage<TestCase>('/testcases', { ...params }),

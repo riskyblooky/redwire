@@ -388,6 +388,7 @@ SYSTEM_WIDGETS = [
     {"id": "sys-top-findings", "name": "Top Critical Findings", "widget_type": "list", "data_source": "top_findings", "size": "medium", "category": "findings", "icon": "AlertTriangle", "config": {"list_type": "findings"}},
     {"id": "sys-upcoming", "name": "Upcoming Engagements", "widget_type": "list", "data_source": "upcoming_engagements", "size": "medium", "category": "engagements", "icon": "Calendar", "config": {"list_type": "upcoming"}},
     {"id": "sys-team-util", "name": "Team Utilization", "widget_type": "gauge", "data_source": "team_utilization", "size": "small", "category": "operators", "icon": "Users", "config": {}},
+    {"id": "sys-my-queue", "name": "My Queue", "widget_type": "list", "data_source": "my_queue", "size": "medium", "category": "overview", "icon": "CheckSquare", "config": {"list_type": "my_queue"}},
     {"id": "sys-activity-feed", "name": "Recent Activity", "widget_type": "list", "data_source": "recent_activity", "size": "large", "category": "overview", "icon": "Activity", "config": {"list_type": "activity"}},
     # Stats page charts available as widgets
     {"id": "sys-engagement-types", "name": "Engagements by Type", "widget_type": "pie_chart", "data_source": "engagement_types", "size": "medium", "category": "engagements", "icon": "Briefcase", "config": {}},

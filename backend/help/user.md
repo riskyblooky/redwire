@@ -66,6 +66,12 @@ icons and colours are the same ones you'll see in the app:
 
 Each tab loads its data on demand, and the count badges show live totals.
 
+An asset's page has a **Seen Before** card: the other engagements where the same
+host or domain appeared (its identifier matched ignoring case and surrounding
+spaces, as imports match duplicates), with the client, dates, whether it was
+pwned there and its finding count there. Only engagements you can view are
+listed.
+
 ## <span class="rw-icon rw-icon-Bug text-red-400"></span> Findings
 
 The core of the work. To raise one, open **Findings → New Finding**:
@@ -92,6 +98,31 @@ view or **restore** a previous version.
 | <span class="text-yellow-500 font-bold">Medium</span> | Real risk, needs the right conditions. |
 | <span class="text-blue-400 font-bold">Low</span> | Minor / limited impact. |
 | <span class="text-slate-400 font-bold">Info</span> | Informational, no direct risk. |
+
+### Lists across engagements: filters and saved views
+
+The **Findings**, **Test Cases** and **Assets** pages in the main menu list
+records from every engagement you can view, with **Engagement** and **Client**
+columns. Filter them by:
+
+- **Findings**: severity, status, category, created date, tag, engagement,
+  client.
+- **Test Cases**: result (passed, failed, executed with no result, not run),
+  detection result, category, tag, engagement, client. While filtering, the
+  list is flat rather than a tree.
+- **Assets**: type, compromised, engagement, client.
+
+Picking a client includes its sub-clients unless you turn **Include
+sub-clients** off. **Clear filters** resets them. Filters live in the address
+bar, so the back button, a reload and a copied link all keep them. Numbers on
+the dashboard, Stats and client pages that a list can show exactly link to
+that list with the matching filters.
+
+**Save view** keeps the current filters, search and sort under a name. Views
+are personal: only you see them. **Pinned** views show as chips above the
+filters and in the command palette; the **Views** menu opens, pins, renames,
+updates or deletes them. If a saved filter points at something that no longer
+exists, such as a deleted tag, that filter is ignored.
 
 ## <span class="rw-icon rw-icon-Paperclip text-pink-400"></span> Evidence
 
@@ -269,6 +300,11 @@ On **Stats**, the client picker narrows the findings, engagements, test case and
 cleanup numbers to one client and its sub-clients. The **Clients** tab there has
 one row per client.
 
+**Remediation** opens on a queue of every engagement you can view that has
+findings: its remediation % (as above), open criticals and highs, pending
+cleanup items and the age of its oldest open finding. Sort by any column or
+search; click a row to work that engagement's findings and cleanup.
+
 ## <span class="rw-icon rw-icon-BookOpen text-primary"></span> Templates
 
 Templates let you standardise work so you're not rebuilding it every engagement.
@@ -431,6 +467,11 @@ automation actions). The full **Notifications** page lets you search, filter,
 sort, and mark read/unread. In your **Profile** you can opt in to **email**
 notifications and mute categories you don't care about.
 
+The **My queue** dashboard widget lists what's waiting on you: findings in a
+review status on your engagements (not your own, not yet reviewed by you),
+unread mentions, your engagements ending within seven days and, if you curate a
+template library, submissions waiting for review.
+
 ## <span class="rw-icon rw-icon-Bot text-primary"></span> AI assistant
 
 The in-app AI chat answers questions about your engagements and runs read-only
@@ -448,6 +489,7 @@ you can see.
 - **Command palette** — press **Ctrl / Cmd-K** for quick navigation and create
   actions, plus vim-style key sequences (e.g. `g e` → engagements, `n f` → new
   finding).
+  Your pinned saved views are listed under **Saved views**.
 
 ## <span class="rw-icon rw-icon-UserCircle text-primary"></span> Your profile
 

@@ -11,7 +11,7 @@ import { useState, type ComponentType } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
-    CheckCircle, CheckSquare, Clock, Copy, ExternalLink, EyeOff, Key, Link2, Lock, Plus, Radar, Shield,
+    Bug, CheckCircle, CheckSquare, Clock, Copy, ExternalLink, EyeOff, History, Key, Link2, Lock, Plus, Radar, Shield,
     Skull, Sparkles, StickyNote, User, X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 import { InlineTextField } from '@/components/ui/inline/inline-text-field';
 import { InlineMarkdownField } from '@/components/ui/inline/inline-markdown-field';
 import { InlineComboboxField, type InlineComboboxOption } from '@/components/ui/inline/inline-combobox-field';
@@ -29,12 +30,15 @@ import DiscussionSection from '@/components/discussions/discussion-section';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import type { AssignedUser } from '@/lib/hooks/use-engagements';
 import type { FindingListItem } from '@/lib/hooks/use-findings';
+import { useAssetSeenBefore, type AssetSeenBeforeRow } from '@/lib/hooks/use-asset-seen-before';
 import { useAuthStore } from '@/stores/auth-store';
 import { buildAssetContext } from '@/lib/ai-entity-context';
 import { copyText } from '@/lib/clipboard';
 import { activate } from '@/lib/a11y';
 import { SEVERITY_BADGE } from '@/lib/severity';
-import { cn } from '@/lib/utils';
+import { cn, parseDateOnly } from '@/lib/utils';
+import { formatDate } from '@/lib/dates';
+import { ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
 import type { Asset, AssetPort } from '@/lib/types';
 import {
     assetPorts, assetTestcases, assetVaultItems, assetCleanups,
@@ -582,6 +586,76 @@ export function AssetLinkedResources({ asset, engagementId, findings, notes, onN
                 onOpenChange={(o) => !o && setViewCleanup(null)}
             />
         </>
+    );
+}
+
+// ── Seen before ──────────────────────────────────────────────────────
+
+function engagementDates(r: AssetSeenBeforeRow): string {
+    const start = r.start_date ? formatDate(parseDateOnly(r.start_date)) : '';
+    const end = r.end_date ? formatDate(parseDateOnly(r.end_date)) : '';
+    if (start && end) return `${start} – ${end}`;
+    return start || (end ? `until ${end}` : 'No dates');
+}
+
+/** Other engagements (that the viewer can see) where the same host or
+ *  domain appeared, matched on the trimmed, case-insensitive identifier
+ *  (GET /assets/{id}/seen-before): client, dates, whether it was pwned
+ *  there and its finding count there. */
+export function AssetSeenBefore({ asset, onNavigate }: {
+    asset: Asset;
+    /** Called when a row navigates away (the sheet closes itself). */
+    onNavigate?: () => void;
+}) {
+    const q = useAssetSeenBefore(asset.id);
+    if (q.isLoading) {
+        return <div className="flex justify-center py-6"><Spinner className="text-muted-foreground" /></div>;
+    }
+    if (q.isError) {
+        return <QueryError compact title="Couldn't load other engagements" error={q.error} onRetry={() => { void q.refetch(); }} />;
+    }
+    const items = q.data?.items ?? [];
+    if (items.length === 0) {
+        return (
+            <p className="text-sm text-muted-foreground italic py-2">
+                Not seen in any other engagement you can view.
+            </p>
+        );
+    }
+    return (
+        <ul className="space-y-2">
+            {items.map(r => (
+                <li key={r.asset_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 rounded-lg border border-border bg-secondary/30">
+                    <div className="min-w-0 flex-1">
+                        <Link href={`/engagements/${r.engagement_id}`} onClick={onNavigate}
+                            className="font-semibold text-foreground hover:text-primary hover:underline truncate block">
+                            {r.engagement_name}
+                        </Link>
+                        <p className="text-xs text-muted-foreground truncate">
+                            {r.client_name || 'No client'} · {engagementDates(r)}
+                            {' · '}{ENGAGEMENT_STATUS_LABELS[r.engagement_status] ?? r.engagement_status}
+                        </p>
+                    </div>
+                    {r.is_pwned ? (
+                        <Badge variant="outline" className="bg-red-500/10 text-red-400 border-red-500/30 text-[10px] gap-1">
+                            <Skull className="h-3 w-3" aria-hidden /> Pwned
+                        </Badge>
+                    ) : (
+                        <Badge variant="outline" className="text-muted-foreground border-border text-[10px]">Not pwned</Badge>
+                    )}
+                    {r.finding_count !== null && (
+                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums"
+                            title="Findings on this asset in that engagement">
+                            <Bug className="h-3 w-3" aria-hidden /> {r.finding_count} finding{r.finding_count === 1 ? '' : 's'}
+                        </span>
+                    )}
+                    <Link href={`/assets/${r.asset_id}?engagementId=${r.engagement_id}`} onClick={onNavigate}
+                        className="text-xs text-primary hover:underline inline-flex items-center gap-1">
+                        <History className="h-3 w-3" aria-hidden /> Open asset
+                    </Link>
+                </li>
+            ))}
+        </ul>
     );
 }
 

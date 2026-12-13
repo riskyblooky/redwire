@@ -151,6 +151,11 @@ class FindingListItemResponse(read_fields(FindingBase, exclude=FINDING_LIST_OMIT
     cleanup_artifacts: list[LinkedCleanupArtifactResponse] = []
     attack_technique_ids: list[str] = []
     unresolved_thread_count: int = 0
+    # Filled in by the global list (GET /findings) for its Engagement and
+    # Client columns; None elsewhere.
+    engagement_name: Optional[str] = None
+    client_id: Optional[str] = None
+    client_name: Optional[str] = None
 
     @computed_field
     @property

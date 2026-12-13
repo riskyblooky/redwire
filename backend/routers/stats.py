@@ -206,10 +206,10 @@ async def get_severity_distribution(
         func.count(Finding.id).label('count')
     ).group_by(Finding.severity)
 
-    # Apply date filtering if provided
-    if start_date and end_date:
-        start = parse_iso_utc(start_date)
-        end = parse_iso_utc(end_date)
+    # A bare end date counts that whole day, as the other finding charts do
+    # (it stopped at the day's first instant, leaving today out).
+    start, end = _parse_date_range(start_date, end_date)
+    if start and end:
         query = query.where(Finding.created_at >= start, Finding.created_at <= end)
 
     query = _in_client(scope_to_assignments(query, Finding.engagement_id, engagement_id, is_admin, allowed), Finding.engagement_id, client_engs)

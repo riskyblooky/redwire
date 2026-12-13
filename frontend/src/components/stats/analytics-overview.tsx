@@ -35,6 +35,8 @@
  */
 'use client';
 
+import { listFilterHref } from '@/lib/list-filters';
+import { CountLink, useCanLinkCounts } from '@/components/ui/count-link';
 import { Spinner } from '@/components/ui/spinner';
 import { useDetectionResults } from '@/lib/hooks/use-detection-results';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
@@ -121,16 +123,20 @@ function SectionError({ query, height = 300 }: { query: { error: unknown; refetc
 
 
 // ─── Stat card helper ───
-function StatCard({ title, value, subtitle, icon: Icon, color, bgColor }: {
+function StatCard({ title, value, subtitle, icon: Icon, color, bgColor, href }: {
     title: string; value: string | number; subtitle?: string;
     icon: LucideIcon; color: string; bgColor: string;
+    /** The list this number counts, when a list filter reproduces it exactly. */
+    href?: string | null;
 }) {
     return (
         <div className="relative overflow-hidden rounded-xl border border-slate-800 bg-slate-900/60 backdrop-blur-md p-4">
             <div className="flex items-center justify-between">
                 <div>
                     <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">{title}</p>
-                    <p className="text-2xl font-black text-white mt-1">{value}</p>
+                    <p className="text-2xl font-black text-white mt-1">
+                        <CountLink href={typeof value === 'number' ? href : null} title={`Open ${title.toLowerCase()} in the list`}>{value}</CountLink>
+                    </p>
                     {subtitle && <p className="text-[10px] text-slate-600 mt-0.5">{subtitle}</p>}
                 </div>
                 <div className={`h-10 w-10 rounded-lg ${bgColor} flex items-center justify-center`}>
@@ -162,6 +168,14 @@ export default function AnalyticsOverview() {
 
     const engagementId = selectedEngagementId && selectedEngagementId !== 'global' ? selectedEngagementId : undefined;
     const selectedEngagement = engagements?.find(e => e.id === engagementId);
+    // /stats/overview isn't date-ranged, so its finding total maps onto the
+    // findings list (same engagement / client scope; see ui/count-link).
+    // Every chart below is date-ranged, which the lists can't express.
+    const canLink = useCanLinkCounts(engagementId);
+    const findingsHref = canLink ? listFilterHref('findings', {
+        engagement_id: engagementId ? [engagementId] : [],
+        client_id: clientId ? [clientId] : [],
+    }) : null;
 
     // Memoize query params
     const queryParams = useMemo(() => {
@@ -326,7 +340,7 @@ export default function AnalyticsOverview() {
                     <TabsContent value="overview" className="space-y-6">
                         {/* KPI Cards */}
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                            <StatCard title="Total Findings" value={overviewQ.isError ? '—' : overviewLoading ? '...' : overview?.total_findings || 0}
+                            <StatCard title="Total Findings" href={findingsHref} value={overviewQ.isError ? '—' : overviewLoading ? '...' : overview?.total_findings || 0}
                                 subtitle={`${overview?.critical_high_findings || 0} critical`}
                                 icon={FileText} color="text-blue-400" bgColor="bg-blue-500/10" />
                             <StatCard title="Active Engagements" value={overviewQ.isError ? '—' : overviewLoading ? '...' : overview?.active_engagements || 0}

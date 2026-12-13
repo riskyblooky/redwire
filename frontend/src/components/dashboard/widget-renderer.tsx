@@ -46,6 +46,9 @@ import { CLEANUP_STATUS_HEX } from '@/lib/cleanup-status';
 import { activate } from '@/lib/a11y';
 import { resourceTypeIcons, resourceTypeColors, actionLabel } from '@/lib/activity-style';
 import { formatDayMonth } from '@/lib/dates';
+import { listFilterHref } from '@/lib/list-filters';
+import { CountLink, useCanLinkCounts, useCountedStatuses } from '@/components/ui/count-link';
+import { MyQueueWidget } from './my-queue-widget';
 
 // Selects the backend scoping model for custom_query widget data. The
 // dashboard leaves the default ('dashboard' → assignment-scoped); a shared
@@ -252,6 +255,7 @@ function StatCardWidget({ widget, stats, statsState, isEditing, onRemove }: {
         cyan: { bg: 'from-cyan-500/5 via-teal-500/5 to-transparent', border: 'border-cyan-500/15 hover:border-cyan-500/30', icon: 'text-cyan-400 bg-cyan-500/10', glow: 'shadow-cyan-500/5' },
     };
     const s = styles[variant] || styles.default;
+    const href = useStatCardHref(widget.data_source);
 
     return (
         <div className={`relative rounded-xl border bg-gradient-to-br ${s.bg} ${s.border} backdrop-blur-sm p-4 transition-all duration-300 hover:shadow-lg ${s.glow} h-full group/widget`}>
@@ -276,12 +280,97 @@ function StatCardWidget({ widget, stats, statsState, isEditing, onRemove }: {
                 </div>
             ) : (
                 <>
-                    <div className="text-3xl font-black text-white tracking-tight">{formatValue(value)}</div>
+                    <div className="text-3xl font-black text-white tracking-tight">
+                        <CountLink href={href} title={`Open the ${widget.name.toLowerCase()} in the findings list`}>{formatValue(value)}</CountLink>
+                    </div>
                     {widget.description && <p className="text-[11px] text-slate-500 mt-1.5">{widget.description}</p>}
                 </>
             )}
         </div>
     );
+}
+
+/** The findings list a stat card's number counts, or null. Only the
+ *  dashboard-stats finding totals map onto a list filter exactly: both leave
+ *  out the excluded statuses, and follow the dashboard's engagement scope
+ *  (see components/ui/count-link). The personal_stats cards (created by
+ *  me, assigned to me, this month) have no list filter that reproduces them. */
+function useStatCardHref(dataSource: string): string | null {
+    const engagementId = useContext(WidgetScopeContext);
+    const canLink = useCanLinkCounts(engagementId);
+    const statuses = useCountedStatuses();
+    if (!canLink || !statuses) return null;
+    const scope = { engagement_id: engagementId ? [engagementId] : [], status: statuses.counted };
+    if (dataSource === 'findings.total') return listFilterHref('findings', scope);
+    if (dataSource === 'findings.critical') return listFilterHref('findings', { ...scope, severity: ['CRITICAL'] });
+    return null;
+}
+
+/** The built-in charts' window: the last 30 days by UTC day, today
+ *  included (a bare end date counts its whole day on the backend). */
+function chartWindow(): { startDate: string; endDate: string } {
+    const end = new Date();
+    const start = new Date();
+    start.setDate(start.getDate() - 30);
+    return { startDate: start.toISOString().split('T')[0], endDate: end.toISOString().split('T')[0] };
+}
+
+/** For the finding charts a list filter reproduces exactly (severity,
+ *  status, category: every status, created in the chart's window, in the
+ *  dashboard's engagement scope), the findings list behind one slice; null
+ *  for any other chart, a slice with no filter value ("Uncategorized" also
+ *  holds findings with no category), or a scope the list can't match
+ *  (see components/ui/count-link). */
+function useChartSliceHref(widget: DashboardWidgetDef): ((entry: ChartRow) => string | null) | null {
+    const engagementId = useContext(WidgetScopeContext);
+    const canLink = useCanLinkCounts(engagementId);
+    const source = widget.data_source;
+    return useMemo(() => {
+        if (!canLink || !['severity_distribution', 'findings_by_status', 'findings_by_category'].includes(source)) return null;
+        const { startDate, endDate } = chartWindow();
+        const base = { engagement_id: engagementId ? [engagementId] : [], created_after: startDate, created_before: endDate };
+        return (entry: ChartRow) => {
+            if (source === 'severity_distribution') {
+                const v = str(entry.severity);
+                return v ? listFilterHref('findings', { ...base, severity: [v] }) : null;
+            }
+            if (source === 'findings_by_status') {
+                const v = str(entry.status_key ?? entry.status);
+                return v ? listFilterHref('findings', { ...base, status: [v] }) : null;
+            }
+            const v = str(entry.category);
+            return v && v !== 'Uncategorized' ? listFilterHref('findings', { ...base, category: [v] }) : null;
+        };
+    }, [canLink, engagementId, source]);
+}
+
+/** The keyboard path to a chart's slices: their links, visually hidden
+ *  until one is focused. */
+function ChartSliceLinks({ items }: { items: { key: string; label: string; count: unknown; href: string }[] }) {
+    if (items.length === 0) return null;
+    return (
+        <nav aria-label="Open the findings behind a slice"
+            className="sr-only focus-within:not-sr-only focus-within:flex flex-wrap gap-2 pt-1 text-[10px] text-muted-foreground">
+            {items.map((i) => (
+                <CountLink key={i.key} href={i.href}>{i.label}: {String(i.count)}</CountLink>
+            ))}
+        </nav>
+    );
+}
+
+/** A slice's click / cursor / hover props, when it links. */
+function sliceProps(href: string | null, router: ReturnType<typeof useRouter>) {
+    return href
+        ? { onClick: () => router.push(href), cursor: 'pointer', className: 'transition-opacity hover:opacity-75' }
+        : {};
+}
+
+function sliceLinkItems(chartData: ChartRow[], nameKey: string, valueKey: string, hrefOf: ((e: ChartRow) => string | null) | null) {
+    if (!hrefOf) return [];
+    return chartData.flatMap((e, i) => {
+        const href = hrefOf(e);
+        return href ? [{ key: `${i}-${href}`, label: String(e[nameKey] ?? ''), count: e[valueKey], href }] : [];
+    });
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -298,6 +387,8 @@ function BarChartWidget({ widget, isEditing, onRemove }: {
     const isVertical = widgetConfig(widget)?.layout === 'vertical';
     const dataKey = getDataKey(widget);
     const valueKey = widget.data_source === 'custom_query' ? 'value' : 'count';
+    const router = useRouter();
+    const hrefOf = useChartSliceHref(widget);
 
     return (
         <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
@@ -338,12 +429,14 @@ function BarChartWidget({ widget, isEditing, onRemove }: {
                             ) : (
                                 <Bar dataKey={valueKey} radius={isVertical ? [0, 6, 6, 0] : [6, 6, 0, 0]} name="Count">
                                     {chartData.map((entry, i) => (
-                                        <Cell key={i} fill={getColor(widget, entry, i, findingStatuses)} />
+                                        <Cell key={i} fill={getColor(widget, entry, i, findingStatuses)}
+                                            {...sliceProps(hrefOf?.(entry) ?? null, router)} />
                                     ))}
                                 </Bar>
                             )}
                         </BarChart>
                     </ResponsiveContainer>
+                    {!(seriesKeys && seriesKeys.length > 0) && <ChartSliceLinks items={sliceLinkItems(chartData, dataKey, valueKey, hrefOf)} />}
                 </div>
             )}
         </WidgetShell>
@@ -362,6 +455,8 @@ function PieChartWidget({ widget, isEditing, onRemove }: {
     const chartData = resolved.data ?? null;
     const nameKey = getDataKey(widget);
     const valueKey = widget.data_source === 'custom_query' ? 'value' : 'count';
+    const router = useRouter();
+    const hrefOf = useChartSliceHref(widget);
 
     return (
         <WidgetShell widget={widget} isEditing={isEditing} onRemove={onRemove}>
@@ -386,7 +481,8 @@ function PieChartWidget({ widget, isEditing, onRemove }: {
                                 paddingAngle={2}
                             >
                                 {chartData.map((entry, i) => (
-                                    <Cell key={i} fill={getColor(widget, entry, i, findingStatuses)} />
+                                    <Cell key={i} fill={getColor(widget, entry, i, findingStatuses)}
+                                        {...sliceProps(hrefOf?.(entry) ?? null, router)} />
                                 ))}
                             </Pie>
                             <Tooltip
@@ -402,6 +498,7 @@ function PieChartWidget({ widget, isEditing, onRemove }: {
                             />
                         </PieChart>
                     </ResponsiveContainer>
+                    <ChartSliceLinks items={sliceLinkItems(chartData, nameKey, valueKey, hrefOf)} />
                 </div>
             )}
         </WidgetShell>
@@ -535,8 +632,12 @@ function ListWidget({ widget, stats, statsState, isEditing, onRemove }: {
 }) {
     const router = useRouter();
     const listType = widgetConfig(widget)?.list_type || widget.data_source;
+    // An engagement's finding_count leaves out the excluded statuses.
+    const counted = useCountedStatuses();
 
     const renderItem = () => {
+        // My queue loads its own data (GET /users/me/queue), not the dashboard stats.
+        if (listType === 'my_queue') return <MyQueueWidget compact />;
         // A failed or pending request must not read as "No active engagements".
         if (statsState.isError) return <WidgetError query={statsState} />;
         if (!stats) return <WidgetLoading />;
@@ -555,7 +656,14 @@ function ListWidget({ widget, stats, statsState, isEditing, onRemove }: {
                                     className="flex items-center gap-2.5 p-2.5 rounded-lg hover:bg-slate-800/40 cursor-pointer transition-all group border border-transparent hover:border-slate-700/50">
                                     <div className="flex-1 min-w-0">
                                         <span className="text-sm font-semibold text-white group-hover:text-blue-400 transition-colors truncate block">{e.name}</span>
-                                        <span className="text-[10px] text-slate-500">{e.client_name} · {e.finding_count} findings</span>
+                                        <span className="text-[10px] text-slate-500">
+                                            {e.client_name} ·{' '}
+                                            <CountLink stopPropagation
+                                                href={counted ? listFilterHref('findings', { engagement_id: [e.id], status: counted.counted }) : null}
+                                                title={`Open ${e.name}'s findings`}>
+                                                {e.finding_count} findings
+                                            </CountLink>
+                                        </span>
                                         {e.user_role && (
                                             <span className="text-[9px] text-cyan-400/70 font-medium block mt-0.5">{e.user_role}</span>
                                         )}
@@ -735,15 +843,7 @@ function asRows<T extends object>(rows: T[] | null | undefined): ChartRow[] | nu
 function useWidgetChartData(dataSource: string, engagementId: string | null): { rows: ChartRow[] | null; query: QueryState } {
     // CRITICAL: useMemo creates stable param objects. engagementId narrows
     // every built-in chart to the dashboard's engagement scope.
-    const stableParams = useMemo(() => {
-        const end = new Date();
-        const start = new Date();
-        start.setDate(start.getDate() - 30);
-        return {
-            startDate: start.toISOString().split('T')[0], endDate: end.toISOString().split('T')[0],
-            engagementId: engagementId ?? undefined,
-        };
-    }, [engagementId]);
+    const stableParams = useMemo(() => ({ ...chartWindow(), engagementId: engagementId ?? undefined }), [engagementId]);
     const timelineParams = useMemo(() => ({ days: 30, engagementId: engagementId ?? undefined }), [engagementId]);
 
     const skip = dataSource === '__none__';

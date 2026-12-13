@@ -68,6 +68,9 @@ import { Spinner } from '@/components/ui/spinner';
 import { formatDate } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 import { ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
+import { listFilterHref, type FindingFilters } from '@/lib/list-filters';
+import { useEngagementViewGate } from '@/lib/hooks/use-permissions';
+import { CountLink, useCountedStatuses, useSeesEveryEngagement } from '@/components/ui/count-link';
 
 
 const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const;
@@ -112,6 +115,19 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
     const [trendView, setTrendView] = useState<'engagement' | 'month'>('engagement');
     const [compareIds, setCompareIds] = useState<string[]>([]);
     const [compareOpen, setCompareOpen] = useState(false);
+
+    // Links from the client's numbers to the findings list. The client
+    // stats count every engagement of the client, while the list shows the
+    // ones the caller may view findings on: they agree for someone who sees
+    // every engagement, so the client-wide numbers link only for them. A
+    // row's numbers cover one engagement and link when the caller can view
+    // its findings (EngagementRow).
+    const seesAll = useSeesEveryEngagement();
+    const counted = useCountedStatuses();
+    const clientHref = (extra: Partial<FindingFilters> = {}): string | null =>
+        seesAll && clientId ? listFilterHref('findings', {
+            client_id: [clientId], include_descendants: effectiveInclude ? 'true' : 'false', ...extra,
+        }) : null;
 
     const descendantClientCount = useMemo(() => {
         if (!engagements || !client) return 0;
@@ -193,8 +209,10 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
                             <>
                                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                                     <KpiCard label="Engagements" value={stats.engagement_count} icon={Briefcase} color="text-amber-400 bg-amber-500/10" />
-                                    <KpiCard label="Findings" value={stats.finding_count} icon={ShieldAlert} color="text-rose-400 bg-rose-500/10" />
-                                    <KpiCard label="Open" value={stats.open_findings} icon={ShieldAlert} color="text-orange-400 bg-orange-500/10" />
+                                    <KpiCard label="Findings" value={stats.finding_count} icon={ShieldAlert} color="text-rose-400 bg-rose-500/10"
+                                        href={counted ? clientHref({ status: counted.counted }) : null} />
+                                    <KpiCard label="Open" value={stats.open_findings} icon={ShieldAlert} color="text-orange-400 bg-orange-500/10"
+                                        href={counted ? clientHref({ status: counted.open }) : null} />
                                     <KpiCard label="Avg MTTR" value={fmtMttr(stats.mttr_days)} icon={Clock} color="text-cyan-400 bg-cyan-500/10" />
                                     <KpiCard
                                         label="Remediated"
@@ -206,14 +224,16 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
                                 </div>
 
 
-                                <SeverityBar counts={stats.findings_by_severity} />
+                                <SeverityBar counts={stats.findings_by_severity}
+                                    hrefFor={(severity) => clientHref(severity ? { severity: [severity] } : {})} />
 
                                 {analyticsLoading ? (
                                     <div className="flex items-center justify-center py-6 text-slate-500">
                                         <Spinner className="text-primary" />
                                     </div>
                                 ) : analytics && stats.finding_count > 0 ? (
-                                    <RemediationSummary data={analytics} />
+                                    <RemediationSummary data={analytics}
+                                        openHref={counted ? clientHref({ status: counted.open }) : null} />
                                 ) : null}
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-400">
@@ -353,7 +373,7 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
 
 // ───────────────────────────── Sub-pieces ─────────────────────────────
 
-function KpiCard({ label, value, hint, icon: Icon, color }: { label: string; value: number | string; hint?: string; icon: React.ElementType; color: string }) {
+function KpiCard({ label, value, hint, icon: Icon, color, href }: { label: string; value: number | string; hint?: string; icon: React.ElementType; color: string; href?: string | null }) {
     return (
         <div className="rounded-lg border border-slate-800 bg-slate-900/30 p-3">
             <div className="flex items-center gap-2 mb-1.5">
@@ -362,13 +382,17 @@ function KpiCard({ label, value, hint, icon: Icon, color }: { label: string; val
                 </div>
                 <span className="text-[10px] uppercase tracking-wider text-slate-500">{label}</span>
             </div>
-            <div className="text-xl font-bold text-white">{value}</div>
+            <div className="text-xl font-bold text-white">
+                <CountLink href={href} title={`Open these ${label.toLowerCase()} findings`}>{value}</CountLink>
+            </div>
             {hint && <div className="text-[11px] text-muted-foreground mt-0.5">{hint}</div>}
         </div>
     );
 }
 
-function SeverityBar({ counts }: { counts: Record<string, number> }) {
+/** ``hrefFor(severity)``: the list of that severity's findings; with no
+ *  severity, all of them (the bar counts every status). */
+function SeverityBar({ counts, hrefFor }: { counts: Record<string, number>; hrefFor?: (severity?: string) => string | null }) {
     const total = SEVERITY_ORDER.reduce((acc, k) => acc + (counts[k] || 0), 0);
     if (total === 0) {
         return <div className="text-xs text-slate-500 italic">No findings yet for this client.</div>;
@@ -377,7 +401,7 @@ function SeverityBar({ counts }: { counts: Record<string, number> }) {
         <div className="space-y-2">
             <div className="flex items-center justify-between text-[10px] text-slate-500">
                 <span>SEVERITY MIX</span>
-                <span>{total} findings</span>
+                <CountLink href={hrefFor?.()}>{total} findings</CountLink>
             </div>
             <div className="flex h-2.5 rounded-full overflow-hidden bg-slate-800">
                 {SEVERITY_ORDER.map((k) => {
@@ -394,10 +418,10 @@ function SeverityBar({ counts }: { counts: Record<string, number> }) {
             </div>
             <div className="flex flex-wrap gap-2 text-[10px]">
                 {SEVERITY_ORDER.map((k) => (counts[k] || 0) > 0 && (
-                    <span key={k} className="flex items-center gap-1 text-slate-400">
+                    <CountLink key={k} href={hrefFor?.(k)} className="flex items-center gap-1 text-slate-400">
                         <span className="h-2 w-2 rounded-full" style={{ backgroundColor: SEVERITY_COLORS[k] }} />
                         {k} <span className="text-slate-500">{counts[k]}</span>
-                    </span>
+                    </CountLink>
                 ))}
             </div>
         </div>
@@ -407,6 +431,13 @@ function SeverityBar({ counts }: { counts: Record<string, number> }) {
 function EngagementRow({ eng, checked, onToggle, rootClientId }: { eng: EngagementSummary; checked: boolean; onToggle: () => void; rootClientId: string }) {
     const status = ENGAGEMENT_STATUS_LABELS[eng.status] ?? eng.status;
     const isFromDescendant = eng.client_id && eng.client_id !== rootClientId && eng.client_name;
+    // This row's numbers are this engagement's findings: they link when the
+    // caller can view them (finding_count / open leave out excluded statuses;
+    // the severity chips count every status).
+    const canView = useEngagementViewGate(eng.id, 'finding_view');
+    const counted = useCountedStatuses();
+    const href = (extra: Partial<FindingFilters> = {}): string | null =>
+        canView ? listFilterHref('findings', { engagement_id: [eng.id], ...extra }) : null;
     return (
         <div className={`flex items-center gap-3 px-3 py-2 rounded-lg border transition-colors ${checked ? 'border-primary/50 bg-primary/5' : 'border-slate-800 bg-slate-900/30 hover:bg-slate-800/40'}`}>
             <Checkbox
@@ -431,9 +462,9 @@ function EngagementRow({ eng, checked, onToggle, rootClientId }: { eng: Engageme
                 <div className="flex items-center gap-3 text-[11px] text-slate-500 mt-0.5">
                     <span>{fmtDate(eng.start_date)} → {fmtDate(eng.end_date)}</span>
                     <span>·</span>
-                    <span>{eng.finding_count} findings</span>
+                    <CountLink href={counted ? href({ status: counted.counted }) : null}>{eng.finding_count} findings</CountLink>
                     <span>·</span>
-                    <span>{eng.open_findings} open</span>
+                    <CountLink href={counted ? href({ status: counted.open }) : null}>{eng.open_findings} open</CountLink>
                     <span>·</span>
                     <span>MTTR {fmtMttr(eng.mttr_days)}</span>
                 </div>
@@ -449,7 +480,7 @@ function EngagementRow({ eng, checked, onToggle, rootClientId }: { eng: Engageme
                             style={{ color: SEVERITY_COLORS[k], backgroundColor: `${SEVERITY_COLORS[k]}20` }}
                             title={k}
                         >
-                            {v}
+                            <CountLink href={href({ severity: [k] })} title={`${k} findings`}>{v}</CountLink>
                         </span>
                     );
                 })}

@@ -30,6 +30,8 @@ from routers import security_center as security_center_router
 from routers import usage as usage_router
 from routers import attack_techniques as attack_techniques_router
 from routers import markdown_images as markdown_images_router
+from routers import remediation as remediation_router
+from routers import saved_views as saved_views_router
 from plugin_loader import plugin_registry
 from utils.event_bus import event_bus
 from schemas.system import Health, RootInfo
@@ -60,6 +62,7 @@ openapi_tags = [
     {"name": "notes", "description": "Engagement notes with real-time collaboration and linking"},
     {"name": "vault", "description": "Secure credential and secret storage within engagements"},
     {"name": "cleanup-artifacts", "description": "Post-engagement cleanup item tracking and remediation"},
+    {"name": "remediation", "description": "Cross-engagement remediation queue: progress, open criticals / highs and pending cleanup per engagement"},
     {"name": "evidence", "description": "Evidence file uploads and management for findings"},
     {"name": "markdown-images", "description": "Inline image uploads for markdown-embedded images in notes, findings, and test cases"},
     {"name": "discussions", "description": "Threaded discussions on findings and test cases"},
@@ -104,6 +107,7 @@ openapi_tags = [
     {"name": "calendar", "description": "Engagement calendar and scheduling views"},
     {"name": "dashboard", "description": "Dashboard widget definitions and user layout customization"},
     {"name": "stats-pages", "description": "Global, shared, tabbed stats pages (admin/curator-managed)"},
+    {"name": "saved-views", "description": "Personal saved views: named filter sets for the global findings, test case and asset lists"},
     {"name": "custom-field-definitions", "description": "Admin-defined custom fields on assets, testcases, findings, and clients"},
 
     # ── Automation & Notifications ───────────────────────────────────
@@ -620,6 +624,8 @@ app.include_router(plugins_router.router)
 app.include_router(spray_router.router)
 app.include_router(attack_techniques_router.router)
 app.include_router(markdown_images_router.router)
+app.include_router(remediation_router.router)
+app.include_router(saved_views_router.router)
 
 # Acting users' names (created_by_username, ...) on every response that
 # declares them, filled from one lookup per request (utils/user_refs.py).

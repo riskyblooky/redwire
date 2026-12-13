@@ -11,8 +11,18 @@
  */
 
 export type ParamKind =
-    | { kind: 'string'; default?: string }
-    | { kind: 'array'; default?: string[] }
+    | { kind: 'string'; default?: string; /** The value must match, else the default. */ pattern?: RegExp }
+    | {
+        kind: 'array'; default?: string[];
+        /** Only these values are kept (an enum list, e.g. severities). */
+        values?: readonly string[];
+        /** Each value must match (e.g. an id shape). */
+        pattern?: RegExp;
+        /** Longest value kept. */
+        maxLength?: number;
+        /** Most values kept (the rest are dropped). */
+        max?: number;
+    }
     | { kind: 'int'; default: number; min?: number; max?: number }
     | { kind: 'enum'; values: readonly string[]; default: string };
 
@@ -44,7 +54,11 @@ export function readListParams<S extends ParamSpec>(search: URLSearchParams, spe
     for (const [name, k] of Object.entries(spec)) {
         const key = prefix + name;
         if (k.kind === 'array') {
-            const vals = search.getAll(key).filter(Boolean);
+            const vals = [...new Set(search.getAll(key))].filter((v) => v
+                && (!k.values || k.values.includes(v))
+                && (!k.pattern || k.pattern.test(v))
+                && (k.maxLength === undefined || v.length <= k.maxLength))
+                .slice(0, k.max ?? Infinity);
             out[name] = vals.length ? vals : defaultOf(k);
         } else if (k.kind === 'int') {
             const raw = search.get(key);
@@ -55,7 +69,8 @@ export function readListParams<S extends ParamSpec>(search: URLSearchParams, spe
             const raw = search.get(key);
             out[name] = raw !== null && k.values.includes(raw) ? raw : k.default;
         } else {
-            out[name] = search.get(key) ?? defaultOf(k);
+            const raw = search.get(key);
+            out[name] = raw !== null && (!k.pattern || k.pattern.test(raw)) ? raw : defaultOf(k);
         }
     }
     return out as ParamState<S>;

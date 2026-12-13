@@ -11,6 +11,8 @@ class Asset(Base, AuditMixin):
     # spaces (see utils/asset_identity.py).
     __table_args__ = (
         Index("uq_assets_engagement_identifier_ci", "engagement_id", text("lower(btrim(identifier))"), unique=True),
+        # The same host across engagements (GET /assets/{id}/seen-before).
+        Index("ix_assets_identifier_key", text("lower(btrim(identifier))")),
     )
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))

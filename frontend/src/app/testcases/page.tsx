@@ -11,6 +11,9 @@
  *  - Per-row actions: view, add sub-test case, edit, delete
  *  - Real-time WebSocket updates for test case CRUD events
  *  - Deletion warns about children being promoted to root level
+ *  - Filters (result, detection, category, tag, engagement, client) in the
+ *    URL (lib/list-filters); while filtering the list is flat, like a search
+ *  - Saved views (personal, pinned ones as chips)
  */
 'use client';
 
@@ -43,6 +46,17 @@ import { Plus, Search, Eye, Pencil, Trash2, CheckSquare, MessageSquare, ChevronR
 import { useTestCasesPage, useTestCaseFacets, useDeleteTestCase, buildTestCaseTree, flattenTree, TestCaseTreeNode, type TestCase } from '@/lib/hooks/use-testcases';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
+import {
+    TESTCASE_FILTERS, TESTCASE_RESULTS, TESTCASE_RESULT_LABELS, clearedFilters, filterKeys, filtersToApiParams,
+    hasActiveFilters, pruneFilters, type TestCaseFilters,
+} from '@/lib/list-filters';
+import { ListFilterBar, FilterField, useScopeReference } from '@/components/lists/list-filter-bar';
+import { SavedViewsBar } from '@/components/lists/saved-views-bar';
+import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
+import { useTags } from '@/lib/hooks/use-tags';
+import { useDetectionResultCatalog, useDetectionResults } from '@/lib/hooks/use-detection-results';
+import Link from 'next/link';
+import { Tag as TagIcon } from 'lucide-react';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useHasPermissionSomewhere } from '@/lib/hooks/use-engagements';
@@ -59,6 +73,7 @@ const PAGE_SPEC = {
     q: { kind: 'string' },
     page: { kind: 'int', default: 1, min: 1 },
     size: { kind: 'int', default: 50, min: 1, max: 500 },
+    ...TESTCASE_FILTERS,
 } satisfies ParamSpec;
 
 // useSearchParams (the list's URL state) needs a Suspense boundary for the
@@ -95,12 +110,34 @@ function TestCasesList() {
     const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
     const tcInitialized = useRef(false);
 
-    // Not searching: a page of top-level test cases with their descendants
-    // (the tree). Searching: a flat page of matches, best first.
+    // Filters from the URL, less any value that no longer resolves (a
+    // deleted tag or detection result, an engagement / client the caller
+    // can't see). The request waits for the lists an id filter is checked
+    // against.
+    const scope = useScopeReference();
+    const { data: tags } = useTags('testcase');
+    const { data: detectionCatalog } = useDetectionResultCatalog();
+    const detection = useDetectionResults();
+    const filters = useMemo(() => pruneFilters(
+        Object.fromEntries(filterKeys('testcases').map((k) => [k, p[k]])) as TestCaseFilters,
+        {
+            engagement_id: scope.engagementIds, client_id: scope.clientIds,
+            tag: tags?.map((t) => t.id), detection: detectionCatalog?.results.map((r) => r.key),
+        },
+    ), [p, scope.engagementIds, scope.clientIds, tags, detectionCatalog]);
+    const referencesReady = (!p.engagement_id.length || !!scope.engagementIds)
+        && (!p.client_id.length || !!scope.clientIds) && (!p.tag.length || !!tags);
+    const filtering = hasActiveFilters('testcases', filters);
+    const flat = !!p.q || filtering;
+
+    // Not searching or filtering: a page of top-level test cases with their
+    // descendants (the tree). Otherwise a flat page of matches (a filtered
+    // tree would show unmatched descendants).
     const { data: page, isLoading, isFetching, error, refetch } = useTestCasesPage({
-        q: p.q || undefined, tree: !p.q || undefined, sort_by: 'title', sort_order: 'asc',
+        q: p.q || undefined, tree: !flat || undefined, sort_by: 'title', sort_order: 'asc',
         ...toSkipLimit(p.page, p.size),
-    });
+        ...filtersToApiParams(filters),
+    }, referencesReady);
     const testcases = useMemo(() => page?.rows ?? [], [page]);
     const total = page?.total ?? 0;
     const { data: facets } = useTestCaseFacets();
@@ -146,9 +183,9 @@ function TestCasesList() {
 
     // Flatten for rendering
     const displayRows = useMemo(() => {
-        if (p.q) return testcases.map((tc) => ({ ...tc, children: [], depth: 0 }) as TestCaseTreeNode);
+        if (flat) return testcases.map((tc) => ({ ...tc, children: [], depth: 0 }) as TestCaseTreeNode);
         return flattenTree(tree, expandedIds);
-    }, [tree, expandedIds, p.q, testcases]);
+    }, [tree, expandedIds, flat, testcases]);
 
     const toggleExpand = (id: string) => {
         setExpandedIds(prev => {
@@ -227,9 +264,11 @@ function TestCasesList() {
                     </Button>}
                 </>} />
 
-                {/* Search & Tree Controls */}
+                <SavedViewsBar resource="testcases" />
+
+                {/* Search, Filters & Tree Controls */}
                 <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
-                    <CardContent className="pt-6">
+                    <CardContent className="pt-6 space-y-4">
                         <div className="flex gap-3">
                             <div className="relative flex-1">
                                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -240,7 +279,7 @@ function TestCasesList() {
                                     className="pl-10 bg-slate-800/50 border-slate-700 text-white focus:ring-primary focus:border-primary"
                                 />
                             </div>
-                            {p.q && <ResultCount count={total} total={facets?.total} noun="test case" className="self-center" />}
+                            {flat && <ResultCount count={total} total={facets?.total} noun="test case" className="self-center" />}
                             <Button variant="outline" size="sm" onClick={expandAll} className="text-slate-300 border-slate-700 hover:bg-slate-800">
                                 Expand All
                             </Button>
@@ -248,6 +287,46 @@ function TestCasesList() {
                                 Collapse All
                             </Button>
                         </div>
+                        <ListFilterBar
+                            scope={scope}
+                            engagementIds={filters.engagement_id} clientIds={filters.client_id}
+                            includeDescendants={filters.include_descendants !== 'false'}
+                            active={filtering}
+                            onScopeChange={setP}
+                            onClear={() => { setSearchTerm(''); setP({ ...clearedFilters('testcases'), q: '' }); }}
+                        >
+                            <FilterField label="Result">
+                                <MultiSelectFilter
+                                    label="Any result" countNoun="result" searchable={false}
+                                    options={TESTCASE_RESULTS.map((r) => ({ value: r, label: TESTCASE_RESULT_LABELS[r] }))}
+                                    selected={filters.result} onChange={(v) => setP({ result: v })}
+                                />
+                            </FilterField>
+                            <FilterField label="Detection">
+                                <MultiSelectFilter
+                                    label="Any detection" countNoun="detection result"
+                                    options={detection.list.map((r) => ({ value: r.key, label: r.label, color: r.color }))}
+                                    selected={filters.detection} onChange={(v) => setP({ detection: v })}
+                                    searchPlaceholder="Search detection results…"
+                                />
+                            </FilterField>
+                            <FilterField label="Category">
+                                <MultiSelectFilter
+                                    label="All categories" countNoun="category" countNounPlural="categories"
+                                    options={[...new Set([...(facets?.categories ?? []), ...filters.category])].map((c) => ({ value: c, label: c }))}
+                                    selected={filters.category} onChange={(v) => setP({ category: v })}
+                                    searchPlaceholder="Search categories…"
+                                />
+                            </FilterField>
+                            <FilterField label="Tags">
+                                <MultiSelectFilter
+                                    label="All tags" icon={TagIcon} countNoun="tag"
+                                    options={(tags ?? []).map((t) => ({ value: t.id, label: t.name, color: t.color }))}
+                                    selected={filters.tag} onChange={(v) => setP({ tag: v })}
+                                    searchPlaceholder="Search tags…"
+                                />
+                            </FilterField>
+                        </ListFilterBar>
                     </CardContent>
                 </Card>
 
@@ -276,6 +355,8 @@ function TestCasesList() {
                                             <TableHead className="text-slate-300 font-semibold">
                                                 Category
                                             </TableHead>
+                                            <TableHead className="text-slate-300 font-semibold">Engagement</TableHead>
+                                            <TableHead className="text-slate-300 font-semibold">Client</TableHead>
                                             <TableHead className="text-slate-300 font-semibold">Discussions</TableHead>
                                             <TableHead className="text-slate-300 font-semibold">
                                                 Status
@@ -289,8 +370,8 @@ function TestCasesList() {
                                     <TableBody>
                                         {displayRows.length === 0 ? (
                                             <TableRow>
-                                                <TableCell colSpan={7} className="p-0">
-                                                    <EmptyState icon={CheckSquare} title={p.q ? 'No test cases match your search' : 'No test cases yet'} />
+                                                <TableCell colSpan={9} className="p-0">
+                                                    <EmptyState icon={CheckSquare} title={filtering ? 'No test cases match your filters' : p.q ? 'No test cases match your search' : 'No test cases yet'} />
                                                 </TableCell>
                                             </TableRow>
                                         ) : (
@@ -337,6 +418,15 @@ function TestCasesList() {
                                                                     <Icon className="h-3 w-3" />{tc.category}
                                                                 </Badge>
                                                             ); })()}
+                                                        </TableCell>
+                                                        <TableCell className="text-sm max-w-[12rem]">
+                                                            <Link href={`/engagements/${tc.engagement_id}`} onClick={(e) => e.stopPropagation()}
+                                                                className="block truncate text-slate-300 hover:text-primary hover:underline underline-offset-4">
+                                                                {tc.engagement_name ?? '—'}
+                                                            </Link>
+                                                        </TableCell>
+                                                        <TableCell className="text-slate-400 text-sm max-w-[10rem] truncate">
+                                                            {tc.client_name || '—'}
                                                         </TableCell>
                                                         <TableCell>
                                                             {tc.unresolved_thread_count && tc.unresolved_thread_count > 0 ? (

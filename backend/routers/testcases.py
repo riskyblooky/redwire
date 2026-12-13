@@ -40,22 +40,44 @@ async def _assert_detection_result(db: AsyncSession, key: str) -> None:
     if key not in await detection_results(db):
         raise HTTPException(status_code=400, detail=f"Unknown detection result '{key}'")
 
+# The result filter's values: run and passed / failed / no result recorded,
+# or not run yet.
+RESULT_FILTERS = ("passed", "failed", "no_result", "not_run")
+
+
+def _result_clause(values):
+    from sqlalchemy import and_, or_
+    ran = TestCase.is_executed.is_(True)
+    by_value = {
+        "passed": and_(ran, TestCase.is_successful.is_(True)),
+        "failed": and_(ran, TestCase.is_successful.is_(False)),
+        "no_result": and_(ran, TestCase.is_successful.is_(None)),
+        "not_run": TestCase.is_executed.is_not(True),
+    }
+    return or_(*(by_value[v] for v in dict.fromkeys(values)))
+
+
 def _testcase_list_filters(current_user: User, engagement_id, category, tag, executed, result,
-                           created_by, created_after, term, detection=None) -> list:
-    """The WHERE clauses of the test-case list (shared with its facets)."""
+                           created_by, created_after, term, detection=None, client_engs=None) -> list:
+    """The WHERE clauses of the test-case list (shared with its facets).
+    ``engagement_id`` is one id or several; ``result`` one value of
+    RESULT_FILTERS or several (any of them); ``client_engs`` is the client
+    filter's engagement subquery (utils.list_scope.client_engagements)."""
     from models.associations import TestCaseTag
+    from utils.list_scope import as_list
     filters = []
-    if engagement_id:
-        filters.append(TestCase.engagement_id == engagement_id)
+    if engagement_ids := as_list(engagement_id):
+        filters.append(TestCase.engagement_id.in_(engagement_ids))
+    if client_engs is not None:
+        filters.append(TestCase.engagement_id.in_(client_engs))
     if category:
         filters.append(TestCase.category.in_(category))
     if tag:
         filters.append(TestCase.id.in_(select(TestCaseTag.testcase_id).where(TestCaseTag.tag_id.in_(tag))))
     if executed is not None:
         filters.append(TestCase.is_executed.is_(executed))
-    if result:
-        filters.append(TestCase.is_executed.is_(True))
-        filters.append(TestCase.is_successful.is_(result == "passed"))
+    if results := as_list(result):
+        filters.append(_result_clause(results))
     if detection:
         filters.append(TestCase.detection_result.in_(detection))
     if created_by:
@@ -76,11 +98,14 @@ def _testcase_list_filters(current_user: User, engagement_id, category, tag, exe
 @hide_unviewable_links(TestCaseResponse)
 async def get_testcases(
     response: Response,
-    engagement_id: Optional[str] = Query(None),
+    engagement_id: Optional[List[str]] = Query(None, description="Engagement ids; any of them."),
+    client_id: Optional[List[str]] = Query(None, description="Client ids; any of them (see include_descendants)."),
+    include_descendants: bool = Query(True, description="With client_id: also the sub-clients' engagements."),
     category: Optional[List[str]] = Query(None),
     tag: Optional[List[str]] = Query(None, description="Tag ids; any of them."),
     executed: Optional[bool] = Query(None),
-    result: Optional[Literal["passed", "failed"]] = Query(None, description="Executed, and passed / failed."),
+    result: Optional[List[Literal["passed", "failed", "no_result", "not_run"]]] = Query(
+        None, description="Run and passed / failed / with no result, or not run; any of them."),
     detection: Optional[List[str]] = Query(None, description="Detection result keys; any of them."),
     created_by: Optional[str] = Query(None, max_length=100, description="Creator username contains."),
     created_after: Optional[date] = Query(None),
@@ -98,9 +123,14 @@ async def get_testcases(
     ``unresolved_thread_count``, ``created_by_username`` or
     ``cf:<custom field key>``."""
     # An explicit engagement the caller can't see is refused, not answered
-    # with an empty list the UI can't tell from "none yet".
-    if engagement_id:
-        await require_engagement_perm(current_user, engagement_id, Permission.TESTCASE_VIEW, db, action="view test cases in this engagement")
+    # with an empty list the UI can't tell from "none yet"; a hidden client
+    # is a 404. Both only narrow the caller's scope.
+    from utils.list_scope import as_list, check_count, client_engagements, engagement_refs, require_engagements
+    engagement_id, client_id = as_list(engagement_id), as_list(client_id)
+    check_count("engagement_id", engagement_id)
+    check_count("client_id", client_id)
+    await require_engagements(current_user, engagement_id, Permission.TESTCASE_VIEW, db, action="view test cases in this engagement")
+    client_engs = await client_engagements(current_user, client_id, include_descendants, db)
     from models.discussion import Thread
     from sqlalchemy import func, case, exists
     from sqlalchemy.orm import aliased
@@ -122,7 +152,7 @@ async def get_testcases(
     ).group_by(TestCase.id, User.username, User.full_name, User.profile_photo).options(*options("TESTCASE"))
 
     filters = _testcase_list_filters(current_user, engagement_id, category, tag, executed, result,
-                                     created_by, created_after, page.q, detection)
+                                     created_by, created_after, page.q, detection, client_engs)
     if tree:
         # A root: no parent, or one outside this engagement (shown at the top).
         parent = aliased(TestCase)
@@ -181,9 +211,11 @@ async def get_testcases(
             if pids:
                 port_ids_by_testcase.setdefault(tca.testcase_id, {})[tca.asset_id] = pids
 
+    refs = await engagement_refs(db, (row[0].engagement_id for row in rows))
     testcases_with_counts = []
     for testcase, creator_username, creator_full_name, creator_profile_photo, unresolved_count in rows:
         testcase_dict = TestCaseResponse.model_validate(testcase).model_dump()
+        testcase_dict.update(refs.get(testcase.engagement_id, {}))
         testcase_dict["unresolved_thread_count"] = unresolved_count or 0
         testcase_dict["created_by_username"] = creator_username
         testcase_dict["created_by_full_name"] = creator_full_name

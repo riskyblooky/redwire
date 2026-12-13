@@ -8,6 +8,8 @@
  *    route is /engagements/<id>/*, the create actions target THAT
  *    engagement (pre-selecting it on the new-<resource> page).
  *    Otherwise they open the "new" page cold, letting the user pick.
+ *  - **Saved views**: the caller's pinned saved views (findings / test
+ *    cases / assets lists with their filters).
  *  - **Jump to engagement**: dynamic list from useEngagements(). Fuzzy
  *    filter across name + client name.
  *  - **Navigate**: top-level nav destinations (dashboard, engagements,
@@ -50,6 +52,8 @@ import {
 import { defaultFilter } from 'cmdk';
 import { useEngagements } from '@/lib/hooks/use-engagements';
 import { useGlobalSearch } from '@/lib/hooks/use-search';
+import { savedViewHref, useSavedViews } from '@/lib/hooks/use-saved-views';
+import { LIST_LABELS } from '@/lib/list-filters';
 import { searchCategoryMeta } from '@/lib/search-categories';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { Spinner } from '@/components/ui/spinner';
@@ -71,6 +75,7 @@ import {
     StickyNote,
     ArrowRight,
     Search,
+    Bookmark,
 } from 'lucide-react';
 
 /** cmdk value prefix of the "see all results" row (query last, so it ranks below the hits). */
@@ -170,6 +175,8 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
     const router = useRouter();
     const engagementId = useCurrentEngagementId();
     const { data: engagements = [] } = useEngagements();
+    const { data: savedViews = [] } = useSavedViews(undefined, open);
+    const pinnedViews = useMemo(() => savedViews.filter((v) => v.pinned), [savedViews]);
     // Same page permissions as the sidebar tabs.
     const { data: myPerms = [] } = useGlobalPermissions();
     const canCalendar = myPerms.includes('calendar_view');
@@ -305,6 +312,25 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
                 </CommandGroup>
 
                 <CommandSeparator />
+
+                {pinnedViews.length > 0 && (
+                    <>
+                        <CommandGroup heading="Saved views">
+                            {pinnedViews.map((v) => (
+                                <CommandItem
+                                    key={v.id}
+                                    value={`saved view ${v.name} ${LIST_LABELS[v.resource]} ${v.id}`}
+                                    onSelect={() => go(savedViewHref(v))}
+                                >
+                                    <Bookmark />
+                                    <span className="flex-1 truncate">{v.name}</span>
+                                    <span className="text-xs text-slate-500 ml-2 shrink-0">{LIST_LABELS[v.resource]}</span>
+                                </CommandItem>
+                            ))}
+                        </CommandGroup>
+                        <CommandSeparator />
+                    </>
+                )}
 
                 {engagementItems.length > 0 && (
                     <>

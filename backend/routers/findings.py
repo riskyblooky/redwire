@@ -7,7 +7,7 @@ from sqlalchemy import case, func
 from utils import listing
 from schemas.page import Page
 from typing import List, Optional
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import logging
 from database import get_db
 
@@ -53,13 +53,18 @@ def _status_sort_order():
             .correlate(Finding).scalar_subquery())
 
 def _finding_list_filters(current_user: User, engagement_id, severity, status, category, tag,
-                          created_by, created_after, term) -> list:
-    """The WHERE clauses of the findings list (shared with its facets)."""
+                          created_by, created_after, term, client_engs=None, created_before=None) -> list:
+    """The WHERE clauses of the findings list (shared with its facets).
+    ``engagement_id`` is one id or several; ``client_engs`` is the client
+    filter's engagement subquery (utils.list_scope.client_engagements)."""
     from sqlalchemy import String, cast
     from models.associations import FindingTag
+    from utils.list_scope import as_list
     filters = []
-    if engagement_id:
-        filters.append(Finding.engagement_id == engagement_id)
+    if engagement_ids := as_list(engagement_id):
+        filters.append(Finding.engagement_id.in_(engagement_ids))
+    if client_engs is not None:
+        filters.append(Finding.engagement_id.in_(client_engs))
     if severity:
         filters.append(Finding.severity.in_(severity))
     if status:
@@ -73,6 +78,9 @@ def _finding_list_filters(current_user: User, engagement_id, severity, status, c
             select(User.id).where(User.username.ilike(listing.contains_pattern(created_by), escape="\\"))))
     if created_after:
         filters.append(Finding.created_at >= datetime.combine(created_after, datetime.min.time()))
+    if created_before:
+        # Inclusive: through the end of that day (UTC), as the stats ranges.
+        filters.append(Finding.created_at < datetime.combine(created_before + timedelta(days=1), datetime.min.time()))
     if term:
         filters.append(listing.search_clause(term, [
             Finding.title, Finding.description, cast(Finding.status, String), cast(Finding.severity, String)]))
@@ -92,13 +100,16 @@ async def get_findings(
     response: Response,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    engagement_id: Optional[str] = Query(None),
+    engagement_id: Optional[List[str]] = Query(None, description="Engagement ids; any of them."),
+    client_id: Optional[List[str]] = Query(None, description="Client ids; any of them (see include_descendants)."),
+    include_descendants: bool = Query(True, description="With client_id: also the sub-clients' engagements."),
     severity: Optional[List[Severity]] = Query(None),
     status: Optional[List[str]] = Query(None),
     category: Optional[List[str]] = Query(None),
     tag: Optional[List[str]] = Query(None, description="Tag ids; any of them."),
     created_by: Optional[str] = Query(None, max_length=100, description="Creator username contains."),
-    created_after: Optional[date] = Query(None),
+    created_after: Optional[date] = Query(None, description="Created on or after this day (UTC)."),
+    created_before: Optional[date] = Query(None, description="Created on or before this day (UTC)."),
     page: listing.ListParams = Depends(listing.list_params(default_limit=100)),
 ):
     """Findings matching the filters, paged; the total matching is in
@@ -108,9 +119,14 @@ async def get_findings(
     ``category``, ``cvss_score``, ``unresolved_thread_count``,
     ``created_by_username`` or ``cf:<custom field key>``."""
     # An explicit engagement the caller can't see is refused, not answered
-    # with an empty list the UI can't tell from "none yet".
-    if engagement_id:
-        await require_engagement_perm(current_user, engagement_id, Permission.FINDING_VIEW, db, action="view findings in this engagement")
+    # with an empty list the UI can't tell from "none yet"; a hidden client
+    # is a 404. Both only narrow the caller's scope.
+    from utils.list_scope import as_list, check_count, client_engagements, engagement_refs, require_engagements
+    engagement_id, client_id = as_list(engagement_id), as_list(client_id)
+    check_count("engagement_id", engagement_id)
+    check_count("client_id", client_id)
+    await require_engagements(current_user, engagement_id, Permission.FINDING_VIEW, db, action="view findings in this engagement")
+    client_engs = await client_engagements(current_user, client_id, include_descendants, db)
     from models.discussion import Thread
 
     unresolved = func.count(Thread.id).filter(Thread.is_resolved == False)
@@ -131,7 +147,7 @@ async def get_findings(
               ).group_by(Finding.id, User.username, User.full_name, User.profile_photo)
 
     filters = _finding_list_filters(current_user, engagement_id, severity, status, category, tag,
-                                    created_by, created_after, page.q)
+                                    created_by, created_after, page.q, client_engs, created_before)
     query = query.where(*filters)
 
     sortable = {
@@ -170,9 +186,11 @@ async def get_findings(
             if fa.port_ids:
                 asset_entry["port_ids"] = fa.parsed_port_ids
 
+    refs = await engagement_refs(db, (row[0].engagement_id for row in rows))
     findings_with_counts = []
     for finding, creator_username, creator_full_name, creator_profile_photo, unresolved_count in rows:
         finding_dict = FindingListItemResponse.model_validate(finding).model_dump()
+        finding_dict.update(refs.get(finding.engagement_id, {}))
         finding_dict["unresolved_thread_count"] = unresolved_count or 0
         finding_dict["created_by_username"] = creator_username
         finding_dict["created_by_full_name"] = creator_full_name

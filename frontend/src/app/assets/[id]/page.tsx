@@ -2,7 +2,8 @@
  * assets/[id]/page.tsx — Asset Detail Page
  *
  * Layout only: main column cards (description, internal notes, custom
- * fields; ports with inline add/remove; ServiceNow CMDB enrichment), a right
+ * fields; ports with inline add/remove; other engagements the host was seen
+ * in; ServiceNow CMDB enrichment), a right
  * sidebar (status toggles, linked resources, metadata) and the full-width
  * discussion.
  *
@@ -20,7 +21,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { ArrowLeft, Pencil, Trash2, FileText, StickyNote, Server, Target, Network, Plus, X, Globe } from 'lucide-react';
+import { ArrowLeft, Pencil, Trash2, FileText, StickyNote, Server, Target, Network, Plus, X, Globe, History } from 'lucide-react';
 import Link from 'next/link';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { VersionHistoryPanel } from '@/components/ui/version-history-panel';
@@ -29,7 +30,7 @@ import { useAssetDetail } from '@/components/assets/use-asset-detail';
 import {
     AssetNameField, AssetTypeField, AssetIdentifierField, AssetMarkdownField, AssetStatusToggles,
     AssetAddPortForm, AssetPortList, AssetServiceNowItems, AssetLinkButton, AssetLinkedResources,
-    AssetMetadata, AssetDiscussion,
+    AssetMetadata, AssetDiscussion, AssetSeenBefore,
 } from '@/components/assets/asset-detail-sections';
 import { useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { Spinner } from '@/components/ui/spinner';
@@ -185,6 +186,19 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
                             <CardContent className="pt-0">
                                 {d.addPortOpen && <AssetAddPortForm onAdd={d.addPort} isPending={d.isAddingPort} />}
                                 <AssetPortList asset={asset} canEdit={canEdit} onRemove={d.removePort} />
+                            </CardContent>
+                        </Card>
+
+                        <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
+                            <CardHeader className="pb-3">
+                                <div className="flex items-center gap-2">
+                                    <History className="h-5 w-5 text-primary" />
+                                    <CardTitle className="text-white text-lg tracking-tight">Seen Before</CardTitle>
+                                </div>
+                                <p className="text-xs text-muted-foreground">Other engagements with this host or domain</p>
+                            </CardHeader>
+                            <CardContent className="pt-0">
+                                <AssetSeenBefore asset={asset} />
                             </CardContent>
                         </Card>
 

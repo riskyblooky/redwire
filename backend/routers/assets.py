@@ -43,6 +43,7 @@ from utils.versioning import get_version, list_versions, load_version
 
 from schemas.facets import CreatorFacets
 from schemas.page import Page
+from schemas.work_queue import AssetSeenBefore
 from schemas.asset import PortFilters
 
 router = APIRouter(prefix="/assets", tags=["assets"])
@@ -632,12 +633,18 @@ async def get_port_filters(
     return {"ports": ports, "services": services}
 
 def _asset_list_filters(current_user: User, engagement_id, term, port, service, version, port_state,
-                       asset_type, in_scope, is_scanned, is_pwned, created_by, created_after) -> list:
-    """The WHERE clauses of the asset list (shared with its facets)."""
+                       asset_type, in_scope, is_scanned, is_pwned, created_by, created_after,
+                       client_engs=None) -> list:
+    """The WHERE clauses of the asset list (shared with its facets).
+    ``engagement_id`` is one id or several; ``client_engs`` is the client
+    filter's engagement subquery (utils.list_scope.client_engagements)."""
     from sqlalchemy import or_, exists
+    from utils.list_scope import as_list
     filters = []
-    if engagement_id:
-        filters.append(Asset.engagement_id == engagement_id)
+    if engagement_ids := as_list(engagement_id):
+        filters.append(Asset.engagement_id.in_(engagement_ids))
+    if client_engs is not None:
+        filters.append(Asset.engagement_id.in_(client_engs))
     if term:
         # Free text also matches any of the asset's ports' service name or
         # version, so typing e.g. "OpenSSH 8.2" finds the asset by its port.
@@ -708,7 +715,9 @@ async def get_asset_facets(
 @hide_unviewable_links(AssetResponse)
 async def get_assets(
     response: Response,
-    engagement_id: Optional[str] = Query(None),
+    engagement_id: Optional[List[str]] = Query(None, description="Engagement ids; any of them."),
+    client_id: Optional[List[str]] = Query(None, description="Client ids; any of them (see include_descendants)."),
+    include_descendants: bool = Query(True, description="With client_id: also the sub-clients' engagements."),
     port: Optional[int] = Query(None, description="Filter assets that have this port number"),
     service: Optional[str] = Query(None, max_length=200, description="Filter assets that have this service name"),
     version: Optional[str] = Query(None, max_length=200, description="Filter assets that have a port with this version"),
@@ -730,9 +739,14 @@ async def get_assets(
     ``name``, ``identifier``, ``asset_type``, ``unresolved_thread_count``,
     ``created_by_username`` or ``cf:<custom field key>``."""
     # An explicit engagement the caller can't see is refused, not answered
-    # with an empty list the UI can't tell from "none yet".
-    if engagement_id:
-        await require_engagement_perm(current_user, engagement_id, Permission.ASSET_VIEW, db, action="view assets in this engagement")
+    # with an empty list the UI can't tell from "none yet"; a hidden client
+    # is a 404. Both only narrow the caller's scope.
+    from utils.list_scope import as_list, check_count, client_engagements, engagement_refs, require_engagements
+    engagement_id, client_id = as_list(engagement_id), as_list(client_id)
+    check_count("engagement_id", engagement_id)
+    check_count("client_id", client_id)
+    await require_engagements(current_user, engagement_id, Permission.ASSET_VIEW, db, action="view assets in this engagement")
+    client_engs = await client_engagements(current_user, client_id, include_descendants, db)
     from models.discussion import Thread
     from sqlalchemy import func
 
@@ -753,7 +767,8 @@ async def get_assets(
     ).group_by(Asset.id, User.username, User.full_name, User.profile_photo).options(*options("ASSET"))
 
     filters = _asset_list_filters(current_user, engagement_id, page.q, port, service, version, port_state,
-                                  asset_type, in_scope, is_scanned, is_pwned, created_by, created_after)
+                                  asset_type, in_scope, is_scanned, is_pwned, created_by, created_after,
+                                  client_engs)
     sortable = {
         "created_at": Asset.created_at,
         "updated_at": Asset.updated_at,
@@ -773,9 +788,11 @@ async def get_assets(
                                         filters=filters, order=order)
     total = page.total
 
+    refs = await engagement_refs(db, (row[0].engagement_id for row in rows))
     assets_with_counts = []
     for asset, creator_username, creator_full_name, creator_profile_photo, unresolved_count in rows:
         asset_dict = AssetResponse.model_validate(asset).model_dump()
+        asset_dict.update(refs.get(asset.engagement_id, {}))
         asset_dict["unresolved_thread_count"] = unresolved_count or 0
         asset_dict.update(created_by_username=creator_username, created_by_full_name=creator_full_name,
                           created_by_profile_photo=creator_profile_photo)
@@ -815,6 +832,27 @@ async def get_asset(
     asset_dict["created_by_full_name"] = creator_full_name
     asset_dict["created_by_profile_photo"] = creator_profile_photo
     return AssetResponse(**asset_dict)
+
+@router.get("/{asset_id}/seen-before", response_model=AssetSeenBefore)
+async def get_asset_seen_before(
+    asset_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Other engagements with the same host / domain: an asset whose
+    identifier matches this one's, trimmed and case-insensitive (the import
+    duplicate check's utils.asset_identity.identifier_key). Needs asset_view
+    on this asset's engagement (as GET /assets/{asset_id}); lists only
+    engagements where the caller holds engagement_view and asset_view, with
+    no count of the rest. finding_count is null without finding_view there."""
+    from utils.work_queue import seen_before
+    asset = (await db.execute(select(Asset).where(Asset.id == asset_id))).scalar_one_or_none()
+    if not asset:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found")
+    await require_engagement_perm(current_user, asset.engagement_id, Permission.ASSET_VIEW, db, action="view assets")
+    key, items = await seen_before(db, current_user, asset)
+    return AssetSeenBefore(match_key=key, items=items)
+
 
 async def _require_asset_type(raw: str, db: AsyncSession) -> str:
     """Canonical configured asset type for ``raw`` (legacy spellings such as

@@ -129,6 +129,10 @@ class AssetResponse(read_fields(AssetBase), UserRef("created_by")):
     remediated: bool = False
     remediated_at: Optional[Timestamp] = None
     remediated_by: Optional[str] = None
+    # Filled in by the global list (GET /assets); None elsewhere.
+    engagement_name: Optional[str] = None
+    client_id: Optional[str] = None
+    client_name: Optional[str] = None
 
     # Who, by name (filled in by utils.user_refs for any route returning this).
     updated_by_username: Optional[str] = None

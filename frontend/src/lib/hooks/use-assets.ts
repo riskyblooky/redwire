@@ -52,7 +52,11 @@ interface UseAssetsOptions {
 // Fetch assets with optional filters
 /** Query parameters of ``GET /assets`` for one server page. */
 export interface AssetPageParams {
-    engagement_id?: string;
+    /** One engagement (the engagement tabs) or several (the global list's filter). */
+    engagement_id?: string | string[];
+    /** Client ids; with include_descendants (default true) their sub-clients too. */
+    client_id?: string[];
+    include_descendants?: boolean;
     q?: string;
     port?: number;
     service?: string;
@@ -70,7 +74,7 @@ export interface AssetPageParams {
 }
 
 export function useAssetsPage(params: AssetPageParams, enabled: boolean = true) {
-    const allowed = useEngagementViewGate(params.engagement_id, 'asset_view');
+    const allowed = useEngagementViewGate(typeof params.engagement_id === 'string' ? params.engagement_id : undefined, 'asset_view');
     return useQuery({
         queryKey: ['assets', 'page', params],
         queryFn: () => fetchPage<Asset>('/assets', { ...params }),

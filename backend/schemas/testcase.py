@@ -121,6 +121,10 @@ class TestCaseResponse(read_fields(TestCaseBase), UserRef("created_by")):
     evidence: list[EvidenceResponse] = []
     tags: list[TagSummary] = []
     attack_technique_ids: list[str] = []
+    # Filled in by the global list (GET /testcases); None elsewhere.
+    engagement_name: Optional[str] = None
+    client_id: Optional[str] = None
+    client_name: Optional[str] = None
 
     # Who, by name (filled in by utils.user_refs for any route returning this).
     updated_by_username: Optional[str] = None

@@ -3,7 +3,11 @@
  *
  * Sortable, searchable table of all assets across engagements.
  * Columns: name, type (colour-coded badge), identifier (monospaced),
- * unresolved discussions, and truncated description. Supports:
+ * engagement, client, unresolved discussions, and truncated description.
+ * Supports:
+ *  - Filters (type, compromised, engagement, client) in the URL
+ *    (lib/list-filters), so numbers elsewhere can link here
+ *  - Saved views (personal, pinned ones as chips)
  *  - Column-header sort (name, type, identifier) persisted to localStorage
  *  - Relevance-ranked search across name, identifier, and description
  *  - Per-row permission-gated view/edit/delete actions
@@ -34,6 +38,14 @@ import { useAssetsPage, useDeleteAsset } from '@/lib/hooks/use-assets';
 import type { Asset } from '@/lib/types';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
+import {
+    ASSET_FILTERS, clearedFilters, filterKeys, filtersToApiParams, hasActiveFilters, pruneFilters, type AssetFilters,
+} from '@/lib/list-filters';
+import { ListFilterBar, FilterField, useScopeReference } from '@/components/lists/list-filter-bar';
+import { SavedViewsBar } from '@/components/lists/saved-views-bar';
+import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
+import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { toast } from 'sonner';
@@ -77,6 +89,15 @@ function AssetListRow({ asset, handleView, handleEdit, handleDelete, deleteAsset
             <TableCell className="text-slate-300 font-mono text-sm">
                 {asset.identifier}
             </TableCell>
+            <TableCell className="text-sm max-w-[12rem]">
+                <Link href={`/engagements/${asset.engagement_id}`} onClick={(e) => e.stopPropagation()}
+                    className="block truncate text-slate-300 hover:text-primary hover:underline underline-offset-4">
+                    {asset.engagement_name ?? '—'}
+                </Link>
+            </TableCell>
+            <TableCell className="text-slate-400 text-sm max-w-[10rem] truncate">
+                {asset.client_name || '—'}
+            </TableCell>
             <TableCell>
                 {asset.unresolved_thread_count && asset.unresolved_thread_count > 0 ? (
                     <div className="flex items-center gap-2 text-amber-400">
@@ -111,6 +132,7 @@ function assetsPageSpec() {
         dir: { kind: 'enum', values: ['asc', 'desc'], default: readPref('redwire_sort_assets_order') === 'desc' ? 'desc' : 'asc' },
         page: { kind: 'int', default: 1, min: 1 },
         size: { kind: 'int', default: 50, min: 1, max: 500 },
+        ...ASSET_FILTERS,
     } satisfies ParamSpec;
 }
 
@@ -131,9 +153,22 @@ function AssetsList() {
     const sortField = p.sort as SortField;
     const sortOrder = p.dir as SortOrder;
 
+    // Filters from the URL, less any engagement / client the caller can't
+    // see (a saved view or shared link may name one); the request waits for
+    // the lists an id filter is checked against.
+    const scope = useScopeReference();
+    const { data: assetTypes } = useConfigurableTypes('asset');
+    const filters = useMemo(() => pruneFilters(
+        Object.fromEntries(filterKeys('assets').map((k) => [k, p[k]])) as AssetFilters,
+        { engagement_id: scope.engagementIds, client_id: scope.clientIds },
+    ), [p, scope.engagementIds, scope.clientIds]);
+    const referencesReady = (!p.engagement_id.length || !!scope.engagementIds) && (!p.client_id.length || !!scope.clientIds);
+    const filtering = hasActiveFilters('assets', filters);
+
     const { data: page, isLoading, isFetching, error, refetch } = useAssetsPage({
         q: p.q || undefined, sort_by: p.sort, sort_order: sortOrder, ...toSkipLimit(p.page, p.size),
-    });
+        ...filtersToApiParams(filters),
+    }, referencesReady);
     const assets = page?.rows ?? [];
     const total = page?.total ?? 0;
     const deleteAsset = useDeleteAsset();
@@ -197,9 +232,11 @@ function AssetsList() {
                     </Button>}
                 </>} />
 
-                {/* Search */}
+                <SavedViewsBar resource="assets" />
+
+                {/* Search and Filters */}
                 <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
-                    <CardContent className="pt-6">
+                    <CardContent className="pt-6 space-y-4">
                         <div className="relative">
                             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
                             <Input
@@ -209,6 +246,35 @@ function AssetsList() {
                                 className="pl-10 bg-slate-800/50 border-slate-700 text-white"
                             />
                         </div>
+                        <ListFilterBar
+                            scope={scope}
+                            engagementIds={filters.engagement_id} clientIds={filters.client_id}
+                            includeDescendants={filters.include_descendants !== 'false'}
+                            active={filtering}
+                            onScopeChange={setP}
+                            onClear={() => { setSearchTerm(''); setP({ ...clearedFilters('assets'), q: '' }); }}
+                        >
+                            <FilterField label="Type">
+                                <MultiSelectFilter
+                                    label="All types" countNoun="type"
+                                    options={[...new Set([...(assetTypes ?? []).map((t) => t.name), ...filters.asset_type])].map((t) => ({ value: t, label: t }))}
+                                    selected={filters.asset_type} onChange={(v) => setP({ asset_type: v })}
+                                    searchPlaceholder="Search types…"
+                                />
+                            </FilterField>
+                            <FilterField label="Compromised">
+                                <Select value={filters.is_pwned || 'any'} onValueChange={(v) => setP({ is_pwned: v === 'any' ? '' : v })}>
+                                    <SelectTrigger className="h-8 w-40 text-xs border-slate-700 bg-slate-900 text-slate-300" aria-label="Compromised">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="any">Any</SelectItem>
+                                        <SelectItem value="true">Compromised</SelectItem>
+                                        <SelectItem value="false">Not compromised</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </FilterField>
+                        </ListFilterBar>
                     </CardContent>
                 </Card>
 
@@ -256,6 +322,8 @@ function AssetsList() {
                                                     Identifier <SortIcon field="identifier" />
                                                 </div>
                                             </TableHead>
+                                            <TableHead className="text-slate-300">Engagement</TableHead>
+                                            <TableHead className="text-slate-300">Client</TableHead>
                                             <TableHead className="text-slate-300">Discussions</TableHead>
                                             <TableHead className="text-slate-300">Description</TableHead>
                                             <CustomFieldListHeads entity="asset" />
@@ -265,8 +333,8 @@ function AssetsList() {
                                     <TableBody>
                                         {sortedAssets.length === 0 ? (
                                             <TableRow>
-                                                <TableCell colSpan={6} className="p-0">
-                                                    <EmptyState icon={Server} title={p.q ? 'No assets match your search' : 'No assets yet'} />
+                                                <TableCell colSpan={8} className="p-0">
+                                                    <EmptyState icon={Server} title={filtering ? 'No assets match your filters' : p.q ? 'No assets match your search' : 'No assets yet'} />
                                                 </TableCell>
                                             </TableRow>
                                         ) : (

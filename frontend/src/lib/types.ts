@@ -142,6 +142,10 @@ export interface Asset {
     custom_fields?: Record<string, unknown>;
     id: string;
     engagement_id: string;
+    /** Set by the global list (GET /<list>) for its Engagement / Client columns. */
+    engagement_name?: string | null;
+    client_id?: string | null;
+    client_name?: string | null;
     name: string;
     asset_type: string;
     identifier: string;
