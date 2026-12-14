@@ -240,12 +240,107 @@ def _all_conditions_match(conditions: List[dict], context: Dict[str, Any]) -> bo
     return all(_match_condition(c, context) for c in conditions)
 
 
+
+def _condition_actual(field: str, context: Dict[str, Any]) -> Any:
+    """The value _match_condition tests for ``field``: the top-level key, or
+    the post-update value under ``changes``."""
+    actual = context.get(field)
+    if actual is None:
+        changes = context.get("changes") or {}
+        if field in changes and isinstance(changes[field], dict):
+            actual = changes[field].get("new")
+    return actual
+
+
+# ── action outcomes ───────────────────────────────────────────────────
+# Every executor returns {"status": SUCCESS|FAILED|SKIPPED, "detail": str}.
+# The detail lands in the run log (automation_runs), so it carries counts,
+# HTTP status codes and error text, never a webhook URL path, header or body.
+
+_DETAIL_MAX = 300
+
+
+def _outcome(status: str, detail: str) -> Dict[str, str]:
+    return {"status": status, "detail": (detail or "")[:_DETAIL_MAX]}
+
+
+def _ok(detail: str) -> Dict[str, str]:
+    return _outcome("SUCCESS", detail)
+
+
+def _failed(detail: str) -> Dict[str, str]:
+    return _outcome("FAILED", detail)
+
+
+def _skipped(detail: str) -> Dict[str, str]:
+    return _outcome("SKIPPED", detail)
+
+
+def _scrub_secret_text(text: str, url: Optional[str]) -> str:
+    """Remove a webhook URL (and its path / query, which hold the receiver's
+    token) from an error message before it is stored or logged."""
+    from urllib.parse import urlsplit
+    from utils.automation_secrets import MASK, mask_url
+    if not url:
+        return text
+    text = text.replace(url, mask_url(url) or MASK)
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return text
+    for piece in (parts.path + (f"?{parts.query}" if parts.query else ""), parts.path, parts.query,
+                  parts.netloc if "@" in parts.netloc else ""):
+        if piece and len(piece) > 1:
+            text = text.replace(piece, MASK)
+    return text
+
+
+def _error_detail(exc: BaseException, url: Optional[str] = None) -> str:
+    msg = str(exc).strip()
+    text = f"{type(exc).__name__}: {msg}" if msg else type(exc).__name__
+    return _scrub_secret_text(text, url)[:_DETAIL_MAX]
+
+
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
 # ── action executors ──────────────────────────────────────────────────
 
 def _build_resource_link(context: Dict[str, Any]) -> Optional[str]:
     """Build a deep link to the specific resource from automation context."""
     from utils.deep_links import resource_link
     return resource_link(context.get("resource_type"), context.get("resource_id"), context.get("engagement_id"))
+
+
+def _notification_link(context: Dict[str, Any]) -> Optional[str]:
+    return context.get("link") or _build_resource_link(context)
+
+
+async def _notify_users_recipients(db: AsyncSession, action: dict, context: Dict[str, Any],
+                                   rule_name: str) -> tuple[list[str], int]:
+    """The rule's named users who would get the notification: active, and
+    able to see the event's engagement. Returns (recipients, skipped count)."""
+    from models.user import User
+
+    user_ids = action.get("user_ids", []) or []
+    # A rule can name a user deleted since it was written. Their
+    # notification row would fail the foreign key at the caller's commit
+    # and roll back every notification for the event, so recipients are
+    # resolved up front and unknown / deactivated ones skipped.
+    ids = [u for u in user_ids if isinstance(u, str)]
+    live = set((await db.execute(
+        select(User.id).where(User.id.in_(ids), User.is_active == True)  # noqa: E712
+    )).scalars().all()) if ids else set()
+    out: list[str] = []
+    for uid in user_ids:
+        if uid not in live:
+            logger.info("Automation %r: skipping unknown or inactive recipient %r", rule_name, uid)
+            continue
+        if not await _recipient_can_see_engagement(db, uid, context.get("engagement_id")):
+            continue
+        out.append(uid)
+    return out, len(user_ids) - len(out)
 
 
 async def _execute_notify_users(
@@ -261,43 +356,24 @@ async def _execute_notify_users(
     otherwise see. Fail closed on the check.
     """
     from utils.collaboration import create_notification
-    from models.user import User
-    from sqlalchemy import select
 
-    user_ids = action.get("user_ids", [])
     message = action.get("message", f"Automation '{rule_name}' triggered")
-    link = context.get("link")
-    event_engagement_id = context.get("engagement_id")
-
-    # Build a deep link from context if not provided
-    if not link:
-        link = _build_resource_link(context)
-
-    # A rule can name a user deleted since it was written. Their
-    # notification row would fail the foreign key at the caller's commit
-    # and roll back every notification for the event, so recipients are
-    # resolved up front and unknown / deactivated ones skipped.
-    ids = [u for u in user_ids if isinstance(u, str)]
-    live = set((await db.execute(
-        select(User.id).where(User.id.in_(ids), User.is_active == True)  # noqa: E712
-    )).scalars().all()) if ids else set()
-    for uid in user_ids:
-        if uid not in live:
-            logger.info("Automation %r: skipping unknown or inactive recipient %r", rule_name, uid)
-            continue
-        if not await _recipient_can_see_engagement(db, uid, event_engagement_id):
-            continue
-        # Bypass the default "don't ping the actor about their own
-        # action" self-suppression in two cases:
-        #   1. Personal rules — always owner→self; the check would
-        #      silently drop every fire.
-        #   2. Manual runs via the /run endpoint — the whole point of
-        #      Run is to test the rule, so an admin who's also a
-        #      recipient wants to actually see the notification pop.
-        # For real trigger events on org rules, the default holds:
-        # the rule author doesn't get pinged about their own action.
-        # The per-event mute preference is honored regardless.
-        is_manual = context.get("action") == "manual"
+    link = _notification_link(context)
+    recipients, skipped = await _notify_users_recipients(db, action, context, rule_name)
+    if not recipients:
+        return _skipped(f"no eligible recipients ({skipped} skipped)" if skipped else "no recipients")
+    # Bypass the default "don't ping the actor about their own
+    # action" self-suppression in two cases:
+    #   1. Personal rules — always owner→self; the check would
+    #      silently drop every fire.
+    #   2. Manual runs via the /run endpoint — the whole point of
+    #      Run is to test the rule, so an admin who's also a
+    #      recipient wants to actually see the notification pop.
+    # For real trigger events on org rules, the default holds:
+    # the rule author doesn't get pinged about their own action.
+    # The per-event mute preference is honored regardless.
+    is_manual = context.get("action") == "manual"
+    for uid in recipients:
         await create_notification(
             db=db,
             user_id=uid,
@@ -306,9 +382,11 @@ async def _execute_notify_users(
             message=message,
             link=link,
             actor_id=context.get("user_id"),
-            engagement_id=event_engagement_id,
+            engagement_id=context.get("engagement_id"),
             skip_self_check=rule_is_personal or is_manual,
         )
+    detail = f"notified {_plural(len(recipients), 'recipient')}"
+    return _ok(detail + (f", {skipped} skipped" if skipped else ""))
 
 
 async def _recipient_can_see_engagement(db: AsyncSession, uid: str, engagement_id) -> bool:
@@ -331,33 +409,42 @@ async def _recipient_can_see_engagement(db: AsyncSession, uid: str, engagement_i
         return False  # fail closed
 
 
+def _action_role(action: dict) -> str:
+    role = action.get("role", "admin")
+    # The editor used to offer "viewer", which is no role; rules saved with it
+    # meant the read-only accounts.
+    return "read_only" if role == "viewer" else role
+
+
+async def _role_recipients(db: AsyncSession, action: dict, context: Dict[str, Any]) -> tuple[list[str], int]:
+    """Active users with the action's role who can see the event's
+    engagement. Returns (recipients, skipped count)."""
+    from models.user import User
+    result = await db.execute(
+        select(User.id).where(User.role == _action_role(action), User.is_active == True)  # noqa: E712
+    )
+    user_ids = [r[0] for r in result.all()]
+    out = []
+    for uid in user_ids:
+        # Same visibility gate as notify_user: a role-wide fire must not tell
+        # members of that role about an engagement they can't see.
+        if await _recipient_can_see_engagement(db, uid, context.get("engagement_id")):
+            out.append(uid)
+    return out, len(user_ids) - len(out)
+
+
 async def _execute_notify_role(
     db: AsyncSession, action: dict, context: Dict[str, Any], rule_name: str
 ):
     """Send notification to all users with a given role."""
-    from models.user import User
     from utils.collaboration import create_notification
 
-    role = action.get("role", "admin")
-    # The editor used to offer "viewer", which is no role; rules saved with it
-    # meant the read-only accounts.
-    if role == "viewer":
-        role = "read_only"
     message = action.get("message", f"Automation '{rule_name}' triggered")
-    link = context.get("link")
-    if not link:
-        link = _build_resource_link(context)
-
-    result = await db.execute(
-        select(User.id).where(User.role == role, User.is_active == True)
-    )
-    user_ids = [r[0] for r in result.all()]
-
-    for uid in user_ids:
-        # Same visibility gate as notify_user: a role-wide fire must not tell
-        # members of that role about an engagement they can't see.
-        if not await _recipient_can_see_engagement(db, uid, context.get("engagement_id")):
-            continue
+    link = _notification_link(context)
+    recipients, skipped = await _role_recipients(db, action, context)
+    if not recipients:
+        return _skipped(f"no eligible users with role {_action_role(action)!r}")
+    for uid in recipients:
         await create_notification(
             db=db,
             user_id=uid,
@@ -368,32 +455,21 @@ async def _execute_notify_role(
             actor_id=context.get("user_id"),
             engagement_id=context.get("engagement_id"),
         )
+    detail = f"notified {_plural(len(recipients), 'recipient')}"
+    return _ok(detail + (f", {skipped} skipped" if skipped else ""))
 
 
-async def _execute_webhook(action: dict, context: Dict[str, Any], rule_name: str):
-    """Fire an HTTP request to an external URL."""
-    url = action.get("url")
-    if not url:
-        logger.warning("Webhook action missing URL, skipping")
-        return
-
-    # SSRF guard (GHSA-7f74-569m-w73h): reject internal/non-public targets at
-    # fire time. Caught here so a stored rule cannot reach docker-internal
-    # services, loopback, or cloud metadata.
-    try:
-        await validate_outbound_url(url)
-    except OutboundURLError as exc:
-        logger.warning("Webhook for rule %r rejected: %s", rule_name, exc)
-        return
-
-    method = action.get("method", "POST").upper()
+def _render_webhook(action: dict, context: Dict[str, Any], rule_name: str) -> Dict[str, Any]:
+    """The request a webhook action sends: method, headers (blocked ones
+    dropped) and the rendered body."""
+    method = (action.get("method") or "POST").upper()
     # Drop caller-controlled headers that would let the webhook carry
     # credentials or spoof its origin against an internal service.
     headers = {
         k: v for k, v in (action.get("headers") or {}).items()
         if k.lower() not in _BLOCKED_WEBHOOK_HEADERS
     }
-    body_template = action.get("body_template", "")
+    body_template = action.get("body_template", "") or ""
 
     # Content-type-aware template substitution. The canonical use of this
     # feature is a Slack/Teams/Discord/Jira JSON webhook; an Operator-supplied
@@ -421,10 +497,14 @@ async def _execute_webhook(action: dict, context: Dict[str, Any], rule_name: str
             "resource_name": context.get("resource_name"),
             "engagement_id": context.get("engagement_id"),
             "details": context.get("details"),
-        })
+        }, default=str)
         if "Content-Type" not in headers:
             headers["Content-Type"] = "application/json"
+        content_type = "application/json"
+    return {"method": method, "headers": headers, "body": body, "content_type": content_type}
 
+
+def _redacted_url(url: str) -> str:
     # GHSA-f6pp-m653-9r8r #2: log scheme + host only, never the path or
     # query. Discord/Slack/Teams webhooks carry the auth secret in the URL
     # path (e.g. .../webhooks/<id>/<TOKEN>); logging the full URL at INFO
@@ -433,19 +513,88 @@ async def _execute_webhook(action: dict, context: Dict[str, Any], rule_name: str
     from urllib.parse import urlparse
     try:
         parsed = urlparse(url)
-        redacted_url = f"{parsed.scheme}://{parsed.netloc}/…" if parsed.netloc else "<invalid-url>"
+        return f"{parsed.scheme}://{parsed.netloc}/…" if parsed.netloc else "<invalid-url>"
     except ValueError:
-        redacted_url = "<unparseable-url>"
+        return "<unparseable-url>"
 
+
+async def _execute_webhook(action: dict, context: Dict[str, Any], rule_name: str):
+    """Fire an HTTP request to an external URL."""
+    url = action.get("url")
+    if not url:
+        logger.warning("Webhook action missing URL, skipping")
+        return _skipped("no URL configured")
+
+    # SSRF guard (GHSA-7f74-569m-w73h): reject internal/non-public targets at
+    # fire time. Caught here so a stored rule cannot reach docker-internal
+    # services, loopback, or cloud metadata.
+    try:
+        await validate_outbound_url(url)
+    except OutboundURLError as exc:
+        logger.warning("Webhook for rule %r rejected: %s", rule_name, _scrub_secret_text(str(exc), url))
+        return _failed(f"target rejected: {_scrub_secret_text(str(exc), url)}")
+
+    req = _render_webhook(action, context, rule_name)
+    redacted_url = _redacted_url(url)
     try:
         async with httpx.AsyncClient(timeout=10, follow_redirects=False) as client:
-            if method == "GET":
-                await client.get(url, headers=headers)
+            if req["method"] == "GET":
+                resp = await client.get(url, headers=req["headers"])
             else:
-                await client.request(method, url, headers=headers, content=body)
-        logger.info(f"Webhook fired for rule '{rule_name}' → {redacted_url}")
+                resp = await client.request(req["method"], url, headers=req["headers"], content=req["body"])
     except Exception as e:
-        logger.error(f"Webhook failed for rule '{rule_name}' ({redacted_url}): {e}")
+        detail = _error_detail(e, url)
+        logger.error(f"Webhook failed for rule '{rule_name}' ({redacted_url}): {detail}")
+        return _failed(detail)
+    code = getattr(resp, "status_code", None)
+    if isinstance(code, int) and code >= 400:
+        logger.warning(f"Webhook for rule '{rule_name}' → {redacted_url} answered HTTP {code}")
+        return _failed(f"HTTP {code}")
+    logger.info(f"Webhook fired for rule '{rule_name}' → {redacted_url}")
+    return _ok(f"HTTP {code}" if isinstance(code, int) else "sent")
+
+
+async def _add_tags_plan(db: AsyncSession, action: dict, context: Dict[str, Any], rule_name: str):
+    """(target, tags to add, already-present tags) for an add_tags action,
+    or (None, [], [], reason) when it can't apply."""
+    from models.finding import Tag
+    from sqlalchemy.orm import selectinload
+
+    resource_type = context.get("resource_type", "")
+    resource_id = context.get("resource_id")
+    tag_ids = action.get("tag_ids") or []
+
+    if not tag_ids or not resource_id:
+        logger.warning(f"add_tags action in '{rule_name}' missing tag_ids or resource_id")
+        return None, [], [], "missing tags or triggering resource"
+
+    tags = (await db.execute(select(Tag).where(Tag.id.in_(tag_ids)))).scalars().all()
+    if not tags:
+        logger.warning(f"add_tags action in '{rule_name}': none of {tag_ids} resolved to tags")
+        return None, [], [], "none of the tags exist"
+
+    if resource_type == "finding":
+        from models.finding import Finding
+        target = (await db.execute(
+            select(Finding).where(Finding.id == resource_id).options(selectinload(Finding.tags))
+        )).scalar_one_or_none()
+    elif resource_type == "testcase":
+        from models.testcase import TestCase
+        target = (await db.execute(
+            select(TestCase).where(TestCase.id == resource_id).options(selectinload(TestCase.tags))
+        )).scalar_one_or_none()
+    else:
+        logger.warning(f"add_tags action in '{rule_name}': unsupported resource_type '{resource_type}'")
+        return None, [], [], f"resource type {resource_type!r} has no tags"
+
+    if not target:
+        logger.warning(f"add_tags action in '{rule_name}': {resource_type} {resource_id} not found")
+        return None, [], [], f"{resource_type} not found"
+
+    existing_ids = {t.id for t in (target.tags or [])}
+    to_add = [t for t in tags if t.id not in existing_ids]
+    present = [t for t in tags if t.id in existing_ids]
+    return target, to_add, present, None
 
 
 async def _execute_add_tags(
@@ -456,68 +605,23 @@ async def _execute_add_tags(
     Currently supports finding and testcase resource types, since those are
     the only resources with a `tags` relationship today.
     """
-    from sqlalchemy import select
-    from models.finding import Tag
-
-    resource_type = context.get("resource_type", "")
-    resource_id = context.get("resource_id")
-    tag_ids = action.get("tag_ids") or []
-
-    if not tag_ids or not resource_id:
-        logger.warning(f"add_tags action in '{rule_name}' missing tag_ids or resource_id")
-        return
-
-    tag_result = await db.execute(select(Tag).where(Tag.id.in_(tag_ids)))
-    tags = tag_result.scalars().all()
-    if not tags:
-        logger.warning(f"add_tags action in '{rule_name}': none of {tag_ids} resolved to tags")
-        return
-
-    if resource_type == "finding":
-        from models.finding import Finding
-        from sqlalchemy.orm import selectinload
-        result = await db.execute(
-            select(Finding).where(Finding.id == resource_id).options(selectinload(Finding.tags))
-        )
-        target = result.scalar_one_or_none()
-    elif resource_type == "testcase":
-        from models.testcase import TestCase
-        from sqlalchemy.orm import selectinload
-        result = await db.execute(
-            select(TestCase).where(TestCase.id == resource_id).options(selectinload(TestCase.tags))
-        )
-        target = result.scalar_one_or_none()
-    else:
-        logger.warning(f"add_tags action in '{rule_name}': unsupported resource_type '{resource_type}'")
-        return
-
-    if not target:
-        logger.warning(f"add_tags action in '{rule_name}': {resource_type} {resource_id} not found")
-        return
-
-    existing_ids = {t.id for t in (target.tags or [])}
-    added = 0
-    for tag in tags:
-        if tag.id not in existing_ids:
-            target.tags.append(tag)
-            added += 1
-    if added:
-        logger.info(f"add_tags fired by '{rule_name}': added {added} tag(s) to {resource_type} {resource_id}")
+    target, to_add, _present, reason = await _add_tags_plan(db, action, context, rule_name)
+    if target is None:
+        return _skipped(reason)
+    for tag in to_add:
+        target.tags.append(tag)
+    if to_add:
+        logger.info(f"add_tags fired by '{rule_name}': added {len(to_add)} tag(s) to "
+                    f"{context.get('resource_type')} {context.get('resource_id')}")
+        return _ok(f"added {_plural(len(to_add), 'tag')}")
+    return _skipped("tags already present")
 
 
-async def _execute_email(
-    db: AsyncSession, action: dict, context: Dict[str, Any], rule_name: str
-):
-    """Fire an email using the SMTP service."""
-    from utils.email_service import send_email
-
-    recipients = action.get("recipients", [])
+def _email_recipients(action: dict, rule_name: str) -> tuple[list[str], list[str]]:
+    """(recipients to send to, recipients dropped by the domain allowlist)."""
+    recipients = action.get("recipients", []) or []
     if isinstance(recipients, str):
         recipients = [r.strip() for r in recipients.split(",") if r.strip()]
-
-    if not recipients:
-        logger.warning(f"Email action in rule '{rule_name}' has no recipients. Skipping.")
-        return
 
     # Fire-time domain allowlist (GHSA-3ccf-qpj4-vpx8 follow-up). The
     # save-time validator on ActionSchema.recipients already enforces this,
@@ -526,34 +630,31 @@ async def _execute_email(
     # gets filtered rather than delivered.
     import config
     allow = config.email_domain_allowlist()
-    if allow is not None:
-        filtered = []
-        for to_email in recipients:
-            try:
-                domain = to_email.rsplit("@", 1)[1].lower()
-            except IndexError:
-                logger.warning(
-                    f"Email action in rule '{rule_name}': dropping malformed "
-                    f"address {to_email!r}"
-                )
-                continue
-            if domain not in allow:
-                logger.warning(
-                    f"Email action in rule '{rule_name}': dropping {to_email!r} "
-                    f"(domain {domain!r} not on AUTOMATION_EMAIL_DOMAIN_ALLOWLIST)"
-                )
-                continue
-            filtered.append(to_email)
-        recipients = filtered
-        if not recipients:
+    if allow is None:
+        return list(recipients), []
+    kept, dropped = [], []
+    for to_email in recipients:
+        try:
+            domain = to_email.rsplit("@", 1)[1].lower()
+        except IndexError:
+            logger.warning(f"Email action in rule '{rule_name}': dropping malformed address {to_email!r}")
+            dropped.append(to_email)
+            continue
+        if domain not in allow:
             logger.warning(
-                f"Email action in rule '{rule_name}': all recipients filtered by "
-                f"AUTOMATION_EMAIL_DOMAIN_ALLOWLIST. Skipping."
+                f"Email action in rule '{rule_name}': dropping {to_email!r} "
+                f"(domain {domain!r} not on AUTOMATION_EMAIL_DOMAIN_ALLOWLIST)"
             )
-            return
+            dropped.append(to_email)
+            continue
+        kept.append(to_email)
+    return kept, dropped
 
-    subject_template = action.get("subject", f"RedWire Automation: {rule_name}")
-    body_template = action.get("body_template", "")
+
+def _render_email(action: dict, context: Dict[str, Any], rule_name: str) -> Dict[str, str]:
+    """Subject and plain-text message of an email action."""
+    subject_template = action.get("subject") or f"RedWire Automation: {rule_name}"
+    body_template = action.get("body_template", "") or ""
 
     # Template variable substitution into a single plain-text message. The
     # message is rendered into the shared styled email card below, which
@@ -570,9 +671,28 @@ async def _execute_email(
     # No body template → build a readable summary instead of dumping raw JSON
     # (the "someone got an email that was just JSON" complaint).
     if not body_template:
-        message_text = str(
-            context.get("details") or f"Automation rule '{rule_name}' fired."
-        )
+        message_text = str(context.get("details") or f"Automation rule '{rule_name}' fired.")
+    return {"subject": subject.replace("\r", " ").replace("\n", " "), "message": message_text}
+
+
+async def _execute_email(
+    db: AsyncSession, action: dict, context: Dict[str, Any], rule_name: str
+):
+    """Fire an email using the SMTP service."""
+    from utils.email_service import send_email
+
+    recipients, dropped = _email_recipients(action, rule_name)
+    if not recipients:
+        if dropped:
+            logger.warning(
+                f"Email action in rule '{rule_name}': all recipients filtered by "
+                f"AUTOMATION_EMAIL_DOMAIN_ALLOWLIST. Skipping."
+            )
+            return _skipped(f"all {_plural(len(dropped), 'recipient')} filtered by the domain allowlist")
+        logger.warning(f"Email action in rule '{rule_name}' has no recipients. Skipping.")
+        return _skipped("no recipients")
+
+    rendered = _render_email(action, context, rule_name)
 
     from utils.email_service import render_notification_email
 
@@ -584,17 +704,31 @@ async def _execute_email(
     html_body, body_text = render_notification_email(
         heading="Automation",
         title=rule_name,
-        message=message_text,
+        message=rendered["message"],
         meta=meta,
     )
-    subject = subject.replace("\r", " ").replace("\n", " ")
 
-    try:
-        for to_email in recipients:
-            await send_email(db, to_email, subject, html_body, text_body=body_text)
-        logger.info(f"Email action executed for rule '{rule_name}' → {recipients}")
-    except Exception as e:
-        logger.error(f"Email action failed for rule '{rule_name}': {e}")
+    sent = 0
+    errors: list[str] = []
+    for to_email in recipients:
+        try:
+            result = await send_email(db, to_email, rendered["subject"], html_body, text_body=body_text)
+        except Exception as e:
+            logger.error(f"Email action failed for rule '{rule_name}': {e}")
+            errors.append(_error_detail(e))
+            continue
+        if result is False:  # SMTP disabled / not configured
+            errors.append("not sent (SMTP disabled or not configured)")
+        else:
+            sent += 1
+    logger.info(f"Email action executed for rule '{rule_name}' → {sent}/{len(recipients)} sent")
+    extra = f", {len(dropped)} filtered by the domain allowlist" if dropped else ""
+    if not errors:
+        return _ok(f"sent to {_plural(sent, 'recipient')}{extra}")
+    first = errors[0]
+    if sent:
+        return _failed(f"sent to {sent} of {len(recipients)}; {first}{extra}")
+    return _failed(f"{first}{extra}")
 
 
 # ── main entry point ──────────────────────────────────────────────────
@@ -608,12 +742,73 @@ _ACTION_EXECUTORS = {
 }
 
 
+def run_status(results: List[Dict[str, Any]]) -> str:
+    """Overall status of a run from its per-action results: SKIPPED when
+    nothing ran, FAILED when every action that ran failed, PARTIAL when
+    some failed and some succeeded, else SUCCESS."""
+    statuses = [r.get("status") for r in results]
+    failed = statuses.count("FAILED")
+    succeeded = statuses.count("SUCCESS")
+    if not failed and not succeeded:
+        return "SKIPPED"
+    if failed and succeeded:
+        return "PARTIAL"
+    return "FAILED" if failed else "SUCCESS"
+
+
+async def _record_run(db: AsyncSession, rule: Any, trigger_type: str, context: Dict[str, Any],
+                      started: datetime, finished: datetime, status: str,
+                      results: List[Dict[str, Any]]) -> None:
+    """Write the run log row and prune the rule's history, in a SAVEPOINT.
+
+    Never raises: a failed write is logged and dropped, so it can't undo the
+    actions that already ran or fail the triggering request."""
+    from sqlalchemy import delete
+    from models.automation import AutomationRun, RUN_HISTORY_PER_RULE
+    rule_id = getattr(rule, "id", None)
+    if not rule_id:
+        return
+    try:
+        resource_name = context.get("resource_name")
+        async with db.begin_nested():
+            db.add(AutomationRun(
+                rule_id=rule_id,
+                trigger_type=str(trigger_type or "")[:64],
+                resource_type=str(context.get("resource_type"))[:64] if context.get("resource_type") else None,
+                resource_id=str(context.get("resource_id")) if context.get("resource_id") else None,
+                resource_name=str(resource_name)[:255] if resource_name else None,
+                engagement_id=context.get("engagement_id") or None,
+                started_at=started,
+                finished_at=finished,
+                status=status,
+                action_results=results,
+            ))
+            await db.flush()
+            # Retention: the rule's newest RUN_HISTORY_PER_RULE runs.
+            older = (
+                select(AutomationRun.id)
+                .where(AutomationRun.rule_id == rule_id)
+                .order_by(AutomationRun.started_at.desc(), AutomationRun.id.desc())
+                .offset(RUN_HISTORY_PER_RULE)
+            )
+            await db.execute(
+                delete(AutomationRun)
+                .where(AutomationRun.rule_id == rule_id, AutomationRun.id.in_(older))
+                .execution_options(synchronize_session=False)
+            )
+    except Exception as e:
+        logger.warning("Automation run log for rule %s not written: %s", rule_id, e)
+
+
 async def execute_rule_actions(
     db: AsyncSession,
     rule: Any,
     context: Dict[str, Any],
-) -> None:
-    """Execute all actions for a single rule and update its trigger stats.
+    *,
+    trigger_type: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Execute all actions for a single rule, write its run log entry and
+    update its trigger stats. Returns {"status", "action_results"}.
 
     Can be called directly (e.g. from a /run endpoint) or from evaluate_rules().
     Does NOT commit — the caller is responsible for committing.
@@ -621,32 +816,73 @@ async def execute_rule_actions(
     actions = rule.actions or []
     rule_is_personal = getattr(rule, "owner_user_id", None) is not None
     logger.debug(f"[AUTOMATION] Executing {len(actions)} action(s) for rule '{rule.name}' (personal={rule_is_personal})")
+    started = datetime.utcnow()
+    results: List[Dict[str, Any]] = []
 
-    for action_config in actions:
-        action_type = action_config.get("type")
+    for index, action_config in enumerate(actions):
+        action_type = action_config.get("type") if isinstance(action_config, dict) else None
         executor = _ACTION_EXECUTORS.get(action_type)
         if not executor:
             logger.warning(f"[AUTOMATION] Unknown action type '{action_type}' in rule '{rule.name}'")
+            results.append({"index": index, "type": str(action_type), **_skipped("unknown action type")})
             continue
 
+        url = action_config.get("url") if action_type == "webhook" else None
         try:
             if action_type == "notify_users":
-                await executor(db, action_config, context, rule.name,
-                               rule_is_personal=rule_is_personal)
+                outcome = await executor(db, action_config, context, rule.name,
+                                         rule_is_personal=rule_is_personal)
             elif action_type in ("notify_role", "email", "add_tags"):
-                await executor(db, action_config, context, rule.name)
+                outcome = await executor(db, action_config, context, rule.name)
             else:
-                await executor(action_config, context, rule.name)
-            logger.debug(f"[AUTOMATION] Action '{action_type}' executed successfully")
+                outcome = await executor(action_config, context, rule.name)
+            outcome = outcome or _ok("")
+            logger.debug(f"[AUTOMATION] Action '{action_type}' → {outcome['status']}")
         except Exception as e:
-            logger.warning(f"[AUTOMATION] Action '{action_type}' FAILED: {e}")
-            logger.error(f"Action '{action_type}' failed in rule '{rule.name}': {e}")
+            outcome = _failed(_error_detail(e, url))
+            logger.warning(f"[AUTOMATION] Action '{action_type}' FAILED: {outcome['detail']}")
+            logger.error(f"Action '{action_type}' failed in rule '{rule.name}': {outcome['detail']}")
+        results.append({"index": index, "type": action_type, **outcome})
+
+    status = run_status(results)
+    await _record_run(db, rule, trigger_type or context.get("action") or "", context,
+                      started, datetime.utcnow(), status, results)
 
     # Update trigger stats. The count is incremented in SQL: a Python
     # read-modify-write lost increments when two events fired the same rule
     # concurrently (each background run has its own session).
     rule.last_triggered_at = datetime.utcnow()
     rule.trigger_count = func.coalesce(type(rule).trigger_count, 0) + 1
+    return {"status": status, "action_results": results}
+
+
+def rule_in_scope(rule: Any, context: Dict[str, Any]) -> bool:
+    """Whether a rule may fire for this event: a global rule (no
+    engagement) or one scoped to the event's engagement, and for a personal
+    rule an event its owner caused (GHSA-jvcx-44v2-gc9m)."""
+    rule_eng = getattr(rule, "engagement_id", None)
+    if rule_eng is not None and rule_eng != context.get("engagement_id"):
+        return False
+    owner = getattr(rule, "owner_user_id", None)
+    return owner is None or owner == context.get("user_id")
+
+
+async def evaluate_rule(
+    db: AsyncSession,
+    rule: Any,
+    trigger_type: str,
+    context: Dict[str, Any],
+) -> Optional[Dict[str, Any]]:
+    """Evaluate one rule against one event: run its actions (and log the
+    run) when its conditions match. Returns the run summary, or None when
+    the conditions didn't match. Does NOT commit."""
+    conditions = rule.conditions or []
+    logger.debug(f"[AUTOMATION] Evaluating rule '{rule.name}' with {len(conditions)} condition(s)")
+    if not _all_conditions_match(conditions, context):
+        logger.debug(f"[AUTOMATION] Rule '{rule.name}' → conditions did NOT match, skipping")
+        return None
+    logger.debug(f"[AUTOMATION] Rule '{rule.name}' → MATCHED! Executing actions")
+    return await execute_rule_actions(db, rule, context, trigger_type=trigger_type)
 
 
 async def evaluate_rules(
@@ -658,10 +894,11 @@ async def evaluate_rules(
 
     Called from create_activity_log after every event.
     """
-    from models.automation import AutomationRule
+    from models.automation import AutomationRule, SCHEDULED_TRIGGERS
 
-    # Manual-only rules are never triggered automatically
-    if trigger_type == "manual":
+    # Manual-only rules are never triggered automatically; scheduled ones
+    # only by the scheduler (utils.automation_schedule), per rule.
+    if trigger_type == "manual" or trigger_type in SCHEDULED_TRIGGERS:
         return
 
     # GHSA-jvcx-44v2-gc9m: dispatch must be tenant-aware. Match a rule iff
@@ -676,7 +913,6 @@ async def evaluate_rules(
     # (the actor of the activity).
     from sqlalchemy import or_
     event_engagement_id = context.get("engagement_id")
-    event_actor_id = context.get("user_id")
 
     # GHSA-cjgm-6cr5-j3x2: outer try/except guards the query path only.
     # Per-rule failures are caught one level down so one rule's exception
@@ -704,10 +940,7 @@ async def evaluate_rules(
 
     # Drop personal rules whose owner didn't cause this event. Keeps
     # notifications scoped to "things I did" rather than the full org firehose.
-    rules = [
-        r for r in rules
-        if r.owner_user_id is None or r.owner_user_id == event_actor_id
-    ]
+    rules = [r for r in rules if rule_in_scope(r, context)]
 
     logger.debug(f"[AUTOMATION] evaluate_rules: trigger='{trigger_type}', found {len(rules)} rule(s), context keys={list(context.keys())}")
     if context.get('status'):
@@ -715,16 +948,7 @@ async def evaluate_rules(
 
     for rule in rules:
         try:
-            conditions = rule.conditions or []
-
-            logger.debug(f"[AUTOMATION] Evaluating rule '{rule.name}' with {len(conditions)} condition(s)")
-
-            if not _all_conditions_match(conditions, context):
-                logger.debug(f"[AUTOMATION] Rule '{rule.name}' → conditions did NOT match, skipping")
-                continue
-
-            logger.debug(f"[AUTOMATION] Rule '{rule.name}' → MATCHED! Executing actions")
-            await execute_rule_actions(db, rule, context)
+            await evaluate_rule(db, rule, trigger_type, context)
         except Exception as e:
             # One bad rule shouldn't suppress the others. Log with rule.id so
             # an admin can find and delete the offender.
@@ -737,3 +961,110 @@ async def evaluate_rules(
     # Note: do NOT commit here — caller (create_activity_log) commits
     # after all rule evaluations complete
 
+
+# ── dry run ───────────────────────────────────────────────────────────
+
+def _jsonable(value: Any) -> Any:
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, (list, tuple, set)):
+        return [_jsonable(v) for v in value]
+    if isinstance(value, dict):
+        return {str(k): _jsonable(v) for k, v in value.items()}
+    return str(getattr(value, "value", value))
+
+
+async def _user_refs(db: AsyncSession, ids: List[str]) -> List[Dict[str, Any]]:
+    from models.user import User
+    if not ids:
+        return []
+    rows = (await db.execute(select(User.id, User.username, User.full_name).where(User.id.in_(ids)))).all()
+    by_id = {r.id: {"id": r.id, "username": r.username, "full_name": r.full_name} for r in rows}
+    return [by_id[i] for i in ids if i in by_id]
+
+
+async def preview_rule(db: AsyncSession, rule: Any, context: Dict[str, Any]) -> Dict[str, Any]:
+    """Dry run: evaluate the rule's conditions against ``context`` and
+    resolve what each action would do, with its parameters. Sends nothing
+    (no notifications, email, webhook or tag change) and writes nothing.
+
+    Webhook targets are shown masked and header values are left out; the
+    SSRF check still runs (it resolves the host, it doesn't connect)."""
+    from utils.automation_secrets import mask_url
+
+    conditions = []
+    for c in rule.conditions or []:
+        conditions.append({
+            "field": c.get("field"), "operator": c.get("operator"), "value": c.get("value"),
+            "actual": _jsonable(_condition_actual(c.get("field", ""), context)),
+            "matched": _match_condition(c, context),
+        })
+    would_fire = all(c["matched"] for c in conditions)
+    rule_is_personal = getattr(rule, "owner_user_id", None) is not None
+
+    actions = []
+    for index, action in enumerate(rule.actions or []):
+        action_type = action.get("type") if isinstance(action, dict) else None
+        params: Dict[str, Any] = {}
+        status, detail = "WOULD_RUN", ""
+        try:
+            if action_type in ("notify_users", "notify_role"):
+                if action_type == "notify_users":
+                    ids, skipped = await _notify_users_recipients(db, action, context, rule.name)
+                else:
+                    ids, skipped = await _role_recipients(db, action, context)
+                    params["role"] = _action_role(action)
+                params.update({
+                    "recipients": await _user_refs(db, ids),
+                    "skipped_recipients": skipped,
+                    "title": f"⚡ {rule.name}",
+                    "message": action.get("message", f"Automation '{rule.name}' triggered"),
+                    "link": _notification_link(context),
+                })
+                if not ids:
+                    status, detail = "WOULD_SKIP", "no eligible recipients"
+                elif (action_type == "notify_users" and not rule_is_personal
+                      and context.get("action") != "manual" and context.get("user_id") in ids):
+                    detail = "the event's actor is not notified about their own action"
+            elif action_type == "webhook":
+                url = action.get("url")
+                if not url:
+                    status, detail = "WOULD_SKIP", "no URL configured"
+                else:
+                    req = _render_webhook(action, context, rule.name)
+                    params.update({
+                        "method": req["method"], "url": mask_url(url),
+                        "header_names": sorted(req["headers"]), "content_type": req["content_type"],
+                        "body": req["body"] if req["method"] != "GET" else None,
+                    })
+                    try:
+                        await validate_outbound_url(url)
+                        params["target_allowed"] = True
+                    except OutboundURLError as exc:
+                        params["target_allowed"] = False
+                        status, detail = "WOULD_FAIL", f"target rejected: {_scrub_secret_text(str(exc), url)}"
+            elif action_type == "email":
+                kept, dropped = _email_recipients(action, rule.name)
+                rendered = _render_email(action, context, rule.name)
+                params.update({"recipients": kept, "filtered_recipients": dropped,
+                               "subject": rendered["subject"], "body": rendered["message"]})
+                if not kept:
+                    status, detail = "WOULD_SKIP", "no recipients" + (" left after the domain allowlist" if dropped else "")
+            elif action_type == "add_tags":
+                target, to_add, present, reason = await _add_tags_plan(db, action, context, rule.name)
+                params.update({
+                    "resource_type": context.get("resource_type"), "resource_id": context.get("resource_id"),
+                    "tags_to_add": [t.name for t in to_add], "tags_already_present": [t.name for t in present],
+                })
+                if target is None:
+                    status, detail = "WOULD_SKIP", reason or ""
+                elif not to_add:
+                    status, detail = "WOULD_SKIP", "tags already present"
+            else:
+                status, detail = "WOULD_SKIP", "unknown action type"
+        except Exception as e:
+            status, detail = "ERROR", _error_detail(e, action.get("url") if isinstance(action, dict) else None)
+        actions.append({"index": index, "type": str(action_type), "status": status,
+                        "detail": detail[:_DETAIL_MAX], "params": params})
+
+    return {"conditions": conditions, "would_fire": would_fire, "actions": actions}

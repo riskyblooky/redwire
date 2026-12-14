@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, DateTime, Boolean, ForeignKey, Text, Integer, JSON
+from sqlalchemy import Column, String, DateTime, Boolean, ForeignKey, Text, Integer, JSON, Index, UniqueConstraint
 from database import Base
 from utils.encrypted_types import EncryptedJSON
 from datetime import datetime
@@ -32,6 +32,68 @@ class AutomationRule(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
     last_triggered_at = Column(DateTime, nullable=True)
     trigger_count = Column(Integer, default=0, nullable=False)
+    # Parameters of the trigger itself, e.g. {"days": 7} for engagement_ending.
+    # NULL for every event trigger.
+    trigger_config = Column(JSON, nullable=True)
+
+
+class AutomationRun(Base):
+    """One firing of a rule: what triggered it and how each action went.
+
+    Written by utils.automation_engine.execute_rule_actions in a SAVEPOINT,
+    so a failed write never undoes the actions. Holds no secrets: no webhook
+    headers or bodies, URLs masked (utils.automation_secrets.mask_url), and
+    error text scrubbed of the URL. Each rule keeps its newest
+    RUN_HISTORY_PER_RULE rows (pruned on write). Dry runs are not recorded."""
+    __tablename__ = "automation_runs"
+    __table_args__ = (
+        Index("ix_automation_runs_rule_started", "rule_id", "started_at"),
+    )
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    rule_id = Column(String, ForeignKey("automation_rules.id", ondelete="CASCADE"), nullable=False)
+    trigger_type = Column(String(64), nullable=False)
+    resource_type = Column(String(64), nullable=True)
+    resource_id = Column(String, nullable=True)
+    resource_name = Column(String(255), nullable=True)
+    engagement_id = Column(String, ForeignKey("engagements.id", ondelete="SET NULL"), nullable=True)
+    started_at = Column(DateTime, nullable=False)
+    finished_at = Column(DateTime, nullable=True)
+    # SUCCESS / PARTIAL / FAILED / SKIPPED (RUN_STATUSES)
+    status = Column(String(16), nullable=False)
+    # [{"index", "type", "status", "detail"}]; status per ACTION_STATUSES.
+    action_results = Column(JSON, nullable=False, default=list)
+
+
+class AutomationScheduleFire(Base):
+    """A time-based trigger occurrence a rule has already fired for.
+
+    One row per (rule, engagement, trigger, occurrence): ``occurrence`` is
+    "engagement" or a phase id, ``anchor`` the date (or status) it fired on.
+    A different anchor (the date moved) re-arms it; a row whose occurrence
+    no longer qualifies is deleted, so it fires again if it qualifies later."""
+    __tablename__ = "automation_schedule_fires"
+    __table_args__ = (
+        UniqueConstraint("rule_id", "engagement_id", "trigger_type", "occurrence",
+                         name="uq_automation_schedule_fire"),
+    )
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    rule_id = Column(String, ForeignKey("automation_rules.id", ondelete="CASCADE"), nullable=False, index=True)
+    engagement_id = Column(String, ForeignKey("engagements.id", ondelete="CASCADE"), nullable=False, index=True)
+    trigger_type = Column(String(64), nullable=False)
+    occurrence = Column(String(64), nullable=False)
+    anchor = Column(String(64), nullable=False)
+    fired_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+RUN_STATUSES = ("SUCCESS", "PARTIAL", "FAILED", "SKIPPED")
+ACTION_STATUSES = ("SUCCESS", "FAILED", "SKIPPED")
+RUN_HISTORY_PER_RULE = 200
+
+# Time-based triggers, fired by utils.automation_schedule (not by activity).
+SCHEDULED_TRIGGERS = ("engagement_ending", "phase_overdue", "cleanup_pending_at_reporting")
+DEFAULT_ENDING_DAYS = 7
 
 
 # All trigger types the engine understands.
@@ -153,6 +215,27 @@ TRIGGER_TYPES = {
         "label": "Domain Expiring / Expired",
         "icon": "⏳",
         "fields": ["resource_name", "days_left", "status"],
+    },
+    "engagement_ending": {
+        "label": "Engagement Ending Soon",
+        "icon": "⏰",
+        "fields": ["engagement_id", "resource_name", "status", "days_left"],
+        # Rule-level parameter (trigger_config.days): fire when the end date
+        # is this many days away or fewer.
+        "params": ["days"],
+        "scheduled": True,
+    },
+    "phase_overdue": {
+        "label": "Phase Overdue",
+        "icon": "🚧",
+        "fields": ["engagement_id", "resource_name", "status", "phase", "days_overdue"],
+        "scheduled": True,
+    },
+    "cleanup_pending_at_reporting": {
+        "label": "Cleanup Pending at Reporting",
+        "icon": "🧹",
+        "fields": ["engagement_id", "resource_name", "status", "pending_cleanup"],
+        "scheduled": True,
     },
     "manual": {
         "label": "Manual Only",

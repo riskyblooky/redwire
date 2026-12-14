@@ -21,7 +21,12 @@ def fired(monkeypatch):
 
     async def record(db, trigger_type, context):
         seen.append((trigger_type, dict(context)))
+
+    async def record_one(db, rule, trigger_type, context):
+        # The time-based scheduler evaluates rule by rule.
+        seen.append((trigger_type, dict(context)))
     monkeypatch.setattr(automation_engine, "evaluate_rules", record)
+    monkeypatch.setattr(automation_engine, "evaluate_rule", record_one)
     return seen
 
 
@@ -93,6 +98,24 @@ async def _drive_every_action(client, db_session, make_user):
                                expires_on=datetime.utcnow().date() + timedelta(days=3)))
     await db_session.commit()
     assert await run_domain_expiry_check(db_session)
+
+    # Time-based triggers: an org rule for each, an engagement each one is
+    # due on, and one scheduler pass.
+    from models.automation import AutomationRule, SCHEDULED_TRIGGERS
+    from models.cleanup_artifact import CleanupArtifact
+    from models.engagement import EngagementStatus
+    from utils.automation_schedule import run_scheduled_triggers
+    now = datetime.utcnow()
+    await _make_engagement(db_session, start_date=now - timedelta(days=30), end_date=now + timedelta(days=2))
+    await _make_engagement(db_session, status=EngagementStatus.PLANNING,
+                           start_date=now - timedelta(days=60), end_date=now - timedelta(days=3))
+    reporting = await _make_engagement(db_session, status=EngagementStatus.REPORTING)
+    db_session.add(CleanupArtifact(engagement_id=reporting.id, title="implant", artifact_type="FILE"))
+    for trigger in SCHEDULED_TRIGGERS:
+        db_session.add(AutomationRule(name=trigger, trigger_type=trigger, conditions=[], actions=[],
+                                      trigger_config={"days": 7} if trigger == "engagement_ending" else None))
+    await db_session.commit()
+    assert len(await run_scheduled_triggers(db_session)) >= len(SCHEDULED_TRIGGERS)
 
 
 async def test_every_catalog_trigger_fires_with_its_fields(client, db_session, make_user, authenticate_as, fired, no_minio):
@@ -205,6 +228,7 @@ def test_every_catalog_trigger_has_an_emitter():
     from models.automation import TRIGGER_TYPES  # noqa: F401  (name checked below)
     src = "\n".join(p.read_text() for p in Path(".").glob("routers/*.py")) + Path("utils/collaboration.py").read_text()
     src += Path("utils/infra_lifecycle.py").read_text()  # the daily domain expiry job
+    src += Path("utils/automation_schedule.py").read_text()  # the time-based trigger scheduler
     for trigger in TRIGGER_TYPES:
         if trigger == "manual" or trigger.endswith("_status_changed"):
             continue  # run-now button; status triggers are derived in collaboration.py

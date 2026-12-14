@@ -43,6 +43,14 @@ export function automationKnownValues(findingStatuses: FindingStatuses, detectio
             { label: 'Vault', value: 'vault_item' },
             { label: 'Cleanup', value: 'cleanup_artifact' },
         ],
+        // Phase Overdue: the late phase, or ENGAGEMENT when it fell back to the end date.
+        phase: [
+            { label: 'Scoping', value: 'scoping' },
+            { label: 'Planning', value: 'planning' },
+            { label: 'In Progress', value: 'in_progress' },
+            { label: 'Reporting', value: 'reporting' },
+            { label: 'Engagement (no dated phases)', value: 'engagement' },
+        ],
         asset_type: [
             { label: 'IP Address', value: 'ip_address' },
             { label: 'Domain', value: 'domain' },

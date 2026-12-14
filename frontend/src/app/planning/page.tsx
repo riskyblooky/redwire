@@ -71,7 +71,7 @@ import {
     CommandItem,
     CommandList,
 } from '@/components/ui/command';
-import { ChevronLeft, ChevronRight, Plus, Target, Clock, GanttChart, Users, CalendarDays, Sparkles, MoreVertical, Pencil, Trash2, Play, AlertTriangle, CheckCircle2, Mail, Check, ChevronsUpDown } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Target, Clock, GanttChart, Users, CalendarDays, Sparkles, MoreVertical, Pencil, Trash2, Play, AlertTriangle, CheckCircle2, Mail, Check, ChevronsUpDown, UserX, CalendarClock } from 'lucide-react';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -86,6 +86,7 @@ import {
     useUpdateEngagement,
     useDeleteEngagement,
     useUpdateEngagementPhases,
+    useRescheduleEngagement,
 } from '@/lib/hooks/use-engagements';
 import type { AssignedUser, Engagement, EngagementPhase } from '@/lib/hooks/use-engagements';
 import { useEngagementTypes } from '@/lib/hooks/use-engagement-types';
@@ -104,7 +105,13 @@ import {
 import { SchedulingAssistant } from '@/components/calendar/scheduling-assistant';
 import { useAuthStore } from '@/stores/auth-store';
 import { useFocusFit } from '@/lib/hooks/use-skills';
-import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { useGlobalPermission, usePermission } from '@/lib/hooks/use-permissions';
+import { useTeamAvailability } from '@/lib/hooks/use-calendar';
+import { computeStaffingConflicts, type ConflictOoo } from '@/lib/staffing-conflicts';
+import { rangeShift, sameRange, shiftIso, type DateRange } from '@/lib/gantt-drag';
+import { GanttDragTrack, formatRange } from '@/components/planning/gantt-drag-track';
+import { StaffingConflictMarker } from '@/components/planning/staffing-conflict-marker';
+import { RescheduleDialog } from '@/components/planning/reschedule-dialog';
 import { STATUS_PHASE_INDEX, ENGAGEMENT_STATUS_LABELS, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_TERMINAL, ENGAGEMENT_ACTIVE, ENGAGEMENT_UPCOMING, ENGAGEMENT_PIPELINE, ENGAGEMENT_APPROVED_TO } from '@/lib/engagement-status';
 import { Spinner } from '@/components/ui/spinner';
 import { track } from '@/lib/usage-features';
@@ -156,7 +163,7 @@ export default function PlanningPage() {
     const { user: currentUser } = useAuthStore();
     const [currentMonth, setCurrentMonth] = useState(new Date());
     const [activeTab, setActiveTab] = useState<TabType>('timeline');
-    const [selectedEngagement, setSelectedEngagement] = useState<Engagement | null>(null);
+    const [pickedEngagement, setSelectedEngagement] = useState<Engagement | null>(null);
     const [createDialogOpen, setCreateDialogOpen] = useState(false);
     const [filterUserIds, setFilterUserIds] = useState<string[]>([]);
     const [filterTypes, setFilterTypes] = useState<string[]>([]);
@@ -169,6 +176,17 @@ export default function PlanningPage() {
     // "<monthIndex>-<dayIndex>" so spillover days shared between two grids don't collide.
     const [popoverDayKey, setPopoverDayKey] = useState<string | null>(null);
     const [engPickerOpen, setEngPickerOpen] = useState(false);
+    const [conflictsOnly, setConflictsOnly] = useState(false);
+    // The range being dragged / nudged on the Gantt (not yet saved).
+    const [dragPreview, setDragPreview] = useState<{ id: string; range: DateRange } | null>(null);
+    const [rescheduleOpen, setRescheduleOpen] = useState(false);
+
+    const { data: allEngagements = [], isLoading } = useAllEngagementsIncludingProposed();
+    // The inspector follows the live row (a reschedule changes its dates).
+    const selectedEngagement = useMemo(
+        () => (pickedEngagement && allEngagements.find(e => e.id === pickedEngagement.id)) || pickedEngagement,
+        [pickedEngagement, allEngagements],
+    );
 
     // Jump the timeline/calendar to an engagement and select it: clear any
     // custom range and center the default window on the engagement's start month.
@@ -216,7 +234,6 @@ export default function PlanningPage() {
     }, [selectedEngagement]);
 
     // Data hooks
-    const { data: allEngagements = [], isLoading } = useAllEngagementsIncludingProposed();
     const { data: proposedEngagements = [] } = useProposedEngagements();
     const { data: engagementTypes = [] } = useEngagementTypes();
     const { data: clients = [] } = useClients();
@@ -290,6 +307,31 @@ export default function PlanningPage() {
     }, [timelineView, customRange?.start]);
     const totalDays = Math.max(differenceInDays(viewEnd, viewStart), 1);
 
+    // ── Staffing conflicts ─────────────────────────────────────
+    // OOO comes from team availability (calendar_view); without it only
+    // double bookings are checked.
+    const canViewCalendar = useGlobalPermission('calendar_view');
+    const canOverrideWorkflow = useGlobalPermission('override_engagement_workflow');
+    const { data: availability = [] } = useTeamAvailability(viewStart, viewEnd, canViewCalendar);
+    const oooBlocks = useMemo<ConflictOoo[]>(() => availability.flatMap(m =>
+        (m.ooo_events ?? []).map(o => ({ id: o.id, user_id: m.user.id, title: o.title, start_time: o.start_time, end_time: o.end_time }))),
+    [availability]);
+    // Every engagement the timeline can show, with the drag preview swapped
+    // in so conflicts recompute while dragging.
+    const conflicts = useMemo(() => computeStaffingConflicts(
+        allEngagements.map(e => {
+            const r = dragPreview?.id === e.id ? dragPreview.range : null;
+            return {
+                id: e.id, name: e.name, status: e.status,
+                start_date: r ? r.start : e.start_date,
+                end_date: r ? r.end : e.end_date,
+                assignees: (e.assigned_users ?? []).map(u => ({ id: u.id, name: u.full_name || u.username })),
+            };
+        }),
+        oooBlocks,
+        { start: format(viewStart, 'yyyy-MM-dd'), end: format(viewEnd, 'yyyy-MM-dd') },
+    ), [allEngagements, dragPreview, oooBlocks, viewStart, viewEnd]);
+
     // Week markers for the timeline header
     const weekMarkers = useMemo(() => {
         return eachWeekOfInterval({ start: viewStart, end: viewEnd }, { weekStartsOn: 1 });
@@ -354,6 +396,10 @@ export default function PlanningPage() {
         if (filterTypes.length > 0) {
             rows = rows.filter(e => filterTypes.includes(e.engagement_type));
         }
+        if (conflictsOnly) {
+            // The row being dragged stays put even if it drags out of conflict.
+            rows = rows.filter(e => conflicts.byEngagement.has(e.id) || e.id === dragPreview?.id);
+        }
         if (growthFitOnly) {
             if (isManageRole) {
                 rows = rows.filter(e => focusFitByEngagement.has(e.id));
@@ -374,7 +420,13 @@ export default function PlanningPage() {
             });
         }
         return rows;
-    }, [sortedEngagements, filterTypes, growthFitOnly, isManageRole, focusFitByEngagement, myFocusEngagementIds, customRange]);
+    }, [sortedEngagements, filterTypes, growthFitOnly, isManageRole, focusFitByEngagement, myFocusEngagementIds, customRange, conflictsOnly, conflicts, dragPreview?.id]);
+
+    // Engagements in view with at least one conflict (the header count).
+    const conflictedInView = useMemo(
+        () => sortedEngagements.filter(e => conflicts.byEngagement.has(e.id)).length,
+        [sortedEngagements, conflicts],
+    );
 
     const toggleTypeFilter = (type: string) => {
         setFilterTypes(prev =>
@@ -475,6 +527,70 @@ export default function PlanningPage() {
             toast.error(getErrorMessage(err, 'Failed to update phases'));
         }
     };
+
+    // ── Reschedule (drag, keyboard, dialog) ────────────────────
+    const reschedule = useRescheduleEngagement();
+    // Saved range of an engagement (an open end stays open).
+    const rangeOf = (e: Engagement): DateRange | null => (e.start_date ? { start: e.start_date, end: e.end_date } : null);
+
+    const commitReschedule = async (eng: Engagement, next: DateRange) => {
+        const from = rangeOf(eng);
+        if (!from || sameRange(from, next)) { setDragPreview(null); return; }
+        // The preview outline stays up while saving; the optimistic update
+        // already draws the bar at the new dates.
+        setDragPreview({ id: eng.id, range: next });
+        const shiftDays = rangeShift(from, next);
+        try {
+            const saved = await reschedule.mutateAsync({
+                id: eng.id, start_date: next.start, end_date: next.end, shiftDays, phasesBefore: eng.phases,
+            });
+            toast.success(`Rescheduled ${eng.name}`, {
+                description: `${formatRange(from)} → ${formatRange(next)}`,
+                duration: 10_000, // long enough to reach Undo
+                action: {
+                    label: 'Undo',
+                    onClick: () => {
+                        reschedule.mutate(
+                            { id: eng.id, start_date: from.start, end_date: from.end,
+                              shiftDays: shiftDays ? -shiftDays : null, phasesBefore: saved.phases },
+                            {
+                                onSuccess: () => toast.success(`Restored ${eng.name}'s dates`),
+                                onError: err => toast.error(getErrorMessage(err, 'Failed to undo the reschedule')),
+                            },
+                        );
+                    },
+                },
+            });
+        } catch (err) {
+            // useRescheduleEngagement rolled the bar back.
+            toast.error(getErrorMessage(err, 'Failed to reschedule engagement'));
+        } finally {
+            setDragPreview(p => (p?.id === eng.id ? null : p));
+        }
+    };
+
+    // The engagement as drawn: a previewed range moves the bar, and a move
+    // (not a resize) carries the phases along.
+    const displayed = (eng: Engagement): Engagement => {
+        if (dragPreview?.id !== eng.id) return eng;
+        const from = rangeOf(eng);
+        const r = dragPreview.range;
+        const shift = from ? rangeShift(from, r) : null;
+        return {
+            ...eng,
+            start_date: r.start,
+            end_date: r.end,
+            phases: shift ? (eng.phases ?? []).map(p => ({
+                ...p,
+                planned_start: p.planned_start ? shiftIso(p.planned_start, shift) : null,
+                planned_end: p.planned_end ? shiftIso(p.planned_end, shift) : null,
+            })) : eng.phases,
+        };
+    };
+
+    // Reschedule from the inspector: same gate as the bar.
+    const canEditSelected = usePermission(selectedEngagement?.id, 'engagement_edit');
+    const selectedLocked = selectedEngagement?.status === ENGAGEMENT_TERMINAL && !canOverrideWorkflow;
 
     // ── Gantt bar positioning ──────────────────────────────────
     const getPosition = (startDate: string | null, endDate: string | null) => {
@@ -720,6 +836,7 @@ export default function PlanningPage() {
                     <div className="grid lg:grid-cols-4 gap-6">
                         {/* View toggle + date-range picker */}
                         <div className="lg:col-span-4 flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex flex-wrap items-center gap-2">
                             <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-lg p-1">
                                 {([{ id: 'gantt' as const, label: 'Gantt', icon: GanttChart }, { id: 'calendar' as const, label: 'Calendar', icon: CalendarDays }]).map(v => (
                                     <button
@@ -732,6 +849,32 @@ export default function PlanningPage() {
                                         {v.label}
                                     </button>
                                 ))}
+                            </div>
+                            <TooltipProvider delayDuration={200}>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <button
+                                        type="button"
+                                        aria-pressed={conflictsOnly}
+                                        onClick={() => setConflictsOnly(v => !v)}
+                                        disabled={conflictedInView === 0 && !conflictsOnly}
+                                        className={cn('flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50',
+                                            conflictsOnly ? 'border-amber-500/50 bg-amber-500/10 text-amber-400'
+                                                : conflictedInView > 0 ? 'border-slate-800 bg-slate-900 text-amber-400 hover:bg-slate-800/60'
+                                                    : 'border-slate-800 bg-slate-900 text-slate-500')}
+                                    >
+                                        <UserX className="h-3.5 w-3.5" />
+                                        {conflictedInView} {pluralize(conflictedInView, 'conflict')}
+                                        {conflictsOnly && <span className="text-[10px] text-slate-400">· showing only these</span>}
+                                    </button>
+                                </TooltipTrigger>
+                                <TooltipContent side="bottom" className="bg-popover border-border text-xs max-w-xs">
+                                    Engagements in view with an assignee who is double-booked
+                                    {canViewCalendar ? ' or out of office' : ''}. Click to show only those.
+                                    {!canViewCalendar && <div className="mt-1 text-muted-foreground">Out-of-office checks need the calendar view permission.</div>}
+                                </TooltipContent>
+                            </Tooltip>
+                            </TooltipProvider>
                             </div>
                             <div className="flex items-center gap-2">
                                 <span className="text-xs text-slate-500">Custom range</span>
@@ -895,7 +1038,10 @@ export default function PlanningPage() {
                                                     </Button>
                                                 </div>
                                             ) : (
-                                                filteredEngagements.map(eng => {
+                                                filteredEngagements.map(savedEng => {
+                                                    const eng = displayed(savedEng);
+                                                    const savedRange = rangeOf(savedEng);
+                                                    const rowConflicts = conflicts.byEngagement.get(eng.id) ?? [];
                                                     const isProposed = eng.status === ENGAGEMENT_PIPELINE;
                                                     const isSelected = selectedEngagement?.id === eng.id;
                                                     const hasPhases = eng.phases && eng.phases.length > 0;
@@ -915,13 +1061,14 @@ export default function PlanningPage() {
                                                                     : isLate ? 'hover:bg-red-500/5 border-l-2 border-l-red-500/50'
                                                                     : 'hover:bg-slate-800/30 border-l-2 border-l-transparent'
                                                             )}
-                                                            {...activate(() => setSelectedEngagement(eng))}
+                                                            {...activate(() => setSelectedEngagement(savedEng))}
                                                         >
                                                             {/* Name column */}
                                                             <div className="w-[200px] shrink-0 min-w-0">
                                                                 <div className="flex items-center gap-1.5">
                                                                     {isProposed && <Sparkles className="h-3 w-3 text-teal-400 shrink-0" />}
                                                                     {isLate && <AlertTriangle className="h-3 w-3 text-red-400 shrink-0" />}
+                                                                    <StaffingConflictMarker conflicts={rowConflicts} />
                                                                     {(isGrowthFitForMe || hasTeamFit) && (
                                                                         <Tooltip>
                                                                             <TooltipTrigger asChild>
@@ -974,8 +1121,30 @@ export default function PlanningPage() {
                                                                 )}
                                                             </div>
 
-                                                            {/* Timeline bar */}
-                                                            <div className="flex-1 relative h-8 bg-slate-800/20 rounded overflow-hidden border border-slate-800/40">
+                                                            {/* Timeline bar (drag to reschedule) */}
+                                                            <GanttDragTrack
+                                                                engagementId={savedEng.id}
+                                                                engagementName={savedEng.name}
+                                                                range={savedRange ?? { start: '', end: null }}
+                                                                preview={dragPreview?.id === savedEng.id ? dragPreview.range : null}
+                                                                editable={!!savedRange && (savedEng.status !== ENGAGEMENT_TERMINAL || canOverrideWorkflow)}
+                                                                totalDays={totalDays}
+                                                                getPosition={getPosition}
+                                                                startVisible={!!savedEng.start_date && parseISO(savedEng.start_date) >= viewStart}
+                                                                endVisible={parseISO(savedEng.end_date || savedEng.start_date!) <= viewEnd}
+                                                                onPreview={r => setDragPreview(r ? { id: savedEng.id, range: r } : null)}
+                                                                onCommit={r => commitReschedule(savedEng, r)}
+                                                                className="flex-1 relative h-8 bg-slate-800/20 rounded overflow-hidden border border-slate-800/40"
+                                                            >
+                                                                {/* Conflicting days */}
+                                                                {rowConflicts.map((c, ci) => {
+                                                                    const cp = getPosition(`${c.start}T00:00:00`, c.end ? `${c.end}T00:00:00` : format(viewEnd, "yyyy-MM-dd'T'00:00:00"));
+                                                                    return (
+                                                                        <div key={ci} aria-hidden
+                                                                            className="pointer-events-none absolute bottom-0 h-1 bg-amber-500/80 z-[6]"
+                                                                            style={{ left: `${cp.left}%`, width: `${cp.width}%`, minWidth: '2px' }} />
+                                                                    );
+                                                                })}
                                                                 {todayPosition !== null && (
                                                                     <div className="absolute top-0 h-full w-px bg-red-500/40 z-[5]"
                                                                         style={{ left: `${todayPosition}%` }} />
@@ -1043,7 +1212,7 @@ export default function PlanningPage() {
                                                                         );
                                                                     })()
                                                                 )}
-                                                            </div>
+                                                            </GanttDragTrack>
                                                         </div>
                                                     );
                                                 })
@@ -1073,6 +1242,11 @@ export default function PlanningPage() {
                                     <AlertTriangle className="h-3 w-3" />
                                     <span>Late</span>
                                 </div>
+                                <div className="flex items-center gap-1.5 text-[10px] text-amber-400">
+                                    <UserX className="h-3 w-3" />
+                                    <span>Staffing conflict</span>
+                                </div>
+                                <span className="ml-auto text-[10px] text-slate-600">Drag a bar or its edges to reschedule</span>
                             </div>
                             </>)}
                         </div>
@@ -1238,6 +1412,12 @@ export default function PlanningPage() {
 
                                             {/* Actions */}
                                             <div className="pt-3 space-y-2">
+                                                {canEditSelected && !selectedLocked && selectedEngagement.start_date && (
+                                                    <Button variant="outline" onClick={() => setRescheduleOpen(true)}
+                                                        className="w-full border-slate-700 text-slate-300 hover:text-white gap-2">
+                                                        <CalendarClock className="h-4 w-4" /> Reschedule…
+                                                    </Button>
+                                                )}
                                                 {selectedEngagement.status === ENGAGEMENT_PIPELINE && (
                                                     <Button
                                                         onClick={() => handlePromote(selectedEngagement.id)}
@@ -1308,6 +1488,16 @@ export default function PlanningPage() {
                 )}
 
                 <ConfirmDialog />
+
+                {selectedEngagement?.start_date && (
+                    <RescheduleDialog
+                        open={rescheduleOpen}
+                        onOpenChange={setRescheduleOpen}
+                        engagementName={selectedEngagement.name}
+                        range={{ start: selectedEngagement.start_date, end: selectedEngagement.end_date }}
+                        onSave={r => { setRescheduleOpen(false); commitReschedule(selectedEngagement, r); }}
+                    />
+                )}
 
                 {/* ═══════ CREATE DIALOG ═══════ */}
                 <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>

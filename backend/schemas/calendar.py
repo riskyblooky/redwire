@@ -54,11 +54,19 @@ class CalendarUser(ResponseModel):
     profile_photo: Optional[str] = None
 
 
-class FeedEvent(ResponseModel):
-    """An engagement (or one of its phases: ``phase`` set, id
-    "<engagement>:<phase>") on the calendar feed."""
+class FeedCreator(ResponseModel):
     id: str
-    engagement_id: str
+    username: str
+    full_name: Optional[str] = None
+    profile_photo: Optional[str] = None
+
+
+class FeedEvent(ResponseModel):
+    """One item on the calendar feed: an engagement (or one of its phases:
+    ``phase`` set, id "<engagement>:<phase>"), a shared event or an
+    out-of-office block (``type`` "engagement" / "event" / "ooo")."""
+    id: str
+    engagement_id: Optional[str] = None
     title: str
     description: Optional[str] = None
     start: Optional[WallClockTimestamp] = None
@@ -70,7 +78,16 @@ class FeedEvent(ResponseModel):
     phase_sort_order: Optional[int] = None
     engagement_start: Optional[WallClockTimestamp] = None
     engagement_end: Optional[WallClockTimestamp] = None
-    assigned_users: list[CalendarUser]
+    assigned_users: list[CalendarUser] = []
+    # Shared events and OOO blocks only.
+    event_type: Optional[str] = None
+    location: Optional[str] = None
+    is_all_day: bool = False
+    created_by: Optional[str] = None
+    created_by_username: Optional[str] = None
+    created_by_full_name: Optional[str] = None
+    created_by_profile_photo: Optional[str] = None
+    creator: Optional[FeedCreator] = None
 
 
 class BusyEngagement(ResponseModel):
@@ -112,3 +129,26 @@ class AssignSuggestion(ResponseModel):
     overlapping_count: int
     engagements: list[BusyEngagement]
     ooo_events: list[OooBlock]
+
+
+# ── iCal subscribe feed token ─────────────────────────────────────────
+
+
+class FeedTokenStatus(ResponseModel):
+    """The caller's subscribe-feed token, without the token itself (only
+    its hash is stored, so it can't be shown again)."""
+    active: bool
+    hide_client_names: bool = False
+    issued_at: Optional[Instant] = None
+    last_used_at: Optional[Instant] = None
+
+
+class FeedTokenCreated(FeedTokenStatus):
+    """Returned once, at create / regenerate. ``path`` is the feed URL
+    path under the API root: the client prefixes its API base URL."""
+    token: str
+    path: str
+
+
+class FeedTokenUpdate(BaseModel):
+    hide_client_names: bool

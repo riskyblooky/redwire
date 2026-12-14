@@ -10,9 +10,13 @@
  *  - "My Calendar" toggle to filter events to the current user only.
  *  - Team filter badges for multi-user views.
  *  - Inspector sidebar: shows event details, assigned operators / OOO
- *    creator, and a "Go to Engagement" or "Delete Event" action.
- *  - New Event dialog: toggleable EVENT / OOO type with auto-title for
- *    OOO entries.
+ *    creator, and "Go to Engagement" or Edit / Delete actions.
+ *  - Event dialog (components/calendar/event-dialog): create or edit an
+ *    EVENT / OOO, all-day or timed, with a location. Opens prefilled from
+ *    "New Event", a Month day, a Week column or a Day-view hour.
+ *  - All-day events render as bands across the days they cover (Month,
+ *    Week) or in the Day view's all-day strip.
+ *  - Subscribe dialog: a private iCal feed URL for Outlook / Google.
  *  - Engagement search popover: jumps the calendar to the selected
  *    engagement's start month and opens it in the inspector.
  *  - Live updates via WebSocket (invalidates calendar/engagement queries
@@ -29,17 +33,6 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import {
-    Dialog,
-    DialogContent,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
 import {
     ChevronLeft,
     ChevronRight,
@@ -48,6 +41,8 @@ import {
     Target,
     Clock,
     Trash2,
+    Pencil,
+    MapPin,
     Info,
     Users,
     Search,
@@ -63,6 +58,10 @@ import { PersonalGanttView } from '@/components/calendar/personal-gantt';
 import { DayView } from '@/components/calendar/day-view';
 import { WeekView } from '@/components/calendar/week-view';
 import { DayEventsPopover } from '@/components/calendar/day-events-popover';
+import { EventDialog, type EventDialogMode } from '@/components/calendar/event-dialog';
+import { SubscribeDialog } from '@/components/calendar/subscribe-dialog';
+import { BandRow } from '@/components/calendar/band-row';
+import { isAllDayItem, layoutBands } from '@/lib/calendar-bands';
 import { cn } from '@/lib/utils';
 import { useEngagements } from '@/lib/hooks/use-engagements';
 import { toast } from 'sonner';
@@ -85,9 +84,9 @@ import {
     format, startOfMonth, endOfMonth, startOfWeek, endOfWeek,
     startOfDay, endOfDay,
     eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths,
-    parseISO, isWithinInterval, isAfter, isBefore, addDays, subDays,
+    parseISO, isWithinInterval, isAfter, isBefore, addDays, subDays, addHours, setHours,
 } from 'date-fns';
-import { useCalendarFeed, useCreateCalendarEvent, useDeleteCalendarEvent, useTeamAvailability, type FeedItem } from '@/lib/hooks/use-calendar';
+import { useCalendarFeed, useDeleteCalendarEvent, useTeamAvailability, type FeedItem } from '@/lib/hooks/use-calendar';
 import { useAuthStore } from '@/stores/auth-store';
 
 // Month cells cap event tiles at this count; overflow rolls into the
@@ -98,7 +97,7 @@ import { UserAvatar } from '@/components/ui/user-avatar';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { Spinner } from '@/components/ui/spinner';
-import { formatDateTime } from '@/lib/dates';
+import { formatDate, formatDateTime, formatTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 import { activate } from '@/lib/a11y';
 import { ENGAGEMENT_PHASE, ENGAGEMENT_DEFAULT_TILE } from '@/lib/engagement-phase';
@@ -113,10 +112,16 @@ export default function CalendarPage() {
     // Shared events need calendar_create / calendar_delete; an out-of-office
     // block is self-service (its creator, or calendar_manage_ooo), as the API checks.
     const canCreateEvents = useGlobalPermission('calendar_create');
+    const canEditEvents = useGlobalPermission('calendar_edit');
     const canDeleteEvents = useGlobalPermission('calendar_delete');
     const canManageOoo = useGlobalPermission('calendar_manage_ooo');
-    const canDeleteSelected = (ev: { type?: string; created_by?: string } | null) =>
-        !!ev && (ev.type === 'ooo' ? (ev.created_by === currentUser?.id || canManageOoo) : canDeleteEvents);
+    // Mirrors the API: a shared event needs calendar_edit / calendar_delete
+    // (anyone's); an OOO block is its creator's, or calendar_manage_ooo.
+    const ownsOrManagesOoo = (ev: { created_by?: string | null }) => ev.created_by === currentUser?.id || canManageOoo;
+    const canDeleteSelected = (ev: { type?: string; created_by?: string | null } | null) =>
+        !!ev && (ev.type === 'ooo' ? ownsOrManagesOoo(ev) : canDeleteEvents);
+    const canEditSelected = (ev: { type?: string; created_by?: string | null } | null) =>
+        !!ev && ev.type !== 'engagement' && (ev.type === 'ooo' ? ownsOrManagesOoo(ev) : canEditEvents);
 
     // ── Live updates via WebSocket ───────────────────────────────
     useLiveInvalidate({ keys: [['calendar', 'feed'], ['engagements'], ['calendar', 'team-availability']] });
@@ -132,7 +137,23 @@ export default function CalendarPage() {
         return dow === 0 ? addDays(now, 1) : dow === 6 ? addDays(now, 2) : now;
     });
     const currentMonth = currentDate;
+    // The create / edit dialog. `dialogKey` remounts it on each open so its
+    // form starts from `dialogMode`.
     const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [dialogMode, setDialogMode] = useState<EventDialogMode>(() => ({
+        kind: 'create', start: new Date(), end: addHours(new Date(), 1),
+    }));
+    const [dialogKey, setDialogKey] = useState(0);
+    const openDialog = (mode: EventDialogMode) => {
+        setDialogMode(mode);
+        setDialogKey(k => k + 1);
+        setIsDialogOpen(true);
+    };
+    /** Create on a day (09:00–10:00), or at a given time (one hour). */
+    const openCreateAt = (start: Date, exactTime = false) => {
+        const from = exactTime ? start : setHours(startOfDay(start), 9);
+        openDialog({ kind: 'create', start: from, end: addHours(from, 1) });
+    };
     const [selectedEvent, setSelectedEvent] = useState<SelectedEvent | null>(null);
     const [filterUserIds, setFilterUserIds] = useState<string[]>([]);
     const [isMyCalendar, setIsMyCalendar] = useState(false);
@@ -171,7 +192,6 @@ export default function CalendarPage() {
         viewStart, viewEnd, effectiveFilterIds
     );
     const { data: allEngagements = [] } = useEngagements();
-    const createEvent = useCreateCalendarEvent();
     const deleteEvent = useDeleteCalendarEvent();
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -222,15 +242,10 @@ export default function CalendarPage() {
         return { active, endingSoon, totalMembers, busyMembers, availableCount, utilization, thisMonthEngs, oooMembers };
     }, [allEngagements, teamAvailability, monthStart, monthEnd]);
 
-    const [newEvent, setNewEvent] = useState({
-        title: '',
-        description: '',
-        start_time: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
-        end_time: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
-        event_type: 'EVENT' as 'EVENT' | 'OOO',
-    });
-
     const days = eachDayOfInterval({ start: viewStart, end: viewEnd });
+    // Month grid rows (Sun–Sat), for the all-day band layer.
+    const monthWeeks: Date[][] = [];
+    for (let i = 0; i < days.length; i += 7) monthWeeks.push(days.slice(i, i + 7));
 
     // Prev/next step matches the visible view: day → 1 day, week → 7 days,
     // month/gantt → 1 month.
@@ -258,24 +273,6 @@ export default function CalendarPage() {
                     : `${format(mon, 'MMM d')} – ${format(fri, 'MMM d, yyyy')}`;
             })()
             : format(currentDate, 'MMMM yyyy');
-
-    const handleCreateEvent = async (e: React.FormEvent) => {
-        e.preventDefault();
-        try {
-            await createEvent.mutateAsync(newEvent);
-            setIsDialogOpen(false);
-            setNewEvent({
-                title: '',
-                description: '',
-                start_time: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
-                end_time: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
-                event_type: 'EVENT',
-            });
-        } catch (error) {
-            console.error('Failed to create event:', error);
-            toast.error('Failed to create event');
-        }
-    };
 
     const handleDeleteEvent = async (id: string) => {
         const confirmed = await confirm({
@@ -370,83 +367,16 @@ export default function CalendarPage() {
                     </div>
 
                     {/* New Event */}
-                    <Dialog open={isDialogOpen} onOpenChange={(open) => {
-                        // Without calendar_create only an out-of-office block can be added.
-                        if (open && !canCreateEvents && newEvent.event_type !== 'OOO') {
-                            setNewEvent({ ...newEvent, event_type: 'OOO', title: `${currentUser?.full_name || currentUser?.username || ''} - OoO` });
-                        }
-                        setIsDialogOpen(open);
-                    }}>
-                        <DialogTrigger asChild>
-                            <Button size="sm" className="bg-primary hover:bg-primary/90" {...track('calendar.event.create')}>
-                                <Plus className="h-4 w-4 mr-2" /> New Event
-                            </Button>
-                        </DialogTrigger>
-                        <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-[425px]">
-                            <form onSubmit={handleCreateEvent}>
-                                <DialogHeader>
-                                    <DialogTitle>Create Calendar Event</DialogTitle>
-                                </DialogHeader>
-                                <div className="grid gap-4 py-4">
-                                    {/* Event Type Toggle */}
-                                    <div className="space-y-2">
-                                        <Label>Event Type</Label>
-                                        <div className="flex gap-2">
-                                            {canCreateEvents && <Button
-                                                type="button"
-                                                size="sm"
-                                                variant={newEvent.event_type === 'EVENT' ? 'default' : 'outline'}
-                                                className={newEvent.event_type === 'EVENT'
-                                                    ? 'bg-primary hover:bg-primary/90 text-white flex-1'
-                                                    : 'border-slate-700 text-slate-400 hover:text-white flex-1'}
-                                                onClick={() => setNewEvent({ ...newEvent, event_type: 'EVENT', title: newEvent.event_type === 'OOO' ? '' : newEvent.title })}
-                                            >
-                                                <Clock className="h-3.5 w-3.5 mr-1.5" />
-                                                Ops Event
-                                            </Button>}
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                variant={newEvent.event_type === 'OOO' ? 'default' : 'outline'}
-                                                className={newEvent.event_type === 'OOO'
-                                                    ? 'bg-red-600 hover:bg-red-700 text-white flex-1'
-                                                    : 'border-slate-700 text-slate-400 hover:text-white flex-1'}
-                                                onClick={() => setNewEvent({ ...newEvent, event_type: 'OOO', title: `${currentUser?.full_name || currentUser?.username || ''} - OoO` })}
-                                            >
-                                                <TreePalm className="h-3.5 w-3.5 mr-1.5" />
-                                                Out of Office
-                                            </Button>
-                                        </div>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label>Title</Label>
-                                        <Input value={newEvent.title} onChange={e => setNewEvent({ ...newEvent, title: e.target.value })} placeholder={newEvent.event_type === 'OOO' ? 'Out of Office' : 'e.g., Daily Standup'} className="bg-slate-800 border-slate-700" required />
-                                    </div>
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="space-y-2">
-                                            <Label>Start</Label>
-                                            <Input type="datetime-local" value={newEvent.start_time} onChange={e => setNewEvent({ ...newEvent, start_time: e.target.value })} className="bg-slate-800 border-slate-700 text-xs" required />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label>End</Label>
-                                            <Input type="datetime-local" value={newEvent.end_time} onChange={e => setNewEvent({ ...newEvent, end_time: e.target.value })} className="bg-slate-800 border-slate-700 text-xs" required />
-                                        </div>
-                                    </div>
-                                    {newEvent.event_type === 'EVENT' && (
-                                        <div className="space-y-2">
-                                            <Label>Description</Label>
-                                            <Textarea value={newEvent.description} onChange={e => setNewEvent({ ...newEvent, description: e.target.value })} placeholder="Notes..." className="bg-slate-800 border-slate-700" />
-                                        </div>
-                                    )}
-                                </div>
-                                <DialogFooter>
-                                    <Button type="submit" className={newEvent.event_type === 'OOO' ? 'bg-red-600 hover:bg-red-700' : 'bg-primary hover:bg-primary/90'} disabled={createEvent.isPending}>
-                                        {newEvent.event_type === 'OOO' ? 'Add OOO' : 'Add Event'}
-                                    </Button>
-                                </DialogFooter>
-                            </form>
-                        </DialogContent>
-                    </Dialog>
+                    <Button
+                        size="sm"
+                        className="bg-primary hover:bg-primary/90"
+                        onClick={() => openCreateAt(new Date(), true)}
+                        {...track('calendar.event.create')}
+                    >
+                        <Plus className="h-4 w-4 mr-2" /> New Event
+                    </Button>
+
+                    <SubscribeDialog />
 
                     {/* Find Engagement */}
                     <Popover open={isSearchOpen} onOpenChange={setIsSearchOpen}>
@@ -602,6 +532,7 @@ export default function CalendarPage() {
                                     feed={feed}
                                     onSelect={setSelectedEvent}
                                     selectedId={selectedEvent?.id ?? null}
+                                    onCreateAt={start => openCreateAt(start, true)}
                                 />
                             )}
                             {viewMode === 'week' && (
@@ -610,6 +541,7 @@ export default function CalendarPage() {
                                     feed={feed}
                                     onSelect={setSelectedEvent}
                                     onJumpToDay={(d) => { setCurrentDate(d); setViewMode('day'); }}
+                                    onCreateAt={day => openCreateAt(day)}
                                 />
                             )}
                             {viewMode === 'gantt' && (
@@ -628,74 +560,108 @@ export default function CalendarPage() {
                                                 <div key={day} className="py-2 text-center text-xs font-bold text-slate-500 uppercase tracking-widest">{day}</div>
                                             ))}
                                         </div>
-                                        <div className="grid grid-cols-7 border-slate-800 bg-slate-900/30">
-                                            {days.map((day) => {
-                                                const dayEvents = feed.filter(e => {
-                                                    // Feed items can arrive with null start/end for
-                                                    // proposed engagements or half-created OOO blocks —
-                                                    // skip them instead of blowing up parseISO.
-                                                    if (!e.start || !e.end) return false;
-                                                    const start = parseISO(e.start.toString());
-                                                    const end = parseISO(e.end.toString());
-                                                    return isSameDay(start, day) || isWithinInterval(day, { start, end });
-                                                });
-                                                const shown = dayEvents.slice(0, MONTH_CAP);
-                                                const hidden = dayEvents.length - shown.length;
-                                                const isToday = isSameDay(day, new Date());
-                                                const dayKey = day.toISOString();
-                                                const popoverIsOpen = popoverDayKey === dayKey;
-
+                                        <div className="border-slate-800 bg-slate-900/30">
+                                            {monthWeeks.map((week) => {
+                                                // All-day events: bars across the row, laid over the
+                                                // cells under their date numbers.
+                                                const lanes = layoutBands(week, feed);
+                                                const bandSpace = lanes.length * 22;
                                                 return (
-                                                    <div key={day.toString()} className={`min-h-[120px] p-2 border-r border-b border-slate-800 transition-colors hover:bg-slate-800/20 ${!isSameMonth(day, currentMonth) ? 'bg-slate-950/40 opacity-30 shadow-inner' : ''}`}>
-                                                        <div className="flex justify-between items-start mb-2">
-                                                            <button
-                                                                onClick={() => { setCurrentDate(day); setViewMode('day'); }}
-                                                                title="Jump to day view"
-                                                                className={`text-sm font-black transition-transform hover:scale-110 ${isToday ? 'bg-primary text-primary-foreground h-6 w-6 rounded-full flex items-center justify-center shadow-lg shadow-primary/40' : 'text-slate-500 hover:text-white'}`}
-                                                            >
-                                                                {format(day, 'd')}
-                                                            </button>
-                                                        </div>
-                                                        <div className="space-y-1.5">
-                                                            {shown.map(event => {
-                                                                const phaseStyle = event.type === 'engagement' && event.phase ? ENGAGEMENT_PHASE[event.phase] : null;
-                                                                const tileClasses = event.type === 'engagement'
-                                                                    ? (phaseStyle?.tile ?? ENGAGEMENT_DEFAULT_TILE)
-                                                                    : event.type === 'ooo'
-                                                                        ? 'bg-red-500/10 border-red-500/20 text-red-400 border-l-red-500'
-                                                                        : 'bg-blue-500/10 border-blue-500/20 text-blue-400 border-l-blue-500';
-                                                                return (
-                                                                    <div
-                                                                        key={event.id}
-                                                                        {...activate(() => setSelectedEvent(event))}
-                                                                        title={event.type === 'engagement' && event.phase ? `${event.title} — ${phaseStyle?.label ?? event.phase}` : event.title}
-                                                                        className={`text-[10px] p-1.5 rounded-md border cursor-pointer hover:brightness-125 transition-all border-l-[3px] shadow-md ${tileClasses} truncate font-bold flex items-center gap-1.5`}
-                                                                    >
-                                                                        {event.type === 'engagement' ? <Target className="h-2.5 w-2.5 shrink-0" /> : event.type === 'ooo' ? <TreePalm className="h-2.5 w-2.5 shrink-0" /> : <Clock className="h-2.5 w-2.5 shrink-0" />}
-                                                                        <span className="truncate">{event.title}</span>
-                                                                        {event.type === 'engagement' && event.phase && phaseStyle && (
-                                                                            <span className="ml-auto shrink-0 text-[8px] uppercase tracking-wider opacity-70">{phaseStyle.label}</span>
+                                                    <div key={week[0].toISOString()} className="relative grid grid-cols-7">
+                                                        {week.map((day) => {
+                                                            const dayEvents = feed.filter(e => {
+                                                                // Feed items can arrive with null start/end for
+                                                                // proposed engagements or half-created OOO blocks —
+                                                                // skip them instead of blowing up parseISO.
+                                                                if (!e.start || !e.end || isAllDayItem(e)) return false;
+                                                                const start = parseISO(e.start.toString());
+                                                                const end = parseISO(e.end.toString());
+                                                                return isSameDay(start, day) || isWithinInterval(day, { start, end });
+                                                            });
+                                                            const shown = dayEvents.slice(0, MONTH_CAP);
+                                                            const hidden = dayEvents.length - shown.length;
+                                                            const isToday = isSameDay(day, new Date());
+                                                            const dayKey = day.toISOString();
+                                                            const popoverIsOpen = popoverDayKey === dayKey;
+
+                                                            return (
+                                                                <div
+                                                                    key={day.toString()}
+                                                                    onClick={e => {
+                                                                        // Empty space in the cell creates an event that day;
+                                                                        // tiles, the date and the "+N more" popover (portalled)
+                                                                        // handle their own clicks.
+                                                                        const target = e.target as HTMLElement;
+                                                                        if (!e.currentTarget.contains(target) || target.closest('button,[role="button"]')) return;
+                                                                        openCreateAt(day);
+                                                                    }}
+                                                                    title="Click empty space to add an event"
+                                                                    className={`min-h-[120px] p-2 border-r border-b border-slate-800 transition-colors hover:bg-slate-800/20 cursor-pointer ${!isSameMonth(day, currentMonth) ? 'bg-slate-950/40 opacity-30 shadow-inner' : ''}`}
+                                                                >
+                                                                    <div className="flex justify-between items-start mb-2">
+                                                                        <button
+                                                                            onClick={() => { setCurrentDate(day); setViewMode('day'); }}
+                                                                            title="Jump to day view"
+                                                                            className={`text-sm font-black transition-transform hover:scale-110 ${isToday ? 'bg-primary text-primary-foreground h-6 w-6 rounded-full flex items-center justify-center shadow-lg shadow-primary/40' : 'text-slate-500 hover:text-white'}`}
+                                                                        >
+                                                                            {format(day, 'd')}
+                                                                        </button>
+                                                                    </div>
+                                                                    {bandSpace > 0 && <div style={{ height: bandSpace }} />}
+                                                                    <div className="space-y-1.5">
+                                                                        {shown.map(event => {
+                                                                            const phaseStyle = event.type === 'engagement' && event.phase ? ENGAGEMENT_PHASE[event.phase] : null;
+                                                                            const tileClasses = event.type === 'engagement'
+                                                                                ? (phaseStyle?.tile ?? ENGAGEMENT_DEFAULT_TILE)
+                                                                                : event.type === 'ooo'
+                                                                                    ? 'bg-red-500/10 border-red-500/20 text-red-400 border-l-red-500'
+                                                                                    : 'bg-blue-500/10 border-blue-500/20 text-blue-400 border-l-blue-500';
+                                                                            const startsToday = event.type !== 'engagement' && isSameDay(parseISO(event.start), day);
+                                                                            return (
+                                                                                <div
+                                                                                    key={event.id}
+                                                                                    {...activate(() => setSelectedEvent(event))}
+                                                                                    title={event.type === 'engagement' && event.phase ? `${event.title} — ${phaseStyle?.label ?? event.phase}` : event.title}
+                                                                                    className={`text-[10px] p-1.5 rounded-md border cursor-pointer hover:brightness-125 transition-all border-l-[3px] shadow-md ${tileClasses} truncate font-bold flex items-center gap-1.5`}
+                                                                                >
+                                                                                    {event.type === 'engagement' ? <Target className="h-2.5 w-2.5 shrink-0" /> : event.type === 'ooo' ? <TreePalm className="h-2.5 w-2.5 shrink-0" /> : <Clock className="h-2.5 w-2.5 shrink-0" />}
+                                                                                    {startsToday && (
+                                                                                        <span className="shrink-0 font-medium opacity-70">{formatTime(parseISO(event.start))}</span>
+                                                                                    )}
+                                                                                    <span className="truncate">{event.title}</span>
+                                                                                    {event.type === 'engagement' && event.phase && phaseStyle && (
+                                                                                        <span className="ml-auto shrink-0 text-[8px] uppercase tracking-wider opacity-70">{phaseStyle.label}</span>
+                                                                                    )}
+                                                                                </div>
+                                                                            );
+                                                                        })}
+                                                                        {hidden > 0 && (
+                                                                            <DayEventsPopover
+                                                                                open={popoverIsOpen}
+                                                                                onOpenChange={o => setPopoverDayKey(o ? dayKey : null)}
+                                                                                day={day}
+                                                                                events={dayEvents}
+                                                                                onSelect={event => {
+                                                                                    setSelectedEvent(event);
+                                                                                    setPopoverDayKey(null);
+                                                                                }}
+                                                                            >
+                                                                                <button className="w-full text-[10px] text-slate-400 hover:text-white bg-slate-800/40 hover:bg-slate-800 rounded-md py-1 transition-colors">
+                                                                                    +{hidden} more…
+                                                                                </button>
+                                                                            </DayEventsPopover>
                                                                         )}
                                                                     </div>
-                                                                );
-                                                            })}
-                                                            {hidden > 0 && (
-                                                                <DayEventsPopover
-                                                                    open={popoverIsOpen}
-                                                                    onOpenChange={o => setPopoverDayKey(o ? dayKey : null)}
-                                                                    day={day}
-                                                                    events={dayEvents}
-                                                                    onSelect={event => {
-                                                                        setSelectedEvent(event);
-                                                                        setPopoverDayKey(null);
-                                                                    }}
-                                                                >
-                                                                    <button className="w-full text-[10px] text-slate-400 hover:text-white bg-slate-800/40 hover:bg-slate-800 rounded-md py-1 transition-colors">
-                                                                        +{hidden} more…
-                                                                    </button>
-                                                                </DayEventsPopover>
-                                                            )}
-                                                        </div>
+                                                                </div>
+                                                            );
+                                                        })}
+                                                        {lanes.length > 0 && (
+                                                            <div className="absolute inset-x-0 top-10 space-y-1 pointer-events-none">
+                                                                {lanes.map((lane, i) => (
+                                                                    <BandRow key={i} lane={lane} columns={7} onSelect={setSelectedEvent} />
+                                                                ))}
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 );
                                             })}
@@ -735,8 +701,23 @@ export default function CalendarPage() {
                                             <div className="flex items-center gap-2 text-slate-400">
                                                 <Clock className="h-4 w-4" />
                                                 {/* An engagement picked from search may have no dates yet. */}
-                                                <span>{selectedEvent.start ? formatDateTime(parseISO(selectedEvent.start)) : 'No start date'} - {selectedEvent.end ? formatDateTime(parseISO(selectedEvent.end)) : 'No end date'}</span>
+                                                {selectedEvent.is_all_day && selectedEvent.start && selectedEvent.end ? (
+                                                    <span>
+                                                        {isSameDay(parseISO(selectedEvent.start), parseISO(selectedEvent.end))
+                                                            ? formatDate(parseISO(selectedEvent.start))
+                                                            : `${formatDate(parseISO(selectedEvent.start))} - ${formatDate(parseISO(selectedEvent.end))}`}
+                                                        {' · All day'}
+                                                    </span>
+                                                ) : (
+                                                    <span>{selectedEvent.start ? formatDateTime(parseISO(selectedEvent.start)) : 'No start date'} - {selectedEvent.end ? formatDateTime(parseISO(selectedEvent.end)) : 'No end date'}</span>
+                                                )}
                                             </div>
+                                            {selectedEvent.location && (
+                                                <div className="flex items-center gap-2 text-slate-400">
+                                                    <MapPin className="h-4 w-4 shrink-0" />
+                                                    <span className="break-words">{selectedEvent.location}</span>
+                                                </div>
+                                            )}
                                             {selectedEvent.description && (
                                                 <p className="text-slate-400 bg-slate-950 p-3 rounded border border-slate-800 leading-relaxed">
                                                     {selectedEvent.description}
@@ -795,10 +776,27 @@ export default function CalendarPage() {
                                                 <Button onClick={() => router.push(`/engagements/${selectedEvent.engagement_id ?? selectedEvent.id}`)} className="w-full bg-primary hover:bg-primary/90">
                                                     Go to Engagement
                                                 </Button>
-                                            ) : canDeleteSelected(selectedEvent) && (
-                                                <Button variant="outline" onClick={() => handleDeleteEvent(selectedEvent.id)} className={`w-full ${selectedEvent.type === 'ooo' ? 'border-red-500/20 text-red-500 hover:bg-red-500/10' : 'border-red-500/20 text-red-500 hover:bg-red-500/10'}`}>
-                                                    <Trash2 className="h-4 w-4 mr-2" /> Delete {selectedEvent.type === 'ooo' ? 'OOO' : 'Event'}
-                                                </Button>
+                                            ) : (
+                                                <>
+                                                    {canEditSelected(selectedEvent) && selectedEvent.start && selectedEvent.end && (
+                                                        <Button
+                                                            variant="outline"
+                                                            onClick={() => {
+                                                                if (selectedEvent.start && selectedEvent.end) {
+                                                                    openDialog({ kind: 'edit', event: { ...selectedEvent, start: selectedEvent.start, end: selectedEvent.end } });
+                                                                }
+                                                            }}
+                                                            className="flex-1 border-slate-700 text-slate-300 hover:text-white"
+                                                        >
+                                                            <Pencil className="h-4 w-4 mr-2" /> Edit
+                                                        </Button>
+                                                    )}
+                                                    {canDeleteSelected(selectedEvent) && (
+                                                        <Button variant="outline" onClick={() => handleDeleteEvent(selectedEvent.id)} className="flex-1 border-red-500/20 text-red-500 hover:bg-red-500/10">
+                                                            <Trash2 className="h-4 w-4 mr-2" /> Delete {selectedEvent.type === 'ooo' ? 'OOO' : 'Event'}
+                                                        </Button>
+                                                    )}
+                                                </>
                                             )}
                                         </div>
                                     </div>
@@ -827,6 +825,16 @@ export default function CalendarPage() {
                     </div>
                 </div>
             </PageShell>
+            <EventDialog
+                key={dialogKey}
+                open={isDialogOpen}
+                onOpenChange={setIsDialogOpen}
+                mode={dialogMode}
+                canCreateEvents={canCreateEvents}
+                userName={currentUser?.full_name || currentUser?.username || ''}
+                // The inspector shows the old values after an edit; close it.
+                onSaved={() => { if (dialogMode.kind === 'edit') setSelectedEvent(null); }}
+            />
             <ConfirmDialog />
         </DashboardLayout>
     );

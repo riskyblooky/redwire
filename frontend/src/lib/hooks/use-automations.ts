@@ -43,6 +43,71 @@ export interface AutomationRule {
     updated_at: string;
     last_triggered_at?: string;
     trigger_count: number;
+    /** Trigger parameters, e.g. { days: 7 } for engagement_ending. */
+    trigger_config?: AutomationTriggerConfig | null;
+    /** The newest run-log entry: SUCCESS / PARTIAL / FAILED / SKIPPED. */
+    last_run_status?: AutomationRunStatus | null;
+    last_run_at?: string | null;
+}
+
+export interface AutomationTriggerConfig {
+    days?: number;
+}
+
+export type AutomationRunStatus = 'SUCCESS' | 'PARTIAL' | 'FAILED' | 'SKIPPED';
+
+export interface AutomationActionResult {
+    index: number;
+    type: string;
+    status: 'SUCCESS' | 'FAILED' | 'SKIPPED';
+    detail: string;
+}
+
+export interface AutomationRun {
+    id: string;
+    rule_id: string;
+    trigger_type: string;
+    resource_type?: string | null;
+    resource_id?: string | null;
+    resource_name?: string | null;
+    engagement_id?: string | null;
+    started_at: string;
+    finished_at?: string | null;
+    status: AutomationRunStatus;
+    action_results: AutomationActionResult[];
+}
+
+export interface AutomationTestEvent {
+    id: string;
+    source: 'activity' | 'schedule';
+    action: string;
+    resource_type?: string | null;
+    resource_id?: string | null;
+    resource_name?: string | null;
+    engagement_id?: string | null;
+    details?: string | null;
+    created_at?: string | null;
+}
+
+export type DryRunParamValue = string | number | boolean | null | DryRunParamValue[] | { [key: string]: DryRunParamValue };
+
+export interface AutomationDryRunAction {
+    index: number;
+    type: string;
+    status: 'WOULD_RUN' | 'WOULD_SKIP' | 'WOULD_FAIL' | 'ERROR';
+    detail: string;
+    params: Record<string, DryRunParamValue>;
+}
+
+export interface AutomationDryRun {
+    rule_id: string;
+    dry_run: true;
+    recorded: boolean;
+    event: AutomationTestEvent | null;
+    context: Record<string, DryRunParamValue>;
+    conditions: { field?: string; operator?: string; value?: DryRunParamValue; actual?: DryRunParamValue; matched: boolean }[];
+    would_fire: boolean;
+    actions: AutomationDryRunAction[];
 }
 
 export interface TriggerType {
@@ -50,6 +115,10 @@ export interface TriggerType {
     label: string;
     icon: string;
     fields: string[];
+    /** Rule-level trigger parameters (trigger_config keys), e.g. ['days']. */
+    params?: string[];
+    /** Time-based: fired by the scheduler rather than an activity event. */
+    scheduled?: boolean;
 }
 
 export function useAutomations(enabled = true) {
@@ -138,5 +207,41 @@ export function useTriggerAutomation() {
             return data;
         },
         onSuccess: () => qc.invalidateQueries({ queryKey: ['automations'] }),
+    });
+}
+
+/** A rule's run log, newest first (automation_view; a personal rule's owner). */
+export function useAutomationRuns(ruleId: string | null, limit = 50) {
+    return useQuery<{ items: AutomationRun[]; total: number }>({
+        queryKey: ['automations', ruleId, 'runs', limit],
+        staleTime: 30_000,
+        queryFn: async () => {
+            const { data } = await api.get(`/automations/${ruleId}/runs`, { params: { limit } });
+            return data;
+        },
+        enabled: !!ruleId,
+    });
+}
+
+/** Recent events a dry run can use (automation_edit). */
+export function useAutomationTestEvents(ruleId: string | null) {
+    return useQuery<AutomationTestEvent[]>({
+        queryKey: ['automations', ruleId, 'test-events'],
+        staleTime: 30_000,
+        queryFn: async () => {
+            const { data } = await api.get(`/automations/${ruleId}/test-events`);
+            return data.items;
+        },
+        enabled: !!ruleId,
+    });
+}
+
+/** Dry run: resolves what the rule would do; sends and records nothing. */
+export function useTestAutomation() {
+    return useMutation({
+        mutationFn: async ({ id, event_id }: { id: string; event_id?: string | null }) => {
+            const { data } = await api.post<AutomationDryRun>(`/automations/${id}/test`, { event_id: event_id || null });
+            return data;
+        },
     });
 }

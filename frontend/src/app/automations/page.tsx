@@ -35,7 +35,7 @@ import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import {
     Zap, Plus, Trash2, Search, ArrowRight, Bell, Globe, Mail, Users, Shield,
     Settings, Activity, FileText, AlertTriangle, CheckCircle, Pencil, X, Play,
-    Tag as TagIcon, Server, Lock, Trash, Flame, Clock, type LucideIcon,
+    Tag as TagIcon, Server, Lock, Trash, Flame, Clock, CalendarClock, History, FlaskConical, type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -61,6 +61,9 @@ import {
     TriggerType,
 } from '@/lib/hooks/use-automations';
 import { PersonalRuleEditor } from '@/components/automations/personal-rule-editor';
+import { AutomationStatusBadge, RuleRunsDialog } from '@/components/automations/rule-runs-dialog';
+import { RuleTestDialog } from '@/components/automations/rule-test-dialog';
+import { ACTION_LABELS } from '@/lib/automation-actions';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useUsers } from '@/lib/hooks/use-users';
 import { useTags } from '@/lib/hooks/use-tags';
@@ -71,7 +74,7 @@ import { useAutomationKnownValues } from '@/lib/automation-known-values';
 import { track } from '@/lib/usage-features';
 
 // Numeric fields use number input + numeric operators
-const NUMERIC_FIELDS = new Set(['cvss_score']);
+const NUMERIC_FIELDS = new Set(['cvss_score', 'days_left', 'days_overdue', 'pending_cleanup']);
 // Multi-value fields show a multi-tag picker and use list operators
 const MULTI_VALUE_FIELDS = new Set(['tags']);
 
@@ -101,6 +104,9 @@ const TRIGGER_ICONS: Record<string, LucideIcon> = {
     infra_assigned: Server,
     domain_burned: Flame,
     domain_expiring: Clock,
+    engagement_ending: CalendarClock,
+    phase_overdue: AlertTriangle,
+    cleanup_pending_at_reporting: Trash,
     manual: Play,
 };
 
@@ -110,14 +116,6 @@ const ACTION_ICONS: Record<string, LucideIcon> = {
     webhook: Globe,
     email: Mail,
     add_tags: TagIcon,
-};
-
-const ACTION_LABELS: Record<string, string> = {
-    notify_users: 'Notify Users',
-    notify_role: 'Notify by Role',
-    webhook: 'Webhook',
-    email: 'Send Email',
-    add_tags: 'Add Tags',
 };
 
 // Operators available for each field type. Scalar fields get the original
@@ -166,6 +164,10 @@ const FIELD_LABELS: Record<string, string> = {
     resource_name: 'Resource Name',
     resource_type: 'Resource Type',
     detection_result: 'Detection',
+    days_left: 'Days Left',
+    days_overdue: 'Days Overdue',
+    phase: 'Phase',
+    pending_cleanup: 'Pending Cleanup Items',
 };
 
 // ── empty state ──────────────────────────────────────────────────────
@@ -203,6 +205,8 @@ function RuleCard({
     onToggle,
     onDelete,
     onRun,
+    onRuns,
+    onTest,
     isRunning,
     canEdit,
     canDelete,
@@ -213,6 +217,8 @@ function RuleCard({
     onToggle: () => void;
     onDelete: () => void;
     onRun: () => void;
+    onRuns: () => void;
+    onTest: () => void;
     isRunning: boolean;
     /** Org rules: automation_edit (edit, toggle, run) / automation_delete; your personal rules: always. */
     canEdit: boolean;
@@ -220,6 +226,7 @@ function RuleCard({
 }) {
     const trigger = triggers.find(t => t.value === rule.trigger_type);
     const TriggerIcon = TRIGGER_ICONS[rule.trigger_type] || Zap;
+    const lastFailed = rule.last_run_status === 'FAILED' || rule.last_run_status === 'PARTIAL';
 
     return (
         <div className={`group relative rounded-xl border transition-all ${rule.is_enabled
@@ -237,7 +244,15 @@ function RuleCard({
                             <TriggerIcon className="h-5 w-5" />
                         </div>
                         <div>
-                            <h3 className="text-sm font-semibold text-white">{rule.name}</h3>
+                            <h3 className="text-sm font-semibold text-white flex items-center gap-1.5">
+                                {rule.name}
+                                {lastFailed && (
+                                    <span title="The last run had a failed action. Open Runs for details."
+                                        aria-label="Last run failed">
+                                        <AlertTriangle className="h-3.5 w-3.5 text-red-400" />
+                                    </span>
+                                )}
+                            </h3>
                             {rule.description && (
                                 <p className="text-xs text-slate-400 mt-0.5 line-clamp-1">{rule.description}</p>
                             )}
@@ -259,6 +274,9 @@ function RuleCard({
                     ) : (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-500/10 text-blue-400 border border-blue-500/20 font-medium">
                             WHEN {trigger?.label || rule.trigger_type}
+                            {trigger?.params?.includes('days') && (
+                                <> (≤ {rule.trigger_config?.days ?? 7} {pluralize(rule.trigger_config?.days ?? 7, 'day')})</>
+                            )}
                         </span>
                     )}
                     {rule.conditions.length > 0 && (
@@ -287,9 +305,23 @@ function RuleCard({
                                 Last: {formatDistanceToNow(parseUTCDate(rule.last_triggered_at), { addSuffix: true })}
                             </span>
                         )}
+                        {rule.last_run_status && (
+                            <button type="button" onClick={onRuns} title="Open the run history"
+                                className="rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                                <AutomationStatusBadge status={rule.last_run_status} />
+                            </button>
+                        )}
                     </div>
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                        <Button aria-label="Run history" variant="ghost" size="sm" onClick={onRuns}
+                            className="h-7 w-7 p-0 text-slate-400 hover:text-white" title="Runs">
+                            <History className="h-3.5 w-3.5" />
+                        </Button>
                         {canEdit && <>
+                        <Button aria-label="Test (dry run)" variant="ghost" size="sm" onClick={onTest}
+                            className="h-7 w-7 p-0 text-slate-400 hover:text-white" title="Test (dry run)">
+                            <FlaskConical className="h-3.5 w-3.5" />
+                        </Button>
                         <Button aria-label="Run now"
                             variant="ghost" size="sm" onClick={onRun} disabled={isRunning}
                             className="h-7 w-7 p-0 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10"
@@ -488,26 +520,33 @@ function RuleEditor({
     const [conditions, setConditions] = useState<AutomationCondition[]>(editRule?.conditions || []);
     const [actions, setActions] = useState<AutomationAction[]>(editRule?.actions || []);
     const [step, setStep] = useState(0); // 0=trigger, 1=conditions, 2=actions
+    const [triggerDays, setTriggerDays] = useState<string>(String(editRule?.trigger_config?.days ?? 7));
     const isEditing = !!editRule;
 
     const selectedTrigger = triggers.find(t => t.value === triggerType);
+    const takesDays = !!selectedTrigger?.params?.includes('days');
 
     const handleSave = async () => {
         if (!name.trim()) { toast.error('Give your rule a name'); return; }
         if (!triggerType) { toast.error('Select a trigger'); return; }
         if (actions.length === 0) { toast.error('Add at least one action'); return; }
+        const days = Number(triggerDays);
+        if (takesDays && (!Number.isInteger(days) || days < 0 || days > 365)) {
+            toast.error('Days must be a whole number from 0 to 365'); return;
+        }
+        const trigger_config = takesDays ? { days } : null;
 
         try {
             if (isEditing) {
                 await updateRule.mutateAsync({
                     id: editRule.id, name, description,  // '' clears (the backend skips null)
-                    trigger_type: triggerType, conditions, actions,
+                    trigger_type: triggerType, conditions, actions, trigger_config,
                 });
                 toast.success('Rule updated');
             } else {
                 await createRule.mutateAsync({
                     name, description: description || undefined,
-                    trigger_type: triggerType, conditions, actions,
+                    trigger_type: triggerType, conditions, actions, trigger_config,
                 });
                 toast.success('Rule created');
             }
@@ -618,6 +657,27 @@ function RuleEditor({
                                 );
                             })}
                         </div>
+                        {takesDays && (
+                            <div className="pt-2">
+                                <Label htmlFor="trigger-days" className="text-slate-300 text-xs">
+                                    Days before the end date
+                                </Label>
+                                <div className="flex items-center gap-2 mt-1">
+                                    <Input id="trigger-days" type="number" min={0} max={365} step={1}
+                                        value={triggerDays} onChange={(e) => setTriggerDays(e.target.value)}
+                                        className="w-24 bg-slate-800 border-slate-700 text-white text-xs h-8" />
+                                    <span className="text-xs text-muted-foreground">
+                                        Fires once when an engagement&apos;s end date is this many days away or fewer.
+                                    </span>
+                                </div>
+                            </div>
+                        )}
+                        {selectedTrigger?.scheduled && (
+                            <p className="text-[11px] text-muted-foreground pt-1">
+                                Time-based: checked about hourly, once per engagement{triggerType === 'phase_overdue' ? ' and phase' : ''}.
+                                It fires again if the date changes or the situation clears and comes back.
+                            </p>
+                        )}
                     </div>
                 )}
 
@@ -900,6 +960,8 @@ export default function AutomationsPage() {
     const [editorOpen, setEditorOpen] = useState(false);
     const [personalEditorOpen, setPersonalEditorOpen] = useState(false);
     const [editingRule, setEditingRule] = useState<AutomationRule | null>(null);
+    const [runsRule, setRunsRule] = useState<AutomationRule | null>(null);
+    const [testRule, setTestRule] = useState<AutomationRule | null>(null);
     const [search, setSearch] = useState('');
 
     const rules = scope === 'personal' ? personalRules : orgRules;
@@ -1003,6 +1065,8 @@ export default function AutomationsPage() {
                                 onToggle={() => handleToggle(rule)}
                                 onDelete={() => handleDelete(rule)}
                                 onRun={() => handleRun(rule)}
+                                onRuns={() => setRunsRule(rule)}
+                                onTest={() => setTestRule(rule)}
                                 isRunning={triggerRule.isPending}
                                 canEdit={isPersonalRule(rule) || orgCan.edit}
                                 canDelete={isPersonalRule(rule) || orgCan.delete} />
@@ -1022,6 +1086,11 @@ export default function AutomationsPage() {
                         onClose={() => { setPersonalEditorOpen(false); setEditingRule(null); }}
                         editRule={editingRule} triggers={triggers || []} />
                 )}
+
+                {runsRule && (
+                    <RuleRunsDialog rule={runsRule} triggers={triggers || []} onClose={() => setRunsRule(null)} />
+                )}
+                {testRule && <RuleTestDialog rule={testRule} onClose={() => setTestRule(null)} />}
 
                 <ConfirmDialog />
             </PageShell>

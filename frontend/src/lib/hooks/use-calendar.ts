@@ -27,7 +27,7 @@ export interface CalendarEvent {
 
 export interface FeedItem {
     id: string;
-    engagement_id?: string;
+    engagement_id?: string | null;
     title: string;
     description: string | null;
     start: string;
@@ -39,8 +39,11 @@ export interface FeedItem {
     phase_sort_order?: number;
     engagement_start?: string;
     engagement_end?: string | null;
-    event_type?: string;
-    created_by?: string;
+    event_type?: string | null;
+    /** Shared events and OOO blocks only. */
+    location?: string | null;
+    is_all_day?: boolean;
+    created_by?: string | null;
     creator?: {
         id: string;
         username: string;
@@ -63,6 +66,26 @@ export interface CalendarEventCreate {
     location?: string;
     is_all_day?: boolean;
     event_type?: string;
+}
+
+/** Partial update: a field that's sent applies; null clears an optional one. */
+export type CalendarEventUpdate = Partial<Omit<CalendarEventCreate, 'event_type' | 'description' | 'location'>> & {
+    description?: string | null;
+    location?: string | null;
+};
+
+/** The caller's iCal subscribe feed (the token itself is never readable back). */
+export interface CalendarFeedTokenStatus {
+    active: boolean;
+    hide_client_names: boolean;
+    issued_at: string | null;
+    last_used_at: string | null;
+}
+
+/** Returned once, at create / regenerate. `path` goes after the API base URL. */
+export interface CalendarFeedTokenCreated extends CalendarFeedTokenStatus {
+    token: string;
+    path: string;
 }
 
 export interface TeamMemberAvailability {
@@ -183,5 +206,56 @@ export function useDeleteCalendarEvent() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['calendar'] });
         },
+    });
+}
+
+export function useUpdateCalendarEvent() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async ({ id, data: body }: { id: string; data: CalendarEventUpdate }) => {
+            const { data } = await api.put<CalendarEvent>(`/calendar/events/${id}`, body);
+            return data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['calendar'] });
+        },
+    });
+}
+
+// ── iCal subscribe feed ──────────────────────────────────────────────
+
+export function useCalendarFeedToken(enabled = true) {
+    return useQuery({
+        queryKey: ['calendar', 'feed-token'],
+        queryFn: async () => (await api.get<CalendarFeedTokenStatus>('/calendar/feed-token')).data,
+        enabled,
+        staleTime: 30_000,
+    });
+}
+
+/** Create or regenerate (the previous URL stops working at once). */
+export function useCreateCalendarFeedToken() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async () => (await api.post<CalendarFeedTokenCreated>('/calendar/feed-token')).data,
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['calendar', 'feed-token'] }),
+    });
+}
+
+export function useUpdateCalendarFeedToken() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (body: { hide_client_names: boolean }) =>
+            (await api.put<CalendarFeedTokenStatus>('/calendar/feed-token', body)).data,
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['calendar', 'feed-token'] }),
+    });
+}
+
+export function useRevokeCalendarFeedToken() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async () => { await api.delete('/calendar/feed-token'); },
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['calendar', 'feed-token'] }),
     });
 }

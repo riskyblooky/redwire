@@ -30,5 +30,18 @@ def configure_logging() -> None:
     logging.getLogger("sqlalchemy.engine").propagate = False
     for lib in _QUIET:
         logging.getLogger(lib).setLevel(max(level, logging.WARNING))
+    install_redaction()
     if not isinstance(logging.getLevelName(name), int):
         logging.getLogger(__name__).warning("LOG_LEVEL=%r is not a logging level; using INFO", name)
+
+
+def install_redaction() -> None:
+    """Keep the calendar feed's secret URL token out of the request logs.
+    uvicorn's access logger records the full path; uvicorn configures its
+    loggers before importing the app, and dictConfig doesn't remove a
+    logger's filters, so the filter added here sticks (once per logger)."""
+    from utils.calendar_feed import RedactFeedTokenFilter
+    for name in ("uvicorn.access", "uvicorn.error"):
+        lg = logging.getLogger(name)
+        if not any(isinstance(f, RedactFeedTokenFilter) for f in lg.filters):
+            lg.addFilter(RedactFeedTokenFilter())

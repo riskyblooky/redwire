@@ -39,6 +39,7 @@ EXPLICIT_MODEL = {
     "AttackerEdgeCreate": "AttackerNodeEdge",
     "AutomationCreate": "AutomationRule",
     "AutomationUpdate": "AutomationRule",
+    "FeedTokenUpdate": "CalendarFeedToken",
     "ChainLinkNoteUpdate": "ChainLink",
     "GraphLayoutCreate": "AttackGraphLayout",
     "GraphLayoutUpdate": "AttackGraphLayout",
@@ -56,6 +57,7 @@ EXPLICIT_MODEL = {
 NO_MODEL = {
     "AiSettingsUpdate": "stored as key/value rows in ai_settings",
     "ActionSchema": "automation action, stored inside a JSON column",
+    "AutomationTestRequest": "automation dry run, not persisted",
     "ConditionSchema": "automation condition, stored inside a JSON column",
     "ChatMessage": "AI chat, not persisted",
     "ChatRequest": "AI chat, not persisted",

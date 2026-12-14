@@ -5,6 +5,7 @@ import { fetchAllPages } from '../fetch-all';
 import { UserRole, type Client } from '../types';
 import type { EngagementRole } from './use-admin-permissions';
 import { useAuthStore } from '@/stores/auth-store';
+import { shiftIso } from '../gantt-drag';
 
 export interface AssignedUser {
     id: string;
@@ -308,6 +309,80 @@ export function useUpdateEngagement() {
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['engagements'] });
             queryClient.invalidateQueries({ queryKey: ['engagements', data.id] });
+        },
+    });
+}
+
+export interface EngagementReschedule {
+    id: string;
+    start_date: string;
+    end_date: string | null;
+    /** Whole days the range moved (a move, not a resize); 0 or null leaves
+     *  the phases to the backend. */
+    shiftDays?: number | null;
+    /** The phases as they were before this change, to tell whether the
+     *  backend re-spread them (automatic layout) or left them alone. */
+    phasesBefore?: EngagementPhase[];
+}
+
+const PLANNING_KEY = ['engagements', 'all-with-proposed'];
+const clock = (v: string | null) => (v ? v.slice(0, 19) : null);
+
+/**
+ * Move or resize an engagement's dates (the Planning Gantt). Optimistic on
+ * the Planning list, rolled back on error. Saved through PUT /engagements/{id}
+ * (which logs the change); on a move, phases the backend didn't re-spread
+ * (someone adjusted them) are shifted by the same number of days.
+ */
+export function useRescheduleEngagement() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async ({ id, start_date, end_date, shiftDays, phasesBefore = [] }: EngagementReschedule) => {
+            const { data } = await api.put<Engagement>(`/engagements/${id}`, { start_date, end_date });
+            if (shiftDays && phasesBefore.length > 0) {
+                const after = new Map((data.phases ?? []).map(p => [p.id, p]));
+                const untouched = phasesBefore.every(p => {
+                    const a = after.get(p.id);
+                    return a && clock(a.planned_start) === clock(p.planned_start) && clock(a.planned_end) === clock(p.planned_end);
+                });
+                const dated = phasesBefore.filter(p => p.planned_start || p.planned_end);
+                if (untouched && dated.length > 0) {
+                    const { data: phases } = await api.put<EngagementPhase[]>(`/engagements/${id}/phases`, dated.map(p => ({
+                        id: p.id,
+                        planned_start: p.planned_start ? shiftIso(p.planned_start, shiftDays) : null,
+                        planned_end: p.planned_end ? shiftIso(p.planned_end, shiftDays) : null,
+                    })));
+                    return { ...data, phases };
+                }
+            }
+            return data;
+        },
+        onMutate: async ({ id, start_date, end_date, shiftDays }) => {
+            await queryClient.cancelQueries({ queryKey: PLANNING_KEY });
+            const previous = queryClient.getQueryData<Engagement[]>(PLANNING_KEY);
+            if (previous) {
+                queryClient.setQueryData<Engagement[]>(PLANNING_KEY, previous.map(e => e.id !== id ? e : {
+                    ...e,
+                    start_date,
+                    end_date,
+                    phases: shiftDays ? (e.phases ?? []).map(p => ({
+                        ...p,
+                        planned_start: p.planned_start ? shiftIso(p.planned_start, shiftDays) : null,
+                        planned_end: p.planned_end ? shiftIso(p.planned_end, shiftDays) : null,
+                    })) : e.phases,
+                }));
+            }
+            return { previous };
+        },
+        onError: (_err, _vars, context) => {
+            if (context?.previous) queryClient.setQueryData(PLANNING_KEY, context.previous);
+        },
+        onSettled: (_data, _err, { id }) => {
+            queryClient.invalidateQueries({ queryKey: ['engagements'] });
+            queryClient.invalidateQueries({ queryKey: ['engagements', id] });
+            // Team availability and the calendar feed list engagement dates.
+            queryClient.invalidateQueries({ queryKey: ['calendar'] });
         },
     });
 }

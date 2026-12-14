@@ -702,6 +702,18 @@ engagements the viewer can see.
   *Domain Marked Burned* and *Domain Expiring / Expired*. The last two have
   no engagement, so only global rules match them.
 
+## Time-based automation triggers
+
+*Engagement Ending Soon*, *Phase Overdue* and *Cleanup Pending at Reporting*
+are evaluated by a background job (one worker at a time) every
+`AUTOMATION_SCHEDULE_INTERVAL` seconds (default 3600, minimum 300). Each
+rule fires once per engagement (and phase, for Phase Overdue); the job
+records what it fired in `automation_schedule_fires`, and a changed end or
+phase date, or an occurrence that clears and comes back, fires it again.
+The fires go through the normal engine, so conditions, actions and the run
+history apply. Every rule firing is kept in `automation_runs` (newest 200
+per rule), with masked webhook URLs and no webhook headers or bodies.
+
 ---
 
 ## Security Center

@@ -335,6 +335,10 @@ async def lifespan(app):
     start_background_backfills()
     intel_task = asyncio.create_task(_refresh_intel_feeds_background())
     domain_expiry_task = asyncio.create_task(_domain_expiry_background())
+    # Time-based automation triggers (engagement ending, phase overdue,
+    # cleanup pending at reporting): one worker per pass via a cluster claim.
+    from utils.automation_schedule import schedule_loop as _automation_schedule_loop
+    automation_schedule_task = asyncio.create_task(_automation_schedule_loop(AsyncSessionLocal))
     # Cross-worker WebSocket fan-out (Redis pub/sub). Degrades to
     # single-process delivery if Redis is unreachable.
     from utils.ws_bus import bus as ws_bus
@@ -379,11 +383,12 @@ async def lifespan(app):
     bloom_task.cancel()
     intel_task.cancel()
     domain_expiry_task.cancel()
+    automation_schedule_task.cancel()
     plugin_sync_task.cancel()
     security_log_task.cancel()
     retention_task.cancel()
     usage_task.cancel()
-    for task in (bloom_task, intel_task, domain_expiry_task, plugin_sync_task, security_log_task, retention_task, usage_task):
+    for task in (bloom_task, intel_task, domain_expiry_task, automation_schedule_task, plugin_sync_task, security_log_task, retention_task, usage_task):
         try:
             await task
         except asyncio.CancelledError:
@@ -408,11 +413,13 @@ async def _rate_limited(request: Request, exc: RateLimitExceeded):
     minute, so a client hammering a throttled endpoint can't flood the log."""
     from utils.cluster import claim
     from utils.security_events import client_ip, record_security_event
-    if await claim(f"sec:429:{client_ip(request)}:{request.url.path}", 60):
+    from utils.calendar_feed import redact_feed_token
+    path = redact_feed_token(request.url.path)  # never log a feed URL's token
+    if await claim(f"sec:429:{client_ip(request)}:{path}", 60):
         await record_security_event(
             "rate_limited", request=request, outcome="failure",
             reason=str(getattr(exc, "detail", "") or "rate limit exceeded"),
-            details={"path": request.url.path, "method": request.method},
+            details={"path": path, "method": request.method},
         )
     return _rate_limit_exceeded_handler(request, exc)
 

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, status, Query, Response, Request
 from auth.rbac import sees_every_engagement, permission_denied
 from schemas._field_limits import MAX_LIST_LIMIT
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,7 +8,7 @@ from sqlalchemy.orm import selectinload
 from typing import Optional
 from database import get_db
 from models.user import User
-from models.calendar import CalendarEvent
+from models.calendar import CalendarEvent, CalendarFeedToken
 from models.engagement import Engagement
 from models.associations import EngagementAssignment
 from models.skill import UserSkill, Skill
@@ -16,16 +16,34 @@ from schemas.calendar import CalendarEventCreate, CalendarEventUpdate, CalendarE
 from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission
 from models.permission import Permission
-from datetime import datetime
-from utils.timeutil import wall_clock
+from datetime import datetime, time
+from utils.timeutil import utcnow, wall_clock
+from rate_limit import limiter
+from utils import calendar_feed
 from utils import status_roles
 
 from schemas.page import Page
 from utils import listing
 
-from schemas.calendar import AssignSuggestion, FeedEvent, TeamMemberAvailability
+from schemas.calendar import (
+    AssignSuggestion, FeedEvent, FeedTokenCreated, FeedTokenStatus, FeedTokenUpdate, TeamMemberAvailability,
+)
 
 router = APIRouter(prefix="/calendar", tags=["calendar"])
+
+
+def _normalised_times(start: datetime, end: datetime, all_day: bool) -> tuple[datetime, datetime]:
+    """An all-day event covers whole days: start at 00:00 of its first day,
+    end at 23:59:59 of its last (inclusive, so the overlap queries and the
+    month / week grids treat it like any other span). End before start is
+    refused."""
+    if all_day:
+        start = datetime.combine(start.date(), time.min)
+        end = datetime.combine(end.date(), time(23, 59, 59))
+    if end < start:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            detail="The end must be on or after the start.")
+    return start, end
 
 @router.get("/events", response_model=Page[CalendarEventResponse])
 async def get_calendar_events(
@@ -88,8 +106,11 @@ async def create_calendar_event(
         if not has_perm:
             raise permission_denied(Permission.CALENDAR_CREATE, "create calendar events")
 
+    data = event_data.model_dump()
+    data["start_time"], data["end_time"] = _normalised_times(
+        data["start_time"], data["end_time"], bool(data.get("is_all_day")))
     new_event = CalendarEvent(
-        **event_data.model_dump(),
+        **data,
         created_by=current_user.id
     )
     
@@ -130,6 +151,13 @@ async def update_calendar_event(
         if not has_perm:
             raise permission_denied(Permission.CALENDAR_EDIT, "modify calendar events")
     update_data = event_data.model_dump(exclude_unset=True, exclude={"event_type"})
+    # Null clears an optional field; on a required one it is a 400.
+    for field in ("title", "start_time", "end_time", "is_all_day"):
+        if field in update_data and update_data[field] is None:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"'{field}' can't be empty.")
+    all_day = update_data.get("is_all_day", bool(event.is_all_day))
+    update_data["start_time"], update_data["end_time"] = _normalised_times(
+        update_data.get("start_time", event.start_time), update_data.get("end_time", event.end_time), all_day)
     for field, value in update_data.items():
         setattr(event, field, value)
         
@@ -252,11 +280,16 @@ async def get_calendar_feed(
             "type": "ooo" if is_ooo else "event",
             "color": "red" if is_ooo else "blue",
             "event_type": me.event_type,
+            "location": me.location,
+            "is_all_day": bool(me.is_all_day),
             "created_by": me.created_by,
         }
 
         # Include creator info for OOO events
         if me.created_by_user:
+            item["created_by_username"] = me.created_by_user.username
+            item["created_by_full_name"] = me.created_by_user.full_name
+            item["created_by_profile_photo"] = me.created_by_user.profile_photo
             item["creator"] = {
                 "id": me.created_by_user.id,
                 "username": me.created_by_user.username,
@@ -325,6 +358,145 @@ async def get_calendar_feed(
             })
 
     return feed
+
+
+# ── iCal subscribe feed ───────────────────────────────────────────────
+# A per-user secret URL (GET /calendar/feed/{feed_token}.ics) that Outlook /
+# Google / Apple Calendar poll. Contents and the token scheme are described
+# in utils/calendar_feed.py.
+
+def _token_status(row: Optional[CalendarFeedToken]) -> dict:
+    if row is None:
+        return {"active": False, "hide_client_names": False, "issued_at": None, "last_used_at": None}
+    return {"active": True, "hide_client_names": bool(row.hide_client_names),
+            "issued_at": row.issued_at, "last_used_at": row.last_used_at}
+
+
+async def _own_feed_token(db: AsyncSession, user: User) -> Optional[CalendarFeedToken]:
+    return (await db.execute(
+        select(CalendarFeedToken).where(CalendarFeedToken.user_id == user.id)
+    )).scalar_one_or_none()
+
+
+@router.get("/feed-token", response_model=FeedTokenStatus)
+async def get_feed_token(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Whether the caller has a subscribe-feed URL, and its settings. The
+    token itself can't be read back: only its hash is stored."""
+    return _token_status(await _own_feed_token(db, current_user))
+
+
+@router.post("/feed-token", response_model=FeedTokenCreated, status_code=status.HTTP_201_CREATED)
+async def create_feed_token(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Create the caller's subscribe-feed token, or regenerate it (the old
+    URL stops working at once). The token is in this response only. Needs
+    calendar_view, like the calendar itself."""
+    if not await has_global_permission(current_user, Permission.CALENDAR_VIEW, db):
+        raise permission_denied(Permission.CALENDAR_VIEW, "subscribe to the calendar")
+    raw, digest = calendar_feed.new_token()
+    row = await _own_feed_token(db, current_user)
+    if row is None:
+        row = CalendarFeedToken(user_id=current_user.id, created_by=current_user.id)
+        db.add(row)
+    row.token_hash = digest
+    row.issued_at = utcnow()
+    row.last_used_at = None
+    row.updated_by = current_user.id
+    await db.commit()
+    await db.refresh(row)
+    return {**_token_status(row), "token": raw, "path": f"/calendar/feed/{raw}.ics"}
+
+
+@router.put("/feed-token", response_model=FeedTokenStatus)
+async def update_feed_token(
+    body: FeedTokenUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Change the feed's settings (hide client names); the URL stays the same."""
+    row = await _own_feed_token(db, current_user)
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No calendar feed to update")
+    row.hide_client_names = body.hide_client_names
+    row.updated_by = current_user.id
+    await db.commit()
+    await db.refresh(row)
+    return _token_status(row)
+
+
+@router.delete("/feed-token", status_code=status.HTTP_204_NO_CONTENT)
+async def revoke_feed_token(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Revoke the caller's subscribe-feed URL. Subscribed calendars stop
+    updating (the URL answers 404)."""
+    row = await _own_feed_token(db, current_user)
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No calendar feed to revoke")
+    await db.delete(row)
+    await db.commit()
+    return None
+
+
+_FEED_NOT_FOUND = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+
+@router.get(
+    "/feed/{feed_token}.ics",
+    response_class=Response,
+    responses={200: {"content": {"text/calendar": {}}, "description": "An iCalendar (RFC 5545) feed"}},
+)
+@limiter.limit("60/minute")
+async def get_ical_feed(
+    request: Request,
+    feed_token: str,
+    tz: Optional[str] = Query(None, max_length=64, description="IANA zone the wall-clock times are in; "
+                              "timed events are then sent as UTC. Without it they are floating local times."),
+    db: AsyncSession = Depends(get_db),
+):
+    """The iCal subscribe feed (public: the secret token in the path is the
+    credential). Built on every fetch from what the token's owner can see
+    now: their engagements, shared events and out-of-office blocks. Any bad,
+    revoked or regenerated token, a disabled owner, or an owner who no
+    longer holds calendar_view is a 404."""
+    if not calendar_feed.well_formed(feed_token):
+        raise _FEED_NOT_FOUND
+    digest = calendar_feed.hash_token(feed_token)
+    row = (await db.execute(
+        select(CalendarFeedToken).where(CalendarFeedToken.token_hash == digest)
+    )).scalar_one_or_none()
+    if row is None or not calendar_feed.hashes_match(row.token_hash, feed_token):
+        raise _FEED_NOT_FOUND
+    owner = (await db.execute(select(User).where(User.id == row.user_id))).scalar_one_or_none()
+    if owner is None or not owner.is_active:
+        raise _FEED_NOT_FOUND
+    if not await has_global_permission(owner, Permission.CALENDAR_VIEW, db):
+        raise _FEED_NOT_FOUND
+
+    now = utcnow()
+    body = await calendar_feed.build_feed(
+        db, owner, hide_client_names=bool(row.hide_client_names), tz=calendar_feed.parse_tz(tz), now=now)
+    # Last-used, for the Subscribe dialog; at most every 10 minutes so a
+    # client polling often doesn't write on each fetch.
+    if row.last_used_at is None or (now - row.last_used_at).total_seconds() > 600:
+        row.last_used_at = now
+        await db.commit()
+    return Response(
+        content=body,
+        media_type="text/calendar; charset=utf-8",
+        headers={
+            "Content-Disposition": 'inline; filename="redwire.ics"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+        },
+    )
 
 
 @router.get("/team-availability", response_model=list[TeamMemberAvailability])

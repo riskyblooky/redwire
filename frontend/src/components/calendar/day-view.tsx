@@ -17,13 +17,16 @@
  *
  * Event styling mirrors the /calendar month grid so a user glancing
  * between views recognises the same colour language.
+ *
+ * Events marked all-day always go to the strip, whatever their length.
+ * Clicking an empty hour opens the create dialog at that hour (`onCreateAt`).
  */
 
 import { useEffect, useMemo, useRef } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import {
     format, parseISO, differenceInMinutes, isSameDay,
-    startOfDay, endOfDay,
+    startOfDay, endOfDay, setHours,
 } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Target, Clock, TreePalm } from 'lucide-react';
@@ -44,6 +47,8 @@ interface DayViewProps {
     feed: FeedItem[];
     onSelect: (event: FeedItem) => void;
     selectedId?: string | null;
+    /** Click on an empty hour: create an event starting then. */
+    onCreateAt?: (start: Date) => void;
 }
 
 interface TimedLayout {
@@ -89,7 +94,7 @@ function layoutTimed(items: Array<{ item: FeedItem; startMin: number; endMin: nu
     }));
 }
 
-export function DayView({ currentDate, feed, onSelect, selectedId }: DayViewProps) {
+export function DayView({ currentDate, feed, onSelect, selectedId, onCreateAt }: DayViewProps) {
     const scrollRef = useRef<HTMLDivElement>(null);
     const dayStart = startOfDay(currentDate);
     const dayEnd = endOfDay(currentDate);
@@ -109,7 +114,7 @@ export function DayView({ currentDate, feed, onSelect, selectedId }: DayViewProp
             if (end < dayStart || start > dayEnd) continue;
 
             const spanMin = Math.max(differenceInMinutes(end, start), 0);
-            if (spanMin >= ALL_DAY_THRESHOLD_MIN) {
+            if (item.is_all_day || spanMin >= ALL_DAY_THRESHOLD_MIN) {
                 allDay.push(item);
                 continue;
             }
@@ -184,6 +189,9 @@ export function DayView({ currentDate, feed, onSelect, selectedId }: DayViewProp
                                     >
                                         <Icon className="h-3 w-3 shrink-0" />
                                         <span className="truncate flex-1">{item.title}</span>
+                                        {item.location && (
+                                            <span className="truncate max-w-[40%] text-[10px] opacity-70">{item.location}</span>
+                                        )}
                                         {phaseStyle && (
                                             <span className="text-[9px] uppercase tracking-wider opacity-70">
                                                 {phaseStyle.label}
@@ -209,7 +217,14 @@ export function DayView({ currentDate, feed, onSelect, selectedId }: DayViewProp
                                 <div className="w-14 shrink-0 border-r border-slate-800 text-[10px] text-slate-500 font-medium pt-1 pl-2">
                                     {h === 0 ? '' : format(new Date(2000, 0, 1, h), 'ha').toLowerCase()}
                                 </div>
-                                <div className="flex-1" />
+                                {onCreateAt ? (
+                                    <button
+                                        type="button"
+                                        aria-label={`Add an event at ${format(new Date(2000, 0, 1, h), 'h a')}`}
+                                        onClick={() => onCreateAt(setHours(dayStart, h))}
+                                        className="flex-1 hover:bg-slate-800/20 transition-colors cursor-pointer"
+                                    />
+                                ) : <div className="flex-1" />}
                             </div>
                         ))}
 
@@ -261,10 +276,11 @@ export function DayView({ currentDate, feed, onSelect, selectedId }: DayViewProp
                                             <Icon className="h-2.5 w-2.5 shrink-0" />
                                             <span className="truncate">{item.title}</span>
                                         </div>
-                                        <div className="text-[9px] opacity-70 mt-0.5">
+                                        <div className="text-[9px] opacity-70 mt-0.5 truncate">
                                             {formatTime(parseISO(item.start))}
                                             {' – '}
                                             {formatTime(parseISO(item.end))}
+                                            {item.location && ` · ${item.location}`}
                                         </div>
                                     </button>
                                 );

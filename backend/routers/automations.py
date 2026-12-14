@@ -8,7 +8,7 @@ from datetime import datetime
 
 from database import get_db
 from models.user import User
-from models.automation import AutomationRule, TRIGGER_TYPES
+from models.automation import AutomationRule, AutomationRun, TRIGGER_TYPES, SCHEDULED_TRIGGERS, DEFAULT_ENDING_DAYS
 from models.permission import Permission
 from auth.dependencies import get_current_user
 from auth.permissions import has_global_permission
@@ -26,7 +26,15 @@ from schemas.automation import (
 # "I pasted a username", loose enough not to litigate RFC 5322.
 
 
-from schemas.automation import AutomationRuleResponse, TriggerTypes
+from schemas.automation import (
+    AutomationDryRunResponse,
+    AutomationRuleResponse,
+    AutomationRunResponse,
+    AutomationTestEvents,
+    AutomationTestRequest,
+    TriggerConfig,
+    TriggerTypes,
+)
 from schemas.page import Page
 
 router = APIRouter(prefix="/automations", tags=["automations"])
@@ -74,7 +82,39 @@ def _rule_to_dict(rule: AutomationRule) -> dict:
         "updated_at": rule.updated_at.isoformat() if rule.updated_at else None,
         "last_triggered_at": rule.last_triggered_at.isoformat() if rule.last_triggered_at else None,
         "trigger_count": rule.trigger_count or 0,
+        "trigger_config": rule.trigger_config,
     }
+
+
+async def _with_last_runs(db: AsyncSession, rows: list[dict]) -> list[dict]:
+    """Add each rule's newest run (status, time) from the run log: one
+    DISTINCT ON query for the whole page."""
+    ids = [r["id"] for r in rows]
+    if not ids:
+        return rows
+    latest = (await db.execute(
+        select(AutomationRun.rule_id, AutomationRun.status, AutomationRun.started_at)
+        .where(AutomationRun.rule_id.in_(ids))
+        .order_by(AutomationRun.rule_id, AutomationRun.started_at.desc(), AutomationRun.id.desc())
+        .distinct(AutomationRun.rule_id)
+    )).all()
+    by_rule = {r.rule_id: r for r in latest}
+    for row in rows:
+        run = by_rule.get(row["id"])
+        row["last_run_status"] = run.status if run else None
+        row["last_run_at"] = run.started_at if run else None
+    return rows
+
+
+def _trigger_config_to_store(trigger_type: str, config: Optional[TriggerConfig], stored: Optional[dict]) -> Optional[dict]:
+    """The trigger_config column for ``trigger_type``: only the parameters
+    that trigger takes (TRIGGER_TYPES[...]["params"]), defaulted; None for
+    a trigger without any."""
+    params = TRIGGER_TYPES.get(trigger_type, {}).get("params") or []
+    if "days" not in params:
+        return None
+    days = config.days if config is not None and config.days is not None else (stored or {}).get("days")
+    return {"days": int(days) if days is not None else DEFAULT_ENDING_DAYS}
 
 
 def _actions_to_store(actions: List[ActionSchema], stored: Optional[list]) -> list[dict]:
@@ -160,7 +200,7 @@ async def list_rules(
     rows = await listing.count_and_page(db, response, select(AutomationRule).where(*filters), page,
                                         count_from=AutomationRule, filters=filters, order=order)
     # Every rule when no limit is sent; the total is in the body and X-Total-Count.
-    return listing.page([_rule_to_dict(r[0]) for r in rows], page)
+    return listing.page(await _with_last_runs(db, [_rule_to_dict(r[0]) for r in rows]), page)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=AutomationRuleResponse)
@@ -179,6 +219,9 @@ async def create_rule(
     # notify-self so an operator can't set up broadcast / webhook / email
     # actions under the "personal" banner.
     if data.is_personal:
+        if data.trigger_type in SCHEDULED_TRIGGERS:
+            raise HTTPException(status_code=400, detail="Time-based triggers have no actor, so a personal rule "
+                                "can't use them; create an org rule instead.")
         if data.engagement_id is not None:
             raise HTTPException(status_code=400, detail="Personal rules must not set engagement_id; filter by "
                 "engagement via a condition instead.",
@@ -241,6 +284,7 @@ async def create_rule(
         is_enabled=data.is_enabled,
         created_by=current_user.id,
         engagement_id=data.engagement_id,
+        trigger_config=_trigger_config_to_store(data.trigger_type, data.trigger_config, None),
     )
     db.add(rule)
     await db.commit()
@@ -286,7 +330,7 @@ async def get_rule(
 ):
     """Get a single automation rule."""
     rule = await _load_rule_for_action(rule_id, Permission.AUTOMATION_VIEW, db, current_user)
-    return _rule_to_dict(rule)
+    return (await _with_last_runs(db, [_rule_to_dict(rule)]))[0]
 
 
 @router.put("/{rule_id}", response_model=AutomationRuleResponse)
@@ -308,7 +352,13 @@ async def update_rule(
     if "trigger_type" in sent:
         if data.trigger_type not in TRIGGER_TYPES:
             raise HTTPException(status_code=400, detail=f"Unknown trigger type: {data.trigger_type}")
+        if rule.owner_user_id is not None and data.trigger_type in SCHEDULED_TRIGGERS:
+            raise HTTPException(status_code=400, detail="Time-based triggers have no actor, so a personal rule "
+                                "can't use them; create an org rule instead.")
         rule.trigger_type = data.trigger_type
+    if "trigger_type" in sent or "trigger_config" in sent:
+        rule.trigger_config = _trigger_config_to_store(
+            rule.trigger_type, data.trigger_config if "trigger_config" in sent else None, rule.trigger_config)
     if "conditions" in sent:
         rule.conditions = [c.model_dump() for c in data.conditions]
     if "actions" in sent:
@@ -404,7 +454,102 @@ async def run_rule(
         "engagement_id": None,
     }
 
-    await execute_rule_actions(db, rule, context)
+    await execute_rule_actions(db, rule, context, trigger_type="manual")
     await db.commit()
     await db.refresh(rule)
     return _rule_to_dict(rule)
+
+
+# ── run history and dry run ───────────────────────────────────────────
+
+@router.get("/{rule_id}/runs", response_model=Page[AutomationRunResponse])
+async def list_rule_runs(
+    rule_id: str,
+    response: Response,
+    status_filter: Optional[List[str]] = Query(None, alias="status"),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    page: listing.ListParams = Depends(listing.list_params(default_limit=50)),
+):
+    """The rule's run log, newest first: one row per firing with the
+    per-action results. Same gate as viewing the rule (automation_view; a
+    personal rule's owner)."""
+    await _load_rule_for_action(rule_id, Permission.AUTOMATION_VIEW, db, current_user)
+    filters = [AutomationRun.rule_id == rule_id]
+    if status_filter:
+        filters.append(AutomationRun.status.in_([s.upper() for s in status_filter]))
+    order = listing.order_keys(page, {"started_at": AutomationRun.started_at}, default="started_at",
+                               default_descending=True, pk=AutomationRun.id)
+    rows = await listing.count_and_page(db, response, select(AutomationRun).where(*filters), page,
+                                        count_from=AutomationRun, filters=filters, order=order)
+    return listing.page([r[0] for r in rows], page)
+
+
+@router.get("/{rule_id}/test-events", response_model=AutomationTestEvents)
+async def list_test_events(
+    rule_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Recent events a dry run can use: activity-log entries matching the
+    rule's trigger and scope that the caller may view, or, for a time-based
+    trigger, today's qualifying occurrences on engagements the caller can
+    view. Same gate as the dry run (automation_edit)."""
+    rule = await _load_rule_for_action(rule_id, Permission.AUTOMATION_EDIT, db, current_user)
+    from utils.automation_dry_run import candidate_events
+    return {"items": await candidate_events(db, current_user, rule)}
+
+
+@router.post("/{rule_id}/test", response_model=AutomationDryRunResponse)
+@limiter.limit("30/minute")
+async def test_rule(
+    request: Request,
+    rule_id: str,
+    data: Optional[AutomationTestRequest] = None,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Dry run: evaluate the rule's conditions against an event and report
+    which actions would run with what resolved parameters (recipients,
+    rendered message / subject / body, masked webhook URL). Sends nothing
+    and records nothing (no run log entry, no trigger count).
+
+    ``event_id`` picks one of GET /{rule_id}/test-events; without it the
+    newest candidate is used, or, when there is none (and for manual-only
+    rules), a bare context with the rule's trigger and no resource. Same
+    gate as running the rule (automation_edit)."""
+    rule = await _load_rule_for_action(rule_id, Permission.AUTOMATION_EDIT, db, current_user)
+    from utils import automation_dry_run
+    from utils.automation_engine import preview_rule
+
+    event_id = data.event_id if data else None
+    found = None
+    if event_id:
+        found = await automation_dry_run.find_event(db, current_user, rule, event_id)
+        if found is None:
+            raise HTTPException(status_code=404, detail="Event not found for this rule")
+    elif rule.trigger_type != "manual":
+        candidates = await automation_dry_run.candidate_events(db, current_user, rule, limit=1)
+        if candidates:
+            found = await automation_dry_run.find_event(db, current_user, rule, candidates[0]["id"])
+
+    if found is not None:
+        event, context = found["event"], found["context"]
+    else:
+        event = None
+        manual = rule.trigger_type == "manual"
+        context = {
+            "action": "manual" if manual else rule.trigger_type,
+            "resource_type": "automation" if manual else None,
+            "resource_id": rule.id if manual else None,
+            "resource_name": rule.name if manual else None,
+            "engagement_id": rule.engagement_id,
+            "user_id": current_user.id,
+            "details": f"Dry run by {current_user.username}",
+        }
+
+    # preview_rule only reads: no commit follows, so nothing it loaded is written.
+    result = await preview_rule(db, rule, context)
+    from utils.automation_engine import _jsonable
+    return {"rule_id": rule_id, "dry_run": True, "recorded": False, "event": event,
+            "context": _jsonable(context), **result}

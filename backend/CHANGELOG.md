@@ -4,6 +4,20 @@ All notable user-facing changes to RedWire. This file is the source for the
 in-app **What's New** modal and the `/changelog` page — each `## [version] — date`
 section becomes one release entry.
 
+## [Unreleased]
+
+### Added
+- **Staffing conflicts on the Planning timeline.** A row gets a marker when an assignee is out of office during the engagement or is on another engagement whose dates overlap; its tooltip lists who, the OOO block or other engagement, and the overlapping days, and an amber strip marks those days on the bar. The toolbar counts the engagements in view with a conflict and filters to them. Completed engagements don't count; proposed ones do. Out-of-office checks need `calendar_view`.
+- **Drag to reschedule on the Planning Gantt.** Drag a bar to move an engagement or its edges to change the start or end; days snap and the new dates show while you drag, with conflicts recomputed live. The change saves on drop with an *Undo* in the toast. From the keyboard, focus a bar and use Shift+←/→ (move) or Ctrl+Shift+←/→ (end), then Enter; or use *Reschedule…* in the inspector. Only engagements you can edit (`engagement_edit`) can be dragged, and completed ones stay locked unless you hold `override_engagement_workflow`. Moving an engagement moves its phases with it.
+- **Automation run history.** Every rule firing is recorded: when, what triggered it, and per action whether it succeeded, failed or was skipped, with a short reason (a webhook's HTTP status or connection error, how many people were notified). Each rule card shows its last run's status and flags a failure, and **Runs** opens the history. A failing webhook now shows up there instead of only in the server logs. Webhook URLs are masked and their headers and bodies aren't stored; the newest 200 runs per rule are kept.
+- **Test an automation rule (dry run).** Pick a recent matching event you can see and the rule shows which conditions match and what each action would do: recipients, the rendered message, subject and body, and the masked webhook URL. Nothing is sent, no tags change, and the test isn't recorded. Needs `automation_edit`.
+- **Time-based automation triggers:** *Engagement Ending Soon* (end date within the rule's number of days), *Phase Overdue* (a phase's planned end has passed and the engagement hasn't moved past it) and *Cleanup Pending at Reporting* (in Reporting with cleanup items outstanding). Each fires once per engagement (and phase), and again if the date changes. A background job checks them every `AUTOMATION_SCHEDULE_INTERVAL` seconds (default hourly).
+- **Edit calendar events, all-day events and locations.** Events and out-of-office blocks can be edited from the calendar's side panel: title, description, location, dates and all-day. All-day events show as a bar across the days they cover in the Month and Week views, and in the Day view's all-day strip; timed events show their start time. Click empty space on a Month day, a Week column or a Day-view hour to create an event there. Shared events need `calendar_edit`, and holders can edit anyone's; an out-of-office block is its owner's, or needs `calendar_manage_ooo`.
+- **Subscribe to the calendar in Outlook or Google.** *Subscribe* on the calendar gives you a private iCal link (`/api/calendar/feed/<token>.ics`) with your engagements as all-day spans, shared events and team out-of-office. It's built on each fetch from what you can see then. Engagement scope, targets and descriptions are left out, and you can hide client names. The link is shown once and can be regenerated or revoked. Only its hash is stored, and the token is redacted from the nginx and backend request logs. Disabling the account or removing `calendar_view` turns it off.
+
+### Fixed
+- The calendar no longer fails to load when a shared event or out-of-office block falls in the visible range. Its feed's response model only described engagements, so any other item made the request fail with a server error.
+
 ## [2.3.0] — 2026-12-14
 
 ### Upgrade notes

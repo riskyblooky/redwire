@@ -47,6 +47,12 @@ class AutomationRuleResponse(ResponseModel):
     engagement_id: Optional[str] = None
     owner_user_id: Optional[str] = None
     is_personal: bool
+    # Trigger parameters, e.g. {"days": 7} for engagement_ending; None otherwise.
+    trigger_config: Optional[dict[str, Any]] = None
+    # The newest run log entry (automation_runs): SUCCESS / PARTIAL / FAILED /
+    # SKIPPED. Filled in by the list and single-rule routes.
+    last_run_status: Optional[str] = None
+    last_run_at: Optional[Timestamp] = None
     created_at: Optional[Timestamp] = None
     updated_at: Optional[Timestamp] = None
     last_triggered_at: Optional[Timestamp] = None
@@ -62,6 +68,8 @@ class TriggerType(ResponseModel):
     label: str
     icon: str
     fields: list[str]  # the event fields a condition may test
+    params: list[str] = []  # rule-level trigger parameters (trigger_config keys), e.g. ["days"]
+    scheduled: bool = False  # time-based: fired by the scheduler, not by an activity event
 
 
 class TriggerTypes(ResponseModel):
@@ -201,6 +209,12 @@ class ActionSchema(BaseModel):
         return v
 
 
+class TriggerConfig(BaseModel):
+    """Parameters of a time-based trigger. ``days``: engagement_ending fires
+    when the end date is this many days away or fewer (default 7)."""
+    days: Optional[int] = Field(None, ge=0, le=365)
+
+
 class AutomationCreate(BaseModel):
     name: str = Field(..., max_length=NAME)
     description: Optional[str] = Field(None, max_length=DESCRIPTION)
@@ -208,6 +222,7 @@ class AutomationCreate(BaseModel):
     conditions: List[ConditionSchema] = []
     actions: List[ActionSchema] = []
     is_enabled: bool = True
+    trigger_config: Optional[TriggerConfig] = None
     # GHSA-jvcx-44v2-gc9m: None = global rule (requires VIEW_ALL_ENGAGEMENTS);
     # a UUID scopes the rule to a single engagement (requires engagement_view
     # on that engagement). Enforced in the create handler.
@@ -226,3 +241,79 @@ class AutomationUpdate(BaseModel):
     conditions: Optional[List[ConditionSchema]] = None
     actions: Optional[List[ActionSchema]] = None
     is_enabled: Optional[bool] = None
+    trigger_config: Optional[TriggerConfig] = None
+
+
+# ── run log / dry run ─────────────────────────────────────────────────
+
+class AutomationActionResult(ResponseModel):
+    index: int
+    type: str
+    status: str  # SUCCESS / FAILED / SKIPPED
+    detail: str = ""  # HTTP status, error, recipient count; never a URL path, header or body
+
+
+class AutomationRunResponse(ResponseModel):
+    id: str
+    rule_id: str
+    trigger_type: str
+    resource_type: Optional[str] = None
+    resource_id: Optional[str] = None
+    resource_name: Optional[str] = None
+    engagement_id: Optional[str] = None
+    started_at: Timestamp
+    finished_at: Optional[Timestamp] = None
+    status: str  # SUCCESS / PARTIAL / FAILED / SKIPPED
+    action_results: list[AutomationActionResult]
+
+
+class AutomationTestRequest(BaseModel):
+    """Dry run: ``event_id`` is one of GET /automations/{id}/test-events
+    (an activity-log id, or "sched:<engagement>:<occurrence>" for a
+    time-based trigger). None = the newest candidate event, or no event."""
+    event_id: Optional[str] = Field(None, max_length=128)
+
+
+class AutomationTestEvent(ResponseModel):
+    id: str
+    source: str  # activity / schedule
+    action: str
+    resource_type: Optional[str] = None
+    resource_id: Optional[str] = None
+    resource_name: Optional[str] = None
+    engagement_id: Optional[str] = None
+    details: Optional[str] = None
+    created_at: Optional[Timestamp] = None
+
+
+class AutomationTestEvents(ResponseModel):
+    items: list[AutomationTestEvent]
+
+
+class AutomationConditionResult(ResponseModel):
+    field: Optional[str] = None
+    operator: Optional[str] = None
+    value: Optional[Any] = None
+    actual: Optional[Any] = None
+    matched: bool
+
+
+class AutomationDryRunAction(ResponseModel):
+    index: int
+    type: str
+    status: str  # WOULD_RUN / WOULD_SKIP / WOULD_FAIL / ERROR
+    detail: str = ""
+    # Resolved parameters: recipients, rendered message / subject / body,
+    # masked webhook URL and header names (never values), tags to add.
+    params: dict[str, Any]
+
+
+class AutomationDryRunResponse(ResponseModel):
+    rule_id: str
+    dry_run: bool = True
+    recorded: bool = False  # dry runs never write the run log
+    event: Optional[AutomationTestEvent] = None
+    context: dict[str, Any]
+    conditions: list[AutomationConditionResult]
+    would_fire: bool
+    actions: list[AutomationDryRunAction]

@@ -61,7 +61,10 @@ def test_download_streams_and_url_points():
 # Parameters that aren't an entity's id.
 # status_key / result_key: finding statuses and detection results are
 # addressed by their immutable key (what records store), not a surrogate id.
-_NOT_IDS = {"category", "entity_type", "entity", "slot", "slug", "field", "resource_type", "path", "status_key", "result_key"}
+# feed_token: the calendar subscribe feed's secret URL token (a credential,
+# not an id), in "/calendar/feed/{feed_token}.ics".
+_NOT_IDS = {"category", "entity_type", "entity", "slot", "slug", "field", "resource_type", "path", "status_key", "result_key",
+            "feed_token"}
 _VAGUE = {"id", "item_id", "cat_id", "artifact_id", "vault_id"}
 
 
@@ -74,7 +77,7 @@ def test_path_parameters_name_their_entity():
         for i, s in enumerate(segs):
             if not s.startswith("{"):
                 continue
-            name = s.strip("{}").split(":")[0]
+            name = s[1:s.index("}")].split(":")[0]  # "{name}" or "{name}.ext"
             if name in _NOT_IDS:
                 continue
             if name in _VAGUE or not name.endswith("_id"):

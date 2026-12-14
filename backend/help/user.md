@@ -226,10 +226,44 @@ flowchart LR
     class C completed
 ```
 
+- **Staffing conflicts** — on the Gantt and Calendar, a row marked with an
+  amber person icon has an assignee who is out of office during it or is
+  booked on another engagement on the same days. Hover the icon for who, what
+  and which days (only the overlapping days count; end dates are inclusive, so
+  ending and starting on the same day is a one-day overlap). The *conflicts*
+  button in the toolbar counts them for the range in view and shows only those
+  rows. Completed engagements are ignored. Out-of-office needs the calendar
+  view permission.
+- **Rescheduling** — on the Gantt, drag a bar to move an engagement, or drag
+  its left or right edge to change the start or end. Dates snap to whole days
+  and show while you drag; the save happens on drop, with *Undo* in the
+  notification. Keyboard: focus a bar, press Shift+←/→ to move it a day
+  (Ctrl+Shift+←/→ moves the end), then Enter to save or Escape to cancel. Or
+  select it and use *Reschedule…* in the side panel. You can only reschedule
+  engagements you can edit, and completed ones stay locked. Moving an
+  engagement moves its phases too.
 - **Scheduling** — find availability across the team for an engagement or date
   range, factoring in out-of-office.
 - **Calendar** — your personal Day / Week / Month / Gantt view of assignments and
   out-of-office. Set your own OoO here.
+  - **Add an event** with *New Event*, or click empty space on a Month day, a
+    Week column or a Day-view hour to open the form with that date filled in.
+    An event can be **all day** (it shows as a bar across the days it covers,
+    or in the Day view's all-day strip) or timed, and can have a **location**.
+  - **Edit or delete** from the side panel. Shared events need
+    `calendar_edit` / `calendar_delete` and anyone holding them can change any
+    shared event. An out-of-office block can be changed by the person it
+    belongs to, or by someone with `calendar_manage_ooo`. An event's type
+    (event or OoO) can't be changed after it's created.
+  - **Subscribe** gives you a private link for Outlook, Google or Apple
+    Calendar. It contains your engagements (name, client and dates, with a
+    link back to RedWire), shared events and the team's out-of-office.
+    Engagement scope, targets and descriptions are never included. You can
+    hide client names. The link is shown once; *Regenerate* replaces it (the
+    old one stops working) and *Revoke* turns it off. Anyone with the link can
+    read the calendar, so treat it like a password. It stops working if your
+    account is disabled or you lose `calendar_view`. Subscribed calendars
+    refresh on their own schedule: hours for Outlook, up to a day for Google.
 
 ## <span class="rw-icon rw-icon-FileText text-green-400"></span> Reports
 
@@ -472,6 +506,38 @@ Templates run in a sandbox: they can read the report data and nothing else
 render that runs too long or uses too much memory is stopped. Word asks to
 update fields when the report is opened; say yes to fill in the table of
 contents and page numbers.
+
+## Automations
+
+**Automations** runs rules of the form *when* (a trigger) *if* (conditions,
+all must match) *then* (actions: notify users, notify a role, webhook,
+email, add tags). **Org Rules** need `automation_view` to see and
+`automation_create` / `automation_edit` / `automation_delete` to manage;
+**My Rules** are personal rules that only notify you about your own actions.
+
+- **Time-based triggers.** *Engagement Ending Soon* fires when an
+  engagement's end date is today or within the rule's **days** (set in the
+  editor, default 7). *Phase Overdue* fires when a phase's planned end date
+  on the Planning tab has passed and the engagement hasn't moved past that
+  phase (an engagement without dated phases uses its own end date; on-hold
+  and completed ones are skipped). *Cleanup Pending at Reporting* fires
+  when an engagement is in Reporting with cleanup items still Pending or
+  Partially Cleaned. They're checked about hourly, fire once per engagement
+  (and phase), and fire again if the date changes or the situation clears
+  and comes back. They have no actor, so they're org rules only.
+- **Run history.** Each rule card shows its last run's status, with a
+  warning when it failed. **Runs** opens the rule's history: when it fired,
+  on what, and per action whether it succeeded, failed or was skipped, with
+  a short reason (the webhook's HTTP status or connection error, how many
+  people were notified). Webhook URLs are shown masked and their headers
+  and bodies aren't kept. The newest 200 runs per rule are kept.
+- **Test (dry run).** **Test** (needs `automation_edit`) evaluates the rule
+  against a recent matching event you can see, or, for a time-based
+  trigger, an engagement it's due on today. It shows which conditions
+  matched and what each action would do: the recipients, the rendered
+  message, subject and body, and the masked webhook URL. Nothing is sent,
+  no tags change, and the test isn't added to the run history. Event fields
+  such as severity or status are read from the record as it is now.
 
 ## <span class="rw-icon rw-icon-Bell text-primary"></span> Notifications & email
 

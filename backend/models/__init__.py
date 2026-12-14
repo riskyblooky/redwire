@@ -10,7 +10,7 @@ from models.asset_port import AssetPort, PortProtocol, PortState
 from models.scan_import import ScanImport
 from models.evidence import Evidence
 from models.testcase import TestCase
-from models.calendar import CalendarEvent
+from models.calendar import CalendarEvent, CalendarFeedToken
 from models.group import Group
 from models.engagement_role import EngagementRole
 from models.permission import Permission, GroupPermissions, EngagementRolePermissions
@@ -53,7 +53,7 @@ from models.dashboard_widget import DashboardWidget
 from models.stats_page import StatsPage
 from models.custom_field_definition import CustomFieldDefinition
 from models.notification import Notification, NotificationPreference
-from models.automation import AutomationRule
+from models.automation import AutomationRule, AutomationRun, AutomationScheduleFire
 from models.plugin import PluginState, PluginSetting
 from models.spray import SprayCampaign, SprayResult
 from models.markdown_image import MarkdownImage
@@ -79,6 +79,7 @@ __all__ = [
     "Evidence",
     "TestCase",
     "CalendarEvent",
+    "CalendarFeedToken",
     "Group",
     "EngagementRole",
     "Permission",
@@ -157,6 +158,8 @@ __all__ = [
     "Notification",
     "NotificationPreference",
     "AutomationRule",
+    "AutomationRun",
+    "AutomationScheduleFire",
     "ClientUserAccess",
     "FindingAsset",
     "InfraItemFinding",

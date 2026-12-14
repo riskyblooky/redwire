@@ -96,7 +96,10 @@ def parse_line(line: str) -> Optional[dict]:
     ts = _ts(d.get("ts"))
     if ts is None:
         return None
-    path = str(d.get("path") or "")[:1000]
+    # nginx already redacts the calendar feed token ($log_path); this
+    # covers a log written by an older nginx.conf.
+    from utils.calendar_feed import redact_feed_token
+    path = redact_feed_token(str(d.get("path") or ""))[:1000]
     ua = str(d.get("ua") or "")[:500]
     try:
         duration = int(float(d.get("rt") or 0) * 1000)
