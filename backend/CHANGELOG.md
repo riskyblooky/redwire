@@ -4,7 +4,13 @@ All notable user-facing changes to RedWire. This file is the source for the
 in-app **What's New** modal and the `/changelog` page — each `## [version] — date`
 section becomes one release entry.
 
-## [Unreleased]
+## [2.3.0] — 2026-12-14
+
+### Upgrade notes
+- **Rebuild the backend image.** Word templates add `docxtpl` (with `docxcompose`, `jinja2`, `babel`) and pin `python-docx` 1.2.0. The deploy script rebuilds; a hand-run `docker compose up` needs `--build`.
+- **Four migrations run:** infrastructure domains and assignments, finding close times (backfills `closed_at` for closed findings from their status history, else their last edit), Word templates, and saved views (plus an index on asset identifiers). The deploy's usual database backup is taken first.
+- **MTTR numbers change.** They now measure time to close, not time to last edit, so client and engagement MTTR will move.
+- **Stats date presets are whole days.** "30 days" now covers today and the 30 days before it.
 
 ### Added
 - **Draft with AI.** Finding and test case fields, finding and test case templates, report builder and report layout template sections, the runbook template description, and an engagement's description, scope and objectives get a *Draft with AI* button. Once the field has text it reads *Redraft*. It writes the field from the record's other fields and shows a preview; nothing goes in until you choose Insert, Replace or Append, and nothing is saved until the field is. Report sections draw on the engagement's facts, findings and test cases, limited to what you can view. A test case's actual result is never drafted.
