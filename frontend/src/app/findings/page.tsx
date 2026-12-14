@@ -5,8 +5,8 @@
  * Columns: title, severity (with icon), status, engagement, client,
  * unresolved discussions, primary asset, and created date. Supports:
  *  - Filters (severity, status, category, created range, tag, engagement,
- *    client) in the
- *    URL (lib/list-filters), so numbers elsewhere can link here
+ *    client, and creator from a Stats link, shown as a removable chip) in
+ *    the URL (lib/list-filters), so numbers elsewhere can link here
  *  - Saved views (personal, pinned ones as chips)
  *  - Column-header sort (title, severity, status, date) with localStorage persistence
  *  - Relevance-ranked search across title, description, and asset names
@@ -52,7 +52,8 @@ import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { DateRangeFilter } from '@/components/ui/date-range-filter';
 import { useFindingStatuses, useFindingStatusCatalog } from '@/lib/hooks/use-finding-statuses';
 import { useTags } from '@/lib/hooks/use-tags';
-import { Tag as TagIcon } from 'lucide-react';
+import { Tag as TagIcon, User as UserIcon, X } from 'lucide-react';
+import { useUsers } from '@/lib/hooks/use-users';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useHasPermissionSomewhere } from '@/lib/hooks/use-engagements';
@@ -194,6 +195,13 @@ function FindingsList() {
     const referencesReady = (!p.engagement_id.length || !!scope.engagementIds)
         && (!p.client_id.length || !!scope.clientIds) && (!p.tag.length || !!tags);
     const filtering = hasActiveFilters('findings', filters);
+    // The creator filter has no picker (it comes from a Stats link): a chip
+    // per user, named from the team list.
+    const { data: users } = useUsers(filters.created_by_id.length > 0);
+    const userName = (id: string) => {
+        const u = users?.find((x) => x.id === id);
+        return u ? (u.full_name || u.username) : users ? 'Unknown user' : '…';
+    };
 
     const { data: page, isLoading, isFetching, error, refetch } = useFindingsPage({
         q: p.q || undefined, sort_by: p.sort, sort_order: sortOrder, ...toSkipLimit(p.page, p.size),
@@ -333,6 +341,23 @@ function FindingsList() {
                                     searchPlaceholder="Search tags…"
                                 />
                             </FilterField>
+                            {filters.created_by_id.length > 0 && (
+                                <FilterField label="Created by">
+                                    <div className="flex h-8 flex-wrap items-center gap-1.5">
+                                        {filters.created_by_id.map((id) => (
+                                            <span key={id} className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-secondary pl-2.5 pr-1 text-xs text-foreground">
+                                                <UserIcon className="h-3 w-3 text-muted-foreground" />
+                                                {userName(id)}
+                                                <button type="button" aria-label={`Remove the ${userName(id)} filter`}
+                                                    onClick={() => setP({ created_by_id: filters.created_by_id.filter((x) => x !== id) })}
+                                                    className="rounded-full p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+                                                    <X className="h-3 w-3" />
+                                                </button>
+                                            </span>
+                                        ))}
+                                    </div>
+                                </FilterField>
+                            )}
                         </ListFilterBar>
                     </CardContent>
                 </Card>

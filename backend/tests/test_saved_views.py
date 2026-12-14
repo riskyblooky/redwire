@@ -75,7 +75,7 @@ async def test_owner_isolation(client, make_user, authenticate_as):
 
 
 @pytest.mark.parametrize("body", [
-    {"resource": "engagements"},
+    {"resource": "clients"},
     {"resource": ""},
     {"name": ""},
     {"name": "   "},

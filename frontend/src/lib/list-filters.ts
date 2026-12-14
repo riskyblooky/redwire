@@ -1,6 +1,6 @@
 /**
- * The filters of the global Findings, Test Cases and Assets lists, as they
- * appear in the URL query string. The URL is the source of truth: the list
+ * The filters of the global Findings, Test Cases, Assets and Engagements
+ * lists, as they appear in the URL query string. The URL is the source of truth: the list
  * pages read their filters from it (``useListParams``), the dashboard /
  * stats / client numbers link into it (``listFilterHref``), and a saved view
  * stores it (``savedViewQuery``).
@@ -8,9 +8,16 @@
  * The keys are the backend list parameters, one to one, so a filter state is
  * also the request: ``severity`` / ``status`` / ``category`` / ``tag`` /
  * ``engagement_id`` / ``client_id`` repeat for several values (any of them),
- * findings take a ``created_after`` / ``created_before`` day range, and
- * ``include_descendants`` (default on, left out of the URL) widens a
- * client filter to its sub-clients, as the client panel does.
+ * findings, test cases and engagements take a ``created_after`` /
+ * ``created_before`` day range, findings a ``created_by_id`` (creator user
+ * ids), and ``include_descendants`` (default on, left out of the URL)
+ * widens a client filter to its sub-clients, as the client panel does.
+ *
+ * The engagements list is the exception to "keys are the request": its
+ * ``status`` / ``type`` / ``client_id`` / created range are, but ``tag``
+ * is sent as ``tag_ids``, ``from`` / ``to`` as ``start_date_from`` /
+ * ``start_date_to`` (the start-date range it always had), and
+ * ``include_proposed`` only for callers allowed proposed engagements.
  *
  * Parsing validates: an unknown enum value, a malformed id or an over-long
  * value is dropped. A well-formed value that no longer resolves (a deleted
@@ -21,15 +28,17 @@
 import {
     readListParams, writeListParams, hasNonDefault, type ParamSpec, type ParamState,
 } from './list-params';
+import { ENGAGEMENT_STATUSES } from './engagement-status';
 
-export type ListResource = 'findings' | 'testcases' | 'assets';
+export type ListResource = 'findings' | 'testcases' | 'assets' | 'engagements';
 
-export const LIST_RESOURCES: readonly ListResource[] = ['findings', 'testcases', 'assets'];
+export const LIST_RESOURCES: readonly ListResource[] = ['findings', 'testcases', 'assets', 'engagements'];
 
 export const LIST_LABELS: Record<ListResource, string> = {
     findings: 'Findings',
     testcases: 'Test Cases',
     assets: 'Assets',
+    engagements: 'Engagements',
 };
 
 /** Ids (UUIDs, and the slug-ish ids seeded rows use). */
@@ -52,10 +61,20 @@ export const TESTCASE_RESULT_LABELS: Record<(typeof TESTCASE_RESULTS)[number], s
     not_run: 'Not run',
 };
 
-const scope = {
-    engagement_id: { kind: 'array', pattern: ID, max: MAX_VALUES },
+const clientScope = {
     client_id: { kind: 'array', pattern: ID, max: MAX_VALUES },
     include_descendants: { kind: 'enum', values: ['true', 'false'], default: 'true' },
+} as const satisfies ParamSpec;
+
+const scope = {
+    engagement_id: { kind: 'array', pattern: ID, max: MAX_VALUES },
+    ...clientScope,
+} as const satisfies ParamSpec;
+
+/** Created on or after / on or before these days (UTC, both inclusive). */
+const createdRange = {
+    created_after: { kind: 'string', pattern: DAY },
+    created_before: { kind: 'string', pattern: DAY },
 } as const satisfies ParamSpec;
 
 export const FINDING_FILTERS = {
@@ -63,8 +82,9 @@ export const FINDING_FILTERS = {
     status: { kind: 'array', pattern: KEY, max: MAX_VALUES },
     category: { kind: 'array', maxLength: 255, max: MAX_VALUES },
     tag: { kind: 'array', pattern: ID, max: MAX_VALUES },
-    created_after: { kind: 'string', pattern: DAY },
-    created_before: { kind: 'string', pattern: DAY },
+    ...createdRange,
+    /** Creator user ids (the Stats operator links); no picker, a chip. */
+    created_by_id: { kind: 'array', pattern: ID, max: MAX_VALUES },
     ...scope,
 } as const satisfies ParamSpec;
 
@@ -73,6 +93,7 @@ export const TESTCASE_FILTERS = {
     detection: { kind: 'array', pattern: KEY, max: MAX_VALUES },
     category: { kind: 'array', maxLength: 100, max: MAX_VALUES },
     tag: { kind: 'array', pattern: ID, max: MAX_VALUES },
+    ...createdRange,
     ...scope,
 } as const satisfies ParamSpec;
 
@@ -82,15 +103,33 @@ export const ASSET_FILTERS = {
     ...scope,
 } as const satisfies ParamSpec;
 
+export const ENGAGEMENT_STATUS_VALUES = ENGAGEMENT_STATUSES.map((s) => s.value);
+
+export const ENGAGEMENT_FILTERS = {
+    status: { kind: 'array', values: ENGAGEMENT_STATUS_VALUES },
+    type: { kind: 'array', maxLength: 100, max: MAX_VALUES },
+    tag: { kind: 'array', pattern: ID, max: MAX_VALUES },
+    /** Start date on or after / on or before (the list's original range). */
+    from: { kind: 'string', pattern: DAY },
+    to: { kind: 'string', pattern: DAY },
+    ...createdRange,
+    ...clientScope,
+    /** Mix PROPOSED engagements in (needs view_all_engagements). The list
+     *  page defaults it to the browser's last choice. */
+    include_proposed: { kind: 'enum', values: ['true', 'false'], default: 'false' },
+} as const satisfies ParamSpec;
+
 export const LIST_FILTERS = {
     findings: FINDING_FILTERS,
     testcases: TESTCASE_FILTERS,
     assets: ASSET_FILTERS,
+    engagements: ENGAGEMENT_FILTERS,
 } as const;
 
 export type FindingFilters = ParamState<typeof FINDING_FILTERS>;
 export type TestCaseFilters = ParamState<typeof TESTCASE_FILTERS>;
 export type AssetFilters = ParamState<typeof ASSET_FILTERS>;
+export type EngagementFilters = ParamState<typeof ENGAGEMENT_FILTERS>;
 export type ListFilters<R extends ListResource> = ParamState<(typeof LIST_FILTERS)[R]>;
 
 /** The filter keys of a list (what "Clear filters" resets). */

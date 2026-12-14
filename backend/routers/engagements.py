@@ -41,7 +41,7 @@ from utils.custom_fields import validate_custom_fields
 from utils.scoring_policy import assert_engagement_policy_allowed
 from auth.permissions import has_global_permission
 from models.permission import Permission
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 from utils.timeutil import wall_clock
 from utils.deep_links import resource_link
 from utils import status_roles
@@ -204,10 +204,14 @@ async def get_engagements(
     page: listing.ListParams = Depends(listing.list_params(default_limit=25)),
     include_proposed: bool = Query(False, description="Include PROPOSED engagements in results"),
     mine: bool = Query(False, description="Restrict to the caller's assigned engagements even if they can otherwise see all"),
-    engagement_status: Optional[EngagementStatus] = Query(None, alias="status",
-                                                         description="Exact match on EngagementStatus value"),
-    engagement_type: Optional[str] = Query(None, alias="type", max_length=100,
-                                            description="Exact match on engagement_type"),
+    engagement_status: Optional[List[EngagementStatus]] = Query(None, alias="status",
+                                                               description="EngagementStatus values; any of them"),
+    engagement_type: Optional[List[str]] = Query(None, alias="type",
+                                                  description="engagement_type values (exact); any of them"),
+    client_id: Optional[List[str]] = Query(None, description="Client ids; any of them (see include_descendants)."),
+    include_descendants: bool = Query(True, description="With client_id: also the sub-clients' engagements."),
+    created_after: Optional[date] = Query(None, description="Created on or after this day (UTC)."),
+    created_before: Optional[date] = Query(None, description="Created on or before this day (UTC)."),
     start_date_from: Optional[str] = Query(None, description="Lower bound (inclusive) on start_date, ISO date"),
     start_date_to: Optional[str] = Query(None, description="Upper bound (inclusive) on start_date, ISO date"),
     tag_ids: Optional[str] = Query(None, description="CSV of tag ids — match engagements carrying any of them"),
@@ -226,7 +230,12 @@ async def get_engagements(
         When present, results are ordered by a relevance bucket first
         (exact > starts-with > contains) with ``sort_by`` as the tiebreaker.
         This matches the client-side ``relevanceComparator`` semantics.
-      * ``status`` / ``type`` — exact match filters.
+      * ``status`` / ``type`` — exact match filters; each may repeat (any of them).
+      * ``client_id`` — repeatable; with ``include_descendants`` (default)
+        the sub-clients' engagements too. A client the caller can't see is
+        a 404. It only narrows: the assignment scoping still applies.
+      * ``created_after`` / ``created_before`` — whole UTC days, both
+        inclusive, on ``created_at`` (the Stats engagement charts' window).
       * ``start_date_from`` / ``start_date_to`` — inclusive ISO date bounds
         on ``start_date``.
       * ``sort_by`` / ``sort_order`` — whitelisted columns only.
@@ -282,10 +291,28 @@ async def get_engagements(
     if engagement_status:
         # Typed as the enum, so an unknown value is a 422 like every other
         # list's status filter.
-        base_filters.append(Engagement.status == engagement_status)
+        base_filters.append(Engagement.status.in_(list(dict.fromkeys(engagement_status))))
 
-    if engagement_type:
-        base_filters.append(Engagement.engagement_type == engagement_type)
+    from utils.list_scope import as_list, check_count, client_engagements
+    engagement_types, client_ids = as_list(engagement_type), as_list(client_id)
+    check_count("type", engagement_types)
+    check_count("client_id", client_ids)
+    if any(len(t) > 100 for t in engagement_types):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            detail="An engagement type is at most 100 characters")
+    if engagement_types:
+        base_filters.append(Engagement.engagement_type.in_(engagement_types))
+
+    # Narrows only: the assignment filter above still applies.
+    client_engs = await client_engagements(current_user, client_ids, include_descendants, db)
+    if client_engs is not None:
+        base_filters.append(Engagement.id.in_(client_engs))
+
+    if created_after:
+        base_filters.append(Engagement.created_at >= datetime.combine(created_after, datetime.min.time()))
+    if created_before:
+        # Inclusive: through the end of that day (UTC), as the stats ranges.
+        base_filters.append(Engagement.created_at < datetime.combine(created_before + timedelta(days=1), datetime.min.time()))
 
     from utils.timeutil import parse_iso_range_end, parse_iso_utc
     if start_date_from:

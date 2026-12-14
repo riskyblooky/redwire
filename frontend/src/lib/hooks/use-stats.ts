@@ -54,7 +54,8 @@ interface EngagementType {
 }
 
 interface EngagementPerformance {
-    // engagement + client are nullable in global stats mode for non-admins.
+    // engagement_id, engagement + client are nullable in global stats mode for non-admins.
+    engagement_id: string | null;
     engagement: string | null;
     client: string | null;
     findings_count: number;
@@ -64,7 +65,8 @@ interface EngagementPerformance {
 interface EngagementMetrics {
     avg_duration_days: number;
     per_engagement: EngagementPerformance[];
-    by_client: { client: string | null; count: number }[];
+    /** One row per client record (client_id null for a free-text client name). */
+    by_client: { client: string | null; client_id: string | null; count: number }[];
 }
 
 interface OperatorPerformance {

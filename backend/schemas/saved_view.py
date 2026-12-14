@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from models.saved_view import SAVED_VIEW_NAME_MAX, SAVED_VIEW_QUERY_MAX
 from schemas.base import Instant, ResponseModel
 
-SavedViewResource = Literal["findings", "testcases", "assets"]
+SavedViewResource = Literal["findings", "testcases", "assets", "engagements"]
 
 # A query string as the list page writes it: no fragment, no whitespace or
 # control characters, and it parses as key=value pairs.

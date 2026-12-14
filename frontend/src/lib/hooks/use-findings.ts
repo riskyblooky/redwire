@@ -145,7 +145,10 @@ export interface FindingPageParams {
     status?: string[];
     category?: string[];
     tag?: string[];
+    /** Creator username contains (the engagement tab's "by" box). */
     created_by?: string;
+    /** Creator user ids; any of them (the global list's created-by chip). */
+    created_by_id?: string[];
     created_after?: string;
     created_before?: string;
     sort_by?: string;

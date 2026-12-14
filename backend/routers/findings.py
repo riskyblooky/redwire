@@ -53,10 +53,13 @@ def _status_sort_order():
             .correlate(Finding).scalar_subquery())
 
 def _finding_list_filters(current_user: User, engagement_id, severity, status, category, tag,
-                          created_by, created_after, term, client_engs=None, created_before=None) -> list:
+                          created_by, created_after, term, client_engs=None, created_before=None,
+                          created_by_id=None) -> list:
     """The WHERE clauses of the findings list (shared with its facets).
     ``engagement_id`` is one id or several; ``client_engs`` is the client
-    filter's engagement subquery (utils.list_scope.client_engagements)."""
+    filter's engagement subquery (utils.list_scope.client_engagements);
+    ``created_by`` is a username substring, ``created_by_id`` creator user
+    ids (any of them)."""
     from sqlalchemy import String, cast
     from models.associations import FindingTag
     from utils.list_scope import as_list
@@ -76,6 +79,8 @@ def _finding_list_filters(current_user: User, engagement_id, severity, status, c
     if created_by:
         filters.append(Finding.created_by.in_(
             select(User.id).where(User.username.ilike(listing.contains_pattern(created_by), escape="\\"))))
+    if creator_ids := as_list(created_by_id):
+        filters.append(Finding.created_by.in_(creator_ids))
     if created_after:
         filters.append(Finding.created_at >= datetime.combine(created_after, datetime.min.time()))
     if created_before:
@@ -108,6 +113,7 @@ async def get_findings(
     category: Optional[List[str]] = Query(None),
     tag: Optional[List[str]] = Query(None, description="Tag ids; any of them."),
     created_by: Optional[str] = Query(None, max_length=100, description="Creator username contains."),
+    created_by_id: Optional[List[str]] = Query(None, description="Creator user ids; any of them."),
     created_after: Optional[date] = Query(None, description="Created on or after this day (UTC)."),
     created_before: Optional[date] = Query(None, description="Created on or before this day (UTC)."),
     page: listing.ListParams = Depends(listing.list_params(default_limit=100)),
@@ -122,9 +128,10 @@ async def get_findings(
     # with an empty list the UI can't tell from "none yet"; a hidden client
     # is a 404. Both only narrow the caller's scope.
     from utils.list_scope import as_list, check_count, client_engagements, engagement_refs, require_engagements
-    engagement_id, client_id = as_list(engagement_id), as_list(client_id)
+    engagement_id, client_id, created_by_id = as_list(engagement_id), as_list(client_id), as_list(created_by_id)
     check_count("engagement_id", engagement_id)
     check_count("client_id", client_id)
+    check_count("created_by_id", created_by_id)
     await require_engagements(current_user, engagement_id, Permission.FINDING_VIEW, db, action="view findings in this engagement")
     client_engs = await client_engagements(current_user, client_id, include_descendants, db)
     from models.discussion import Thread
@@ -147,7 +154,8 @@ async def get_findings(
               ).group_by(Finding.id, User.username, User.full_name, User.profile_photo)
 
     filters = _finding_list_filters(current_user, engagement_id, severity, status, category, tag,
-                                    created_by, created_after, page.q, client_engs, created_before)
+                                    created_by, created_after, page.q, client_engs, created_before,
+                                    created_by_id)
     query = query.where(*filters)
 
     sortable = {

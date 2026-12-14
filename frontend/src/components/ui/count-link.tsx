@@ -55,6 +55,34 @@ export function CountLink({ href, children, className, title, stopPropagation = 
     );
 }
 
+/** One chart slice / bar as a keyboard link (see ``ChartSliceLinks``). */
+export interface SliceLink { key: string; label: string; count: unknown; href: string }
+
+/** The keyboard path to a chart's slices: their links, visually hidden
+ *  until one is focused. */
+export function ChartSliceLinks({ items, label = 'Open the findings behind a slice' }: {
+    items: SliceLink[];
+    /** What the links open, for screen readers. */
+    label?: string;
+}) {
+    if (items.length === 0) return null;
+    return (
+        <nav aria-label={label}
+            className="sr-only focus-within:not-sr-only focus-within:flex flex-wrap gap-2 pt-1 text-[10px] text-muted-foreground">
+            {items.map((i) => (
+                <CountLink key={i.key} href={i.href}>{i.label}: {String(i.count)}</CountLink>
+            ))}
+        </nav>
+    );
+}
+
+/** A Recharts slice's / bar's click, cursor and hover props, when it links. */
+export function sliceProps(href: string | null | undefined, router: { push: (href: string) => void }) {
+    return href
+        ? { onClick: () => router.push(href), cursor: 'pointer', className: 'transition-opacity hover:opacity-75' }
+        : {};
+}
+
 /** Whether the caller's list scope covers every engagement, as the stats
  *  scope does for them (see the module note). */
 export function useSeesEveryEngagement(): boolean {

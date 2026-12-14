@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from models.loaders import load, options
 from typing import List, Literal, Optional
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from utils import listing
 from schemas.page import Page
 import logging
@@ -58,7 +58,8 @@ def _result_clause(values):
 
 
 def _testcase_list_filters(current_user: User, engagement_id, category, tag, executed, result,
-                           created_by, created_after, term, detection=None, client_engs=None) -> list:
+                           created_by, created_after, term, detection=None, client_engs=None,
+                           created_before=None) -> list:
     """The WHERE clauses of the test-case list (shared with its facets).
     ``engagement_id`` is one id or several; ``result`` one value of
     RESULT_FILTERS or several (any of them); ``client_engs`` is the client
@@ -85,6 +86,9 @@ def _testcase_list_filters(current_user: User, engagement_id, category, tag, exe
             select(User.id).where(User.username.ilike(listing.contains_pattern(created_by), escape="\\"))))
     if created_after:
         filters.append(TestCase.created_at >= datetime.combine(created_after, datetime.min.time()))
+    if created_before:
+        # Inclusive: through the end of that day (UTC), as the stats ranges.
+        filters.append(TestCase.created_at < datetime.combine(created_before + timedelta(days=1), datetime.min.time()))
     if term:
         filters.append(listing.search_clause(term, [TestCase.title, TestCase.category, TestCase.description]))
     # Restrict to engagements where the caller's role can view these
@@ -108,7 +112,8 @@ async def get_testcases(
         None, description="Run and passed / failed / with no result, or not run; any of them."),
     detection: Optional[List[str]] = Query(None, description="Detection result keys; any of them."),
     created_by: Optional[str] = Query(None, max_length=100, description="Creator username contains."),
-    created_after: Optional[date] = Query(None),
+    created_after: Optional[date] = Query(None, description="Created on or after this day (UTC)."),
+    created_before: Optional[date] = Query(None, description="Created on or before this day (UTC)."),
     tree: bool = Query(False, description=(
         "Page over top-level test cases; each page also carries every descendant "
         "of its roots, which X-Total-Count (roots) doesn't count.")),
@@ -152,7 +157,8 @@ async def get_testcases(
     ).group_by(TestCase.id, User.username, User.full_name, User.profile_photo).options(*options("TESTCASE"))
 
     filters = _testcase_list_filters(current_user, engagement_id, category, tag, executed, result,
-                                     created_by, created_after, page.q, detection, client_engs)
+                                     created_by, created_after, page.q, detection, client_engs,
+                                     created_before)
     if tree:
         # A root: no parent, or one outside this engagement (shown at the top).
         parent = aliased(TestCase)

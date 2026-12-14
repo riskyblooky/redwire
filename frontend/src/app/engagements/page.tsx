@@ -1,8 +1,10 @@
 /**
  * engagements/page.tsx — Engagements List Page
  *
- * Sortable, searchable table of all engagements with status filter
- * buttons (All / In Progress / Planning). Supports:
+ * Sortable, searchable table of all engagements. Supports:
+ *  - Filters (status, type, tag, start-date range, created range, client
+ *    with sub-clients, proposed) in the URL (lib/list-filters), so the
+ *    Stats engagement charts can link here; saved views
  *  - Export to .zip (creates downloadable engagement archive)
  *  - Import from .zip with user-mapping dialog for unmatched users
  *  - Per-row action menu: view, edit, export, delete (permission-gated)
@@ -53,6 +55,13 @@ import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { type ParamSpec } from '@/lib/list-params';
+import {
+    ENGAGEMENT_FILTERS, clearedFilters, filterKeys, hasActiveFilters as filtersActive, pruneFilters,
+    type EngagementFilters,
+} from '@/lib/list-filters';
+import { ListFilterBar, FilterField, useClientScopeReference } from '@/components/lists/list-filter-bar';
+import { SavedViewsBar } from '@/components/lists/saved-views-bar';
+import { DateRangeFilter } from '@/components/ui/date-range-filter';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useEngagementTypes } from '@/lib/hooks/use-engagement-types';
 import { toast } from 'sonner';
@@ -61,7 +70,9 @@ import { useCanEdit, useCanDelete, useGlobalPermission } from '@/lib/hooks/use-p
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import api, { apiErrorMessage } from '@/lib/api';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
-import { ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_LABELS, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
+import { ENGAGEMENT_PIPELINE, ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_LABELS, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK } from '@/lib/engagement-status';
+
+const SHOW_PROPOSED_PREF = 'redwire_engagements_show_proposed';
 import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
 import { formatDate } from '@/lib/dates';
@@ -216,17 +227,14 @@ const EngagementRow = ({ engagement, handleView, handleEdit, handleDelete, handl
 
 const SORT_FIELDS = ['name', 'engagement_type', 'status', 'start_date', 'end_date'] as const;
 
-/** URL keys of the engagements list; the sort default is this browser's
- *  last choice. */
+/** URL keys of the engagements list; the sort and "show proposed" defaults
+ *  are this browser's last choice. */
 function engagementsPageSpec() {
     const field = readPref('redwire_sort_engagements_field');
     return {
         q: { kind: 'string' },
-        status: { kind: 'string', default: 'all' },
-        type: { kind: 'string', default: 'all' },
-        tag: { kind: 'array' },
-        from: { kind: 'string' },
-        to: { kind: 'string' },
+        ...ENGAGEMENT_FILTERS,
+        include_proposed: { ...ENGAGEMENT_FILTERS.include_proposed, default: readPref(SHOW_PROPOSED_PREF) === '1' ? 'true' : 'false' },
         mine: { kind: 'enum', values: ['0', '1'], default: '0' },
         sort: { kind: 'enum', values: SORT_FIELDS, default: field && (SORT_FIELDS as readonly string[]).includes(field) ? field : 'start_date' },
         dir: { kind: 'enum', values: ['asc', 'desc'], default: readPref('redwire_sort_engagements_order') === 'asc' ? 'asc' : 'desc' },
@@ -250,20 +258,28 @@ function EngagementsList() {
     // ── Live updates via WebSocket ───────────────────────────────
     useLiveInvalidate({ types: ['engagement'], keys: [['engagements']] });
 
-    const statusFilter = p.status;
-    const setStatusFilter = (v: string) => setP({ status: v });
-    const typeFilter = p.type;
-    const setTypeFilter = (v: string) => setP({ type: v });
-    const tagFilter = p.tag;
-    const setTagFilter = (v: string[]) => setP({ tag: v });
-    const { data: engagementTags = [] } = useTags('engagement');
-    const dateFrom = p.from;
-    const dateTo = p.to;
+    // Filters from the URL, less a client or tag that no longer resolves
+    // (deleted, or a client the caller can't see). The request waits for
+    // the client list when a client filter is set.
+    const scope = useClientScopeReference();
+    const { data: engagementTagList } = useTags('engagement');
+    const engagementTags = engagementTagList ?? [];
+    const filters = useMemo(() => pruneFilters(
+        Object.fromEntries(filterKeys('engagements').map((k) => [k, p[k]])) as EngagementFilters,
+        { client_id: scope.clientIds, tag: engagementTagList?.map((t) => t.id) },
+    ), [p, scope.clientIds, engagementTagList]);
+    const referencesReady = !p.client_id.length || !!scope.clientIds;
+    // "Show proposed" is a view toggle with a remembered default, not a filter.
+    const filtering = filtersActive('engagements', { ...filters, include_proposed: 'false' });
+    const activeFilterCount = [
+        filters.status.length, filters.type.length, filters.tag.length, filters.client_id.length,
+        filters.from || filters.to, filters.created_after || filters.created_before,
+    ].filter(Boolean).length;
     // Filter row is collapsed by default so search is the primary control.
     // The Filter button toggles it; it starts open when the URL already
-    // carries a filter (reload, shared link) so the state is visible.
-    const [showFilters, setShowFilters] = useState<boolean>(
-        () => p.status !== 'all' || p.type !== 'all' || p.tag.length > 0 || !!p.from || !!p.to || p.mine === '1');
+    // carries a filter (reload, shared link, a Stats link) so the state is
+    // visible.
+    const [showFilters, setShowFilters] = useState<boolean>(() => filtering || p.mine === '1');
 
     // PROPOSED engagements normally live on the Planning page. Admins,
     // read-only admins, and team leads can opt to mix them in here too.
@@ -277,17 +293,11 @@ function EngagementsList() {
     const canSeeProposed = useGlobalPermission('view_all_engagements');
     // Creating and importing an engagement both need create_engagement.
     const canCreate = useGlobalPermission('create_engagement');
-    const [showProposed, setShowProposed] = useState<boolean>(() => {
-        if (typeof window !== 'undefined') {
-            return readPref('redwire_engagements_show_proposed') === '1';
-        }
-        return false;
-    });
-    useEffect(() => {
-        if (typeof window !== 'undefined') {
-            writePref('redwire_engagements_show_proposed', showProposed ? '1' : '0');
-        }
-    }, [showProposed]);
+    const showProposed = filters.include_proposed === 'true';
+    const setShowProposed = (on: boolean) => {
+        writePref(SHOW_PROPOSED_PREF, on ? '1' : '0');
+        setP({ include_proposed: on ? 'true' : 'false' });
+    };
     const sortField = p.sort as SortField;
     const sortOrder = p.dir as SortOrder;
 
@@ -310,14 +320,18 @@ function EngagementsList() {
         page,
         pageSize,
         q: p.q,
-        status: statusFilter,
-        type: typeFilter,
-        startDateFrom: dateFrom,
-        startDateTo: dateTo,
-        tagIds: tagFilter,
+        status: filters.status,
+        type: filters.type,
+        startDateFrom: filters.from,
+        startDateTo: filters.to,
+        createdAfter: filters.created_after,
+        createdBefore: filters.created_before,
+        clientIds: filters.client_id,
+        includeDescendants: filters.include_descendants !== 'false',
+        tagIds: filters.tag,
         sortBy: sortField,
         sortOrder,
-    });
+    }, referencesReady);
     const engagements = engagementsQuery.data?.items ?? [];
     const totalEngagements = engagementsQuery.data?.total ?? 0;
     const isLoading = engagementsQuery.isLoading;
@@ -346,7 +360,14 @@ function EngagementsList() {
     const typeLabels: Record<string, string> = {};
     engagementTypes.forEach(t => { typeLabels[t.name] = t.description || t.name; });
 
-    const hasActiveFilters = statusFilter !== 'all' || typeFilter !== 'all' || searchTerm !== '' || dateFrom !== '' || dateTo !== '' || tagFilter.length > 0;
+    const hasActiveFilters = filtering || searchTerm !== '';
+    const clearFilters = () => {
+        // Every filter but the "show proposed" toggle.
+        const cleared: Record<string, unknown> = { ...clearedFilters('engagements') };
+        delete cleared.include_proposed;
+        setSearchTerm('');
+        setP({ ...(cleared as Partial<EngagementFilters>), q: '' });
+    };
 
     // Server does search/filter/sort now — see useEngagementsPage. Anything
     // rendered from the list should reference `engagements` directly.
@@ -618,6 +639,8 @@ function EngagementsList() {
                     </div>
                 </>} />
 
+                <SavedViewsBar resource="engagements" />
+
                 {/* Filters and Search */}
                 <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
                     <CardContent className="pt-6">
@@ -654,147 +677,104 @@ function EngagementsList() {
                                 >
                                     <Filter className="h-4 w-4" />
                                     Filters
-                                    {hasActiveFilters && (
+                                    {activeFilterCount > 0 && (
                                         <span className="rounded-full bg-primary/20 text-primary text-xs px-1.5 min-w-[1.25rem] text-center leading-4">
-                                            {[
-                                                statusFilter !== 'all',
-                                                typeFilter !== 'all',
-                                                !!dateFrom,
-                                                !!dateTo,
-                                            ].filter(Boolean).length}
+                                            {activeFilterCount}
                                         </span>
                                     )}
                                 </Button>
                             </div>
                             {/* Row 2: Filters — hidden by default, toggled by the Filter button
-                                above. Auto-shows implicitly once the user opens it; hasActiveFilters
-                                stays visible via the badge count on the toggle when collapsed. */}
+                                above; open on load when the URL carries a filter. The badge
+                                count on the toggle shows active filters while collapsed. */}
                             {showFilters && (
-                            <div className="flex flex-wrap items-center gap-2">
-                                {/* Status filter */}
-                                <Select value={statusFilter} onValueChange={setStatusFilter}>
-                                    <SelectTrigger className="w-[160px] bg-slate-800/50 border-slate-700 text-slate-300 h-9 text-sm">
-                                        <SelectValue placeholder="All Statuses" />
-                                    </SelectTrigger>
-                                    <SelectContent className="bg-slate-900 border-slate-700">
-                                        <SelectItem value="all" className="text-slate-300">All Statuses</SelectItem>
-                                        {ENGAGEMENT_STATUSES.map(s => (
-                                            <SelectItem key={s.value} value={s.value} className="text-slate-300">
-                                                {s.label}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                {/* Type filter */}
-                                <Select value={typeFilter} onValueChange={setTypeFilter}>
-                                    <SelectTrigger className="w-[180px] bg-slate-800/50 border-slate-700 text-slate-300 h-9 text-sm">
-                                        <SelectValue placeholder="All Types" />
-                                    </SelectTrigger>
-                                    <SelectContent className="bg-slate-900 border-slate-700">
-                                        <SelectItem value="all" className="text-slate-300">All Types</SelectItem>
-                                        {engagementTypes.map(t => (
-                                            <SelectItem key={t.name} value={t.name} className="text-slate-300">
-                                                {t.description || t.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                {/* Tag filter */}
-                                <MultiSelectFilter
-                                    label="All tags" icon={TagIcon} countNoun="tag"
-                                    options={engagementTags.map((t) => ({ value: t.id, label: t.name, color: t.color }))}
-                                    selected={tagFilter}
-                                    onChange={setTagFilter}
-                                    searchPlaceholder="Search tags…"
-                                    triggerClassName="h-9"
-                                />
-                                {/* Date range filter */}
-                                <div className="flex items-center gap-1.5 text-sm">
-                                    <span className="text-slate-500 text-xs">From</span>
-                                    <input
-                                        type="date"
-                                        value={dateFrom}
-                                        onChange={e => setP({ from: e.target.value })}
-                                        className="h-9 px-2 rounded-md bg-slate-800/50 border border-slate-700 text-slate-300 text-sm [color-scheme:dark] focus:outline-none focus:ring-1 focus:ring-primary"
-                                    />
-                                    <span className="text-slate-500 text-xs">To</span>
-                                    <input
-                                        type="date"
-                                        value={dateTo}
-                                        onChange={e => setP({ to: e.target.value })}
-                                        className="h-9 px-2 rounded-md bg-slate-800/50 border border-slate-700 text-slate-300 text-sm [color-scheme:dark] focus:outline-none focus:ring-1 focus:ring-primary"
-                                    />
-                                </div>
-                                {/* My Engagements toggle (all-access users only) */}
-                                {canSeeProposed && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setP({ mine: showMine ? '0' : '1' })}
-                                        className={cn(
-                                            'h-9 px-3 rounded-md border text-xs font-medium flex items-center gap-1.5 transition-colors',
-                                            showMine
-                                                ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/20'
-                                                : 'bg-slate-800/50 border-slate-700 text-slate-400 hover:text-white',
-                                        )}
-                                        title="Show only engagements I'm assigned to"
-                                    >
-                                        <span className={cn('h-1.5 w-1.5 rounded-full', showMine ? 'bg-indigo-400' : 'bg-slate-500')} />
-                                        My Engagements
-                                    </button>
-                                )}
-                                {/* Show Proposed toggle (admins / team leads only) */}
-                                {canSeeProposed && (
-                                    <button
-                                        type="button"
-                                        onClick={() => { setShowProposed(v => !v); setP({ page: 1 }); }}
-                                        className={cn(
-                                            'h-9 px-3 rounded-md border text-xs font-medium flex items-center gap-1.5 transition-colors',
-                                            showProposed
-                                                ? 'bg-teal-500/15 border-teal-500/40 text-teal-300 hover:bg-teal-500/20'
-                                                : 'bg-slate-800/50 border-slate-700 text-slate-400 hover:text-white',
-                                        )}
-                                        title="Include PROPOSED engagements (Planning page)"
-                                    >
-                                        <span
+                            <ListFilterBar
+                                scope={scope}
+                                clientIds={filters.client_id}
+                                includeDescendants={filters.include_descendants !== 'false'}
+                                active={hasActiveFilters}
+                                onScopeChange={setP}
+                                onClear={clearFilters}
+                                trailing={<>
+                                    {/* My Engagements toggle (all-access users only) */}
+                                    {canSeeProposed && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setP({ mine: showMine ? '0' : '1' })}
                                             className={cn(
-                                                'h-1.5 w-1.5 rounded-full',
-                                                showProposed ? 'bg-teal-400' : 'bg-slate-500',
+                                                'h-8 px-3 rounded-md border text-xs font-medium flex items-center gap-1.5 transition-colors',
+                                                showMine
+                                                    ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/20'
+                                                    : 'bg-slate-800/50 border-slate-700 text-slate-400 hover:text-white',
                                             )}
-                                        />
-                                        Show Proposed
-                                    </button>
-                                )}
-                                {/* Active filter badges */}
-                                {statusFilter !== 'all' && (
-                                    <Badge
-                                        className="bg-purple-500/20 text-purple-400 border-purple-500/30 cursor-pointer hover:bg-primary/30 gap-1"
-                                        onClick={() => setStatusFilter('all')}
-                                    >
-                                        {ENGAGEMENT_STATUSES.find(s => s.value === statusFilter)?.label}
-                                        <X className="h-3 w-3" />
-                                    </Badge>
-                                )}
-                                {typeFilter !== 'all' && (
-                                    <Badge
-                                        className="bg-blue-500/20 text-blue-300 border-blue-500/30 cursor-pointer hover:bg-blue-500/30 gap-1"
-                                        onClick={() => setTypeFilter('all')}
-                                    >
-                                        {typeLabels[typeFilter] || typeFilter}
-                                        <X className="h-3 w-3" />
-                                    </Badge>
-                                )}
-                                {hasActiveFilters && (
-                                    <button
-                                        onClick={() => { setSearchTerm(''); setP({ q: '', status: 'all', type: 'all', from: '', to: '', tag: [] }); }}
-                                        className="text-xs text-slate-400 hover:text-white transition-colors ml-1 underline underline-offset-2"
-                                    >
-                                        Clear all
-                                    </button>
-                                )}
-                                <span className="ml-auto text-xs text-slate-500">
-                                    {totalEngagements} {pluralize(totalEngagements, 'result')}
-                                </span>
-                            </div>
+                                            title="Show only engagements I'm assigned to"
+                                        >
+                                            <span className={cn('h-1.5 w-1.5 rounded-full', showMine ? 'bg-indigo-400' : 'bg-slate-500')} />
+                                            My Engagements
+                                        </button>
+                                    )}
+                                    {/* Show Proposed toggle (holders of view_all_engagements) */}
+                                    {canSeeProposed && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowProposed(!showProposed)}
+                                            className={cn(
+                                                'h-8 px-3 rounded-md border text-xs font-medium flex items-center gap-1.5 transition-colors',
+                                                showProposed
+                                                    ? 'bg-teal-500/15 border-teal-500/40 text-teal-300 hover:bg-teal-500/20'
+                                                    : 'bg-slate-800/50 border-slate-700 text-slate-400 hover:text-white',
+                                            )}
+                                            title="Include PROPOSED engagements (Planning page)"
+                                        >
+                                            <span
+                                                className={cn(
+                                                    'h-1.5 w-1.5 rounded-full',
+                                                    showProposed ? 'bg-teal-400' : 'bg-slate-500',
+                                                )}
+                                            />
+                                            Show Proposed
+                                        </button>
+                                    )}
+                                    <span className="flex h-8 items-center text-xs text-muted-foreground">
+                                        {totalEngagements} {pluralize(totalEngagements, 'result')}
+                                    </span>
+                                </>}
+                            >
+                                <FilterField label="Status">
+                                    <MultiSelectFilter
+                                        label="All statuses" countNoun="status" countNounPlural="statuses" searchable={false}
+                                        options={ENGAGEMENT_STATUSES
+                                            .filter((st) => canSeeProposed || st.value !== ENGAGEMENT_PIPELINE || filters.status.includes(st.value))
+                                            .map((st) => ({ value: st.value, label: st.label }))}
+                                        selected={filters.status} onChange={(v) => setP({ status: v })}
+                                    />
+                                </FilterField>
+                                <FilterField label="Type">
+                                    <MultiSelectFilter
+                                        label="All types" countNoun="type"
+                                        options={[...new Set([...engagementTypes.map((t) => t.name), ...filters.type])]
+                                            .map((name) => ({ value: name, label: typeLabels[name] || name }))}
+                                        selected={filters.type} onChange={(v) => setP({ type: v })}
+                                        searchPlaceholder="Search types…"
+                                    />
+                                </FilterField>
+                                <FilterField label="Tags">
+                                    <MultiSelectFilter
+                                        label="All tags" icon={TagIcon} countNoun="tag"
+                                        options={engagementTags.map((t) => ({ value: t.id, label: t.name, color: t.color }))}
+                                        selected={filters.tag} onChange={(v) => setP({ tag: v })}
+                                        searchPlaceholder="Search tags…"
+                                    />
+                                </FilterField>
+                                <FilterField label="Starts">
+                                    <DateRangeFilter from={filters.from} to={filters.to}
+                                        onChange={(from, to) => setP({ from, to })} />
+                                </FilterField>
+                                <FilterField label="Created">
+                                    <DateRangeFilter from={filters.created_after} to={filters.created_before}
+                                        onChange={(from, to) => setP({ created_after: from, created_before: to })} />
+                                </FilterField>
+                            </ListFilterBar>
                             )}
                         </div>
                     </CardContent>

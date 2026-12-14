@@ -47,7 +47,7 @@ import { activate } from '@/lib/a11y';
 import { resourceTypeIcons, resourceTypeColors, actionLabel } from '@/lib/activity-style';
 import { formatDayMonth } from '@/lib/dates';
 import { listFilterHref } from '@/lib/list-filters';
-import { CountLink, useCanLinkCounts, useCountedStatuses } from '@/components/ui/count-link';
+import { ChartSliceLinks, CountLink, sliceProps, useCanLinkCounts, useCountedStatuses } from '@/components/ui/count-link';
 import { MyQueueWidget } from './my-queue-widget';
 
 // Selects the backend scoping model for custom_query widget data. The
@@ -342,27 +342,6 @@ function useChartSliceHref(widget: DashboardWidgetDef): ((entry: ChartRow) => st
             return v && v !== 'Uncategorized' ? listFilterHref('findings', { ...base, category: [v] }) : null;
         };
     }, [canLink, engagementId, source]);
-}
-
-/** The keyboard path to a chart's slices: their links, visually hidden
- *  until one is focused. */
-function ChartSliceLinks({ items }: { items: { key: string; label: string; count: unknown; href: string }[] }) {
-    if (items.length === 0) return null;
-    return (
-        <nav aria-label="Open the findings behind a slice"
-            className="sr-only focus-within:not-sr-only focus-within:flex flex-wrap gap-2 pt-1 text-[10px] text-muted-foreground">
-            {items.map((i) => (
-                <CountLink key={i.key} href={i.href}>{i.label}: {String(i.count)}</CountLink>
-            ))}
-        </nav>
-    );
-}
-
-/** A slice's click / cursor / hover props, when it links. */
-function sliceProps(href: string | null, router: ReturnType<typeof useRouter>) {
-    return href
-        ? { onClick: () => router.push(href), cursor: 'pointer', className: 'transition-opacity hover:opacity-75' }
-        : {};
 }
 
 function sliceLinkItems(chartData: ChartRow[], nameKey: string, valueKey: string, hrefOf: ((e: ChartRow) => string | null) | null) {

@@ -111,6 +111,9 @@ columns. Filter them by:
   detection result, category, tag, engagement, client. While filtering, the
   list is flat rather than a tree.
 - **Assets**: type, compromised, engagement, client.
+- **Engagements**: status, type, tag, start date, created date, client.
+  **Show proposed** (for those who can see proposed engagements) and **My
+  Engagements** sit in the same row.
 
 Picking a client includes its sub-clients unless you turn **Include
 sub-clients** off. **Clear filters** resets them. Filters live in the address
@@ -299,6 +302,16 @@ under **Recurring**.
 On **Stats**, the client picker narrows the findings, engagements, test case and
 cleanup numbers to one client and its sub-clients. The **Clients** tab there has
 one row per client.
+
+Click a Stats bar, slice or count to open the list behind it, filtered the same
+way: the page's date range (whole days, today included), its engagement and
+client. Severity, status and category charts, a client's or an operator's
+finding counts and an engagement's bar open **Findings**; test case coverage
+and blue-team detection open **Test Cases**; the engagement pipeline, types
+and clients open **Engagements**. Averages, durations, rates and cleanup
+aren't linked. If you don't see every engagement, numbers across all your
+engagements don't link (pick one engagement first), because Stats and the
+lists can count a different set for you.
 
 **Remediation** opens on a queue of every engagement you can view that has
 findings: its remediation % (as above), open criticals and highs, pending

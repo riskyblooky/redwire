@@ -28,6 +28,12 @@
  * (avatar, findings, severity split, engagements, test cases, last
  * active), stacked severity per operator bar.
  *
+ * **Click-through.** A number links to the list it counts when that list's
+ * filters reproduce it exactly (lib/list-filters, ui/count-link): the
+ * page's range is whole UTC days, as the list's created_after /
+ * created_before are; bars and slices take a click, with a hidden row of
+ * keyboard links (ChartSliceLinks).
+ *
  * Recharts: `BarChart`, `PieChart`, `AreaChart`, `RadialBarChart`.
  * Helpers: `StatCard`, `LoadingPlaceholder`, `EmptyState`.
  * Colour maps: `SEVERITY_COLORS`, the configured finding status colours, `ENGAGEMENT_STATUS_HEX`,
@@ -35,8 +41,10 @@
  */
 'use client';
 
-import { listFilterHref } from '@/lib/list-filters';
-import { CountLink, useCanLinkCounts } from '@/components/ui/count-link';
+import { listFilterHref, type FindingFilters, type TestCaseFilters } from '@/lib/list-filters';
+import { ChartSliceLinks, CountLink, sliceProps, useCanLinkCounts, type SliceLink } from '@/components/ui/count-link';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { useRouter } from 'next/navigation';
 import { Spinner } from '@/components/ui/spinner';
 import { useDetectionResults } from '@/lib/hooks/use-detection-results';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
@@ -74,7 +82,7 @@ import {
 import { Activity, FileText, Target, Shield, Users, TrendingUp, ClipboardCheck, Trash2, Briefcase, Clock, Building2, type LucideIcon } from 'lucide-react';
 import { AuthedImg } from '@/lib/hooks/use-authed-image';
 import { SEVERITY_HEX as SEVERITY_COLORS } from '@/lib/severity';
-import { ENGAGEMENT_STATUS_HEX } from '@/lib/engagement-status';
+import { ENGAGEMENT_PIPELINE, ENGAGEMENT_STATUS_HEX } from '@/lib/engagement-status';
 import { CLEANUP_STATUS_HEX } from '@/lib/cleanup-status';
 import { EmptyState } from '@/components/ui/empty-state';
 import { QueryError } from '@/components/ui/query-error';
@@ -98,6 +106,20 @@ function topN<T>(rows: T[] | undefined | null, key: keyof T, n: number = TOP_N):
     return [...rows]
         .sort((a, b) => (Number(b[key]) || 0) - (Number(a[key]) || 0))
         .slice(0, n);
+}
+
+/** A UTC calendar day (YYYY-MM-DD): the stats ranges and the list
+ *  created_after / created_before filters both count whole UTC days. */
+function utcDay(d: Date): string {
+    return d.toISOString().slice(0, 10);
+}
+
+/** The keyboard links of a chart's rows that link. */
+function sliceLinks<T>(rows: T[], label: (r: T) => string, count: (r: T) => unknown, hrefOf: (r: T) => string | null): SliceLink[] {
+    return rows.flatMap((r, i) => {
+        const href = hrefOf(r);
+        return href ? [{ key: `${i}-${href}`, label: label(r), count: count(r), href }] : [];
+    });
 }
 
 /** A Pie label "<row[field]>: <percent>%". Recharts spreads each data row
@@ -170,12 +192,21 @@ export default function AnalyticsOverview() {
     const selectedEngagement = engagements?.find(e => e.id === engagementId);
     // /stats/overview isn't date-ranged, so its finding total maps onto the
     // findings list (same engagement / client scope; see ui/count-link).
-    // Every chart below is date-ranged, which the lists can't express.
+    // The date-ranged charts add the range (see the hrefs below).
     const canLink = useCanLinkCounts(engagementId);
     const findingsHref = canLink ? listFilterHref('findings', {
         engagement_id: engagementId ? [engagementId] : [],
         client_id: clientId ? [clientId] : [],
     }) : null;
+    const router = useRouter();
+    // The endpoints with no engagement / client parameter (engagement
+    // metrics and types, clients, operators) count every engagement the
+    // caller's stats scope covers: they link only for someone whose list
+    // scope is the same (see ui/count-link).
+    const canLinkUnscoped = useCanLinkCounts(null);
+    // Those engagement charts count PROPOSED engagements too, which the
+    // engagements list shows only with include_proposed (view_all_engagements).
+    const canListProposed = useGlobalPermission('view_all_engagements');
 
     // Memoize query params
     const queryParams = useMemo(() => {
@@ -186,15 +217,17 @@ export default function AnalyticsOverview() {
         return { days: daysMap[timeRange], engagementId, clientId };
     }, [timeRange, appliedCustomDates, engagementId, clientId]);
 
+    // Whole UTC days, the end day included (a bare end date counts its
+    // whole day on the backend), so a number matches the list filtered on
+    // created_after / created_before with the same two days.
     const dateRangeParams = useMemo(() => {
         if (timeRange === 'custom' && appliedCustomDates) {
             return { startDate: appliedCustomDates.start, endDate: appliedCustomDates.end, engagementId, clientId };
         }
         const daysMap = { '7d': 7, '30d': 30, '90d': 90, '180d': 180, custom: 30 };
         const end = new Date();
-        const start = new Date();
-        start.setDate(start.getDate() - daysMap[timeRange]);
-        return { startDate: start.toISOString(), endDate: end.toISOString(), engagementId, clientId };
+        const start = new Date(end.getTime() - daysMap[timeRange] * 86_400_000);
+        return { startDate: utcDay(start), endDate: utcDay(end), engagementId, clientId };
     }, [timeRange, appliedCustomDates, engagementId, clientId]);
 
     // The endpoints with no engagement / client scope get the range alone.
@@ -202,6 +235,52 @@ export default function AnalyticsOverview() {
         () => ({ startDate: dateRangeParams.startDate, endDate: dateRangeParams.endDate }),
         [dateRangeParams.startDate, dateRangeParams.endDate],
     );
+
+    // ─── Click-through hrefs (null: no list filter reproduces the number) ───
+    // Every date-ranged chart counts records created in the page's range.
+    const created = { created_after: dateRangeParams.startDate, created_before: dateRangeParams.endDate };
+    const scoped = { engagement_id: engagementId ? [engagementId] : [], client_id: clientId ? [clientId] : [] };
+    /** Findings in the page's engagement / client scope and range: severity,
+     *  status and category charts count every status, as the list does. */
+    const findingHref = (f: Partial<FindingFilters>) =>
+        canLink ? listFilterHref('findings', { ...scoped, ...created, ...f }) : null;
+    /** Test cases in the page's scope and range (testcase-stats counts by
+     *  created_at, every test case, executed or not). */
+    const testcaseHref = (f: Partial<TestCaseFilters>) =>
+        canLink ? listFilterHref('testcases', { ...scoped, ...created, ...f }) : null;
+    /** Engagement Pipeline: engagements created in the range, in the client
+     *  scope. Not with one engagement picked (it's a single row), and the
+     *  PROPOSED bar only for those who may list proposed engagements. */
+    const pipelineHref = (status: string) => {
+        if (!canLink || engagementId || (status === ENGAGEMENT_PIPELINE && !canListProposed)) return null;
+        return listFilterHref('engagements', {
+            status: [status], client_id: clientId ? [clientId] : [], ...created,
+            include_proposed: status === ENGAGEMENT_PIPELINE ? 'true' : 'false',
+        });
+    };
+    /** Engagements by Type / by Client: every engagement created in the
+     *  range, PROPOSED included, across all clients. */
+    const engagementTypeHref = (type: string | null) => canLinkUnscoped && canListProposed && type
+        ? listFilterHref('engagements', { type: [type], ...created, include_proposed: 'true' }) : null;
+    const engagementClientHref = (cid: string | null) => canLinkUnscoped && canListProposed && cid
+        ? listFilterHref('engagements', { client_id: [cid], include_descendants: 'false', ...created, include_proposed: 'true' }) : null;
+    /** Findings per Engagement / Avg CVSS by Engagement: every finding of an
+     *  engagement (the range picks the engagements, by their created_at). */
+    const engagementFindingsHref = (id: string | null) =>
+        id ? listFilterHref('findings', { engagement_id: [id] }) : null;
+    /** Client Performance: findings created in the range on that client's
+     *  own engagements (the row doesn't fold in sub-clients). */
+    const clientFindingsHref = (cid: string | null, severity?: string) => canLinkUnscoped && cid
+        ? listFilterHref('findings', { client_id: [cid], include_descendants: 'false', ...created, ...(severity ? { severity: [severity] } : {}) })
+        : null;
+    /** Operator Performance: findings that user created in the range. */
+    const operatorFindingsHref = (uid: string | null, severity?: string) => canLinkUnscoped && uid
+        ? listFilterHref('findings', { created_by_id: [uid], ...created, ...(severity ? { severity: [severity] } : {}) })
+        : null;
+    const severityHref = (sev: string) => findingHref({ severity: [sev] });
+    const categoryHref = (cat: string | null) =>
+        // "Uncategorized" also holds the findings with no category.
+        cat && cat !== 'Uncategorized' ? findingHref({ category: [cat] }) : null;
 
     // ─── Data hooks ───
     const overviewQ = useOverviewStats(engagementId, clientId);
@@ -237,11 +316,9 @@ export default function AnalyticsOverview() {
     const { data: timeOnTask, isLoading: totLoading } = totQ;
 
     const handleCustomDateApply = () => {
+        // The picked days as they are (UTC days, end day included).
         if (customStartDate && customEndDate) {
-            setAppliedCustomDates({
-                start: new Date(customStartDate).toISOString(),
-                end: new Date(customEndDate).toISOString(),
-            });
+            setAppliedCustomDates({ start: customStartDate, end: customEndDate });
         }
     };
 
@@ -397,13 +474,15 @@ export default function AnalyticsOverview() {
                                                     labelLine={false} label={pieLabel('severity')}
                                                     dataKey="count" paddingAngle={2}>
                                                     {severity?.distribution.map((e, i) => (
-                                                        <Cell key={i} fill={SEVERITY_COLORS[e.severity] || '#64748b'} />
+                                                        <Cell key={i} fill={SEVERITY_COLORS[e.severity] || '#64748b'}
+                                                            {...sliceProps(severityHref(e.severity), router)} />
                                                     ))}
                                                 </Pie>
                                                 <Tooltip {...TOOLTIP_STYLE} />
                                             </PieChart>
                                         </ResponsiveContainer>
                                     )}
+                                    <ChartSliceLinks items={sliceLinks(severity?.distribution ?? [], (e) => e.severity, (e) => e.count, (e) => severityHref(e.severity))} />
                                 </CardContent>
                             </Card>
                             <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
@@ -420,12 +499,15 @@ export default function AnalyticsOverview() {
                                                 <Tooltip {...TOOLTIP_STYLE} />
                                                 <Bar dataKey="count" radius={[0, 6, 6, 0]}>
                                                     {engagementStatus?.distribution.map((e, i) => (
-                                                        <Cell key={i} fill={ENGAGEMENT_STATUS_HEX[e.status] || ACCENT_COLORS[0]} />
+                                                        <Cell key={i} fill={ENGAGEMENT_STATUS_HEX[e.status] || ACCENT_COLORS[0]}
+                                                            {...sliceProps(pipelineHref(e.status), router)} />
                                                     ))}
                                                 </Bar>
                                             </BarChart>
                                         </ResponsiveContainer>
                                     )}
+                                    <ChartSliceLinks label="Open the engagements behind a bar"
+                                        items={sliceLinks(engagementStatus?.distribution ?? [], (e) => e.status, (e) => e.count, (e) => pipelineHref(e.status))} />
                                 </CardContent>
                             </Card>
                         </div>
@@ -448,13 +530,15 @@ export default function AnalyticsOverview() {
                                                     labelLine={false} label={pieLabel('status')}
                                                     dataKey="count" paddingAngle={2}>
                                                     {statusSlices.map((e, i) => (
-                                                        <Cell key={i} fill={findingStatuses.color(e.key)} />
+                                                        <Cell key={i} fill={findingStatuses.color(e.key)}
+                                                            {...sliceProps(findingHref({ status: [e.key] }), router)} />
                                                     ))}
                                                 </Pie>
                                                 <Tooltip {...TOOLTIP_STYLE} />
                                             </PieChart>
                                         </ResponsiveContainer>
                                     )}
+                                    <ChartSliceLinks items={sliceLinks(statusSlices, (e) => e.status, (e) => e.count, (e) => findingHref({ status: [e.key] }))} />
                                 </CardContent>
                             </Card>
                             <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
@@ -472,12 +556,14 @@ export default function AnalyticsOverview() {
                                                 <Tooltip {...TOOLTIP_STYLE} />
                                                 <Bar dataKey="count" radius={[6, 6, 0, 0]}>
                                                     {severity?.distribution.map((e, i) => (
-                                                        <Cell key={i} fill={SEVERITY_COLORS[e.severity] || '#64748b'} />
+                                                        <Cell key={i} fill={SEVERITY_COLORS[e.severity] || '#64748b'}
+                                                            {...sliceProps(severityHref(e.severity), router)} />
                                                     ))}
                                                 </Bar>
                                             </BarChart>
                                         </ResponsiveContainer>
                                     )}
+                                    <ChartSliceLinks items={sliceLinks(severity?.distribution ?? [], (e) => e.severity, (e) => e.count, (e) => severityHref(e.severity))} />
                                 </CardContent>
                             </Card>
                         </div>
@@ -492,15 +578,22 @@ export default function AnalyticsOverview() {
                                 {catQ.isError ? <SectionError query={catQ} /> : catLoading ? <LoadingPlaceholder /> : (findingsByCategory?.categories?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (() => {
                                     const rows = topN(findingsByCategory?.categories, 'count');
                                     return (
+                                    <>
                                     <ResponsiveContainer width="100%" height={Math.min(700, Math.max(200, rows.length * 35))}>
                                         <BarChart data={rows} layout="vertical">
                                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                                             <XAxis type="number" stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }} />
                                             <YAxis type="category" dataKey="category" stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }} width={160} />
                                             <Tooltip {...TOOLTIP_STYLE} />
-                                            <Bar dataKey="count" fill={ACCENT_COLORS[0]} radius={[0, 6, 6, 0]} />
+                                            <Bar dataKey="count" fill={ACCENT_COLORS[0]} radius={[0, 6, 6, 0]}>
+                                                {rows.map((e, i) => (
+                                                    <Cell key={i} fill={ACCENT_COLORS[0]} {...sliceProps(categoryHref(e.category), router)} />
+                                                ))}
+                                            </Bar>
                                         </BarChart>
                                     </ResponsiveContainer>
+                                    <ChartSliceLinks items={sliceLinks(rows, (e) => e.category, (e) => e.count, (e) => categoryHref(e.category))} />
+                                    </>
                                     );
                                 })()}
                             </CardContent>
@@ -513,19 +606,34 @@ export default function AnalyticsOverview() {
                                 <CardDescription>Average CVSS score and finding count per engagement</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                {metricsQ.isError ? <SectionError query={metricsQ} /> : metricsLoading ? <LoadingPlaceholder /> : (engMetrics?.per_engagement?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (
+                                {metricsQ.isError ? <SectionError query={metricsQ} /> : metricsLoading ? <LoadingPlaceholder /> : (engMetrics?.per_engagement?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (() => {
+                                    const rows = topN(engMetrics?.per_engagement, 'findings_count');
+                                    return (
+                                    <>
                                     <ResponsiveContainer width="100%" height={300}>
-                                        <BarChart data={topN(engMetrics?.per_engagement, 'findings_count')}>
+                                        <BarChart data={rows}>
                                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                                             <XAxis dataKey="engagement" stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 9 }} interval={0} angle={-20} textAnchor="end" height={60} />
                                             <YAxis yAxisId="left" stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }} allowDecimals={false} />
                                             <YAxis yAxisId="right" orientation="right" stroke="#94a3b8" tick={{ fill: '#f59e0b', fontSize: 10 }} domain={[0, 10]} />
                                             <Tooltip {...TOOLTIP_STYLE} />
-                                            <Bar yAxisId="left" dataKey="findings_count" fill={ACCENT_COLORS[0]} radius={[6, 6, 0, 0]} name="Findings" />
-                                            <Bar yAxisId="right" dataKey="avg_cvss" fill="#f59e0b" radius={[6, 6, 0, 0]} name="Avg CVSS" />
+                                            <Bar yAxisId="left" dataKey="findings_count" fill={ACCENT_COLORS[0]} radius={[6, 6, 0, 0]} name="Findings">
+                                                {rows.map((e, i) => (
+                                                    <Cell key={i} fill={ACCENT_COLORS[0]} {...sliceProps(engagementFindingsHref(e.engagement_id), router)} />
+                                                ))}
+                                            </Bar>
+                                            <Bar yAxisId="right" dataKey="avg_cvss" fill="#f59e0b" radius={[6, 6, 0, 0]} name="Avg CVSS">
+                                                {rows.map((e, i) => (
+                                                    <Cell key={i} fill="#f59e0b" {...sliceProps(engagementFindingsHref(e.engagement_id), router)} />
+                                                ))}
+                                            </Bar>
                                         </BarChart>
                                     </ResponsiveContainer>
-                                )}
+                                    <ChartSliceLinks label="Open an engagement's findings"
+                                        items={sliceLinks(rows, (e) => e.engagement ?? '—', (e) => e.findings_count, (e) => engagementFindingsHref(e.engagement_id))} />
+                                    </>
+                                    );
+                                })()}
                             </CardContent>
                         </Card>
                     </TabsContent>
@@ -557,7 +665,8 @@ export default function AnalyticsOverview() {
                                             <PieChart>
                                                 <Pie data={engTypes?.types || []} cx="50%" cy="45%" innerRadius={50} outerRadius={90}
                                                     dataKey="count" nameKey="type" paddingAngle={2}>
-                                                    {engTypes?.types.map((_, i) => <Cell key={i} fill={ACCENT_COLORS[i % ACCENT_COLORS.length]} />)}
+                                                    {engTypes?.types.map((t, i) => <Cell key={i} fill={ACCENT_COLORS[i % ACCENT_COLORS.length]}
+                                                        {...sliceProps(engagementTypeHref(t.type), router)} />)}
                                                 </Pie>
                                                 <Tooltip {...TOOLTIP_STYLE} />
                                                 <Legend verticalAlign="bottom" iconType="circle" iconSize={8}
@@ -565,6 +674,8 @@ export default function AnalyticsOverview() {
                                             </PieChart>
                                         </ResponsiveContainer>
                                     )}
+                                    <ChartSliceLinks label="Open the engagements behind a slice"
+                                        items={sliceLinks(engTypes?.types ?? [], (t) => t.type, (t) => t.count, (t) => engagementTypeHref(t.type))} />
                                 </CardContent>
                             </Card>
                             <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
@@ -572,17 +683,28 @@ export default function AnalyticsOverview() {
                                     <CardTitle className="text-white text-sm">Engagements by Client</CardTitle>
                                 </CardHeader>
                                 <CardContent>
-                                    {metricsQ.isError ? <SectionError query={metricsQ} height={250} /> : metricsLoading ? <LoadingPlaceholder height={250} /> : (
+                                    {metricsQ.isError ? <SectionError query={metricsQ} height={250} /> : metricsLoading ? <LoadingPlaceholder height={250} /> : (() => {
+                                        const rows = topN(engMetrics?.by_client, 'count');
+                                        return (
+                                        <>
                                         <ResponsiveContainer width="100%" height={250}>
-                                            <BarChart data={topN(engMetrics?.by_client, 'count')} layout="vertical">
+                                            <BarChart data={rows} layout="vertical">
                                                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                                                 <XAxis type="number" stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }} allowDecimals={false} />
                                                 <YAxis type="category" dataKey="client" stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }} width={120} />
                                                 <Tooltip {...TOOLTIP_STYLE} />
-                                                <Bar dataKey="count" fill="#8b5cf6" radius={[0, 6, 6, 0]} />
+                                                <Bar dataKey="count" fill="#8b5cf6" radius={[0, 6, 6, 0]}>
+                                                    {rows.map((r, i) => (
+                                                        <Cell key={i} fill="#8b5cf6" {...sliceProps(engagementClientHref(r.client_id), router)} />
+                                                    ))}
+                                                </Bar>
                                             </BarChart>
                                         </ResponsiveContainer>
-                                    )}
+                                        <ChartSliceLinks label="Open a client's engagements"
+                                            items={sliceLinks(rows, (r) => r.client ?? '—', (r) => r.count, (r) => engagementClientHref(r.client_id))} />
+                                        </>
+                                        );
+                                    })()}
                                 </CardContent>
                             </Card>
                         </div>
@@ -659,7 +781,10 @@ export default function AnalyticsOverview() {
                                             {tcStats?.by_detection.map(d => (
                                                 <span key={d.result} className="flex items-center gap-1.5 text-slate-400">
                                                     <span className="h-2 w-2 rounded-full" style={{ backgroundColor: detection.color(d.result) }} />
-                                                    {detection.label(d.result)} <span className="text-slate-200 font-medium tabular-nums">{d.count}</span>
+                                                    {detection.label(d.result)}
+                                                    <CountLink href={d.count > 0 ? testcaseHref({ detection: [d.result] }) : null}
+                                                        title={`Open the test cases with ${detection.label(d.result)}`}
+                                                        className="text-slate-200 font-medium tabular-nums">{d.count}</CountLink>
                                                 </span>
                                             ))}
                                         </div>
@@ -679,10 +804,18 @@ export default function AnalyticsOverview() {
                                         <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2">
                                             {tcStats?.by_category.map((cat) => {
                                                 return (
-                                                    <div key={cat.category} className="space-y-1.5">
+                                                    <div key={cat.category ?? ''} className="space-y-1.5">
                                                         <div className="flex items-center justify-between text-xs">
-                                                            <span className="text-slate-300 font-medium truncate max-w-[180px]">{cat.category}</span>
-                                                            <span className="text-slate-500">{cat.executed}/{cat.total} executed</span>
+                                                            <span className="text-slate-300 font-medium truncate max-w-[180px]">{cat.category ?? 'Uncategorized'}</span>
+                                                            {/* No list filter for "no category". */}
+                                                            <span className="text-slate-500">
+                                                                <CountLink href={cat.category ? testcaseHref({ category: [cat.category], result: ['passed', 'failed', 'no_result'] }) : null}
+                                                                    title="Open the executed test cases of this category">{cat.executed}</CountLink>
+                                                                /
+                                                                <CountLink href={cat.category ? testcaseHref({ category: [cat.category] }) : null}
+                                                                    title="Open the test cases of this category">{cat.total}</CountLink>
+                                                                {' '}executed
+                                                            </span>
                                                         </div>
                                                         <div className="h-2 bg-slate-800 rounded-full overflow-hidden flex">
                                                             <div className="bg-green-500 transition-all" style={{ width: `${(cat.successful / Math.max(cat.total, 1)) * 100}%` }} />
@@ -724,17 +857,28 @@ export default function AnalyticsOverview() {
                                 <CardTitle className="text-white text-sm">Findings per Engagement</CardTitle>
                             </CardHeader>
                             <CardContent>
-                                {metricsQ.isError ? <SectionError query={metricsQ} /> : metricsLoading ? <LoadingPlaceholder /> : (engMetrics?.per_engagement?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (
+                                {metricsQ.isError ? <SectionError query={metricsQ} /> : metricsLoading ? <LoadingPlaceholder /> : (engMetrics?.per_engagement?.length ?? 0) === 0 ? <EmptyState title="No data available" /> : (() => {
+                                    const rows = topN(engMetrics?.per_engagement, 'findings_count');
+                                    return (
+                                    <>
                                     <ResponsiveContainer width="100%" height={300}>
-                                        <BarChart data={topN(engMetrics?.per_engagement, 'findings_count')}>
+                                        <BarChart data={rows}>
                                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                                             <XAxis dataKey="engagement" stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 9 }} interval={0} angle={-20} textAnchor="end" height={60} />
                                             <YAxis stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 10 }} allowDecimals={false} />
                                             <Tooltip {...TOOLTIP_STYLE} />
-                                            <Bar dataKey="findings_count" fill="#3b82f6" radius={[6, 6, 0, 0]} name="Findings" />
+                                            <Bar dataKey="findings_count" fill="#3b82f6" radius={[6, 6, 0, 0]} name="Findings">
+                                                {rows.map((e, i) => (
+                                                    <Cell key={i} fill="#3b82f6" {...sliceProps(engagementFindingsHref(e.engagement_id), router)} />
+                                                ))}
+                                            </Bar>
                                         </BarChart>
                                     </ResponsiveContainer>
-                                )}
+                                    <ChartSliceLinks label="Open an engagement's findings"
+                                        items={sliceLinks(rows, (e) => e.engagement ?? '—', (e) => e.findings_count, (e) => engagementFindingsHref(e.engagement_id))} />
+                                    </>
+                                    );
+                                })()}
                             </CardContent>
                         </Card>
                     </TabsContent>
@@ -803,7 +947,7 @@ export default function AnalyticsOverview() {
                                                     const label = c.client ?? '—';
                                                     const initial = (c.client?.[0] ?? '·').toUpperCase();
                                                     return (
-                                                    <tr key={c.client ?? `anon-${idx}`} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+                                                    <tr key={c.client_id ?? c.client ?? `anon-${idx}`} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
                                                         <td className="py-2.5 px-3">
                                                             <div className="flex items-center gap-2">
                                                                 <div className="h-7 w-7 rounded-lg bg-violet-500/10 flex items-center justify-center text-[11px] text-violet-400 font-bold shrink-0">
@@ -812,12 +956,15 @@ export default function AnalyticsOverview() {
                                                                 <span className="text-white font-medium">{label}</span>
                                                             </div>
                                                         </td>
+                                                        {/* Engagements: only those with both dates count here, which the list can't filter on. */}
                                                         <td className="text-center py-2.5 px-2 text-primary font-bold">{c.engagement_count}</td>
-                                                        <td className="text-center py-2.5 px-2 text-white font-bold">{c.total_findings}</td>
-                                                        <td className="text-center py-2.5 px-2 text-red-400">{c.critical || '—'}</td>
-                                                        <td className="text-center py-2.5 px-2 text-orange-400">{c.high || '—'}</td>
-                                                        <td className="text-center py-2.5 px-2 text-amber-400">{c.medium || '—'}</td>
-                                                        <td className="text-center py-2.5 px-2 text-blue-400">{c.low || '—'}</td>
+                                                        <td className="text-center py-2.5 px-2 text-white font-bold">
+                                                            <CountLink href={c.total_findings ? clientFindingsHref(c.client_id) : null} title={`Open ${label}'s findings`}>{c.total_findings}</CountLink>
+                                                        </td>
+                                                        <td className="text-center py-2.5 px-2 text-red-400">{c.critical ? <CountLink href={clientFindingsHref(c.client_id, 'CRITICAL')}>{c.critical}</CountLink> : '—'}</td>
+                                                        <td className="text-center py-2.5 px-2 text-orange-400">{c.high ? <CountLink href={clientFindingsHref(c.client_id, 'HIGH')}>{c.high}</CountLink> : '—'}</td>
+                                                        <td className="text-center py-2.5 px-2 text-amber-400">{c.medium ? <CountLink href={clientFindingsHref(c.client_id, 'MEDIUM')}>{c.medium}</CountLink> : '—'}</td>
+                                                        <td className="text-center py-2.5 px-2 text-blue-400">{c.low ? <CountLink href={clientFindingsHref(c.client_id, 'LOW')}>{c.low}</CountLink> : '—'}</td>
                                                         <td className="text-center py-2.5 px-2">
                                                             <span className={c.avg_cvss >= 7 ? 'text-red-400 font-bold' : c.avg_cvss >= 4 ? 'text-amber-400' : 'text-green-400'}>
                                                                 {c.avg_cvss || '—'}
@@ -975,11 +1122,13 @@ export default function AnalyticsOverview() {
                                                                 </div>
                                                             </div>
                                                         </td>
-                                                        <td className="text-center py-2.5 px-2 text-white font-bold">{op.total_findings}</td>
-                                                        <td className="text-center py-2.5 px-2 text-red-400">{op.critical || '—'}</td>
-                                                        <td className="text-center py-2.5 px-2 text-orange-400">{op.high || '—'}</td>
-                                                        <td className="text-center py-2.5 px-2 text-amber-400">{op.medium || '—'}</td>
-                                                        <td className="text-center py-2.5 px-2 text-blue-400">{op.low || '—'}</td>
+                                                        <td className="text-center py-2.5 px-2 text-white font-bold">
+                                                            <CountLink href={op.total_findings ? operatorFindingsHref(op.user_id) : null} title={`Open the findings ${label} created`}>{op.total_findings}</CountLink>
+                                                        </td>
+                                                        <td className="text-center py-2.5 px-2 text-red-400">{op.critical ? <CountLink href={operatorFindingsHref(op.user_id, 'CRITICAL')}>{op.critical}</CountLink> : '—'}</td>
+                                                        <td className="text-center py-2.5 px-2 text-orange-400">{op.high ? <CountLink href={operatorFindingsHref(op.user_id, 'HIGH')}>{op.high}</CountLink> : '—'}</td>
+                                                        <td className="text-center py-2.5 px-2 text-amber-400">{op.medium ? <CountLink href={operatorFindingsHref(op.user_id, 'MEDIUM')}>{op.medium}</CountLink> : '—'}</td>
+                                                        <td className="text-center py-2.5 px-2 text-blue-400">{op.low ? <CountLink href={operatorFindingsHref(op.user_id, 'LOW')}>{op.low}</CountLink> : '—'}</td>
                                                         <td className="text-center py-2.5 px-2 text-primary">{op.engagement_count}</td>
                                                         <td className="text-center py-2.5 px-2">
                                                             <span className="text-cyan-400">{op.testcases_executed}</span>

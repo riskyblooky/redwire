@@ -170,7 +170,9 @@ export interface TestCasePageParams {
     /** Detection result keys; any of them. */
     detection?: string[];
     created_by?: string;
+    /** Created on or after / on or before these days (UTC, inclusive). */
     created_after?: string;
+    created_before?: string;
     tree?: boolean;
     sort_by?: string;
     sort_order?: 'asc' | 'desc';

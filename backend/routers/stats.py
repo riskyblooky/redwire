@@ -257,9 +257,9 @@ async def get_user_activity(
         ActivityLog.action != 'updated_note'
     )
 
-    if start_date and end_date:
-        start = parse_iso_utc(start_date)
-        end = parse_iso_utc(end_date)
+    # A bare end date counts that whole day, as the other charts do.
+    start, end = _parse_date_range(start_date, end_date)
+    if start and end:
         query = query.where(ActivityLog.created_at >= start, ActivityLog.created_at <= end)
 
     query = _in_client(scope_to_assignments(query, ActivityLog.engagement_id, engagement_id, is_admin, allowed), ActivityLog.engagement_id, client_engs)
@@ -308,10 +308,11 @@ async def get_engagement_status(
         func.count(Engagement.id).label('count')
     ).group_by(Engagement.status)
 
-    # Apply date filtering if provided
-    if start_date and end_date:
-        start = parse_iso_utc(start_date)
-        end = parse_iso_utc(end_date)
+    # Engagements created in the range; a bare end date counts that whole
+    # day (it stopped at the day's first instant), so a bar matches the
+    # engagements list's created_after / created_before.
+    start, end = _parse_date_range(start_date, end_date)
+    if start and end:
         query = query.where(Engagement.created_at >= start, Engagement.created_at <= end)
 
     query = _in_client(scope_to_assignments(query, Engagement.id, engagement_id, is_admin, allowed), Engagement.id, client_engs)
@@ -448,6 +449,7 @@ async def get_engagement_metrics(
 
     # Findings per engagement
     fpe_query = select(
+        Engagement.id.label('engagement_id'),
         Engagement.name.label('engagement'),
         Engagement.client_name.label('client'),
         func.count(Finding.id).label('findings_count'),
@@ -465,6 +467,7 @@ async def get_engagement_metrics(
         {
             # Engagement + client names stripped in global mode for non-admins
             # so platform-wide leaderboards don't reveal who's the customer.
+            "engagement_id": None if strip_identifiers else r.engagement_id,
             "engagement": None if strip_identifiers else r.engagement,
             "client": None if strip_identifiers else r.client,
             "findings_count": r.findings_count,
@@ -473,11 +476,20 @@ async def get_engagement_metrics(
         for r in fpe_result.all()
     ]
 
-    # Engagements by client
+    # Engagements by client: one row per client record (as /client-stats
+    # groups), so a row maps onto the engagements list's client filter;
+    # engagements with no client record group by their free-text name.
+    from models.client import Client
+    client_key = case(
+        (Engagement.client_id.isnot(None), func.concat("id:", Engagement.client_id)),
+        else_=func.concat("name:", Engagement.client_name),
+    )
     client_query = select(
-        Engagement.client_name.label('client'),
+        func.max(func.coalesce(Client.name, Engagement.client_name)).label('client'),
+        func.max(Engagement.client_id).label('client_id'),
         func.count(Engagement.id).label('count')
-    ).group_by(Engagement.client_name).order_by(func.count(Engagement.id).desc()).limit(10)
+    ).select_from(Engagement).outerjoin(Client, Client.id == Engagement.client_id) \
+        .group_by(client_key).order_by(func.count(Engagement.id).desc(), client_key).limit(10)
     if start and end:
         client_query = client_query.where(Engagement.created_at >= start, Engagement.created_at <= end)
     client_query = scope_to_assignments(client_query, Engagement.id, None, is_admin, allowed)
@@ -485,6 +497,7 @@ async def get_engagement_metrics(
     by_client = [
         {
             "client": None if strip_identifiers else r.client,
+            "client_id": None if strip_identifiers else r.client_id,
             "count": r.count,
         }
         for r in client_result.all()

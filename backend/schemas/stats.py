@@ -84,6 +84,7 @@ class EngagementTypes(ResponseModel):
 
 
 class EngagementFindings(ResponseModel):
+    engagement_id: Optional[str] = None
     engagement: Optional[str] = None
     client: Optional[str] = None
     findings_count: int
@@ -92,6 +93,9 @@ class EngagementFindings(ResponseModel):
 
 class ClientCount(ResponseModel):
     client: Optional[str] = None
+    # The client record; None for a free-text client name (and when
+    # identifiers are stripped).
+    client_id: Optional[str] = None
     count: int
 
 

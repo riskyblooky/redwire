@@ -10,8 +10,16 @@ const UUID2 = '7a6b5c4d-3e2f-4a1b-8c9d-0e1f2a3b4c5d';
 describe('parseListFilters', () => {
     it('gives empty filters for an empty query', () => {
         expect(parseListFilters('findings', '')).toEqual({
-            severity: [], status: [], category: [], tag: [], created_after: '', created_before: '',
+            severity: [], status: [], category: [], tag: [], created_after: '', created_before: '', created_by_id: [],
             engagement_id: [], client_id: [], include_descendants: 'true',
+        });
+        expect(parseListFilters('testcases', '')).toEqual({
+            result: [], detection: [], category: [], tag: [], created_after: '', created_before: '',
+            engagement_id: [], client_id: [], include_descendants: 'true',
+        });
+        expect(parseListFilters('engagements', '')).toEqual({
+            status: [], type: [], tag: [], from: '', to: '', created_after: '', created_before: '',
+            client_id: [], include_descendants: 'true', include_proposed: 'false',
         });
         expect(parseListFilters('assets', '')).toEqual({
             asset_type: [], is_pwned: '', engagement_id: [], client_id: [], include_descendants: 'true',
@@ -72,7 +80,7 @@ describe('hasActiveFilters / clearedFilters', () => {
         const cleared = clearedFilters('findings');
         expect(serializeListFilters('findings', cleared)).toBe('');
         expect(Object.keys(cleared).sort()).toEqual(
-            ['category', 'client_id', 'created_after', 'created_before', 'engagement_id', 'include_descendants', 'severity', 'status', 'tag']);
+            ['category', 'client_id', 'created_after', 'created_before', 'created_by_id', 'engagement_id', 'include_descendants', 'severity', 'status', 'tag']);
     });
 });
 
@@ -99,6 +107,59 @@ describe('created range', () => {
         expect(filtersToApiParams(f)).toEqual({ created_after: '2026-11-13' });
         expect(listFilterHref('findings', { severity: ['HIGH'], created_after: '2026-11-13', created_before: '2026-12-13' }))
             .toBe('/findings?severity=HIGH&created_after=2026-11-13&created_before=2026-12-13');
+    });
+});
+
+describe('test case created range', () => {
+    it('reads, links and sends the day range like findings', () => {
+        const f = parseListFilters('testcases', 'created_after=2026-11-13&created_before=2026-12-13&created_before=bad');
+        expect([f.created_after, f.created_before]).toEqual(['2026-11-13', '2026-12-13']);
+        expect(parseListFilters('testcases', 'created_before=13/12/2026').created_before).toBe('');
+        expect(filtersToApiParams(f)).toEqual({ created_after: '2026-11-13', created_before: '2026-12-13' });
+        expect(listFilterHref('testcases', { category: ['Web'], result: ['passed', 'failed', 'no_result'], created_after: '2026-11-13', created_before: '2026-12-13' }))
+            .toBe('/testcases?result=passed&result=failed&result=no_result&category=Web&created_after=2026-11-13&created_before=2026-12-13');
+        expect(hasActiveFilters('testcases', parseListFilters('testcases', 'created_before=2026-12-13'))).toBe(true);
+    });
+});
+
+describe('findings created_by_id', () => {
+    it('keeps well-formed user ids, repeats, and sends them as a list', () => {
+        const f = parseListFilters('findings', `created_by_id=${UUID}&created_by_id=../x&created_by_id=${UUID2}`);
+        expect(f.created_by_id).toEqual([UUID, UUID2]);
+        expect(filtersToApiParams(f)).toEqual({ created_by_id: [UUID, UUID2] });
+        expect(listFilterHref('findings', { created_by_id: [UUID], created_after: '2026-11-13', created_before: '2026-12-13' }))
+            .toBe(`/findings?created_after=2026-11-13&created_before=2026-12-13&created_by_id=${UUID}`);
+    });
+});
+
+describe('engagements', () => {
+    it('reads status / type / client / created / proposed, dropping bad values', () => {
+        const f = parseListFilters('engagements',
+            `status=IN_PROGRESS&status=bogus&status=PROPOSED&type=Red%20Team&type=${'x'.repeat(101)}&client_id=${UUID}`
+            + '&include_descendants=false&created_after=2026-11-13&created_before=nope&from=2026-01-01&include_proposed=true');
+        expect(f.status).toEqual(['IN_PROGRESS', 'PROPOSED']);
+        expect(f.type).toEqual(['Red Team']);
+        expect(f.client_id).toEqual([UUID]);
+        expect(f.include_descendants).toBe('false');
+        expect([f.created_after, f.created_before, f.from]).toEqual(['2026-11-13', '', '2026-01-01']);
+        expect(f.include_proposed).toBe('true');
+        // An old link's single "all" status reads as no filter.
+        expect(parseListFilters('engagements', 'status=all&type=all').status).toEqual([]);
+    });
+
+    it('links the Stats engagement charts', () => {
+        expect(listFilterHref('engagements', { status: ['IN_PROGRESS'], client_id: [UUID], created_after: '2026-11-13', created_before: '2026-12-13' }))
+            .toBe(`/engagements?status=IN_PROGRESS&created_after=2026-11-13&created_before=2026-12-13&client_id=${UUID}`);
+        expect(listFilterHref('engagements', { type: ['Red Team'], include_proposed: 'true' }))
+            .toBe('/engagements?type=Red+Team&include_proposed=true');
+        expect(listFilterHref('engagements', { client_id: [UUID], include_descendants: 'false', include_proposed: 'false' }))
+            .toBe(`/engagements?client_id=${UUID}&include_descendants=false`);
+    });
+
+    it('counts filters and clears them all', () => {
+        expect(hasActiveFilters('engagements', parseListFilters('engagements', ''))).toBe(false);
+        expect(hasActiveFilters('engagements', parseListFilters('engagements', 'type=Pentest'))).toBe(true);
+        expect(serializeListFilters('engagements', clearedFilters('engagements'))).toBe('');
     });
 });
 

@@ -11,8 +11,9 @@
  *  - Per-row actions: view, add sub-test case, edit, delete
  *  - Real-time WebSocket updates for test case CRUD events
  *  - Deletion warns about children being promoted to root level
- *  - Filters (result, detection, category, tag, engagement, client) in the
- *    URL (lib/list-filters); while filtering the list is flat, like a search
+ *  - Filters (result, detection, category, created range, tag, engagement,
+ *    client) in the URL (lib/list-filters); while filtering the list is
+ *    flat, like a search
  *  - Saved views (personal, pinned ones as chips)
  */
 'use client';
@@ -53,6 +54,7 @@ import {
 import { ListFilterBar, FilterField, useScopeReference } from '@/components/lists/list-filter-bar';
 import { SavedViewsBar } from '@/components/lists/saved-views-bar';
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
+import { DateRangeFilter } from '@/components/ui/date-range-filter';
 import { useTags } from '@/lib/hooks/use-tags';
 import { useDetectionResultCatalog, useDetectionResults } from '@/lib/hooks/use-detection-results';
 import Link from 'next/link';
@@ -317,6 +319,10 @@ function TestCasesList() {
                                     selected={filters.category} onChange={(v) => setP({ category: v })}
                                     searchPlaceholder="Search categories…"
                                 />
+                            </FilterField>
+                            <FilterField label="Created">
+                                <DateRangeFilter from={filters.created_after} to={filters.created_before}
+                                    onChange={(from, to) => setP({ created_after: from, created_before: to })} />
                             </FilterField>
                             <FilterField label="Tags">
                                 <MultiSelectFilter

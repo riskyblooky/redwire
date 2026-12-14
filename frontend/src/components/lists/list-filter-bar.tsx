@@ -1,10 +1,11 @@
 'use client';
 
 /**
- * The filter row of the global Findings / Test Cases / Assets lists: the
- * list's own controls (passed as children), the shared Engagement and
- * Client pickers, the "include sub-clients" switch when a client is picked,
- * and "Clear filters". State lives in the URL (lib/list-filters).
+ * The filter row of the global Findings / Test Cases / Assets / Engagements
+ * lists: the list's own controls (passed as children), the shared
+ * Engagement (not on the engagements list) and Client pickers, the "include
+ * sub-clients" switch when a client is picked, and "Clear filters". State
+ * lives in the URL (lib/list-filters).
  */
 
 import { useMemo, type ReactNode } from 'react';
@@ -37,6 +38,20 @@ export function useScopeReference() {
     }, [engagements, clients]);
 }
 
+/** ``useScopeReference`` without the engagements (the engagements list,
+ *  which has no Engagement picker, needn't load them all). */
+export function useClientScopeReference(): ReturnType<typeof useScopeReference> {
+    const { data: clients } = useClients();
+    return useMemo(() => ({
+        engagementOptions: [],
+        clientOptions: (clients ?? [])
+            .map((c) => ({ value: c.id, label: c.name }))
+            .sort((a, b) => a.label.localeCompare(b.label)),
+        engagementIds: undefined,
+        clientIds: clients ? clients.map((c) => c.id) : undefined,
+    }), [clients]);
+}
+
 /** One labelled control of the filter row. */
 export function FilterField({ label, children }: { label: string; children: ReactNode }) {
     return (
@@ -48,10 +63,11 @@ export function FilterField({ label, children }: { label: string; children: Reac
 }
 
 export function ListFilterBar({
-    children, engagementIds, clientIds, includeDescendants, scope, active, onScopeChange, onClear,
+    children, engagementIds, clientIds, includeDescendants, scope, active, onScopeChange, onClear, trailing,
 }: {
     children?: ReactNode;
-    engagementIds: string[];
+    /** The Engagement picker's selection; omit it for no picker. */
+    engagementIds?: string[];
     clientIds: string[];
     includeDescendants: boolean;
     scope: ReturnType<typeof useScopeReference>;
@@ -59,18 +75,22 @@ export function ListFilterBar({
     active: boolean;
     onScopeChange: (patch: { engagement_id?: string[]; client_id?: string[]; include_descendants?: 'true' | 'false' }) => void;
     onClear: () => void;
+    /** Extra controls after the scope pickers (toggles, a result count). */
+    trailing?: ReactNode;
 }) {
     return (
         <div className="flex flex-wrap items-end gap-3">
             {children}
-            <FilterField label="Engagement">
-                <MultiSelectFilter
-                    label="All engagements" icon={Briefcase} countNoun="engagement"
-                    options={scope.engagementOptions} selected={engagementIds}
-                    onChange={(ids) => onScopeChange({ engagement_id: ids })}
-                    searchPlaceholder="Search engagements…" contentClassName="w-72"
-                />
-            </FilterField>
+            {engagementIds && (
+                <FilterField label="Engagement">
+                    <MultiSelectFilter
+                        label="All engagements" icon={Briefcase} countNoun="engagement"
+                        options={scope.engagementOptions} selected={engagementIds}
+                        onChange={(ids) => onScopeChange({ engagement_id: ids })}
+                        searchPlaceholder="Search engagements…" contentClassName="w-72"
+                    />
+                </FilterField>
+            )}
             <FilterField label="Client">
                 <MultiSelectFilter
                     label="All clients" icon={Building2} countNoun="client"
@@ -89,6 +109,7 @@ export function ListFilterBar({
                     Include sub-clients
                 </label>
             )}
+            {trailing}
             {active && (
                 <Button variant="ghost" size="sm" onClick={onClear}
                     className="h-8 text-xs text-muted-foreground hover:text-foreground hover:bg-accent">

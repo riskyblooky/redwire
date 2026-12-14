@@ -128,10 +128,14 @@ export interface EngagementsPageQuery {
     page?: number;      // 1-indexed
     pageSize?: number;
     q?: string;
-    status?: string;    // exact EngagementStatus value; omit or 'all' for no filter
-    type?: string;      // exact engagement_type; omit or 'all' for no filter
+    status?: string[];  // EngagementStatus values; any of them (empty: no filter)
+    type?: string[];    // engagement_type values; any of them (empty: no filter)
     startDateFrom?: string;   // ISO date
     startDateTo?: string;     // ISO date
+    createdAfter?: string;    // YYYY-MM-DD, created on or after (UTC)
+    createdBefore?: string;   // YYYY-MM-DD, created on or before (UTC)
+    clientIds?: string[];     // client ids; with includeDescendants (default) their sub-clients too
+    includeDescendants?: boolean;
     tagIds?: string[];        // filter to engagements carrying any of these tag ids
     sortBy?: 'name' | 'engagement_type' | 'status' | 'start_date' | 'end_date' | 'created_at';
     sortOrder?: 'asc' | 'desc';
@@ -148,17 +152,21 @@ export interface EngagementsPageQuery {
  * ``backend/routers/engagements.py::get_engagements``) — the returned page
  * already reflects the whole matching dataset, not just the current window.
  */
-export function useEngagementsPage(options?: EngagementsPageQuery) {
+export function useEngagementsPage(options?: EngagementsPageQuery, enabled: boolean = true) {
     const includeProposed = !!options?.includeProposed;
     const mine = !!options?.mine;
     const page = Math.max(1, options?.page ?? 1);
     const pageSize = options?.pageSize ?? 25;
     const skip = (page - 1) * pageSize;
     const q = options?.q?.trim() || '';
-    const statusFilter = options?.status && options.status !== 'all' ? options.status : '';
-    const typeFilter = options?.type && options.type !== 'all' ? options.type : '';
+    const statusFilter = options?.status ?? [];
+    const typeFilter = options?.type ?? [];
     const dateFrom = options?.startDateFrom || '';
     const dateTo = options?.startDateTo || '';
+    const createdAfter = options?.createdAfter || '';
+    const createdBefore = options?.createdBefore || '';
+    const clientIds = options?.clientIds ?? [];
+    const includeDescendants = options?.includeDescendants ?? true;
     const tagIds = options?.tagIds || [];
     const sortBy = options?.sortBy || 'start_date';
     const sortOrder = options?.sortOrder || 'desc';
@@ -166,7 +174,8 @@ export function useEngagementsPage(options?: EngagementsPageQuery) {
     return useQuery<EngagementsPage>({
         queryKey: ['engagements', 'page', {
             includeProposed, mine, page, pageSize, q, statusFilter, typeFilter,
-            dateFrom, dateTo, tagIds, sortBy, sortOrder,
+            dateFrom, dateTo, createdAfter, createdBefore, clientIds, includeDescendants,
+            tagIds, sortBy, sortOrder,
         }],
         queryFn: async () => {
             const params = new URLSearchParams();
@@ -175,10 +184,14 @@ export function useEngagementsPage(options?: EngagementsPageQuery) {
             if (includeProposed) params.set('include_proposed', 'true');
             if (mine) params.set('mine', 'true');
             if (q) params.set('q', q);
-            if (statusFilter) params.set('status', statusFilter);
-            if (typeFilter) params.set('type', typeFilter);
+            statusFilter.forEach((v) => params.append('status', v));
+            typeFilter.forEach((v) => params.append('type', v));
             if (dateFrom) params.set('start_date_from', dateFrom);
             if (dateTo) params.set('start_date_to', dateTo);
+            if (createdAfter) params.set('created_after', createdAfter);
+            if (createdBefore) params.set('created_before', createdBefore);
+            clientIds.forEach((v) => params.append('client_id', v));
+            if (clientIds.length && !includeDescendants) params.set('include_descendants', 'false');
             if (tagIds.length) params.set('tag_ids', tagIds.join(','));
             params.set('sort_by', sortBy);
             params.set('sort_order', sortOrder);
@@ -187,6 +200,7 @@ export function useEngagementsPage(options?: EngagementsPageQuery) {
         },
         staleTime: 30_000,
         placeholderData: (prev) => prev,
+        enabled,
     });
 }
 

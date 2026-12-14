@@ -1,5 +1,5 @@
 """Saved view: a named filter set for one of the global record lists
-(findings, test cases, assets), personal to its owner.
+(findings, test cases, assets, engagements), personal to its owner.
 
 The view stores the list's URL query string as the list page writes it
 (``severity=CRITICAL&client_id=...``), so opening a view is navigating to
@@ -14,7 +14,7 @@ from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, UniqueConst
 from database import AuditMixin, Base
 
 # The lists a view can belong to (the URL path of each list page).
-SAVED_VIEW_RESOURCES = ("findings", "testcases", "assets")
+SAVED_VIEW_RESOURCES = ("findings", "testcases", "assets", "engagements")
 
 SAVED_VIEW_NAME_MAX = 100
 SAVED_VIEW_QUERY_MAX = 2000
