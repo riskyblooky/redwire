@@ -7,6 +7,7 @@ interface OverviewStats {
     active_engagements: number;
     total_evidence: number;
     critical_high_findings: number;
+    critical_findings: number;
     active_users: number;
     total_users: number;
     avg_cvss: number;

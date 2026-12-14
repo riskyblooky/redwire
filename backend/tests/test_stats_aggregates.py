@@ -36,3 +36,11 @@ async def test_stats_aggregates(client, db_session, make_user, authenticate_as):
     ov = (await client.get("/stats/overview", params={"engagement_id": eng.id})).json()
     assert ov["total_evidence"] == 1
     assert ov["avg_cvss"] == 4.0, ov
+    # The Stats "N critical" subtitle: critical only (critical_high_findings
+    # still counts critical + high for API callers).
+    high = Finding(id=str(uuid.uuid4()), engagement_id=eng.id, title="high", description="d",
+                   severity=Severity.HIGH, created_by=admin.id)
+    db_session.add(high)
+    await db_session.flush()
+    ov = (await client.get("/stats/overview", params={"engagement_id": eng.id})).json()
+    assert ov["critical_findings"] == 1 and ov["critical_high_findings"] == 2, ov

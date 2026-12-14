@@ -97,6 +97,7 @@ async def get_overview_stats(
     critical_high_query = select(func.count(Finding.id)).where(
         Finding.severity.in_([Severity.CRITICAL, Severity.HIGH])
     )
+    critical_query = select(func.count(Finding.id)).where(Finding.severity == Severity.CRITICAL)
 
     # Avg CVSS
     avg_cvss_query = select(func.avg(_numeric_cvss())).where(Finding.cvss_score.isnot(None))
@@ -116,6 +117,7 @@ async def get_overview_stats(
     active_engagements_query = _in_client(scope_to_assignments(active_engagements_query, Engagement.id, engagement_id, is_admin, allowed), Engagement.id, client_engs)
     evidence_query = _in_client(scope_to_assignments(evidence_query, evidence_engagement, engagement_id, is_admin, allowed), evidence_engagement, client_engs)
     critical_high_query = _in_client(scope_to_assignments(critical_high_query, Finding.engagement_id, engagement_id, is_admin, allowed), Finding.engagement_id, client_engs)
+    critical_query = _in_client(scope_to_assignments(critical_query, Finding.engagement_id, engagement_id, is_admin, allowed), Finding.engagement_id, client_engs)
     avg_cvss_query = _in_client(scope_to_assignments(avg_cvss_query, Finding.engagement_id, engagement_id, is_admin, allowed), Finding.engagement_id, client_engs)
     user_activity_query = _in_client(scope_to_assignments(user_activity_query, Finding.engagement_id, engagement_id, is_admin, allowed), Finding.engagement_id, client_engs)
     
@@ -125,6 +127,7 @@ async def get_overview_stats(
     active_engagements = (await db.execute(active_engagements_query)).scalar()
     total_evidence = (await db.execute(evidence_query)).scalar()
     critical_high_findings = (await db.execute(critical_high_query)).scalar()
+    critical_findings = (await db.execute(critical_query)).scalar()
     avg_cvss = (await db.execute(avg_cvss_query)).scalar()
     active_users = (await db.execute(user_activity_query)).scalar()
     total_users = (await db.execute(total_users_query)).scalar()
@@ -135,6 +138,7 @@ async def get_overview_stats(
         "active_engagements": active_engagements,
         "total_evidence": total_evidence,
         "critical_high_findings": critical_high_findings,
+        "critical_findings": critical_findings,
         "active_users": active_users,
         "total_users": total_users,
         "avg_cvss": round(avg_cvss, 1) if avg_cvss else 0,

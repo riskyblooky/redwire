@@ -341,7 +341,7 @@ export default function AnalyticsOverview() {
                         {/* KPI Cards */}
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                             <StatCard title="Total Findings" href={findingsHref} value={overviewQ.isError ? '—' : overviewLoading ? '...' : overview?.total_findings || 0}
-                                subtitle={`${overview?.critical_high_findings || 0} critical`}
+                                subtitle={`${overview?.critical_findings || 0} critical`}
                                 icon={FileText} color="text-blue-400" bgColor="bg-blue-500/10" />
                             <StatCard title="Active Engagements" value={overviewQ.isError ? '—' : overviewLoading ? '...' : overview?.active_engagements || 0}
                                 subtitle={`${overview?.total_engagements || 0} total`}

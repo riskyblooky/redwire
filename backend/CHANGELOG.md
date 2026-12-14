@@ -35,6 +35,7 @@ section becomes one release entry.
 - **Stats › Clients groups by client record.** `/stats/client-stats` has one row per client (named from the client, with its `client_id`) instead of one per free-text client name, so renamed clients and differently-spelled names no longer split. Engagements with no client record still group by their client name.
 
 ### Fixed
+- **Stats › Total Findings "N critical"** counted critical and high findings together. It now counts critical only (the API adds `critical_findings`; `critical_high_findings` is unchanged).
 - **The dashboard severity chart counts today.** Its date range stopped at the first instant of the end day, unlike the status and category charts.
 - **Calendar metrics.** "Active Engagements" read 0 and completed engagements still counted as ending soon, because the page compared statuses in the wrong case. It now counts planning, in-progress and reporting engagements, as the rest of the app does.
 - **Automations: notify a role.** The role list offered "Viewer", which isn't a role, so the rule couldn't be saved. It now lists Admin, Read-only Admin, Team Lead, Operator and Read-only.

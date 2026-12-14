@@ -14,6 +14,7 @@ class OverviewStats(ResponseModel):
     active_engagements: int
     total_evidence: int
     critical_high_findings: int
+    critical_findings: int
     active_users: int
     total_users: int
     avg_cvss: float
