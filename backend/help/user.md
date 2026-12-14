@@ -531,6 +531,10 @@ email, add tags). **Org Rules** need `automation_view` to see and
   a short reason (the webhook's HTTP status or connection error, how many
   people were notified). Webhook URLs are shown masked and their headers
   and bodies aren't kept. The newest 200 runs per rule are kept.
+- **History tab.** Every rule's runs in one list, newest first: org rules
+  if you have `automation_view`, plus your own personal rules. Filter by
+  status, org or personal, or search by rule name or the record it fired
+  on; click a rule name to see only that rule's runs.
 - **Test (dry run).** **Test** (needs `automation_edit`) evaluates the rule
   against a recent matching event you can see, or, for a time-based
   trigger, an engagement it's due on today. It shows which conditions

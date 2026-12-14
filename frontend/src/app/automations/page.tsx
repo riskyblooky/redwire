@@ -63,6 +63,7 @@ import {
 import { PersonalRuleEditor } from '@/components/automations/personal-rule-editor';
 import { AutomationStatusBadge, RuleRunsDialog } from '@/components/automations/rule-runs-dialog';
 import { RuleTestDialog } from '@/components/automations/rule-test-dialog';
+import { RunHistoryPanel } from '@/components/automations/run-history-panel';
 import { ACTION_LABELS } from '@/lib/automation-actions';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useUsers } from '@/lib/hooks/use-users';
@@ -955,8 +956,12 @@ export default function AutomationsPage() {
     const triggerRule = useTriggerAutomation();
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
+    const [tab, setTab] = useState<'org' | 'personal' | 'history'>('org');
+    const showHistory = tab === 'history';
+    // The rule list the page is on (History keeps the last one for the header).
     const [scopeChoice, setScope] = useState<'org' | 'personal'>('org');
     const scope = canViewOrg ? scopeChoice : 'personal';
+    const activeTab = showHistory ? 'history' : scope;
     const [editorOpen, setEditorOpen] = useState(false);
     const [personalEditorOpen, setPersonalEditorOpen] = useState(false);
     const [editingRule, setEditingRule] = useState<AutomationRule | null>(null);
@@ -1025,20 +1030,28 @@ export default function AutomationsPage() {
             <PageShell width="medium">
                 {/* Header */}
                 <PageHeader icon={Zap} title="Automations" subtitle={<>{(rules || []).length} {pluralize((rules || []).length, 'rule')} • {enabledCount} active</>} actions={<>
-                    {canCreate && <Button onClick={handleCreate} className="bg-primary hover:bg-primary/90 text-white gap-2" {...track('automation.create')}>
+                    {canCreate && !showHistory && <Button onClick={handleCreate} className="bg-primary hover:bg-primary/90 text-white gap-2" {...track('automation.create')}>
                         <Plus className="h-4 w-4" />
                         {scope === 'personal' ? 'New Personal Rule' : 'New Rule'}
                     </Button>}
                 </>} />
 
                 {/* Scope tabs */}
-                <Tabs value={scope} onValueChange={(v) => { setScope(v as typeof scope); setSearch(''); }} className="mb-4">
+                <Tabs value={activeTab} onValueChange={(v) => {
+                    setTab(v as typeof tab);
+                    if (v !== 'history') setScope(v as typeof scope);
+                    setSearch('');
+                }} className="mb-4">
                     <SubTabsList>
                         {canViewOrg && <SubTabsTrigger value="org" icon={Shield} count={(orgRules || []).length}>Org Rules</SubTabsTrigger>}
                         <SubTabsTrigger value="personal" icon={Bell} count={(personalRules || []).length}>My Rules</SubTabsTrigger>
+                        <SubTabsTrigger value="history" icon={History}>History</SubTabsTrigger>
                     </SubTabsList>
                 </Tabs>
 
+                {showHistory ? (
+                    <RunHistoryPanel triggers={triggers || []} canViewOrg={canViewOrg} />
+                ) : <>
                 {/* Search */}
                 {(rules || []).length > 0 && (
                     <div className="relative mb-4">
@@ -1075,6 +1088,7 @@ export default function AutomationsPage() {
                     <ListPagination {...rulePage.pager} />
                     </>
                 )}
+                </>}
 
                 {editorOpen && (
                     <RuleEditor open={editorOpen}

@@ -267,6 +267,12 @@ class AutomationRunResponse(ResponseModel):
     action_results: list[AutomationActionResult]
 
 
+class AutomationRunLogEntry(AutomationRunResponse):
+    """A run in the all-rules history: the run plus which rule fired."""
+    rule_name: str
+    rule_is_personal: bool = False
+
+
 class AutomationTestRequest(BaseModel):
     """Dry run: ``event_id`` is one of GET /automations/{id}/test-events
     (an activity-log id, or "sched:<engagement>:<occurrence>" for a

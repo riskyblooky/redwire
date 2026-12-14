@@ -29,6 +29,7 @@ from schemas.automation import (
 from schemas.automation import (
     AutomationDryRunResponse,
     AutomationRuleResponse,
+    AutomationRunLogEntry,
     AutomationRunResponse,
     AutomationTestEvents,
     AutomationTestRequest,
@@ -201,6 +202,57 @@ async def list_rules(
                                         count_from=AutomationRule, filters=filters, order=order)
     # Every rule when no limit is sent; the total is in the body and X-Total-Count.
     return listing.page(await _with_last_runs(db, [_rule_to_dict(r[0]) for r in rows]), page)
+
+
+@router.get("/runs", response_model=Page[AutomationRunLogEntry])
+async def list_all_runs(
+    response: Response,
+    status_filter: Optional[List[str]] = Query(None, alias="status"),
+    trigger_type: Optional[List[str]] = Query(None),
+    rule_id: Optional[str] = Query(None, max_length=64),
+    scope: Optional[str] = Query(None, pattern="^(org|personal)$"),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    page: listing.ListParams = Depends(listing.list_params(default_limit=50)),
+):
+    """Every rule's run log in one list, newest first. Covers the rules the
+    caller can open: org rules with automation_view, plus their own
+    personal rules (never anyone else's). ``scope`` narrows to one side;
+    ``q`` searches the rule name and the record the run fired on."""
+    can_org = await has_global_permission(current_user, Permission.AUTOMATION_VIEW, db)
+    own = AutomationRule.owner_user_id == current_user.id
+    org = AutomationRule.owner_user_id.is_(None)
+    if scope == "org":
+        if not can_org:
+            raise permission_denied(Permission.AUTOMATION_VIEW, "view org automation runs")
+        visible = org
+    elif scope == "personal":
+        visible = own
+    else:
+        visible = (org | own) if can_org else own
+    filters = [visible]
+    if status_filter:
+        filters.append(AutomationRun.status.in_([s.upper() for s in status_filter]))
+    if trigger_type:
+        filters.append(AutomationRun.trigger_type.in_(trigger_type))
+    if rule_id:
+        filters.append(AutomationRun.rule_id == rule_id)
+    if page.q:
+        filters.append(listing.search_clause(page.q, [AutomationRule.name, AutomationRun.resource_name]))
+    joined = AutomationRun.__table__.join(AutomationRule.__table__, AutomationRun.rule_id == AutomationRule.id)
+    query = (select(AutomationRun, AutomationRule.name, AutomationRule.owner_user_id)
+             .join(AutomationRule, AutomationRun.rule_id == AutomationRule.id).where(*filters))
+    order = listing.order_keys(page, {"started_at": AutomationRun.started_at,
+                                      "rule": func.lower(AutomationRule.name),
+                                      "status": AutomationRun.status},
+                               default="started_at", default_descending=True, pk=AutomationRun.id)
+    rows = await listing.count_and_page(db, response, query, page, count_from=joined, filters=filters, order=order)
+    items = []
+    for run, name, owner in rows:
+        item = AutomationRunResponse.model_validate(run).model_dump()
+        item.update(rule_name=name, rule_is_personal=owner is not None)
+        items.append(item)
+    return listing.page(items, page)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=AutomationRuleResponse)

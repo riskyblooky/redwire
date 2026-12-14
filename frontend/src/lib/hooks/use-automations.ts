@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import api from '@/lib/api';
 
 export interface AutomationCondition {
@@ -220,6 +220,41 @@ export function useAutomationRuns(ruleId: string | null, limit = 50) {
             return data;
         },
         enabled: !!ruleId,
+    });
+}
+
+/** A run in the all-rules history, with the rule that fired. */
+export interface AutomationRunLogEntry extends AutomationRun {
+    rule_name: string;
+    rule_is_personal: boolean;
+}
+
+export interface AutomationRunFilters {
+    page: number;
+    pageSize: number;
+    status?: AutomationRunStatus | null;
+    scope?: 'org' | 'personal' | null;
+    ruleId?: string | null;
+    q?: string;
+}
+
+/** Every visible rule's runs, newest first: org rules (automation_view) and
+ *  the caller's own personal rules. Server-paged. */
+export function useAllAutomationRuns(f: AutomationRunFilters) {
+    return useQuery<{ items: AutomationRunLogEntry[]; total: number }>({
+        queryKey: ['automations', 'runs', f],
+        staleTime: 30_000,
+        placeholderData: keepPreviousData,
+        queryFn: async () => {
+            const { data } = await api.get('/automations/runs', {
+                params: {
+                    skip: (f.page - 1) * f.pageSize, limit: f.pageSize,
+                    status: f.status || undefined, scope: f.scope || undefined,
+                    rule_id: f.ruleId || undefined, q: f.q || undefined,
+                },
+            });
+            return data;
+        },
     });
 }
 

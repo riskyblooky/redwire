@@ -41,6 +41,110 @@ function summary(run: AutomationRun): string {
     return parts.length ? parts.join(', ') : 'no actions';
 }
 
+type LogRun = AutomationRun & { rule_name?: string; rule_is_personal?: boolean };
+
+/** The run table shared by one rule's dialog and the all-rules History tab;
+ *  ``showRule`` adds the Rule column (click a name to filter to that rule). */
+export function RunsTable({
+    runs,
+    triggerLabel,
+    showRule = false,
+    onRuleClick,
+}: {
+    runs: LogRun[];
+    triggerLabel: (trigger: string) => string;
+    showRule?: boolean;
+    onRuleClick?: (run: LogRun) => void;
+}) {
+    const [expanded, setExpanded] = useState<Set<string>>(new Set());
+    const toggle = (id: string) => setExpanded(prev => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id); else next.add(id);
+        return next;
+    });
+    return (
+        <Table>
+            <TableHeader>
+                <TableRow className="border-slate-800 hover:bg-transparent">
+                    <TableHead className="w-6" />
+                    <TableHead className="text-slate-400">Started</TableHead>
+                    {showRule && <TableHead className="text-slate-400">Rule</TableHead>}
+                    <TableHead className="text-slate-400">Status</TableHead>
+                    <TableHead className="text-slate-400">Trigger</TableHead>
+                    <TableHead className="text-slate-400">On</TableHead>
+                    <TableHead className="text-slate-400">Actions</TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {runs.map((run: LogRun) => {
+                    const open = expanded.has(run.id);
+                    return (
+                        <Fragment key={run.id}>
+                            <TableRow
+                                className="border-slate-800 cursor-pointer hover:bg-accent/40"
+                                onClick={() => toggle(run.id)}
+                            >
+                                <TableCell className="text-slate-500">
+                                    <button type="button" aria-expanded={open}
+                                        aria-label={open ? 'Hide action results' : 'Show action results'}
+                                        onClick={(e) => { e.stopPropagation(); toggle(run.id); }}
+                                        className="rounded p-0.5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                                        {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                                    </button>
+                                </TableCell>
+                                <TableCell className="text-xs text-slate-300 whitespace-nowrap">
+                                    {formatDateTime(run.started_at)}
+                                    {duration(run) && <span className="text-slate-500"> · {duration(run)}</span>}
+                                </TableCell>
+                                {showRule && (
+                                    <TableCell className="text-xs max-w-[200px]">
+                                        {onRuleClick ? (
+                                            <button type="button" onClick={(e) => { e.stopPropagation(); onRuleClick(run); }}
+                                                className="text-slate-200 hover:text-white hover:underline truncate max-w-full text-left"
+                                                title={`Show only "${run.rule_name}"`}>
+                                                {run.rule_name}
+                                            </button>
+                                        ) : <span className="text-slate-200 truncate">{run.rule_name}</span>}
+                                        {run.rule_is_personal && <span className="ml-1.5 text-[10px] text-slate-500">personal</span>}
+                                    </TableCell>
+                                )}
+                                <TableCell><AutomationStatusBadge status={run.status} /></TableCell>
+                                <TableCell className="text-xs text-slate-300">{triggerLabel(run.trigger_type)}</TableCell>
+                                <TableCell className="text-xs text-slate-300 max-w-[220px] truncate" title={run.resource_name || ''}>
+                                    {run.resource_name || run.resource_type || '—'}
+                                </TableCell>
+                                <TableCell className="text-xs text-slate-400">{summary(run)}</TableCell>
+                            </TableRow>
+                            {open && (
+                                <TableRow className="border-slate-800 hover:bg-transparent">
+                                    <TableCell />
+                                    <TableCell colSpan={showRule ? 6 : 5} className="pb-3">
+                                        {run.action_results.length === 0 ? (
+                                            <p className="text-xs text-slate-500">The rule has no actions.</p>
+                                        ) : (
+                                            <ul className="space-y-1.5">
+                                                {run.action_results.map(r => (
+                                                    <li key={r.index} className="flex items-start gap-2 text-xs">
+                                                        <AutomationStatusBadge status={r.status} className="shrink-0" />
+                                                        <span className="text-slate-200 font-medium shrink-0">
+                                                            {r.index + 1}. {actionLabel(r.type)}
+                                                        </span>
+                                                        {r.detail && <span className="text-slate-400 break-all">{r.detail}</span>}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                        </Fragment>
+                    );
+                })}
+            </TableBody>
+        </Table>
+    );
+}
+
 export function RuleRunsDialog({
     rule,
     triggers,
@@ -51,14 +155,8 @@ export function RuleRunsDialog({
     onClose: () => void;
 }) {
     const { data, isLoading, isError } = useAutomationRuns(rule.id);
-    const [expanded, setExpanded] = useState<Set<string>>(new Set());
     const runs = data?.items || [];
     const triggerLabel = (t: string) => (t === 'manual' ? 'Run now' : triggers.find(x => x.value === t)?.label || t);
-    const toggle = (id: string) => setExpanded(prev => {
-        const next = new Set(prev);
-        if (next.has(id)) next.delete(id); else next.add(id);
-        return next;
-    });
 
     return (
         <Dialog open onOpenChange={(v) => !v && onClose()}>
@@ -81,72 +179,7 @@ export function RuleRunsDialog({
                 ) : runs.length === 0 ? (
                     <div className="py-10 text-center text-sm text-slate-500">This rule hasn&apos;t fired yet.</div>
                 ) : (
-                    <Table>
-                        <TableHeader>
-                            <TableRow className="border-slate-800 hover:bg-transparent">
-                                <TableHead className="w-6" />
-                                <TableHead className="text-slate-400">Started</TableHead>
-                                <TableHead className="text-slate-400">Status</TableHead>
-                                <TableHead className="text-slate-400">Trigger</TableHead>
-                                <TableHead className="text-slate-400">On</TableHead>
-                                <TableHead className="text-slate-400">Actions</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {runs.map(run => {
-                                const open = expanded.has(run.id);
-                                return (
-                                    <Fragment key={run.id}>
-                                        <TableRow
-                                            className="border-slate-800 cursor-pointer hover:bg-accent/40"
-                                            onClick={() => toggle(run.id)}
-                                        >
-                                            <TableCell className="text-slate-500">
-                                                <button type="button" aria-expanded={open}
-                                                    aria-label={open ? 'Hide action results' : 'Show action results'}
-                                                    onClick={(e) => { e.stopPropagation(); toggle(run.id); }}
-                                                    className="rounded p-0.5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                                                    {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                                                </button>
-                                            </TableCell>
-                                            <TableCell className="text-xs text-slate-300 whitespace-nowrap">
-                                                {formatDateTime(run.started_at)}
-                                                {duration(run) && <span className="text-slate-500"> · {duration(run)}</span>}
-                                            </TableCell>
-                                            <TableCell><AutomationStatusBadge status={run.status} /></TableCell>
-                                            <TableCell className="text-xs text-slate-300">{triggerLabel(run.trigger_type)}</TableCell>
-                                            <TableCell className="text-xs text-slate-300 max-w-[220px] truncate" title={run.resource_name || ''}>
-                                                {run.resource_name || run.resource_type || '—'}
-                                            </TableCell>
-                                            <TableCell className="text-xs text-slate-400">{summary(run)}</TableCell>
-                                        </TableRow>
-                                        {open && (
-                                            <TableRow className="border-slate-800 hover:bg-transparent">
-                                                <TableCell />
-                                                <TableCell colSpan={5} className="pb-3">
-                                                    {run.action_results.length === 0 ? (
-                                                        <p className="text-xs text-slate-500">The rule has no actions.</p>
-                                                    ) : (
-                                                        <ul className="space-y-1.5">
-                                                            {run.action_results.map(r => (
-                                                                <li key={r.index} className="flex items-start gap-2 text-xs">
-                                                                    <AutomationStatusBadge status={r.status} className="shrink-0" />
-                                                                    <span className="text-slate-200 font-medium shrink-0">
-                                                                        {r.index + 1}. {actionLabel(r.type)}
-                                                                    </span>
-                                                                    {r.detail && <span className="text-slate-400 break-all">{r.detail}</span>}
-                                                                </li>
-                                                            ))}
-                                                        </ul>
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        )}
-                                    </Fragment>
-                                );
-                            })}
-                        </TableBody>
-                    </Table>
+                    <RunsTable runs={runs} triggerLabel={triggerLabel} />
                 )}
             </DialogContent>
         </Dialog>
