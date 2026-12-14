@@ -106,6 +106,8 @@ const TRIGGER_ICONS: Record<string, LucideIcon> = {
     infra_assigned: Server,
     domain_burned: Flame,
     domain_expiring: Clock,
+    server_burned: Flame,
+    server_expiring: Clock,
     engagement_ending: CalendarClock,
     phase_overdue: AlertTriangle,
     cleanup_pending_at_reporting: Trash,

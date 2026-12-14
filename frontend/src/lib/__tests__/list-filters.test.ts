@@ -11,7 +11,7 @@ describe('parseListFilters', () => {
     it('gives empty filters for an empty query', () => {
         expect(parseListFilters('findings', '')).toEqual({
             severity: [], status: [], category: [], tag: [], created_after: '', created_before: '', created_by_id: [],
-            engagement_id: [], client_id: [], include_descendants: 'true',
+            import_id: '', engagement_id: [], client_id: [], include_descendants: 'true',
         });
         expect(parseListFilters('testcases', '')).toEqual({
             result: [], detection: [], category: [], tag: [], created_after: '', created_before: '',
@@ -22,7 +22,7 @@ describe('parseListFilters', () => {
             client_id: [], include_descendants: 'true', include_proposed: 'false',
         });
         expect(parseListFilters('assets', '')).toEqual({
-            asset_type: [], is_pwned: '', engagement_id: [], client_id: [], include_descendants: 'true',
+            asset_type: [], is_pwned: '', import_id: '', engagement_id: [], client_id: [], include_descendants: 'true',
         });
     });
 
@@ -48,7 +48,7 @@ describe('parseListFilters', () => {
 
     it('ignores keys of other lists and the page keys', () => {
         const f = parseListFilters('assets', 'severity=HIGH&q=x&page=3&asset_type=Host');
-        expect(f).toEqual({ asset_type: ['Host'], is_pwned: '', engagement_id: [], client_id: [], include_descendants: 'true' });
+        expect(f).toEqual({ asset_type: ['Host'], is_pwned: '', import_id: '', engagement_id: [], client_id: [], include_descendants: 'true' });
     });
 });
 
@@ -80,7 +80,7 @@ describe('hasActiveFilters / clearedFilters', () => {
         const cleared = clearedFilters('findings');
         expect(serializeListFilters('findings', cleared)).toBe('');
         expect(Object.keys(cleared).sort()).toEqual(
-            ['category', 'client_id', 'created_after', 'created_before', 'created_by_id', 'engagement_id', 'include_descendants', 'severity', 'status', 'tag']);
+            ['category', 'client_id', 'created_after', 'created_before', 'created_by_id', 'engagement_id', 'import_id', 'include_descendants', 'severity', 'status', 'tag']);
     });
 });
 
@@ -129,6 +129,18 @@ describe('findings created_by_id', () => {
         expect(filtersToApiParams(f)).toEqual({ created_by_id: [UUID, UUID2] });
         expect(listFilterHref('findings', { created_by_id: [UUID], created_after: '2026-11-13', created_before: '2026-12-13' }))
             .toBe(`/findings?created_after=2026-11-13&created_before=2026-12-13&created_by_id=${UUID}`);
+    });
+});
+
+describe('import_id (what one scanner import created)', () => {
+    it('keeps a well-formed id on findings and assets and sends it', () => {
+        const f = parseListFilters('findings', `import_id=${UUID}`);
+        expect(f.import_id).toBe(UUID);
+        expect(filtersToApiParams(f)).toEqual({ import_id: UUID });
+        expect(hasActiveFilters('findings', f)).toBe(true);
+        expect(parseListFilters('assets', 'import_id=../x').import_id).toBe('');
+        expect(listFilterHref('assets', { import_id: UUID, engagement_id: [UUID2] }))
+            .toBe(`/assets?import_id=${UUID}&engagement_id=${UUID2}`);
     });
 });
 

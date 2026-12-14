@@ -3,6 +3,7 @@
 
 import re
 from datetime import date
+from decimal import Decimal
 from typing import Any, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -12,6 +13,7 @@ from schemas._field_limits import (
     HOSTNAME, ID_LIST, LONG_TEXT, NARROW_LABEL, NOTE, SHORT_ENUM_STR, UUID_FIELD,
 )
 from schemas.base import Instant, ResponseModel
+from schemas.infra import COST_PERIOD, CostAmount, InfraUsage, normalize_cost_period
 
 DOMAIN_STATUSES = tuple(s.value for s in InfraDomainStatus)
 
@@ -60,11 +62,14 @@ class InfraDomainCreate(BaseModel):
     health_notes: Optional[str] = Field(None, max_length=NOTE)
     dns_provider: Optional[str] = Field(None, max_length=NARROW_LABEL)
     notes: Optional[str] = Field(None, max_length=LONG_TEXT)
+    cost_amount: Optional[Decimal] = CostAmount()
+    cost_period: Optional[str] = Field(None, max_length=COST_PERIOD)
     # Servers (infra item ids) the domain points at.
     server_ids: Optional[List[str]] = Field(None, max_length=ID_LIST)
 
     _v_name = field_validator("name")(normalize_domain)
     _v_status = field_validator("status")(_status)
+    _v_cost_period = field_validator("cost_period")(normalize_cost_period)
 
 
 class InfraDomainUpdate(BaseModel):
@@ -82,7 +87,11 @@ class InfraDomainUpdate(BaseModel):
     health_notes: Optional[str] = Field(None, max_length=NOTE)
     dns_provider: Optional[str] = Field(None, max_length=NARROW_LABEL)
     notes: Optional[str] = Field(None, max_length=LONG_TEXT)
+    cost_amount: Optional[Decimal] = CostAmount()
+    cost_period: Optional[str] = Field(None, max_length=COST_PERIOD)
     server_ids: Optional[List[str]] = Field(None, max_length=ID_LIST)
+
+    _v_cost_period = field_validator("cost_period")(normalize_cost_period)
 
     @field_validator("name")
     @classmethod
@@ -132,6 +141,12 @@ class InfraDomainResponse(ResponseModel):
     last_dns_check_at: Optional[Instant] = None
     last_dns_check_result: Optional[dict[str, Any]] = None
     last_expiry_notice_days: Optional[int] = None
+    cost_amount: Optional[float] = None
+    cost_period: Optional[str] = None
+    # cost_amount as a monthly run rate (yearly / 12; none for one-time).
+    monthly_cost: Optional[float] = None
+    # Filled in by the list and detail reads (None elsewhere).
+    usage: Optional[InfraUsage] = None
     servers: List[InfraDomainServerRef] = []
     created_at: Instant
     updated_at: Instant
@@ -220,8 +235,122 @@ class DnsCheckResponse(ResponseModel):
 
 class InfraSettingsResponse(ResponseModel):
     dns_check_enabled: bool
+    # ISO 4217 code every infra cost is in (one org currency).
+    currency: str = "USD"
 
 
 class InfraSettingsUpdate(BaseModel):
-    dns_check_enabled: bool
+    """Only the settings sent change."""
+    dns_check_enabled: Optional[bool] = None
+    currency: Optional[str] = Field(None, max_length=3)
+
+    @field_validator("currency")
+    @classmethod
+    def _v_currency(cls, v):
+        if v is None:
+            raise ValueError("currency can't be cleared")
+        v = v.strip().upper()
+        if not re.fullmatch(r"[A-Z]{3}", v):
+            raise ValueError("currency must be a three-letter ISO 4217 code (e.g. USD, EUR)")
+        return v
+
+
+# ── Summary strip ───────────────────────────────────────────────
+
+class InfraKindSummary(ResponseModel):
+    total: int
+    in_use: int        # has a current assignment (any engagement)
+    idle: int          # live (not decommissioned / retired / expired) and not in use
+    burned: int
+    expiring_30: int   # expires within 30 days (or lapsed but not yet marked expired)
+
+
+class InfraSummaryResponse(ResponseModel):
+    currency: str
+    servers: InfraKindSummary
+    domains: InfraKindSummary
+    # Monthly run rate of live servers and domains (yearly / 12, one-time
+    # costs left out), and the part of it on items not in use.
+    monthly_spend: float
+    idle_monthly_spend: float
+
+
+# ── Bulk ────────────────────────────────────────────────────────
+
+BULK_MAX = 200
+BULK_TEXT_MAX = BULK_MAX * 300
+
+
+class InfraDomainBulkAdd(BaseModel):
+    """Pasted domains, one per line (or separated by spaces, commas or
+    semicolons; ``#`` starts a comment). The other fields apply to every
+    domain created. Existing names are skipped, invalid ones reported."""
+    text: str = Field(..., max_length=BULK_TEXT_MAX)
+    registrar: Optional[str] = Field(None, max_length=NARROW_LABEL)
+    purchased_on: Optional[date] = None
+    expires_on: Optional[date] = None
+    auto_renew: bool = False
+    status: str = Field(InfraDomainStatus.AVAILABLE.value, max_length=SHORT_ENUM_STR)
+    dns_provider: Optional[str] = Field(None, max_length=NARROW_LABEL)
+    cost_amount: Optional[Decimal] = CostAmount()
+    cost_period: Optional[str] = Field(None, max_length=COST_PERIOD)
+
+    _v_status = field_validator("status")(_status)
+    _v_cost_period = field_validator("cost_period")(normalize_cost_period)
+
+
+class InfraBulkInvalid(ResponseModel):
+    value: str
+    error: str
+
+
+class InfraDomainBulkAddResponse(ResponseModel):
+    created: List[InfraDomainResponse] = []
+    existing: List[str] = []     # already registered: skipped
+    duplicates: List[str] = []   # repeated in the paste: added once
+    invalid: List[InfraBulkInvalid] = []
+
+
+class InfraBulkAction(BaseModel):
+    """One action on many servers or domains.
+
+    - ``set_status``: ``status`` (a server or domain status) on each.
+    - ``burn``: status BURNED, burned_on today unless already set, and
+      ``burned_reason`` when given.
+    - ``end_assignments``: end each one's current assignments (on
+      ``ended_on``, today by default); assignments on engagements the caller
+      can't view are left alone and reported as skipped."""
+    kind: Literal["server", "domain"]
+    action: Literal["set_status", "burn", "end_assignments"]
+    ids: List[str] = Field(..., min_length=1, max_length=BULK_MAX)
+    status: Optional[str] = Field(None, max_length=SHORT_ENUM_STR)
+    burned_reason: Optional[str] = Field(None, max_length=NOTE)
+    ended_on: Optional[date] = None
+
+    @field_validator("ids")
+    @classmethod
+    def _v_ids(cls, v):
+        if any(not i or len(i) > UUID_FIELD for i in v):
+            raise ValueError(f"ids must be non-empty and at most {UUID_FIELD} characters")
+        return list(dict.fromkeys(v))
+
+    @model_validator(mode="after")
+    def _v_action(self):
+        if self.action == "set_status" and not self.status:
+            raise ValueError("set_status needs a status")
+        return self
+
+
+class InfraBulkSkipped(ResponseModel):
+    id: str
+    name: str
+    reason: str
+
+
+class InfraBulkResponse(ResponseModel):
+    action: str
+    updated: int = 0                # items changed
+    unchanged: int = 0              # already in that state / nothing to end
+    ended_assignments: int = 0
+    skipped: List[InfraBulkSkipped] = []
 

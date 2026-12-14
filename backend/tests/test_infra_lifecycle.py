@@ -331,7 +331,7 @@ async def test_dns_check_disabled_then_enabled(client, db_session, make_user, au
     server = _ok(await client.post("/infra/items", json={"name": "redir", "ip_address": "203.0.113.5"}), 201)
     d = _ok(await client.post("/infra/domains", json={"name": _domain_name(), "server_ids": [server["id"]]}), 201)
 
-    assert _ok(await client.get("/infra/settings")) == {"dns_check_enabled": False}
+    assert _ok(await client.get("/infra/settings")) == {"dns_check_enabled": False, "currency": "USD"}
     r = await client.post(f"/infra/domains/{d['id']}/dns-check")
     assert r.status_code == 403 and "turned off" in r.json()["detail"]
 
@@ -342,7 +342,7 @@ async def test_dns_check_disabled_then_enabled(client, db_session, make_user, au
     authenticate_as(editor)
     assert (await client.put("/infra/settings", json={"dns_check_enabled": True})).status_code == 403
     authenticate_as(admin)
-    assert _ok(await client.put("/infra/settings", json={"dns_check_enabled": True})) == {"dns_check_enabled": True}
+    assert _ok(await client.put("/infra/settings", json={"dns_check_enabled": True}))["dns_check_enabled"] is True
 
     answers = {"A": ["203.0.113.5"], "AAAA": [], "CNAME": dns.resolver.NoAnswer()}
 

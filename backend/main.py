@@ -169,11 +169,11 @@ async def _refresh_intel_feeds_background():
 
 async def _domain_expiry_background():
     """Once a day (DOMAIN_EXPIRY_CHECK_INTERVAL seconds), notify infra_edit
-    holders about domains 30 / 14 / 3 days from expiry or expired, and mark
-    lapsed ones EXPIRED (utils/infra_lifecycle.run_domain_expiry_check)."""
+    holders about domains and servers 30 / 14 / 3 days from expiry or
+    expired, and mark lapsed ones EXPIRED (utils/infra_lifecycle.run_infra_expiry_check)."""
     from database import AsyncSessionLocal
     from utils.cluster import claim
-    from utils.infra_lifecycle import run_domain_expiry_check
+    from utils.infra_lifecycle import run_infra_expiry_check
 
     interval = max(300, int(os.getenv("DOMAIN_EXPIRY_CHECK_INTERVAL", "86400")))  # Default: daily
     logger.info(f"[Infra] Domain expiry check enabled (every {interval}s)")
@@ -184,9 +184,9 @@ async def _domain_expiry_background():
         if await claim("domain-expiry", max(60, interval - 60)):
             try:
                 async with AsyncSessionLocal() as db:
-                    notices = await run_domain_expiry_check(db)
+                    notices = await run_infra_expiry_check(db)
                 if notices:
-                    logger.info(f"[Infra] Domain expiry check: {len(notices)} notice(s) sent")
+                    logger.info(f"[Infra] Expiry check: {len(notices)} notice(s) sent")
             except Exception as e:
                 logger.warning(f"[Infra] Domain expiry check error: {e}")
         await asyncio.sleep(interval)

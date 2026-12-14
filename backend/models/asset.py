@@ -30,6 +30,13 @@ class Asset(Base, AuditMixin):
     # Admin-defined custom field values, keyed by CustomFieldDefinition.field_key.
     custom_fields = Column(JSON, nullable=True, default=dict)
 
+    # The scanner import that created this asset (null for hand-made assets,
+    # assets from before provenance tracking, and after the import record is
+    # deleted). Merges into an existing asset don't set it. See
+    # utils/import_undo.py.
+    import_id = Column(String, ForeignKey("scan_imports.id", ondelete="SET NULL", name="fk_assets_import_id"),
+                       nullable=True, index=True)
+
     # Relationships
     engagement = relationship("Engagement", back_populates="assets")
     ports = relationship("AssetPort", back_populates="asset", cascade="all, delete-orphan", lazy="raise")

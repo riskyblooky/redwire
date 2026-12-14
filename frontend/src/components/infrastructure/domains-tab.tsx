@@ -3,8 +3,12 @@
 /**
  * domains-tab.tsx — the Infrastructure page's Domains tab.
  *
- *  - List with status badges and an expiry countdown (red under 14 days,
- *    amber under 30), filtered by status and "expiring soon" (30 days).
+ *  - List (cards or a dense table) with status badges, an expiry countdown
+ *    (red under 14 days, amber under 30), who is using it or how long it has
+ *    been idle, and its cost; filtered by statuses, usage and "expiring
+ *    soon" (30 days), with sort controls.
+ *  - Selection with bulk status / burn / end-assignment, and bulk add from a
+ *    pasted list.
  *  - Create / edit dialog: registrar, dates, auto-renew, status (burned date
  *    and reason when BURNED), categorisation and health notes (typed by
  *    hand), DNS provider, the servers it points at.
@@ -13,10 +17,10 @@
  *    holds infra_edit.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import {
-    Globe, Plus, Search, Trash2, Pencil, Server, Flame, RefreshCw, CheckCircle2, XCircle, Clock,
+    Globe, Plus, Search, Trash2, Pencil, Server, Flame, RefreshCw, CheckCircle2, XCircle, Clock, ListPlus,
 } from 'lucide-react';
 import { apiErrorMessage } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -33,9 +37,11 @@ import { QueryError } from '@/components/ui/query-error';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ListPagination } from '@/components/ui/list-pagination';
+import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
-import { useInfraItems } from '@/lib/hooks/use-infra';
+import { useInfraItems, type CostPeriod } from '@/lib/hooks/use-infra';
 import {
     useCreateInfraDomain, useDeleteInfraDomain, useDnsCheckDomain, useInfraDomain, useInfraDomains,
     useInfraSettings, useUpdateInfraDomain,
@@ -45,6 +51,12 @@ import { toSkipLimit } from '@/lib/list-params';
 import { activate } from '@/lib/a11y';
 import { cn, parseDateOnly, pluralize, timeAgo } from '@/lib/utils';
 import { InfraUsageHistory, formatDay } from './infra-usage-history';
+import {
+    CostBadge, CostFields, SelectAllCheckbox, SortSelect, UsageBadge, UsageSelect, ViewToggle, costAmountValue,
+    costLabel, sortParams,
+} from './infra-usage';
+import { InfraBulkBar } from './infra-bulk-bar';
+import { BulkAddDomainsDialog } from './bulk-add-domains-dialog';
 
 export const DOMAIN_STATUS_OPTIONS: { value: InfraDomainStatus; label: string; color: string; dot: string }[] = [
     { value: 'AVAILABLE', label: 'Available', color: 'bg-emerald-500/10 text-emerald-400', dot: 'bg-emerald-400' },
@@ -76,9 +88,10 @@ export function daysUntil(dateStr: string): number {
     return Math.round((target.getTime() - today.getTime()) / 86_400_000);
 }
 
-/** "Expires in 12d" — red under 14 days (or past), amber under 30. */
-export function ExpiryCountdown({ domain }: { domain: Pick<InfraDomain, 'expires_on' | 'status' | 'auto_renew'> }) {
-    if (!domain.expires_on || domain.status === 'RETIRED') return null;
+/** "Expires in 12d" — red under 14 days (or past), amber under 30. Used for
+ *  servers too (hidden once retired / decommissioned). */
+export function ExpiryCountdown({ domain }: { domain: { expires_on?: string | null; status: string; auto_renew?: boolean } }) {
+    if (!domain.expires_on || domain.status === 'RETIRED' || domain.status === 'DECOMMISSIONED') return null;
     const days = daysUntil(domain.expires_on);
     const tone = days < 14 ? 'bg-red-500/10 text-red-400' : days < 30 ? 'bg-amber-500/10 text-amber-400' : 'bg-slate-500/10 text-slate-400';
     const text = days < 0 ? `Expired ${-days}d ago` : days === 0 ? 'Expires today' : `Expires in ${days}d`;
@@ -93,8 +106,10 @@ export function ExpiryCountdown({ domain }: { domain: Pick<InfraDomain, 'expires
 
 // ── Card ────────────────────────────────────────────────────────
 
-function DomainCard({ d, onView, onEdit, onDelete, canEdit, canDelete }: {
+function DomainCard({ d, onView, onEdit, onDelete, canEdit, canDelete, selected, onSelect, currency }: {
     d: InfraDomain; onView: () => void; onEdit: () => void; onDelete: () => void; canEdit: boolean; canDelete: boolean;
+    /** Bulk selection (shown for infra_edit holders). */
+    selected?: boolean; onSelect?: (on: boolean) => void; currency?: string;
 }) {
     return (
         <Card className="border-slate-800 bg-slate-900/50 hover:bg-slate-900/80 hover:border-slate-700 transition-all cursor-pointer group"
@@ -102,6 +117,11 @@ function DomainCard({ d, onView, onEdit, onDelete, canEdit, canDelete }: {
             <CardContent className="p-4">
                 <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0 flex-1">
+                        {onSelect && (
+                            <div className="pt-2" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+                                <Checkbox aria-label={`Select ${d.name}`} checked={!!selected} onCheckedChange={c => onSelect(!!c)} />
+                            </div>
+                        )}
                         <div className="p-2 rounded-lg bg-primary/10 border border-primary/20 shrink-0">
                             {d.status === 'BURNED' ? <Flame className="h-4 w-4 text-red-400" /> : <Globe className="h-4 w-4 text-primary" />}
                         </div>
@@ -110,8 +130,10 @@ function DomainCard({ d, onView, onEdit, onDelete, canEdit, canDelete }: {
                             <div className="flex items-center gap-2 mt-1 flex-wrap">
                                 <DomainStatusBadge status={d.status} />
                                 <ExpiryCountdown domain={d} />
+                                <span className="text-xs"><UsageBadge usage={d.usage} /></span>
                             </div>
                             <div className="flex items-center gap-3 mt-2 text-xs text-slate-500 flex-wrap">
+                                <CostBadge item={d} currency={currency} />
                                 {d.registrar && <span>{d.registrar}</span>}
                                 {d.servers.length > 0 && (
                                     <span className="flex items-center gap-1">
@@ -151,6 +173,7 @@ const emptyForm = {
     name: '', registrar: '', purchased_on: '', expires_on: '', auto_renew: false,
     status: 'AVAILABLE' as InfraDomainStatus, burned_on: '', burned_reason: '',
     categorisation: '', health_notes: '', dns_provider: '', notes: '', server_ids: [] as string[],
+    cost_amount: '', cost_period: 'YEARLY' as CostPeriod,
 };
 type DomainForm = typeof emptyForm;
 
@@ -160,6 +183,7 @@ function formFrom(d: InfraDomain): DomainForm {
         auto_renew: d.auto_renew, status: d.status, burned_on: d.burned_on || '', burned_reason: d.burned_reason || '',
         categorisation: d.categorisation || '', health_notes: d.health_notes || '', dns_provider: d.dns_provider || '',
         notes: d.notes || '', server_ids: d.servers.map(s => s.id),
+        cost_amount: d.cost_amount != null ? String(d.cost_amount) : '', cost_period: d.cost_period ?? 'YEARLY',
     };
 }
 
@@ -171,6 +195,8 @@ function payloadFrom(f: DomainForm): InfraDomainWrite & { name: string } {
         burned_on: f.burned_on || null, burned_reason: f.burned_reason.trim() || null,
         categorisation: f.categorisation.trim() || null, health_notes: f.health_notes.trim() || null,
         dns_provider: f.dns_provider.trim() || null, notes: f.notes.trim() || null, server_ids: f.server_ids,
+        cost_amount: costAmountValue(f.cost_amount),
+        cost_period: costAmountValue(f.cost_amount) == null ? null : f.cost_period,
     };
 }
 
@@ -178,6 +204,7 @@ function DomainFormDialog({ editing, onClose }: { editing: InfraDomain | null; o
     const [form, setForm] = useState<DomainForm>(editing ? formFrom(editing) : emptyForm);
     const create = useCreateInfraDomain();
     const update = useUpdateInfraDomain();
+    const { data: settings } = useInfraSettings();
     const { data: serverPage } = useInfraItems({ limit: 200 });
     const servers = serverPage?.items ?? [];
     const set = <K extends keyof DomainForm>(k: K, v: DomainForm[K]) => setForm(f => ({ ...f, [k]: v }));
@@ -251,6 +278,8 @@ function DomainFormDialog({ editing, onClose }: { editing: InfraDomain | null; o
                         <Label htmlFor="domain-auto-renew" className="text-sm text-slate-300">Auto-renew</Label>
                         <Switch id="domain-auto-renew" checked={form.auto_renew} onCheckedChange={v => set('auto_renew', v)} />
                     </div>
+                    <CostFields amount={form.cost_amount} period={form.cost_period} currency={settings?.currency}
+                        onAmount={v => set('cost_amount', v)} onPeriod={v => set('cost_period', v)} fieldClass={field} />
                     {form.status === 'BURNED' && (
                         <div className="grid grid-cols-3 gap-3 rounded-lg border border-red-500/20 bg-red-500/5 p-3">
                             <div className="space-y-2">
@@ -352,6 +381,7 @@ function DomainDetailDialog({ domainId, onClose }: { domainId: string; onClose: 
         { label: 'Purchased', value: formatDay(d.purchased_on) },
         { label: 'Expires', value: d.expires_on ? `${formatDay(d.expires_on)}${d.auto_renew ? ' (auto-renew)' : ''}` : '' },
         { label: 'Burned', value: d.burned_on ? `${formatDay(d.burned_on)}${d.burned_reason ? ` — ${d.burned_reason}` : ''}` : '' },
+        { label: 'Cost', value: costLabel(d, settings?.currency) ?? '' },
     ].filter(f => f.value);
     const texts = [
         { label: 'Categorisation', value: d.categorisation },
@@ -368,9 +398,10 @@ function DomainDetailDialog({ domainId, onClose }: { domainId: string; onClose: 
                         <Globe className="h-5 w-5 text-primary" />
                         <span className="truncate font-mono" title={d.name}>{d.name}</span>
                     </DialogTitle>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                         <DomainStatusBadge status={d.status} />
                         <ExpiryCountdown domain={d} />
+                        <span className="text-xs"><UsageBadge usage={d.usage} /></span>
                     </div>
                 </DialogHeader>
                 <div className="flex-1 overflow-y-auto space-y-4 min-h-0">
@@ -463,29 +494,44 @@ function DomainDetailDialog({ domainId, onClose }: { domainId: string; onClose: 
 
 // ── Tab ─────────────────────────────────────────────────────────
 
-export function DomainsTab({ q, search, onSearch, status, onStatus, expiring, onExpiring, page, size, onPage, onSize }: {
+const BULK_STATUSES = DOMAIN_STATUS_OPTIONS.map(({ value, label }) => ({ value, label }));
+
+export function DomainsTab({
+    q, search, onSearch, status, onStatus, expiring, onExpiring, usage, onUsage, sort, onSort, view, onView,
+    page, size, onPage, onSize,
+}: {
     q: string;
     search: string;
     onSearch: (v: string) => void;
-    status: string;
-    onStatus: (v: string) => void;
+    status: string[];
+    onStatus: (v: string[]) => void;
     expiring: boolean;
     onExpiring: (v: boolean) => void;
+    usage: string;
+    onUsage: (v: string) => void;
+    sort: string;
+    onSort: (v: string) => void;
+    view: string;
+    onView: (v: 'cards' | 'table') => void;
     page: number;
     size: number;
     onPage: (n: number) => void;
     onSize: (n: number) => void;
 }) {
+    const sorting = sortParams(sort);
     const domainsQuery = useInfraDomains({
         q: q || undefined,
-        status: status || undefined,
+        status: status.length ? status : undefined,
         expiring_within: expiring ? 30 : undefined,
-        sort_by: expiring ? 'expires_on' : undefined,
+        usage: (usage || undefined) as 'in_use' | 'idle' | undefined,
+        ...(sorting.sort_by ? sorting : expiring ? { sort_by: 'expires_on' } : {}),
         ...toSkipLimit(page, size),
     });
     const { data, isLoading, isFetching } = domainsQuery;
     const domains = data?.items ?? [];
     const total = data?.total ?? 0;
+    const { data: settings } = useInfraSettings();
+    const currency = settings?.currency;
     const canCreate = useGlobalPermission('infra_create');
     const canEdit = useGlobalPermission('infra_edit');
     const canDelete = useGlobalPermission('infra_delete');
@@ -493,8 +539,18 @@ export function DomainsTab({ q, search, onSearch, status, onStatus, expiring, on
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
     const [formOpen, setFormOpen] = useState(false);
+    const [bulkAddOpen, setBulkAddOpen] = useState(false);
     const [editing, setEditing] = useState<InfraDomain | null>(null);
     const [detailId, setDetailId] = useState<string | null>(null);
+    const [selected, setSelected] = useState<Set<string>>(new Set());
+    // A new filter or page starts a new selection.
+    const filterKey = JSON.stringify([q, status, expiring, usage, sort, page, size]);
+    useEffect(() => { setSelected(new Set()); }, [filterKey]);
+    const toggle = (id: string, on: boolean) => setSelected(prev => {
+        const next = new Set(prev);
+        if (on) next.add(id); else next.delete(id);
+        return next;
+    });
 
     const remove = async (d: InfraDomain) => {
         const ok = await confirm({
@@ -510,35 +566,45 @@ export function DomainsTab({ q, search, onSearch, status, onStatus, expiring, on
             toast.error(apiErrorMessage(err, 'Failed to delete domain'));
         }
     };
+    const filtered = !!(q || status.length || expiring || usage);
 
     return (
         <div className="space-y-4">
             <div className="flex items-center gap-3 flex-wrap">
-                <div className="relative flex-1 max-w-sm">
+                <div className="relative flex-1 min-w-[12rem] max-w-sm">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                     <Input value={search} onChange={e => onSearch(e.target.value)} placeholder="Search domain, registrar…"
                         className="pl-9 bg-slate-900/50 border-slate-800 text-white" />
                 </div>
-                <Select value={status || 'ALL'} onValueChange={v => onStatus(v === 'ALL' ? '' : v)}>
-                    <SelectTrigger className="w-40 bg-slate-900/50 border-slate-800 text-white">
-                        <SelectValue placeholder="All Statuses" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="ALL">All Statuses</SelectItem>
-                        {DOMAIN_STATUS_OPTIONS.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
-                    </SelectContent>
-                </Select>
+                <MultiSelectFilter
+                    label="All statuses" countNoun="status" countNounPlural="statuses" searchable={false}
+                    options={DOMAIN_STATUS_OPTIONS.map(s => ({ value: s.value, label: s.label, badgeClass: s.color }))}
+                    selected={status} onChange={onStatus}
+                />
+                <UsageSelect value={usage} onChange={onUsage} />
                 <label className="flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
                     <Switch checked={expiring} onCheckedChange={onExpiring} aria-label="Expiring soon" />
                     Expiring within 30 days
                 </label>
+                <SortSelect value={sort} onChange={onSort} />
+                <ViewToggle value={view} onChange={onView} />
                 <div className="text-xs text-slate-500 ml-auto">{total} {pluralize(total, 'domain')}</div>
                 {canCreate && (
-                    <Button onClick={() => { setEditing(null); setFormOpen(true); }} className="bg-primary hover:bg-primary/90 text-white gap-2">
-                        <Plus className="h-4 w-4" /> Add Domain
-                    </Button>
+                    <>
+                        <Button variant="outline" onClick={() => setBulkAddOpen(true)} className="border-slate-700 text-slate-300 gap-2">
+                            <ListPlus className="h-4 w-4" /> Bulk add
+                        </Button>
+                        <Button onClick={() => { setEditing(null); setFormOpen(true); }} className="bg-primary hover:bg-primary/90 text-white gap-2">
+                            <Plus className="h-4 w-4" /> Add Domain
+                        </Button>
+                    </>
                 )}
             </div>
+
+            {canEdit && (
+                <InfraBulkBar kind="domain" selected={[...selected]} statuses={BULK_STATUSES}
+                    onClear={() => setSelected(new Set())} />
+            )}
 
             {isLoading ? (
                 <div className="flex items-center justify-center py-20"><Spinner size="xl" className="text-primary" /></div>
@@ -548,14 +614,74 @@ export function DomainsTab({ q, search, onSearch, status, onStatus, expiring, on
                 <Card className="border-slate-800 bg-slate-900/30">
                     <CardContent className="flex flex-col items-center justify-center py-16 text-center">
                         <Globe className="h-12 w-12 text-slate-700 mb-3" />
-                        <p className="text-slate-400 font-medium">{q || status || expiring ? 'No domains match' : 'No domains yet'}</p>
+                        <p className="text-slate-400 font-medium">{filtered ? 'No domains match' : 'No domains yet'}</p>
                         <p className="text-sm text-slate-600 mt-1">Track registrations, expiry and burned status, and which engagement used each domain.</p>
                     </CardContent>
                 </Card>
+            ) : view === 'table' ? (
+                <div className="rounded-lg border border-slate-800 bg-slate-900/50 overflow-x-auto">
+                    <Table>
+                        <TableHeader>
+                            <TableRow className="border-slate-800 hover:bg-transparent">
+                                {canEdit && (
+                                    <TableHead className="w-8">
+                                        <SelectAllCheckbox ids={domains.map(d => d.id)} selected={selected} onChange={setSelected} />
+                                    </TableHead>
+                                )}
+                                <TableHead>Domain</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead>Used by</TableHead>
+                                <TableHead>Expires</TableHead>
+                                <TableHead>Registrar</TableHead>
+                                <TableHead className="text-right">Cost</TableHead>
+                                <TableHead className="w-16" />
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {domains.map(d => (
+                                <TableRow key={d.id} className="border-slate-800 cursor-pointer text-xs" {...activate(() => setDetailId(d.id))}>
+                                    {canEdit && (
+                                        <TableCell onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+                                            <Checkbox aria-label={`Select ${d.name}`} checked={selected.has(d.id)} onCheckedChange={c => toggle(d.id, !!c)} />
+                                        </TableCell>
+                                    )}
+                                    <TableCell className="font-mono text-white max-w-[16rem] truncate" title={d.name}>{d.name}</TableCell>
+                                    <TableCell><DomainStatusBadge status={d.status} /></TableCell>
+                                    <TableCell className="max-w-[18rem]"><UsageBadge usage={d.usage} compact /></TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-slate-400 whitespace-nowrap">{formatDay(d.expires_on) || '—'}</span>
+                                            <ExpiryCountdown domain={d} />
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="text-slate-400">{d.registrar || '—'}</TableCell>
+                                    <TableCell className="text-right whitespace-nowrap"><CostBadge item={d} currency={currency} /></TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center justify-end gap-0.5">
+                                            {canEdit && (
+                                                <Button aria-label="Edit" title="Edit" variant="ghost" size="icon" className="h-6 w-6 text-slate-500 hover:text-white"
+                                                    onClick={e => { e.stopPropagation(); setEditing(d); setFormOpen(true); }}>
+                                                    <Pencil className="h-3 w-3" />
+                                                </Button>
+                                            )}
+                                            {canDelete && (
+                                                <Button aria-label="Delete" title="Delete" variant="ghost" size="icon" className="h-6 w-6 text-slate-500 hover:text-red-400"
+                                                    onClick={e => { e.stopPropagation(); remove(d); }}>
+                                                    <Trash2 className="h-3 w-3" />
+                                                </Button>
+                                            )}
+                                        </div>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
             ) : (
                 <div className="grid gap-3">
                     {domains.map(d => (
-                        <DomainCard key={d.id} d={d} canEdit={canEdit} canDelete={canDelete}
+                        <DomainCard key={d.id} d={d} canEdit={canEdit} canDelete={canDelete} currency={currency}
+                            selected={selected.has(d.id)} onSelect={canEdit ? on => toggle(d.id, on) : undefined}
                             onView={() => setDetailId(d.id)}
                             onEdit={() => { setEditing(d); setFormOpen(true); }}
                             onDelete={() => remove(d)} />
@@ -567,6 +693,7 @@ export function DomainsTab({ q, search, onSearch, status, onStatus, expiring, on
                 onPageChange={onPage} onPageSizeChange={onSize} />
 
             {formOpen && <DomainFormDialog editing={editing} onClose={() => { setFormOpen(false); setEditing(null); }} />}
+            {bulkAddOpen && <BulkAddDomainsDialog onClose={() => setBulkAddOpen(false)} />}
             {detailId && <DomainDetailDialog domainId={detailId} onClose={() => setDetailId(null)} />}
             <ConfirmDialog />
         </div>

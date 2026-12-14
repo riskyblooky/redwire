@@ -83,6 +83,8 @@ export interface FindingCreate {
     attack_technique_ids?: string[];
     /** The template the form was filled from (picker): recorded for recurring-finding analytics. */
     template_id?: string;
+    /** "Create finding from this" on an intel item: linked to the new finding (needs intel_edit). */
+    intel_item_id?: string;
 }
 
 // Optional text the edit form can clear: send null to clear (undefined
@@ -90,7 +92,7 @@ export interface FindingCreate {
 type ClearableFindingField = 'category' | 'impact' | 'technical_details' | 'steps_to_reproduce'
     | 'mitigations' | 'references' | 'cvss_vector' | 'cvss_score';
 
-export interface FindingUpdate extends Omit<Partial<FindingCreate>, ClearableFindingField | 'template_id'> {
+export interface FindingUpdate extends Omit<Partial<FindingCreate>, ClearableFindingField | 'template_id' | 'intel_item_id'> {
     id: string;
     status?: string;
     category?: string | null;

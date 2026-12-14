@@ -98,6 +98,9 @@ class FindingCreate(FindingBase):
     # The finding template the form was filled from (picker), recorded as
     # source_template_id for recurring-finding analytics.
     template_id: Optional[str] = Field(None, max_length=UUID_FIELD)
+    # "Create finding from this" on an intel item: links that item to the new
+    # finding in the same commit (needs intel_edit, as linking does).
+    intel_item_id: Optional[str] = Field(None, max_length=UUID_FIELD)
 
 class FindingUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=TITLE)

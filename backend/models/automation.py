@@ -216,6 +216,16 @@ TRIGGER_TYPES = {
         "icon": "⏳",
         "fields": ["resource_name", "days_left", "status"],
     },
+    "server_burned": {
+        "label": "Server Marked Burned",
+        "icon": "🔥",
+        "fields": ["resource_name", "status"],
+    },
+    "server_expiring": {
+        "label": "Server Expiring / Expired",
+        "icon": "⏳",
+        "fields": ["resource_name", "days_left", "status"],
+    },
     "engagement_ending": {
         "label": "Engagement Ending Soon",
         "icon": "⏰",

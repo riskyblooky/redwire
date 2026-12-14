@@ -116,6 +116,7 @@ async def get_findings(
     created_by_id: Optional[List[str]] = Query(None, description="Creator user ids; any of them."),
     created_after: Optional[date] = Query(None, description="Created on or after this day (UTC)."),
     created_before: Optional[date] = Query(None, description="Created on or before this day (UTC)."),
+    import_id: Optional[str] = Query(None, max_length=64, description="Only findings this scanner import created."),
     page: listing.ListParams = Depends(listing.list_params(default_limit=100)),
 ):
     """Findings matching the filters, paged; the total matching is in
@@ -156,6 +157,8 @@ async def get_findings(
     filters = _finding_list_filters(current_user, engagement_id, severity, status, category, tag,
                                     created_by, created_after, page.q, client_engs, created_before,
                                     created_by_id)
+    if import_id:
+        filters.append(Finding.import_id == import_id)
     query = query.where(*filters)
 
     sortable = {
@@ -524,6 +527,16 @@ def _apply_scoring(data: dict, existing: Finding | None = None) -> None:
     data["score_inputs"] = result.inputs
 
 
+async def _intel_item_for_new_finding(intel_item_id: str, current_user: User, db: AsyncSession):
+    from auth.permissions import require_global_permission
+    from models.intel_item import IntelItem
+    await require_global_permission(Permission.INTEL_EDIT, current_user, db)
+    item = await db.get(IntelItem, intel_item_id)
+    if item is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Intel item not found")
+    return item
+
+
 @router.post("", response_model=FindingResponse, status_code=status.HTTP_201_CREATED)
 @hide_unviewable_links(FindingResponse)
 async def create_finding(
@@ -542,7 +555,7 @@ async def create_finding(
     testcase_id = finding_data.testcase_id
     attack_technique_ids = finding_data.attack_technique_ids
     finding_dict = finding_data.model_dump(exclude={"asset_ids", "asset_port_ids", "tag_ids", "testcase_id",
-                                                    "attack_technique_ids", "template_id"})
+                                                    "attack_technique_ids", "template_id", "intel_item_id"})
     # Enforce the engagement's scoring policy, then authoritatively score.
     if finding_data.score_model:
         await assert_model_allowed(db, finding_data.engagement_id, finding_data.score_model)
@@ -558,6 +571,12 @@ async def create_finding(
             source_template_id = (await _get_visible_template(finding_data.template_id, db, current_user)).id
         except HTTPException:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Finding template not found")
+
+    # Made from an intel item: linking it needs intel_edit (the link route's
+    # gate); the item must exist. Linked in the same commit as the finding.
+    source_intel = None
+    if finding_data.intel_item_id:
+        source_intel = await _intel_item_for_new_finding(finding_data.intel_item_id, current_user, db)
 
     new_finding = Finding(
         **finding_dict,
@@ -607,6 +626,14 @@ async def create_finding(
     db.add(new_finding)
     await db.flush()
 
+    if source_intel is not None:
+        from models.associations import IntelItemFinding
+        from models.intel_item import IntelReviewStatus
+        db.add(IntelItemFinding(intel_item_id=source_intel.id, finding_id=new_finding.id))
+        if source_intel.review_status == IntelReviewStatus.NEW:  # acted on: reviewed
+            source_intel.review_status = IntelReviewStatus.REVIEWED
+            source_intel.reviewed_by, source_intel.reviewed_at = current_user.id, datetime.utcnow()
+
     # Port ids on the join rows, in the same commit as the finding.
     if asset_port_ids:
         for aid, pids in asset_port_ids.items():
@@ -644,6 +671,9 @@ async def create_finding(
             "tags": [t.name.lower() for t in (new_finding.tags or [])],
         },
     )
+    if source_intel is not None:
+        from routers.intel import _notify_intel_change
+        await _notify_intel_change()
 
     # Notify engagement team about the new finding. Best-effort: the finding
     # is saved; a failed notification mustn't turn that into a 500.

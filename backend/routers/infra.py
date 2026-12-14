@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 from typing import Literal, List, Optional
-from datetime import datetime
+from datetime import date, datetime
 import uuid
 import io
 
@@ -34,7 +34,7 @@ from models.infra_vault_item import InfraVaultItem
 from models.associations import InfraItemFinding, InfraItemTestCase, InfraItemNote, InfraVaultAccess
 from schemas.infra import (
     InfraItemCreate, InfraItemUpdate, InfraItemResponse, InfraItemDetailResponse,
-    InfraLinkRequest, InfraLinkedEntitySummary,
+    InfraLinkRequest, InfraLinkedEntitySummary, InfraServerDomainRef,
 )
 from schemas.infra_vault import (
     InfraVaultItemCreate, InfraVaultItemUpdate, InfraVaultItemResponse,
@@ -137,18 +137,66 @@ async def _check_vault_membership_manage(
 
 # ── Infra Items ──────────────────────────────────────────────────
 
+def jsonable_changes(changes: dict) -> dict:
+    """Dates as ISO strings and amounts as floats: the changes ride in the
+    automation context, which webhook actions serialize."""
+    from decimal import Decimal
+
+    def conv(v):
+        if isinstance(v, (date, datetime)):
+            return v.isoformat()
+        return float(v) if isinstance(v, Decimal) else v
+    return {k: {kk: conv(vv) for kk, vv in v.items()} for k, v in changes.items()}
+
+
+def apply_lifecycle_rules(obj, updates: dict, burned_value: str = "BURNED") -> None:
+    """Shared by server and domain writes (``updates`` is changed in place):
+    moving to BURNED stamps burned_on (today) unless one is given or set; a
+    cost with no period is monthly, and clearing the cost clears its period."""
+    if (updates.get("status") == burned_value and getattr(obj, "status", None) != burned_value
+            and not updates.get("burned_on") and not getattr(obj, "burned_on", None)):
+        updates["burned_on"] = datetime.utcnow().date()
+    if "cost_amount" in updates:
+        if updates["cost_amount"] is None:
+            updates["cost_period"] = None
+        elif not updates.get("cost_period") and not getattr(obj, "cost_period", None):
+            updates["cost_period"] = "MONTHLY"
+
+
+async def with_usage(db: AsyncSession, user: User, kind: str, rows, schema):
+    """Responses for these servers / domains with their usage filled in."""
+    from utils.infra_lifecycle import usage_for
+    usage = await usage_for(db, user, kind, rows)
+    out = []
+    for r in rows:
+        resp = schema.model_validate(r)
+        resp.usage = usage.get(r.id)
+        out.append(resp)
+    return out
+
+
 @router.get("/items", response_model=Page[InfraItemResponse])
 async def list_infra_items(
     response: Response,
     infra_type: Optional[List[str]] = Query(None),
     status_filter: Optional[List[InfraStatus]] = Query(None, alias="status"),
+    usage: Optional[Literal["in_use", "idle"]] = Query(
+        None, description="in_use: a current assignment on any engagement; idle: not decommissioned / "
+                          "expired and not in use"),
+    expiring_within: Optional[int] = Query(None, ge=0, le=3650,
+                                           description="Only servers expiring within this many days "
+                                                       "(or already past expiry), excluding expired / "
+                                                       "decommissioned"),
     page: listing.ListParams = Depends(listing.list_params(default_limit=50, max_limit=200)),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """List infra items with optional filters; the total is in the body and
-    X-Total-Count."""
+    X-Total-Count. Each item carries its current usage (engagements named
+    only where the caller can view them)."""
+    from utils import infra_lifecycle as L
     await require_global_permission(Permission.INFRA_VIEW, current_user, db)
+    today = datetime.utcnow().date()
     filters = []
     if page.q:
         filters.append(listing.search_clause(page.q, [InfraItem.name, InfraItem.ip_address, InfraItem.hostname,
@@ -157,14 +205,19 @@ async def list_infra_items(
         filters.append(InfraItem.infra_type.in_(infra_type))
     if status_filter:
         filters.append(InfraItem.status.in_([s.value for s in status_filter]))
+    if usage:
+        filters.append(L.usage_filter("server", usage, today))
+    if expiring_within is not None:
+        filters.append(L.expiring_filter("server", expiring_within, today))
     sortable = {"created_at": InfraItem.created_at, "name": func.lower(InfraItem.name),
                 "infra_type": InfraItem.infra_type, "status": InfraItem.status,
-                "provider": func.lower(InfraItem.provider), "ip_address": InfraItem.ip_address}
+                "provider": func.lower(InfraItem.provider), "ip_address": InfraItem.ip_address,
+                "expires_on": InfraItem.expires_on, "monthly_cost": L.monthly_cost_expr(InfraItem)}
     rank = listing.search_rank(page.q, [InfraItem.name, InfraItem.hostname, InfraItem.ip_address]) if page.q else None
     order = listing.order_keys(page, sortable, default="created_at", default_descending=True, pk=InfraItem.id, rank=rank)
     rows = await listing.count_and_page(db, response, select(InfraItem).where(*filters), page,
                                         count_from=InfraItem, filters=filters, order=order)
-    return listing.page([InfraItemResponse.model_validate(r[0]) for r in rows], page)
+    return listing.page(await with_usage(db, current_user, "server", [r[0] for r in rows], InfraItemResponse), page)
 
 
 @router.post("/items", response_model=InfraItemResponse, status_code=status.HTTP_201_CREATED)
@@ -180,6 +233,7 @@ async def create_infra_item(
 
     fields = data.model_dump()
     fields["infra_type"] = await resolve_infra_type(fields.get("infra_type"), db)
+    apply_lifecycle_rules(None, fields)
     item = InfraItem(
         **fields,
         created_by=current_user.id,
@@ -233,6 +287,16 @@ async def get_infra_item(
         return out
 
     detail = InfraItemDetailResponse.model_validate(item)
+    from utils.infra_lifecycle import usage_for
+    from models.infra_domain import InfraDomain, InfraDomainServer
+    detail.usage = (await usage_for(db, current_user, "server", [item])).get(item.id)
+    pointing = (await db.execute(
+        select(InfraDomain)
+        .join(InfraDomainServer, InfraDomainServer.domain_id == InfraDomain.id)
+        .where(InfraDomainServer.infra_item_id == item.id)
+        .order_by(InfraDomain.name)
+    )).scalars().all()
+    detail.domains = [InfraServerDomainRef.model_validate(d) for d in pointing]
     detail.linked_findings = [
         InfraLinkedEntitySummary(id=f.id, title=f.title, type="finding")
         for f in await visible(item.findings, "finding")
@@ -271,7 +335,10 @@ async def update_infra_item(
     for required in ("name", "infra_type", "status"):
         if required in updates and updates[required] is None:
             raise HTTPException(status_code=400, detail=f"{required} can't be cleared")
+    apply_lifecycle_rules(item, updates)
     changes = compute_changes_dict(item, updates)
+    if "expires_on" in changes:
+        item.last_expiry_notice_days = None  # re-arm the expiry notices
     for field, value in updates.items():
         setattr(item, field, value)
     item.updated_at = datetime.utcnow()
@@ -282,7 +349,8 @@ async def update_infra_item(
             db=db, engagement_id=None, user_id=current_user.id, action="updated_infra_item",
             resource_type="infra_item", resource_id=item.id, resource_name=item.name,
             details="Changed: " + ", ".join(sorted(changes)),
-            extra_context={"changes": changes, "infra_type": item.infra_type, "status": item.status},
+            extra_context={"changes": jsonable_changes(changes), "infra_type": item.infra_type,
+                           "status": item.status},
         )
     await _notify_infra_change()
     return item

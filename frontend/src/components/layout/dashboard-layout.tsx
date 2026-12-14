@@ -241,6 +241,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             case 'template_submitted': return '📥';
             case 'template_reviewed': return '📝';
             case 'domain_expiring': return '⏳';
+            case 'server_expiring': return '⏳';
             default: return '🔔';
         }
     };

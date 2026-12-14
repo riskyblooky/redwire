@@ -1,6 +1,6 @@
 import {
     Target, Bug, Server, CheckSquare, FileText as FileIcon, Shield, MessageSquare, Sparkles,
-    FileBarChart, KeyRound, Upload, Network, Wrench, Globe, HardDrive, Link2, type LucideIcon,
+    FileBarChart, KeyRound, Upload, Network, Wrench, Globe, HardDrive, Link2, Tag, type LucideIcon,
 } from 'lucide-react';
 
 /** Activity-log resource types (lowercase resource_type) → icon. The one map
@@ -27,6 +27,7 @@ export const resourceTypeIcons: Record<string, LucideIcon> = {
     infra_item: HardDrive,
     infra_domain: Globe,
     infra_assignment: Link2,
+    tag: Tag,
 };
 
 /** Activity-log resource types → tinted badge classes (bg, text, border). */
@@ -51,6 +52,7 @@ export const resourceTypeColors: Record<string, string> = {
     infra_item: 'bg-teal-500/10 text-teal-400 border-teal-500/20',
     infra_domain: 'bg-teal-500/10 text-teal-400 border-teal-500/20',
     infra_assignment: 'bg-teal-500/10 text-teal-400 border-teal-500/20',
+    tag: 'bg-violet-500/10 text-violet-400 border-violet-500/20',
 };
 
 /** One class out of a resource type's badge classes: the text colour

@@ -13,14 +13,15 @@
  * severity distribution.
  *
  * **Step 3 — Results**: Animated counters for assets/findings
- * created/skipped, with links to the engagement.
+ * created/skipped, with links to the engagement, "View what this created"
+ * and "Undo import" (also on every scan-history row).
  */
 'use client';
 
 import { activate } from '@/lib/a11y';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { toSkipLimit } from '@/lib/list-params';
-import { useState, useRef, useCallback, useMemo, useEffect } from 'react';
+import { Fragment, useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { UserName } from '@/components/ui/user-name';
 import { useSearchParams } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
@@ -29,7 +30,7 @@ import { useEngagements } from '@/lib/hooks/use-engagements';
 import { usePermission } from '@/lib/hooks/use-permissions';
 import {
     usePreviewImport, useCommitImport, useScanImports, type PreviewResponse, type CommitResponse,
-    type ScanImport,
+    type ScanImport, type PreviewAsset, type PreviewFinding,
 } from '@/lib/hooks/use-imports';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -49,6 +50,7 @@ import { copyText } from '@/lib/clipboard';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDate, formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
+import { ImportProvenance } from '@/components/imports/import-provenance';
 
 /* ── Severity badge helper ──────────────────────────────────────── */
 
@@ -245,6 +247,9 @@ function ScanHistoryRow({ scan }: { scan: ScanImport }) {
                 </Badge>
                 <span className="truncate text-xs text-slate-300" title={scan.filename || undefined}>{scan.filename || 'scan'}</span>
                 <span className="ml-auto shrink-0 text-[11px] text-slate-500">{counts}</span>
+                {scan.undone_at && (
+                    <Badge variant="secondary" className="shrink-0 text-[10px]">Undone</Badge>
+                )}
                 {scan.created_at && (
                     <span className="hidden shrink-0 items-center gap-1 text-[11px] text-slate-600 sm:flex" title={formatDateTime(parseUTCDate(scan.created_at))}>
                         <Clock className="h-3 w-3" />
@@ -258,6 +263,12 @@ function ScanHistoryRow({ scan }: { scan: ScanImport }) {
                     <div className="mt-2 text-[11px] text-slate-600">
                         Imported by <UserName name={scan.created_by_full_name} username={scan.created_by_username} fallback="unknown" />
                         {scan.created_at && ` · ${formatDateTime(parseUTCDate(scan.created_at))}`}
+                        {scan.undone_at && (
+                            <> · undone by <UserName name={scan.undone_by_full_name} username={scan.undone_by_username} fallback="unknown" /></>
+                        )}
+                    </div>
+                    <div className="mt-3 border-t border-slate-800/60 pt-3">
+                        <ImportProvenance scanImportId={scan.id} engagementId={scan.engagement_id} undoneAt={scan.undone_at} />
                     </div>
                 </div>
             )}
@@ -335,6 +346,10 @@ export default function ImportsPage() {
     const [selectedFindings, setSelectedFindings] = useState<Set<number>>(new Set());
     const [searchAssets, setSearchAssets] = useState('');
     const [searchFindings, setSearchFindings] = useState('');
+    // Severity filter of the findings tab (empty = all) and expanded rows.
+    const [sevFilter, setSevFilter] = useState<Set<string>>(new Set());
+    const [expandedAssets, setExpandedAssets] = useState<Set<number>>(new Set());
+    const [expandedFindings, setExpandedFindings] = useState<Set<number>>(new Set());
 
     // Drag state
     const [isDragOver, setIsDragOver] = useState(false);
@@ -434,6 +449,9 @@ export default function ImportsPage() {
         setSelectedFindings(new Set());
         setSearchAssets('');
         setSearchFindings('');
+        setSevFilter(new Set());
+        setExpandedAssets(new Set());
+        setExpandedFindings(new Set());
     }, []);
 
     // ── Filtered data ───────────────────────────────────────────
@@ -451,14 +469,15 @@ export default function ImportsPage() {
 
     const filteredFindings = useMemo(() => {
         if (!preview) return [];
-        if (!searchFindings) return preview.findings;
+        const bySev = sevFilter.size ? preview.findings.filter(f => sevFilter.has(f.severity)) : preview.findings;
+        if (!searchFindings) return bySev;
         const q = searchFindings.toLowerCase();
-        return preview.findings.filter(f =>
+        return bySev.filter(f =>
             f.title.toLowerCase().includes(q) ||
             (f.category || '').toLowerCase().includes(q) ||
             f.severity.toLowerCase().includes(q)
         );
-    }, [preview, searchFindings]);
+    }, [preview, searchFindings, sevFilter]);
 
     // Severity counts
     const sevCounts = useMemo(() => {
@@ -770,6 +789,37 @@ export default function ImportsPage() {
                                     >
                                         {selectedFindings.size === preview.findings.length ? 'Deselect All' : 'Select All'}
                                     </Button>
+                                    <DeselectDuplicates
+                                        items={preview.findings} selected={selectedFindings} onChange={setSelectedFindings}
+                                    />
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Severity</span>
+                                    {['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'].map(sv => (
+                                        <button
+                                            key={sv}
+                                            type="button"
+                                            aria-pressed={sevFilter.has(sv)}
+                                            onClick={() => setSevFilter(prev => {
+                                                const next = new Set(prev);
+                                                if (next.has(sv)) next.delete(sv); else next.add(sv);
+                                                return next;
+                                            })}
+                                            className={cn(
+                                                'rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase transition-opacity',
+                                                SEV_COLORS[sv],
+                                                sevFilter.size > 0 && !sevFilter.has(sv) && 'opacity-40',
+                                            )}
+                                        >
+                                            {sv} {sevCounts[sv] ?? 0}
+                                        </button>
+                                    ))}
+                                    {sevFilter.size > 0 && (
+                                        <button type="button" onClick={() => setSevFilter(new Set())}
+                                            className="text-[11px] text-slate-500 hover:text-slate-300">
+                                            Clear
+                                        </button>
+                                    )}
                                 </div>
 
                                 {/* Findings table */}
@@ -777,25 +827,28 @@ export default function ImportsPage() {
                                     <table className="w-full">
                                         <thead>
                                             <tr className="bg-slate-900/80 text-left">
-                                                <th className="w-10 px-3 py-2"></th>
+                                                <th className="w-16 px-3 py-2"></th>
                                                 <th className="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Title</th>
                                                 <th className="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider w-24">Severity</th>
                                                 <th className="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider w-32">Category</th>
                                                 <th className="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider w-16 text-center">CVSS</th>
                                                 <th className="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider w-20 text-center">Assets</th>
-                                                <th className="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider w-20">Status</th>
+                                                <th className="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider w-44">Status</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-slate-800/50">
                                             {filteredFindings.map((f) => (
+                                                <Fragment key={f.index}>
                                                 <tr
-                                                    key={f.index}
                                                     className={cn(
                                                         'transition-colors hover:bg-slate-800/30',
-                                                        f.is_duplicate && 'opacity-60'
+                                                        f.is_duplicate && 'opacity-80'
                                                     )}
                                                 >
                                                     <td className="px-3 py-2">
+                                                        <div className="flex items-center gap-1">
+                                                        <ExpandButton open={expandedFindings.has(f.index)} label={f.title}
+                                                            onToggle={() => setExpandedFindings(prev => toggled(prev, f.index))} />
                                                         <input
                                                             type="checkbox"
                                                             checked={selectedFindings.has(f.index)}
@@ -806,8 +859,10 @@ export default function ImportsPage() {
                                                                     return next;
                                                                 });
                                                             }}
+                                                            aria-label={`Import ${f.title}`}
                                                             className="rounded border-slate-600 bg-slate-800 text-primary focus:ring-primary"
                                                         />
+                                                        </div>
                                                     </td>
                                                     <td className="px-3 py-2">
                                                         <span className="text-sm text-white line-clamp-1">{f.title}</span>
@@ -827,13 +882,17 @@ export default function ImportsPage() {
                                                         <span className="text-xs text-slate-400">{f.affected_asset_count}</span>
                                                     </td>
                                                     <td className="px-3 py-2">
-                                                        {f.is_duplicate && (
-                                                            <Badge className="bg-amber-500/10 text-amber-400 border-amber-500/20 text-[9px]">
-                                                                DUP
-                                                            </Badge>
-                                                        )}
+                                                        <DuplicateNote finding={f} />
                                                     </td>
                                                 </tr>
+                                                {expandedFindings.has(f.index) && (
+                                                    <tr className="bg-slate-950/40">
+                                                        <td colSpan={7} className="px-4 py-3">
+                                                            <FindingDetails finding={f} />
+                                                        </td>
+                                                    </tr>
+                                                )}
+                                                </Fragment>
                                             ))}
                                         </tbody>
                                     </table>
@@ -874,6 +933,9 @@ export default function ImportsPage() {
                                     >
                                         {selectedAssets.size === preview.assets.length ? 'Deselect All' : 'Select All'}
                                     </Button>
+                                    <DeselectDuplicates
+                                        items={preview.assets} selected={selectedAssets} onChange={setSelectedAssets}
+                                    />
                                 </div>
 
                                 {/* Assets table */}
@@ -881,24 +943,27 @@ export default function ImportsPage() {
                                     <table className="w-full">
                                         <thead>
                                             <tr className="bg-slate-900/80 text-left">
-                                                <th className="w-10 px-3 py-2"></th>
+                                                <th className="w-16 px-3 py-2"></th>
                                                 <th className="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Name</th>
                                                 <th className="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider w-28">Type</th>
                                                 <th className="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Identifier</th>
                                                 <th className="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider w-16 text-center">Ports</th>
-                                                <th className="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider w-20">Status</th>
+                                                <th className="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider w-44">Status</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-slate-800/50">
                                             {filteredAssets.map((a) => (
+                                                <Fragment key={a.index}>
                                                 <tr
-                                                    key={a.index}
                                                     className={cn(
                                                         'transition-colors hover:bg-slate-800/30',
-                                                        a.is_duplicate && 'opacity-60'
+                                                        a.is_duplicate && 'opacity-80'
                                                     )}
                                                 >
                                                     <td className="px-3 py-2">
+                                                        <div className="flex items-center gap-1">
+                                                        <ExpandButton open={expandedAssets.has(a.index)} label={a.identifier}
+                                                            onToggle={() => setExpandedAssets(prev => toggled(prev, a.index))} />
                                                         <input
                                                             type="checkbox"
                                                             checked={selectedAssets.has(a.index)}
@@ -909,8 +974,10 @@ export default function ImportsPage() {
                                                                     return next;
                                                                 });
                                                             }}
+                                                            aria-label={`Import ${a.identifier}`}
                                                             className="rounded border-slate-600 bg-slate-800 text-primary focus:ring-primary"
                                                         />
+                                                        </div>
                                                     </td>
                                                     <td className="px-3 py-2">
                                                         <span className="text-sm text-white line-clamp-1">{a.name}</span>
@@ -925,13 +992,17 @@ export default function ImportsPage() {
                                                         <span className="text-xs text-slate-400">{a.ports.length}</span>
                                                     </td>
                                                     <td className="px-3 py-2">
-                                                        {a.is_duplicate && (
-                                                            <Badge className="bg-amber-500/10 text-amber-400 border-amber-500/20 text-[9px]">
-                                                                DUP
-                                                            </Badge>
-                                                        )}
+                                                        <DuplicateNote asset={a} />
                                                     </td>
                                                 </tr>
+                                                {expandedAssets.has(a.index) && (
+                                                    <tr className="bg-slate-950/40">
+                                                        <td colSpan={6} className="px-4 py-3">
+                                                            <AssetDetails asset={a} />
+                                                        </td>
+                                                    </tr>
+                                                )}
+                                                </Fragment>
                                             ))}
                                         </tbody>
                                     </table>
@@ -1035,6 +1106,15 @@ export default function ImportsPage() {
                             <ResultCard label="Asset Links" value={result.finding_asset_links} color="green" />
                         </div>
 
+                        {/* What it created, and undo */}
+                        {result.scan_import_id && selectedEngagement && (
+                            <Card className="border-slate-800 bg-slate-900/50">
+                                <CardContent className="p-4">
+                                    <ImportProvenance scanImportId={result.scan_import_id} engagementId={selectedEngagement} />
+                                </CardContent>
+                            </Card>
+                        )}
+
                         {/* Errors */}
                         {result.errors.length > 0 && (
                             <Card className="border-red-500/20 bg-red-500/5">
@@ -1085,6 +1165,137 @@ export default function ImportsPage() {
 }
 
 /* ── Sub-components ──────────────────────────────────────────────── */
+
+function toggled(prev: Set<number>, i: number): Set<number> {
+    const next = new Set(prev);
+    if (next.has(i)) next.delete(i); else next.add(i);
+    return next;
+}
+
+function plural(n: number, word: string): string {
+    return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+/** What importing a duplicate row does, in place of a bare "DUP". */
+function DuplicateNote({ asset, finding }: { asset?: PreviewAsset; finding?: PreviewFinding }) {
+    if (asset?.is_duplicate) {
+        const parts = [
+            asset.new_port_count ? `adds ${plural(asset.new_port_count, 'port')}` : null,
+            asset.known_port_count ? `updates ${plural(asset.known_port_count, 'known port')}` : null,
+        ].filter(Boolean);
+        const text = parts.length ? `Merges into existing asset: ${parts.join(', ')}` : 'Already in the engagement; nothing new';
+        return <span className="text-[11px] leading-tight text-amber-400">{text}</span>;
+    }
+    if (finding?.is_duplicate) {
+        const text = finding.new_asset_link_count
+            ? `Existing finding: links ${plural(finding.new_asset_link_count, 'new host')}`
+            : 'Already in the engagement; nothing new';
+        return <span className="text-[11px] leading-tight text-amber-400">{text}</span>;
+    }
+    return <span className="text-[11px] text-slate-500">New</span>;
+}
+
+function DeselectDuplicates({ items, selected, onChange }: {
+    items: { index: number; is_duplicate: boolean }[];
+    selected: Set<number>;
+    onChange: (next: Set<number>) => void;
+}) {
+    const dupSelected = items.filter((x) => x.is_duplicate && selected.has(x.index)).length;
+    if (dupSelected === 0) return null;
+    return (
+        <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 text-xs text-amber-400 hover:text-amber-300"
+            onClick={() => onChange(new Set([...selected].filter((i) => !items.find((x) => x.index === i)?.is_duplicate)))}
+        >
+            Deselect duplicates ({dupSelected})
+        </Button>
+    );
+}
+
+function ExpandButton({ open, label, onToggle }: { open: boolean; label: string; onToggle: () => void }) {
+    return (
+        <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={open}
+            aria-label={`${open ? 'Collapse' : 'Expand'} ${label}`}
+            className="rounded p-0.5 text-slate-500 hover:bg-slate-800 hover:text-slate-300"
+        >
+            <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', !open && '-rotate-90')} />
+        </button>
+    );
+}
+
+function DetailBlock({ label, text }: { label: string; text?: string | null }) {
+    if (!text) return null;
+    return (
+        <div>
+            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">{label}</div>
+            <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-xs text-slate-300">{text}</p>
+        </div>
+    );
+}
+
+function FindingDetails({ finding: f }: { finding: PreviewFinding }) {
+    return (
+        <div className="space-y-2">
+            <DetailBlock label="Description" text={f.description} />
+            <DetailBlock label="Impact" text={f.impact} />
+            <DetailBlock label="Mitigations" text={f.mitigations} />
+            <DetailBlock label="References" text={f.references} />
+            {f.cvss_vector && <DetailBlock label="CVSS vector" text={f.cvss_vector} />}
+            {f.affected_assets.length > 0 && (
+                <div>
+                    <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                        Hosts ({f.affected_asset_count})
+                    </div>
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                        {f.affected_assets.map((h, i) => (
+                            <span key={`${h}-${i}`} className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[11px] text-slate-300">{h}</span>
+                        ))}
+                        {f.affected_asset_count > f.affected_assets.length && (
+                            <span className="text-[11px] text-slate-500">and {f.affected_asset_count - f.affected_assets.length} more</span>
+                        )}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
+function AssetDetails({ asset: a }: { asset: PreviewAsset }) {
+    return (
+        <div className="space-y-2">
+            <DetailBlock label="Description" text={a.description} />
+            {a.ports.length > 0 ? (
+                <table className="w-full max-w-2xl text-xs">
+                    <thead>
+                        <tr className="text-left text-[10px] uppercase tracking-wider text-slate-500">
+                            <th className="py-1 pr-3 font-bold">Port</th>
+                            <th className="py-1 pr-3 font-bold">State</th>
+                            <th className="py-1 pr-3 font-bold">Service</th>
+                            <th className="py-1 font-bold">Version</th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/50">
+                        {a.ports.map((p) => (
+                            <tr key={`${p.port_number}/${p.protocol}`}>
+                                <td className="py-1 pr-3 font-mono text-slate-300">{p.port_number}/{p.protocol}</td>
+                                <td className="py-1 pr-3 text-slate-400">{p.state}</td>
+                                <td className="py-1 pr-3 text-slate-300">{p.service_name || '—'}</td>
+                                <td className="py-1 text-slate-400">{p.version || '—'}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            ) : (
+                <p className="text-xs text-slate-500">No ports.</p>
+            )}
+        </div>
+    );
+}
 
 function StatCard({ icon: Icon, label, value, color }: { icon: LucideIcon; label: string; value: number; color: string }) {
     const colorMap: Record<string, string> = {

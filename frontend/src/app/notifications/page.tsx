@@ -48,6 +48,7 @@ const EVENT_ICON: Record<string, string> = {
     template_submitted: '📥',
     template_reviewed: '📝',
     domain_expiring: '⏳',
+    server_expiring: '⏳',
 };
 
 /** The list's view state in the URL (search, filters, order, page). */

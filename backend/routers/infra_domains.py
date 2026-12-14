@@ -2,7 +2,9 @@
 (assignments), the opt-in DNS check and the infra site settings.
 
 Domains are global like infra items, behind the same global permissions
-(infra_view / infra_create / infra_edit / infra_delete). An assignment ties a
+(infra_view / infra_create / infra_edit / infra_delete). Also here: the
+summary strip (counts and spend), bulk domain add, and bulk status / burn /
+end-assignment over servers or domains. An assignment ties a
 server or a domain to an engagement; writing one also needs engagement_view
 on that engagement (404 when it's not one the caller can see, as linking to
 a record does), and assignment lists only show the engagements the caller
@@ -11,7 +13,7 @@ can view.
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime
 from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -30,11 +32,14 @@ from models.infra_domain import InfraAssignment, InfraDomain, InfraDomainStatus
 from models.infra_item import InfraItem
 from models.permission import Permission
 from models.user import User
-from routers.infra import _notify_infra_change
+from routers.infra import _notify_infra_change, apply_lifecycle_rules, jsonable_changes, with_usage
+from models.infra_item import InfraStatus
 from schemas.infra_domain import (
-    DnsCheckResponse, EngagementInfrastructureResponse, InfraAssignmentCreate, InfraAssignmentEnd,
-    InfraAssignmentResponse, InfraDomainCreate, InfraDomainResponse, InfraDomainUpdate,
-    InfraSettingsResponse, InfraSettingsUpdate,
+    DOMAIN_STATUSES, DnsCheckResponse, EngagementInfrastructureResponse, InfraAssignmentCreate,
+    InfraAssignmentEnd, InfraAssignmentResponse, InfraBulkAction, InfraBulkResponse, InfraBulkSkipped,
+    InfraDomainBulkAdd, InfraDomainBulkAddResponse, InfraBulkInvalid, InfraDomainCreate,
+    InfraDomainResponse, InfraDomainUpdate, InfraSettingsResponse, InfraSettingsUpdate,
+    InfraSummaryResponse, BULK_MAX, normalize_domain,
 )
 from schemas.page import Page
 from utils import listing
@@ -46,12 +51,7 @@ router = APIRouter(prefix="/infra", tags=["infrastructure"])
 _BURNED = InfraDomainStatus.BURNED.value
 
 
-def _jsonable_changes(changes: dict) -> dict:
-    """Dates as ISO strings: the changes ride in the automation context,
-    which webhook actions serialize."""
-    def conv(v):
-        return v.isoformat() if isinstance(v, (date, datetime)) else v
-    return {k: {kk: conv(vv) for kk, vv in v.items()} for k, v in changes.items()}
+_jsonable_changes = jsonable_changes
 
 
 async def _load_domain(db: AsyncSession, domain_id: str) -> InfraDomain:
@@ -88,9 +88,11 @@ async def read_infra_settings(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Infrastructure site settings (whether the DNS check is turned on)."""
+    """Infrastructure site settings (whether the DNS check is turned on, the
+    currency costs are in)."""
     await require_global_permission(Permission.INFRA_VIEW, current_user, db)
-    return InfraSettingsResponse(dns_check_enabled=await L.dns_check_enabled(db))
+    return InfraSettingsResponse(dns_check_enabled=await L.dns_check_enabled(db),
+                                 currency=await L.infra_currency(db))
 
 
 @router.put("/settings", response_model=InfraSettingsResponse)
@@ -99,21 +101,49 @@ async def update_infra_settings(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Turn the on-demand domain DNS check on or off (manage_site_settings)."""
+    """Turn the on-demand domain DNS check on or off, or set the currency
+    infra costs are in (manage_site_settings). Only the fields sent change."""
     await require_global_permission(Permission.MANAGE_SITE_SETTINGS, current_user, db)
     from models.auth_settings import set_auth_setting
-    before = await L.dns_check_enabled(db)
-    await set_auth_setting(db, L.INFRA_DNS_CHECK_KEY, "true" if payload.dns_check_enabled else "false",
-                           current_user.id)
+    dns_before = await L.dns_check_enabled(db)
+    currency_before = await L.infra_currency(db)
+    if payload.dns_check_enabled is not None:
+        await set_auth_setting(db, L.INFRA_DNS_CHECK_KEY, "true" if payload.dns_check_enabled else "false",
+                               current_user.id)
+    if payload.currency is not None:
+        await set_auth_setting(db, L.INFRA_CURRENCY_KEY, payload.currency, current_user.id)
     await db.commit()
-    if before != payload.dns_check_enabled:
+    if payload.dns_check_enabled is not None and dns_before != payload.dns_check_enabled:
         await create_activity_log(
             db=db, engagement_id=None, user_id=current_user.id, action="updated_setting",
             resource_type="auth_setting", resource_id=L.INFRA_DNS_CHECK_KEY,
             resource_name="Infrastructure DNS check",
             details=f"Domain DNS check {'enabled' if payload.dns_check_enabled else 'disabled'}",
         )
-    return InfraSettingsResponse(dns_check_enabled=payload.dns_check_enabled)
+    if payload.currency is not None and payload.currency != currency_before:
+        await create_activity_log(
+            db=db, engagement_id=None, user_id=current_user.id, action="updated_setting",
+            resource_type="auth_setting", resource_id=L.INFRA_CURRENCY_KEY,
+            resource_name="Infrastructure currency",
+            details=f"Infrastructure cost currency changed from {currency_before} to {payload.currency}",
+        )
+    return InfraSettingsResponse(dns_check_enabled=await L.dns_check_enabled(db),
+                                 currency=await L.infra_currency(db))
+
+
+# ── Summary strip ────────────────────────────────────────────────
+
+@router.get("/summary", response_model=InfraSummaryResponse)
+async def infra_summary(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Counts behind the Infrastructure page's summary strip (in use, idle,
+    burned, expiring within 30 days, for servers and domains) and the
+    monthly spend, total and on idle items. Totals only: no engagement is
+    named (infra_view)."""
+    await require_global_permission(Permission.INFRA_VIEW, current_user, db)
+    return InfraSummaryResponse(**await L.infra_summary(db))
 
 
 # ── Domains ──────────────────────────────────────────────────────
@@ -125,12 +155,16 @@ async def list_domains(
     expiring_within: Optional[int] = Query(None, ge=0, le=3650,
                                            description="Only domains expiring within this many days "
                                                        "(or already past expiry), excluding expired / retired"),
+    usage: Optional[Literal["in_use", "idle"]] = Query(
+        None, description="in_use: a current assignment on any engagement; idle: not retired / expired "
+                          "and not in use"),
     page: listing.ListParams = Depends(listing.list_params(default_limit=50, max_limit=200)),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """List domains with optional status / expiring-soon filters; the total
-    is in the body and X-Total-Count."""
+    """List domains with optional status / expiring-soon / usage filters;
+    the total is in the body and X-Total-Count. Each carries its current
+    usage (engagements named only where the caller can view them)."""
     await require_global_permission(Permission.INFRA_VIEW, current_user, db)
     search_cols = [InfraDomain.name, InfraDomain.registrar, InfraDomain.dns_provider, InfraDomain.notes]
     filters = []
@@ -138,22 +172,23 @@ async def list_domains(
         filters.append(listing.search_clause(page.q, search_cols))
     if status_filter:
         filters.append(InfraDomain.status.in_([s.value for s in status_filter]))
+    today = datetime.utcnow().date()
     if expiring_within is not None:
-        horizon = date.fromordinal(datetime.utcnow().date().toordinal() + expiring_within)
-        filters.append(InfraDomain.expires_on.isnot(None))
-        filters.append(InfraDomain.expires_on <= horizon)
-        filters.append(InfraDomain.status.notin_([InfraDomainStatus.EXPIRED.value,
-                                                  InfraDomainStatus.RETIRED.value]))
+        filters.append(L.expiring_filter("domain", expiring_within, today))
+    if usage:
+        filters.append(L.usage_filter("domain", usage, today))
     sortable = {"created_at": InfraDomain.created_at, "name": InfraDomain.name,
                 "status": InfraDomain.status, "expires_on": InfraDomain.expires_on,
-                "registrar": func.lower(InfraDomain.registrar)}
+                "registrar": func.lower(InfraDomain.registrar),
+                "monthly_cost": L.monthly_cost_expr(InfraDomain)}
     rank = listing.search_rank(page.q, [InfraDomain.name, InfraDomain.registrar]) if page.q else None
     order = listing.order_keys(page, sortable, default="created_at", default_descending=True,
                                pk=InfraDomain.id, rank=rank)
     query = select(InfraDomain).options(selectinload(InfraDomain.servers)).where(*filters)
     rows = await listing.count_and_page(db, response, query, page, count_from=InfraDomain,
                                         filters=filters, order=order)
-    return listing.page([InfraDomainResponse.model_validate(r[0]) for r in rows], page)
+    return listing.page(await with_usage(db, current_user, "domain", [r[0] for r in rows], InfraDomainResponse),
+                        page)
 
 
 @router.post("/domains", response_model=InfraDomainResponse, status_code=status.HTTP_201_CREATED)
@@ -167,8 +202,7 @@ async def create_domain(
     if await _name_taken(db, data.name):
         raise HTTPException(status_code=409, detail=f"Domain {data.name} already exists")
     fields = data.model_dump(exclude={"server_ids"})
-    if fields["status"] == _BURNED and not fields.get("burned_on"):
-        fields["burned_on"] = datetime.utcnow().date()
+    apply_lifecycle_rules(None, fields)
     d = InfraDomain(**fields, created_by=current_user.id, updated_by=current_user.id)
     d.servers = await _servers_for(db, data.server_ids or [])
     db.add(d)
@@ -195,9 +229,10 @@ async def get_domain(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """One domain with the servers it points at."""
+    """One domain with the servers it points at and its current usage."""
     await require_global_permission(Permission.INFRA_VIEW, current_user, db)
-    return InfraDomainResponse.model_validate(await _load_domain(db, domain_id))
+    [out] = await with_usage(db, current_user, "domain", [await _load_domain(db, domain_id)], InfraDomainResponse)
+    return out
 
 
 @router.put("/domains/{domain_id}", response_model=InfraDomainResponse)
@@ -215,8 +250,7 @@ async def update_domain(
     updates = data.model_dump(exclude_unset=True, exclude={"server_ids"})
     if "name" in updates and updates["name"] != d.name and await _name_taken(db, updates["name"], d.id):
         raise HTTPException(status_code=409, detail=f"Domain {updates['name']} already exists")
-    if updates.get("status") == _BURNED and d.status != _BURNED and not updates.get("burned_on") and not d.burned_on:
-        updates["burned_on"] = datetime.utcnow().date()
+    apply_lifecycle_rules(d, updates)
     changes = compute_changes_dict(d, updates)
     if "expires_on" in changes:
         d.last_expiry_notice_days = None
@@ -563,3 +597,205 @@ async def delete_assignment(
         resource_type="infra_assignment", resource_id=assignment_id, resource_name=f"{kind} assignment",
     )
     await _notify_infra_change()
+
+
+# ── Bulk ─────────────────────────────────────────────────────────
+
+_SPLIT = __import__("re").compile(r"[\s,;]+")
+
+
+def _pasted_names(text: str) -> list[str]:
+    """Tokens of a pasted list: one per line or separated by spaces, commas
+    or semicolons; ``#`` to the end of a line is a comment."""
+    out = []
+    for line in text.splitlines():
+        line = line.split("#", 1)[0]
+        out.extend(t for t in _SPLIT.split(line) if t)
+    return out
+
+
+@router.post("/domains/bulk-add", response_model=InfraDomainBulkAddResponse, status_code=status.HTTP_201_CREATED)
+async def bulk_add_domains(
+    data: InfraDomainBulkAdd,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Add many domains from a pasted list (infra_create), up to 200 per
+    call. Names are normalized as on create; ones already registered are
+    skipped, invalid ones reported, and the other fields apply to each."""
+    await require_global_permission(Permission.INFRA_CREATE, current_user, db)
+    tokens = _pasted_names(data.text)
+    if not tokens:
+        raise HTTPException(status_code=400, detail="No domain names found in the text")
+    result = InfraDomainBulkAddResponse()
+    names: list[str] = []
+    for raw in tokens:
+        try:
+            name = normalize_domain(raw)
+        except ValueError as e:
+            result.invalid.append(InfraBulkInvalid(value=raw[:255], error=str(e)))
+            continue
+        if name in names:
+            if name not in result.duplicates:
+                result.duplicates.append(name)
+            continue
+        names.append(name)
+    if len(names) > BULK_MAX:
+        raise HTTPException(status_code=400, detail=f"At most {BULK_MAX} domains per bulk add ({len(names)} given)")
+    if names:
+        taken = set((await db.execute(select(InfraDomain.name).where(InfraDomain.name.in_(names)))).scalars())
+        result.existing = [n for n in names if n in taken]
+        names = [n for n in names if n not in taken]
+    shared = data.model_dump(exclude={"text"})
+    apply_lifecycle_rules(None, shared)
+    created_ids = []
+    for name in names:
+        d = InfraDomain(name=name, **shared, created_by=current_user.id, updated_by=current_user.id)
+        db.add(d)
+        created_ids.append(d)
+    if created_ids:
+        try:
+            await db.commit()
+        except IntegrityError as e:  # a concurrent add of the same name
+            await db.rollback()
+            if "duplicate key" not in str(e.orig):
+                raise
+            raise HTTPException(status_code=409, detail="A domain in the list was added meanwhile; try again")
+        ids = [d.id for d in created_ids]
+        rows = (await db.execute(
+            select(InfraDomain).options(selectinload(InfraDomain.servers))
+            .where(InfraDomain.id.in_(ids)).order_by(InfraDomain.name)
+        )).scalars().all()
+        result.created = [InfraDomainResponse.model_validate(r) for r in rows]
+        for r in rows:
+            await create_activity_log(
+                db=db, engagement_id=None, user_id=current_user.id, action="created_infra_domain",
+                resource_type="infra_domain", resource_id=r.id, resource_name=r.name,
+                details="Added in a bulk add", extra_context={"status": r.status},
+            )
+        await _notify_infra_change()
+    return result
+
+
+@router.post("/bulk", response_model=InfraBulkResponse)
+async def bulk_infra_action(
+    data: InfraBulkAction,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Change the status of, burn, or end the current assignments of up to
+    200 servers or domains at once. Needs infra_edit, as the single-item
+    update and end do; every id must exist (400 naming the unknown ones,
+    nothing changed). Ending an assignment also needs engagement_view on its
+    engagement, as the single end does: others are skipped and reported
+    without naming the engagement. Each change is activity-logged as its
+    single-item counterpart is."""
+    await require_global_permission(Permission.INFRA_EDIT, current_user, db)
+    is_server = data.kind == "server"
+    model = InfraItem if is_server else InfraDomain
+    statuses = tuple(s.value for s in InfraStatus) if is_server else DOMAIN_STATUSES
+    new_status = None
+    if data.action == "set_status":
+        new_status = data.status.strip().upper().replace(" ", "_")
+        if new_status not in statuses:
+            raise HTTPException(status_code=422,
+                                detail=f"status must be one of {', '.join(statuses)} for a {data.kind}")
+    elif data.action == "burn":
+        new_status = _BURNED
+
+    rows = (await db.execute(select(model).where(model.id.in_(data.ids)))).scalars().all()
+    by_id = {r.id: r for r in rows}
+    missing = [i for i in data.ids if i not in by_id]
+    if missing:
+        raise HTTPException(status_code=400, detail=f"Unknown {data.kind} id(s): {', '.join(missing)}")
+    items = [by_id[i] for i in data.ids]
+    result = InfraBulkResponse(action=data.action)
+
+    if data.action == "end_assignments":
+        await _bulk_end_assignments(db, current_user, data, items, result)
+        await _notify_infra_change()
+        return result
+
+    resource_type = "infra_item" if is_server else "infra_domain"
+    action = "updated_infra_item" if is_server else "updated_infra_domain"
+    logs = []
+    now = datetime.utcnow()
+    for item in items:
+        updates = {"status": new_status}
+        if data.action == "burn" and data.burned_reason:
+            updates["burned_reason"] = data.burned_reason
+        apply_lifecycle_rules(item, updates)
+        changes = compute_changes_dict(item, updates)
+        if not changes:
+            result.unchanged += 1
+            continue
+        for field, value in updates.items():
+            setattr(item, field, value)
+        if not is_server:
+            item.updated_by = current_user.id
+        item.updated_at = now
+        result.updated += 1
+        logs.append((item, changes))
+    await db.commit()
+    for item, changes in logs:
+        extra = {"changes": jsonable_changes(changes), "status": item.status, "bulk": True}
+        if is_server:
+            extra["infra_type"] = item.infra_type
+        await create_activity_log(
+            db=db, engagement_id=None, user_id=current_user.id, action=action,
+            resource_type=resource_type, resource_id=item.id, resource_name=item.name,
+            details="Changed: " + ", ".join(sorted(changes)) + " (bulk)", extra_context=extra,
+        )
+    if logs:
+        await _notify_infra_change()
+    return result
+
+
+async def _bulk_end_assignments(db, user, data: InfraBulkAction, items, result: InfraBulkResponse) -> None:
+    today = datetime.utcnow().date()
+    ended_on = data.ended_on or today
+    fk = InfraAssignment.infra_item_id if data.kind == "server" else InfraAssignment.domain_id
+    assignments = (await db.execute(
+        select(InfraAssignment).where(fk.in_([i.id for i in items]), L.current_assignment(today))
+    )).scalars().all()
+    by_item: dict[str, list] = {}
+    for a in assignments:
+        by_item.setdefault(a.infra_item_id or a.domain_id, []).append(a)
+    can_view: dict[str, bool] = {}
+    ended = []
+    for item in items:
+        mine = by_item.get(item.id, [])
+        if not mine:
+            result.unchanged += 1
+            continue
+        touched = False
+        for a in mine:
+            if a.engagement_id not in can_view:
+                can_view[a.engagement_id] = await has_engagement_perm(
+                    user, a.engagement_id, Permission.ENGAGEMENT_VIEW, db)
+            if not can_view[a.engagement_id]:
+                result.skipped.append(InfraBulkSkipped(
+                    id=item.id, name=item.name,
+                    reason="Assigned to an engagement you can't view"))
+                continue
+            if ended_on < a.started_on:
+                result.skipped.append(InfraBulkSkipped(
+                    id=item.id, name=item.name,
+                    reason=f"An assignment started on {a.started_on.isoformat()}, after the end date"))
+                continue
+            a.ended_on = ended_on
+            a.updated_by = user.id
+            a.updated_at = datetime.utcnow()
+            ended.append(a)
+            touched = True
+        if touched:
+            result.updated += 1
+    await db.commit()
+    result.ended_assignments = len(ended)
+    kind = "Server" if data.kind == "server" else "Domain"
+    for a in ended:
+        await create_activity_log(
+            db=db, engagement_id=a.engagement_id, user_id=user.id, action="ended_infra_assignment",
+            resource_type="infra_assignment", resource_id=a.id, resource_name=f"{kind} assignment",
+            details=f"{kind} assignment ended on {ended_on.isoformat()}",
+        )

@@ -26,9 +26,21 @@ import {
     Trash2,
     Paperclip,
     Download,
+    Pencil,
+    CheckCircle2,
+    XCircle,
+    RotateCcw,
     type LucideIcon,
 } from 'lucide-react';
-import { useIntelItem, useUnlinkIntel, useUploadIntelAttachment, useDeleteIntelAttachment } from '@/lib/hooks/use-intel';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+    useIntelItem, useUnlinkIntel, useUploadIntelAttachment, useDeleteIntelAttachment, useSetIntelReviewStatus,
+    type IntelReviewStatus,
+} from '@/lib/hooks/use-intel';
+import { IntelEditDialog } from '@/components/intel/intel-edit-dialog';
+import { IntelLinkDialog } from '@/components/intel/intel-link-dialog';
+import { apiErrorMessage } from '@/lib/api';
 import { toast } from 'sonner';
 import api from '@/lib/api';
 import { downloadBlob, filenameFromDisposition } from '@/lib/download';
@@ -57,6 +69,12 @@ export const INTEL_SEVERITY_CONFIG: Record<string, { label: string; color: strin
     INFO: { label: 'Info', color: SEVERITY_BADGE.INFO },
 };
 
+export const INTEL_REVIEW_CONFIG: Record<IntelReviewStatus, { label: string; color: string }> = {
+    NEW: { label: 'New', color: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30' },
+    REVIEWED: { label: 'Reviewed', color: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' },
+    DISMISSED: { label: 'Dismissed', color: 'bg-slate-500/15 text-slate-400 border-slate-500/30' },
+};
+
 
 // ── Component ───────────────────────────────────────────────────
 
@@ -71,6 +89,10 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
     const unlinkIntel = useUnlinkIntel();
     const uploadAttachment = useUploadIntelAttachment();
     const deleteAttachment = useDeleteIntelAttachment();
+    const setReview = useSetIntelReviewStatus();
+    const router = useRouter();
+    const [editing, setEditing] = useState(false);
+    const [linking, setLinking] = useState(false);
     // Attachments and links change the item: intel_edit, as the API checks.
     const canEdit = useGlobalPermission('intel_edit');
     const { confirm, ConfirmDialog } = useConfirmDialog();
@@ -95,6 +117,16 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
     const typeConf = INTEL_TYPE_CONFIG[item.item_type] || INTEL_TYPE_CONFIG.OTHER;
     const TypeIcon = typeConf.icon;
     const allLinked = [...(item.linked_findings || []), ...(item.linked_testcases || []), ...(item.linked_notes || [])];
+    const review = INTEL_REVIEW_CONFIG[item.review_status] || INTEL_REVIEW_CONFIG.NEW;
+
+    const markAs = async (status: IntelReviewStatus) => {
+        try {
+            await setReview.mutateAsync({ ids: [itemId], status });
+            toast.success(`Marked ${INTEL_REVIEW_CONFIG[status].label.toLowerCase()}`);
+        } catch (err) {
+            toast.error(apiErrorMessage(err, 'Failed to update review state'));
+        }
+    };
 
     const handleFileUpload = async (files: File[]) => {
         if (files.length === 0) return;
@@ -141,7 +173,50 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
                         <Badge className={`text-xs ${typeConf.color}`}>
                             {typeConf.label}
                         </Badge>
+                        <Badge className={`text-xs ${review.color}`}>{review.label}</Badge>
                         {item.source && <span className="text-xs text-slate-500">via {item.source}</span>}
+                    </div>
+                    {item.review_status !== 'NEW' && item.reviewed_at && (
+                        <p className="text-xs text-muted-foreground">
+                            {review.label} {item.reviewed_by_username ? <>by {item.reviewed_by_full_name || item.reviewed_by_username} </> : null}{timeAgo(item.reviewed_at)}
+                        </p>
+                    )}
+                    <div className="flex items-center gap-2 pt-2 flex-wrap">
+                        {canEdit && item.review_status !== 'REVIEWED' && (
+                            <Button size="sm" variant="outline" className="h-7 gap-1.5 border-slate-700 hover:bg-accent"
+                                disabled={setReview.isPending} onClick={() => markAs('REVIEWED')}>
+                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> Mark reviewed
+                            </Button>
+                        )}
+                        {canEdit && item.review_status !== 'DISMISSED' && (
+                            <Button size="sm" variant="outline" className="h-7 gap-1.5 border-slate-700 hover:bg-accent"
+                                disabled={setReview.isPending} onClick={() => markAs('DISMISSED')}>
+                                <XCircle className="h-3.5 w-3.5 text-slate-400" /> Dismiss
+                            </Button>
+                        )}
+                        {canEdit && item.review_status !== 'NEW' && (
+                            <Button size="sm" variant="outline" className="h-7 gap-1.5 border-slate-700 hover:bg-accent"
+                                disabled={setReview.isPending} onClick={() => markAs('NEW')}>
+                                <RotateCcw className="h-3.5 w-3.5" /> Back to new
+                            </Button>
+                        )}
+                        {canEdit && (
+                            <Button size="sm" variant="outline" className="h-7 gap-1.5 border-slate-700 hover:bg-accent"
+                                onClick={() => setEditing(true)}>
+                                <Pencil className="h-3.5 w-3.5" /> Edit
+                            </Button>
+                        )}
+                        {canEdit && (
+                            <Button size="sm" variant="outline" className="h-7 gap-1.5 border-slate-700 hover:bg-accent"
+                                onClick={() => setLinking(true)}>
+                                <Link2 className="h-3.5 w-3.5" /> Link to…
+                            </Button>
+                        )}
+                        <Button size="sm" variant="outline" className="h-7 gap-1.5 border-slate-700 hover:bg-accent"
+                            title="Open a new finding pre-filled from this item, in an engagement you choose"
+                            onClick={() => router.push(`/findings/new?intelItemId=${encodeURIComponent(itemId)}`)}>
+                            <Bug className="h-3.5 w-3.5 text-red-400" /> Create finding
+                        </Button>
                     </div>
                 </DialogHeader>
 
@@ -260,6 +335,18 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
                 </div>
             </DialogContent>
             <ConfirmDialog />
+            {editing && <IntelEditDialog item={item} onClose={() => setEditing(false)} />}
+            {linking && (
+                <IntelLinkDialog
+                    itemId={itemId}
+                    linked={{
+                        finding: (item.linked_findings || []).map(e => e.id),
+                        testcase: (item.linked_testcases || []).map(e => e.id),
+                        note: (item.linked_notes || []).map(e => e.id),
+                    }}
+                    onClose={() => setLinking(false)}
+                />
+            )}
         </Dialog>
     );
 }

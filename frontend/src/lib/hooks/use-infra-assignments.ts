@@ -97,12 +97,21 @@ export function useEngagementInfrastructure(engagementId: string | undefined) {
 
 // ── Mutations ───────────────────────────────────────────────────
 
+/** An assignment change moves the history, and the usage shown on the
+ *  server / domain lists and in the summary strip. */
+function invalidateUsage(qc: ReturnType<typeof useQueryClient>) {
+    qc.invalidateQueries({ queryKey: ['infra-assignments'] });
+    qc.invalidateQueries({ queryKey: ['infra-items'] });
+    qc.invalidateQueries({ queryKey: ['infra-domains'] });
+    qc.invalidateQueries({ queryKey: ['infra-summary'] });
+}
+
 export function useCreateInfraAssignment() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async (body: InfraAssignmentCreate) =>
             (await api.post<InfraAssignment>('/infra/assignments', body)).data,
-        onSuccess: () => qc.invalidateQueries({ queryKey: ['infra-assignments'] }),
+        onSuccess: () => invalidateUsage(qc),
     });
 }
 
@@ -111,7 +120,7 @@ export function useEndInfraAssignment() {
     return useMutation({
         mutationFn: async ({ id, ended_on }: { id: string; ended_on?: string }) =>
             (await api.post<InfraAssignment>(`/infra/assignments/${id}/end`, ended_on ? { ended_on } : {})).data,
-        onSuccess: () => qc.invalidateQueries({ queryKey: ['infra-assignments'] }),
+        onSuccess: () => invalidateUsage(qc),
     });
 }
 
@@ -119,6 +128,6 @@ export function useDeleteInfraAssignment() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: async (id: string) => { await api.delete(`/infra/assignments/${id}`); },
-        onSuccess: () => qc.invalidateQueries({ queryKey: ['infra-assignments'] }),
+        onSuccess: () => invalidateUsage(qc),
     });
 }

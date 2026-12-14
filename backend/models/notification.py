@@ -47,4 +47,5 @@ EVENT_TYPES = {
     "template_submitted": "A template or runbook is waiting for your review",
     "template_reviewed": "Your template or runbook was published or sent back",
     "domain_expiring": "An infrastructure domain is about to expire or has expired",
+    "server_expiring": "An infrastructure server is about to expire or has expired",
 }

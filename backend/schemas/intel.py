@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field, field_validator, ConfigDict
 from typing import Optional, List
-from models.intel_item import IntelItemType, IntelSeverity
+from models.intel_item import IntelItemType, IntelSeverity, IntelReviewStatus
 from utils.ssrf import validate_outbound_url_sync, OutboundURLError
 from schemas._field_limits import (
     CVE_ID,
@@ -13,8 +13,11 @@ from schemas._field_limits import (
     SLUG,
     TITLE,
     URL,
+    IdStr,
+    ID_LIST,
 )
 from schemas.base import Instant, ResponseModel
+from utils.listing import MAX_QUERY_LENGTH
 
 
 # ── Intel Feed Schemas ───────────────────────────────────────────
@@ -59,7 +62,12 @@ class IntelFeedResponse(BaseModel):
     feed_type: str
     enabled: bool
     verify_tls: bool = True
+    # Health: last_fetched_at is the last successful fetch; last_error /
+    # last_error_at the most recent failure (kept after a later success).
     last_fetched_at: Optional[Instant] = None
+    last_error: Optional[str] = None
+    last_error_at: Optional[Instant] = None
+    item_count: int = 0
     created_at: Instant
 
     model_config = ConfigDict(from_attributes=True)
@@ -125,10 +133,17 @@ class IntelItemResponse(BaseModel):
     cve_id: Optional[str] = None
     published_at: Optional[Instant] = None
     feed_id: Optional[str] = None
+    review_status: IntelReviewStatus = IntelReviewStatus.NEW
+    reviewed_by: Optional[str] = None
+    reviewed_at: Optional[Instant] = None
     created_by: Optional[str] = None
     created_at: Instant
     updated_at: Instant
     linked_count: int = 0
+
+    reviewed_by_username: Optional[str] = None
+    reviewed_by_full_name: Optional[str] = None
+    reviewed_by_profile_photo: Optional[str] = None
 
     # Who, by name (filled in by utils.user_refs for any route returning this).
     created_by_username: Optional[str] = None
@@ -166,6 +181,49 @@ class IntelLinkRequest(BaseModel):
     entity_type: str = Field(..., max_length=ENUM_STR)  # "finding", "testcase", "note"
     entity_id: str = Field(..., max_length=SLUG)
 
+
+
+# ── Review state ─────────────────────────────────────────────────
+
+# One request marks at most this many items: the largest page the list
+# serves (max_limit on GET /intel/items), so "select the page" always fits.
+MAX_REVIEW_BATCH = 500
+
+
+class IntelReviewRequest(BaseModel):
+    intel_item_ids: List[IdStr] = Field(..., min_length=1, max_length=MAX_REVIEW_BATCH)
+    review_status: IntelReviewStatus
+
+
+class IntelItemFilter(BaseModel):
+    """The filters GET /intel/items takes, for acting on every match."""
+    q: Optional[str] = Field(None, max_length=MAX_QUERY_LENGTH)
+    item_type: List[str] = Field([], max_length=50)
+    severity: List[str] = Field([], max_length=10)
+    review_status: List[IntelReviewStatus] = Field([], max_length=3)
+    feed_id: List[IdStr] = Field([], max_length=ID_LIST)
+
+
+class IntelReviewByFilterRequest(BaseModel):
+    filter: IntelItemFilter
+    review_status: IntelReviewStatus
+
+
+class IntelReviewResult(ResponseModel):
+    updated: int
+    review_status: IntelReviewStatus
+
+
+# ── Settings ─────────────────────────────────────────────────────
+
+class IntelSettings(ResponseModel):
+    # Delete feed items that are REVIEWED / DISMISSED, linked to nothing and
+    # without attachments, this many days after review. 0 = keep forever.
+    retention_days: int = 0
+
+
+class IntelSettingsUpdate(BaseModel):
+    retention_days: int = Field(..., ge=0, le=3650)
 
 
 class FeedRefresh(ResponseModel):

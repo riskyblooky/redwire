@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, Float, Text, ForeignKey
+from sqlalchemy import Column, String, Integer, Float, Text, DateTime, ForeignKey
 from database import Base, AuditMixin
 import uuid
 
@@ -40,3 +40,8 @@ class ScanImport(Base, AuditMixin):
     assets_merged = Column(Integer, default=0)
     findings_created = Column(Integer, default=0)
     ports_added = Column(Integer, default=0)
+
+    # Set by POST /imports/scans/{id}/undo. A second undo is a no-op.
+    undone_at = Column(DateTime, nullable=True)
+    undone_by = Column(String, ForeignKey("users.id", ondelete="SET NULL", name="fk_scan_imports_undone_by"),
+                       nullable=True)

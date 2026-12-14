@@ -59,7 +59,7 @@ def canonical_resource_type_csv(value):
 ACTIVITY_RESOURCE_TYPES: frozenset[str] = frozenset({rt.value for rt in ResourceType} | {
     "user", "auth_setting", "import", "spray", "stats_page",
     "report", "report_layout", "attacker_node", "template_workflow",
-    "finding_status", "detection_result",
+    "finding_status", "detection_result", "tag",
     "infra_item", "infra_domain", "infra_assignment",
 })
 

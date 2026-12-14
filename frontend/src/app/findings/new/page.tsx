@@ -13,9 +13,13 @@
  * engagement selector (lockable via ?engagementId query param), and
  * tag multi-select. Supports pre-filling from finding templates via
  * TemplatePickerDialog and auto-linking a test case via ?testCaseId.
+ * ?intelItemId pre-fills from an intel item ("Create finding from this")
+ * and links that item to the new finding when the user holds intel_edit.
  */
 'use client';
-import { useEngagementAccess } from '@/lib/hooks/use-permissions';
+import { useEngagementAccess, useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { useIntelItem } from '@/lib/hooks/use-intel';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
 import { buildFindingContext, buildFindingDraftContext } from '@/lib/ai-entity-context';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -89,6 +93,12 @@ export default function NewFindingPage() {
     // The engagement tab the form was opened from (a test case's "new finding"
     // comes from the test cases tab); Back and the created finding return there.
     const returnTab = searchParams?.get('tab') || 'findings';
+    const intelItemIdParam = searchParams?.get('intelItemId') || '';
+    const { data: sourceIntel } = useIntelItem(intelItemIdParam);
+    // Linking the intel item needs intel_edit (the API's check); without it
+    // the form is still pre-filled, just not linked.
+    const canLinkIntel = useGlobalPermission('intel_edit');
+    const queryClient = useQueryClient();
 
     const createFinding = useCreateFinding();
     const { data: engagements = [], isLoading: isLoadingEngagements } = useEngagements();
@@ -187,6 +197,24 @@ export default function NewFindingPage() {
             })
             .map(({ asset }) => asset);
     })();
+
+    // Pre-fill once from the intel item (not a user edit: the form stays clean).
+    const [intelApplied, setIntelApplied] = useState(false);
+    useEffect(() => {
+        if (!sourceIntel || intelApplied) return;
+        setIntelApplied(true);
+        const refs = [
+            sourceIntel.source_url && /^https?:\/\//i.test(sourceIntel.source_url) ? `- ${sourceIntel.source_url}` : '',
+            sourceIntel.cve_id ? `- ${sourceIntel.cve_id}: https://nvd.nist.gov/vuln/detail/${encodeURIComponent(sourceIntel.cve_id)}` : '',
+        ].filter(Boolean).join('\n');
+        setFormDataRaw(prev => ({
+            ...prev,
+            title: sourceIntel.title,
+            description: sourceIntel.content || sourceIntel.title,
+            references: refs || prev.references,
+            severity: sourceIntel.severity || prev.severity,
+        }));
+    }, [sourceIntel, intelApplied]);
 
     const handleChange = (field: string, value: unknown) => {
         setFormData(prev => ({ ...prev, [field]: value }));
@@ -302,11 +330,16 @@ export default function NewFindingPage() {
             attack_technique_ids: formData.attack_technique_ids || [],
             testcase_id: testCaseIdParam || undefined,
             template_id: templateId,
+            intel_item_id: sourceIntel && canLinkIntel ? sourceIntel.id : undefined,
             custom_fields: formData.custom_fields,
         };
 
         try {
             const newFinding = await createFinding.mutateAsync(payload);
+            if (payload.intel_item_id) {
+                queryClient.invalidateQueries({ queryKey: ['intel-items'] });
+                queryClient.invalidateQueries({ queryKey: ['intel-by-entity'] });
+            }
             router.push(`/findings/${newFinding.id}?engagementId=${formData.engagement_id}&tab=${returnTab}`);
         } catch (error) {
             console.error('Failed to create finding:', error);
@@ -335,7 +368,11 @@ export default function NewFindingPage() {
                             <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
                                 <Bug className="h-6 w-6 text-red-500" /> New Finding
                             </h1>
-                            <p className="text-slate-400 text-sm mt-0.5 truncate">Document a security vulnerability discovery</p>
+                            <p className="text-slate-400 text-sm mt-0.5 truncate">
+                                {sourceIntel
+                                    ? <>From intel: {sourceIntel.title}{canLinkIntel ? ' (will be linked)' : ' (not linked: needs intel_edit)'}</>
+                                    : 'Document a security vulnerability discovery'}
+                            </p>
                         </div>
                     </div>
 

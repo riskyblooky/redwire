@@ -15,11 +15,19 @@ export interface IntelItem {
     cve_id?: string;
     published_at?: string;
     feed_id?: string;
+    review_status: IntelReviewStatus;
+    reviewed_by?: string | null;
+    reviewed_at?: string | null;
+    reviewed_by_username?: string | null;
+    reviewed_by_full_name?: string | null;
     created_by?: string;
     created_at: string;
     updated_at: string;
     linked_count: number;
 }
+
+/** Team-wide triage state (one state for everyone, not per user). */
+export type IntelReviewStatus = 'NEW' | 'REVIEWED' | 'DISMISSED';
 
 import type { LinkedEntity } from '@/lib/types';
 export type { LinkedEntity };
@@ -48,8 +56,23 @@ export interface IntelFeed {
     feed_type: string;
     enabled: boolean;
     verify_tls: boolean;
-    last_fetched_at?: string;
+    /** Last successful fetch. */
+    last_fetched_at?: string | null;
+    /** Most recent failure (kept after a later success; compare the times). */
+    last_error?: string | null;
+    last_error_at?: string | null;
+    item_count: number;
     created_at: string;
+}
+
+export type FeedHealth = 'disabled' | 'never' | 'failing' | 'ok';
+
+/** A feed is failing while its last error is newer than its last success. */
+export function feedHealth(feed: IntelFeed): FeedHealth {
+    if (!feed.enabled) return 'disabled';
+    if (feed.last_error_at && (!feed.last_fetched_at || feed.last_error_at > feed.last_fetched_at)) return 'failing';
+    if (!feed.last_fetched_at) return 'never';
+    return 'ok';
 }
 
 export interface IntelItemsResponse {
@@ -59,7 +82,7 @@ export interface IntelItemsResponse {
 
 // ── Intel Items ─────────────────────────────────────────────────
 
-export function useIntelItems(params?: { q?: string; item_type?: string; severity?: string; sort_by?: string; sort_order?: string; limit?: number; skip?: number }, enabled: boolean = true) {
+export function useIntelItems(params?: { q?: string; item_type?: string; severity?: string; review_status?: IntelReviewStatus; feed_id?: string; sort_by?: string; sort_order?: string; limit?: number; skip?: number }, enabled: boolean = true) {
     // Gated on intel_view (the API's check): no request that can only 403.
     const canView = useGlobalPermission('intel_view');
     return useQuery({
@@ -105,6 +128,67 @@ export function useCreateIntelItem() {
     return useMutation({
         mutationFn: async (item: { title: string; content?: string; source?: string; source_url?: string; item_type?: string; severity?: string; cve_id?: string; published_at?: string }) => {
             const { data } = await api.post<IntelItem>('/intel/items', item);
+            return data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['intel-items'] });
+        },
+    });
+}
+
+export type IntelItemInput = {
+    title?: string; content?: string; source?: string; source_url?: string; item_type?: string;
+    severity?: string | null; cve_id?: string | null;
+};
+
+export function useUpdateIntelItem() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ id, item }: { id: string; item: IntelItemInput }) => {
+            const { data } = await api.put<IntelItem>(`/intel/items/${id}`, item);
+            return data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['intel-items'] });
+            queryClient.invalidateQueries({ queryKey: ['intel-by-entity'] });
+            queryClient.invalidateQueries({ queryKey: ['intel-infra-links'] }); // linked titles
+        },
+    });
+}
+
+/** Largest batch POST /intel/items/review-status takes (the list's max page). */
+export const MAX_INTEL_REVIEW_BATCH = 500;
+
+export function useSetIntelReviewStatus() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ ids, status }: { ids: string[]; status: IntelReviewStatus }) => {
+            const { data } = await api.post<{ updated: number; review_status: IntelReviewStatus }>(
+                '/intel/items/review-status', { intel_item_ids: ids, review_status: status });
+            return data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['intel-items'] });
+        },
+    });
+}
+
+/** The filters GET /intel/items takes, as the by-filter review's body. */
+export interface IntelItemFilter {
+    q?: string;
+    item_type?: string[];
+    severity?: string[];
+    review_status?: IntelReviewStatus[];
+    feed_id?: string[];
+}
+
+/** Set the review state of every item matching ``filter`` (one UPDATE server-side). */
+export function useSetIntelReviewStatusByFilter() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ filter, status }: { filter: IntelItemFilter; status: IntelReviewStatus }) => {
+            const { data } = await api.post<{ updated: number; review_status: IntelReviewStatus }>(
+                '/intel/items/review-status/by-filter', { filter, review_status: status });
             return data;
         },
         onSuccess: () => {
@@ -248,7 +332,7 @@ export function useCreateIntelFeed() {
 export function useUpdateIntelFeed() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async ({ id, feed }: { id: string; feed: IntelFeedInput }) => {
+        mutationFn: async ({ id, feed }: { id: string; feed: Partial<IntelFeedInput> }) => {
             const { data } = await api.put<IntelFeed>(`/intel/feeds/${id}`, feed);
             return data;
         },
@@ -266,6 +350,39 @@ export function useDeleteIntelFeed() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['intel-feeds'] });
+        },
+    });
+}
+
+// ── Settings ────────────────────────────────────────────────────
+
+export interface IntelSettings {
+    /** Days after review before an unlinked REVIEWED / DISMISSED feed item is deleted; 0 = off. */
+    retention_days: number;
+}
+
+export function useIntelSettings(enabled: boolean = true) {
+    const canView = useGlobalPermission('intel_view');
+    return useQuery({
+        queryKey: ['intel-settings'],
+        queryFn: async () => {
+            const { data } = await api.get<IntelSettings>('/intel/settings');
+            return data;
+        },
+        enabled: enabled && canView,
+        staleTime: 60_000,
+    });
+}
+
+export function useUpdateIntelSettings() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (settings: IntelSettings) => {
+            const { data } = await api.put<IntelSettings>('/intel/settings', settings);
+            return data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['intel-settings'] });
         },
     });
 }

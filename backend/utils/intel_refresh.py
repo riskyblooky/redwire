@@ -16,11 +16,11 @@ import asyncio
 import logging
 import re
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import defusedxml.ElementTree as ET
 import httpx
-from sqlalchemy import select
+from sqlalchemy import delete, exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from models.intel_feed import IntelFeed
@@ -33,6 +33,7 @@ logger = logging.getLogger(__name__)
 _ATOM = "{http://www.w3.org/2005/Atom}"
 _CVE_RE = re.compile(r"CVE-\d{4}-\d+")
 MAX_ENTRIES_PER_FEED = 30
+ERROR_MAX = 1000  # stored error text, clipped
 
 
 def _get_text(element, tag):
@@ -177,14 +178,31 @@ async def _fetch(client: httpx.AsyncClient, feed: IntelFeed) -> httpx.Response:
         return await insecure.get(feed.url, headers=headers)
 
 
+def _error_text(message: str) -> str:
+    return message[:ERROR_MAX]
+
+
+async def _record(db, feed_id: str, *, error: str | None) -> None:
+    """Write the feed's health: a success sets last_fetched_at, a failure
+    last_error / last_error_at. A plain UPDATE by id, so it works after a
+    rolled-back savepoint has expired the feed object."""
+    now = datetime.utcnow()
+    values = {"last_fetched_at": now} if error is None else {"last_error": _error_text(error), "last_error_at": now}
+    await db.execute(update(IntelFeed).where(IntelFeed.id == feed_id).values(**values))
+
+
 async def refresh_enabled_feeds(db) -> tuple[int, int]:
-    """Fetch every enabled feed and store new items. Commits.
+    """Fetch every enabled feed and store new items, recording each feed's
+    health (success time, or the error and its time). Disabled feeds are not
+    fetched. Then applies the retention setting, if on. Commits.
     Returns (new items, feeds processed)."""
     feeds = (await db.execute(select(IntelFeed).where(IntelFeed.enabled == True))).scalars().all()  # noqa: E712
     total_new = 0
+    seen: dict[str, set[str]] = {}  # feed id -> source_urls in this fetch (fetched OK)
     async with httpx.AsyncClient(timeout=15.0, follow_redirects=False) as client:
         for feed in feeds:
-            name = feed.name
+            name, feed_id = feed.name, feed.id
+            error = None
             try:
                 # SSRF guard (GHSA-f33c-g6w5-6xm6): validate at fetch time;
                 # redirects are disabled on the clients.
@@ -192,20 +210,81 @@ async def refresh_enabled_feeds(db) -> tuple[int, int]:
                     await validate_outbound_url(feed.url)
                 except OutboundURLError as exc:
                     logger.warning("Skipping intel feed %r: %s", feed.url, exc)
-                    continue
-                resp = await _fetch(client, feed)
-                if resp.status_code != 200:
-                    continue
-                try:
-                    entries = await asyncio.to_thread(parse_entries, feed.feed_type, resp)  # XML parse: off the loop
-                except (ET.ParseError, ValueError):
-                    logger.warning("Intel feed %r returned an unparseable body", name)
-                    continue
-                async with db.begin_nested():
-                    total_new += await store_entries(db, feed, entries)
-                    feed.last_fetched_at = datetime.utcnow()
+                    error = f"URL refused: {exc}"
+                else:
+                    resp = await _fetch(client, feed)
+                    if resp.status_code != 200:
+                        error = f"HTTP {resp.status_code}" + (f" {resp.reason_phrase}" if resp.reason_phrase else "")
+                    else:
+                        try:
+                            entries = await asyncio.to_thread(parse_entries, feed.feed_type, resp)  # XML parse: off the loop
+                        except (ET.ParseError, ValueError) as exc:
+                            logger.warning("Intel feed %r returned an unparseable body", name)
+                            error = f"Unparseable {feed.feed_type} body: {exc}"
+                        else:
+                            async with db.begin_nested():
+                                total_new += await store_entries(db, feed, entries)
+                            seen[feed_id] = {e["source_url"] for e in entries if e.get("source_url")}
             except Exception as exc:  # one feed's failure must not stop the rest
                 logger.warning("Error refreshing intel feed %r: %s", name, exc)
-                continue
+                error = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
+            try:
+                async with db.begin_nested():
+                    await _record(db, feed_id, error=error)
+            except Exception as exc:
+                logger.warning("Could not record health of intel feed %r: %s", name, exc)
     await db.commit()
+    try:
+        purged = await purge_expired_items(db, seen)
+        if purged:
+            logger.info("[Intel] Retention removed %d reviewed/dismissed feed items", purged)
+    except Exception as exc:
+        logger.warning("Intel retention purge failed: %s", exc)
+        await db.rollback()
     return total_new, len(feeds)
+
+
+# ── Retention ───────────────────────────────────────────────────
+
+RETENTION_KEY = "intel_retention_days"
+
+
+async def retention_days(db) -> int:
+    from models.auth_settings import AuthSetting
+    row = await db.get(AuthSetting, RETENTION_KEY)
+    try:
+        return max(0, int(str(row.value).strip())) if row and row.value is not None else 0
+    except ValueError:
+        return 0
+
+
+async def purge_expired_items(db, fetched: dict[str, set[str]]) -> int:
+    """Delete feed items past the retention window (off by default): only
+    REVIEWED / DISMISSED items, linked to nothing, with no attachments, from
+    a feed fetched successfully this cycle and no longer in its current
+    entries (an item still in the feed would come straight back as NEW).
+    Commits. Returns how many were deleted."""
+    days = await retention_days(db)
+    if not days or not fetched:
+        return 0
+    from models.associations import IntelItemFinding, IntelItemNote, IntelItemTestCase
+    from models.intel_attachment import IntelAttachment
+    from models.intel_item import IntelReviewStatus
+    cutoff = datetime.utcnow() - timedelta(days=days)
+    removed = 0
+    for feed_id, current in fetched.items():
+        conds = [
+            IntelItem.feed_id == feed_id,
+            IntelItem.review_status.in_([IntelReviewStatus.REVIEWED, IntelReviewStatus.DISMISSED]),
+            func.coalesce(IntelItem.reviewed_at, IntelItem.created_at) < cutoff,
+            ~exists().where(IntelItemFinding.intel_item_id == IntelItem.id),
+            ~exists().where(IntelItemTestCase.intel_item_id == IntelItem.id),
+            ~exists().where(IntelItemNote.intel_item_id == IntelItem.id),
+            ~exists().where(IntelAttachment.intel_item_id == IntelItem.id),
+        ]
+        if current:
+            conds.append(IntelItem.source_url.notin_(current))
+        result = await db.execute(delete(IntelItem).where(*conds).execution_options(synchronize_session=False))
+        removed += result.rowcount or 0
+    await db.commit()
+    return removed

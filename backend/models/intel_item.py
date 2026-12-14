@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, DateTime, Text, ForeignKey, Index, text
+from sqlalchemy import Column, String, DateTime, Text, ForeignKey, Index, text, Enum as SQLEnum
 from sqlalchemy.orm import relationship
 from database import Base
 from datetime import datetime
@@ -23,6 +23,15 @@ class IntelSeverity(str, enum.Enum):
     INFO = "INFO"
 
 
+class IntelReviewStatus(str, enum.Enum):
+    """Team-wide triage state of an intel item (one state for everyone, not
+    per user). Feed items arrive NEW; the Intelligence page shows NEW by
+    default."""
+    NEW = "NEW"
+    REVIEWED = "REVIEWED"
+    DISMISSED = "DISMISSED"
+
+
 class IntelItem(Base):
     __tablename__ = "intel_items"
     # Feed refresh dedupes on (feed, link); concurrent refreshes insert with
@@ -40,12 +49,18 @@ class IntelItem(Base):
     cve_id = Column(String(50), nullable=True, index=True)  # e.g. CVE-2024-1234
     published_at = Column(DateTime, nullable=True)
     feed_id = Column(String, ForeignKey("intel_feeds.id", ondelete="CASCADE"), nullable=True)
+    review_status = Column(SQLEnum(IntelReviewStatus, name="intelreviewstatus"), nullable=False,
+                           default=IntelReviewStatus.NEW, server_default=IntelReviewStatus.NEW.value, index=True)
+    reviewed_by = Column(String, ForeignKey("users.id", ondelete="SET NULL", name="fk_intel_items_reviewed_by_users"),
+                         nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
     created_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     # Relationships
     author = relationship("User", foreign_keys=[created_by])
+    reviewer = relationship("User", foreign_keys=[reviewed_by])
     feed = relationship("IntelFeed", back_populates="items")
     findings = relationship("Finding", secondary="intel_item_findings", lazy="raise")
     testcases = relationship("TestCase", secondary="intel_item_testcases", lazy="raise")

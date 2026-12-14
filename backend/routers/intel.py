@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status, Query, 
 from utils import listing
 from auth.rbac import has_engagement_perm
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_, update
 from sqlalchemy.orm import selectinload
 from typing import Literal, List, Optional
 
@@ -13,7 +13,7 @@ from auth.dependencies import get_current_user
 from auth.permissions import require_global_permission
 from models.user import User
 from models.permission import Permission
-from models.intel_item import IntelItem
+from models.intel_item import IntelItem, IntelReviewStatus
 from models.intel_attachment import IntelAttachment
 from models.intel_feed import IntelFeed
 from models.finding import Finding
@@ -24,6 +24,7 @@ from schemas.intel import (
     IntelItemCreate, IntelItemUpdate, IntelItemResponse, IntelItemDetailResponse,
     IntelFeedCreate, IntelFeedResponse, IntelFeedUpdate,
     IntelLinkRequest, IntelLinkedEntitySummary, IntelAttachmentResponse,
+    IntelReviewRequest, IntelReviewResult, IntelSettings, IntelSettingsUpdate, IntelReviewByFilterRequest,
 )
 from utils.storage import storage_service
 from botocore.exceptions import ClientError
@@ -38,7 +39,8 @@ from utils.uploads import (
 import logging
 from utils import storage_tx
 from utils.timeutil import to_naive_utc
-from utils.collaboration import broadcast_live
+from utils.collaboration import broadcast_live, compute_changes_dict, create_activity_log
+from datetime import datetime
 
 logger = logging.getLogger(__name__)
 
@@ -59,11 +61,42 @@ async def _notify_intel_change():
     is global, so like infra it goes to dashboard/global; it carries no data."""
     await broadcast_live("dashboard", "global", "intel_updated")
 
+
+async def _log(db: AsyncSession, user: User, action: str, resource_id: str, name: Optional[str],
+               details: Optional[str] = None, resource_type: str = "intel_item") -> None:
+    """Audit entry for an intel write (global: no engagement). Call after commit."""
+    await create_activity_log(db=db, engagement_id=None, user_id=user.id, action=action,
+                              resource_type=resource_type, resource_id=resource_id,
+                              resource_name=(name or "")[:255] or None, details=details)
+
+def _item_filters(q, item_type, severity, review_status, feed_id) -> list:
+    """WHERE clauses for the item list's filters; shared by the list and the
+    by-filter review so "everything matching" is exactly what the list shows."""
+    filters = []
+    if q:
+        filters.append(listing.search_clause(q, [IntelItem.title, IntelItem.cve_id, IntelItem.content]))
+    if item_type:
+        filters.append(IntelItem.item_type.in_(item_type))
+    if severity:
+        filters.append(IntelItem.severity.in_(severity))
+    if review_status:
+        filters.append(IntelItem.review_status.in_(review_status))
+    if feed_id:
+        ids = [f for f in feed_id if f != "manual"]
+        conds = [IntelItem.feed_id.in_(ids)] if ids else []
+        if "manual" in feed_id:
+            conds.append(IntelItem.feed_id.is_(None))
+        filters.append(or_(*conds))
+    return filters
+
+
 @router.get("/items", response_model=Page[IntelItemResponse])
 async def list_intel_items(
     response: Response,
     item_type: Optional[List[str]] = Query(None),
     severity: Optional[List[str]] = Query(None),
+    review_status: Optional[List[IntelReviewStatus]] = Query(None, description="NEW / REVIEWED / DISMISSED; repeat for several. Omitted: every state."),
+    feed_id: Optional[List[str]] = Query(None, description="Feed ids; `manual` matches items not from a feed. Repeat for several."),
     page: listing.ListParams = Depends(listing.list_params(default_limit=50, max_limit=500)),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -71,16 +104,11 @@ async def list_intel_items(
     """List intel items with server-side search, filtering, sorting, and
     pagination; the total is in the body and X-Total-Count."""
     await require_global_permission(Permission.INTEL_VIEW, current_user, db)
-    filters = []
-    if page.q:
-        filters.append(listing.search_clause(page.q, [IntelItem.title, IntelItem.cve_id, IntelItem.content]))
-    if item_type:
-        filters.append(IntelItem.item_type.in_(item_type))
-    if severity:
-        filters.append(IntelItem.severity.in_(severity))
+    filters = _item_filters(page.q, item_type, severity, review_status, feed_id)
     sortable = {"created_at": IntelItem.created_at, "title": func.lower(IntelItem.title),
                 "published_at": IntelItem.published_at, "item_type": IntelItem.item_type,
-                "severity": IntelItem.severity, "source": IntelItem.source}
+                "severity": IntelItem.severity, "source": IntelItem.source,
+                "review_status": IntelItem.review_status, "reviewed_at": IntelItem.reviewed_at}
     rank = listing.search_rank(page.q, [IntelItem.title, IntelItem.cve_id]) if page.q else None
     order = listing.order_keys(page, sortable, default="created_at", default_descending=True, pk=IntelItem.id, rank=rank)
     rows = await listing.count_and_page(db, response, select(IntelItem).where(*filters), page,
@@ -123,8 +151,9 @@ async def create_intel_item(
     item = IntelItem(**item_data, created_by=current_user.id)
     db.add(item)
     await db.commit()
-    await _notify_intel_change()
     await db.refresh(item)
+    await _log(db, current_user, "created_intel_item", item.id, item.title)
+    await _notify_intel_change()
     return item
 
 
@@ -204,13 +233,87 @@ async def update_intel_item(
         raise HTTPException(status_code=404, detail="Intel item not found")
 
     update_data = data.model_dump(exclude_unset=True)
+    changes = compute_changes_dict(item, update_data)
     for field, value in update_data.items():
         setattr(item, field, value)
 
     await db.commit()
-    await _notify_intel_change()
     await db.refresh(item)
+    if changes:
+        await _log(db, current_user, "updated_intel_item", item.id, item.title,
+                   details="Changed: " + ", ".join(sorted(changes)))
+    await _notify_intel_change()
     return item
+
+
+# ── Review state ─────────────────────────────────────────────────
+
+@router.post("/items/review-status", response_model=IntelReviewResult)
+async def set_intel_review_status(
+    data: IntelReviewRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Set the team-wide review state (NEW / REVIEWED / DISMISSED) of one or
+    more intel items (intel_edit). Every id must exist, or nothing changes
+    (404). Setting NEW clears the reviewer."""
+    await require_global_permission(Permission.INTEL_EDIT, current_user, db)
+    ids = list(dict.fromkeys(data.intel_item_ids))
+    items = (await db.execute(select(IntelItem).where(IntelItem.id.in_(ids)))).scalars().all()
+    if len(items) != len(ids):
+        raise HTTPException(status_code=404, detail="Intel item not found")
+    target = data.review_status
+    changed = [i for i in items if i.review_status != target]
+    now = datetime.utcnow()
+    for item in changed:
+        item.review_status = target
+        if target == IntelReviewStatus.NEW:
+            item.reviewed_by, item.reviewed_at = None, None
+        else:
+            item.reviewed_by, item.reviewed_at = current_user.id, now
+    await db.commit()
+    if changed:
+        label = target.value.lower()
+        if len(changed) == 1:
+            await _log(db, current_user, "intel_review_status_changed", changed[0].id, changed[0].title,
+                       details=f"Marked {label}")
+        else:
+            # One entry for a bulk change, naming every item, not one per row.
+            await _log(db, current_user, "intel_review_status_changed", changed[0].id,
+                       f"{len(changed)} intel items",
+                       details=f"Marked {len(changed)} items {label}: " + ", ".join(i.id for i in changed))
+        await _notify_intel_change()
+    return IntelReviewResult(updated=len(changed), review_status=target)
+
+
+@router.post("/items/review-status/by-filter", response_model=IntelReviewResult)
+async def set_intel_review_status_by_filter(
+    data: IntelReviewByFilterRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Set the review state of every item matching the list's filters (the
+    same ones GET /intel/items takes), in one UPDATE (intel_edit). Clears a
+    whole backlog at once; returns how many changed."""
+    await require_global_permission(Permission.INTEL_EDIT, current_user, db)
+    f, target = data.filter, data.review_status
+    filters = _item_filters((f.q or "").strip() or None, f.item_type, f.severity, f.review_status, f.feed_id)
+    if target == IntelReviewStatus.NEW:
+        values = {"review_status": target, "reviewed_by": None, "reviewed_at": None}
+    else:
+        values = {"review_status": target, "reviewed_by": current_user.id, "reviewed_at": datetime.utcnow()}
+    result = await db.execute(
+        update(IntelItem).where(*filters, IntelItem.review_status != target).values(**values)
+        .execution_options(synchronize_session=False))
+    count = result.rowcount or 0
+    await db.commit()
+    if count:
+        import json
+        await _log(db, current_user, "intel_review_status_changed", "by-filter", f"{count} intel items",
+                   details=f"Marked {count} items {target.value.lower()} by filter: "
+                           + json.dumps(f.model_dump(mode="json", exclude_defaults=True), sort_keys=True))
+        await _notify_intel_change()
+    return IntelReviewResult(updated=count, review_status=target)
 
 
 async def _delete_attachment_objects_after_commit(db: AsyncSession, where) -> None:
@@ -236,8 +339,10 @@ async def delete_intel_item(
     if not item:
         raise HTTPException(status_code=404, detail="Intel item not found")
     await _delete_attachment_objects_after_commit(db, IntelAttachment.intel_item_id == item.id)
+    item_id, title = item.id, item.title
     await db.delete(item)
     await db.commit()
+    await _log(db, current_user, "deleted_intel_item", item_id, title)
     await _notify_intel_change()
 
 
@@ -517,8 +622,16 @@ async def list_feeds(
 ):
     """List all configured feeds."""
     await require_global_permission(Permission.INTEL_VIEW, current_user, db)
-    result = await db.execute(select(IntelFeed).order_by(IntelFeed.name))
-    return result.scalars().all()
+    feeds = (await db.execute(select(IntelFeed).order_by(IntelFeed.name))).scalars().all()
+    counts = dict((await db.execute(
+        select(IntelItem.feed_id, func.count()).where(IntelItem.feed_id.isnot(None)).group_by(IntelItem.feed_id)
+    )).all())
+    out = []
+    for feed in feeds:
+        resp = IntelFeedResponse.model_validate(feed)
+        resp.item_count = counts.get(feed.id, 0)
+        out.append(resp)
+    return out
 
 
 @router.post("/feeds", response_model=IntelFeedResponse, status_code=status.HTTP_201_CREATED)
@@ -533,8 +646,9 @@ async def create_feed(
     feed = IntelFeed(**data.model_dump(), created_by=current_user.id)
     db.add(feed)
     await db.commit()
-    await _notify_intel_change()
     await db.refresh(feed)
+    await _log(db, current_user, "created_intel_feed", feed.id, feed.name, resource_type="intel_feed")
+    await _notify_intel_change()
     return feed
 
 
@@ -554,12 +668,23 @@ async def update_feed(
         raise HTTPException(status_code=404, detail="Feed not found")
 
     from utils.partial_update import sent_fields
-    for field, value in sent_fields(data, required=("name", "url", "feed_type", "enabled", "verify_tls")).items():
+    fields = sent_fields(data, required=("name", "url", "feed_type", "enabled", "verify_tls"))
+    changes = compute_changes_dict(feed, fields)
+    for field, value in fields.items():
         setattr(feed, field, value)
     await db.commit()
-    await _notify_intel_change()
     await db.refresh(feed)
-    return feed
+    if changes:
+        details = "Changed: " + ", ".join(sorted(changes))
+        if "enabled" in changes:
+            details += f" ({'enabled' if feed.enabled else 'disabled'})"
+        await _log(db, current_user, "updated_intel_feed", feed.id, feed.name, details=details,
+                   resource_type="intel_feed")
+    await _notify_intel_change()
+    resp = IntelFeedResponse.model_validate(feed)
+    resp.item_count = (await db.execute(
+        select(func.count()).select_from(IntelItem).where(IntelItem.feed_id == feed.id))).scalar_one()
+    return resp
 
 
 @router.delete("/feeds/{feed_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -577,8 +702,10 @@ async def delete_feed(
         raise HTTPException(status_code=404, detail="Feed not found")
     await _delete_attachment_objects_after_commit(
         db, IntelAttachment.intel_item_id.in_(select(IntelItem.id).where(IntelItem.feed_id == feed.id)))
+    feed_name = feed.name
     await db.delete(feed)
     await db.commit()
+    await _log(db, current_user, "deleted_intel_feed", feed_id, feed_name, resource_type="intel_feed")
     await _notify_intel_change()
 
 
@@ -596,3 +723,39 @@ async def refresh_feeds(
     if total_new:
         await _notify_intel_change()
     return {"new_items": total_new, "feeds_processed": processed}
+
+
+# ── Settings ─────────────────────────────────────────────────────
+
+@router.get("/settings", response_model=IntelSettings)
+async def read_intel_settings(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Intel settings: the feed-item retention window (0 = off)."""
+    await require_global_permission(Permission.INTEL_VIEW, current_user, db)
+    from utils.intel_refresh import retention_days
+    return IntelSettings(retention_days=await retention_days(db))
+
+
+@router.put("/settings", response_model=IntelSettings)
+async def update_intel_settings(
+    data: IntelSettingsUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Set the retention window (manage_site_settings): REVIEWED / DISMISSED
+    feed items with no links and no attachments are deleted this many days
+    after review, at the next feed refresh. 0 turns it off (the default)."""
+    await require_global_permission(Permission.MANAGE_SITE_SETTINGS, current_user, db)
+    from models.auth_settings import set_auth_setting
+    from utils.intel_refresh import RETENTION_KEY, retention_days
+    before = await retention_days(db)
+    await set_auth_setting(db, RETENTION_KEY, str(data.retention_days), current_user.id)
+    await db.commit()
+    if before != data.retention_days:
+        await _log(db, current_user, "updated_setting", RETENTION_KEY, "Intel retention",
+                   details=f"Intel feed item retention: {data.retention_days or 'off'}"
+                           + (" days" if data.retention_days else ""),
+                   resource_type="auth_setting")
+    return IntelSettings(retention_days=data.retention_days)

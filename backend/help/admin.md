@@ -678,7 +678,7 @@ MCP client can read infrastructure items and domains (never their vault
 secrets), runbooks, evidence metadata, clients, discussion threads and comments, and
 calendar events. These extra read tools aren't offered to the in-app chat.
 
-## Infrastructure domains
+## Infrastructure servers and domains
 
 Domains live on the Infrastructure page next to servers and use the same
 global permissions (`infra_view`, `infra_create`, `infra_edit`,
@@ -688,19 +688,30 @@ engagements the viewer can see.
 
 - **Expiry alerts.** A background job (one worker at a time) runs every
   `DOMAIN_EXPIRY_CHECK_INTERVAL` seconds (default 86400). It notifies every
-  `infra_edit` holder 30, 14 and 3 days before a domain's expiry date and
-  when it lapses, once per threshold; changing the expiry date re-arms them.
-  A lapsed domain is marked Expired unless auto-renew is on. Users can mute
-  the "domain expiring" event in their notification preferences.
+  `infra_edit` holder 30, 14 and 3 days before a domain's or server's expiry
+  date and when it lapses, once per threshold; changing the expiry date
+  re-arms them. A lapsed domain or server is marked Expired unless auto-renew
+  is on (decommissioned servers are skipped). Users can mute the "domain
+  expiring" and "server expiring" events in their notification preferences.
+- **Cost currency.** Server and domain costs are in one currency for the
+  whole instance, USD unless changed under **Admin › Policies ›
+  Infrastructure** (`manage_site_settings`). Changing it relabels stored
+  amounts; it doesn't convert them.
+- **Bulk actions** (`POST /infra/bulk`, `POST /infra/domains/bulk-add`) take
+  up to 200 items and need the same permission as the single-item change:
+  `infra_edit` for status, burn and ending assignments (plus view of each
+  assignment's engagement, others are skipped), `infra_create` for bulk add.
+  Each item is activity-logged as a single change would be.
 - **DNS check.** Off by default. Turn it on under **Admin › Policies ›
-  Infrastructure domains** (`manage_site_settings`). It then lets `infra_edit`
+  Infrastructure** (`manage_site_settings`). It then lets `infra_edit`
   holders look up a domain's A, AAAA and CNAME records on demand, from the
   backend through its configured resolvers. Each lookup times out after
   `INFRA_DNS_TIMEOUT` seconds (default 3). Nothing runs automatically and
   there are no WHOIS or categorisation lookups.
 - **Automations** can trigger on *Infrastructure Assigned to Engagement*,
-  *Domain Marked Burned* and *Domain Expiring / Expired*. The last two have
-  no engagement, so only global rules match them.
+  *Domain Marked Burned*, *Domain Expiring / Expired*, *Server Marked Burned*
+  and *Server Expiring / Expired*. All but the first have no engagement, so
+  only global rules match them.
 
 ## Time-based automation triggers
 

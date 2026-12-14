@@ -10,11 +10,12 @@ import enum
 import uuid
 
 from sqlalchemy import (
-    Boolean, CheckConstraint, Column, Date, DateTime, ForeignKey, Integer, JSON, String, Text, text,
+    Boolean, CheckConstraint, Column, Date, DateTime, ForeignKey, Integer, JSON, Numeric, String, Text, text,
 )
 from sqlalchemy.orm import relationship
 
 from database import AuditMixin, Base
+from models.infra_item import monthly_cost
 
 
 class InfraDomainStatus(str, enum.Enum):
@@ -57,8 +58,15 @@ class InfraDomain(Base, AuditMixin):
     # The smallest expiry threshold (30 / 14 / 3 days, 0 = expired) already
     # notified, so the daily job never repeats one. Reset when expires_on changes.
     last_expiry_notice_days = Column(Integer, nullable=True)
+    # Cost in the org currency, recurring per cost_period (models.infra_item.CostPeriod).
+    cost_amount = Column(Numeric(12, 2), nullable=True)
+    cost_period = Column(String(10), nullable=True)
 
     servers = relationship("InfraItem", secondary="infra_domain_servers", lazy="raise")
+
+    @property
+    def monthly_cost(self):
+        return monthly_cost(self.cost_amount, self.cost_period)
 
 
 class InfraAssignment(Base, AuditMixin):

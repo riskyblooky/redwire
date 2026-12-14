@@ -21,10 +21,11 @@ from models.asset import Asset
 from utils.asset_types import canonical_name, configured_asset_types
 from models.asset_port import AssetPort, PortProtocol, PortState
 from models.finding import Finding, Severity
+from models.associations import FindingAsset
 from auth.dependencies import get_current_user
 from schemas.imports import (
     PreviewResponse, PreviewAsset, PreviewFinding, PreviewPort,
-    CommitResponse, ScanImportResponse,
+    CommitResponse, ScanImportResponse, ImportRecordsResponse, ImportUndoResponse,
 )
 from models.scan_import import ScanImport
 from utils.parsers import detect_and_parse, ParsedImportData, render_instances
@@ -68,10 +69,22 @@ def _parsed_to_preview(
     parsed: ParsedImportData,
     existing_identifiers: set[str],
     existing_titles: set[str],
+    existing_ports: Optional[dict[str, set[tuple[int, str]]]] = None,
+    existing_links: Optional[dict[str, set[str]]] = None,
 ) -> PreviewResponse:
-    """Convert ParsedImportData to API preview response with dedup flags."""
+    """Convert ParsedImportData to API preview response with dedup flags.
+    ``existing_ports`` (identifier key -> {(port, protocol)}) and
+    ``existing_links`` (lower-cased finding title -> identifier keys of its
+    hosts) say what a duplicate will do: ports it adds to the existing
+    asset, hosts it links the existing finding to."""
+    existing_ports = existing_ports or {}
+    existing_links = existing_links or {}
     preview_assets = []
     for i, a in enumerate(parsed.assets):
+        key = identifier_key(a.identifier)
+        is_dup = key in existing_identifiers
+        known_ports = existing_ports.get(key, set())
+        port_keys = {(p.port_number, "UDP" if p.protocol == "UDP" else "TCP") for p in a.ports}
         preview_assets.append(PreviewAsset(
             index=i,
             name=a.name,
@@ -85,11 +98,16 @@ def _parsed_to_preview(
                 state=p.state,
                 version=p.version,
             ) for p in a.ports],
-            is_duplicate=identifier_key(a.identifier) in existing_identifiers,
+            is_duplicate=is_dup,
+            new_port_count=len(port_keys - known_ports) if is_dup else 0,
+            known_port_count=len(port_keys & known_ports) if is_dup else 0,
         ))
 
     preview_findings = []
     for i, f in enumerate(parsed.findings):
+        hosts = [parsed.assets[j].identifier for j in f.affected_asset_indices if 0 <= j < len(parsed.assets)]
+        is_dup = f.title.lower() in existing_titles
+        linked = existing_links.get(f.title.lower(), set())
         preview_findings.append(PreviewFinding(
             index=i,
             title=f.title,
@@ -102,7 +120,9 @@ def _parsed_to_preview(
             cvss_vector=f.cvss_vector,
             category=f.category,
             affected_asset_count=len(f.affected_asset_indices),
-            is_duplicate=f.title.lower() in existing_titles,
+            affected_assets=hosts[:200],
+            is_duplicate=is_dup,
+            new_asset_link_count=len({identifier_key(h) for h in hosts} - linked) if is_dup else 0,
         ))
 
     return PreviewResponse(
@@ -112,6 +132,58 @@ def _parsed_to_preview(
         warnings=parsed.warnings,
         metadata=parsed.raw_metadata,
     )
+
+
+async def _start_scan_record(db: AsyncSession, parsed: ParsedImportData, filename: str,
+                             engagement_id: str, current_user: User) -> Optional[ScanImport]:
+    """Insert the scan-import record (command + scan metadata, so they can be
+    revisited in the scans menu) ahead of the import's rows, which carry its
+    id. Counts are filled in by the caller. Best effort: on failure the
+    SAVEPOINT rolls back the record alone and None is returned. (A failed
+    insert used to leave the session failed, so the raw-file attachment
+    broke and the import returned a 500.)"""
+    meta = parsed.raw_metadata or {}
+
+    def _as_int(v):
+        try:
+            return int(v)
+        except (TypeError, ValueError):
+            return None
+
+    def _as_float(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+
+    hosts_total = meta.get("hosts_total")
+    if hosts_total is None:
+        hosts_total = meta.get("total_hosts")
+    try:
+        scan = ScanImport(
+            id=str(uuid.uuid4()),
+            engagement_id=engagement_id,
+            source_tool=parsed.source_tool,
+            source_format=meta.get("format") or None,
+            filename=filename,
+            command=(meta.get("args") or meta.get("command") or None),  # nxc stores "command"
+            scanner=(meta.get("scanner") or None),
+            scanner_version=(meta.get("version") or None),
+            started_at=(meta.get("start") or None),
+            finished_at=(meta.get("finished") or None),
+            elapsed_seconds=_as_float(meta.get("elapsed")),
+            summary=(meta.get("summary") or None),
+            hosts_total=_as_int(hosts_total),
+            hosts_up=_as_int(meta.get("hosts_up")),
+            hosts_down=_as_int(meta.get("hosts_down")),
+            created_by=current_user.id,
+        )
+        async with db.begin_nested():
+            db.add(scan)
+        return scan
+    except Exception:
+        logger.exception("Saving the scan-import record failed (the import goes ahead without it)")
+        return None
 
 
 async def _check_import_permission(current_user: User, engagement_id: str, db: AsyncSession):
@@ -172,14 +244,23 @@ async def preview_import(
     existing_identifiers: set[str] = set()
     existing_titles: set[str] = set()
 
+    existing_ports: dict[str, set[tuple[int, str]]] = {}
+    existing_links: dict[str, set[str]] = {}
+
     if engagement_id:
-        # Existing assets
+        # Existing assets and their ports
         asset_result = await db.execute(
-            select(Asset.identifier).where(Asset.engagement_id == engagement_id)
+            select(Asset.identifier, AssetPort.port_number, AssetPort.protocol)
+            .outerjoin(AssetPort, AssetPort.asset_id == Asset.id)
+            .where(Asset.engagement_id == engagement_id)
         )
-        existing_identifiers = {
-            identifier_key(row[0]) for row in asset_result.all() if row[0]
-        }
+        for ident, port_number, protocol in asset_result.all():
+            if not ident:
+                continue
+            key = identifier_key(ident)
+            existing_identifiers.add(key)
+            if port_number is not None:
+                existing_ports.setdefault(key, set()).add((port_number, getattr(protocol, "value", protocol)))
 
         # Existing findings
         finding_result = await db.execute(
@@ -188,8 +269,18 @@ async def preview_import(
         existing_titles = {
             row[0].lower() for row in finding_result.all() if row[0]
         }
+        # ... and the hosts each is linked to
+        link_result = await db.execute(
+            select(Finding.title, Asset.identifier)
+            .join(FindingAsset, FindingAsset.finding_id == Finding.id)
+            .join(Asset, Asset.id == FindingAsset.asset_id)
+            .where(Finding.engagement_id == engagement_id)
+        )
+        for title, ident in link_result.all():
+            if title and ident:
+                existing_links.setdefault(title.lower(), set()).add(identifier_key(ident))
 
-    return _parsed_to_preview(parsed, existing_identifiers, existing_titles)
+    return _parsed_to_preview(parsed, existing_identifiers, existing_titles, existing_ports, existing_links)
 
 
 # ─── Commit Endpoint ─────────────────────────────────────────────────────────
@@ -261,6 +352,12 @@ async def commit_import(
 
     result = CommitResponse()
 
+    # The scan-import record goes in first, so every asset, port and finding
+    # below can carry its id (provenance, and what an undo removes). Best
+    # effort: a failure leaves import_id None and the import goes ahead.
+    scan = await _start_scan_record(db, parsed, filename, engagement_id, current_user)
+    import_id = scan.id if scan is not None else None
+
     # ── Phase 1: Create Assets ───────────────────────────────────────────
     # Maps parsed asset index → database Asset object
     asset_map: dict[int, Asset] = {}
@@ -302,6 +399,7 @@ async def commit_import(
                     service_name=p.service_name,
                     state=state,
                     version=p.version,
+                    import_id=import_id,
                 )
                 db.add(port)
                 seen[(p.port_number, proto)] = port
@@ -334,6 +432,7 @@ async def commit_import(
                     description=parsed_asset.description,
                     is_scanned=is_port_scan,
                     created_by=current_user.id,
+                    import_id=import_id,
                 )
                 db.add(db_asset)
                 add_ports(db_asset, identifier_lower, parsed_asset.ports)
@@ -402,6 +501,7 @@ async def commit_import(
                 # for each host); the parser merged the hosts into one finding.
                 technical_details=render_instances(parsed_finding.instances, asset_labels) or None,
                 created_by=current_user.id,
+                import_id=import_id,
             )
             set_finding_status(db_finding, initial_status, import_statuses, is_new=True)
             db.add(db_finding)
@@ -415,7 +515,13 @@ async def commit_import(
             existing_findings[parsed_finding.title.lower()] = db_finding
             result.findings_created += 1
 
+    if scan is not None:
+        scan.assets_created = result.assets_created
+        scan.assets_merged = result.assets_skipped
+        scan.findings_created = result.findings_created
+        scan.ports_added = result.ports_added
     await db.commit()
+    result.scan_import_id = import_id
 
     # Log activity
     source = parsed.source_tool.upper()
@@ -438,65 +544,12 @@ async def commit_import(
             user_id=current_user.id,
             action="imported_scan",
             resource_type="import",
-            resource_id="",
+            resource_id=import_id or "",
             resource_name=f"{source} Import",
             details=f"Imported {source} scan: {', '.join(details_parts)}",
         )
     except Exception:  # Don't fail the import if activity logging fails
         logger.exception("Activity log for a scan import failed")
-
-    # Persist a scan-import record so the command + scan metadata survive the
-    # import and can be revisited in the scans menu. Best-effort — a failure
-    # here must not fail the import itself.
-    try:
-        meta = parsed.raw_metadata or {}
-
-        def _as_int(v):
-            try:
-                return int(v)
-            except (TypeError, ValueError):
-                return None
-
-        def _as_float(v):
-            try:
-                return float(v)
-            except (TypeError, ValueError):
-                return None
-
-        hosts_total = meta.get("hosts_total")
-        if hosts_total is None:
-            hosts_total = meta.get("total_hosts")
-
-        scan = ScanImport(
-            engagement_id=engagement_id,
-            source_tool=parsed.source_tool,
-            source_format=meta.get("format") or None,
-            filename=filename,
-            command=(meta.get("args") or meta.get("command") or None),  # nxc stores "command"
-            scanner=(meta.get("scanner") or None),
-            scanner_version=(meta.get("version") or None),
-            started_at=(meta.get("start") or None),
-            finished_at=(meta.get("finished") or None),
-            elapsed_seconds=_as_float(meta.get("elapsed")),
-            summary=(meta.get("summary") or None),
-            hosts_total=_as_int(hosts_total),
-            hosts_up=_as_int(meta.get("hosts_up")),
-            hosts_down=_as_int(meta.get("hosts_down")),
-            assets_created=result.assets_created,
-            assets_merged=result.assets_skipped,
-            findings_created=result.findings_created,
-            ports_added=result.ports_added,
-            created_by=current_user.id,
-        )
-        # SAVEPOINT: a failed insert rolls back the record alone. It used to
-        # leave the session failed (swallowed, no rollback), so the raw-file
-        # attachment below broke and the import returned a 500.
-        async with db.begin_nested():
-            db.add(scan)
-        await db.commit()
-        result.scan_import_id = scan.id
-    except Exception:
-        logger.exception("Saving the scan-import record failed (import itself succeeded)")
 
     # Retain the raw scan file as an engagement attachment (best-effort, excluded
     # from the report). The original file is preserved for the record alongside
@@ -546,9 +599,108 @@ async def list_scan_imports(
         .where(*filters),
         page, count_from=ScanImport, filters=filters, order=order)
 
+    undoers = {}
+    undoer_ids = {scan.undone_by for scan, _ in rows if scan.undone_by}
+    if undoer_ids:
+        undoers = {u.id: u for u in (await db.execute(select(User).where(User.id.in_(undoer_ids)))).scalars()}
     out = []
     for scan, creator in rows:
         d = ScanImportResponse.model_validate(scan).model_dump()
         d.update(user_ref("created_by", creator, scan.created_by))
+        d.update(user_ref("undone_by", undoers.get(scan.undone_by), scan.undone_by))
         out.append(d)
     return listing.page(out, page)
+
+
+# ─── Provenance and undo ─────────────────────────────────────────────────────
+
+async def _scan_for(scan_import_id: str, current_user: User, db: AsyncSession, *, lock: bool = False) -> ScanImport:
+    """The scan import, 404 when missing; reading it needs ASSET_VIEW on its
+    engagement (as the scan list)."""
+    q = select(ScanImport).where(ScanImport.id == scan_import_id)
+    if lock:
+        q = q.with_for_update()
+    scan = (await db.execute(q)).scalar_one_or_none()
+    if scan is None:
+        raise HTTPException(status_code=404, detail="Scan import not found")
+    if not await has_engagement_perm(current_user, scan.engagement_id, Permission.ASSET_VIEW, db):
+        raise permission_denied(Permission.ASSET_VIEW, "view this engagement's scan imports")
+    return scan
+
+
+@router.get("/scans/{scan_import_id}/records", response_model=ImportRecordsResponse)
+async def list_import_records(
+    scan_import_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """The assets, ports and findings this import created that still exist,
+    each with whether an undo by the caller would remove it now and, if
+    not, why (see utils/import_undo.py). Ports the import added to an asset
+    that already existed are listed with that asset. Findings are listed
+    only with finding_view."""
+    from utils.import_undo import plan_undo
+    scan = await _scan_for(scan_import_id, current_user, db)
+    plan = await plan_undo(db, scan, current_user)
+    can_see_findings = await has_engagement_perm(current_user, scan.engagement_id, Permission.FINDING_VIEW, db)
+    records = [d.as_dict() for d in plan.all() if can_see_findings or d.kind != "finding"]
+    return ImportRecordsResponse(scan_import_id=scan.id, undone_at=scan.undone_at, records=records)
+
+
+@router.post("/scans/{scan_import_id}/undo", response_model=ImportUndoResponse)
+async def undo_import(
+    scan_import_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Remove what this import created that nobody has touched since, and
+    say what was kept and why. Each record needs the permission its own
+    delete needs (finding_delete / _any, asset_delete / _any, asset_edit /
+    _any for a port on an asset that already existed); without it the
+    record is kept. Needs at least one of those to start. Runs once: a
+    second undo changes nothing and says so."""
+    from datetime import datetime
+    from utils.import_undo import execute_undo, plan_undo, summary
+
+    scan = await _scan_for(scan_import_id, current_user, db, lock=True)
+    deleters = (Permission.FINDING_DELETE, Permission.FINDING_DELETE_ANY, Permission.ASSET_DELETE,
+                Permission.ASSET_DELETE_ANY, Permission.ASSET_EDIT, Permission.ASSET_EDIT_ANY)
+    if not any([await has_engagement_perm(current_user, scan.engagement_id, p, db) for p in deleters]):
+        raise permission_denied(Permission.ASSET_DELETE, "undo this import")
+
+    if scan.undone_at is not None:
+        # The row lock goes when the request's session closes.
+        return ImportUndoResponse(
+            scan_import_id=scan_import_id, already_undone=True,
+            message=f"This import was already undone on {scan.undone_at:%Y-%m-%d %H:%M} UTC; nothing changed.",
+        )
+
+    plan = await plan_undo(db, scan, current_user)
+    if not plan.all():
+        return ImportUndoResponse(
+            scan_import_id=scan_import_id,
+            message="Nothing to undo: none of the records this import created remain"
+                    " (or it ran before imports recorded what they created).",
+        )
+
+    await execute_undo(db, plan)
+    scan.undone_at = datetime.utcnow()
+    scan.undone_by = current_user.id
+    engagement_id, label = scan.engagement_id, f"{scan.source_tool.upper()} Import"
+    message = summary(plan) + "."
+    await db.commit()
+
+    removed = [d.as_dict() for d in plan.all() if d.removable]
+    kept = [d.as_dict() for d in plan.all() if not d.removable]
+    names = ", ".join(d["label"] for d in removed if d["kind"] != "port")
+    await create_activity_log(
+        db,
+        engagement_id=engagement_id,
+        user_id=current_user.id,
+        action="undid_import",
+        resource_type="import",
+        resource_id=scan_import_id,
+        resource_name=label,
+        details=f"Undid {label.lower()}: {message}" + (f" Removed: {names[:1500]}" if names else ""),
+    )
+    return ImportUndoResponse(scan_import_id=scan_import_id, message=message, removed=removed, kept=kept)

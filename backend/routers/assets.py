@@ -728,6 +728,7 @@ async def get_assets(
     is_pwned: Optional[bool] = Query(None),
     created_by: Optional[List[str]] = Query(None, description="Creator usernames; any of them."),
     created_after: Optional[date] = Query(None),
+    import_id: Optional[str] = Query(None, max_length=64, description="Only assets this scanner import created."),
     page: listing.ListParams = Depends(listing.list_params(default_limit=100)),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
@@ -769,6 +770,8 @@ async def get_assets(
     filters = _asset_list_filters(current_user, engagement_id, page.q, port, service, version, port_state,
                                   asset_type, in_scope, is_scanned, is_pwned, created_by, created_after,
                                   client_engs)
+    if import_id:
+        filters.append(Asset.import_id == import_id)
     sortable = {
         "created_at": Asset.created_at,
         "updated_at": Asset.updated_at,

@@ -48,6 +48,7 @@ import {
 } from '@/lib/list-filters';
 import { ListFilterBar, FilterField, useScopeReference } from '@/components/lists/list-filter-bar';
 import { SavedViewsBar } from '@/components/lists/saved-views-bar';
+import { ImportFilterChip } from '@/components/lists/import-filter-chip';
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { DateRangeFilter } from '@/components/ui/date-range-filter';
 import { useFindingStatuses, useFindingStatusCatalog } from '@/lib/hooks/use-finding-statuses';
@@ -358,6 +359,7 @@ function FindingsList() {
                                     </div>
                                 </FilterField>
                             )}
+                            <ImportFilterChip importId={filters.import_id} onClear={() => setP({ import_id: '' })} />
                         </ListFilterBar>
                     </CardContent>
                 </Card>

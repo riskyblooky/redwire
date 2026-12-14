@@ -18,10 +18,20 @@
  *  - Servers / Domains tabs (?tab=domains): domains live in
  *    components/infrastructure/domains-tab.tsx; both show engagement usage
  *    history (components/infrastructure/infra-usage-history.tsx).
+ *  - Who is using what: each server / domain shows its current engagement
+ *    and client ("Assigned (restricted)" for one the user can't view) or
+ *    "Idle N days"; a summary strip (in use, idle, expiring, burned, monthly
+ *    spend and idle spend) whose numbers filter the page.
+ *  - Server lifecycle and cost: expiry / auto-renew, burned date and reason,
+ *    cost per month / year / one-time; the detail lists the domains that
+ *    point at the server.
+ *  - Sort controls, a dense table view, and bulk status / burn / end
+ *    assignment on selected rows (components/infrastructure/infra-bulk-bar.tsx).
  */
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
+import Link from 'next/link';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import api, { apiErrorMessage } from '@/lib/api';
@@ -48,11 +58,11 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { Server, Plus, Search, Trash2, MapPin, Wifi, Globe, Monitor, Link2, type LucideIcon } from 'lucide-react';
+import { Server, Plus, Search, Trash2, MapPin, Wifi, Globe, Monitor, Link2, Flame, CalendarClock, Wallet, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import {
     useInfraItems, useInfraItem, useCreateInfraItem, useUpdateInfraItem, useDeleteInfraItem, useUnlinkInfra,
-    type InfraItem, type InfraStatus,
+    type CostPeriod, type InfraItem, type InfraStatus,
 } from '@/lib/hooks/use-infra';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -67,8 +77,19 @@ import { copyText } from '@/lib/clipboard';
 import { activate } from '@/lib/a11y';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
-import { DomainsTab } from '@/components/infrastructure/domains-tab';
-import { InfraUsageHistory } from '@/components/infrastructure/infra-usage-history';
+import { DomainsTab, DomainStatusBadge, ExpiryCountdown } from '@/components/infrastructure/domains-tab';
+import { InfraUsageHistory, formatDay } from '@/components/infrastructure/infra-usage-history';
+import { InfraSummaryStrip, type StripFilter } from '@/components/infrastructure/infra-summary-strip';
+import { InfraBulkBar } from '@/components/infrastructure/infra-bulk-bar';
+import {
+    CostBadge, CostFields, SelectAllCheckbox, SortSelect, UsageBadge, UsageSelect, ViewToggle, costAmountValue,
+    costLabel, sortParams,
+} from '@/components/infrastructure/infra-usage';
+import { useInfraSettings } from '@/lib/hooks/use-infra-domains';
+import { Switch } from '@/components/ui/switch';
+import { Checkbox } from '@/components/ui/checkbox';
+import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 // ── Constants ───────────────────────────────────────────────────
 
@@ -87,8 +108,11 @@ const defaultTypeColor = 'bg-slate-500/10 text-slate-400 border-slate-500/30';
 const STATUS_OPTIONS: { value: InfraStatus; label: string; color: string; dot: string }[] = [
     { value: 'ACTIVE', label: 'Active', color: 'bg-emerald-500/10 text-emerald-400', dot: 'bg-emerald-400' },
     { value: 'STANDBY', label: 'Standby', color: 'bg-amber-500/10 text-amber-400', dot: 'bg-amber-400' },
+    { value: 'BURNED', label: 'Burned', color: 'bg-red-500/10 text-red-400', dot: 'bg-red-400' },
+    { value: 'EXPIRED', label: 'Expired', color: 'bg-slate-500/10 text-slate-400', dot: 'bg-slate-500' },
     { value: 'DECOMMISSIONED', label: 'Decommissioned', color: 'bg-slate-500/10 text-slate-500', dot: 'bg-slate-500' },
 ];
+const BULK_STATUSES = STATUS_OPTIONS.map(({ value, label }) => ({ value, label }));
 
 const getTypeColor = (t: string) => typeColorMap[t] || defaultTypeColor;
 const getStatusConfig = (s: string) => STATUS_OPTIONS.find(x => x.value === s) || STATUS_OPTIONS[0];
@@ -96,13 +120,17 @@ const getStatusConfig = (s: string) => STATUS_OPTIONS.find(x => x.value === s) |
 
 // ── Infra Card ──────────────────────────────────────────────────
 
-function InfraCard({ item, onView, onEdit, onDelete, canEdit, canDelete }: {
+function InfraCard({ item, onView, onEdit, onDelete, canEdit, canDelete, selected, onSelect, currency }: {
     item: InfraItem;
     onView: () => void;
     onEdit: () => void;
     onDelete: () => void;
     canEdit: boolean;
     canDelete: boolean;
+    /** Bulk selection (shown for infra_edit holders). */
+    selected?: boolean;
+    onSelect?: (on: boolean) => void;
+    currency?: string;
 }) {
     const typeColor = getTypeColor(item.infra_type);
     const statusConf = getStatusConfig(item.status);
@@ -115,8 +143,13 @@ function InfraCard({ item, onView, onEdit, onDelete, canEdit, canDelete }: {
             <CardContent className="p-4">
                 <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0 flex-1">
+                        {onSelect && (
+                            <div className="pt-2" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+                                <Checkbox aria-label={`Select ${item.name}`} checked={!!selected} onCheckedChange={c => onSelect(!!c)} />
+                            </div>
+                        )}
                         <div className="p-2 rounded-lg bg-teal-500/10 border border-teal-500/20 shrink-0">
-                            <Server className="h-4 w-4 text-teal-400" />
+                            {item.status === 'BURNED' ? <Flame className="h-4 w-4 text-red-400" /> : <Server className="h-4 w-4 text-teal-400" />}
                         </div>
                         <div className="min-w-0 flex-1">
                             <h3 className="text-sm font-bold text-white truncate" title={item.name}>{item.name}</h3>
@@ -128,8 +161,11 @@ function InfraCard({ item, onView, onEdit, onDelete, canEdit, canDelete }: {
                                     <span className={cn('h-1.5 w-1.5 rounded-full', statusConf.dot)} />
                                     {statusConf.label}
                                 </Badge>
+                                <ExpiryCountdown domain={item} />
+                                <span className="text-xs"><UsageBadge usage={item.usage} /></span>
                             </div>
                             <div className="flex items-center gap-3 mt-2 text-xs text-slate-500 flex-wrap">
+                                <CostBadge item={item} currency={currency} />
                                 {item.ip_address && (
                                     <span className="flex items-center gap-1 font-mono">
                                         <Wifi className="h-3 w-3" />
@@ -232,6 +268,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
     const uploadLimits = useUploadLimits();
     const itemQuery = useInfraItem(itemId);
     const { data: item, isLoading } = itemQuery;
+    const { data: infraSettings } = useInfraSettings();
     const unlinkInfra = useUnlinkInfra();
 
     // Vault state
@@ -405,6 +442,9 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
         { label: 'Region', value: item.region, icon: MapPin },
         { label: 'OS', value: item.os, icon: Monitor },
         { label: 'Point of Presence', value: item.point_of_presence, icon: MapPin },
+        { label: 'Expires', value: item.expires_on ? `${formatDay(item.expires_on)}${item.auto_renew ? ' (auto-renew)' : ''}` : '', icon: CalendarClock },
+        { label: 'Cost', value: costLabel(item, infraSettings?.currency) ?? '', icon: Wallet },
+        { label: 'Burned', value: item.burned_on ? `${formatDay(item.burned_on)}${item.burned_reason ? ` — ${item.burned_reason}` : ''}` : '', icon: Flame },
     ].filter(f => f.value);
 
     // Users not yet granted access (for the grant dropdown)
@@ -428,6 +468,8 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                             <span className={cn('h-1.5 w-1.5 rounded-full', statusConf.dot)} />
                             {statusConf.label}
                         </Badge>
+                        <ExpiryCountdown domain={item} />
+                        <span className="text-xs"><UsageBadge usage={item.usage} /></span>
                     </div>
                 </DialogHeader>
 
@@ -961,6 +1003,31 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
 
                     <Separator className="bg-slate-800/60" />
 
+                    {/* Domains that point at this server */}
+                    <div className="space-y-2">
+                        <h4 className="text-sm font-semibold text-white flex items-center gap-2">
+                            <Globe className="h-4 w-4 text-primary" />
+                            Domains pointing here
+                            <span className="text-xs text-slate-500">({item.domains?.length ?? 0})</span>
+                        </h4>
+                        {!item.domains?.length ? (
+                            <p className="text-xs text-slate-500 italic">No tracked domain points at this server.</p>
+                        ) : (
+                            <div className="space-y-1">
+                                {item.domains.map(d => (
+                                    <Link key={d.id} href={`/infrastructure?tab=domains&q=${encodeURIComponent(d.name)}`} onClick={onClose}
+                                        className="flex items-center gap-3 text-xs bg-slate-950/50 rounded border border-slate-800 px-2.5 py-1.5 hover:border-slate-700">
+                                        <span className="font-mono text-slate-200 truncate">{d.name}</span>
+                                        <DomainStatusBadge status={d.status} />
+                                        <span className="ml-auto"><ExpiryCountdown domain={d} /></span>
+                                    </Link>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    <Separator className="bg-slate-800/60" />
+
                     <InfraUsageHistory target={{ kind: 'server', id: item.id }} targetName={item.name} />
 
                     <Separator className="bg-slate-800/60" />
@@ -1000,16 +1067,21 @@ const emptyForm = {
     name: '', infra_type: 'OTHER', status: 'ACTIVE',
     ip_address: '', internal_ip: '', hostname: '', provider: '',
     region: '', os: '', point_of_presence: '', notes: '',
+    expires_on: '', auto_renew: false, burned_on: '', burned_reason: '',
+    cost_amount: '', cost_period: 'MONTHLY' as CostPeriod,
 };
 
-/** The list's view state in the URL (search, filters, page). */
+/** The list's view state in the URL (search, filters, sort, view, page). */
 const SPEC = {
     tab: { kind: 'enum', values: ['servers', 'domains'], default: 'servers' },
     q: { kind: 'string' },
-    dstatus: { kind: 'string' },
+    dstatus: { kind: 'array', values: ['AVAILABLE', 'IN_USE', 'BURNED', 'EXPIRED', 'RETIRED'] },
     expiring: { kind: 'string' },
+    usage: { kind: 'string', pattern: /^(in_use|idle)$/ },
+    sort: { kind: 'string' },
+    view: { kind: 'enum', values: ['cards', 'table'], default: 'cards' },
     type: { kind: 'string' },
-    status: { kind: 'string' },
+    status: { kind: 'array', values: ['ACTIVE', 'STANDBY', 'BURNED', 'EXPIRED', 'DECOMMISSIONED'] },
     page: { kind: 'int', default: 1, min: 1 },
     size: { kind: 'int', default: 50, min: 1, max: 500 },
 } satisfies ParamSpec;
@@ -1031,20 +1103,55 @@ function Infrastructure() {
 
     // Live updates: infra is a shared global resource — refresh when any user
     // creates/edits/deletes an item (broadcast to dashboard/global).
-    useLiveInvalidate({ events: ['infra_updated'], keys: [['infra-items'], ['infra-domains'], ['infra-assignments']] });
+    useLiveInvalidate({ events: ['infra_updated'], keys: [['infra-items'], ['infra-domains'], ['infra-assignments'], ['infra-summary']] });
 
     const { data: infraTypes = [] } = useConfigurableTypes('infra');
 
     const onServers = p.tab === 'servers';
+    const sorting = sortParams(p.sort);
+    const expiring = p.expiring === '1';
     const itemsQuery = useInfraItems({
         q: p.q || undefined,
         infra_type: typeFilter || undefined,
-        status: statusFilter || undefined,
+        status: statusFilter.length ? statusFilter : undefined,
+        usage: (p.usage || undefined) as 'in_use' | 'idle' | undefined,
+        expiring_within: expiring ? 30 : undefined,
+        ...(sorting.sort_by ? sorting : expiring ? { sort_by: 'expires_on' } : {}),
         ...toSkipLimit(p.page, p.size),
     }, onServers);
     const { data, isLoading, isFetching } = itemsQuery;
     const items = data?.items || [];
     const totalItems = data?.total || 0;
+    const { data: infraSettings } = useInfraSettings();
+    const currency = infraSettings?.currency;
+
+    // Bulk selection: a new filter or page starts a new one.
+    const [selected, setSelected] = useState<Set<string>>(new Set());
+    const filterKey = JSON.stringify([p.tab, p.q, p.type, p.status, p.usage, p.expiring, p.sort, p.page, p.size]);
+    useEffect(() => { setSelected(new Set()); }, [filterKey]);
+    const toggleSelected = (id: string, on: boolean) => setSelected(prev => {
+        const next = new Set(prev);
+        if (on) next.add(id); else next.delete(id);
+        return next;
+    });
+
+    // The summary strip's numbers are filters: each opens its tab with only that filter.
+    const stripCurrent: StripFilter = {
+        tab: p.tab as 'servers' | 'domains',
+        usage: (p.usage || undefined) as StripFilter['usage'],
+        expiring,
+        burned: (onServers ? p.status : p.dstatus).join() === 'BURNED',
+    };
+    const applyStrip = (f: StripFilter) => {
+        setSearch('');
+        setP({
+            tab: f.tab, q: '', type: '', page: 1,
+            usage: f.usage ?? '',
+            expiring: f.expiring ? '1' : '',
+            status: f.tab === 'servers' && f.burned ? ['BURNED'] : [],
+            dstatus: f.tab === 'domains' && f.burned ? ['BURNED'] : [],
+        });
+    };
 
     const createItem = useCreateInfraItem();
     const updateItem = useUpdateInfraItem();
@@ -1064,6 +1171,11 @@ function Infrastructure() {
     // clears it on edit (undefined would leave the old value).
     const payloadFrom = (f: typeof emptyForm) => ({
         ...f,
+        expires_on: f.expires_on || null,
+        burned_on: f.burned_on || null,
+        burned_reason: f.burned_reason.trim() || null,
+        cost_amount: costAmountValue(f.cost_amount),
+        cost_period: costAmountValue(f.cost_amount) == null ? null : f.cost_period,
         ip_address: f.ip_address || null,
         internal_ip: f.internal_ip || null,
         hostname: f.hostname || null,
@@ -1089,10 +1201,32 @@ function Infrastructure() {
             os: item.os || '',
             point_of_presence: item.point_of_presence || '',
             notes: item.notes || '',
+            expires_on: item.expires_on || '',
+            auto_renew: !!item.auto_renew,
+            burned_on: item.burned_on || '',
+            burned_reason: item.burned_reason || '',
+            cost_amount: item.cost_amount != null ? String(item.cost_amount) : '',
+            cost_period: item.cost_period ?? 'MONTHLY',
         });
         setCreateOpen(true);
     };
     const closeDialog = () => { setCreateOpen(false); setEditingId(null); setForm(emptyForm); };
+
+    const removeItem = async (item: InfraItem) => {
+        const ok = await confirm({
+            title: 'Delete Infrastructure Item',
+            description: `Are you sure you want to delete "${item.name}"? This will also remove all linked entities.`,
+            confirmLabel: 'Delete',
+            variant: 'destructive',
+        });
+        if (!ok) return;
+        try {
+            await deleteItem.mutateAsync(item.id);
+            toast.success('Infrastructure item deleted');
+        } catch (err) {
+            toast.error(apiErrorMessage(err, 'Failed to delete'));
+        }
+    };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -1123,6 +1257,8 @@ function Infrastructure() {
                     )}
                 </>} />
 
+                <InfraSummaryStrip current={stripCurrent} onFilter={applyStrip} />
+
                 <Tabs value={p.tab} onValueChange={v => setP({ tab: v, page: 1 })} className="space-y-4">
                 <SubTabsList>
                     <SubTabsTrigger value="servers" icon={Server}>Servers</SubTabsTrigger>
@@ -1134,7 +1270,10 @@ function Infrastructure() {
                         <DomainsTab
                             q={p.q} search={search} onSearch={setSearch}
                             status={p.dstatus} onStatus={v => setP({ dstatus: v, page: 1 })}
-                            expiring={p.expiring === '1'} onExpiring={v => setP({ expiring: v ? '1' : '', page: 1 })}
+                            expiring={expiring} onExpiring={v => setP({ expiring: v ? '1' : '', page: 1 })}
+                            usage={p.usage} onUsage={v => setP({ usage: v, page: 1 })}
+                            sort={p.sort} onSort={v => setP({ sort: v, page: 1 })}
+                            view={p.view} onView={v => setP({ view: v })}
                             page={p.page} size={p.size} onPage={n => setP({ page: n })} onSize={n => setP({ size: n })}
                         />
                     )}
@@ -1143,7 +1282,7 @@ function Infrastructure() {
                 <TabsContent value="servers" className="mt-0 space-y-4">
                 {/* Filters */}
                 <div className="flex items-center gap-3 flex-wrap">
-                    <div className="relative flex-1 max-w-sm">
+                    <div className="relative flex-1 min-w-[12rem] max-w-sm">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                         <Input
                             value={search}
@@ -1152,7 +1291,7 @@ function Infrastructure() {
                             className="pl-9 bg-slate-900/50 border-slate-800 text-white"
                         />
                     </div>
-                    <Select value={typeFilter} onValueChange={v => setP({ type: v === 'ALL' ? '' : v })}>
+                    <Select value={typeFilter} onValueChange={v => setP({ type: v === 'ALL' ? '' : v, page: 1 })}>
                         <SelectTrigger className="w-40 bg-slate-900/50 border-slate-800 text-white">
                             <SelectValue placeholder="All Types" />
                         </SelectTrigger>
@@ -1163,21 +1302,27 @@ function Infrastructure() {
                             ))}
                         </SelectContent>
                     </Select>
-                    <Select value={statusFilter} onValueChange={v => setP({ status: v === 'ALL' ? '' : v })}>
-                        <SelectTrigger className="w-44 bg-slate-900/50 border-slate-800 text-white">
-                            <SelectValue placeholder="All Statuses" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="ALL">All Statuses</SelectItem>
-                            {STATUS_OPTIONS.map(s => (
-                                <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                    <MultiSelectFilter
+                        label="All statuses" countNoun="status" countNounPlural="statuses" searchable={false}
+                        options={STATUS_OPTIONS.map(s => ({ value: s.value, label: s.label, badgeClass: s.color }))}
+                        selected={statusFilter} onChange={v => setP({ status: v, page: 1 })}
+                    />
+                    <UsageSelect value={p.usage} onChange={v => setP({ usage: v, page: 1 })} />
+                    <label className="flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
+                        <Switch checked={expiring} onCheckedChange={v => setP({ expiring: v ? '1' : '', page: 1 })} aria-label="Expiring soon" />
+                        Expiring within 30 days
+                    </label>
+                    <SortSelect value={p.sort} onChange={v => setP({ sort: v, page: 1 })} />
+                    <ViewToggle value={p.view} onChange={v => setP({ view: v })} />
                     <div className="text-xs text-slate-500 ml-auto">
                         {totalItems} {pluralize(totalItems, 'item')}
                     </div>
                 </div>
+
+                {canEdit && (
+                    <InfraBulkBar kind="server" selected={[...selected]} statuses={BULK_STATUSES}
+                        onClear={() => setSelected(new Set())} />
+                )}
 
                 {/* Items Grid */}
                 {isLoading ? (
@@ -1190,30 +1335,96 @@ function Infrastructure() {
                     <Card className="border-slate-800 bg-slate-900/30">
                         <CardContent className="flex flex-col items-center justify-center py-16 text-center">
                             <Server className="h-12 w-12 text-slate-700 mb-3" />
-                            <p className="text-slate-400 font-medium">No infrastructure items yet</p>
+                            <p className="text-slate-400 font-medium">{p.q || typeFilter || statusFilter.length || p.usage || expiring ? 'No servers match' : 'No infrastructure items yet'}</p>
                             <p className="text-sm text-slate-600 mt-1">Add your red team assets and C2 infrastructure to track them.</p>
                         </CardContent>
                     </Card>
+                ) : p.view === 'table' ? (
+                    <div className="rounded-lg border border-slate-800 bg-slate-900/50 overflow-x-auto">
+                        <Table>
+                            <TableHeader>
+                                <TableRow className="border-slate-800 hover:bg-transparent">
+                                    {canEdit && (
+                                        <TableHead className="w-8">
+                                            <SelectAllCheckbox ids={items.map(i => i.id)} selected={selected} onChange={setSelected} />
+                                        </TableHead>
+                                    )}
+                                    <TableHead>Name</TableHead>
+                                    <TableHead>Type</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead>Used by</TableHead>
+                                    <TableHead>IP</TableHead>
+                                    <TableHead>Provider</TableHead>
+                                    <TableHead>Expires</TableHead>
+                                    <TableHead className="text-right">Cost</TableHead>
+                                    <TableHead className="w-16" />
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {items.map(item => {
+                                    const st = getStatusConfig(item.status);
+                                    return (
+                                        <TableRow key={item.id} className="border-slate-800 cursor-pointer text-xs" {...activate(() => setDetailItem(item.id))}>
+                                            {canEdit && (
+                                                <TableCell onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+                                                    <Checkbox aria-label={`Select ${item.name}`} checked={selected.has(item.id)}
+                                                        onCheckedChange={c => toggleSelected(item.id, !!c)} />
+                                                </TableCell>
+                                            )}
+                                            <TableCell className="font-medium text-white max-w-[14rem] truncate" title={item.name}>{item.name}</TableCell>
+                                            <TableCell>
+                                                <Badge className={cn('text-[10px] px-1.5 py-0 border-none', getTypeColor(item.infra_type))}>{item.infra_type}</Badge>
+                                            </TableCell>
+                                            <TableCell>
+                                                <Badge className={cn('text-[10px] px-1.5 py-0 border-none flex items-center gap-1 w-fit', st.color)}>
+                                                    <span className={cn('h-1.5 w-1.5 rounded-full', st.dot)} />{st.label}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell className="max-w-[18rem]"><UsageBadge usage={item.usage} compact /></TableCell>
+                                            <TableCell className="font-mono text-slate-400">{item.ip_address || '—'}</TableCell>
+                                            <TableCell className="text-slate-400">{item.provider || '—'}</TableCell>
+                                            <TableCell>
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-slate-400 whitespace-nowrap">{formatDay(item.expires_on) || '—'}</span>
+                                                    <ExpiryCountdown domain={item} />
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="text-right whitespace-nowrap"><CostBadge item={item} currency={currency} /></TableCell>
+                                            <TableCell>
+                                                <div className="flex items-center justify-end gap-0.5">
+                                                    {canEdit && (
+                                                        <Button aria-label="Edit" title="Edit" variant="ghost" size="icon" className="h-6 w-6 text-slate-500 hover:text-white"
+                                                            onClick={e => { e.stopPropagation(); openEdit(item); }}>
+                                                            <Pencil className="h-3 w-3" />
+                                                        </Button>
+                                                    )}
+                                                    {canDelete && (
+                                                        <Button aria-label="Delete" title="Delete" variant="ghost" size="icon" className="h-6 w-6 text-slate-500 hover:text-red-400"
+                                                            onClick={e => { e.stopPropagation(); void removeItem(item); }}>
+                                                            <Trash2 className="h-3 w-3" />
+                                                        </Button>
+                                                    )}
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    );
+                                })}
+                            </TableBody>
+                        </Table>
+                    </div>
                 ) : (
                     <div className="grid gap-3">
                         {items.map(item => (
                             <InfraCard
                                 key={item.id}
                                 item={item}
+                                currency={currency}
+                                selected={selected.has(item.id)}
+                                onSelect={canEdit ? on => toggleSelected(item.id, on) : undefined}
                                 onView={() => setDetailItem(item.id)}
                                 onEdit={() => openEdit(item)}
                                 canEdit={canEdit}
-                                onDelete={async () => {
-                                    const ok = await confirm({
-                                        title: 'Delete Infrastructure Item',
-                                        description: `Are you sure you want to delete "${item.name}"? This will also remove all linked entities.`,
-                                        confirmLabel: 'Delete',
-                                        variant: 'destructive',
-                                    });
-                                    if (!ok) return;
-                                    await deleteItem.mutateAsync(item.id);
-                                    toast.success('Infrastructure item deleted');
-                                }}
+                                onDelete={() => removeItem(item)}
                                 canDelete={canDelete}
                             />
                         ))}
@@ -1347,6 +1558,35 @@ function Infrastructure() {
                                 />
                             </div>
                         </div>
+                        <div className="grid grid-cols-2 gap-3 items-end">
+                            <div className="space-y-2">
+                                <Label className="text-slate-300 text-sm">Expires / renews</Label>
+                                <Input type="date" value={form.expires_on}
+                                    onChange={e => setForm({ ...form, expires_on: e.target.value })}
+                                    className="bg-slate-800/50 border-slate-700 text-white" />
+                            </div>
+                            <label className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/50 px-3 h-9 text-sm text-slate-300">
+                                Auto-renew
+                                <Switch checked={form.auto_renew} onCheckedChange={v => setForm({ ...form, auto_renew: v })} />
+                            </label>
+                        </div>
+                        <CostFields amount={form.cost_amount} period={form.cost_period} currency={currency}
+                            onAmount={v => setForm({ ...form, cost_amount: v })} onPeriod={v => setForm({ ...form, cost_period: v })}
+                            fieldClass="bg-slate-800/50 border-slate-700 text-white" />
+                        {form.status === 'BURNED' && (
+                            <div className="grid grid-cols-3 gap-3 rounded-lg border border-red-500/20 bg-red-500/5 p-3">
+                                <div className="space-y-2">
+                                    <Label className="text-slate-300 text-sm">Burned on</Label>
+                                    <Input type="date" value={form.burned_on} onChange={e => setForm({ ...form, burned_on: e.target.value })}
+                                        className="bg-slate-800/50 border-slate-700 text-white" />
+                                </div>
+                                <div className="space-y-2 col-span-2">
+                                    <Label className="text-slate-300 text-sm">Reason</Label>
+                                    <Input value={form.burned_reason} onChange={e => setForm({ ...form, burned_reason: e.target.value })}
+                                        className="bg-slate-800/50 border-slate-700 text-white" placeholder="Caught by EDR, IP blocklisted…" />
+                                </div>
+                            </div>
+                        )}
                         <div className="space-y-2">
                             <Label className="text-slate-300 text-sm">Notes</Label>
                             <Textarea

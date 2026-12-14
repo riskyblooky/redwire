@@ -46,6 +46,7 @@ EXPLICIT_MODEL = {
     "WidgetCreate": "DashboardWidget",
     "WidgetUpdate": "DashboardWidget",
     "HeartbeatBody": "ActivityPing",
+    "InfraDomainBulkAdd": "InfraDomain",
     "SprayCommitRequest": "SprayCampaign",
     "SprayResultPreview": "SprayResult",
     "TemplateRejectRequest": "FindingTemplate",  # review_note is Text on all three template tables
@@ -55,6 +56,7 @@ EXPLICIT_MODEL = {
 # Request schemas that don't write a row of their own (or write JSON / key-value
 # rows), so there is no column to compare against.
 NO_MODEL = {
+    "TagMerge": "merge target id only, not persisted",
     "AiSettingsUpdate": "stored as key/value rows in ai_settings",
     "ActionSchema": "automation action, stored inside a JSON column",
     "AutomationTestRequest": "automation dry run, not persisted",
@@ -69,10 +71,13 @@ NO_MODEL = {
     "EvaluateRequest": "scoring evaluation, not persisted",
     "ForceChangePasswordRequest": "password, stored hashed",
     "ForgotPasswordRequest": "lookup by email",
+    "InfraBulkAction": "bulk action envelope (ids, action, status)",
     "InfraLinkRequest": "link envelope",
     "InfraSettingsUpdate": "site setting",
     "InfraVaultAccessGrant": "user id only",
     "IntelLinkRequest": "link envelope",
+    "IntelSettingsUpdate": "site setting",
+    "IntelItemFilter": "list filter, not persisted",
     "LdapSettings": "stored as JSON in auth_settings",
     "LdapTestRequest": "connection test, not persisted",
     "LookupHashRequest": "wordlist lookup, not persisted",

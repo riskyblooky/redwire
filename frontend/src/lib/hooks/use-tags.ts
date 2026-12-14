@@ -62,3 +62,53 @@ export function useDeleteTag() {
         },
     });
 }
+
+/** How many records carry a tag, counting only records in engagements the
+ *  caller can view (GET /tags?with_usage=true). */
+export interface TagUsage {
+    findings: number;
+    testcases: number;
+    engagements: number;
+    total: number;
+}
+
+export interface TagWithUsage extends Tag {
+    usage: TagUsage;
+}
+
+/** Every tag with its usage counts (the Tags page). */
+export function useTagsWithUsage() {
+    return useQuery<TagWithUsage[]>({
+        queryKey: ['tags', 'usage'],
+        staleTime: 30_000,
+        queryFn: async () => {
+            const { data } = await api.get<ListEnvelope<TagWithUsage>>('/tags', { params: { with_usage: true } });
+            return data.items;
+        },
+    });
+}
+
+/** The case- and separator-insensitive form of a tag name, as the backend
+ *  compares them (routers/tags.py tag_key): "SQLi" / "sqli" and
+ *  "SQL Injection" / "sql-injection" / "SQL_INJECTION" are one name. */
+export function tagKey(name: string): string {
+    return name.trim().toUpperCase().replace(/[-_]/g, ' ').split(/\s+/).filter(Boolean).join('_');
+}
+
+/** POST /tags/{id}/merge: every record carrying ``id`` carries ``intoId``
+ *  instead, and ``id`` is deleted. Records' tags change, so their lists
+ *  refetch too. */
+export function useMergeTag() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ id, intoId }: { id: string; intoId: string }) => {
+            const { data } = await api.post<Tag>(`/tags/${id}/merge`, { into_tag_id: intoId });
+            return data;
+        },
+        onSuccess: () => {
+            for (const key of ['tags', 'findings', 'testcases', 'engagements']) {
+                queryClient.invalidateQueries({ queryKey: [key] });
+            }
+        },
+    });
+}

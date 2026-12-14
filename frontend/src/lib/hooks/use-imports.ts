@@ -4,6 +4,9 @@
  * Two mutation hooks for the two-step import flow:
  *  - `usePreviewImport` — dry-run parse, returns preview data
  *  - `useCommitImport`  — creates assets + findings in DB
+ *
+ * Plus the scan history (`useScanImports`), what one import created
+ * (`useImportRecords`) and undoing it (`useUndoImport`).
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -28,6 +31,9 @@ export interface PreviewAsset {
     description: string;
     ports: PreviewPort[];
     is_duplicate: boolean;
+    /** For a duplicate: ports the existing asset lacks (added) / has (updated). */
+    new_port_count: number;
+    known_port_count: number;
 }
 
 export interface PreviewFinding {
@@ -42,7 +48,11 @@ export interface PreviewFinding {
     cvss_vector?: string;
     category?: string;
     affected_asset_count: number;
+    /** Identifiers of the hosts it was seen on. */
+    affected_assets: string[];
     is_duplicate: boolean;
+    /** For a duplicate: hosts the existing finding gets linked to. */
+    new_asset_link_count: number;
 }
 
 export interface PreviewResponse {
@@ -92,6 +102,40 @@ export interface ScanImport {
     created_by_username?: string | null;
     created_by_full_name?: string | null;
     created_at?: string | null;
+    undone_at?: string | null;
+    undone_by?: string | null;
+    undone_by_username?: string | null;
+    undone_by_full_name?: string | null;
+}
+
+// ── Provenance and undo ─────────────────────────────────────────
+
+/** A record an import created, and whether an undo would remove it now. */
+export interface ImportRecord {
+    kind: 'asset' | 'port' | 'finding';
+    id: string;
+    label: string;
+    /** A port's asset. */
+    asset_id?: string | null;
+    asset_label?: string | null;
+    severity?: string | null;
+    removable: boolean;
+    /** Why an undo keeps it. */
+    reason?: string | null;
+}
+
+export interface ImportRecordsResponse {
+    scan_import_id: string;
+    undone_at?: string | null;
+    records: ImportRecord[];
+}
+
+export interface ImportUndoResponse {
+    scan_import_id: string;
+    already_undone: boolean;
+    message: string;
+    removed: ImportRecord[];
+    kept: ImportRecord[];
 }
 
 // ── Hooks ───────────────────────────────────────────────────────
@@ -168,5 +212,39 @@ export function useScanImports(engagementId: string | undefined, page: { skip: n
         staleTime: 30_000,
         placeholderData: (prev) => prev,
         queryFn: () => fetchPage<ScanImport>('/imports/scans', { engagement_id: engagementId, ...page }),
+    });
+}
+
+/** What one import created that still exists, each with whether an undo
+ *  would remove it (and why not). */
+export function useImportRecords(scanImportId: string | null | undefined, enabled = true) {
+    return useQuery({
+        queryKey: ['scan-imports', 'records', scanImportId],
+        enabled: !!scanImportId && enabled,
+        staleTime: 0,
+        queryFn: async () => {
+            const { data } = await api.get<ImportRecordsResponse>(`/imports/scans/${scanImportId}/records`);
+            return data;
+        },
+    });
+}
+
+/** Undo an import: removes what it created that nobody touched since. */
+export function useUndoImport() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ scanImportId }: { scanImportId: string; engagementId: string }) => {
+            const { data } = await api.post<ImportUndoResponse>(`/imports/scans/${scanImportId}/undo`);
+            return data;
+        },
+        onSuccess: (_data, vars) => {
+            queryClient.invalidateQueries({ queryKey: ['scan-imports'] });
+            queryClient.invalidateQueries({ queryKey: ['assets'] });
+            queryClient.invalidateQueries({ queryKey: ['findings'] });
+            queryClient.invalidateQueries({ queryKey: ['analytics'] });
+            queryClient.invalidateQueries({ queryKey: ['engagements', vars.engagementId] });
+            queryClient.invalidateQueries({ queryKey: ['stats'] });
+            queryClient.invalidateQueries({ queryKey: ['attack-graph', vars.engagementId] });
+        },
     });
 }

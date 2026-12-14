@@ -38,6 +38,7 @@ TRIGGER_SOURCE_ACTIONS = {
     "cleanup_status_changed": ("updated_cleanup_artifact",),
     "executed_testcase": ("updated_testcase",),
     "domain_burned": ("updated_infra_domain",),
+    "server_burned": ("updated_infra_item",),
 }
 
 

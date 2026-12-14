@@ -10,7 +10,8 @@
  * ``engagement_id`` / ``client_id`` repeat for several values (any of them),
  * findings, test cases and engagements take a ``created_after`` /
  * ``created_before`` day range, findings a ``created_by_id`` (creator user
- * ids), and ``include_descendants`` (default on, left out of the URL)
+ * ids), findings and assets an ``import_id`` (what one scanner import
+ * created), and ``include_descendants`` (default on, left out of the URL)
  * widens a client filter to its sub-clients, as the client panel does.
  *
  * The engagements list is the exception to "keys are the request": its
@@ -77,6 +78,12 @@ const createdRange = {
     created_before: { kind: 'string', pattern: DAY },
 } as const satisfies ParamSpec;
 
+/** The records one scanner import created (the import history's "View what
+ *  this created" link); no picker, a chip. */
+const importScope = {
+    import_id: { kind: 'string', pattern: ID },
+} as const satisfies ParamSpec;
+
 export const FINDING_FILTERS = {
     severity: { kind: 'array', values: SEVERITIES },
     status: { kind: 'array', pattern: KEY, max: MAX_VALUES },
@@ -85,6 +92,7 @@ export const FINDING_FILTERS = {
     ...createdRange,
     /** Creator user ids (the Stats operator links); no picker, a chip. */
     created_by_id: { kind: 'array', pattern: ID, max: MAX_VALUES },
+    ...importScope,
     ...scope,
 } as const satisfies ParamSpec;
 
@@ -100,6 +108,7 @@ export const TESTCASE_FILTERS = {
 export const ASSET_FILTERS = {
     asset_type: { kind: 'array', maxLength: 100, max: MAX_VALUES },
     is_pwned: { kind: 'enum', values: ['', 'true', 'false'], default: '' },
+    ...importScope,
     ...scope,
 } as const satisfies ParamSpec;
 

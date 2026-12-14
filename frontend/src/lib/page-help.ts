@@ -114,7 +114,7 @@ const ENTRIES: { match: (p: string) => boolean; help: PageHelp }[] = [
         match: p => p.startsWith('/intelligence'),
         help: {
             title: 'Intelligence',
-            body: 'OSINT and threat-intel items, plus admin-configurable RSS feeds. Link intel to the findings and test cases it informs. Feeds can be set to skip TLS verification for internal/self-signed sources.',
+            body: 'OSINT and threat-intel items, plus admin-configurable RSS feeds. New items wait in a team-wide queue: mark them reviewed or dismissed (one by one or in bulk), link them to findings, test cases and notes, or create a finding from one. The Feed Sources tab shows each feed\'s health: last success, last error and item count.',
             doc: 'user',
         },
     },
@@ -122,7 +122,7 @@ const ENTRIES: { match: (p: string) => boolean; help: PageHelp }[] = [
         match: p => p.startsWith('/tags'),
         help: {
             title: 'Tags',
-            body: 'Manage the tag vocabulary used to label findings and other resources for filtering and reporting.',
+            body: 'Manage the tags on findings, test cases and engagements. Used by counts the records you can see carrying each tag (click a number to open them); Merge into… folds a duplicate into another tag.',
             doc: 'user',
         },
     },

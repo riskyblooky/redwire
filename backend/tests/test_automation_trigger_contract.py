@@ -91,13 +91,19 @@ async def _drive_every_action(client, db_session, make_user):
     _ok(await client.post("/infra/assignments", json={
         "domain_id": did, "engagement_id": eid, "started_on": "2027-01-01", "purpose": "PHISHING"}))
     _ok(await client.put(f"/infra/domains/{did}", json={"status": "BURNED"}))
+    sid = _ok(await client.post("/infra/items", json={"name": "trigger-contract-server"}))["id"]
+    _ok(await client.put(f"/infra/items/{sid}", json={"status": "BURNED"}))
     from datetime import datetime, timedelta
     from models.infra_domain import InfraDomain
-    from utils.infra_lifecycle import run_domain_expiry_check
+    from models.infra_item import InfraItem
+    from utils.infra_lifecycle import run_domain_expiry_check, run_server_expiry_check
     db_session.add(InfraDomain(name="expiring-contract.example",
                                expires_on=datetime.utcnow().date() + timedelta(days=3)))
+    db_session.add(InfraItem(name="expiring-contract-server", infra_type="VPS",
+                             expires_on=datetime.utcnow().date() + timedelta(days=3)))
     await db_session.commit()
     assert await run_domain_expiry_check(db_session)
+    assert await run_server_expiry_check(db_session)
 
     # Time-based triggers: an org rule for each, an engagement each one is
     # due on, and one scheduler pass.

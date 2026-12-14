@@ -95,6 +95,11 @@ class Finding(Base, AuditMixin):
     source_template_id = Column(String, ForeignKey("finding_templates.id", ondelete="SET NULL",
                                                    name="fk_findings_source_template_id"),
                                 nullable=True, index=True)
+    # The scanner import that created this finding (null otherwise; see
+    # Asset.import_id). A re-import that links a known finding to new hosts
+    # doesn't change it.
+    import_id = Column(String, ForeignKey("scan_imports.id", ondelete="SET NULL", name="fk_findings_import_id"),
+                       nullable=True, index=True)
 
     # Relationships
     engagement = relationship("Engagement", back_populates="findings")

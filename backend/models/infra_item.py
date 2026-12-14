@@ -1,4 +1,9 @@
-from sqlalchemy import Column, String, DateTime, Text, Enum as SAEnum, ForeignKey
+from decimal import Decimal
+from typing import Optional
+
+from sqlalchemy import (
+    Boolean, Column, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, text,
+)
 from sqlalchemy.orm import relationship
 from database import Base
 from datetime import datetime
@@ -20,6 +25,28 @@ class InfraStatus(str, enum.Enum):
     ACTIVE = "ACTIVE"
     DECOMMISSIONED = "DECOMMISSIONED"
     STANDBY = "STANDBY"
+    BURNED = "BURNED"
+    EXPIRED = "EXPIRED"
+
+
+class CostPeriod(str, enum.Enum):
+    """How often a server's / domain's cost recurs (stored as these strings)."""
+    MONTHLY = "MONTHLY"
+    YEARLY = "YEARLY"
+    ONE_TIME = "ONE_TIME"
+
+
+def monthly_cost(amount, period) -> Optional[Decimal]:
+    """The monthly equivalent of a cost: monthly as is, yearly / 12, a
+    one-time cost (or none) adds nothing to the monthly run rate (None)."""
+    if amount is None:
+        return None
+    amount = Decimal(amount)
+    if period == CostPeriod.YEARLY.value:
+        return (amount / 12).quantize(Decimal("0.01"))
+    if period == CostPeriod.ONE_TIME.value:
+        return None
+    return amount  # MONTHLY, or a cost with no period recorded
 
 
 class InfraItem(Base):
@@ -37,6 +64,16 @@ class InfraItem(Base):
     os = Column(String(100), nullable=True)
     point_of_presence = Column(String(255), nullable=True)
     notes = Column(Text, nullable=True)
+    # Lifecycle (as on infra_domains): renewal / expiry date, burned state and
+    # the smallest expiry threshold already notified by the daily job.
+    expires_on = Column(Date, nullable=True, index=True)
+    auto_renew = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    burned_on = Column(Date, nullable=True)
+    burned_reason = Column(Text, nullable=True)
+    last_expiry_notice_days = Column(Integer, nullable=True)
+    # Cost in the org currency (infra settings), recurring per cost_period.
+    cost_amount = Column(Numeric(12, 2), nullable=True)
+    cost_period = Column(String(10), nullable=True)
     # Real FK to users.id — was a bare string before (GHSA-jw3p follow-up).
     # SET NULL on user delete: the infra item survives the operator leaving,
     # attribution becomes anonymous — matches how wordlist_meta.uploaded_by
@@ -49,3 +86,7 @@ class InfraItem(Base):
     findings = relationship("Finding", secondary="infra_item_findings", lazy="raise")
     testcases = relationship("TestCase", secondary="infra_item_testcases", lazy="raise")
     notes_rel = relationship("Note", secondary="infra_item_notes", lazy="raise")
+
+    @property
+    def monthly_cost(self) -> Optional[Decimal]:
+        return monthly_cost(self.cost_amount, self.cost_period)

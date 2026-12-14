@@ -127,6 +127,28 @@ filters and in the command palette; the **Views** menu opens, pins, renames,
 updates or deletes them. If a saved filter points at something that no longer
 exists, such as a deleted tag, that filter is ignored.
 
+### Tags
+
+The **Tags** page (main menu) keeps three separate lists: finding, test case
+and engagement tags. Its **Used by** column counts the findings, test cases and
+engagements carrying each tag; click a number to open that list filtered to
+the tag. The counts only include records in engagements you can view, so
+someone with access to fewer engagements sees smaller numbers. **Unused only**
+shows the tags nothing (that you can see) carries.
+
+Tag names are compared ignoring case and separators: "SQLi" and "sqli", or
+"SQL Injection" and "sql-injection", are the same name. Creating one, or
+renaming a tag onto another, is refused and the dialog names the existing tag.
+Older duplicates are listed in a **Possible duplicates** box at the top of the
+tab.
+
+With `manage_tags` you can create, edit and delete tags, and **Merge into…**
+another tag of the same kind: every record carrying the first tag carries the
+second instead (once, if it already had both) and the first tag is deleted.
+Deleting or merging a tag affects every record that carries it, including ones
+in engagements you can't view; the confirmation says how many you can see.
+Tag changes are recorded in the activity log.
+
 ## <span class="rw-icon rw-icon-Paperclip text-pink-400"></span> Evidence
 
 Attach files to an engagement, a finding, or a test case. Drag-and-drop, use the
@@ -177,8 +199,30 @@ case, asset, or vault item so your working thoughts stay attached to the work.
 ## Intelligence & Infrastructure
 
 - <span class="rw-icon rw-icon-Radar text-violet-400"></span> **Intel** items
-  (OSINT, threat intel) link to the findings and test cases they inform.
+  (OSINT, threat intel) link to the findings, test cases and notes they inform.
   Admin-configurable RSS feeds can pull in external sources.
+- **Intel is a working queue.** Every item is **New**, **Reviewed** or
+  **Dismissed**, one state for the whole team, with who changed it and when.
+  New feed items arrive as New and the Intelligence page shows New by default;
+  switch the state filter to see the rest, or filter by feed. Tick items (or
+  the page) to mark them reviewed, dismissed or back to new in one go
+  (`intel_edit`). After ticking the page, **Select all N matching** acts on
+  every item the current filters match, after you confirm the count: the
+  quick way to clear a backlog.
+- Open an item to **Mark reviewed** / **Dismiss**, **Edit** its details,
+  **Link to…** a finding, test case or note in an engagement, or **Create
+  finding**: a new finding pre-filled with the item's title, content and
+  references, in the engagement you choose. The finding needs `finding_create`
+  there; with `intel_edit` the item is also linked to it and marked reviewed.
+- **Feed health.** The Feed Sources tab shows each feed's last successful
+  fetch, its item count, and its last error (for example `HTTP 403`) with when
+  it happened. A feed is **Failing** while that error is newer than its last
+  success. Feeds can be edited, and switched off without deleting them:
+  disabled feeds aren't fetched.
+- **Retention** (off by default, `manage_site_settings`): feed items that are
+  reviewed or dismissed, linked to nothing and without attachments are deleted
+  that many days after review, at the next feed refresh. Items the feed still
+  lists are kept so they don't come back as New.
 - <span class="rw-icon rw-icon-Network text-teal-400"></span> **Infrastructure**
   items (redirectors, C2, phishing infra) can be tracked and linked, so the
   report shows the kit behind the test.
@@ -195,6 +239,33 @@ case, asset, or vault item so your working thoughts stay attached to the work.
   already used against the same client, shows a warning you confirm first.
 - If an admin has enabled it, **Check now** on a domain looks up its A, AAAA
   and CNAME records and compares them with the linked servers' IP addresses.
+- **Who is using what.** Every server and domain shows the engagement and
+  client using it now, or **Idle N days**: since the day after its last
+  assignment ended, or since it was added if it was never assigned. One in use
+  by an engagement you can't view shows **Assigned (restricted)**, without
+  the engagement's name. A server's details list the domains that point at it.
+- **Summary strip.** Above the tabs: servers and domains in use, idle,
+  expiring within 30 days and burned, the **monthly spend** and the part of it
+  on idle items. Click a number to filter the page to it (again to clear).
+  "Idle" means not in use and still held: decommissioned, retired and expired
+  items don't count. Spend is the monthly run rate of items still held:
+  monthly costs as they are, yearly costs divided by 12, one-time costs left
+  out.
+- **Server lifecycle and cost.** Servers have an expiry or renewal date with
+  auto-renew, and can be marked **Burned** (with the date, today by default,
+  and a reason) or **Expired**. As for domains, `infra_edit` holders are
+  notified 30, 14 and 3 days before a server expires and when it lapses; a
+  lapsed server without auto-renew is marked Expired. Servers and domains both
+  take a **cost**, monthly, yearly or one-time, in the currency an admin sets.
+- **Filters, sort and views.** Filter by one or more statuses, by usage (in
+  use / idle) and by "expiring within 30 days"; sort by name, expiry, monthly
+  cost or status; switch between cards and a dense table.
+- **Bulk actions** (`infra_edit`): tick servers or domains (or a whole page
+  in the table) to set their status, mark them burned, or end their current
+  engagement assignments, up to 200 at a time. Assignments on engagements you
+  can't view are left alone and reported. **Bulk add** on the Domains tab
+  (`infra_create`) takes a pasted list, one domain per line, with a shared
+  registrar, expiry, status and cost; names already registered are skipped.
 
 ## <span class="rw-icon rw-icon-Upload text-primary"></span> Imports
 
@@ -202,6 +273,32 @@ case, asset, or vault item so your working thoughts stay attached to the work.
 Nuclei**. Nmap imports also capture the exact command line and scan metadata as
 revisitable **scan history**. Start from the engagement overview so it's
 pre-scoped, upload the file, review the **preview**, then commit.
+
+- **Preview** — each row says what importing it does: *New*, or for a host or
+  finding the engagement already has, what changes (*Merges into existing
+  asset: adds 3 ports, updates 1 known port*, *Existing finding: links 2 new
+  hosts*). **Deselect duplicates** unticks all of them; the severity chips
+  filter the findings; the arrow on a row expands it (description, impact,
+  hosts, ports).
+- **View what this created** — on the results step and on every scan-history
+  row: the assets, ports and findings that import created and that still
+  exist, with links to each. *Findings list* / *Assets list* open those lists
+  filtered to the import (`?import_id=`).
+- **Undo import** — removes what the import created that nobody has touched
+  since, and lists what it kept and why. Kept: anything edited after the
+  import (or with activity or version history), anything linked to something
+  (evidence, tags, test cases, vault items, cleanup artifacts, notes, intel,
+  infrastructure, reviews, ATT&CK techniques, comments, the attack chain or
+  graph, spray results, a host marked remediated), a finding linked to a host
+  added later, and an asset that still has a kept finding, or ports a later
+  import or a user added. An asset that existed before the import is never
+  deleted: the undo only takes back the ports the import added to it, if
+  untouched. Each record needs the permission its own delete needs
+  (`finding_delete`, `asset_delete`, or `asset_edit` for a port on an
+  existing asset; the `_any` variant for someone else's); without it the
+  record is kept. An import can be undone once; it is recorded in the
+  activity log. Imports from before this release recorded nothing, so there
+  is nothing to undo for them.
 
 ## <span class="rw-icon rw-icon-CalendarDays text-primary"></span> Planning, scheduling & calendar
 

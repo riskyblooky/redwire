@@ -42,6 +42,7 @@ import {
     ASSET_FILTERS, clearedFilters, filterKeys, filtersToApiParams, hasActiveFilters, pruneFilters, type AssetFilters,
 } from '@/lib/list-filters';
 import { ListFilterBar, FilterField, useScopeReference } from '@/components/lists/list-filter-bar';
+import { ImportFilterChip } from '@/components/lists/import-filter-chip';
 import { SavedViewsBar } from '@/components/lists/saved-views-bar';
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
@@ -274,6 +275,7 @@ function AssetsList() {
                                     </SelectContent>
                                 </Select>
                             </FilterField>
+                            <ImportFilterChip importId={filters.import_id} onClear={() => setP({ import_id: '' })} />
                         </ListFilterBar>
                     </CardContent>
                 </Card>
