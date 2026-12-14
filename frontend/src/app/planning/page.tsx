@@ -96,7 +96,7 @@ import { toast } from 'sonner';
 import { cn, pluralize } from '@/lib/utils';
 import {
     format, startOfMonth, endOfMonth, addMonths, subMonths,
-    parseISO, differenceInDays, eachWeekOfInterval,
+    parseISO, differenceInDays, eachWeekOfInterval, addDays,
     max as dateMax, min as dateMin,
     isAfter, startOfDay, endOfDay, startOfWeek, endOfWeek,
     eachDayOfInterval, isSameMonth, isSameDay, isToday,
@@ -339,7 +339,7 @@ export default function PlanningPage() {
 
     // Month labels for the header
     const monthLabels = useMemo(() => {
-        const labels: { label: string; left: number; width: number }[] = [];
+        const labels: { label: string; month: Date; left: number; width: number }[] = [];
         let cursor = viewStart;
         while (cursor < viewEnd) {
             const mStart = dateMax([startOfMonth(cursor), viewStart]);
@@ -348,8 +348,11 @@ export default function PlanningPage() {
             const widthDays = differenceInDays(mEnd, mStart) + 1;
             labels.push({
                 label: format(cursor, 'MMMM yyyy'),
+                month: startOfMonth(cursor),
                 left: (leftDays / totalDays) * 100,
-                width: (widthDays / totalDays) * 100,
+                // Clamped: totalDays counts whole days between the edges, so
+                // the last month's inclusive day count overshoots by one.
+                width: Math.min((widthDays / totalDays) * 100, 100 - (leftDays / totalDays) * 100),
             });
             cursor = addMonths(startOfMonth(cursor), 1);
         }
@@ -616,6 +619,24 @@ export default function PlanningPage() {
 
     const nextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
     const prevMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
+
+    // Gantt header controls. The arrows step the default window a month, or
+    // page a custom range by its own length; a month name or Today drops
+    // any custom range and centers the 3-month window on that month.
+    const hasCustomRange = !!(customRange?.start && customRange?.end);
+    const shiftGantt = (dir: 1 | -1) => {
+        if (hasCustomRange && customRange) {
+            const s = parseISO(customRange.start), e = parseISO(customRange.end);
+            const span = (Math.abs(differenceInDays(e, s)) + 1) * dir;
+            setCustomRange({ start: format(addDays(s, span), 'yyyy-MM-dd'), end: format(addDays(e, span), 'yyyy-MM-dd') });
+        } else {
+            setCurrentMonth(m => addMonths(m, dir));
+        }
+    };
+    const centerGanttOn = (month: Date) => {
+        setCustomRange(null);
+        setCurrentMonth(startOfMonth(month));
+    };
 
     // Start editing phase dates (pre-populate with current values)
     const startEditPhases = (phases: EngagementPhase[]) => {
@@ -953,31 +974,61 @@ export default function PlanningPage() {
                                     </div>
                                 )}
                                 <CardContent className="p-0">
-                                    {/* Month labels header */}
-                                    <div className="relative h-8 border-b border-slate-800 bg-slate-800/30">
-                                        {monthLabels.map((m, i) => (
-                                            <div key={i}
-                                                className="absolute top-0 h-full flex items-center px-3 text-xs font-bold text-white/70 uppercase tracking-wider border-r border-slate-700/30"
-                                                style={{ left: `${m.left}%`, width: `${m.width}%` }}
-                                            >{m.label}</div>
-                                        ))}
+                                    {/* Month labels header. Laid out like a row (200px name column,
+                                        then the track) so months and weeks sit over the bars below;
+                                        the name column holds the window controls. */}
+                                    <div className="flex items-stretch gap-3 px-3 border-l-2 border-l-transparent h-8 border-b border-slate-800 bg-slate-800/30">
+                                        <div className="w-[200px] shrink-0 flex items-center gap-1">
+                                            <Button aria-label={hasCustomRange ? 'Earlier range' : 'Previous month'} title={hasCustomRange ? 'Earlier range' : 'Previous month'}
+                                                variant="ghost" size="icon" onClick={() => shiftGantt(-1)} className="h-6 w-6 text-slate-400 hover:text-white">
+                                                <ChevronLeft className="h-4 w-4" />
+                                            </Button>
+                                            <Button variant="ghost" size="sm" onClick={() => centerGanttOn(new Date())}
+                                                title="Center on this month" className="h-6 px-2 text-[11px] text-slate-400 hover:text-white">
+                                                Today
+                                            </Button>
+                                            <Button aria-label={hasCustomRange ? 'Later range' : 'Next month'} title={hasCustomRange ? 'Later range' : 'Next month'}
+                                                variant="ghost" size="icon" onClick={() => shiftGantt(1)} className="h-6 w-6 text-slate-400 hover:text-white">
+                                                <ChevronRight className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                        <div className="relative flex-1">
+                                            {monthLabels.map((m, i) => {
+                                                const centered = !hasCustomRange && isSameMonth(m.month, currentMonth);
+                                                return (
+                                                    <button key={i} type="button" onClick={() => centerGanttOn(m.month)}
+                                                        title={centered ? 'Centered' : `Center on ${m.label}`}
+                                                        aria-current={centered ? 'date' : undefined}
+                                                        className={cn(
+                                                            'absolute top-0 h-full flex items-center px-3 text-xs font-bold uppercase tracking-wider border-r border-slate-700/30 truncate transition-colors',
+                                                            centered ? 'text-white bg-primary/10' : 'text-white/60 hover:text-white hover:bg-slate-700/30',
+                                                        )}
+                                                        style={{ left: `${m.left}%`, width: `${m.width}%` }}
+                                                    >{m.label}</button>
+                                                );
+                                            })}
+                                        </div>
                                     </div>
 
                                     {/* Week tick marks */}
-                                    <div className="relative h-6 border-b border-slate-800/80 bg-slate-900/30">
-                                        {weekMarkers.map((w, i) => {
-                                            const pct = (differenceInDays(w, viewStart) / totalDays) * 100;
-                                            if (pct < 0 || pct > 100) return null;
-                                            return (
-                                                <div key={i} className="absolute top-0 h-full border-l border-slate-700/30 flex items-center pl-1.5"
-                                                    style={{ left: `${pct}%` }}>
-                                                    <span className="text-[9px] text-slate-600 font-medium">{format(w, 'MMM d')}</span>
-                                                </div>
-                                            );
-                                        })}
-                                        {todayPosition !== null && (
-                                            <div className="absolute top-0 h-full w-0.5 bg-red-500 z-10" style={{ left: `${todayPosition}%` }} />
-                                        )}
+                                    <div className="flex items-stretch gap-3 px-3 border-l-2 border-l-transparent h-6 border-b border-slate-800/80 bg-slate-900/30">
+                                        <div className="w-[200px] shrink-0" />
+                                        <div className="relative flex-1">
+                                            {weekMarkers.map((w, i) => {
+                                                const pct = (differenceInDays(w, viewStart) / totalDays) * 100;
+                                                if (pct < 0 || pct > 100) return null;
+                                                return (
+                                                    <div key={i} className="absolute top-0 h-full border-l border-slate-700/30 flex items-center pl-1.5"
+                                                        style={{ left: `${pct}%` }}>
+                                                        {/* No label in the last sliver: it would run past the edge. */}
+                                                        {pct <= 96 && <span className="text-[9px] text-slate-600 font-medium whitespace-nowrap">{format(w, 'MMM d')}</span>}
+                                                    </div>
+                                                );
+                                            })}
+                                            {todayPosition !== null && (
+                                                <div className="absolute top-0 h-full w-0.5 bg-red-500 z-10" style={{ left: `${todayPosition}%` }} />
+                                            )}
+                                        </div>
                                     </div>
 
                                     {/* Engagement type filter chips */}
