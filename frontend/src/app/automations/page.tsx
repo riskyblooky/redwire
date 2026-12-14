@@ -50,6 +50,7 @@ import {
     useAutomations,
     useMyPersonalAutomations,
     useTriggerTypes,
+    useAllAutomationRuns,
     useCreateAutomation,
     useUpdateAutomation,
     useDeleteAutomation,
@@ -951,6 +952,8 @@ export default function AutomationsPage() {
     const { data: orgRules, isLoading: orgLoading } = useAutomations(canViewOrg);
     const { data: personalRules, isLoading: personalLoading } = useMyPersonalAutomations();
     const { data: triggers } = useTriggerTypes();
+    // One-row page: only its total is used, for the History tab's count.
+    const { data: runTotal } = useAllAutomationRuns({ page: 1, pageSize: 1 });
     const toggleRule = useSetAutomationEnabled();
     const deleteRule = useDeleteAutomation();
     const triggerRule = useTriggerAutomation();
@@ -1045,12 +1048,13 @@ export default function AutomationsPage() {
                     <SubTabsList>
                         {canViewOrg && <SubTabsTrigger value="org" icon={Shield} count={(orgRules || []).length}>Org Rules</SubTabsTrigger>}
                         <SubTabsTrigger value="personal" icon={Bell} count={(personalRules || []).length}>My Rules</SubTabsTrigger>
-                        <SubTabsTrigger value="history" icon={History}>History</SubTabsTrigger>
+                        <SubTabsTrigger value="history" icon={History} count={runTotal?.total}>History</SubTabsTrigger>
                     </SubTabsList>
                 </Tabs>
 
                 {showHistory ? (
-                    <RunHistoryPanel triggers={triggers || []} canViewOrg={canViewOrg} />
+                    <RunHistoryPanel triggers={triggers || []} canViewOrg={canViewOrg}
+                        rules={[...(canViewOrg ? orgRules || [] : []), ...(personalRules || [])]} />
                 ) : <>
                 {/* Search */}
                 {(rules || []).length > 0 && (

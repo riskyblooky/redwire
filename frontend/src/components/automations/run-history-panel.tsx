@@ -4,12 +4,12 @@
  * The Automations page's History tab: every visible rule's runs in one
  * server-paged list, newest first. Org rules show with automation_view;
  * personal rules only to their owner. Filter by status, by org / personal,
- * by text (rule name or the record it fired on), or click a rule name to
- * see just that rule.
+ * by text (rule name or the record it fired on), or by one rule (the
+ * picker, or click a rule name in the table).
  */
 
 import { useState } from 'react';
-import { History, Search, X } from 'lucide-react';
+import { History, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ListPagination } from '@/components/ui/list-pagination';
@@ -20,28 +20,33 @@ import { pluralize } from '@/lib/utils';
 import { AUTOMATION_STATUS_LABEL } from '@/lib/automation-actions';
 import { RunsTable } from '@/components/automations/rule-runs-dialog';
 import {
-    useAllAutomationRuns, type AutomationRunStatus, type TriggerType,
+    useAllAutomationRuns, type AutomationRule, type AutomationRunStatus, type TriggerType,
 } from '@/lib/hooks/use-automations';
 
 const STATUSES: AutomationRunStatus[] = ['SUCCESS', 'PARTIAL', 'FAILED', 'SKIPPED'];
 const ALL = 'all';
 
-export function RunHistoryPanel({ triggers, canViewOrg }: { triggers: TriggerType[]; canViewOrg: boolean }) {
+export function RunHistoryPanel({ triggers, canViewOrg, rules }: {
+    triggers: TriggerType[];
+    canViewOrg: boolean;
+    /** The rules the caller can see (org, if allowed, then personal), for the rule filter. */
+    rules: AutomationRule[];
+}) {
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState<number>(PAGE_SIZES[0]);
     const [status, setStatus] = useState<AutomationRunStatus | null>(null);
     const [scope, setScope] = useState<'org' | 'personal' | null>(null);
-    const [rule, setRule] = useState<{ id: string; name: string } | null>(null);
+    const [ruleId, setRuleId] = useState<string | null>(null);
     const [search, setSearch] = useState('');
     const q = useDebounce(search.trim(), 300);
 
     const { data, isLoading, isError, error, refetch, isFetching } = useAllAutomationRuns({
-        page, pageSize, status, scope: canViewOrg ? scope : null, ruleId: rule?.id, q,
+        page, pageSize, status, scope: canViewOrg ? scope : null, ruleId, q,
     });
     const runs = data?.items || [];
     const total = data?.total ?? 0;
     const triggerLabel = (t: string) => (t === 'manual' ? 'Run now' : triggers.find(x => x.value === t)?.label || t);
-    const filtered = !!(status || scope || rule || q);
+    const filtered = !!(status || scope || ruleId || q);
     const reset = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(1); };
 
     return (
@@ -64,29 +69,33 @@ export function RunHistoryPanel({ triggers, canViewOrg }: { triggers: TriggerTyp
                 </Select>
                 {canViewOrg && (
                     <Select value={scope || ALL} onValueChange={(v) => reset(setScope)(v === ALL ? null : v as 'org' | 'personal')}>
-                        <SelectTrigger className="w-[150px] bg-slate-800/50 border-slate-700 text-white" aria-label="Rules">
+                        <SelectTrigger className="w-[150px] bg-slate-800/50 border-slate-700 text-white" aria-label="Rule scope">
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value={ALL}>All rules</SelectItem>
-                            <SelectItem value="org">Org rules</SelectItem>
-                            <SelectItem value="personal">My rules</SelectItem>
+                            <SelectItem value={ALL}>Org &amp; personal</SelectItem>
+                            <SelectItem value="org">Org only</SelectItem>
+                            <SelectItem value="personal">Personal only</SelectItem>
                         </SelectContent>
                     </Select>
                 )}
-                {rule && (
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800/60 px-2 py-1 text-xs text-slate-200">
-                        Rule: {rule.name}
-                        <button type="button" aria-label="Show all rules" onClick={() => reset(setRule)(null)}
-                            className="text-slate-400 hover:text-white">
-                            <X className="h-3.5 w-3.5" />
-                        </button>
-                    </span>
-                )}
+                <Select value={ruleId || ALL} onValueChange={(v) => reset(setRuleId)(v === ALL ? null : v)}>
+                    <SelectTrigger className="w-[200px] bg-slate-800/50 border-slate-700 text-white" aria-label="Rule">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value={ALL}>Every rule</SelectItem>
+                        {rules.map(r => (
+                            <SelectItem key={r.id} value={r.id}>
+                                {r.name}{(r.is_personal || r.owner_user_id) ? ' (personal)' : ''}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
             </div>
 
             <p className="text-xs text-muted-foreground mb-2">
-                {data ? <>{total} {pluralize(total, 'run')}{filtered ? ' match' : ''}. </> : null}
+                {data ? <>{total} {pluralize(total, 'run')}{filtered ? (total === 1 ? ' matches' : ' match') : ''}. </> : null}
                 Each rule keeps its newest 200 runs; dry runs aren&apos;t recorded. Click a row for each action&apos;s result.
             </p>
 
@@ -102,7 +111,7 @@ export function RunHistoryPanel({ triggers, canViewOrg }: { triggers: TriggerTyp
             ) : (
                 <div className="rounded-lg border border-slate-800 bg-card">
                     <RunsTable runs={runs} triggerLabel={triggerLabel} showRule
-                        onRuleClick={(run) => reset(setRule)({ id: run.rule_id, name: run.rule_name || '' })} />
+                        onRuleClick={(run) => reset(setRuleId)(run.rule_id)} />
                 </div>
             )}
             <ListPagination page={page} pageSize={pageSize} total={total} isFetching={isFetching}

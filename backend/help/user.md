@@ -534,7 +534,8 @@ email, add tags). **Org Rules** need `automation_view` to see and
 - **History tab.** Every rule's runs in one list, newest first: org rules
   if you have `automation_view`, plus your own personal rules. Filter by
   status, org or personal, or search by rule name or the record it fired
-  on; click a rule name to see only that rule's runs.
+  on; pick a rule (or click its name in the table) to see only its runs.
+  The tab shows how many runs are recorded.
 - **Test (dry run).** **Test** (needs `automation_edit`) evaluates the rule
   against a recent matching event you can see, or, for a time-based
   trigger, an engagement it's due on today. It shows which conditions
