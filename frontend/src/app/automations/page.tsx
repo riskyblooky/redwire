@@ -642,23 +642,30 @@ function RuleEditor({
                 {/* Step 0: Trigger */}
                 {step === 0 && (
                     <div className="space-y-2">
-                        <Label className="text-slate-300 text-xs font-medium">When this event happens:</Label>
-                        <div className="grid grid-cols-2 gap-2 max-h-[300px] overflow-y-auto pr-1">
-                            {triggers.map(t => {
-                                const selected = triggerType === t.value;
-                                return (
-                                    <button key={t.value}
-                                        onClick={() => { setTriggerType(t.value); setConditions([]); }}
-                                        className={`flex items-center gap-3 p-3 rounded-lg border text-left transition-all text-sm ${selected
-                                                ? 'border-primary/50 bg-primary/10 text-primary'
-                                                : 'border-slate-700/50 bg-slate-800/30 text-slate-400 hover:border-slate-600 hover:text-white'
-                                            }`}>
-                                        <span className="text-lg">{t.icon}</span>
-                                        <span className="font-medium">{t.label}</span>
-                                    </button>
-                                );
-                            })}
-                        </div>
+                        {([
+                            ['On a schedule (checked about hourly)', triggers.filter(t => t.scheduled)],
+                            ['When this event happens', triggers.filter(t => !t.scheduled)],
+                        ] as const).filter(([, list]) => list.length > 0).map(([heading, list]) => (
+                            <div key={heading} className="space-y-2">
+                                <Label className="text-slate-300 text-xs font-medium">{heading}:</Label>
+                                <div className={`grid grid-cols-2 gap-2 pr-1 ${list.some(t => t.scheduled) ? '' : 'max-h-[260px] overflow-y-auto'}`}>
+                                    {list.map(t => {
+                                        const selected = triggerType === t.value;
+                                        return (
+                                            <button key={t.value}
+                                                onClick={() => { setTriggerType(t.value); setConditions([]); }}
+                                                className={`flex items-center gap-3 p-3 rounded-lg border text-left transition-all text-sm ${selected
+                                                        ? 'border-primary/50 bg-primary/10 text-primary'
+                                                        : 'border-slate-700/50 bg-slate-800/30 text-slate-400 hover:border-slate-600 hover:text-white'
+                                                    }`}>
+                                                <span className="text-lg">{t.icon}</span>
+                                                <span className="font-medium">{t.label}</span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        ))}
                         {takesDays && (
                             <div className="pt-2">
                                 <Label htmlFor="trigger-days" className="text-slate-300 text-xs">
