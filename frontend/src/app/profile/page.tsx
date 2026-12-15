@@ -16,6 +16,10 @@
  * **Security tab**
  *  - TOTP-based 2FA setup/disable flow (QR code, manual secret, verify).
  *  - API Tokens card (`<ApiTokensCard>`).
+ *  - Your own sign-in history and "Sign out everywhere"
+ *    (`<SignInHistoryCard>`, `<SignOutEverywhereCard>`).
+ *
+ * The active tab is in the URL (`?tab=profile|skills|security|notifications`).
  *
  * **Notifications tab**
  *  - Delegated to `<NotificationSettingsCard>`.
@@ -28,7 +32,8 @@
 'use client';
 
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { Suspense, useState, useRef, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { useAuthedImageUrl } from '@/lib/hooks/use-authed-image';
@@ -55,6 +60,7 @@ import { cn } from '@/lib/utils';
 import { apiErrorMessage } from '@/lib/api';
 import { toast } from 'sonner';
 import { ApiTokensCard } from '@/components/profile/api-tokens-card';
+import { SignInHistoryCard, SignOutEverywhereCard } from '@/components/profile/sign-in-history-card';
 import { useNotificationPreferences, useUpdateNotificationPreferences } from '@/lib/hooks/use-notifications';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -74,11 +80,34 @@ const TABS = [
 
 type TabId = typeof TABS[number]['id'];
 
+const isTabId = (t: string | null | undefined): t is TabId => TABS.some(x => x.id === t);
+
 export default function ProfilePage() {
+    return (
+        <Suspense fallback={null}>
+            <ProfilePageInner />
+        </Suspense>
+    );
+}
+
+function ProfilePageInner() {
     // logout clears the whole client session (store, engagement context,
     // refresh timer), not just the token keys.
     const { user, logout } = useAuthStore();
-    const [activeTab, setActiveTab] = useState<TabId>('profile');
+    // The tab lives in the URL (?tab=security) so it can be linked and Back
+    // returns to the previous one.
+    const searchParams = useSearchParams();
+    const urlTab = searchParams?.get('tab');
+    const [activeTab, setActiveTabState] = useState<TabId>(isTabId(urlTab) ? urlTab : 'profile');
+    useEffect(() => { setActiveTabState(isTabId(urlTab) ? urlTab : 'profile'); }, [urlTab]);
+    const setActiveTab = (tab: TabId) => {
+        setActiveTabState(tab);
+        const params = new URLSearchParams(searchParams?.toString() || '');
+        params.set('tab', tab);
+        // History API, not router.push: no route round trip; Next keeps
+        // useSearchParams in sync with pushState.
+        window.history.pushState(null, '', `?${params.toString()}`);
+    };
     const updateProfile = useUpdateProfile();
     const updatePassword = useUpdatePassword();
     const uploadPhoto = useUploadProfilePhoto();
@@ -896,6 +925,10 @@ export default function ProfilePage() {
 
                         {/* API Tokens */}
                         <ApiTokensCard />
+
+                        {/* Sign-in history + sign out everywhere */}
+                        <SignInHistoryCard />
+                        <SignOutEverywhereCard />
                     </div>
                 )}
 

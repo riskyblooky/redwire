@@ -64,6 +64,11 @@ class User(Base):
     # Dashboard customization
     dashboard_layout = Column(JSON, nullable=True)  # User's widget layout
 
+    # Per-user UI preferences that follow the user across browsers:
+    # sidebar pins and the setup-checklist dismissal. Shape and limits in
+    # schemas/ui_preferences.py; GET/PUT /users/me/preferences.
+    ui_preferences = Column(JSON, nullable=True)
+
     # Accent color: one of 'purple' (default), 'crimson', 'teal', 'emerald', 'amber'
     theme_preference = Column(String(32), nullable=False, default="purple", server_default="purple")
 

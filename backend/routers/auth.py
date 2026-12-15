@@ -1,5 +1,5 @@
 import asyncio
-from typing import Optional
+from typing import Literal, Optional
 from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Response, status, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.responses import RedirectResponse
@@ -16,6 +16,8 @@ from schemas.user import (
     LoginResponse, AccessTokenResponse, SplashConfig,
 )
 from schemas.auth_settings import AuthProvidersResponse, ForgotPasswordRequest, ResetPasswordRequest
+from schemas.sign_ins import MySignInPage
+from utils import listing
 from auth import (
     get_password_hash,
     verify_password_async,
@@ -118,6 +120,84 @@ def _clear_refresh_cookie(response: Response) -> None:
 async def get_current_user_info(current_user: User = Depends(get_current_user)):
     """Get current authenticated user information."""
     return current_user
+
+
+# ─── The caller's own sessions ───────────────────────────────────────────────
+
+# Security events that are a sign-in attempt on the account.
+SIGN_IN_EVENT_TYPES = ("login", "mfa_challenge")
+
+
+def _sign_in_row(e) -> dict:
+    details = e.details if isinstance(e.details, dict) else {}
+    mfa = details.get("method") or ("totp" if details.get("mfa") else None)
+    return {
+        "id": e.id,
+        "created_at": e.created_at,
+        "event_type": e.event_type,
+        "outcome": e.outcome,
+        "ip": e.ip,
+        "user_agent": e.user_agent,
+        "provider": details.get("provider"),
+        "mfa": mfa if isinstance(mfa, str) else None,
+        "reason": e.reason,
+    }
+
+
+@router.get("/me/sign-ins", response_model=MySignInPage)
+async def my_sign_ins(
+    response: Response,
+    outcome: Optional[Literal["success", "failure"]] = None,
+    page: listing.ListParams = Depends(listing.list_params(default_limit=25, max_limit=100)),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """The caller's own sign-in attempts (successful and failed logins, failed
+    2FA steps), newest first; q matches the IP or user agent. Only ever rows
+    recorded against the caller's account, whatever the role. Kept for the
+    Security Center's retention window."""
+    from models.security_event import SecurityEvent
+    conds = [SecurityEvent.user_id == current_user.id, SecurityEvent.event_type.in_(SIGN_IN_EVENT_TYPES)]
+    if outcome:
+        conds.append(SecurityEvent.outcome == outcome)
+    if page.q:
+        conds.append(listing.search_clause(page.q, [SecurityEvent.ip, SecurityEvent.user_agent]))
+    order = listing.order_keys(page, {"created_at": SecurityEvent.created_at}, default="created_at",
+                               default_descending=True, pk=SecurityEvent.id)
+    rows = await listing.count_and_page(db, response, select(SecurityEvent).where(*conds), page,
+                                        count_from=SecurityEvent, filters=conds, order=order)
+    return listing.page([_sign_in_row(r[0]) for r in rows], page)
+
+
+@router.post("/me/revoke-sessions", status_code=status.HTTP_204_NO_CONTENT)
+async def revoke_my_sessions(
+    request: Request,
+    response: Response,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Sign out everywhere: every access and refresh token issued to the
+    caller so far stops working, this session's included (the client signs
+    in again). API tokens are left alone; revoke them one by one. If the
+    revocation can't be recorded (Redis down) the answer is a 500, never a
+    204 with the old sessions still live."""
+    from auth.sessions import end_all_sessions
+    from utils.collaboration import create_activity_log
+    current_user.last_active = None
+    await end_all_sessions(db, current_user.id, api_tokens=False)
+    _clear_refresh_cookie(response)
+    await record_security_event("sessions_revoked", request=request, user=current_user, details={"via": "self"})
+    await create_activity_log(
+        db,
+        engagement_id=None,
+        user_id=current_user.id,
+        action="revoked_all_sessions",
+        resource_type="user",
+        resource_id=current_user.id,
+        resource_name=current_user.username,
+        details="Signed out everywhere",
+    )
+    return None
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 @limiter.limit("3/minute")

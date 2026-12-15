@@ -14,6 +14,7 @@
  *    filter across name + client name.
  *  - **Navigate**: top-level nav destinations (dashboard, engagements,
  *    calendar, planning, admin, profile, imports, help).
+ *  - **Admin**: each admin tab the user can see (/admin?tab=<tab>).
  *  - **Search results**: once something is typed, the top global-search
  *    hits per kind (the same /search API and permissions as the search
  *    page), plus a row that opens the full results.
@@ -58,7 +59,7 @@ import { searchCategoryMeta } from '@/lib/search-categories';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthStore } from '@/stores/auth-store';
-import { ADMIN_SURFACE_PERMISSIONS } from '@/lib/admin-tabs';
+import { ADMIN_SURFACE_PERMISSIONS, ADMIN_TAB_ORDER, ADMIN_TAB_LABELS, adminTabHref, canSeeAdminTab } from '@/lib/admin-tabs';
 import { useGlobalPermissions } from '@/lib/hooks/use-permissions';
 import {
     LayoutDashboard,
@@ -184,6 +185,11 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
     // Admin: the sidebar's rule (admin-settings reader, or any admin-surface permission).
     const readsAdmin = useAuthStore((st) => !!st.user?.reads_admin_settings);
     const canSeeAdmin = readsAdmin || myPerms.some((p) => ADMIN_SURFACE_PERMISSIONS.includes(p));
+    // Each admin tab, gated as the admin page gates its tab bar.
+    const adminTabs = useMemo(
+        () => (canSeeAdmin ? ADMIN_TAB_ORDER.filter((t) => canSeeAdminTab(t, readsAdmin, myPerms)) : []),
+        [canSeeAdmin, readsAdmin, myPerms],
+    );
 
     // Cmd/Ctrl+K toggle.
     useEffect(() => {
@@ -403,6 +409,23 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
                         <span>Help / Docs</span>
                     </CommandItem>
                 </CommandGroup>
+                {adminTabs.length > 0 && (
+                    <>
+                        <CommandSeparator />
+                        <CommandGroup heading="Admin">
+                            {adminTabs.map((t) => (
+                                <CommandItem
+                                    key={t}
+                                    value={`admin ${ADMIN_TAB_LABELS[t] ?? t} ${t}`}
+                                    onSelect={() => go(adminTabHref(t))}
+                                >
+                                    <Settings />
+                                    <span className="flex-1">Admin › {ADMIN_TAB_LABELS[t] ?? t}</span>
+                                </CommandItem>
+                            ))}
+                        </CommandGroup>
+                    </>
+                )}
                 {/* Last: cmdk doesn't re-rank a group that mounts while typing, so a
                     command matching what's typed stays first and keeps Enter. */}
                 {query.trim() && (

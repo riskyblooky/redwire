@@ -45,6 +45,20 @@ engagement from the **Engagements** list.
 > page has a matching **?** button in the app header — click it for a quick
 > explainer of what you're looking at.
 
+### The sidebar
+
+Pages are grouped under **Work**, **Knowledge**, **Operations** and
+**Administration**; you only see the pages your permissions open. Collapse the
+sidebar with the arrow at the top; collapsed, hover an icon for its name.
+
+- **Pinned.** Hover a page and click its pin, or click the pin next to an
+  engagement, finding or test case title, to keep it at the top of the sidebar
+  (up to 20). Pins are saved to your account, so they follow you to other
+  browsers. Click the pin again (or the unpin icon in the sidebar) to remove it.
+- **Recent.** The last engagements, findings and test cases you opened in this
+  browser. It's kept in the browser only and cleared when you sign out; the ×
+  removes an entry.
+
 ## Working an engagement
 
 Open an engagement to land on its **Overview**, then move through the tabs — the
@@ -756,12 +770,23 @@ you can see.
   actions, plus vim-style key sequences (e.g. `g e` → engagements, `n f` → new
   finding).
   Your pinned saved views are listed under **Saved views**.
+- **Help** — search box on the Help page searches every guide you can read and
+  jumps to the matching section; each guide has a table of contents, and the
+  **?** button in the top bar opens the section about the page you're on.
 
 ## <span class="rw-icon rw-icon-UserCircle text-primary"></span> Your profile
 
 Set your display name, photo, and password; enrol **TOTP** two-factor; manage
 notification preferences; and record your **skills** (used by the growth-fit
 matching on the planning page).
+
+**Security** also lists **your sign-in history**: each recent sign-in to your
+account, successful or failed, with when, how (password, SSO, 2FA), the IP
+address and the browser. If you see one you don't recognise, change your
+password and use **Sign out everywhere**, which ends every session you have on
+every browser and device, the one you're using included, so you sign in again.
+API tokens aren't affected; revoke those on the same tab. The profile's tabs
+are in the address (`/profile?tab=security`), so you can link straight to one.
 
 If your admin has switched on **usage analytics**, the app counts which pages
 and features are used so the team can see what's worth keeping. Only feature

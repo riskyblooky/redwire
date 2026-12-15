@@ -49,8 +49,9 @@ export function writeJsonPref(key: string, value: unknown): void {
     writePref(key, JSON.stringify(value));
 }
 
-/** Prefs that carry one user's work (searches, expanded test-case trees). */
-const USER_PREF_PREFIXES = ['redwire_recent_searches', 'redwire_tc_expanded', 'rw_recent_searches'];
+/** Prefs that carry one user's work (searches, expanded test-case trees,
+ *  the sidebar's recently opened records). */
+const USER_PREF_PREFIXES = ['redwire_recent_searches', 'redwire_tc_expanded', 'rw_recent_searches', 'redwire_recent_items'];
 
 export function clearUserPrefs(): void {
     if (typeof window === 'undefined') return;

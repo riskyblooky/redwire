@@ -59,6 +59,7 @@ EXPLICIT_MODEL = {
 # Request schemas that don't write a row of their own (or write JSON / key-value
 # rows), so there is no column to compare against.
 NO_MODEL = {
+    "AdminUserBulkAction": "bulk action over user ids, not persisted",
     "TagMerge": "merge target id only, not persisted",
     "TemplateExportRequest": "template export filters, not persisted",
     "TemplateTransferDocument": "template import envelope; its templates are matched below",
@@ -74,6 +75,8 @@ NO_MODEL = {
     "ClientAccessGrant": "user id only",
     "CommitRequest": "import commit envelope",
     "DashboardLayoutUpdate": "layout JSON",
+    "PinnedItem": "sidebar pin, stored inside users.ui_preferences (JSON)",
+    "UiPreferencesUpdate": "users.ui_preferences JSON",
     "EvaluateRequest": "scoring evaluation, not persisted",
     "ForceChangePasswordRequest": "password, stored hashed",
     "ForgotPasswordRequest": "lookup by email",

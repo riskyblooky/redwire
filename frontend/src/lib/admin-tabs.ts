@@ -33,6 +33,20 @@ export const ADMIN_TAB_ORDER = [
     'plugins', 'email', 'audit', 'about',
 ];
 
+/** Tab names as the admin page's tab bar shows them (command palette entries). */
+export const ADMIN_TAB_LABELS: Record<string, string> = {
+    users: 'Operators', security: 'Security', usage: 'Usage', permissions: 'Permissions',
+    policies: 'Policies', 'registration-codes': 'Invite Codes', types: 'Taxonomy',
+    authentication: 'Auth & Sessions', 'api-tokens': 'API Tokens', wordlists: 'Wordlists',
+    ai: 'AI Assistant', skills: 'Skills', widgets: 'Widgets', 'custom-fields': 'Custom Fields',
+    plugins: 'Plugins', email: 'Email', audit: 'Audit', about: 'About & System Status',
+};
+
+/** Link to an admin tab (and optionally a sub-tab inside it). */
+export function adminTabHref(tab: string, sub?: string): string {
+    return `/admin?tab=${encodeURIComponent(tab)}${sub ? `&sub=${encodeURIComponent(sub)}` : ''}`;
+}
+
 /** Tabs anyone who can enter the admin area sees (version and build info). */
 const OPEN_ADMIN_TABS = new Set(['about']);
 

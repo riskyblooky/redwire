@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from auth.rbac import _STATS_SCOPE_MODE_VALID
 from models.user import UserRole
-from schemas.base import Instant
+from schemas.base import Instant, ResponseModel
 from pydantic import BaseModel, EmailStr, Field, field_validator
-from schemas._field_limits import EMAIL, NAME, PASSWORD, SCORE_MODEL, SCORE_MODEL_LIST, USERNAME
+from schemas._field_limits import EMAIL, ID_LIST, NAME, PASSWORD, SCORE_MODEL, SCORE_MODEL_LIST, USERNAME, UUID_FIELD, IdStr
 from schemas.user import _validate_password_bcrypt_safe, normalize_username
-from typing import Annotated, List, Optional, Optional as _Opt
+from typing import Annotated, List, Literal, Optional, Optional as _Opt
 
 
 class AdminUserCreate(BaseModel):
@@ -112,3 +112,39 @@ class DeletedEngagementLogEntryResponse(BaseModel):
     resource_id: str
     resource_name: _Opt[str] = None
     details: _Opt[str] = None
+
+
+# ── Bulk actions on the Operators table ──
+
+AdminUserBulkActionName = Literal["add_group", "remove_group", "disable", "enable", "revoke_sessions"]
+
+
+class AdminUserBulkAction(BaseModel):
+    """One action applied to many accounts. ``group_id`` is required for
+    add_group / remove_group. revoke_sessions needs manage_security_center
+    (as the single sign-out does); the others need manage_users."""
+    action: AdminUserBulkActionName
+    user_ids: List[IdStr] = Field(..., min_length=1, max_length=ID_LIST)
+    group_id: Optional[str] = Field(None, max_length=UUID_FIELD)
+
+
+class AdminUserBulkSkip(ResponseModel):
+    user_id: str
+    username: Optional[str] = None
+    reason: str
+
+
+class AdminUserBulkResult(ResponseModel):
+    action: AdminUserBulkActionName
+    # Accounts the action changed.
+    updated: List[str]
+    # Accounts left as they were, and why (your own account, the last
+    # admin, outside your user-manager ceiling, already in that state).
+    skipped: List[AdminUserBulkSkip]
+
+
+class AdminUserSummary(ResponseModel):
+    """Counts for the Operators tab cards (the list itself is paged)."""
+    total: int
+    online: int
+    admins: int

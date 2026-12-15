@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { HelpCircle, BookOpen } from 'lucide-react';
-import { getPageHelp } from '@/lib/page-help';
+import { getPageHelp, pageHelpHref } from '@/lib/page-help';
 import {
     Dialog,
     DialogContent,
@@ -17,7 +17,7 @@ import { track } from '@/lib/usage-features';
 /**
  * Header "?" button. Reads the current pathname, looks up its page help, and
  * opens a modal explaining what the page is for with an optional deep-link into
- * the full /help guide. Renders nothing on pages with no registered help.
+ * the full /help guide, landing on the page's section (lib/page-help anchors). Renders nothing on pages with no registered help.
  */
 export function PageHelpButton() {
     const pathname = usePathname();
@@ -54,12 +54,15 @@ export function PageHelpButton() {
                             variant="outline"
                             className="mt-2 gap-2 border-slate-700"
                             onClick={() => {
+                                // Read the tab at click time (useSearchParams here would
+                                // need a Suspense boundary on every page).
+                                const href = pageHelpHref(help, window.location.search);
                                 setOpen(false);
-                                router.push(`/help?doc=${help.doc}`);
+                                if (href) router.push(href);
                             }}
                         >
                             <BookOpen className="h-4 w-4" />
-                            Open the full guide
+                            {help.anchor || help.tabAnchors ? 'Read this in the guide' : 'Open the full guide'}
                         </Button>
                     )}
                 </DialogContent>

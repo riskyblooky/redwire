@@ -7,6 +7,7 @@ import sqlalchemy as sa
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
+from datetime import datetime, timedelta
 
 from database import get_db
 from models.user import User, UserRole
@@ -43,6 +44,9 @@ from schemas.admin import (
     ScoringPolicyUpdate,
     DeletedEngagementLogGroupResponse,
     DeletedEngagementLogEntryResponse,
+    AdminUserBulkAction,
+    AdminUserBulkResult,
+    AdminUserSummary,
 )
 
 
@@ -56,20 +60,29 @@ async def get_admin_config(
         "session_timeout_hours": REFRESH_TOKEN_EXPIRE_HOURS,
     }
 
-@router.get("/users", response_model=Page[AdminUserResponse], dependencies=[Depends(require_global_perm(Permission.VIEW_ALL_USERS))])
-async def list_users(
-    response: Response,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    page: listing.ListParams = Depends(listing.list_params()),
+# "Online" on the Operators table: active within the last five minutes (the
+# activity heartbeat is throttled to 45s, so this is a few missed beats).
+ONLINE_WINDOW = timedelta(minutes=5)
+
+_USER_SEARCH = (User.username, User.full_name, User.email)
+_USER_SORTS = {
+    "created_at": User.created_at, "username": func.lower(User.username),
+    "full_name": func.lower(User.full_name), "email": func.lower(User.email),
+    "role": User.role, "last_login": User.last_login, "last_active": User.last_active,
+    "is_active": User.is_active, "auth_provider": User.auth_provider, "totp_enabled": User.totp_enabled,
+}
+
+
+async def _user_list_filters(
     role: Optional[List[UserRole]] = Query(None),
-    is_active: Optional[bool] = Query(None),
-    auth_provider: Optional[str] = Query(None, max_length=16),
-):
-    """List all users in the system (admin-only — full UserResponse with
-    auth_provider, totp_enabled, last_login, etc.). The lightweight team
-    picker lives at /api/users (GHSA-52gv-wf4c-7qmm). Every user when no
-    limit is sent; the total is in X-Total-Count."""
+    is_active: Optional[bool] = Query(None, description="Enabled (true) or disabled (false) accounts."),
+    auth_provider: Optional[str] = Query(None, max_length=16, description="local, ldap or saml."),
+    online: Optional[bool] = Query(None, description="Active within the last five minutes."),
+    totp_enabled: Optional[bool] = Query(None, description="Two-factor authentication on or off."),
+    group_id: Optional[str] = Query(None, max_length=64, description="Members of this group."),
+) -> list:
+    """The Operators table's filters, shared by the list and its CSV export."""
+    from models.group import user_groups
     filters = []
     if role:
         filters.append(User.role.in_(role))
@@ -77,13 +90,37 @@ async def list_users(
         filters.append(User.is_active.is_(is_active))
     if auth_provider:
         filters.append(User.auth_provider == auth_provider)
+    if totp_enabled is not None:
+        filters.append(User.totp_enabled.is_(totp_enabled))
+    if online is not None:
+        recent = User.last_active > datetime.utcnow() - ONLINE_WINDOW
+        filters.append(recent if online else sa.or_(User.last_active.is_(None), sa.not_(recent)))
+    if group_id:
+        filters.append(User.id.in_(select(user_groups.c.user_id).where(user_groups.c.group_id == group_id)))
+    return filters
+
+
+def _user_list_query(page: listing.ListParams, filters: list):
     if page.q:
-        filters.append(listing.search_clause(page.q, [User.username, User.full_name, User.email]))
-    sortable = {"created_at": User.created_at, "username": func.lower(User.username),
-                "full_name": func.lower(User.full_name), "email": func.lower(User.email),
-                "role": User.role, "last_login": User.last_login, "last_active": User.last_active}
-    rank = listing.search_rank(page.q, [User.username, User.full_name, User.email]) if page.q else None
-    order = listing.order_keys(page, sortable, default="created_at", default_descending=True, pk=User.id, rank=rank)
+        filters = [*filters, listing.search_clause(page.q, _USER_SEARCH)]
+    rank = listing.search_rank(page.q, _USER_SEARCH) if page.q else None
+    order = listing.order_keys(page, _USER_SORTS, default="created_at", default_descending=True, pk=User.id, rank=rank)
+    return filters, order
+
+
+@router.get("/users", response_model=Page[AdminUserResponse], dependencies=[Depends(require_global_perm(Permission.VIEW_ALL_USERS))])
+async def list_users(
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    page: listing.ListParams = Depends(listing.list_params()),
+    filters: list = Depends(_user_list_filters),
+):
+    """List all users in the system (admin-only — full UserResponse with
+    auth_provider, totp_enabled, last_login, etc.). The lightweight team
+    picker lives at /api/users (GHSA-52gv-wf4c-7qmm). Every user when no
+    limit is sent; the total is in X-Total-Count."""
+    filters, order = _user_list_query(page, filters)
     rows = await listing.count_and_page(
         db, response, select(User).options(selectinload(User.groups)).where(*filters), page,
         count_from=User, filters=filters, order=order)
@@ -93,6 +130,196 @@ async def list_users(
         manageable = await manageable_user_ids(current_user, users, db)
     return listing.page([AdminUserResponse.model_validate(u).model_copy(update={"can_manage": u.id in manageable})
             for u in users], page)
+
+
+@router.get("/users/summary", response_model=AdminUserSummary,
+            dependencies=[Depends(require_global_perm(Permission.VIEW_ALL_USERS))])
+async def users_summary(db: AsyncSession = Depends(get_db)):
+    """Counts for the Operators tab cards: every account, those online now,
+    and the admin-role accounts."""
+    count = lambda *w: select(func.count()).select_from(User).where(*w)  # noqa: E731
+    total = (await db.execute(count())).scalar_one()
+    online = (await db.execute(count(User.last_active > datetime.utcnow() - ONLINE_WINDOW))).scalar_one()
+    admins = (await db.execute(count(User.role.in_([UserRole.ADMIN, UserRole.READ_ONLY_ADMIN])))).scalar_one()
+    return {"total": total, "online": online, "admins": admins}
+
+
+# CSV columns of the Operators export. Nothing secret: no password hash,
+# TOTP seed, recovery codes or tokens — only what the table shows.
+_EXPORT_COLUMNS = ("username", "full_name", "email", "role", "status", "auth_provider", "two_factor",
+                   "groups", "online", "created_at", "last_login", "last_active")
+
+
+def _csv_cell(value) -> str:
+    """A CSV cell a spreadsheet won't run: a leading =, +, -, @, tab or CR
+    is prefixed with a quote (CSV / formula injection)."""
+    text = "" if value is None else str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+@router.get("/users/export", response_class=Response,
+            responses={200: {"content": {"text/csv": {}}, "description": "The filtered Operators list as CSV"}},
+            dependencies=[Depends(require_global_perm(Permission.VIEW_ALL_USERS))])
+async def export_users(
+    db: AsyncSession = Depends(get_db),
+    filters: list = Depends(_user_list_filters),
+    q: Optional[str] = Query(None, max_length=listing.MAX_QUERY_LENGTH),
+    sort_by: Optional[str] = Query(None, max_length=64),
+    sort_order: Optional[str] = Query(None, pattern="^(asc|desc)$"),
+):
+    """Every account matching the list's filters, search and sort, as CSV
+    (the same view as /admin/users, unpaged)."""
+    import csv
+    import io
+    page = listing.ListParams(skip=0, limit=None, q=(q or "").strip() or None, sort_by=sort_by or None,
+                              descending=None if sort_order is None else sort_order == "desc")
+    filters, order = _user_list_query(page, filters)
+    users = (await db.execute(
+        select(User).options(selectinload(User.groups)).where(*filters).order_by(*order)
+        .execution_options(populate_existing=True))).scalars().all()
+    cutoff = datetime.utcnow() - ONLINE_WINDOW
+    iso = lambda d: d.isoformat() + "Z" if d else ""  # noqa: E731
+    buf = io.StringIO()
+    out = csv.writer(buf)
+    out.writerow(_EXPORT_COLUMNS)
+    for u in users:
+        out.writerow([_csv_cell(v) for v in (
+            u.username, u.full_name, u.email, getattr(u.role, "value", u.role),
+            "enabled" if u.is_active else "disabled", u.auth_provider,
+            "on" if u.totp_enabled else "off", "; ".join(sorted(g.name for g in u.groups)),
+            "yes" if u.last_active and u.last_active > cutoff else "no",
+            iso(u.created_at), iso(u.last_login), iso(u.last_active),
+        )])
+    stamp = datetime.utcnow().strftime("%Y%m%d")
+    return Response(content=buf.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="operators-{stamp}.csv"'})
+
+
+@router.post("/users/bulk", response_model=AdminUserBulkResult)
+async def bulk_user_action(
+    body: AdminUserBulkAction,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Apply one action to many accounts: add to / remove from a group,
+    disable, enable, or sign out everywhere.
+
+    Each action is gated on the permission its single-user form uses:
+    manage_users for groups and enable / disable (PUT /admin/users/{id}),
+    manage_security_center for sign-out (the Security Center's
+    revoke-sessions). Every target passes the same user-manager ceiling.
+    Accounts the action can't or needn't touch are skipped with a reason
+    rather than failing the batch: your own account (disable, sign-out,
+    group removal), the last active admin, accounts outside your ceiling,
+    and accounts already in the requested state. Each change is a security
+    event, as for one user."""
+    from models.group import user_groups
+    from auth.permissions import require_global_permission
+    from auth.sessions import end_sessions_of
+
+    action = body.action
+    await require_global_permission(
+        Permission.MANAGE_SECURITY_CENTER if action == "revoke_sessions" else Permission.MANAGE_USERS,
+        current_user, db)
+
+    group = None
+    if action in ("add_group", "remove_group"):
+        if not body.group_id:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="group_id is required")
+        group = await db.get(Group, body.group_id)
+        if group is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Group not found")
+
+    ids = list(dict.fromkeys(body.user_ids))
+    found = {u.id: u for u in (await db.execute(
+        select(User).where(User.id.in_(ids)).options(selectinload(User.groups))
+        .execution_options(populate_existing=True))).scalars().all()}
+
+    skipped: list[dict] = []
+    targets: list[User] = []
+
+    def skip(uid, user, reason):
+        skipped.append({"user_id": uid, "username": user.username if user else None, "reason": reason})
+
+    for uid in ids:
+        user = found.get(uid)
+        if user is None:
+            skip(uid, None, "User not found")
+            continue
+        if user.id == current_user.id and action in ("disable", "revoke_sessions", "remove_group"):
+            skip(uid, user, "Your own account")
+            continue
+        member = group is not None and any(g.id == group.id for g in user.groups)
+        if (action == "add_group" and member) or (action == "remove_group" and not member):
+            skip(uid, user, "Already in the group" if member else "Not in the group")
+            continue
+        if (action == "disable" and not user.is_active) or (action == "enable" and user.is_active):
+            skip(uid, user, "Already disabled" if action == "disable" else "Already enabled")
+            continue
+        try:
+            await _guard_user_admin_action(current_user, db, target=user,
+                                           added_group_ids={group.id} if action == "add_group" else None)
+        except HTTPException as exc:
+            skip(uid, user, str(exc.detail))
+            continue
+        targets.append(user)
+
+    # Never leave the install without an active admin (as PUT /admin/users).
+    if action == "disable":
+        losing = {u.id for u in targets if u.role == UserRole.ADMIN and u.is_active}
+        if losing:
+            others = (await db.execute(
+                select(func.count()).select_from(User)
+                .where(User.role == UserRole.ADMIN, User.is_active.is_(True), User.id.notin_(losing))
+            )).scalar_one()
+            if not others:
+                for u in [t for t in targets if t.id in losing]:
+                    skip(u.id, u, "This is the only active admin. Make another user an admin first.")
+                targets = [t for t in targets if t.id not in losing]
+
+    changes: dict[str, dict] = {}
+    for user in targets:
+        if action in ("add_group", "remove_group"):
+            old = sorted(g.id for g in user.groups)
+            new = sorted({*old, group.id}) if action == "add_group" else [g for g in old if g != group.id]
+            changes[user.id] = {"groups": {"old": old, "new": new}}
+        elif action in ("disable", "enable"):
+            changes[user.id] = {"is_active": {"old": user.is_active, "new": action == "enable"}}
+            user.is_active = action == "enable"
+
+    tids = [u.id for u in targets]
+    if tids and action == "add_group":
+        await db.execute(user_groups.insert(), [{"user_id": uid, "group_id": group.id} for uid in tids])
+    elif tids and action == "remove_group":
+        await db.execute(user_groups.delete().where(user_groups.c.group_id == group.id,
+                                                    user_groups.c.user_id.in_(tids)))
+    await db.commit()
+
+    # Disabling ends the sessions (as for one user); so does sign-out.
+    failed: set[str] = set()
+    if tids and action in ("disable", "revoke_sessions"):
+        failed = set(await end_sessions_of(tids))
+
+    for user in targets:
+        if action == "revoke_sessions":
+            if user.id not in failed:
+                await record_security_event("sessions_revoked", request=request, user=user, actor=current_user,
+                                            details={"via": "bulk"})
+        else:
+            await record_security_event(
+                "user_updated", request=request, user=user, actor=current_user,
+                details={"changes": changes[user.id], "via": "bulk",
+                         "sessions_revoked": action == "disable" and user.id not in failed})
+
+    if failed:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=(f"{'Accounts disabled, but s' if action == 'disable' else 'S'}ession revocation failed "
+                    f"for {len(failed)} account(s). Please retry."),
+        )
+    return {"action": action, "updated": tids, "skipped": skipped}
+
 
 @router.post("/users", response_model=UserResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_global_perm(Permission.MANAGE_USERS))])
 async def create_local_user(

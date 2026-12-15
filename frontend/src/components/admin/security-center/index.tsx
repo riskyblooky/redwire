@@ -5,6 +5,7 @@ import { Activity, Globe, KeyRound, ListChecks, ScrollText, ShieldCheck } from '
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { useUrlTab } from '@/lib/hooks/use-url-tab';
 import { SecurityOverviewTab } from './overview-tab';
 import { SigninsTab } from './signins-tab';
 import { TrafficTab } from './traffic-tab';
@@ -13,15 +14,17 @@ import { PostureTab } from './posture-tab';
 import { AuditTab } from './audit-tab';
 
 export type SecurityTab = 'overview' | 'signins' | 'traffic' | 'accounts' | 'posture' | 'audit';
+const SECURITY_TABS: readonly SecurityTab[] = ['overview', 'signins', 'traffic', 'accounts', 'posture', 'audit'];
 
 export interface SecurityNav {
     go: (tab: SecurityTab, opts?: { ip?: string }) => void;
 }
 
-/** Admin → Security: sign-ins, web traffic, accounts & tokens, posture, audit. */
+/** Admin → Security: sign-ins, web traffic, accounts & tokens, posture, audit.
+ *  The sub-tab is in the URL (``?tab=security&sub=posture``). */
 export function SecurityCenter() {
     const canManage = useGlobalPermission('manage_security_center');
-    const [tab, setTab] = useState<SecurityTab>('overview');
+    const [tab, setTab] = useUrlTab('sub', SECURITY_TABS, 'overview');
     const [ip, setIp] = useState<string | undefined>();
 
     const nav: SecurityNav = {
@@ -32,7 +35,7 @@ export function SecurityCenter() {
     };
 
     return (
-        <Tabs value={tab} onValueChange={(v) => { setIp(undefined); setTab(v as SecurityTab); }} className="space-y-4">
+        <Tabs value={tab} onValueChange={(v) => { setIp(undefined); setTab(v); }} className="space-y-4">
             <SubTabsList>
                 <SubTabsTrigger tone="red" value="overview" icon={ShieldCheck}>Overview</SubTabsTrigger>
                 <SubTabsTrigger tone="red" value="signins" icon={Activity}>Sign-ins</SubTabsTrigger>

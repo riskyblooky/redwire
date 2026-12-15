@@ -19,6 +19,8 @@ import { useParams } from '@/lib/hooks/use-params';
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PinButton } from '@/components/layout/pin-button';
+import { useRecordVisit } from '@/lib/hooks/use-recents';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -55,6 +57,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
 
     const d = useFindingDetail(id, { onDeleted: () => router.push(backPath) });
     const { finding, isLoading, error, engagement, statuses, canEdit, canDelete, saveField } = d;
+    useRecordVisit('finding', finding?.id, finding?.title);
     const fieldProps = { canEdit, saveField };
 
     const [isEvidenceCollapsed, setIsEvidenceCollapsed] = useState(true);
@@ -95,6 +98,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                         <div>
                             <h1 className="flex items-center gap-3">
                                 <FindingTitleField finding={finding} {...fieldProps} className="text-3xl font-bold text-white tracking-tight" />
+                                <PinButton kind="finding" id={finding.id} label={finding.title} />
                             </h1>
                             <div className="flex items-center gap-2 mt-1">
                                 <FindingSeverityField finding={finding} {...fieldProps} />

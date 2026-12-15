@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
+import { useUrlTab } from '@/lib/hooks/use-url-tab';
 import { Palette, Pencil, Trash2, Server, FileText, Shield, Lock, Wrench, Target, FolderOpen, Radar, GitBranch } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage, getErrorMessage } from '@/lib/api';
@@ -251,8 +252,11 @@ function ConfigurableTypeSection({ category, title, description, canManage }: { 
     );
 }
 
+const TAXONOMY_TABS = ['clients', 'engagements', 'assets', 'testcases', 'findings', 'vault', 'cleanup', 'intel', 'infra', 'runbook'] as const;
 
 export function TypeManagement() {
+    // Sub-tab in the URL (``?tab=types&sub=findings``).
+    const [tab, setTab] = useUrlTab('sub', TAXONOMY_TABS, 'clients');
     const canManage = useGlobalPermission('manage_configurable_types');
     // Client types are the one category gated on manage_clients.
     const canManageClients = useGlobalPermission('manage_clients');
@@ -270,7 +274,7 @@ export function TypeManagement() {
     const deleteEngagementType = useDeleteEngagementType();
 
     return (
-        <Tabs defaultValue="clients" className="space-y-4">
+        <Tabs value={tab} onValueChange={setTab} className="space-y-4">
             <SubTabsList>
                 <SubTabsTrigger tone="cyan" value="clients" icon={FolderOpen}>
                     Client Types

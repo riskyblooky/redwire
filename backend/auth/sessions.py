@@ -44,3 +44,16 @@ async def end_all_sessions(
     await db.commit()
     if not await asyncio.to_thread(revoke_all_user_tokens, user_id):
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=detail)
+
+
+async def end_sessions_of(user_ids) -> list[str]:
+    """Set the Redis revocation cutoff for each user (the bulk "sign out
+    everywhere"; API tokens are left alone, as for one user). The caller
+    has already committed whatever change goes with it. Returns the ids
+    whose revocation failed, for the caller to surface — never drop them
+    silently (GHSA-832g-v288-v593)."""
+    failed = []
+    for user_id in user_ids:
+        if not await asyncio.to_thread(revoke_all_user_tokens, user_id):
+            failed.append(user_id)
+    return failed

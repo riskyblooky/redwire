@@ -235,6 +235,14 @@ Both log to `backups/backup.log`. Every deploy also writes a database-only
 `backups/<timestamp>-predeploy/` snapshot before migrating (the newest 5
 are kept) — that's the `--rollback` point.
 
+Each finished backup and drill is also recorded for **Admin → About →
+System status** (last backup age, last drill result): the script runs
+`docker exec redwire-backend python -m utils.backup_marker …`, which stores
+the time, the backup's directory name and its size in the database. Nothing
+is recorded while the backend container is down (the log says so); the
+backup itself is unaffected. A database restored from a backup shows the
+run before it, since the marker is written after the dump.
+
 ```bash
 ./backup.sh                      # full backup now
 ./backup.sh --db-only            # database only
@@ -727,6 +735,62 @@ per rule), with masked webhook URLs and no webhook headers or bodies.
 
 ---
 
+## System status (Admin → About)
+
+Below the version card, holders of `manage_site_settings` (and read-only
+admins) see the deployment's health, each item ok / warn / fail, or unknown
+when its probe couldn't run (`GET /admin/system-status`):
+
+| Item | How it's checked | Warns / fails |
+|---|---|---|
+| Version | `backend/version.py`, build commit | — |
+| Database migrations | `alembic_version` vs. the code's heads (core and plugins) | fails when they differ |
+| PostgreSQL | database size | — |
+| Object store | every bucket listed over the S3 API: objects and bytes, cached 10 minutes (**Re-check** recounts; past 200,000 objects per bucket the count is partial) | fails when unreachable |
+| Disk space | free space where the backend sees the install directory (`backend/uploads` mount) and the Docker data disk | warn under 10 % free, fail under 5 % |
+| Redis | ping and memory use | fails when unreachable; warns above 90 % of `maxmemory` if one is set |
+| TLS certificate | the certificate nginx serves for `FRONTEND_URL`'s host, read from the backend over the compose network | warn under 30 days or self-signed, fail under 14 days; unknown if nginx can't be reached |
+| Last backup | the marker `backup.sh` records (see Backups) | warn with none recorded or older than 7 days, or when the last restore drill failed; fail after 30 days |
+
+Each probe has a timeout (5 s; 25 s for the object-store count) and its
+blocking calls run in a worker thread, so a hung service shows as unknown
+rather than stalling the page or the server. No paths, hostnames beyond the site's own, or credentials
+are returned.
+
+## Operators (user management)
+
+**Admin → Operators** lists every account with its groups, role, sign-in
+method (Local, LDAP or SAML), whether two-factor is on, online / away /
+offline, and enabled or disabled. Click a column header to sort. **Filters**
+narrow the list by role, status, online now, two-factor, sign-in method and
+group; the search box matches username, name and email. The filters, sort
+and page are in the address bar (`op_…` parameters), so a view can be
+bookmarked or shared.
+
+**Export CSV** downloads the accounts matching the current filters and search:
+username, name, email, role, status, sign-in method, two-factor, groups,
+online, created, last sign-in and last active. No password hashes, 2FA seeds,
+recovery codes or tokens. Anyone who can see the list (`view_all_users`) can
+export it.
+
+**Bulk actions.** Tick rows (the header box ticks the page; ticks survive
+paging and filtering) to add them to or remove them from a group, enable or
+disable them, or sign them out everywhere. Each action needs the permission
+of its single-account form: `manage_users` for groups and enable / disable,
+`manage_security_center` for sign-out (API tokens are left alone, as for one
+account). Disabling also ends the accounts' sessions. Some accounts are
+skipped, and the result lists them with the reason:
+
+- your own account, for disable, sign-out and group removal;
+- the last active admin (disable);
+- accounts outside your reach as a delegated user manager (a role above
+  yours, or permissions you don't hold), and groups granting permissions you
+  don't hold;
+- accounts already in the requested state.
+
+Every change is recorded per account in **Admin → Security → Admin audit**,
+as a single change is.
+
 ## Security Center
 
 **Admin → Security** is the one place to watch the instance itself:
@@ -756,6 +820,18 @@ nginx is configured to take the client IP from it (`set_real_ip_from` /
 **Retention.** Raw web requests are kept 14 days by default; hourly traffic
 totals and security events a year. Change it under Admin audit → Retention.
 Old rows are pruned hourly.
+
+**Setup checklist.** On a new instance, holders of `view_security_center` see
+a **Finish setting up RedWire** card on the dashboard: change the default admin
+password, admin 2FA, your own secrets and keys, the site URL (`FRONTEND_URL` /
+`DOMAIN_NAME`), a trusted TLS certificate, SMTP, other users, a first client
+and engagement, and scheduled backups. Each step links to where it's done and
+is ticked from real data (the posture checks above and the instance's own
+records). Backups run on the host: that step ticks itself once `backup.sh`
+has recorded a full backup in the last 8 days (see Admin → About), or you can
+mark it done yourself. The card goes
+away when every step is done, or when you dismiss it (for you only); **Show
+setup checklist on the dashboard** on the Posture tab brings it back.
 
 ## Usage analytics
 

@@ -4,7 +4,7 @@
  * Admin About panel — shows exactly what's running so an operator can
  * confirm "yes, my deploy landed."
  *
- * Reads GET /health. The endpoint returns
+ * Reads GET /health. Below it, the system status (system-status-panel.tsx). The endpoint returns
  * ``{status, service, version, commit, build_time}`` — see
  * backend/main.py::_resolve_build_info. `commit` and `build_time` come
  * from Docker build args set by scripts/deploy_server.sh. When those
@@ -19,9 +19,26 @@ import { Info, GitCommit, Clock, Package, Copy, Check, ScrollText, ChevronRight 
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Spinner } from '@/components/ui/spinner';
+import { useAuthStore } from '@/stores/auth-store';
+import { useGlobalPermission } from '@/lib/hooks/use-permissions';
+import { SystemStatusPanel } from '@/components/admin/system-status-panel';
 
 
+/** Version card for everyone in the admin area; the system status below it
+ *  for manage_site_settings holders and admin-settings readers (the
+ *  endpoint's gate). */
 export function AboutPanel() {
+    const readsAdmin = useAuthStore((s) => !!s.user?.reads_admin_settings);
+    const canManageSiteSettings = useGlobalPermission('manage_site_settings');
+    return (
+        <div className="space-y-6">
+            <VersionCard />
+            {(readsAdmin || canManageSiteSettings) && <SystemStatusPanel />}
+        </div>
+    );
+}
+
+function VersionCard() {
     const { data, isLoading, error } = useHealth();
 
     const [copiedKey, setCopiedKey] = useState<string | null>(null);

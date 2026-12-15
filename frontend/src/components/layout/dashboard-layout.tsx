@@ -35,6 +35,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn, timeAgo } from '@/lib/utils';
 import { useAuthedImageUrl } from '@/lib/hooks/use-authed-image';
 import EngagementSelector from '@/components/engagement-selector';
+import { SidebarNav } from '@/components/layout/sidebar-nav';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
@@ -56,28 +57,38 @@ interface NavItem {
     title: string;
     href: string;
     icon: LucideIcon;
+    /** Sidebar section id (NAV_SECTIONS). */
+    section: string;
     badge?: string;
     adminOnly?: boolean;
     /** Global permission that shows the tab (admins get every view one). */
     permission?: string;
 }
 
+/** Sidebar sections, in order. Labels hide when the sidebar is collapsed. */
+const NAV_SECTIONS = [
+    { id: 'work', label: 'Work' },
+    { id: 'knowledge', label: 'Knowledge' },
+    { id: 'operations', label: 'Operations' },
+    { id: 'admin', label: 'Administration' },
+];
+
 const navItems: NavItem[] = [
-    { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-    { title: 'Engagements', href: '/engagements', icon: Briefcase },
-    { title: 'Calendar', href: '/calendar', icon: Calendar, permission: 'calendar_view' },
-    { title: 'Planning', href: '/planning', icon: GanttChart, permission: 'planning_view' },
-    { title: 'Stats', href: '/stats', icon: BarChart, permission: 'stats_view' },
-    { title: 'Remediation', href: '/remediation', icon: ClipboardCheck, permission: 'remediation_view' },
-    { title: 'Intelligence', href: '/intelligence', icon: Radar, permission: 'intel_view' },
-    { title: 'Infrastructure', href: '/infrastructure', icon: Server, permission: 'infra_view' },
-    { title: 'Templates', href: '/templates', icon: BookOpen, permission: 'template_view' },
-    { title: 'Tags', href: '/tags', icon: Tags, permission: 'tag_view' },
+    { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, section: 'work' },
+    { title: 'Engagements', href: '/engagements', icon: Briefcase, section: 'work' },
+    { title: 'Calendar', href: '/calendar', icon: Calendar, section: 'work', permission: 'calendar_view' },
+    { title: 'Planning', href: '/planning', icon: GanttChart, section: 'work', permission: 'planning_view' },
+    { title: 'Remediation', href: '/remediation', icon: ClipboardCheck, section: 'work', permission: 'remediation_view' },
+    { title: 'Stats', href: '/stats', icon: BarChart, section: 'work', permission: 'stats_view' },
+    { title: 'Intelligence', href: '/intelligence', icon: Radar, section: 'knowledge', permission: 'intel_view' },
+    { title: 'Templates', href: '/templates', icon: BookOpen, section: 'knowledge', permission: 'template_view' },
+    { title: 'Tags', href: '/tags', icon: Tags, section: 'knowledge', permission: 'tag_view' },
+    { title: 'Infrastructure', href: '/infrastructure', icon: Server, section: 'operations', permission: 'infra_view' },
     // Everyone: personal rules need no permission; the org-rule view inside
     // the page is gated on automation_view.
-    { title: 'Automations', href: '/automations', icon: Zap },
-    { title: 'Clients', href: '/clients', icon: Building2, permission: 'client_view' },
-    { title: 'Admin', href: '/admin', icon: Settings, adminOnly: true },
+    { title: 'Automations', href: '/automations', icon: Zap, section: 'operations' },
+    { title: 'Clients', href: '/clients', icon: Building2, section: 'operations', permission: 'client_view' },
+    { title: 'Admin', href: '/admin', icon: Settings, section: 'admin', adminOnly: true },
 ];
 
 interface DashboardLayoutProps {
@@ -319,76 +330,16 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                     </Button>
                 </div>
 
-                {/* Navigation */}
+                {/* Navigation: Pinned, sections, Plugins, Recent (components/layout/sidebar-nav.tsx) */}
                 <ScrollArea className="flex-1 px-3 py-4">
-                    <nav className="space-y-1">
-                        {filteredNavItems.map((item) => {
-                            const Icon = item.icon;
-                            const isActive = pathname === item.href || pathname?.startsWith(item.href + '/');
-
-                            return (
-                                <Link key={item.href} href={item.href}>
-                                    <div
-                                        className={cn(
-                                            "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                                            isActive
-                                                ? "bg-primary hover:bg-primary/90 text-white shadow-lg"
-                                                : "text-slate-400 hover:bg-slate-800 hover:text-white"
-                                        )}
-                                    >
-                                        <Icon className="h-5 w-5 shrink-0" />
-                                        {expanded && (
-                                            <>
-                                                <span className="flex-1">{item.title}</span>
-                                                {item.badge && (
-                                                    <Badge variant="secondary" className="ml-auto">
-                                                        {item.badge}
-                                                    </Badge>
-                                                )}
-                                            </>
-                                        )}
-                                    </div>
-                                </Link>
-                            );
-                        })}
-
-                        {/* Plugin nav items */}
-                        {pluginNavItems.length > 0 && (
-                            <>
-                                <div className="my-2 border-t border-slate-800/50" />
-                                {expanded && (
-                                    <span className="px-3 text-[10px] font-semibold tracking-wider text-slate-600 uppercase">Plugins</span>
-                                )}
-                                {pluginNavItems.map((item) => {
-                                    const isActive = pathname === item.path || pathname?.startsWith(item.path + '/');
-                                    // Resolve the manifest's `icon:` string to a
-                                    // real lucide-react component. Falls back to
-                                    // Plug when omitted or unrecognized. See
-                                    // frontend/src/lib/plugin-icons.tsx for the
-                                    // whitelist.
-                                    const Icon = getPluginIcon(item.icon);
-
-                                    return (
-                                        <Link key={item.path} href={item.path}>
-                                            <div
-                                                className={cn(
-                                                    "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                                                    isActive
-                                                        ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg"
-                                                        : "text-slate-400 hover:bg-slate-800 hover:text-white"
-                                                )}
-                                            >
-                                                <Icon className="h-5 w-5 shrink-0" />
-                                                {expanded && (
-                                                    <span className="flex-1">{item.label}</span>
-                                                )}
-                                            </div>
-                                        </Link>
-                                    );
-                                })}
-                            </>
-                        )}
-                    </nav>
+                    <SidebarNav
+                        items={filteredNavItems}
+                        sections={NAV_SECTIONS}
+                        pluginItems={pluginNavItems.map(p => ({ label: p.label, path: p.path, icon: getPluginIcon(p.icon) }))}
+                        pathname={pathname}
+                        expanded={expanded}
+                        userId={user?.id}
+                    />
                 </ScrollArea>
 
                 {/* User Profile */}

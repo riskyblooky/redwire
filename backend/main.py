@@ -28,10 +28,13 @@ from routers import template_history as template_history_router
 from routers import spray as spray_router
 from routers import help as help_router
 from routers import security_center as security_center_router
+from routers import system_status as system_status_router
 from routers import usage as usage_router
 from routers import attack_techniques as attack_techniques_router
 from routers import markdown_images as markdown_images_router
 from routers import remediation as remediation_router
+from routers import user_preferences as user_preferences_router
+from routers import setup_checklist as setup_checklist_router
 from routers import saved_views as saved_views_router
 from plugin_loader import plugin_registry
 from utils.event_bus import event_bus
@@ -50,6 +53,7 @@ openapi_tags = [
     {"name": "users", "description": "User profile and account management"},
     {"name": "admin", "description": "User administration, role management, registration codes"},
     {"name": "security-center", "description": "Admin Security Center: sign-in events, web traffic, accounts, posture, audit"},
+    {"name": "system-status", "description": "Admin → About system status: version, migrations, database, object store, disk, Redis, TLS, backups"},
     {"name": "usage", "description": "Anonymous feature-usage analytics: browser counts in, Admin → Usage out"},
     {"name": "permissions", "description": "Groups, roles, and RBAC management"},
     {"name": "api-tokens", "description": "Long-lived API tokens for scripting and automation. Supports read-only (ro) and read-write (rw) permissions"},
@@ -580,6 +584,7 @@ app.include_router(upload_limits.router)
 app.include_router(help_router.router)
 app.include_router(admin.router)
 app.include_router(security_center_router.router)
+app.include_router(system_status_router.router)
 app.include_router(usage_router.router)
 app.include_router(usage_router.admin_router)
 app.include_router(permissions.router)
@@ -638,6 +643,8 @@ app.include_router(spray_router.router)
 app.include_router(attack_techniques_router.router)
 app.include_router(markdown_images_router.router)
 app.include_router(remediation_router.router)
+app.include_router(user_preferences_router.router)
+app.include_router(setup_checklist_router.router)
 app.include_router(saved_views_router.router)
 
 # Acting users' names (created_by_username, ...) on every response that

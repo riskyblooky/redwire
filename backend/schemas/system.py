@@ -43,10 +43,29 @@ class HelpDocInfo(ResponseModel):
     admin_only: bool
 
 
+class HelpSection(ResponseModel):
+    """One heading of a guide: its level (1-3), plain title and the anchor
+    the frontend stamps on the rendered heading (``/help?doc=x#anchor``)."""
+    level: int
+    title: str
+    anchor: str
+
+
 class HelpDoc(ResponseModel):
     slug: str
     title: str
     content: str  # Markdown
+    sections: list[HelpSection] = []
+
+
+class HelpSearchHit(ResponseModel):
+    """A guide section matching a help search."""
+    doc: str  # guide slug
+    doc_title: str
+    heading: str
+    anchor: str
+    level: int
+    snippet: str  # plain text around the first match
 
 
 class AdminConfig(ResponseModel):

@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
-import type { ListEnvelope } from '@/lib/fetch-page';
+import { serializeListQuery, type ListEnvelope } from '@/lib/fetch-page';
+import { downloadBlob, filenameFromDisposition } from '@/lib/download';
 import { User, UserUpdate } from './use-auth';
 
 /** A row of the admin users list. `can_manage`: the server will let the
@@ -37,6 +38,85 @@ export function useAdminUsers(enabled = true) {
         // heartbeats site-wide for an admin-only view. Poll at 30s + on focus.
         refetchInterval: 30_000,
         refetchOnWindowFocus: true,
+    });
+}
+
+/** The Operators table's server-side filters, search and sort (the CSV
+ *  export takes the same). Booleans are sent as 'true' / 'false'. */
+export type AdminUserFilters = {
+    q?: string;
+    role?: string[];
+    is_active?: boolean;
+    online?: boolean;
+    auth_provider?: string;
+    totp_enabled?: boolean;
+    group_id?: string;
+    sort_by?: string;
+    sort_order?: 'asc' | 'desc';
+};
+
+/** One page of the Operators table. Polls like `useAdminUsers` (online
+ *  status changes no faster than the 45s heartbeat). */
+export function useAdminUsersPage(filters: AdminUserFilters, page: number, pageSize: number, enabled = true) {
+    const params = { ...filters, skip: (page - 1) * pageSize, limit: pageSize };
+    return useQuery({
+        queryKey: ['admin', 'users', 'page', params],
+        enabled,
+        staleTime: 30_000,
+        placeholderData: (prev) => prev,
+        queryFn: async () => (await api.get<ListEnvelope<AdminUser>>('/admin/users', {
+            params, paramsSerializer: { serialize: serializeListQuery },
+        })).data,
+        refetchInterval: 30_000,
+        refetchOnWindowFocus: true,
+    });
+}
+
+export interface AdminUserSummary { total: number; online: number; admins: number }
+
+/** Counts for the Operators tab cards (the table itself is paged). */
+export function useAdminUsersSummary(enabled = true) {
+    return useQuery<AdminUserSummary>({
+        queryKey: ['admin', 'users', 'summary'],
+        enabled,
+        staleTime: 30_000,
+        queryFn: async () => (await api.get<AdminUserSummary>('/admin/users/summary')).data,
+        refetchInterval: 30_000,
+        refetchOnWindowFocus: true,
+    });
+}
+
+/** Download the filtered Operators list as CSV (no secrets: the server
+ *  writes only what the table shows). */
+export async function exportAdminUsersCsv(filters: AdminUserFilters) {
+    const res = await api.get('/admin/users/export', {
+        params: filters, paramsSerializer: { serialize: serializeListQuery }, responseType: 'blob',
+    });
+    downloadBlob(res.data as Blob, filenameFromDisposition(res.headers['content-disposition'], 'operators.csv'));
+}
+
+export type BulkUserAction = 'add_group' | 'remove_group' | 'disable' | 'enable' | 'revoke_sessions';
+
+export interface BulkUserResult {
+    action: BulkUserAction;
+    updated: string[];
+    skipped: { user_id: string; username?: string | null; reason: string }[];
+}
+
+/** One action on many accounts. The server skips (with a reason) your own
+ *  account, the last admin, accounts outside your user-manager ceiling and
+ *  those already in the requested state. */
+export function useBulkUserAction() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (body: { action: BulkUserAction; user_ids: string[]; group_id?: string }) =>
+            (await api.post<BulkUserResult>('/admin/users/bulk', body)).data,
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+            queryClient.invalidateQueries({ queryKey: ['users'] }); // assignee / member pickers
+            queryClient.invalidateQueries({ queryKey: ['admin', 'groups'] }); // member counts
+            queryClient.invalidateQueries({ queryKey: ['security-center'] }); // accounts, audit trail
+        },
     });
 }
 

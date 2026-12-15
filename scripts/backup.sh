@@ -34,6 +34,10 @@
 # Docker stops running a paused container's health checks for good, so it
 # would stay "unhealthy" after the unpause.
 #
+# Admin → About shows the last full backup's age and the last drill's result:
+# each finished run is recorded through the backend container (see
+# record_marker below). Backups older than 7 days warn there, 30 fail.
+#
 # Verify: --verify restores the dump into a scratch database
 # (redwire_verify), checks its migration revision, decrypts a vault and a
 # TOTP value from it with the current .env keys, tests the archives, and
@@ -108,6 +112,19 @@ PGDB_="$(envval POSTGRES_DB)"; PGDB_="${PGDB_:-redwire}"
 KEY_VARS="VAULT_ENCRYPTION_KEY TOTP_ENCRYPTION_KEY"
 
 log() { echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] $*"; }
+
+# Record a finished run for Admin → About's system status (last backup age,
+# last restore drill): one row written through the backend container
+# (backend/utils/backup_marker.py), since the backend can't see BACKUP_DIR.
+# Best effort: a backup still counts as done when this can't be recorded.
+record_marker() {
+    if docker inspect -f '{{.State.Running}}' redwire-backend 2>/dev/null | grep -q true \
+        && docker exec redwire-backend python -m utils.backup_marker "$@" >/dev/null 2>&1; then
+        log "recorded for Admin → About"
+    else
+        log "note: not recorded in Admin → About (backend not running, or its image predates the status page)"
+    fi
+}
 
 # "<VAR> <sha256>" per key; a key that isn't set gets "-" and the hash never
 # reveals the key. With a file argument, the keys in that env file. Without,
@@ -224,6 +241,7 @@ if [ "$MODE" = verify ]; then
         2) log "  no key fingerprints recorded (older backup)" ;;
     esac
     if [ "$fail" = 0 ]; then log "verify OK: $VDIR"; else log "verify FAILED: $VDIR"; fi
+    record_marker verify "$([ "$fail" = 0 ] && echo ok || echo failed)" "$(basename "$VDIR")"
     exit "$fail"
 fi
 
@@ -309,4 +327,5 @@ if [ -n "${BACKUP_REMOTE:-}" ]; then
 fi
 
 log "done: $FINAL ($(du -sh "$FINAL" | cut -f1))"
+record_marker backup "$([ "$MODE" = db ] && echo db || echo full)" "$(basename "$FINAL")" "$(du -sb "$FINAL" | cut -f1)"
 exit 0

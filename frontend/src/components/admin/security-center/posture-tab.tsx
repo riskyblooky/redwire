@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { CheckStatus, useRefreshPosture, useSecurityPosture } from '@/lib/hooks/use-security-center';
 import { CheckBadge, Panel, ago } from './shared';
 import { PageLoader } from '@/components/ui/spinner';
+import { useUiPreferences, useUpdateUiPreferences } from '@/lib/hooks/use-ui-preferences';
 
 const ORDER: Record<CheckStatus, number> = { fail: 0, warn: 1, info: 2, pass: 3 };
 const CATEGORIES = ['Secrets', 'Accounts', 'Identity', 'Platform', 'Configuration'];
@@ -14,6 +15,8 @@ const CATEGORIES = ['Secrets', 'Accounts', 'Identity', 'Platform', 'Configuratio
 export function PostureTab() {
     const { data, isLoading } = useSecurityPosture();
     const refresh = useRefreshPosture();
+    const { data: prefs } = useUiPreferences();
+    const updatePrefs = useUpdateUiPreferences();
     if (isLoading || !data) return <PageLoader size="lg" className="p-12" />;
 
     const groups = CATEGORIES
@@ -29,6 +32,11 @@ export function PostureTab() {
                     <span className="text-green-400">{data.tally.pass} passing</span>
                 </div>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    {prefs?.setup_checklist_dismissed && (
+                        <Button size="sm" variant="ghost" className="h-7" onClick={() => updatePrefs.mutate({ setup_checklist_dismissed: false })}>
+                            Show setup checklist on the dashboard
+                        </Button>
+                    )}
                     Checked {ago(data.generated_at)}
                     <Button size="sm" variant="outline" className="h-7" onClick={() => refresh.mutate(undefined, { onError: (e) => toast.error(apiErrorMessage(e, 'Could not refresh the posture checks')) })} disabled={refresh.isPending}>
                         <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${refresh.isPending ? 'animate-spin' : ''}`} /> Re-check

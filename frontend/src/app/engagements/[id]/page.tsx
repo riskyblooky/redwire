@@ -25,6 +25,8 @@ import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useParams } from '@/lib/hooks/use-params';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PinButton } from '@/components/layout/pin-button';
+import { useRecordVisit } from '@/lib/hooks/use-recents';
 import { PluginSlot, type PluginExtension } from '@/components/plugin-slot';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -113,6 +115,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
     };
 
     const { data: engagement, isLoading: isLoadingEngagement, error } = useEngagement(id as string);
+    useRecordVisit('engagement', engagement?.id, engagement?.name);
     // Cheap per-resource counts drive the tab badges so the detail page doesn't
     // have to load every asset/finding/test case list up front. Each tab's own
     // child component fetches its list lazily when the tab is opened.
@@ -250,7 +253,10 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                             <ArrowLeft className="h-5 w-5" />
                         </Button>
                         <div>
-                            <h1 className="text-3xl font-bold text-white tracking-tight">{engagement.name}</h1>
+                            <div className="flex items-center gap-1">
+                                <h1 className="text-3xl font-bold text-white tracking-tight">{engagement.name}</h1>
+                                <PinButton kind="engagement" id={engagement.id} label={engagement.name} />
+                            </div>
                             <div className="flex items-center gap-2 mt-1">
                                 <EngagementStatusControl engagement={engagement} canEdit={canEditEngagement} />
                                 <Separator orientation="vertical" className="h-4 bg-slate-800" />

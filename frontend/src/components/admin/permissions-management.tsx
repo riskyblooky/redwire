@@ -19,9 +19,13 @@ import { Separator } from '@/components/ui/separator';
 import { apiErrorMessage } from '@/lib/api';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
+import { useUrlTab } from '@/lib/hooks/use-url-tab';
+
+const PERMISSION_TABS = ['groups', 'roles'] as const;
 
 export function PermissionsManagement() {
-    const [activeTab, setActiveTab] = useState('groups');
+    // Sub-tab in the URL (``?tab=permissions&sub=roles``).
+    const [activeTab, setActiveTab] = useUrlTab('sub', PERMISSION_TABS, 'groups');
     const [editingGroup, setEditingGroup] = useState<Group | null>(null);
     const [editingRole, setEditingRole] = useState<EngagementRole | null>(null);
     const [createGroupOpen, setCreateGroupOpen] = useState(false);

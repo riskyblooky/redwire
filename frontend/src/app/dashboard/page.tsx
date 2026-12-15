@@ -31,6 +31,7 @@ import {
 } from '@/lib/hooks/use-dashboard-widgets';
 import WidgetRenderer from '@/components/dashboard/widget-renderer';
 import WidgetPicker from '@/components/dashboard/widget-picker';
+import { SetupChecklistCard } from '@/components/dashboard/setup-checklist-card';
 import { PageLoader } from '@/components/ui/spinner';
 import { QueryError } from '@/components/ui/query-error';
 import { SIZE_SPANS, layoutToRGL, rglToLayout } from '@/lib/widget-layout';
@@ -283,6 +284,9 @@ export default function DashboardPage() {
                         </div>
                     </div>
                 )}
+
+                {/* First-run setup steps (view_security_center holders; hides when done or dismissed). */}
+                {!isEditing && <SetupChecklistCard />}
 
                 {/* ── Widget Grid ── */}
                 <div className={isEditing ? 'rgl-editing' : ''}>

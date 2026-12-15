@@ -19,6 +19,8 @@ import { useParams } from '@/lib/hooks/use-params';
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
+import { PinButton } from '@/components/layout/pin-button';
+import { useRecordVisit } from '@/lib/hooks/use-recents';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { TagList } from '@/components/ui/tag-list';
@@ -56,6 +58,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
 
     const d = useTestCaseDetail(id, { onDeleted: () => router.push(backPath) });
     const { testcase, isLoading, error, engagement, canEdit, canDelete, saveField } = d;
+    useRecordVisit('testcase', testcase?.id, testcase?.title);
     const fieldProps = { canEdit, saveField };
     const typeColor = useTypeColor('testcase');
 
@@ -102,6 +105,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                         <div>
                             <h1 className="flex items-center gap-3">
                                 <TestCaseTitleField testcase={testcase} {...fieldProps} className="text-3xl font-bold text-white tracking-tight" />
+                                <PinButton kind="testcase" id={testcase.id} label={testcase.title} />
                             </h1>
                             <div className="flex flex-wrap items-center gap-2 mt-1">
                                 <TestCaseCategoryField testcase={testcase} {...fieldProps} />
