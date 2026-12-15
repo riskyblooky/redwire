@@ -100,12 +100,12 @@ export function AssignmentRow({ a, show, canEdit }: {
                         <span className="font-semibold text-foreground truncate">{a.target_name}</span>
                     )}
                     {a.purpose && (
-                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-border text-muted-foreground">{a.purpose}</Badge>
+                        <Badge variant="outline" className="text-[10px] px-1.5 py-0.5 leading-none border-border text-muted-foreground">{a.purpose}</Badge>
                     )}
                     {a.is_active ? (
-                        <Badge className="text-[10px] px-1.5 py-0 border-none bg-emerald-500/10 text-emerald-400">Active</Badge>
+                        <Badge className="text-[10px] px-1.5 py-0.5 leading-none border-none bg-emerald-500/10 text-emerald-400">Active</Badge>
                     ) : (
-                        <Badge className="text-[10px] px-1.5 py-0 border-none bg-slate-500/10 text-slate-400">Ended</Badge>
+                        <Badge className="text-[10px] px-1.5 py-0.5 leading-none border-none bg-slate-500/10 text-slate-400">Ended</Badge>
                     )}
                 </div>
                 <div className="text-muted-foreground">

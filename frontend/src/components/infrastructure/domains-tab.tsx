@@ -35,6 +35,7 @@ import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { QueryError } from '@/components/ui/query-error';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { SplitView, DetailShell, DetailHeader, DetailTitle } from '@/components/ui/split-detail';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
@@ -73,7 +74,7 @@ export function domainStatusConfig(s: string) {
 export function DomainStatusBadge({ status }: { status: string }) {
     const conf = domainStatusConfig(status);
     return (
-        <Badge className={cn('text-[10px] px-1.5 py-0 border-none flex items-center gap-1', conf.color)}>
+        <Badge className={cn('text-[10px] px-1.5 py-0.5 leading-none border-none flex items-center gap-1', conf.color)}>
             <span className={cn('h-1.5 w-1.5 rounded-full', conf.dot)} />
             {conf.label}
         </Badge>
@@ -96,7 +97,7 @@ export function ExpiryCountdown({ domain }: { domain: { expires_on?: string | nu
     const tone = days < 14 ? 'bg-red-500/10 text-red-400' : days < 30 ? 'bg-amber-500/10 text-amber-400' : 'bg-slate-500/10 text-slate-400';
     const text = days < 0 ? `Expired ${-days}d ago` : days === 0 ? 'Expires today' : `Expires in ${days}d`;
     return (
-        <Badge className={cn('text-[10px] px-1.5 py-0 border-none flex items-center gap-1', tone)}
+        <Badge className={cn('text-[10px] px-1.5 py-0.5 leading-none border-none flex items-center gap-1', tone)}
             title={`Expires ${formatDay(domain.expires_on)}${domain.auto_renew ? ' (auto-renew)' : ''}`}>
             <Clock className="h-2.5 w-2.5" />
             {text}{domain.auto_renew ? ' · auto' : ''}
@@ -106,14 +107,15 @@ export function ExpiryCountdown({ domain }: { domain: { expires_on?: string | nu
 
 // ── Card ────────────────────────────────────────────────────────
 
-function DomainCard({ d, onView, onEdit, onDelete, canEdit, canDelete, selected, onSelect, currency }: {
+function DomainCard({ d, onView, onEdit, onDelete, canEdit, canDelete, selected, onSelect, currency, active }: {
     d: InfraDomain; onView: () => void; onEdit: () => void; onDelete: () => void; canEdit: boolean; canDelete: boolean;
     /** Bulk selection (shown for infra_edit holders). */
-    selected?: boolean; onSelect?: (on: boolean) => void; currency?: string;
+    selected?: boolean; onSelect?: (on: boolean) => void; currency?: string; active?: boolean;
 }) {
     return (
-        <Card className="border-slate-800 bg-slate-900/50 hover:bg-slate-900/80 hover:border-slate-700 transition-all cursor-pointer group"
-            {...activate(onView)}>
+        <Card className={cn('border-slate-800 bg-slate-900/50 hover:bg-slate-900/80 hover:border-slate-700 transition-all cursor-pointer group',
+                active && 'border-primary/60 bg-primary/5 hover:border-primary/60')}
+            aria-current={active || undefined} {...activate(onView)}>
             <CardContent className="p-4">
                 <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -361,17 +363,15 @@ function DomainDetailDialog({ domainId, onClose }: { domainId: string; onClose: 
 
     if (!d) {
         return (
-            <Dialog open onOpenChange={() => onClose()}>
-                <DialogContent className="bg-slate-900 border-slate-700 text-white">
-                    <DialogHeader><DialogTitle className="sr-only">Loading</DialogTitle></DialogHeader>
+            <DetailShell onClose={onClose} label="Domain details">
+                    <DetailHeader><DetailTitle className="sr-only">Loading</DetailTitle></DetailHeader>
                     <div className="flex items-center justify-center py-12">
                         {isLoading ? <Spinner size="xl" className="text-primary" />
                             : domainQuery.isError && (domainQuery.error as { response?: { status?: number } }).response?.status !== 404
                                 ? <QueryError title="Couldn't load this domain" error={domainQuery.error} onRetry={() => { void domainQuery.refetch(); }} />
                                 : <p className="text-sm text-slate-500">Domain not found.</p>}
                     </div>
-                </DialogContent>
-            </Dialog>
+            </DetailShell>
         );
     }
 
@@ -391,19 +391,18 @@ function DomainDetailDialog({ domainId, onClose }: { domainId: string; onClose: 
     const last = d.last_dns_check_result;
 
     return (
-        <Dialog open onOpenChange={() => onClose()}>
-            <DialogContent className="bg-slate-900 border-slate-700 text-white sm:max-w-2xl max-h-[85vh] flex flex-col">
-                <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
+        <DetailShell onClose={onClose} label={`Domain ${d.name}`} dialogClassName="sm:max-w-2xl max-h-[85vh] flex flex-col">
+                <DetailHeader>
+                    <DetailTitle className="flex items-center gap-2">
                         <Globe className="h-5 w-5 text-primary" />
                         <span className="truncate font-mono" title={d.name}>{d.name}</span>
-                    </DialogTitle>
+                    </DetailTitle>
                     <div className="flex items-center gap-2 flex-wrap">
                         <DomainStatusBadge status={d.status} />
                         <ExpiryCountdown domain={d} />
                         <span className="text-xs"><UsageBadge usage={d.usage} /></span>
                     </div>
-                </DialogHeader>
+                </DetailHeader>
                 <div className="flex-1 overflow-y-auto space-y-4 min-h-0">
                     {fields.length > 0 && (
                         <div className="grid grid-cols-2 gap-3">
@@ -487,8 +486,7 @@ function DomainDetailDialog({ domainId, onClose }: { domainId: string; onClose: 
                         <span>Updated {timeAgo(d.updated_at)}</span>
                     </div>
                 </div>
-            </DialogContent>
-        </Dialog>
+        </DetailShell>
     );
 }
 
@@ -606,6 +604,7 @@ export function DomainsTab({
                     onClear={() => setSelected(new Set())} />
             )}
 
+            <SplitView detail={detailId && <DomainDetailDialog key={detailId} domainId={detailId} onClose={() => setDetailId(null)} />}>
             {isLoading ? (
                 <div className="flex items-center justify-center py-20"><Spinner size="xl" className="text-primary" /></div>
             ) : domainsQuery.isError ? (
@@ -639,7 +638,8 @@ export function DomainsTab({
                         </TableHeader>
                         <TableBody>
                             {domains.map(d => (
-                                <TableRow key={d.id} className="border-slate-800 cursor-pointer text-xs" {...activate(() => setDetailId(d.id))}>
+                                <TableRow key={d.id} className={cn('border-slate-800 cursor-pointer text-xs', detailId === d.id && 'bg-primary/10 hover:bg-primary/10')}
+                                    aria-current={detailId === d.id || undefined} {...activate(() => setDetailId(d.id))}>
                                     {canEdit && (
                                         <TableCell onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
                                             <Checkbox aria-label={`Select ${d.name}`} checked={selected.has(d.id)} onCheckedChange={c => toggle(d.id, !!c)} />
@@ -682,7 +682,7 @@ export function DomainsTab({
                     {domains.map(d => (
                         <DomainCard key={d.id} d={d} canEdit={canEdit} canDelete={canDelete} currency={currency}
                             selected={selected.has(d.id)} onSelect={canEdit ? on => toggle(d.id, on) : undefined}
-                            onView={() => setDetailId(d.id)}
+                            onView={() => setDetailId(d.id)} active={detailId === d.id}
                             onEdit={() => { setEditing(d); setFormOpen(true); }}
                             onDelete={() => remove(d)} />
                     ))}
@@ -691,10 +691,10 @@ export function DomainsTab({
 
             <ListPagination page={page} pageSize={size} total={total} isFetching={isFetching}
                 onPageChange={onPage} onPageSizeChange={onSize} />
+            </SplitView>
 
             {formOpen && <DomainFormDialog editing={editing} onClose={() => { setFormOpen(false); setEditing(null); }} />}
             {bulkAddOpen && <BulkAddDomainsDialog onClose={() => setBulkAddOpen(false)} />}
-            {detailId && <DomainDetailDialog domainId={detailId} onClose={() => setDetailId(null)} />}
             <ConfirmDialog />
         </div>
     );

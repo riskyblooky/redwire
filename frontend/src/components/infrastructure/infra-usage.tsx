@@ -123,7 +123,7 @@ export function UsageBadge({ usage, compact = false }: { usage?: InfraUsage | nu
     if (usage.idle_days == null) return null;
     const days = usage.idle_days;
     return (
-        <Badge className={cn('text-[10px] px-1.5 py-0 border-none flex items-center gap-1 w-fit',
+        <Badge className={cn('text-[10px] px-1.5 py-0.5 leading-none border-none flex items-center gap-1 w-fit',
             days >= 30 ? 'bg-amber-500/10 text-amber-400' : 'bg-slate-500/10 text-slate-400')}
             title={usage.idle_since ? `Not assigned since ${formatDate(parseDateOnly(usage.idle_since))}` : undefined}>
             <Clock className="h-2.5 w-2.5" />

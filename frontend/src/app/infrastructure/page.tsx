@@ -34,6 +34,7 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
+import { SplitView, DetailShell, DetailHeader, DetailTitle } from '@/components/ui/split-detail';
 import api, { apiErrorMessage } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -120,7 +121,7 @@ const getStatusConfig = (s: string) => STATUS_OPTIONS.find(x => x.value === s) |
 
 // ── Infra Card ──────────────────────────────────────────────────
 
-function InfraCard({ item, onView, onEdit, onDelete, canEdit, canDelete, selected, onSelect, currency }: {
+function InfraCard({ item, onView, onEdit, onDelete, canEdit, canDelete, selected, onSelect, currency, active }: {
     item: InfraItem;
     onView: () => void;
     onEdit: () => void;
@@ -129,6 +130,8 @@ function InfraCard({ item, onView, onEdit, onDelete, canEdit, canDelete, selecte
     canDelete: boolean;
     /** Bulk selection (shown for infra_edit holders). */
     selected?: boolean;
+    /** Open in the detail pane. */
+    active?: boolean;
     onSelect?: (on: boolean) => void;
     currency?: string;
 }) {
@@ -137,7 +140,9 @@ function InfraCard({ item, onView, onEdit, onDelete, canEdit, canDelete, selecte
 
     return (
         <Card
-            className="border-slate-800 bg-slate-900/50 hover:bg-slate-900/80 hover:border-slate-700 transition-all cursor-pointer group"
+            className={cn('border-slate-800 bg-slate-900/50 hover:bg-slate-900/80 hover:border-slate-700 transition-all cursor-pointer group',
+                active && 'border-primary/60 bg-primary/5 hover:border-primary/60')}
+            aria-current={active || undefined}
             {...activate(onView)}
         >
             <CardContent className="p-4">
@@ -154,10 +159,10 @@ function InfraCard({ item, onView, onEdit, onDelete, canEdit, canDelete, selecte
                         <div className="min-w-0 flex-1">
                             <h3 className="text-sm font-bold text-white truncate" title={item.name}>{item.name}</h3>
                             <div className="flex items-center gap-2 mt-1 flex-wrap">
-                                <Badge className={cn('text-[10px] px-1.5 py-0 border-none', typeColor)}>
+                                <Badge className={cn('text-[10px] px-1.5 py-0.5 leading-none border-none', typeColor)}>
                                     {item.infra_type}
                                 </Badge>
-                                <Badge className={cn('text-[10px] px-1.5 py-0 border-none flex items-center gap-1', statusConf.color)}>
+                                <Badge className={cn('text-[10px] px-1.5 py-0.5 leading-none border-none flex items-center gap-1', statusConf.color)}>
                                     <span className={cn('h-1.5 w-1.5 rounded-full', statusConf.dot)} />
                                     {statusConf.label}
                                 </Badge>
@@ -406,25 +411,21 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
 
     if (!item && isLoading) {
         return (
-            <Dialog open onOpenChange={() => onClose()}>
-                <DialogContent className="bg-slate-900 border-slate-700 text-white">
-                    <DialogHeader><DialogTitle className="sr-only">Loading</DialogTitle></DialogHeader>
+            <DetailShell onClose={onClose} label="Server details">
+                    <DetailHeader><DetailTitle className="sr-only">Loading</DetailTitle></DetailHeader>
                     <div className="flex items-center justify-center py-12">
                         <Spinner size="xl" className="text-primary" />
                     </div>
-                </DialogContent>
-            </Dialog>
+            </DetailShell>
         );
     }
 
     if (!item && itemQuery.isError) {
         return (
-            <Dialog open onOpenChange={() => onClose()}>
-                <DialogContent className="bg-slate-900 border-slate-700 text-white">
-                    <DialogHeader><DialogTitle className="sr-only">Couldn&apos;t load item</DialogTitle></DialogHeader>
+            <DetailShell onClose={onClose} label="Server details">
+                    <DetailHeader><DetailTitle className="sr-only">Couldn&apos;t load item</DetailTitle></DetailHeader>
                     <QueryError title="Couldn't load this item" error={itemQuery.error} onRetry={() => { void itemQuery.refetch(); }} />
-                </DialogContent>
-            </Dialog>
+            </DetailShell>
         );
     }
 
@@ -453,25 +454,24 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
     );
 
     return (
-        <Dialog open onOpenChange={() => onClose()}>
-            <DialogContent className="bg-slate-900 border-slate-700 text-white sm:max-w-2xl max-h-[85vh] flex flex-col">
-                <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
+        <DetailShell onClose={onClose} label={`Server ${item.name}`} dialogClassName="sm:max-w-2xl max-h-[85vh] flex flex-col" after={<VaultConfirm />}>
+                <DetailHeader>
+                    <DetailTitle className="flex items-center gap-2">
                         <Server className="h-5 w-5 text-teal-400" />
                         <span className="truncate" title={item.name}>{item.name}</span>
-                    </DialogTitle>
+                    </DetailTitle>
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Badge className={cn('text-[10px] px-1.5 py-0 border-none', typeColor)}>
+                        <Badge className={cn('text-[10px] px-1.5 py-0.5 leading-none border-none', typeColor)}>
                             {item.infra_type}
                         </Badge>
-                        <Badge className={cn('text-[10px] px-1.5 py-0 border-none flex items-center gap-1', statusConf.color)}>
+                        <Badge className={cn('text-[10px] px-1.5 py-0.5 leading-none border-none flex items-center gap-1', statusConf.color)}>
                             <span className={cn('h-1.5 w-1.5 rounded-full', statusConf.dot)} />
                             {statusConf.label}
                         </Badge>
                         <ExpiryCountdown domain={item} />
                         <span className="text-xs"><UsageBadge usage={item.usage} /></span>
                     </div>
-                </DialogHeader>
+                </DetailHeader>
 
                 <div className="flex-1 overflow-y-auto space-y-4 min-h-0">
                     {/* Fields Grid */}
@@ -934,7 +934,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                                 <span className="text-slate-300 flex items-center gap-1.5">
                                                                     {a.display_name || a.username}
                                                                     {a.can_manage && (
-                                                                        <Badge className="text-[9px] py-0 px-1 bg-amber-500/15 text-amber-400 border-amber-500/30">
+                                                                        <Badge className="text-[9px] py-0.5 leading-none px-1 bg-amber-500/15 text-amber-400 border-amber-500/30">
                                                                             Manager
                                                                         </Badge>
                                                                     )}
@@ -1055,9 +1055,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                         <span>Updated {timeAgo(item.updated_at)}</span>
                     </div>
                 </div>
-            </DialogContent>
-            <VaultConfirm />
-        </Dialog>
+        </DetailShell>
     );
 }
 
@@ -1324,6 +1322,7 @@ function Infrastructure() {
                         onClear={() => setSelected(new Set())} />
                 )}
 
+                <SplitView detail={detailItem && <InfraDetailDialog key={detailItem} itemId={detailItem} onClose={() => setDetailItem(null)} />}>
                 {/* Items Grid */}
                 {isLoading ? (
                     <div className="flex items-center justify-center py-20">
@@ -1364,7 +1363,8 @@ function Infrastructure() {
                                 {items.map(item => {
                                     const st = getStatusConfig(item.status);
                                     return (
-                                        <TableRow key={item.id} className="border-slate-800 cursor-pointer text-xs" {...activate(() => setDetailItem(item.id))}>
+                                        <TableRow key={item.id} className={cn('border-slate-800 cursor-pointer text-xs', detailItem === item.id && 'bg-primary/10 hover:bg-primary/10')}
+                                            aria-current={detailItem === item.id || undefined} {...activate(() => setDetailItem(item.id))}>
                                             {canEdit && (
                                                 <TableCell onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
                                                     <Checkbox aria-label={`Select ${item.name}`} checked={selected.has(item.id)}
@@ -1373,10 +1373,10 @@ function Infrastructure() {
                                             )}
                                             <TableCell className="font-medium text-white max-w-[14rem] truncate" title={item.name}>{item.name}</TableCell>
                                             <TableCell>
-                                                <Badge className={cn('text-[10px] px-1.5 py-0 border-none', getTypeColor(item.infra_type))}>{item.infra_type}</Badge>
+                                                <Badge className={cn('text-[10px] px-1.5 py-0.5 leading-none border-none', getTypeColor(item.infra_type))}>{item.infra_type}</Badge>
                                             </TableCell>
                                             <TableCell>
-                                                <Badge className={cn('text-[10px] px-1.5 py-0 border-none flex items-center gap-1 w-fit', st.color)}>
+                                                <Badge className={cn('text-[10px] px-1.5 py-0.5 leading-none border-none flex items-center gap-1 w-fit', st.color)}>
                                                     <span className={cn('h-1.5 w-1.5 rounded-full', st.dot)} />{st.label}
                                                 </Badge>
                                             </TableCell>
@@ -1422,6 +1422,7 @@ function Infrastructure() {
                                 selected={selected.has(item.id)}
                                 onSelect={canEdit ? on => toggleSelected(item.id, on) : undefined}
                                 onView={() => setDetailItem(item.id)}
+                                active={detailItem === item.id}
                                 onEdit={() => openEdit(item)}
                                 canEdit={canEdit}
                                 onDelete={() => removeItem(item)}
@@ -1436,6 +1437,7 @@ function Infrastructure() {
                     page={p.page} pageSize={p.size} total={totalItems} isFetching={isFetching}
                     onPageChange={(n) => setP({ page: n })} onPageSizeChange={(n) => setP({ size: n })}
                 />
+                </SplitView>
                 </TabsContent>
                 </Tabs>
             </PageShell>
@@ -1606,10 +1608,6 @@ function Infrastructure() {
                 </DialogContent>
             </Dialog>
 
-            {/* Detail Dialog */}
-            {detailItem && (
-                <InfraDetailDialog itemId={detailItem} onClose={() => setDetailItem(null)} />
-            )}
 
             <ConfirmDialog />
         </DashboardLayout>
