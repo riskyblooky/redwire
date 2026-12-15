@@ -9,7 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { Users, UserCog, Trash2, Pencil, Plus, Lock } from 'lucide-react';
@@ -131,16 +132,10 @@ export function PermissionsManagement() {
         <div className="space-y-6">
             <ConfirmDialog />
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-                <TabsList className="bg-slate-900/50 border border-slate-800">
-                    <TabsTrigger value="groups" className="data-[state=active]:bg-slate-800">
-                        <Users className="w-4 h-4 mr-2" />
-                        Site-Wide Groups
-                    </TabsTrigger>
-                    <TabsTrigger value="roles" className="data-[state=active]:bg-slate-800">
-                        <UserCog className="w-4 h-4 mr-2" />
-                        Engagement Roles
-                    </TabsTrigger>
-                </TabsList>
+                <SubTabsList>
+                    <SubTabsTrigger value="groups" icon={Users}>Site-Wide Groups</SubTabsTrigger>
+                    <SubTabsTrigger value="roles" icon={UserCog}>Engagement Roles</SubTabsTrigger>
+                </SubTabsList>
 
                 {/* Groups Tab */}
                 <TabsContent value="groups" className="space-y-6">

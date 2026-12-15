@@ -38,7 +38,7 @@ export const SUB_TAB_BADGE: Record<SubTabTone, string> = {
 export function SubTabsList({ className, ...props }: React.ComponentPropsWithoutRef<typeof TabsList>) {
     return (
         <TabsList
-            className={cn('bg-slate-950/40 border border-slate-800/60 p-1 h-auto rounded-lg gap-0.5 w-fit', className)}
+            className={cn('bg-slate-950/40 border border-slate-800/60 p-1 h-auto rounded-lg gap-0.5 w-fit flex-wrap justify-start', className)}
             {...props}
         />
     );

@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
 import { Palette, Pencil, Trash2, Server, FileText, Shield, Lock, Wrench, Target, FolderOpen, Radar, GitBranch } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage, getErrorMessage } from '@/lib/api';
@@ -270,48 +271,38 @@ export function TypeManagement() {
 
     return (
         <Tabs defaultValue="clients" className="space-y-4">
-            <TabsList className="bg-slate-900 border border-slate-800 flex-wrap h-auto gap-1 p-1">
-                <TabsTrigger value="clients" className="data-[state=active]:bg-slate-800 text-xs gap-1.5">
-                    <FolderOpen className="h-3.5 w-3.5" />
+            <SubTabsList>
+                <SubTabsTrigger tone="cyan" value="clients" icon={FolderOpen}>
                     Client Types
-                </TabsTrigger>
-                <TabsTrigger value="engagements" className="data-[state=active]:bg-slate-800 text-xs gap-1.5">
-                    <Target className="h-3.5 w-3.5" />
+                </SubTabsTrigger>
+                <SubTabsTrigger tone="cyan" value="engagements" icon={Target}>
                     Engagement Types
-                </TabsTrigger>
-                <TabsTrigger value="assets" className="data-[state=active]:bg-slate-800 text-xs gap-1.5">
-                    <Server className="h-3.5 w-3.5" />
+                </SubTabsTrigger>
+                <SubTabsTrigger tone="cyan" value="assets" icon={Server}>
                     Asset Types
-                </TabsTrigger>
-                <TabsTrigger value="testcases" className="data-[state=active]:bg-slate-800 text-xs gap-1.5">
-                    <FileText className="h-3.5 w-3.5" />
+                </SubTabsTrigger>
+                <SubTabsTrigger tone="cyan" value="testcases" icon={FileText}>
                     Test Case Categories
-                </TabsTrigger>
-                <TabsTrigger value="findings" className="data-[state=active]:bg-slate-800 text-xs gap-1.5">
-                    <Shield className="h-3.5 w-3.5" />
+                </SubTabsTrigger>
+                <SubTabsTrigger tone="cyan" value="findings" icon={Shield}>
                     Finding Categories
-                </TabsTrigger>
-                <TabsTrigger value="vault" className="data-[state=active]:bg-slate-800 text-xs gap-1.5">
-                    <Lock className="h-3.5 w-3.5" />
+                </SubTabsTrigger>
+                <SubTabsTrigger tone="cyan" value="vault" icon={Lock}>
                     Vault Item Types
-                </TabsTrigger>
-                <TabsTrigger value="cleanup" className="data-[state=active]:bg-slate-800 text-xs gap-1.5">
-                    <Wrench className="h-3.5 w-3.5" />
+                </SubTabsTrigger>
+                <SubTabsTrigger tone="cyan" value="cleanup" icon={Wrench}>
                     Cleanup Item Types
-                </TabsTrigger>
-                <TabsTrigger value="intel" className="data-[state=active]:bg-slate-800 text-xs gap-1.5">
-                    <Radar className="h-3.5 w-3.5" />
+                </SubTabsTrigger>
+                <SubTabsTrigger tone="cyan" value="intel" icon={Radar}>
                     Intel Types
-                </TabsTrigger>
-                <TabsTrigger value="infra" className="data-[state=active]:bg-slate-800 text-xs gap-1.5">
-                    <Server className="h-3.5 w-3.5" />
+                </SubTabsTrigger>
+                <SubTabsTrigger tone="cyan" value="infra" icon={Server}>
                     Infra Types
-                </TabsTrigger>
-                <TabsTrigger value="runbook" className="data-[state=active]:bg-slate-800 text-xs gap-1.5">
-                    <GitBranch className="h-3.5 w-3.5" />
+                </SubTabsTrigger>
+                <SubTabsTrigger tone="cyan" value="runbook" icon={GitBranch}>
                     Runbook Types
-                </TabsTrigger>
-            </TabsList>
+                </SubTabsTrigger>
+            </SubTabsList>
 
             <TabsContent value="clients">
                 <TypeManagerSection

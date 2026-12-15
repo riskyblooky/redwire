@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { Activity, Globe, KeyRound, ListChecks, ScrollText, ShieldCheck } from 'lucide-react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { SecurityOverviewTab } from './overview-tab';
 import { SigninsTab } from './signins-tab';
@@ -16,8 +17,6 @@ export type SecurityTab = 'overview' | 'signins' | 'traffic' | 'accounts' | 'pos
 export interface SecurityNav {
     go: (tab: SecurityTab, opts?: { ip?: string }) => void;
 }
-
-const TRIGGER = 'rounded-lg px-3 py-1.5 text-xs font-semibold gap-1.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary hover:text-foreground';
 
 /** Admin → Security: sign-ins, web traffic, accounts & tokens, posture, audit. */
 export function SecurityCenter() {
@@ -34,14 +33,14 @@ export function SecurityCenter() {
 
     return (
         <Tabs value={tab} onValueChange={(v) => { setIp(undefined); setTab(v as SecurityTab); }} className="space-y-4">
-            <TabsList className="h-auto flex-wrap gap-0.5 rounded-xl border border-border bg-background/40 p-1">
-                <TabsTrigger value="overview" className={TRIGGER}><ShieldCheck className="h-3.5 w-3.5" /> Overview</TabsTrigger>
-                <TabsTrigger value="signins" className={TRIGGER}><Activity className="h-3.5 w-3.5" /> Sign-ins</TabsTrigger>
-                <TabsTrigger value="traffic" className={TRIGGER}><Globe className="h-3.5 w-3.5" /> Web traffic</TabsTrigger>
-                <TabsTrigger value="accounts" className={TRIGGER}><KeyRound className="h-3.5 w-3.5" /> Accounts &amp; tokens</TabsTrigger>
-                <TabsTrigger value="posture" className={TRIGGER}><ListChecks className="h-3.5 w-3.5" /> Posture</TabsTrigger>
-                <TabsTrigger value="audit" className={TRIGGER}><ScrollText className="h-3.5 w-3.5" /> Admin audit</TabsTrigger>
-            </TabsList>
+            <SubTabsList>
+                <SubTabsTrigger tone="red" value="overview" icon={ShieldCheck}>Overview</SubTabsTrigger>
+                <SubTabsTrigger tone="red" value="signins" icon={Activity}>Sign-ins</SubTabsTrigger>
+                <SubTabsTrigger tone="red" value="traffic" icon={Globe}>Web traffic</SubTabsTrigger>
+                <SubTabsTrigger tone="red" value="accounts" icon={KeyRound}>Accounts &amp; tokens</SubTabsTrigger>
+                <SubTabsTrigger tone="red" value="posture" icon={ListChecks}>Posture</SubTabsTrigger>
+                <SubTabsTrigger tone="red" value="audit" icon={ScrollText}>Admin audit</SubTabsTrigger>
+            </SubTabsList>
 
             <TabsContent value="overview"><SecurityOverviewTab nav={nav} /></TabsContent>
             <TabsContent value="signins"><SigninsTab initialIp={ip} key={`s-${ip ?? ''}`} /></TabsContent>
