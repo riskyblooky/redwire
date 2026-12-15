@@ -590,7 +590,7 @@ export default function ClientsPage() {
 
     return (
         <DashboardLayout>
-            <PageShell width="medium">
+            <PageShell>
                 {/* Header */}
                 <PageHeader icon={Building2} title="Client Registry" actions={<>
                     <div className="flex items-center gap-2">

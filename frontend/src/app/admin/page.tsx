@@ -312,11 +312,11 @@ export default function AdminPage() {
 
     return (
         <DashboardLayout>
-            <PageShell width="wide">
+            <PageShell>
                 <PageHeader icon={Shield} title="Admin Console" />
 
                 <Tabs defaultValue={defaultTab} className="space-y-6">
-                    <TabsList className="bg-slate-950/40 border border-slate-800/50 rounded-xl p-1 backdrop-blur-sm h-auto flex-wrap gap-0.5">
+                    <TabsList className="bg-slate-950/40 border border-slate-800/50 rounded-xl p-1 backdrop-blur-sm h-auto flex-wrap justify-start gap-0.5">
                         {show('users') && (
 <TabsTrigger value="users" className="rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-200 data-[state=active]:bg-indigo-500/10 data-[state=active]:text-indigo-400 data-[state=active]:shadow-[0_0_12px_rgba(99,102,241,0.15)] hover:bg-slate-800/60 hover:text-slate-200 gap-1.5">
                             <Users className="h-3.5 w-3.5" /> Operators

@@ -382,7 +382,7 @@ function Templates() {
 
     return (
         <DashboardLayout>
-            <PageShell width="wide">
+            <PageShell>
                 {/* Page Header */}
                 <PageHeader icon={BookOpen} title="Templates" actions={<>
                     {!canManage && (

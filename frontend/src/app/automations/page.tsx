@@ -1039,7 +1039,7 @@ export default function AutomationsPage() {
 
     return (
         <DashboardLayout>
-            <PageShell width="medium">
+            <PageShell>
                 {/* Header */}
                 <PageHeader icon={Zap} title="Automations" subtitle={<>{(rules || []).length} {pluralize((rules || []).length, 'rule')} • {enabledCount} active</>} actions={<>
                     {canCreate && !showHistory && <Button onClick={handleCreate} className="bg-primary hover:bg-primary/90 text-white gap-2" {...track('automation.create')}>

@@ -286,7 +286,7 @@ export default function TagsPage() {
 
     return (
         <DashboardLayout>
-            <PageShell width="wide">
+            <PageShell>
                 {/* Page Header */}
                 <PageHeader icon={TagsIcon} title="Tags" actions={<>
                     {!canManage && (
