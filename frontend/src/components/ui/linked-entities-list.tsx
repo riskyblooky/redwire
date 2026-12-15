@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Trash2, Search } from 'lucide-react';
 import { resourceTypeClass, resourceTypeIcons } from '@/lib/activity-style';
 import { cn } from '@/lib/utils';
+import { MiniPager, usePagedRows } from '@/components/ui/mini-pager';
 
 import type { LinkedEntity } from '@/lib/types';
 export type { LinkedEntity };
@@ -17,24 +18,23 @@ interface LinkedEntitiesListProps {
     emptyText?: string;
     /** Show a filter box once the list grows past this many rows. */
     searchThreshold?: number;
-    /** Rows shown before a "Show all" expander appears. */
-    collapsedCount?: number;
+    /** Rows per page. */
+    pageSize?: number;
 }
 
 /**
  * Scale-friendly list of entities linked to a global item (intel / infra).
  * Because those items can accumulate a large number of links, the list caps
- * its height and offers a filter + collapse so it never dominates the panel.
+ * it to a page of rows at a time and offers a filter so it never dominates the panel.
  */
 export function LinkedEntitiesList({
     entities,
     onUnlink,
     emptyText = 'No linked entities yet.',
     searchThreshold = 8,
-    collapsedCount = 6,
+    pageSize = 10,
 }: LinkedEntitiesListProps) {
     const [query, setQuery] = useState('');
-    const [expanded, setExpanded] = useState(false);
 
     const showSearch = entities.length > searchThreshold;
 
@@ -46,15 +46,13 @@ export function LinkedEntitiesList({
         );
     }, [entities, query]);
 
+    const { rows: visible, pager } = usePagedRows(filtered, pageSize);
+
     if (entities.length === 0) {
         return <p className="text-xs text-slate-500 italic py-2">{emptyText}</p>;
     }
 
     const isFiltering = query.trim().length > 0;
-    const canCollapse = !isFiltering && filtered.length > collapsedCount;
-    const visible = canCollapse && !expanded ? filtered.slice(0, collapsedCount) : filtered;
-    // Scroll once we're showing a long list (expanded or actively filtering).
-    const scroll = visible.length > collapsedCount;
 
     return (
         <div className="space-y-2">
@@ -70,7 +68,7 @@ export function LinkedEntitiesList({
                 </div>
             )}
 
-            <div className={cn('space-y-1', scroll && 'max-h-72 overflow-y-auto pr-1')}>
+            <div className="space-y-1">
                 {visible.length === 0 ? (
                     <p className="text-xs text-slate-500 italic py-2">No matches.</p>
                 ) : (
@@ -107,14 +105,7 @@ export function LinkedEntitiesList({
                 )}
             </div>
 
-            {canCollapse && (
-                <button
-                    onClick={() => setExpanded(v => !v)}
-                    className="text-[11px] text-slate-400 hover:text-white transition-colors"
-                >
-                    {expanded ? 'Show less' : `Show all ${filtered.length}`}
-                </button>
-            )}
+            <MiniPager {...pager} />
             {isFiltering && (
                 <p className="text-[11px] text-slate-500">{filtered.length} of {entities.length} match</p>
             )}

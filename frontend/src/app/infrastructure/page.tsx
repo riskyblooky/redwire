@@ -39,6 +39,8 @@ import api, { apiErrorMessage } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { LinkedEntitiesList } from '@/components/ui/linked-entities-list';
+import { CollapsibleSection } from '@/components/ui/collapsible-section';
+import { MiniPager, usePagedRows } from '@/components/ui/mini-pager';
 import { Input } from '@/components/ui/input';
 import { FileDropzone, SelectedFileCard } from '@/components/ui/file-dropzone';
 import { useUploadLimits } from '@/lib/hooks/use-upload-limits';
@@ -63,7 +65,7 @@ import { Server, Plus, Search, Trash2, MapPin, Wifi, Globe, Monitor, Link2, Flam
 import { toast } from 'sonner';
 import {
     useInfraItems, useInfraItem, useCreateInfraItem, useUpdateInfraItem, useDeleteInfraItem, useUnlinkInfra,
-    type CostPeriod, type InfraItem, type InfraStatus,
+    type CostPeriod, type InfraItem, type InfraServerDomainRef, type InfraStatus,
 } from '@/lib/hooks/use-infra';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -266,6 +268,33 @@ const VAULT_TYPE_CONFIG: Record<string, { icon: LucideIcon; label: string; color
     NOTE: { icon: Shield, label: 'Secure Note', color: 'text-emerald-400' },
     FILE: { icon: FileText, label: 'File', color: 'text-cyan-400' },
 };
+
+/** The domains pointing at a server: collapsed, 10 a page. */
+function ServerDomainsSection({ domains, onNavigate }: {
+    domains: InfraServerDomainRef[];
+    onNavigate: () => void;
+}) {
+    const { rows, pager } = usePagedRows(domains, 10);
+    return (
+        <CollapsibleSection icon={Globe} iconColor="text-primary" title="Domains pointing here" count={domains.length} defaultOpen={false}>
+            {domains.length === 0 ? (
+                <p className="text-xs text-slate-500 italic">No tracked domain points at this server.</p>
+            ) : (
+                <div className="space-y-1">
+                    {rows.map(d => (
+                        <Link key={d.id} href={`/infrastructure?tab=domains&q=${encodeURIComponent(d.name)}`} onClick={onNavigate}
+                            className="flex items-center gap-3 text-xs bg-slate-950/50 rounded border border-slate-800 px-2.5 py-1.5 hover:border-slate-700">
+                            <span className="font-mono text-slate-200 truncate">{d.name}</span>
+                            <DomainStatusBadge status={d.status} />
+                            <span className="ml-auto"><ExpiryCountdown domain={d} /></span>
+                        </Link>
+                    ))}
+                    <MiniPager {...pager} />
+                </div>
+            )}
+        </CollapsibleSection>
+    );
+}
 
 // ── Detail Dialog ───────────────────────────────────────────────
 
@@ -1004,27 +1033,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                     <Separator className="bg-slate-800/60" />
 
                     {/* Domains that point at this server */}
-                    <div className="space-y-2">
-                        <h4 className="text-sm font-semibold text-white flex items-center gap-2">
-                            <Globe className="h-4 w-4 text-primary" />
-                            Domains pointing here
-                            <span className="text-xs text-slate-500">({item.domains?.length ?? 0})</span>
-                        </h4>
-                        {!item.domains?.length ? (
-                            <p className="text-xs text-slate-500 italic">No tracked domain points at this server.</p>
-                        ) : (
-                            <div className="space-y-1">
-                                {item.domains.map(d => (
-                                    <Link key={d.id} href={`/infrastructure?tab=domains&q=${encodeURIComponent(d.name)}`} onClick={onClose}
-                                        className="flex items-center gap-3 text-xs bg-slate-950/50 rounded border border-slate-800 px-2.5 py-1.5 hover:border-slate-700">
-                                        <span className="font-mono text-slate-200 truncate">{d.name}</span>
-                                        <DomainStatusBadge status={d.status} />
-                                        <span className="ml-auto"><ExpiryCountdown domain={d} /></span>
-                                    </Link>
-                                ))}
-                            </div>
-                        )}
-                    </div>
+                    <ServerDomainsSection domains={item.domains ?? []} onNavigate={onClose} />
 
                     <Separator className="bg-slate-800/60" />
 
@@ -1033,12 +1042,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                     <Separator className="bg-slate-800/60" />
 
                     {/* Linked Entities */}
-                    <div className="space-y-2">
-                        <h4 className="text-sm font-semibold text-white flex items-center gap-2">
-                            <Link2 className="h-4 w-4 text-primary" />
-                            Linked Entities
-                            <span className="text-xs text-slate-500">({allLinked.length})</span>
-                        </h4>
+                    <CollapsibleSection icon={Link2} iconColor="text-primary" title="Linked entities" count={allLinked.length} defaultOpen={false}>
                         <LinkedEntitiesList
                             entities={allLinked}
                             emptyText="No linked findings, test cases, or notes yet."
@@ -1047,7 +1051,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                 toast.success('Unlinked');
                             }}
                         />
-                    </div>
+                    </CollapsibleSection>
 
                     {/* Meta */}
                     <div className="flex items-center gap-4 text-xs text-slate-500 border-t border-slate-800 pt-3">

@@ -11,6 +11,8 @@ interface CollapsibleSectionProps {
     icon?: React.ComponentType<{ className?: string }>;
     /** Tailwind text-color class for the icon, e.g. "text-red-400". */
     iconColor?: string;
+    /** Shown after the title, e.g. how many rows the section holds. */
+    count?: number;
     /** Whether the section starts expanded. Defaults to true. */
     defaultOpen?: boolean;
     /** Optional node rendered on the right of the header (e.g. a + Link button
@@ -30,6 +32,7 @@ export function CollapsibleSection({
     title,
     icon: Icon,
     iconColor,
+    count,
     defaultOpen = true,
     right,
     children,
@@ -43,11 +46,13 @@ export function CollapsibleSection({
                 <button
                     type="button"
                     onClick={() => setOpen((o) => !o)}
+                    aria-expanded={open}
                     className="flex items-center gap-2 flex-1 min-w-0 text-left py-1 text-white"
                 >
                     <ChevronRight className={cn('h-3.5 w-3.5 text-slate-400 shrink-0 transition-transform', open && 'rotate-90')} />
                     {Icon && <Icon className={cn('h-4 w-4 shrink-0', iconColor)} />}
                     <h4 className="text-sm font-bold text-white truncate">{title}</h4>
+                    {count !== undefined && <span className="text-xs text-slate-500 shrink-0">({count})</span>}
                 </button>
                 {right}
             </div>

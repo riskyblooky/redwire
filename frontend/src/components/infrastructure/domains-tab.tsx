@@ -36,6 +36,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { QueryError } from '@/components/ui/query-error';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { SplitView, DetailShell, DetailHeader, DetailTitle } from '@/components/ui/split-detail';
+import { CollapsibleSection } from '@/components/ui/collapsible-section';
+import { MiniPager, usePagedRows } from '@/components/ui/mini-pager';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
@@ -344,6 +346,29 @@ function DomainFormDialog({ editing, onClose }: { editing: InfraDomain | null; o
 
 // ── Detail dialog ───────────────────────────────────────────────
 
+/** The servers a domain points at: collapsed, 10 a page. */
+function DomainServersSection({ servers }: { servers: InfraDomain['servers'] }) {
+    const { rows, pager } = usePagedRows(servers, 10);
+    return (
+        <CollapsibleSection icon={Server} iconColor="text-teal-400" title="Linked servers" count={servers.length} defaultOpen={false}>
+            {servers.length === 0 ? (
+                <p className="text-xs text-slate-500 italic">Not pointed at any tracked server.</p>
+            ) : (
+                <div className="space-y-1">
+                    {rows.map(s => (
+                        <div key={s.id} className="flex items-center gap-3 text-xs bg-slate-950/50 rounded border border-slate-800 px-2.5 py-1.5">
+                            <span className="font-medium text-slate-200">{s.name}</span>
+                            <span className="text-slate-500">{s.infra_type}</span>
+                            {s.ip_address && <span className="font-mono text-slate-400 ml-auto">{s.ip_address}</span>}
+                        </div>
+                    ))}
+                    <MiniPager {...pager} />
+                </div>
+            )}
+        </CollapsibleSection>
+    );
+}
+
 function DomainDetailDialog({ domainId, onClose }: { domainId: string; onClose: () => void }) {
     const domainQuery = useInfraDomain(domainId);
     const { data: d, isLoading } = domainQuery;
@@ -421,25 +446,7 @@ function DomainDetailDialog({ domainId, onClose }: { domainId: string; onClose: 
                         </div>
                     ))}
 
-                    <div className="space-y-2">
-                        <h4 className="text-sm font-semibold text-white flex items-center gap-2">
-                            <Server className="h-4 w-4 text-teal-400" />
-                            Linked servers <span className="text-xs text-slate-500">({d.servers.length})</span>
-                        </h4>
-                        {d.servers.length === 0 ? (
-                            <p className="text-xs text-slate-500 italic">Not pointed at any tracked server.</p>
-                        ) : (
-                            <div className="space-y-1">
-                                {d.servers.map(s => (
-                                    <div key={s.id} className="flex items-center gap-3 text-xs bg-slate-950/50 rounded border border-slate-800 px-2.5 py-1.5">
-                                        <span className="font-medium text-slate-200">{s.name}</span>
-                                        <span className="text-slate-500">{s.infra_type}</span>
-                                        {s.ip_address && <span className="font-mono text-slate-400 ml-auto">{s.ip_address}</span>}
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
+                    <DomainServersSection servers={d.servers} />
 
                     {(settings?.dns_check_enabled || last) && (
                         <div className="space-y-2">

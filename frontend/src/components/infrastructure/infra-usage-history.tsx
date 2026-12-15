@@ -25,6 +25,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Spinner } from '@/components/ui/spinner';
 import { QueryError } from '@/components/ui/query-error';
+import { CollapsibleSection } from '@/components/ui/collapsible-section';
+import { MiniPager, usePagedRows } from '@/components/ui/mini-pager';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -134,44 +136,43 @@ export function AssignmentRow({ a, show, canEdit }: {
     );
 }
 
-/** A server's or domain's usage history, with the assign action. */
+/** A server's or domain's usage history, with the assign action. Starts
+ *  collapsed and pages 10 at a time: a long-lived server collects many. */
 export function InfraUsageHistory({ target, targetName }: { target: InfraAssignmentTarget; targetName: string }) {
     const historyQuery = useInfraHistory(target);
     const { data: rows = [], isLoading } = historyQuery;
     const canEdit = useGlobalPermission('infra_edit');
     const [assignOpen, setAssignOpen] = useState(false);
+    const { rows: pageRows, pager } = usePagedRows(rows, 10);
 
     return (
-        <div className="space-y-2">
-            <div className="flex items-center justify-between">
-                <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                    <History className="h-4 w-4 text-primary" />
-                    Usage history
-                    <span className="text-xs text-muted-foreground">({rows.length})</span>
-                </h4>
-                {canEdit && (
+        <>
+            <CollapsibleSection icon={History} iconColor="text-primary" title="Usage history" defaultOpen={false}
+                count={isLoading ? undefined : rows.length}
+                right={canEdit && (
                     <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setAssignOpen(true)}>
                         <Plus className="h-3 w-3" /> Assign to engagement
                     </Button>
+                )}>
+                {isLoading ? (
+                    <div className="flex justify-center py-3"><Spinner className="text-primary" /></div>
+                ) : historyQuery.isError ? (
+                    <QueryError compact title="Couldn't load usage history" error={historyQuery.error} onRetry={() => { void historyQuery.refetch(); }} />
+                ) : rows.length === 0 ? (
+                    <p className="text-xs text-muted-foreground italic py-3 text-center border border-dashed border-border rounded-lg">
+                        Not used by any engagement you can see.
+                    </p>
+                ) : (
+                    <div className="space-y-1.5">
+                        {pageRows.map(a => <AssignmentRow key={a.id} a={a} show="engagement" canEdit={canEdit} />)}
+                        <MiniPager {...pager} />
+                    </div>
                 )}
-            </div>
-            {isLoading ? (
-                <div className="flex justify-center py-3"><Spinner className="text-primary" /></div>
-            ) : historyQuery.isError ? (
-                <QueryError compact title="Couldn't load usage history" error={historyQuery.error} onRetry={() => { void historyQuery.refetch(); }} />
-            ) : rows.length === 0 ? (
-                <p className="text-xs text-muted-foreground italic py-3 text-center border border-dashed border-border rounded-lg">
-                    Not used by any engagement you can see.
-                </p>
-            ) : (
-                <div className="space-y-1.5">
-                    {rows.map(a => <AssignmentRow key={a.id} a={a} show="engagement" canEdit={canEdit} />)}
-                </div>
-            )}
+            </CollapsibleSection>
             {assignOpen && (
                 <AssignInfraDialog open onOpenChange={setAssignOpen} target={target} targetName={targetName} />
             )}
-        </div>
+        </>
     );
 }
 
