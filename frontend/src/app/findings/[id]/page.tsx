@@ -39,6 +39,7 @@ import { SEVERITY_SOLID } from '@/lib/severity';
 import { useRightPaneCollapsed, RightPaneCollapseButton, RightPaneExpandTab } from '@/components/ui/right-pane-collapse';
 import { AnchoredCommentsProvider } from '@/components/discussions/anchored-comments-context';
 import { VersionHistoryPanel } from '@/components/ui/version-history-panel';
+import { TemplateDriftBanner } from '@/components/templates/template-drift-banner';
 import { CustomFieldsDisplay } from '@/components/custom-fields/custom-fields-display';
 import { ChainLinksSection } from '@/components/engagements/chain-links-section';
 import { AttackGraph } from '@/components/engagements/attack-graph';
@@ -133,6 +134,8 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                         </div>
                     </div>
                 </div>
+
+                <TemplateDriftBanner kind="finding" recordId={id} templateId={finding.source_template_id} />
 
                 <div className={cn("grid gap-6", rightCollapsed ? "lg:grid-cols-[1fr_auto]" : "lg:grid-cols-4")}>
                     <div className={cn("space-y-6", !rightCollapsed && "lg:col-span-3")}>

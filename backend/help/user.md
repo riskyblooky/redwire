@@ -473,11 +473,96 @@ The **Templates** hub has a tab per kind:
 - <span class="rw-icon rw-icon-Shield text-violet-400"></span> **Marking profiles**
   — classification / portion-marking sets applied to an engagement and carried
   into its reports.
+- <span class="rw-icon rw-icon-Radar text-primary"></span> **ATT&CK coverage**
+  — which ATT&CK techniques have a test case or finding template and which have
+  none, by tactic (a technique counts when it or a sub-technique is mapped).
+  Switch between all templates, test case or finding templates, and show only
+  the covered techniques or only the gaps; click a technique to list the
+  templates covering it. Only templates you can see count; archived ones don't.
 
 **The flow:** build a template once → reuse it. Findings and test cases pull from
 a template at create time; runbooks are *applied* to an engagement to materialise
 test cases; layouts, themes, and marking profiles are chosen when you generate the
 report.
+
+**Review.** Finding templates, test case templates and runbooks you create start
+as drafts. Submit one for review from the list, from its editor (**Submit for
+review**), or as you save (**Save and submit**); when an admin has turned review
+off for that library the same buttons publish it straight away. Reviewers (the
+library's manage permission) see a **to review** count on the tab, and can
+**Approve & publish** or **Reject** with feedback right in the preview. A rejected
+draft shows the **Reviewer feedback** in its editor. The preview shows who wrote
+a template and who published it.
+
+**Building a runbook.** In the runbook editor, click a template in the palette
+to add it. Click a node's title in the tree to select it: the palette then adds
+under that node (the palette header says where, with an × to go back to the top
+level). The palette filters by category, shows each template's status, and
+previews its description, steps and expected result when you hover or tab to it.
+
+**Applying a runbook.** On an engagement's **Test Cases** tab, **Import
+Runbook** (needs `testcase_create` there) previews the runbook's tree with a
+checkbox per item. Ticking or unticking an item does the same to everything
+under it; you can still tick a child alone. An item you leave out is skipped,
+and the ticked items under it move up to the nearest ticked item above them (or
+to the top). **Add under** nests the whole apply under an existing test case of
+the same engagement; **Apply Runbook Here…** in a test case's row menu opens the
+dialog with that test case picked. Each created test case shows **From runbook
+…** and the Test Cases filters take **From Runbook**. Deleting the runbook clears
+that link; the test cases stay.
+
+**Defaults for new findings.** A finding template can carry a default severity,
+score (typed in, or from a scoring model's calculator, which then sets the
+severity, score and vector together) and tags, in the **Defaults for new
+findings** card of its editor. **Use Template…** on a new finding fills them in
+along with the text; a template without them leaves the form's own Medium / 5.0
+and no tags. The calculator's inputs come along only when the engagement allows
+that scoring model; otherwise just the severity, score and vector do.
+
+**Where used.** The number in a finding or test case template's **Used** column
+is how many times it has been applied. Click it to list the findings or test
+cases made from it, with their engagement and client: only records in
+engagements you can view are listed, and the count shown is of those. Rows made
+from an older version of the template are marked. Test cases record their
+template when made with **Use Template…** or by applying a runbook; ones made
+before this release don't. The **Filters** panel has **Never used** (never
+applied and nothing made from it) and **Not updated in 12 months**.
+
+**Revision history.** Each time a finding template, test case template or
+runbook is published, and each time a published one is edited, its content is
+saved as a numbered revision (an edit that changes nothing, archiving and
+re-publishing an unchanged template add none). **Revision history** (the clock
+icon on a published or archived row) lists the revisions with who and when and
+shows what changed between any two, field by field. Revisions are kept for the
+life of the template and deleted with it. Templates published before this
+release start with a *baseline* revision of their content at the time. A
+finding or test case made from a template that has since changed shows
+**The template has changed since this was created**, with the changed fields
+and **View changes** for the diff. Drafts aren't revisions, so editing a draft
+doesn't flag anything.
+
+**Duplicate.** Every finding, test case and runbook preview and editor, and every
+report layout and theme, has **Duplicate**: it makes "Copy of …" (a draft owned
+by you, for the reviewed libraries) and opens it in the editor. It copies the
+last saved version.
+
+**Import and export.** The Finding templates, Test case templates and Runbooks
+tabs have **Export** and **Import**. Export saves a JSON file of the rows you
+ticked (**Export selected**) or of the list as currently searched and filtered
+(**Export filtered list**); it holds only what you can see in the library, and
+no ids, statuses or owners. A runbook export also carries the test case
+templates its steps use, and finding templates carry their default severity,
+CVSS and tags (by name). **Import** reads such a file and shows a review first:
+each item is *new*, *identical* (skipped) or a *conflict* (same name, different
+content), with the differing fields. For each conflict choose **Keep existing**
+or **Replace with imported**; you can replace your own drafts, and published
+items when you hold the library's manage permission. Names match without regard
+to case, and only against items you can see. Imported items arrive as **your
+drafts** for the normal review; **Publish on import** is offered when you may
+publish to that library (its manage permission, or review turned off). A
+runbook's steps reuse test case templates already in your library by title,
+create the ones the file carries, and skip any that are in neither. The import
+is all or nothing, and it is recorded in the activity log. Needs `template_view`.
 
 ## <span class="rw-icon rw-icon-FileText text-sky-400"></span> Word report templates
 

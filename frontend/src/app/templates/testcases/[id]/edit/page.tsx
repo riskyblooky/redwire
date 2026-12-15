@@ -21,7 +21,12 @@ import {
     useTestCaseTemplate,
     useCreateTestCaseTemplate,
     useUpdateTestCaseTemplate,
+    useSubmitTestCaseTemplate,
 } from '@/lib/hooks/use-testcase-templates';
+import { useTemplateWorkflow } from '@/lib/hooks/use-template-workflow';
+import { useTemplateDuplicate } from '@/lib/hooks/use-template-duplicate';
+import { TemplateStatusBadge } from '@/components/templates/template-status-badge';
+import { ReviewerFeedbackBanner } from '@/components/templates/template-review';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { MarkdownEditor } from '@/components/ui/markdown-editor';
 import { Button } from '@/components/ui/button';
@@ -45,6 +50,8 @@ import {
     ArrowLeft,
     Save,
     ClipboardList,
+    Send,
+    Copy,
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { AccessDenied } from '@/components/ui/access-denied';
@@ -64,6 +71,9 @@ export default function TestCaseTemplateEditPage() {
     const { data: template, isLoading } = useTestCaseTemplate(templateId);
     const createTemplate = useCreateTestCaseTemplate();
     const updateTemplate = useUpdateTestCaseTemplate();
+    const submitTemplate = useSubmitTestCaseTemplate();
+    const reviewed = useTemplateWorkflow().require_review.testcase;
+    const { duplicate, isPending: duplicating } = useTemplateDuplicate();
 
     const isOwner = !!template && template.created_by === user?.id;
     const isDraft = template?.status === 'DRAFT';
@@ -119,7 +129,33 @@ export default function TestCaseTemplateEditPage() {
     const backPath = '/templates?tab=testcases';
     const { navigateWithGuard } = useNavigationGuard(isDirty, confirm);
 
-    const handleSave = async () => {
+    // Submitting is the creator's (backend: creator only), from a draft.
+    const canSubmit = isNew || (isDraft && isOwner);
+    const submitLabel = reviewed ? 'Submit for review' : 'Publish';
+    /** Submit a saved draft, then back to the library (the draft stays saved if it fails). */
+    const submitSaved = async (id: string) => {
+        try {
+            await submitTemplate.mutateAsync({ id });
+            toast.success(reviewed ? 'Submitted for review' : 'Published');
+        } catch (err) {
+            toast.error(apiErrorMessage(err, 'Saved, but failed to submit'));
+        }
+        router.push('/templates?tab=testcases');
+    };
+    /** A DRAFT copy of the saved template, opened here (unsaved edits aren't copied). */
+    const handleDuplicate = async () => {
+        if (!template) return;
+        if (isDirty && !(await confirm({
+            title: 'Duplicate the saved version?',
+            description: 'The copy is made from the last saved version; your unsaved changes here are discarded.',
+            confirmLabel: 'Duplicate',
+            variant: 'warning',
+        }))) return;
+        await duplicate({ kind: 'testcase', record: template });
+    };
+
+    /** Save; `andSubmit` then submits the draft (publishes when review is off). */
+    const handleSave = async (andSubmit = false) => {
         if (!title.trim()) {
             toast.error('Title is required');
             return;
@@ -144,12 +180,17 @@ export default function TestCaseTemplateEditPage() {
         };
 
         try {
+            let savedId = templateId!;
             if (isNew) {
-                await createTemplate.mutateAsync(data);
+                savedId = (await createTemplate.mutateAsync(data)).id;
                 toast.success('Test case template created');
             } else {
                 await updateTemplate.mutateAsync({ id: templateId!, ...data });
                 toast.success('Test case template updated');
+            }
+            if (andSubmit) {
+                await submitSaved(savedId);
+                return;
             }
             router.push('/templates?tab=testcases');
         } catch (err) {
@@ -208,14 +249,30 @@ export default function TestCaseTemplateEditPage() {
                                 {isNew ? 'New Test Case Template' : 'Edit Test Case Template'}
                             </h1>
                             {!isNew && template && (
-                                <p className="text-slate-400 text-sm mt-0.5 truncate">{template.title}</p>
+                                <p className="text-slate-400 text-sm mt-0.5 truncate flex items-center gap-2">
+                                    <span className="truncate">{template.title}</span>
+                                    <TemplateStatusBadge status={template.status} />
+                                </p>
                             )}
                         </div>
                     </div>
+                    {!isNew && template && (
+                        <div className="flex items-center gap-2">
+                            <Button variant="outline" size="sm" className="gap-2 border-slate-700" disabled={duplicating} onClick={handleDuplicate}>
+                                <Copy className="h-4 w-4" /> Duplicate
+                            </Button>
+                            {canSubmit && !isDirty && (
+                                <Button size="sm" className="gap-2" disabled={submitTemplate.isPending} onClick={() => submitSaved(template.id)}>
+                                    <Send className="h-4 w-4" /> {submitLabel}
+                                </Button>
+                            )}
+                        </div>
+                    )}
                 </div>
             </div>
 
             <div className="p-6 space-y-6 w-full max-w-5xl mx-auto flex-1">
+                <ReviewerFeedbackBanner status={template?.status} note={template?.review_note} />
                 {/* Form */}
                 <div className="space-y-6">
                     <Card className="border-slate-800 bg-slate-900/50">
@@ -317,7 +374,13 @@ export default function TestCaseTemplateEditPage() {
                         <Button variant="ghost" size="sm" onClick={() => navigateWithGuard(backPath)} className="text-slate-400 hover:text-white">
                             Discard
                         </Button>
-                        <Button onClick={handleSave} disabled={isPending} size="sm" className="gap-2">
+                        {canSubmit && (
+                            <Button onClick={() => handleSave(true)} disabled={isPending || submitTemplate.isPending} size="sm" variant="outline" className="gap-2 border-slate-700">
+                                <Send className="h-4 w-4" />
+                                {isNew ? 'Create' : 'Save'} and {reviewed ? 'submit' : 'publish'}
+                            </Button>
+                        )}
+                        <Button onClick={() => handleSave()} disabled={isPending} size="sm" className="gap-2">
                             {isPending ? <Spinner /> : <Save className="h-4 w-4" />}
                             {isNew ? 'Create Template' : 'Save Changes'}
                         </Button>

@@ -29,6 +29,7 @@ import { PresenceIndicator } from '@/components/collaboration/presence-indicator
 import { cn } from '@/lib/utils';
 import { useRightPaneCollapsed, RightPaneCollapseButton, RightPaneExpandTab } from '@/components/ui/right-pane-collapse';
 import { VersionHistoryPanel } from '@/components/ui/version-history-panel';
+import { TemplateDriftBanner } from '@/components/templates/template-drift-banner';
 import { CustomFieldsDisplay } from '@/components/custom-fields/custom-fields-display';
 import { ChainLinksSection } from '@/components/engagements/chain-links-section';
 import { AttackGraph } from '@/components/engagements/attack-graph';
@@ -39,7 +40,7 @@ import { TYPE_FALLBACK_HEX } from '@/lib/type-style';
 import { useTestCaseDetail } from '@/components/testcases/use-testcase-detail';
 import {
     TestCaseTitleField, TestCaseCategoryField, TestCaseTagsField, TestCaseDetectionField,
-    TestCaseExecutionBadge, TestCaseVerdictBadge, TestCaseExecutionStatusPanel, TestCaseMarkdownField,
+    TestCaseExecutionBadge, TestCaseRunbookSource, TestCaseVerdictBadge, TestCaseExecutionStatusPanel, TestCaseMarkdownField,
     TestCaseExecutionResult, TestCaseTechniques, TestCaseClassification, TestCaseLinkButton,
     TestCaseLinkedResources, TestCaseEvidenceList, TestCaseEvidenceCount, TestCaseMetadata, TestCaseDiscussion,
 } from '@/components/testcases/testcase-detail-sections';
@@ -111,6 +112,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                                         <ClipboardCheck className="h-3 w-3" /> {engagement.name}
                                     </Link>
                                 )}
+                                <TestCaseRunbookSource testcase={testcase} className="text-sm ml-2" />
                                 <TestCaseTagsField testcase={testcase} {...fieldProps} />
                             </div>
                         </div>
@@ -151,6 +153,8 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                         </div>
                     </div>
                 </div>
+
+                <TemplateDriftBanner kind="testcase" recordId={id} templateId={testcase.source_template_id} />
 
                 {/* Main Grid: 4-col like findings */}
                 <div className={cn("grid gap-6", rightCollapsed ? "lg:grid-cols-[1fr_auto]" : "lg:grid-cols-4")}>

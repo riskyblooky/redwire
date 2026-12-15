@@ -52,6 +52,10 @@ export interface TestCaseTemplatePageParams {
     category?: string;
     status?: string;
     mine_only?: boolean;
+    /** Never applied and no record made from it. */
+    unused?: boolean;
+    /** Not updated in the last 12 months. */
+    stale?: boolean;
     sort_by?: string;
     sort_order?: 'asc' | 'desc';
     page?: number;
@@ -60,9 +64,9 @@ export interface TestCaseTemplatePageParams {
 
 /** Server-paged + server-searched test-case templates. Returns { items, total }. */
 export function useTestCaseTemplatesPaged(params: TestCaseTemplatePageParams = {}) {
-    const { q, category, status, mine_only, sort_by = 'title', sort_order = 'asc', page = 1, pageSize = 20 } = params;
+    const { q, category, status, mine_only, unused, stale, sort_by = 'title', sort_order = 'asc', page = 1, pageSize = 20 } = params;
     return useQuery({
-        queryKey: ['testcase-templates', 'paged', { q, category, status, mine_only, sort_by, sort_order, page, pageSize }],
+        queryKey: ['testcase-templates', 'paged', { q, category, status, mine_only, unused, stale, sort_by, sort_order, page, pageSize }],
         queryFn: async () => {
             const res = await api.get<ListEnvelope<TestCaseTemplate>>('/testcase-templates', {
                 params: {
@@ -70,6 +74,8 @@ export function useTestCaseTemplatesPaged(params: TestCaseTemplatePageParams = {
                     category: category && category !== 'all' ? category : undefined,
                     status: status && status !== 'ALL' ? status : undefined,
                     mine: mine_only || undefined,
+                    unused: unused || undefined,
+                    stale: stale || undefined,
                     sort_by, sort_order,
                     skip: (Math.max(1, page) - 1) * pageSize,
                     limit: pageSize,

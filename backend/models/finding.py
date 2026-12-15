@@ -95,6 +95,10 @@ class Finding(Base, AuditMixin):
     source_template_id = Column(String, ForeignKey("finding_templates.id", ondelete="SET NULL",
                                                    name="fk_findings_source_template_id"),
                                 nullable=True, index=True)
+    # The template's revision number when the finding was made from it
+    # (template_revisions.revision; null: made from a draft, or before
+    # revisions existed). Drives "template changed since this was created".
+    source_template_revision = Column(Integer, nullable=True)
     # The scanner import that created this finding (null otherwise; see
     # Asset.import_id). A re-import that links a known finding to new hosts
     # doesn't change it.

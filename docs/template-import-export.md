@@ -1,6 +1,73 @@
 # Template & Runbook Import / Export — Design
 
-Status: **DESIGN ONLY (not implemented)**. Captured 2026-08-19 for later work.
+Status: **IMPLEMENTED 2026-12-14** (Unreleased). Captured 2026-08-19; the
+design below is kept as written, with the decisions and deviations listed here.
+
+## As built
+
+Code: `backend/routers/template_transfer.py`, `backend/schemas/template_transfer.py`,
+`backend/tests/test_template_transfer.py`; frontend
+`frontend/src/lib/hooks/use-template-transfer.ts`,
+`frontend/src/components/templates/template-transfer.tsx` (wired into
+`library-tab.tsx`).
+
+Open questions, resolved:
+1. **Status:** imported rows are **DRAFTs owned by the importer** and go through
+   the normal review. *Publish on import* (created rows PUBLISHED, with a
+   revision written as on publish) is offered and allowed only when the caller
+   may publish directly to every library the import writes: the library's
+   manage permission (`manage_finding_templates` / `manage_testcase_templates` /
+   `runbook_edit`), or review switched off for it. A runbook import writes
+   runbooks *and* test case templates, so it needs both.
+2. **Conflicts:** per item, keep existing / replace. No per-field merge.
+3. **Export scope:** the ticked rows (`ids`), or the tab's current filtered list.
+4. **Filters:** the filtered-list export takes the tab's `q`, category /
+   `runbook_type`, `status` and `mine`.
+
+Deviations from the design:
+- **Permissions are permissions, not roles.** Every route needs
+  `template_view` (the Templates page). Export holds only rows the caller can
+  read in the library (published / archived, own drafts and submissions,
+  submissions for the library's reviewers); a runbook step whose test case the
+  caller can't read is exported from the runbook's approved (frozen) copy, or
+  left out with its children moved up. Import creates rows like the create
+  endpoints (any `template_view` holder). **Replace** follows the row's edit
+  rules: own draft, or a published row with the library's manage permission;
+  submitted and archived rows are never replaced (a replace decision on one is
+  a 403 for the whole import).
+- **Matching** is case-insensitive and trimmed, against the rows the caller can
+  read only (so a name never reveals someone else's draft). Several matches:
+  published, then draft, submitted, archived, oldest first.
+- **Export is `POST /template-transfer/export`** (JSON body), not a GET: a
+  selection of up to 1000 ids doesn't fit a query string.
+- **Preview** returns `can_replace` per conflict, `existing_status`,
+  `can_publish` and `warnings`; runbook rows list `missing_templates`, test
+  cases list `used_by`. The runbook `items` field diffs as an indented outline.
+- **Runbook test cases** are reuse-or-create only (no replace from a runbook
+  import). Existing ones are reused only when the caller may link them (as the
+  runbook editor allows: published, own, or `runbook_edit`). New ones are
+  created only for the runbooks actually written; a test case in the file that
+  no runbook uses is skipped with a warning. Duplicate titles in one export
+  collapse to the first definition.
+- **Dangling steps** are skipped and their children move up to the skipped
+  step's parent (rather than dropping the subtree).
+- **Published runbooks** (published on import, or a replaced published one)
+  pass approve's gate (every step's template published) and are frozen, as
+  approve / edit-published do; a failure there is a 409 and rolls the whole
+  import back.
+- **Finding template defaults** (from the defaults work landing alongside):
+  `default_severity`, `default_cvss_score`, `default_cvss_vector`,
+  `default_score_model`, `default_score_inputs` and `default_tags` (tag
+  **names**; mapped to existing finding tags on import, unknown ones dropped
+  with a warning). Score inputs are re-evaluated server-side on import.
+- **Untrusted input:** the body is read with a byte cap
+  (`TEMPLATE_IMPORT_MAX_BYTES`, 16 MB) and a raw nesting-depth check before
+  validation; unknown keys are refused (`extra="forbid"`, so no ids or
+  statuses can be smuggled in); every string is capped; 1000 templates per
+  array, 500 runbooks, 500 steps and 16 levels per runbook, 5000 steps in all.
+- **Audit:** one `imported_templates` activity-log entry (resource type
+  `template`) per import, after the commit, with the counts.
+
 
 ## Goal
 

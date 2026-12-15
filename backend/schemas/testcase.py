@@ -37,6 +37,9 @@ class TestCaseCreate(TestCaseBase):
     parent_id: Optional[str] = Field(None, max_length=UUID_FIELD)
     tag_ids: list[IdStr] = Field([], max_length=ID_LIST)
     attack_technique_ids: list[IdStr] = Field([], max_length=ID_LIST)
+    # The test case template the form was filled from (picker), recorded as
+    # source_template_id (template "where used", "changed since").
+    template_id: Optional[str] = Field(None, max_length=UUID_FIELD)
 
 class TestCaseUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=TITLE)
@@ -121,6 +124,15 @@ class TestCaseResponse(read_fields(TestCaseBase), UserRef("created_by")):
     evidence: list[EvidenceResponse] = []
     tags: list[TagSummary] = []
     attack_technique_ids: list[str] = []
+    # The runbook an apply made this from (None: made by hand, or the
+    # runbook was deleted since). The item id goes None when the runbook's
+    # items are edited.
+    source_runbook_id: Optional[str] = None
+    source_runbook_item_id: Optional[str] = None
+    source_runbook_name: Optional[str] = None
+    # The template it was made from and that template's revision then.
+    source_template_id: Optional[str] = None
+    source_template_revision: Optional[int] = None
     # Filled in by the global list (GET /testcases); None elsewhere.
     engagement_name: Optional[str] = None
     client_id: Optional[str] = None

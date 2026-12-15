@@ -10,10 +10,10 @@
  *   handle, expand/collapse chevron, title, category badge, and
  *   action buttons (indent ▸, outdent ◂, delete).
  *
- * **Right panel** — template palette. Searchable list of all
- *   test-case templates. Click adds a template as a root node;
- *   already-used templates shown with a green check mark and
- *   disabled.
+ * **Right panel** — template palette (RunbookTemplatePalette): search,
+ *   category filter, status badges, preview on hover / focus. Click adds
+ *   a template as a root node, or under the tree node selected by
+ *   clicking its title; already-used templates are checked and disabled.
  *
  * Tree helpers: `flattenTree`, `deepCloneTree`, `isDescendant`,
  * `extractNode`, `insertNode`. Sort-order renumbered on save.
@@ -28,7 +28,11 @@ import { useRouter, useParams } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTestCaseTemplates, TestCaseTemplate } from '@/lib/hooks/use-testcase-templates';
-import { useRunbook, useCreateRunbook, useUpdateRunbook, RunbookItemCreate, RunbookItemTemplate } from '@/lib/hooks/use-runbooks';
+import { useRunbook, useCreateRunbook, useUpdateRunbook, useSubmitRunbook, RunbookItemCreate, RunbookItemTemplate } from '@/lib/hooks/use-runbooks';
+import { useTemplateWorkflow } from '@/lib/hooks/use-template-workflow';
+import { useTemplateDuplicate } from '@/lib/hooks/use-template-duplicate';
+import { TemplateStatusBadge } from '@/components/templates/template-status-badge';
+import { ReviewerFeedbackBanner } from '@/components/templates/template-review';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -43,15 +47,14 @@ import {
     ArrowLeft,
     Save,
     GitBranch,
-    Plus,
     Trash2,
-    Search,
     ChevronRight,
     ChevronDown,
     GripVertical,
     ArrowRight,
     ArrowLeftIcon,
-    CheckCircle2,
+    Send,
+    Copy,
 } from 'lucide-react';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
@@ -60,6 +63,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { AiDraftButton } from '@/components/ui/ai-draft-button';
 import { applyDraftText } from '@/lib/ai-draft';
 import { AccessDenied } from '@/components/ui/access-denied';
+import { RunbookTemplatePalette } from '@/components/templates/runbook-template-palette';
 
 // ─── Types ────────────────────────────────────────────────────────
 interface TreeNode {
@@ -228,12 +232,16 @@ export default function RunbookEditorPage() {
     const templates = rawTemplates ?? EMPTY_TEMPLATES;
     const createRunbook = useCreateRunbook();
     const updateRunbook = useUpdateRunbook();
+    const submitRunbook = useSubmitRunbook();
+    const reviewed = useTemplateWorkflow().require_review.runbook;
+    const { duplicate, isPending: duplicating } = useTemplateDuplicate();
 
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
     const [runbookType, setRunbookType] = useState('');
     const [tree, setTree] = useState<TreeNode[]>([]);
-    const [tmplSearch, setTmplSearch] = useState('');
+    // The tree node the palette adds under (null: top level).
+    const [selectedKey, setSelectedKey] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
 
     // ── Configurable runbook types ──
@@ -320,27 +328,37 @@ export default function RunbookEditorPage() {
         return ids;
     }, [tree]);
 
-    // ── Filtered templates ──
-    const filteredTemplates = useMemo(() =>
-        templates.filter(t =>
-            t.title.toLowerCase().includes(tmplSearch.toLowerCase()) ||
-            t.category.toLowerCase().includes(tmplSearch.toLowerCase())
-        ), [templates, tmplSearch]
-    );
+    // ── The selected node (palette target); gone once it's removed ──
+    const selectedNode = useMemo(() => {
+        const find = (nodes: TreeNode[]): TreeNode | null => {
+            for (const n of nodes) {
+                if (n.temp_key === selectedKey) return n;
+                const hit = find(n.children);
+                if (hit) return hit;
+            }
+            return null;
+        };
+        return selectedKey ? find(tree) : null;
+    }, [tree, selectedKey]);
+    const toggleSelected = useCallback((key: string) => setSelectedKey(prev => prev === key ? null : key), []);
 
-    // ── Add template to tree (as root) ──
+    // ── Add template to tree (as root, or under the selected node) ──
     const addTemplateToTree = useCallback((template: TestCaseTemplate) => {
         const node: TreeNode = {
             temp_key: nextKey(),
             template_id: template.id,
             template: template,
             parent_temp_key: null,
-            sort_order: tree.length,
+            sort_order: 0,
             children: [],
             expanded: true,
         };
-        setTree(prev => [...prev, node]);
-    }, [tree.length]);
+        const underKey = selectedNode?.temp_key ?? null;
+        setTree(prev => {
+            if (!underKey) return [...prev, { ...node, sort_order: prev.length }];
+            return insertNode(deepCloneTree(prev), node, underKey, 'inside', null);
+        });
+    }, [selectedNode]);
 
     // ── Remove node from tree ──
     const removeNode = useCallback((targetKey: string) => {
@@ -453,8 +471,32 @@ export default function RunbookEditorPage() {
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const { navigateWithGuard } = useNavigationGuard(isDirty, confirm);
 
-    // ── Save ──
-    const handleSave = async () => {
+    // Submitting is the creator's (backend: creator only), from a draft.
+    const canSubmit = isNew || (isDraft && isOwner);
+    /** Submit a saved draft, then back to the library (the draft stays saved if it fails). */
+    const submitSaved = async (id: string) => {
+        try {
+            await submitRunbook.mutateAsync({ id });
+            toast.success(reviewed ? 'Submitted for review' : 'Published');
+        } catch (err) {
+            toast.error(apiErrorMessage(err, 'Saved, but failed to submit'));
+        }
+        router.push('/templates?tab=runbooks');
+    };
+    /** A DRAFT copy of the saved runbook, opened here (unsaved edits aren't copied). */
+    const handleDuplicate = async () => {
+        if (!existingRunbook) return;
+        if (isDirty && !(await confirm({
+            title: 'Duplicate the saved version?',
+            description: 'The copy is made from the last saved version; your unsaved changes here are discarded.',
+            confirmLabel: 'Duplicate',
+            variant: 'warning',
+        }))) return;
+        await duplicate({ kind: 'runbook', record: existingRunbook });
+    };
+
+    // ── Save ── (`andSubmit` then submits the draft; publishes when review is off)
+    const handleSave = async (andSubmit = false) => {
         if (!name.trim()) {
             toast.error('Name is required');
             return;
@@ -463,12 +505,17 @@ export default function RunbookEditorPage() {
         try {
             const items = saveItems;
 
+            let savedId = runbookId;
             if (isNew) {
-                await createRunbook.mutateAsync({ name, description, runbook_type: runbookType || undefined, items });
+                savedId = (await createRunbook.mutateAsync({ name, description, runbook_type: runbookType || undefined, items })).id;
                 toast.success('Runbook created');
             } else {
                 await updateRunbook.mutateAsync({ id: runbookId, name, description, runbook_type: runbookType || null, items });
                 toast.success('Runbook updated');
+            }
+            if (andSubmit) {
+                await submitSaved(savedId);
+                return;
             }
             router.push('/templates?tab=runbooks');
         } catch (err) {
@@ -525,20 +572,41 @@ export default function RunbookEditorPage() {
                             <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
                                 <GitBranch className="h-6 w-6 text-primary" />
                                 {isNew ? 'New Runbook' : 'Edit Runbook'}
+                                {existingRunbook && <TemplateStatusBadge status={existingRunbook.status} />}
                             </h1>
                             <p className="text-slate-400 text-sm mt-0.5 truncate">
                                 Build a hierarchical template tree for test cases
                             </p>
                         </div>
                     </div>
-                    <Button className="gap-2" onClick={handleSave} disabled={saving}>
-                        {saving ? <Spinner /> : <Save className="h-4 w-4" />}
-                        {isNew ? 'Create Runbook' : 'Save Changes'}
-                    </Button>
+                    <div className="flex items-center gap-2">
+                        {existingRunbook && (
+                            <Button variant="outline" className="gap-2 border-slate-700" disabled={duplicating} onClick={handleDuplicate}>
+                                <Copy className="h-4 w-4" /> Duplicate
+                            </Button>
+                        )}
+                        {canSubmit && (isNew || isDirty) && (
+                            <Button variant="outline" className="gap-2 border-slate-700" onClick={() => handleSave(true)} disabled={saving || submitRunbook.isPending}>
+                                <Send className="h-4 w-4" />
+                                {isNew ? 'Create' : 'Save'} and {reviewed ? 'submit' : 'publish'}
+                            </Button>
+                        )}
+                        {canSubmit && !isNew && !isDirty && (
+                            <Button variant="outline" className="gap-2 border-slate-700" onClick={() => submitSaved(runbookId)} disabled={submitRunbook.isPending}>
+                                <Send className="h-4 w-4" />
+                                {reviewed ? 'Submit for review' : 'Publish'}
+                            </Button>
+                        )}
+                        <Button className="gap-2" onClick={() => handleSave()} disabled={saving}>
+                            {saving ? <Spinner /> : <Save className="h-4 w-4" />}
+                            {isNew ? 'Create Runbook' : 'Save Changes'}
+                        </Button>
+                    </div>
                 </div>
             </div>
 
             <div className="p-6 max-w-7xl mx-auto space-y-6 w-full flex-1">
+                <ReviewerFeedbackBanner status={existingRunbook?.status} note={existingRunbook?.review_note} />
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     {/* Left: Runbook details + tree */}
                     <div className="lg:col-span-2 space-y-6">
@@ -641,6 +709,8 @@ export default function RunbookEditorPage() {
                                             onDropTargetChange={handleDropTargetChange}
                                             onDrop={moveNode}
                                             parentKey={null}
+                                            selectedKey={selectedNode?.temp_key ?? null}
+                                            onSelect={toggleSelected}
                                         />
                                     </div>
                                 )}
@@ -650,57 +720,14 @@ export default function RunbookEditorPage() {
 
                     {/* Right: Template palette */}
                     <div className="space-y-4">
-                        <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs sticky top-6">
-                            <CardHeader className="pb-3">
-                                <CardTitle className="text-white text-base">Template Palette</CardTitle>
-                                <CardDescription>Click to add templates to the tree</CardDescription>
-                                <div className="relative mt-2">
-                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
-                                    <Input
-                                        placeholder="Search templates…"
-                                        value={tmplSearch}
-                                        onChange={e => setTmplSearch(e.target.value)}
-                                        className="pl-9 bg-slate-800/50 border-slate-700"
-                                    />
-                                </div>
-                            </CardHeader>
-                            <CardContent className="max-h-[60vh] overflow-y-auto space-y-1">
-                                {tmplLoading ? (
-                                    <div className="flex items-center justify-center py-8">
-                                        <Spinner size="lg" className="text-primary" />
-                                    </div>
-                                ) : filteredTemplates.length === 0 ? (
-                                    <p className="text-sm text-slate-500 text-center py-4">No templates found</p>
-                                ) : (
-                                    filteredTemplates.map(tmpl => {
-                                        const isUsed = usedTemplateIds.has(tmpl.id);
-                                        return (
-                                            <button
-                                                key={tmpl.id}
-                                                onClick={() => !isUsed && addTemplateToTree(tmpl)}
-                                                disabled={isUsed}
-                                                className={`w-full text-left px-3 py-2.5 rounded-lg border transition-all group ${isUsed
-                                                    ? 'border-emerald-500/20 bg-emerald-500/5 opacity-60 cursor-not-allowed'
-                                                    : 'border-slate-800 hover:border-primary/30 hover:bg-primary/5'
-                                                    }`}
-                                            >
-                                                <div className="flex items-center justify-between">
-                                                    <span className={`text-sm font-medium truncate mr-2 ${isUsed ? 'text-slate-400' : 'text-white'}`}>{tmpl.title}</span>
-                                                    {isUsed ? (
-                                                        <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                                                    ) : (
-                                                        <Plus className="h-4 w-4 text-slate-600 group-hover:text-primary shrink-0 transition-colors" />
-                                                    )}
-                                                </div>
-                                                <Badge variant="outline" className={`mt-1 text-[10px] ${isUsed ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20'}`}>
-                                                    {tmpl.category}
-                                                </Badge>
-                                            </button>
-                                        );
-                                    })
-                                )}
-                            </CardContent>
-                        </Card>
+                        <RunbookTemplatePalette
+                            templates={templates}
+                            isLoading={tmplLoading}
+                            usedTemplateIds={usedTemplateIds}
+                            targetLabel={selectedNode ? (selectedNode.template?.title || 'Unknown template') : null}
+                            onClearTarget={() => setSelectedKey(null)}
+                            onAdd={addTemplateToTree}
+                        />
                     </div>
                 </div>
             </div>
@@ -724,6 +751,8 @@ function TreeNodeList({
     onDropTargetChange,
     onDrop,
     parentKey,
+    selectedKey,
+    onSelect,
 }: {
     nodes: TreeNode[];
     depth: number;
@@ -738,6 +767,8 @@ function TreeNodeList({
     onDropTargetChange: (target: { key: string; position: DropPosition } | null) => void;
     onDrop: (sourceKey: string, targetKey: string, position: DropPosition) => void;
     parentKey: string | null;
+    selectedKey: string | null;
+    onSelect: (key: string) => void;
 }) {
     return (
         <>
@@ -758,6 +789,8 @@ function TreeNodeList({
                     onDropTargetChange={onDropTargetChange}
                     onDrop={onDrop}
                     parentKey={parentKey}
+                    selectedKey={selectedKey}
+                    onSelect={onSelect}
                 />
             ))}
         </>
@@ -779,6 +812,8 @@ function DraggableTreeNode({
     onDropTargetChange,
     onDrop,
     parentKey,
+    selectedKey,
+    onSelect,
 }: {
     node: TreeNode;
     index: number;
@@ -794,7 +829,10 @@ function DraggableTreeNode({
     onDropTargetChange: (target: { key: string; position: DropPosition } | null) => void;
     onDrop: (sourceKey: string, targetKey: string, position: DropPosition) => void;
     parentKey: string | null;
+    selectedKey: string | null;
+    onSelect: (key: string) => void;
 }) {
+    const isSelected = selectedKey === node.temp_key;
     const rowRef = useRef<HTMLDivElement>(null);
     const isDragging = draggedKey === node.temp_key;
     const isDropTarget = dropTarget?.key === node.temp_key;
@@ -873,7 +911,7 @@ function DraggableTreeNode({
                 className={`relative flex items-center gap-2 py-2 px-3 rounded-lg border transition-all group ${isDragging
                     ? 'opacity-30 border-slate-800/30 bg-slate-800/10'
                     : 'border-slate-800/60 hover:border-slate-700 bg-slate-800/20 hover:bg-slate-800/40'
-                    } ${dropIndicatorClass}`}
+                    } ${isSelected ? 'ring-1 ring-primary/60 bg-primary/10' : ''} ${dropIndicatorClass}`}
                 style={{ marginLeft: `${depth * 28}px` }}
             >
                 {/* Drag handle */}
@@ -897,10 +935,16 @@ function DraggableTreeNode({
                     )}
                 </button>
 
-                {/* Title */}
-                <span className="text-sm text-white font-medium flex-1 truncate">
+                {/* Title — click to select: the palette then adds under this node */}
+                <button
+                    type="button"
+                    onClick={() => onSelect(node.temp_key)}
+                    aria-pressed={isSelected}
+                    title={isSelected ? 'Selected: palette adds under this node (click to clear)' : 'Select to add palette templates under this node'}
+                    className="text-sm text-white font-medium flex-1 truncate text-left rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                >
                     {node.template?.title || 'Unknown template'}
-                </span>
+                </button>
 
                 {/* Category badge */}
                 <Badge variant="outline" className="text-[10px] bg-cyan-500/10 text-cyan-400 border-cyan-500/20 shrink-0">
@@ -941,6 +985,8 @@ function DraggableTreeNode({
                     onDropTargetChange={onDropTargetChange}
                     onDrop={onDrop}
                     parentKey={node.temp_key}
+                    selectedKey={selectedKey}
+                    onSelect={onSelect}
                 />
             )}
         </div>

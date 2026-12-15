@@ -9,6 +9,7 @@ from typing import Optional
 from datetime import datetime
 import logging
 from database import get_db
+from utils import template_revisions
 import uuid
 
 from models.user import User
@@ -40,7 +41,7 @@ router = APIRouter(prefix="/runbooks", tags=["runbooks"])
 
 
 def _enforce_referenced_templates_published(
-    runbook: Runbook, current_user: User, gate: str
+    runbook: Runbook, current_user: User, gate: str, only_items: set[str] | None = None
 ) -> None:
     """GHSA-8357-pmf3-28f8: refuse approve/apply if any referenced
     testcase-template isn't PUBLISHED. Items with a missing template row
@@ -56,6 +57,8 @@ def _enforce_referenced_templates_published(
     """
     offenders = []
     for item in runbook.items or []:
+        if only_items is not None and item.id not in only_items:
+            continue  # a subset apply only materializes the chosen items
         tmpl = item.template
         if tmpl is None:
             continue
@@ -159,6 +162,8 @@ async def get_runbooks(
     runbook_type: Optional[str] = Query(None),
     status_filter: Optional[TemplateStatus] = Query(None, alias="status"),
     mine: bool = Query(False, description="Only the caller's own"),
+    unused: bool = Query(False, description="Only runbooks never applied"),
+    stale: bool = Query(False, description="Only runbooks not updated in the last 12 months"),
     page: listing.ListParams = Depends(listing.list_params(default_limit=100)),
 ):
     """List runbooks visible to the user (PUBLISHED to all; DRAFT/SUBMITTED scoped per workflow rules)."""
@@ -169,6 +174,8 @@ async def get_runbooks(
         base = base.where(Runbook.status == status_filter)
     if mine:
         base = base.where(Runbook.created_by == current_user.id)
+    if unused or stale:
+        base = base.where(*template_revisions.library_filters(Runbook, TestCase.source_runbook_id, unused, stale))
     if page.q:
         base = base.where(listing.search_clause(page.q, [Runbook.name, Runbook.runbook_type, Runbook.description]))
 
@@ -334,6 +341,9 @@ async def update_runbook(
             _enforce_referenced_templates_published(runbook, current_user, "approve")
             _freeze_items(runbook)
 
+    if runbook.status == TemplateStatus.PUBLISHED:
+        # A published runbook's edit is a new revision (when the content changed).
+        await template_revisions.record_revision(db, "runbook", runbook, current_user.id, "edited")
     await db.commit()
 
     return await _load_runbook(runbook.id, db)
@@ -368,6 +378,7 @@ async def delete_runbook(
             else permission_denied(Permission.RUNBOOK_DELETE, "delete a published runbook").detail,
         )
 
+    await template_revisions.delete_revisions(db, "runbook", runbook.id)
     await db.delete(runbook)
     await db.commit()
     return None
@@ -403,6 +414,7 @@ async def submit_runbook(
         runbook.status = TemplateStatus.PUBLISHED
         runbook.published_at = datetime.utcnow()
         runbook.published_by = current_user.id
+        await template_revisions.record_revision(db, "runbook", runbook, current_user.id, "published")
         await db.commit()
         return await _load_runbook(runbook.id, db)
 
@@ -465,6 +477,7 @@ async def approve_runbook(
     runbook.published_by = current_user.id
     runbook.review_note = None
     runbook.updated_by = current_user.id
+    await template_revisions.record_revision(db, "runbook", runbook, current_user.id, "published")
 
     await db.commit()
     if was_submitted:
@@ -586,11 +599,15 @@ async def apply_runbook_to_engagement(
     """
     Apply a runbook to an engagement — creates real TestCase records
     from the runbook's template tree. Optionally nest under an existing
-    test case via the body's parent_testcase_id.
+    test case via the body's parent_testcase_id, and apply only some items
+    via item_ids: an item left out is skipped and its chosen descendants
+    attach to the nearest chosen ancestor (or the parent test case / top
+    level). Each test case records the runbook and item it came from.
 
     The runbook must be visible to the user (PUBLISHED, or their own DRAFT/SUBMITTED).
     """
     parent_testcase_id = body.parent_testcase_id if body else None
+    item_ids = body.item_ids if body else None
     from auth.rbac import require_engagement_perm
     from models.permission import Permission
     from utils.collaboration import create_activity_log
@@ -604,7 +621,14 @@ async def apply_runbook_to_engagement(
     # GHSA-8357-pmf3-28f8: refuse the materialization if any referenced
     # template has drifted off PUBLISHED since approval (or was never
     # PUBLISHED in the first place — apply doesn't require approve).
-    _enforce_referenced_templates_published(runbook, current_user, "apply")
+    chosen: set[str] | None = None
+    if item_ids is not None:
+        chosen = set(item_ids)
+        if not chosen:
+            raise HTTPException(status_code=400, detail="Pick at least one runbook item to apply.")
+        if unknown := chosen - {item.id for item in runbook.items}:
+            raise HTTPException(status_code=400, detail=f"{len(unknown)} of the chosen items are not in this runbook.")
+    _enforce_referenced_templates_published(runbook, current_user, "apply", chosen)
 
     # Check engagement-scoped testcase create permission
     await require_engagement_perm(current_user, engagement_id, Permission.TESTCASE_CREATE, db, action="create test cases")
@@ -651,7 +675,9 @@ async def apply_runbook_to_engagement(
         # parent_testcase_id was given.
         tc_parent_id = (runbook_item_id_to_testcase_id.get(item.parent_id) if item.parent_id else None) \
             or parent_testcase_id
-        if not template and not frozen:
+        # Not chosen (subset apply) or no template left: skipped, and its
+        # children nest under whatever it would have nested under.
+        if (chosen is not None and item.id not in chosen) or (not template and not frozen):
             runbook_item_id_to_testcase_id[item.id] = tc_parent_id
             continue
 
@@ -665,6 +691,14 @@ async def apply_runbook_to_engagement(
             description=item.frozen_description if frozen else template.description,
             steps=item.frozen_steps if frozen else template.steps,
             expected_result=item.frozen_expected_result if frozen else template.expected_result,
+            source_runbook_id=runbook.id,
+            source_runbook_item_id=item.id,
+            # The template and its revision the content came from (the one
+            # current when the item was frozen, for a frozen copy).
+            source_template_id=item.template_id if template is not None else None,
+            source_template_revision=await template_revisions.current_revision_number(
+                db, "testcase", item.template_id if template is not None else None,
+                at=item.frozen_at if frozen else None),
             created_by=current_user.id,
         )
         db.add(testcase)

@@ -28,6 +28,13 @@ export interface PickerTemplate {
     impact?: string | null;
     mitigations?: string | null;
     references?: string | null;
+    // Finding template defaults (null: keep the form's own).
+    default_severity?: string | null;
+    default_cvss_score?: number | null;
+    default_cvss_vector?: string | null;
+    default_score_model?: string | null;
+    default_score_inputs?: Record<string, unknown> | null;
+    default_tag_ids?: string[];
     // Test-case templates
     steps?: string | null;
     expected_result?: string | null;

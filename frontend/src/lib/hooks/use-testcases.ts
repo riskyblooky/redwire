@@ -43,6 +43,13 @@ export interface TestCase {
     tags?: { id: string; name: string; color: string }[];
     evidence?: { id: string; original_filename: string; file_size: number; mime_type?: string; description?: string; include_in_report: boolean; created_at: string; created_by: string; created_by_username?: string; }[];
     attack_technique_ids?: string[];
+    /** The runbook an apply made this from (null: by hand, or the runbook was deleted). */
+    source_runbook_id?: string | null;
+    source_runbook_item_id?: string | null;
+    source_runbook_name?: string | null;
+    /** The test case template it was made from, and that template's revision then. */
+    source_template_id?: string | null;
+    source_template_revision?: number | null;
 }
 
 export interface TestCaseCreate {
@@ -63,6 +70,8 @@ export interface TestCaseCreate {
     classification_suffix?: string | null;
     tag_ids?: string[];
     attack_technique_ids?: string[];
+    /** The template the form was filled from (create only): recorded as source_template_id. */
+    template_id?: string;
 }
 
 export interface TestCaseUpdate extends Partial<TestCaseCreate> {
@@ -169,6 +178,8 @@ export interface TestCasePageParams {
     result?: 'passed' | 'failed' | ('passed' | 'failed' | 'no_result' | 'not_run')[];
     /** Detection result keys; any of them. */
     detection?: string[];
+    /** Runbook ids the test cases were applied from; any of them. */
+    source_runbook?: string[];
     created_by?: string;
     /** Created on or after / on or before these days (UTC, inclusive). */
     created_after?: string;

@@ -14,7 +14,7 @@ import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
-    AlertTriangle, Archive, ArchiveRestore, ArrowDown, ArrowUp, Check, ChevronsUpDown,
+    AlertTriangle, Archive, History, ArchiveRestore, ArrowDown, ArrowUp, Check, ChevronsUpDown,
     Pencil, Plus, Search, Send, SlidersHorizontal, Trash2, Undo2, X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -31,6 +31,10 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { TemplateStatusBadge } from '@/components/templates/template-status-badge';
+import { TemplateHistoryDialog } from '@/components/templates/template-history-dialog';
+import { TemplateUsageDialog } from '@/components/templates/template-usage-dialog';
+import { TemplateTransferControls } from '@/components/templates/template-transfer';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { useTemplateWorkflow } from '@/lib/hooks/use-template-workflow';
@@ -66,6 +70,10 @@ export interface LibraryQuery {
     sort_order: 'asc' | 'desc';
     page: number;      // 1-based, like every paged hook
     pageSize: number;
+    /** Never applied and no record made from it. */
+    unused: boolean;
+    /** Not updated in the last 12 months. */
+    stale: boolean;
 }
 
 /** The fixed part of a library, defined once at module level. */
@@ -113,6 +121,8 @@ const STATUS_FILTERS = ['ALL', ...TEMPLATE_STATUS_ORDER] as const;
 export const libraryListSpec = <S extends readonly string[]>(sorts: S, groupDefault: string) => ({
     q: { kind: 'string' },
     mine: { kind: 'enum', values: ['0', '1'], default: '0' },
+    unused: { kind: 'enum', values: ['0', '1'], default: '0' },
+    stale: { kind: 'enum', values: ['0', '1'], default: '0' },
     status: { kind: 'enum', values: STATUS_FILTERS, default: 'ALL' },
     cat: { kind: 'string', default: groupDefault },
     sort: { kind: 'enum', values: sorts, default: sorts[0] },
@@ -158,15 +168,29 @@ export function LibraryTab<T extends LibraryItem>({
     const { p, set } = list;
     const [search, setSearch] = list.search;
     const status = p.status as 'ALL' | TemplateStatus;
-    const [filtersOpen, setFiltersOpen] = useState(() => status !== 'ALL' || p.cat !== c.groupAll);
-    const activeFilters = (status !== 'ALL' ? 1 : 0) + (p.cat !== c.groupAll ? 1 : 0);
+    const unusedOnly = p.unused === '1';
+    const staleOnly = p.stale === '1';
+    const [filtersOpen, setFiltersOpen] = useState(() => status !== 'ALL' || p.cat !== c.groupAll || unusedOnly || staleOnly);
+    const activeFilters = (status !== 'ALL' ? 1 : 0) + (p.cat !== c.groupAll ? 1 : 0) + (unusedOnly ? 1 : 0) + (staleOnly ? 1 : 0);
+    // "Where used" (finding / test case templates) and revision history dialogs.
+    const [usageOf, setUsageOf] = useState<T | null>(null);
+    const [historyOf, setHistoryOf] = useState<T | null>(null);
+    const usageKind = c.library === 'runbook' ? null : c.library;
     const mineOnly = p.mine === '1';
 
     const paged = c.usePaged({
         q: p.q, group: p.cat, status, mine_only: mineOnly, sort_by: p.sort, sort_order: p.dir as 'asc' | 'desc',
-        page: p.page, pageSize: p.size,
+        page: p.page, pageSize: p.size, unused: unusedOnly, stale: staleOnly,
     });
     const items = paged.data?.items ?? [];
+    // Rows ticked for "Export selected" (kept across pages and filters).
+    const [selected, setSelected] = useState<Set<string>>(() => new Set());
+    const toggleSelected = (ids: string[], on: boolean) => setSelected(prev => {
+        const next = new Set(prev);
+        ids.forEach(id => (on ? next.add(id) : next.delete(id)));
+        return next;
+    });
+    const allOnPage = items.length > 0 && items.every(i => selected.has(i.id));
 
     const submit = c.useSubmit();
     const withdraw = c.useWithdraw();
@@ -311,6 +335,16 @@ export function LibraryTab<T extends LibraryItem>({
                                 </Badge>
                             )}
                         </Button>
+                        <TemplateTransferControls type={c.library} selectedIds={[...selected]}
+                            onExported={() => setSelected(new Set())}
+                            filters={{
+                                q: p.q || undefined,
+                                status: status === 'ALL' ? undefined : status,
+                                mine: mineOnly,
+                                ...(c.library === 'runbook'
+                                    ? { runbook_type: p.cat || undefined }
+                                    : { category: p.cat && p.cat !== c.groupAll ? [p.cat] : undefined }),
+                            }} />
                         <Button className="bg-primary hover:bg-primary/90 text-white gap-2"
                             onClick={() => router.push(`/templates/${c.segment}/new/edit`)}>
                             <Plus className="h-4 w-4" /> {c.newLabel}
@@ -353,9 +387,24 @@ export function LibraryTab<T extends LibraryItem>({
                                 </Select>
                             </div>
                         )}
+                        <div className="flex items-center gap-2">
+                            <span className="text-[10px] text-slate-500 uppercase tracking-wider font-medium">Usage</span>
+                            {([['unused', unusedOnly, 'Never used'], ['stale', staleOnly, 'Not updated in 12 months']] as const).map(([key, on, label]) => (
+                                <button key={key} type="button" aria-pressed={on}
+                                    onClick={() => set({ [key]: on ? '0' : '1' } as never)}
+                                    className={cn(
+                                        'h-7 px-2.5 rounded-md text-xs border transition-colors',
+                                        on
+                                            ? 'bg-primary/15 border-primary/40 text-primary'
+                                            : 'bg-slate-800/40 border-slate-700 text-slate-400 hover:text-slate-200 hover:bg-slate-800',
+                                    )}>
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
                         {activeFilters > 0 && (
                             <Button variant="ghost" size="sm" className="h-7 text-xs text-slate-400 hover:text-white"
-                                onClick={() => set({ status: 'ALL', cat: c.groupAll } as never)}>
+                                onClick={() => set({ status: 'ALL', cat: c.groupAll, unused: '0', stale: '0' } as never)}>
                                 Clear filters
                             </Button>
                         )}
@@ -382,6 +431,10 @@ export function LibraryTab<T extends LibraryItem>({
                         <Table>
                             <TableHeader>
                                 <TableRow className="border-slate-800 hover:bg-transparent">
+                                    <TableHead className="w-10">
+                                        <Checkbox checked={allOnPage} aria-label="Select all on this page"
+                                            onCheckedChange={v => toggleSelected(items.map(i => i.id), v === true)} />
+                                    </TableHead>
                                     {columns.map(col => {
                                         const active = p.sort === col.key;
                                         const SortIcon = active ? (p.dir === 'asc' ? ArrowUp : ArrowDown) : ChevronsUpDown;
@@ -423,6 +476,10 @@ export function LibraryTab<T extends LibraryItem>({
                                             className="border-slate-800 hover:bg-slate-800/50 cursor-pointer focus-visible:outline-hidden focus-visible:bg-slate-800/50"
                                             onClick={() => onView(item)}
                                             onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onView(item); } }}>
+                                            <TableCell className="w-10" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+                                                <Checkbox checked={selected.has(item.id)} aria-label={`Select ${c.name(item)}`}
+                                                    onCheckedChange={v => toggleSelected([item.id], v === true)} />
+                                            </TableCell>
                                             <TableCell className="font-medium text-white">
                                                 <div className="flex items-center gap-2">
                                                     {c.rowIcon}
@@ -440,7 +497,17 @@ export function LibraryTab<T extends LibraryItem>({
                                                     </Badge>
                                                 ) : <span className="text-slate-600">—</span>}
                                             </TableCell>
-                                            <TableCell className="text-slate-400 text-xs tabular-nums">{item.usage_count ?? 0}</TableCell>
+                                            <TableCell className="text-slate-400 text-xs tabular-nums">
+                                                {usageKind ? (
+                                                    <button type="button" title="Where used"
+                                                        aria-label={`Where ${c.name(item)} is used`}
+                                                        className="underline decoration-dotted underline-offset-2 hover:text-white"
+                                                        onClick={e => { e.stopPropagation(); setUsageOf(item); }}
+                                                        onKeyDown={e => e.stopPropagation()}>
+                                                        {item.usage_count ?? 0}
+                                                    </button>
+                                                ) : (item.usage_count ?? 0)}
+                                            </TableCell>
                                             <TableCell className="hidden lg:table-cell text-slate-400 text-xs whitespace-nowrap">
                                                 {item.updated_at
                                                     ? formatDate(parseUTCDate(item.updated_at))
@@ -463,6 +530,8 @@ export function LibraryTab<T extends LibraryItem>({
                                                         <Archive className="h-4 w-4" />, () => onArchive(item, true))}
                                                     {canManage && isArchived && button('Unarchive', 'hover:text-green-400',
                                                         <ArchiveRestore className="h-4 w-4" />, () => onArchive(item, false))}
+                                                    {(isPublished || isArchived) && button('Revision history', 'hover:text-white',
+                                                        <History className="h-4 w-4" />, () => setHistoryOf(item))}
                                                     {canEdit && button('Edit', 'hover:text-white',
                                                         <Pencil className="h-4 w-4" />, () => router.push(`/templates/${c.segment}/${item.id}/edit`))}
                                                     {canDeleteRow && button('Delete', 'hover:text-red-400',
@@ -507,6 +576,14 @@ export function LibraryTab<T extends LibraryItem>({
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+            {usageKind && (
+                <TemplateUsageDialog kind={usageKind} templateId={usageOf?.id ?? null}
+                    templateName={usageOf ? c.name(usageOf) : undefined} usageCount={usageOf?.usage_count}
+                    open={!!usageOf} onOpenChange={o => { if (!o) setUsageOf(null); }} />
+            )}
+            <TemplateHistoryDialog kind={c.library} templateId={historyOf?.id}
+                templateName={historyOf ? c.name(historyOf) : undefined}
+                open={!!historyOf} onOpenChange={o => { if (!o) setHistoryOf(null); }} />
             <ConfirmDialog />
         </Card>
     );

@@ -53,8 +53,9 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import {
-    ArrowLeft, Plus, GripVertical, Trash2, Save, LayoutTemplate, Type, Search, ClipboardList, ChevronDown, Sparkles,
+    ArrowLeft, Plus, GripVertical, Trash2, Save, LayoutTemplate, Type, Search, ClipboardList, ChevronDown, Sparkles, Copy,
 } from 'lucide-react';
+import { useTemplateDuplicate } from '@/lib/hooks/use-template-duplicate';
 import { cn } from '@/lib/utils';
 import {
     useReportLayoutTemplate,
@@ -247,6 +248,18 @@ export default function ReportLayoutTemplateEditPage() {
     const isDirty = useSnapshotDirty({ name, description, sections: sectionPayload }, isNew || loaded);
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const { navigateWithGuard } = useNavigationGuard(isDirty, confirm);
+    const { duplicate, isPending: duplicating } = useTemplateDuplicate();
+    /** A copy of the saved layout template, opened here (unsaved edits aren't copied). */
+    const handleDuplicate = async () => {
+        if (!existingTemplate) return;
+        if (isDirty && !(await confirm({
+            title: 'Duplicate the saved version?',
+            description: 'The copy is made from the last saved version; your unsaved changes here are discarded.',
+            confirmLabel: 'Duplicate',
+            variant: 'warning',
+        }))) return;
+        await duplicate({ kind: 'report-layout', record: existingTemplate });
+    };
 
     const handleSave = async () => {
         if (!name.trim()) {
@@ -314,6 +327,11 @@ export default function ReportLayoutTemplateEditPage() {
                         </div>
                     </div>
                     <div className="flex items-center gap-2">
+                        {!isNew && existingTemplate && (
+                            <Button variant="outline" className="gap-2 border-slate-700" disabled={duplicating} onClick={handleDuplicate}>
+                                <Copy className="h-4 w-4" /> Duplicate
+                            </Button>
+                        )}
                         <Button
                             variant="outline"
                             className="border-slate-700 text-slate-300"

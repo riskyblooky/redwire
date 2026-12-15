@@ -7,6 +7,7 @@ from sqlalchemy import select, func, text
 from typing import List, Optional
 from datetime import datetime
 from database import get_db
+from utils import template_revisions
 
 from models.user import User
 from models.permission import Permission
@@ -47,6 +48,8 @@ async def get_templates(
     category: Optional[List[str]] = Query(None),
     status_filter: Optional[TemplateStatus] = Query(None, alias="status"),
     mine: bool = Query(False, description="Only the caller's own"),
+    unused: bool = Query(False, description="Only templates never used (never applied, no finding made from one)"),
+    stale: bool = Query(False, description="Only templates not updated in the last 12 months"),
     page: listing.ListParams = Depends(listing.list_params(default_limit=100)),
 ):
     """List finding templates the user is allowed to see.
@@ -66,6 +69,9 @@ async def get_templates(
         base = base.where(FindingTemplate.status == status_filter)
     if mine:
         base = base.where(FindingTemplate.created_by == current_user.id)
+    if unused or stale:
+        from models.finding import Finding
+        base = base.where(*template_revisions.library_filters(FindingTemplate, Finding.source_template_id, unused, stale))
     if page.q:
         base = base.where(listing.search_clause(page.q, [FindingTemplate.title, FindingTemplate.category, FindingTemplate.description]))
 
@@ -87,6 +93,29 @@ async def get_templates(
 
     result = await db.execute(base.order_by(*order).offset(page.skip).limit(page.limit))
     return listing.page(result.scalars().all(), page)
+
+
+async def _normalize_defaults(data: dict, template: Optional[FindingTemplate], db: AsyncSession) -> None:
+    """The picker defaults as stored: a scoring model + inputs are evaluated
+    server-side into severity / score / vector (as on a finding), and the
+    default tags keep only existing finding tags. Mutates ``data``."""
+    if data.get("default_score_inputs"):
+        from routers.findings import _apply_scoring
+        scored = {"score_model": data.get("default_score_model")
+                  or (template.default_score_model if template else None),
+                  "score_inputs": data["default_score_inputs"]}
+        _apply_scoring(scored)
+        data.update(default_score_model=scored["score_model"], default_score_inputs=scored["score_inputs"],
+                    default_severity=scored["severity"], default_cvss_score=scored["cvss_score"],
+                    default_cvss_vector=scored["cvss_vector"])
+    if data.get("default_tag_ids"):
+        from models.finding import Tag
+        wanted = list(dict.fromkeys(data["default_tag_ids"]))
+        found = set((await db.execute(
+            select(Tag.id).where(Tag.id.in_(wanted), Tag.entity_type == "finding"))).scalars())
+        data["default_tag_ids"] = [t for t in wanted if t in found]
+    elif "default_tag_ids" in data and data["default_tag_ids"] is None:
+        data["default_tag_ids"] = []
 
 
 async def _get_visible_template(
@@ -124,8 +153,10 @@ async def create_template(
     current_user: User = Depends(get_current_user),
 ):
     """Create a new template. Any authenticated user may create — it starts as DRAFT."""
+    data = template_data.model_dump()
+    await _normalize_defaults(data, None, db)
     new_template = FindingTemplate(
-        **template_data.model_dump(),
+        **data,
         created_by=current_user.id,
         status=TemplateStatus.DRAFT,
     )
@@ -167,10 +198,15 @@ async def update_template(
     else:  # PUBLISHED
         await require_global_permission(Permission.MANAGE_FINDING_TEMPLATES, current_user, db, "edit a published finding template")
 
-    for field, value in template_data.model_dump(exclude_unset=True).items():
+    data = template_data.model_dump(exclude_unset=True)
+    await _normalize_defaults(data, template, db)
+    for field, value in data.items():
         setattr(template, field, value)
 
     template.updated_by = current_user.id
+    if template.status == TemplateStatus.PUBLISHED:
+        # A published template's edit is a new revision (when the content changed).
+        await template_revisions.record_revision(db, "finding", template, current_user.id, "edited")
 
     await db.commit()
     await db.refresh(template)
@@ -211,6 +247,7 @@ async def delete_template(
             else permission_denied(Permission.MANAGE_FINDING_TEMPLATES, "delete a published finding template").detail,
         )
 
+    await template_revisions.delete_revisions(db, "finding", template.id)
     await db.delete(template)
     await db.commit()
     return None
@@ -242,6 +279,7 @@ async def submit_template(
         template.status = TemplateStatus.PUBLISHED
         template.published_at = datetime.utcnow()
         template.published_by = current_user.id
+        await template_revisions.record_revision(db, "finding", template, current_user.id, "published")
         await db.commit()
         await db.refresh(template)
         return template
@@ -307,6 +345,7 @@ async def approve_template(
     template.published_by = current_user.id
     template.review_note = None
     template.updated_by = current_user.id
+    await template_revisions.record_revision(db, "finding", template, current_user.id, "published")
 
     await db.commit()
     await db.refresh(template)

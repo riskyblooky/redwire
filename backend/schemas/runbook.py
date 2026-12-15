@@ -3,6 +3,7 @@ from schemas.base import Instant
 from typing import Optional, List
 from models.template_status import TemplateStatus
 from schemas._field_limits import (
+    IdStr,
     LONG_TEXT,
     MAX_RUNBOOK_ITEMS,
     NARROW_LABEL,
@@ -94,4 +95,9 @@ class RunbookResponse(BaseModel):
 
 
 class RunbookApply(BaseModel):
+    # Nest the created test cases under this test case (same engagement).
     parent_testcase_id: Optional[str] = Field(None, max_length=UUID_FIELD)
+    # Apply only these runbook items (None = all). An item left out is
+    # skipped and its chosen descendants move up to the nearest chosen
+    # ancestor (or to parent_testcase_id / the top level).
+    item_ids: Optional[List[IdStr]] = Field(None, max_length=MAX_RUNBOOK_ITEMS)

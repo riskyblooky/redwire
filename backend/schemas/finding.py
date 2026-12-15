@@ -145,6 +145,7 @@ class FindingListItemResponse(read_fields(FindingBase, exclude=FINDING_LIST_OMIT
     status_changed_at: Optional[Instant] = None
     closed_at: Optional[Instant] = None
     source_template_id: Optional[str] = None
+    source_template_revision: Optional[int] = None
     updated_by: Optional[str] = None
     evidence: list[EvidenceResponse] = []
     assets: list[FindingLinkedAssetResponse] = []
@@ -192,6 +193,16 @@ class FindingTemplateBase(BaseModel):
     mitigations: Optional[str] = Field(None, max_length=LONG_TEXT)
     references: Optional[str] = Field(None, max_length=DESCRIPTION)
     attack_technique_ids: list[IdStr] = Field([], max_length=ID_LIST)
+    # Defaults the picker pre-fills on a new finding (all optional; unset =
+    # the form's own MEDIUM / 5.0 / no tags). With default_score_model +
+    # default_score_inputs the server computes the severity, score and
+    # vector from the scoring model, as on a finding.
+    default_severity: Optional[Severity] = None
+    default_cvss_score: Optional[float] = Field(None, ge=0.0, le=10.0)
+    default_cvss_vector: Optional[str] = Field(None, max_length=CVSS_VECTOR)
+    default_score_model: Optional[str] = Field(None, max_length=SCORE_MODEL)
+    default_score_inputs: Optional[dict] = None
+    default_tag_ids: list[IdStr] = Field([], max_length=ID_LIST)
 
 class FindingTemplateCreate(FindingTemplateBase):
     pass
@@ -204,6 +215,12 @@ class FindingTemplateUpdate(BaseModel):
     mitigations: Optional[str] = Field(None, max_length=LONG_TEXT)
     references: Optional[str] = Field(None, max_length=DESCRIPTION)
     attack_technique_ids: Optional[list[IdStr]] = Field(None, max_length=ID_LIST)
+    default_severity: Optional[Severity] = None
+    default_cvss_score: Optional[float] = Field(None, ge=0.0, le=10.0)
+    default_cvss_vector: Optional[str] = Field(None, max_length=CVSS_VECTOR)
+    default_score_model: Optional[str] = Field(None, max_length=SCORE_MODEL)
+    default_score_inputs: Optional[dict] = None
+    default_tag_ids: Optional[list[IdStr]] = Field(None, max_length=ID_LIST)
 
 class FindingTemplateResponse(read_fields(FindingTemplateBase)):
     id: str

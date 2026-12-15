@@ -18,6 +18,7 @@ from models.associations import EngagementAssignment, FindingTag, FindingTestCas
 from models.discussion import Thread, Comment, ActivityLog, ResourceType
 from models.finding_template import FindingTemplate
 from models.testcase_template import TestCaseTemplate
+from models.template_revision import TemplateRevision
 from models.vault import VaultItem
 from models.registration_code import RegistrationCode
 from models.note import Note
@@ -127,6 +128,7 @@ __all__ = [
     "AiSetting",
     "ApiToken",
     "VersionHistory",
+    "TemplateRevision",
     "ActivityPing",
     "UsageDaily",
     "SecurityEvent",

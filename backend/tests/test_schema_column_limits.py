@@ -32,6 +32,9 @@ from database import Base
 # Schema class name -> model class name, where the name heuristic can't find it.
 EXPLICIT_MODEL = {
     "AdminUserCreate": "User",
+    "FindingTemplateTransfer": "FindingTemplate",
+    "TestCaseTemplateTransfer": "TestCaseTemplate",
+    "RunbookTransfer": "Runbook",
     "UserLogin": "User",
     "ApiTokenAdminCreate": "ApiToken",
     "AttackerCreate": "AttackerNode",
@@ -57,6 +60,9 @@ EXPLICIT_MODEL = {
 # rows), so there is no column to compare against.
 NO_MODEL = {
     "TagMerge": "merge target id only, not persisted",
+    "TemplateExportRequest": "template export filters, not persisted",
+    "TemplateTransferDocument": "template import envelope; its templates are matched below",
+    "RunbookItemTransfer": "runbook step naming its test case by title; stored as an id",
     "AiSettingsUpdate": "stored as key/value rows in ai_settings",
     "ActionSchema": "automation action, stored inside a JSON column",
     "AutomationTestRequest": "automation dry run, not persisted",

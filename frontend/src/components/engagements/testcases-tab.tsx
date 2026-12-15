@@ -47,8 +47,9 @@ import type { QuickLinkTarget } from './quick-create-dialogs';
 import { usePermission, useCanEdit, useCanDelete, useEngagementAccess } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useEngagementIntelInfraLinks } from '@/lib/hooks/use-intel';
-import { useRunbooks, useApplyRunbook, Runbook, RunbookItem } from '@/lib/hooks/use-runbooks';
-import { useConfigurableTypes, useTypeColor } from '@/lib/hooks/use-configurable-types';
+import { useRunbooks } from '@/lib/hooks/use-runbooks';
+import { ApplyRunbookDialog } from './apply-runbook-dialog';
+import { useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { IntelDetailDialog } from '@/components/intel/intel-detail-dialog';
 import { MoveTestCaseDialog } from '@/components/ui/move-testcase-dialog';
 import { LinkTooltip } from '@/components/ui/link-tooltip';
@@ -63,9 +64,6 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
-    Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from '@/components/ui/dialog';
-import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuPortal, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Link2 } from 'lucide-react';
@@ -75,9 +73,6 @@ import {
 import {
     Popover, PopoverContent, PopoverTrigger,
 } from '@/components/ui/popover';
-import {
-    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { TestCaseDetailSheet } from '@/components/engagements/testcase-detail-sheet';
 import { ChainLinksDialog } from '@/components/engagements/chain-links-section';
@@ -92,8 +87,7 @@ import {
     SortableContext, useSortable, verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { apiErrorMessage } from '@/lib/api';
-import { Spinner, PageLoader } from '@/components/ui/spinner';
+import { PageLoader } from '@/components/ui/spinner';
 import { testcaseCategoryIcon, typeBadgeStyle } from '@/lib/type-style';
 import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
@@ -139,13 +133,15 @@ interface TestCaseRowProps {
     onAddVaultItem: (target: QuickLinkTarget) => void;
     onAddCleanup: (target: QuickLinkTarget) => void;
     onMove?: (target: { id: string; title: string; parent_id: string | null }) => void;
+    /** Set when the caller may create test cases: apply a runbook under this row. */
+    onApplyRunbookHere?: (target: { id: string }) => void;
     noteItems?: NoteLinkRef[];
     isDraggable?: boolean;
     col?: (key: string) => boolean;
     onViewDetail?: (testcaseId: string) => void;
 }
 
-const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, isExpanded = false, onToggleExpand, onAddVaultItem, onAddCleanup, onMove, noteItems = [], isDraggable = false, col = () => true, onViewDetail }: TestCaseRowProps) => {
+const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, isExpanded = false, onToggleExpand, onAddVaultItem, onAddCleanup, onMove, onApplyRunbookHere, noteItems = [], isDraggable = false, col = () => true, onViewDetail }: TestCaseRowProps) => {
     const router = useRouter();
     const canEdit = useCanEdit(engagementId, 'testcase', testcase.created_by);
     const categoryColor = useTypeColor('testcase');
@@ -353,6 +349,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
 
                             <DropdownMenuSeparator className="bg-slate-800" />
                             {canEdit && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); onMove?.({ id: testcase.id, title: testcase.title, parent_id: testcase.parent_id }); }}><FolderTree className="h-4 w-4 mr-2" />Move in Tree</DropdownMenuItem>}
+                            {onApplyRunbookHere && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); onApplyRunbookHere({ id: testcase.id }); }}><GitBranch className="h-4 w-4 mr-2" />Apply Runbook Here…</DropdownMenuItem>}
                             {canEdit && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); router.push(`/testcases/${testcase.id}/edit?engagementId=${engagementId}&tab=testcases`); }}><Pencil className="h-4 w-4 mr-2" />Edit</DropdownMenuItem>}
                             {canDelete && <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={handleDelete}><Trash2 className="h-4 w-4 mr-2" />Delete</DropdownMenuItem>}
                         </DropdownMenuContent>
@@ -427,6 +424,7 @@ function testcaseListSpec() {
         status: { kind: 'enum', values: ['', 'pending', 'executed'], default: '' },
         result: { kind: 'enum', values: ['', 'passed', 'failed'], default: '' },
         det: { kind: 'array' },
+        rb: { kind: 'array' },
         by: { kind: 'string' },
         after: { kind: 'string' },
         sort: { kind: 'string', default: readPref('redwire_sort_engagement_testcases_field') || 'title' },
@@ -472,16 +470,17 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
         status: p.status as '' | 'pending' | 'executed',
         result: p.result as '' | 'passed' | 'failed',
         detection: p.det,
+        runbooks: p.rb,
         createdBy: createdByText, dateAfter: p.after,
     };
     type Filters = typeof filters;
     const setFilters = (next: Filters | ((prev: Filters) => Filters)) => {
         const f = typeof next === 'function' ? next(filters) : next;
         if (f.createdBy !== createdByText) setCreatedByText(f.createdBy);
-        setP({ cat: f.categories, tag: f.tags, status: f.status, result: f.result, det: f.detection, after: f.dateAfter });
+        setP({ cat: f.categories, tag: f.tags, status: f.status, result: f.result, det: f.detection, rb: f.runbooks, after: f.dateAfter });
     };
-    const hasActiveFilters = filters.categories.length > 0 || filters.tags.length > 0 || !!filters.status || !!filters.result || filters.detection.length > 0 || !!filters.createdBy || !!filters.dateAfter;
-    const clearFilters = () => setFilters({ categories: [], tags: [], status: '', result: '', detection: [], createdBy: '', dateAfter: '' });
+    const hasActiveFilters = filters.categories.length > 0 || filters.tags.length > 0 || !!filters.status || !!filters.result || filters.detection.length > 0 || filters.runbooks.length > 0 || !!filters.createdBy || !!filters.dateAfter;
+    const clearFilters = () => setFilters({ categories: [], tags: [], status: '', result: '', detection: [], runbooks: [], createdBy: '', dateAfter: '' });
     const toggleCategory = (cat: string) => setFilters(prev => ({
         ...prev,
         categories: prev.categories.includes(cat) ? prev.categories.filter(c => c !== cat) : [...prev.categories, cat],
@@ -507,6 +506,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
         executed: p.status ? p.status === 'executed' : undefined,
         result: (p.result || undefined) as 'passed' | 'failed' | undefined,
         detection: p.det,
+        source_runbook: p.rb,
         created_by: p.by || undefined,
         created_after: p.after || undefined,
         tree: isTreeView || undefined,
@@ -539,6 +539,9 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
     };
 
     const [showFilters, setShowFilters] = useState(false);
+    // Runbook names for the "From runbook" filter and its chips.
+    const { data: runbookOptions = [] } = useRunbooks(showFilters || p.rb.length > 0);
+    const runbookName = (id: string) => runbookOptions.find(r => r.id === id)?.name ?? 'Runbook';
     const { data: allTags = [] } = useTags('testcase');
     // Category options are the categories in use (free-form), colour-matched
     // to configurable types by name where available.
@@ -618,30 +621,10 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
         try { await updateTestCase.mutateAsync({ id: testcaseId, parent_id: newParentId }); toast.success('Test case moved'); setIsMoveDialogOpen(false); setMoveTarget(null); } catch (error) { toast.error(getErrorMessage(error, 'Failed to move test case')); }
     };
 
-    // Runbook import
-    const applyRunbook = useApplyRunbook();
+    // Runbook import (optionally under a row's test case)
     const [isImportRunbookOpen, setIsImportRunbookOpen] = useState(false);
-    // Only load the runbook catalogue when the import dialog is actually opened.
-    const { data: runbooksList = [] } = useRunbooks(isImportRunbookOpen);
-    const [importingRunbookId, setImportingRunbookId] = useState<string | null>(null);
-    const [rbImportSearch, setRbImportSearch] = useState('');
-    const [rbImportTypeFilter, setRbImportTypeFilter] = useState('');
-    const [previewRunbook, setPreviewRunbook] = useState<Runbook | null>(null);
-    const { data: runbookTypeConfigs = [] } = useConfigurableTypes('runbook');
-    const runbookTypeColors = useMemo(() => {
-        const map: Record<string, string> = {};
-        runbookTypeConfigs.forEach(t => { map[t.name] = t.color; });
-        return map;
-    }, [runbookTypeConfigs]);
-    const filteredImportRunbooks = useMemo(() => {
-        return runbooksList.filter(r => {
-            const matchesSearch = r.name.toLowerCase().includes(rbImportSearch.toLowerCase()) ||
-                (r.description || '').toLowerCase().includes(rbImportSearch.toLowerCase()) ||
-                (r.runbook_type || '').toLowerCase().includes(rbImportSearch.toLowerCase());
-            const matchesType = !rbImportTypeFilter || r.runbook_type === rbImportTypeFilter;
-            return matchesSearch && matchesType;
-        });
-    }, [runbooksList, rbImportSearch, rbImportTypeFilter]);
+    const [applyUnderId, setApplyUnderId] = useState<string | null>(null);
+    const handleApplyRunbookHere = (target: { id: string }) => { setApplyUnderId(target.id); setIsImportRunbookOpen(true); };
 
     const handleSort = (field: string) => {
         if (sortField === field) setSort(field, sortOrder === 'asc' ? 'desc' : 'asc');
@@ -745,6 +728,11 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                             {detection.label(k)}<X className="h-3 w-3" />
                         </Badge>
                     ))}
+                    {filters.runbooks.map(id => (
+                        <Badge key={id} className="bg-primary/10 text-primary border border-primary/20 text-[10px] gap-1 pr-1 cursor-pointer hover:bg-primary/20" onClick={() => setFilters(p => ({ ...p, runbooks: p.runbooks.filter(x => x !== id) }))}>
+                            Runbook: {runbookName(id)}<X className="h-3 w-3" />
+                        </Badge>
+                    ))}
                     {filters.createdBy && (
                         <Badge className="bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 text-[10px] gap-1 pr-1 cursor-pointer hover:bg-primary/20" onClick={() => setFilters(p => ({ ...p, createdBy: '' }))}>
                             By: {filters.createdBy}<X className="h-3 w-3" />
@@ -821,6 +809,18 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                                 triggerClassName="h-7"
                             />
                         </div>
+                        {/* From runbook */}
+                        <div className="flex flex-col gap-1.5">
+                            <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">From Runbook</span>
+                            <MultiSelectFilter
+                                label="Any runbook" icon={GitBranch} countNoun="runbook"
+                                options={runbookOptions.map(r => ({ value: r.id, label: r.name }))}
+                                selected={filters.runbooks}
+                                onChange={(ids) => setFilters(p => ({ ...p, runbooks: ids }))}
+                                searchPlaceholder="Search runbooks…"
+                                triggerClassName="h-7"
+                            />
+                        </div>
                         {/* Created By */}
                         <div className="flex flex-col gap-1.5">
                             <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">Created By</span>
@@ -870,7 +870,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                                 </TableHeader>
                                 <TableBody>
                                     {visibleTestCases.map(tc => (
-                                        <TestCaseRow key={tc.id} testcase={tc} engagementId={engagementId} depth={isTreeView ? tc.depth : 0} hasChildren={isTreeView && tc.children.length > 0} isExpanded={tcExpandedIds.has(tc.id)} onToggleExpand={toggleTcExpand} onAddVaultItem={onAddVaultItem} onAddCleanup={onAddCleanup} onMove={handleOpenMove} noteItems={notesByTestCase[tc.id] || []} isDraggable={isTreeView} col={col} onViewDetail={handleTestcaseClick} />
+                                        <TestCaseRow key={tc.id} testcase={tc} engagementId={engagementId} depth={isTreeView ? tc.depth : 0} hasChildren={isTreeView && tc.children.length > 0} isExpanded={tcExpandedIds.has(tc.id)} onToggleExpand={toggleTcExpand} onAddVaultItem={onAddVaultItem} onAddCleanup={onAddCleanup} onMove={handleOpenMove} onApplyRunbookHere={canCreateTestCase ? handleApplyRunbookHere : undefined} noteItems={notesByTestCase[tc.id] || []} isDraggable={isTreeView} col={col} onViewDetail={handleTestcaseClick} />
                                     ))}
                                 </TableBody>
                             </Table>
@@ -890,132 +890,12 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
         <MoveTestCaseDialog open={isMoveDialogOpen} onOpenChange={(open) => { setIsMoveDialogOpen(open); if (!open) setMoveTarget(null); }} testcases={moveCandidates} movingTestCase={moveTarget} isMoving={updateTestCase.isPending} onMove={handleMove} />
 
         {/* Import Runbook Dialog */}
-        <Dialog open={isImportRunbookOpen} onOpenChange={(open) => { setIsImportRunbookOpen(open); if (!open) { setPreviewRunbook(null); setRbImportSearch(''); setRbImportTypeFilter(''); } }}>
-            <DialogContent className="max-w-4xl">
-                <DialogHeader>
-                    <DialogTitle className="text-white flex items-center gap-2"><GitBranch className="h-5 w-5 text-primary" />Import Runbook</DialogTitle>
-                    <DialogDescription>Browse runbooks, preview their contents, then apply to create test cases.</DialogDescription>
-                </DialogHeader>
-                <div className="grid grid-cols-5 gap-4 min-h-[400px] max-h-[65vh]">
-                    {/* Left panel: search + list */}
-                    <div className="col-span-2 flex flex-col gap-3 overflow-hidden">
-                        <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
-                            <Input
-                                placeholder="Search runbooks…"
-                                value={rbImportSearch}
-                                onChange={e => setRbImportSearch(e.target.value)}
-                                className="pl-9 bg-slate-800/50 border-slate-700 text-sm"
-                            />
-                        </div>
-                        {runbookTypeConfigs.length > 0 && (
-                            <Select
-                                value={rbImportTypeFilter || 'all'}
-                                onValueChange={val => setRbImportTypeFilter(val === 'all' ? '' : val)}
-                            >
-                                <SelectTrigger className="h-9 bg-slate-800/50 border-slate-700 text-sm">
-                                    <SelectValue placeholder="All Types" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">All Types</SelectItem>
-                                    {runbookTypeConfigs.map(t => (
-                                        <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        )}
-                        <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
-                            {filteredImportRunbooks.length === 0 ? (
-                                <div className="text-center py-8 text-slate-500"><GitBranch className="h-10 w-10 mx-auto mb-2 opacity-20" /><p className="text-sm">{runbooksList.length === 0 ? 'No runbooks available' : 'No runbooks match'}</p></div>
-                            ) : (
-                                filteredImportRunbooks.map(rb => {
-                                    const isSelected = previewRunbook?.id === rb.id;
-                                    const typeColor = rb.runbook_type ? (runbookTypeColors[rb.runbook_type] || '#a855f7') : null;
-                                    return (
-                                        <button
-                                            key={rb.id}
-                                            onClick={() => setPreviewRunbook(rb)}
-                                            className={cn(
-                                                'w-full text-left px-3 py-2.5 rounded-lg border transition-all',
-                                                isSelected
-                                                    ? 'border-primary/50 bg-primary/10'
-                                                    : 'border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
-                                            )}
-                                        >
-                                            <div className="flex items-center gap-2">
-                                                <GitBranch className="h-3.5 w-3.5 text-primary shrink-0" />
-                                                <span className="text-sm font-medium text-white truncate flex-1">{rb.name}</span>
-                                                <Badge variant="secondary" className="text-[10px] shrink-0">{rb.items.length}</Badge>
-                                            </div>
-                                            <div className="flex items-center gap-2 mt-1">
-                                                {rb.runbook_type && typeColor && (
-                                                    <Badge variant="outline" className="text-[10px] py-0 px-1.5" style={{ backgroundColor: `${typeColor}15`, color: typeColor, borderColor: `${typeColor}33` }}>
-                                                        {rb.runbook_type}
-                                                    </Badge>
-                                                )}
-                                                {rb.description && <span className="text-[11px] text-slate-500 truncate">{rb.description}</span>}
-                                            </div>
-                                        </button>
-                                    );
-                                })
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Right panel: preview */}
-                    <div className="col-span-3 border-l border-slate-800 pl-4 flex flex-col overflow-hidden">
-                        {!previewRunbook ? (
-                            <div className="flex-1 flex items-center justify-center text-slate-500">
-                                <div className="text-center">
-                                    <GitBranch className="h-10 w-10 mx-auto mb-3 opacity-20" />
-                                    <p className="text-sm">Select a runbook to preview</p>
-                                </div>
-                            </div>
-                        ) : (
-                            <>
-                                <div className="mb-3">
-                                    <h3 className="text-base font-semibold text-white">{previewRunbook.name}</h3>
-                                    <div className="flex items-center gap-2 mt-1">
-                                        {previewRunbook.runbook_type && (() => {
-                                            const c = runbookTypeColors[previewRunbook.runbook_type] || '#a855f7';
-                                            return <Badge variant="outline" className="text-[10px]" style={{ backgroundColor: `${c}15`, color: c, borderColor: `${c}33` }}>{previewRunbook.runbook_type}</Badge>;
-                                        })()}
-                                        <Badge variant="secondary" className="text-[10px]">{previewRunbook.items.length} items</Badge>
-                                    </div>
-                                    {previewRunbook.description && <p className="text-xs text-slate-400 mt-1.5">{previewRunbook.description}</p>}
-                                </div>
-                                <div className="flex-1 overflow-y-auto border border-slate-800 rounded-lg p-3 space-y-0.5">
-                                    <RunbookPreviewTree items={previewRunbook.items} typeColors={runbookTypeColors} />
-                                </div>
-                                <div className="mt-3 flex justify-end">
-                                    <Button
-                                        className="bg-primary hover:bg-primary/90 text-white gap-2"
-                                        disabled={importingRunbookId === previewRunbook.id}
-                                        onClick={async () => {
-                                            setImportingRunbookId(previewRunbook.id);
-                                            try {
-                                                await applyRunbook.mutateAsync({ runbookId: previewRunbook.id, engagementId });
-                                                toast.success(`Runbook "${previewRunbook.name}" applied — ${previewRunbook.items.length} test cases created`);
-                                                setIsImportRunbookOpen(false);
-                                                setPreviewRunbook(null);
-                                            } catch (err) {
-                                                toast.error(apiErrorMessage(err, 'Failed to apply runbook'));
-                                            } finally {
-                                                setImportingRunbookId(null);
-                                            }
-                                        }}
-                                    >
-                                        {importingRunbookId === previewRunbook.id ? <Spinner /> : <GitBranch className="h-4 w-4" />}
-                                        Apply Runbook
-                                    </Button>
-                                </div>
-                            </>
-                        )}
-                    </div>
-                </div>
-                <DialogFooter><Button variant="ghost" onClick={() => setIsImportRunbookOpen(false)}>Cancel</Button></DialogFooter>
-            </DialogContent>
-        </Dialog>
+        <ApplyRunbookDialog
+            open={isImportRunbookOpen}
+            onOpenChange={(open) => { setIsImportRunbookOpen(open); if (!open) setApplyUnderId(null); }}
+            engagementId={engagementId}
+            initialParentId={applyUnderId}
+        />
         <TestCaseDetailSheet
             testcaseId={selectedTestcaseId}
             engagementId={engagementId}
@@ -1026,57 +906,4 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
 
         </>
     );
-}
-
-// ─── RunbookPreviewTree: renders a runbook's template hierarchy ──
-function RunbookPreviewTree({ items, typeColors, depth = 0 }: { items: RunbookItem[]; typeColors: Record<string, string>; depth?: number }) {
-    // Build tree from flat items
-    const tree = useMemo(() => {
-        if (depth > 0) return []; // only build at root level
-        const map = new Map<string, RunbookItem & { children: RunbookItem[] }>();
-        const roots: (RunbookItem & { children: RunbookItem[] })[] = [];
-        for (const item of items) {
-            map.set(item.id, { ...item, children: [] });
-        }
-        for (const item of items) {
-            const node = map.get(item.id)!;
-            if (item.parent_id && map.has(item.parent_id)) {
-                map.get(item.parent_id)!.children.push(node);
-            } else {
-                roots.push(node);
-            }
-        }
-        const sortAll = (nodes: typeof roots) => {
-            nodes.sort((a, b) => a.sort_order - b.sort_order);
-            nodes.forEach(n => sortAll(n.children as typeof roots));
-        };
-        sortAll(roots);
-        return roots;
-    }, [items, depth]);
-
-    const renderNodes = (nodes: (RunbookItem & { children: RunbookItem[] })[], d: number) => (
-        <div className="space-y-0.5">
-            {nodes.map(item => {
-                const catColor = typeColors[item.template?.category || ''] || '#06b6d4';
-                return (
-                    <div key={item.id}>
-                        <div
-                            className="flex items-center gap-2 py-1.5 px-2 rounded-md hover:bg-slate-800/40"
-                            style={{ paddingLeft: `${d * 20 + 8}px` }}
-                        >
-                            {item.children.length > 0 && <ChevronRight className="h-3.5 w-3.5 text-slate-500" />}
-                            {item.children.length === 0 && <div className="w-3.5" />}
-                            <span className="text-sm text-white">{item.template?.title || 'Unknown template'}</span>
-                            <Badge variant="outline" className="ml-auto text-[10px]" style={{ backgroundColor: `${catColor}15`, color: catColor, borderColor: `${catColor}33` }}>
-                                {item.template?.category || '—'}
-                            </Badge>
-                        </div>
-                        {item.children.length > 0 && renderNodes(item.children as (RunbookItem & { children: RunbookItem[] })[], d + 1)}
-                    </div>
-                );
-            })}
-        </div>
-    );
-
-    return <>{renderNodes(tree, 0)}</>;
 }

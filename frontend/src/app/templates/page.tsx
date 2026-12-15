@@ -125,14 +125,19 @@ import {
     Palette,
     AlertTriangle,
     FileType2,
+    Copy,
 } from 'lucide-react';
 import { MarkingProfilesManager } from '@/components/marking/marking-profiles-manager';
 import { WordTemplatesTab } from '@/components/templates/word-templates-tab';
+import { TemplateAttackCoverage } from '@/components/templates/template-attack-coverage';
+import { Radar as RadarIcon } from 'lucide-react';
 import { useReportDocxTemplates } from '@/lib/hooks/use-report-docx-templates';
 import { useMarkingProfiles } from '@/lib/hooks/use-marking-profiles';
 import { PageLoader } from '@/components/ui/spinner';
 import { TemplateStatusBadge } from '@/components/templates/template-status-badge';
 import { LibraryTab, libraryListSpec, type LibraryConfig, type LibraryQuery } from '@/components/templates/library-tab';
+import { PreviewReviewPanel, ReviewerFeedbackBanner, TemplateAuthorship } from '@/components/templates/template-review';
+import { useTemplateDuplicate } from '@/lib/hooks/use-template-duplicate';
 import { activate } from '@/lib/a11y';
 import { track } from '@/lib/usage-features';
 
@@ -190,7 +195,7 @@ function RunbookTreePreview({ items, depth = 0, categoryColor }: { items: Runboo
 // ═══════════════════════════════════════════════════════════════════
 // ─── Server-side paging controls ───
 const TAB_SPEC = {
-    tab: { kind: 'enum', values: ['findings', 'testcases', 'runbooks', 'report-layouts', 'report-themes', 'word-templates', 'marking-profiles'], default: 'findings' },
+    tab: { kind: 'enum', values: ['findings', 'testcases', 'runbooks', 'report-layouts', 'report-themes', 'word-templates', 'marking-profiles', 'attack-coverage'], default: 'findings' },
 } satisfies ParamSpec;
 const FT_SORTS = ['title', 'status', 'category', 'updated_at', 'usage_count'] as const;
 const RB_SORTS = ['name', 'status', 'runbook_type', 'updated_at', 'usage_count'] as const;
@@ -200,7 +205,7 @@ const RB_SPEC = libraryListSpec(RB_SORTS, '');
 
 const pageParams = (q: LibraryQuery) => ({
     q: q.q, status: q.status, mine_only: q.mine_only, sort_by: q.sort_by, sort_order: q.sort_order,
-    page: q.page, pageSize: q.pageSize,
+    page: q.page, pageSize: q.pageSize, unused: q.unused, stale: q.stale,
 });
 
 const FT_LIBRARY: LibraryConfig<FindingTemplate> = {
@@ -314,6 +319,24 @@ function Templates() {
     const ftGrandTotal = useFindingTemplatesPaged({ pageSize: 1 }).data?.total ?? 0;
     const tcGrandTotal = useTestCaseTemplatesPaged({ pageSize: 1 }).data?.total ?? 0;
     const rbGrandTotal = useRunbooksPaged({ pageSize: 1 }).data?.total ?? 0;
+    // Submissions awaiting review. The reviewers are the library's manage
+    // permission holders (any of them may approve or reject any submission),
+    // so for them this is every SUBMITTED row; others see no count.
+    const ftPending = useFindingTemplatesPaged({ status: 'SUBMITTED', pageSize: 1 }).data?.total ?? 0;
+    const tcPending = useTestCaseTemplatesPaged({ status: 'SUBMITTED', pageSize: 1 }).data?.total ?? 0;
+    const rbPending = useRunbooksPaged({ status: 'SUBMITTED', pageSize: 1 }).data?.total ?? 0;
+    const pendingBadge = (canReview: boolean, n: number) => canReview && n > 0 && (
+        <Badge variant="outline" title={`${n} awaiting review`} aria-label={`${n} awaiting review`}
+            className="h-5 px-1.5 text-xs bg-amber-400 text-amber-950 border-transparent">
+            {n} to review
+        </Badge>
+    );
+    const { duplicate, isPending: duplicating } = useTemplateDuplicate();
+    const duplicateButton = (onClick: () => void) => (
+        <Button variant="outline" className="gap-2 border-slate-700" disabled={duplicating} onClick={onClick}>
+            <Copy className="h-4 w-4" /> Duplicate
+        </Button>
+    );
 
 
     const filteredRLT = reportLayoutTemplates.filter(t =>
@@ -372,21 +395,24 @@ function Templates() {
 
                 {/* Tabs */}
                 <Tabs value={tabState.tab} onValueChange={(tab) => setTabState({ tab })} className="space-y-4">
-                    <TabsList className="bg-slate-800/50 border border-slate-700">
+                    <TabsList className="bg-slate-800/50 border border-slate-700 h-auto flex-wrap justify-start">
                         <TabsTrigger value="findings" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2" {...track('template.tab.switch')}>
                             <FileText className="h-4 w-4" />
                             Finding Templates
                             <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{ftGrandTotal}</Badge>
+                            {pendingBadge(canManageFT, ftPending)}
                         </TabsTrigger>
                         <TabsTrigger value="testcases" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2" {...track('template.tab.switch')}>
                             <ClipboardList className="h-4 w-4" />
                             Test Case Templates
                             <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{tcGrandTotal}</Badge>
+                            {pendingBadge(canManageTCT, tcPending)}
                         </TabsTrigger>
                         <TabsTrigger value="runbooks" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2" {...track('template.tab.switch')}>
                             <GitBranch className="h-4 w-4" />
                             Runbooks
                             <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{rbGrandTotal}</Badge>
+                            {pendingBadge(canManageRB, rbPending)}
                         </TabsTrigger>
                         <TabsTrigger value="report-layouts" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2" {...track('template.tab.switch')}>
                             <LayoutTemplate className="h-4 w-4" />
@@ -407,6 +433,10 @@ function Templates() {
                             <ShieldAlert className="h-4 w-4" />
                             Marking Profiles
                             <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{markingProfiles.length}</Badge>
+                        </TabsTrigger>
+                        <TabsTrigger value="attack-coverage" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2" {...track('template.tab.switch')}>
+                            <RadarIcon className="h-4 w-4" />
+                            ATT&amp;CK Coverage
                         </TabsTrigger>
                     </TabsList>
 
@@ -611,6 +641,15 @@ function Templates() {
                                                                         >
                                                                             <Pencil className="h-4 w-4" />
                                                                         </Button>
+                                                                        <Button aria-label="Duplicate" title="Duplicate"
+                                                                            variant="ghost"
+                                                                            size="icon"
+                                                                            className="h-8 w-8 text-slate-400 hover:text-white"
+                                                                            disabled={duplicating}
+                                                                            onClick={e => { e.stopPropagation(); duplicate({ kind: 'report-theme', record: theme }); }}
+                                                                        >
+                                                                            <Copy className="h-4 w-4" />
+                                                                        </Button>
                                                                         <Button aria-label="Delete"
                                                                             variant="ghost"
                                                                             size="icon"
@@ -642,6 +681,11 @@ function Templates() {
                     <TabsContent value="marking-profiles">
                         <MarkingProfilesManager />
                     </TabsContent>
+
+                    {/* ─── ATT&CK coverage of the test case + finding template libraries ─── */}
+                    <TabsContent value="attack-coverage">
+                        <TemplateAttackCoverage />
+                    </TabsContent>
                 </Tabs>
 
                 {/* ─── View Finding Template Dialog ─── */}
@@ -652,6 +696,7 @@ function Templates() {
                                 <span>{viewingFT?.title}</span>
                                 {viewingFT && <TemplateStatusBadge status={viewingFT.status} />}
                             </DialogTitle>
+                            {viewingFT && <TemplateAuthorship item={viewingFT} />}
                             {viewingFT?.category && (() => {
                                 return (
                                     <Badge variant="outline" className="w-fit" style={typeBadgeStyle(findingCategoryColor(viewingFT.category))}>
@@ -662,15 +707,8 @@ function Templates() {
                         </DialogHeader>
                         {viewingFT && (
                             <div className="space-y-5">
-                                {viewingFT.status === 'DRAFT' && viewingFT.review_note && viewingFT.created_by === user?.id && (
-                                    <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/5 p-4">
-                                        <div className="flex items-center gap-2 mb-2">
-                                            <AlertTriangle className="h-4 w-4 text-yellow-400" />
-                                            <span className="text-xs uppercase tracking-wide text-yellow-400 font-medium">Reviewer Feedback</span>
-                                        </div>
-                                        <p className="text-sm text-slate-200 whitespace-pre-wrap">{viewingFT.review_note}</p>
-                                    </div>
-                                )}
+                                <PreviewReviewPanel key={viewingFT.id} config={FT_LIBRARY} item={viewingFT} canReview={canManageFT} onDone={() => setViewingFT(null)} />
+                                <ReviewerFeedbackBanner status={viewingFT.status} note={viewingFT.created_by === user?.id ? viewingFT.review_note : null} />
                                 <div>
                                     <Label className="text-slate-400 text-xs uppercase tracking-wide">Description</Label>
                                     <div className="mt-1 rounded-lg bg-slate-800/30 p-4 border border-slate-800">
@@ -721,6 +759,7 @@ function Templates() {
                         )}
                         <DialogFooter>
                             <Button variant="ghost" onClick={() => setViewingFT(null)}>Close</Button>
+                            {viewingFT && duplicateButton(() => { const record = viewingFT; setViewingFT(null); duplicate({ kind: 'finding', record }); })}
                             {viewingFT && (() => {
                                 const isOwner = viewingFT.created_by === user?.id;
                                 const canEditDialog =
@@ -748,6 +787,7 @@ function Templates() {
                                 <span>{viewingTC?.title}</span>
                                 {viewingTC && <TemplateStatusBadge status={viewingTC.status} />}
                             </DialogTitle>
+                            {viewingTC && <TemplateAuthorship item={viewingTC} />}
                             {viewingTC?.category && (() => {
                                 return (
                                     <Badge variant="outline" className="w-fit" style={typeBadgeStyle(testcaseCategoryColor(viewingTC.category))}>
@@ -758,15 +798,8 @@ function Templates() {
                         </DialogHeader>
                         {viewingTC && (
                             <div className="space-y-5">
-                                {viewingTC.status === 'DRAFT' && viewingTC.review_note && viewingTC.created_by === user?.id && (
-                                    <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/5 p-4">
-                                        <div className="flex items-center gap-2 mb-2">
-                                            <AlertTriangle className="h-4 w-4 text-yellow-400" />
-                                            <span className="text-xs uppercase tracking-wide text-yellow-400 font-medium">Reviewer Feedback</span>
-                                        </div>
-                                        <p className="text-sm text-slate-200 whitespace-pre-wrap">{viewingTC.review_note}</p>
-                                    </div>
-                                )}
+                                <PreviewReviewPanel key={viewingTC.id} config={TC_LIBRARY} item={viewingTC} canReview={canManageTCT} onDone={() => setViewingTC(null)} />
+                                <ReviewerFeedbackBanner status={viewingTC.status} note={viewingTC.created_by === user?.id ? viewingTC.review_note : null} />
                                 <div>
                                     <Label className="text-slate-400 text-xs uppercase tracking-wide">Description</Label>
                                     <div className="mt-1 rounded-lg bg-slate-800/30 p-4 border border-slate-800">
@@ -809,6 +842,7 @@ function Templates() {
                         )}
                         <DialogFooter>
                             <Button variant="ghost" onClick={() => setViewingTC(null)}>Close</Button>
+                            {viewingTC && duplicateButton(() => { const record = viewingTC; setViewingTC(null); duplicate({ kind: 'testcase', record }); })}
                             {viewingTC && (() => {
                                 const isOwner = viewingTC.created_by === user?.id;
                                 const canEditDialog =
@@ -837,18 +871,12 @@ function Templates() {
                                 <span>{viewingRB?.name}</span>
                                 {viewingRB && <TemplateStatusBadge status={viewingRB.status} />}
                             </DialogTitle>
+                            {viewingRB && <TemplateAuthorship item={viewingRB} />}
                         </DialogHeader>
                         {viewingRB && (
                             <div className="space-y-5">
-                                {viewingRB.status === 'DRAFT' && viewingRB.review_note && viewingRB.created_by === user?.id && (
-                                    <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/5 p-4">
-                                        <div className="flex items-center gap-2 mb-2">
-                                            <AlertTriangle className="h-4 w-4 text-yellow-400" />
-                                            <span className="text-xs uppercase tracking-wide text-yellow-400 font-medium">Reviewer Feedback</span>
-                                        </div>
-                                        <p className="text-sm text-slate-200 whitespace-pre-wrap">{viewingRB.review_note}</p>
-                                    </div>
-                                )}
+                                <PreviewReviewPanel key={viewingRB.id} config={RB_LIBRARY} item={viewingRB} canReview={canManageRB} onDone={() => setViewingRB(null)} />
+                                <ReviewerFeedbackBanner status={viewingRB.status} note={viewingRB.created_by === user?.id ? viewingRB.review_note : null} />
                                 {viewingRB.description && (
                                     <div>
                                         <Label className="text-slate-400 text-xs uppercase tracking-wide">Description</Label>
@@ -881,6 +909,7 @@ function Templates() {
                         )}
                         <DialogFooter>
                             <Button variant="ghost" onClick={() => setViewingRB(null)}>Close</Button>
+                            {viewingRB && duplicateButton(() => { const record = viewingRB; setViewingRB(null); duplicate({ kind: 'runbook', record }); })}
                             {viewingRB && (() => {
                                 const isOwner = viewingRB.created_by === user?.id;
                                 const canEditDialog =
@@ -942,6 +971,7 @@ function Templates() {
                         )}
                         <DialogFooter>
                             <Button variant="ghost" onClick={() => setViewingRLT(null)}>Close</Button>
+                            {canManageRLT && viewingRLT && duplicateButton(() => { const record = viewingRLT; setViewingRLT(null); duplicate({ kind: 'report-layout', record }); })}
                             {canManageRLT && viewingRLT && (
                                 <Button type="submit"
                                     className="bg-primary hover:bg-primary/90 text-white"

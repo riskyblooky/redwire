@@ -59,7 +59,7 @@ def _result_clause(values):
 
 def _testcase_list_filters(current_user: User, engagement_id, category, tag, executed, result,
                            created_by, created_after, term, detection=None, client_engs=None,
-                           created_before=None) -> list:
+                           created_before=None, source_runbook=None) -> list:
     """The WHERE clauses of the test-case list (shared with its facets).
     ``engagement_id`` is one id or several; ``result`` one value of
     RESULT_FILTERS or several (any of them); ``client_engs`` is the client
@@ -81,6 +81,8 @@ def _testcase_list_filters(current_user: User, engagement_id, category, tag, exe
         filters.append(_result_clause(results))
     if detection:
         filters.append(TestCase.detection_result.in_(detection))
+    if source_runbook:
+        filters.append(TestCase.source_runbook_id.in_(source_runbook))
     if created_by:
         filters.append(TestCase.created_by.in_(
             select(User.id).where(User.username.ilike(listing.contains_pattern(created_by), escape="\\"))))
@@ -111,6 +113,7 @@ async def get_testcases(
     result: Optional[List[Literal["passed", "failed", "no_result", "not_run"]]] = Query(
         None, description="Run and passed / failed / with no result, or not run; any of them."),
     detection: Optional[List[str]] = Query(None, description="Detection result keys; any of them."),
+    source_runbook: Optional[List[str]] = Query(None, description="Runbook ids the test cases were applied from; any of them."),
     created_by: Optional[str] = Query(None, max_length=100, description="Creator username contains."),
     created_after: Optional[date] = Query(None, description="Created on or after this day (UTC)."),
     created_before: Optional[date] = Query(None, description="Created on or before this day (UTC)."),
@@ -134,6 +137,8 @@ async def get_testcases(
     engagement_id, client_id = as_list(engagement_id), as_list(client_id)
     check_count("engagement_id", engagement_id)
     check_count("client_id", client_id)
+    source_runbook = as_list(source_runbook)
+    check_count("source_runbook", source_runbook)
     await require_engagements(current_user, engagement_id, Permission.TESTCASE_VIEW, db, action="view test cases in this engagement")
     client_engs = await client_engagements(current_user, client_id, include_descendants, db)
     from models.discussion import Thread
@@ -158,7 +163,7 @@ async def get_testcases(
 
     filters = _testcase_list_filters(current_user, engagement_id, category, tag, executed, result,
                                      created_by, created_after, page.q, detection, client_engs,
-                                     created_before)
+                                     created_before, source_runbook)
     if tree:
         # A root: no parent, or one outside this engagement (shown at the top).
         parent = aliased(TestCase)
@@ -352,11 +357,23 @@ async def create_testcase(
     # Extract tag_ids and attack_technique_ids before creating the model
     tag_ids = testcase_data.tag_ids
     attack_technique_ids = testcase_data.attack_technique_ids
-    testcase_dict = testcase_data.model_dump(exclude={"tag_ids", "attack_technique_ids"})
+    testcase_dict = testcase_data.model_dump(exclude={"tag_ids", "attack_technique_ids", "template_id"})
     if testcase_dict.get("detection_result") is None:
         testcase_dict.pop("detection_result", None)  # the database default
     else:
         await _assert_detection_result(db, testcase_dict["detection_result"])
+
+    # The template it was made from: only one the caller can see (the
+    # picker's own rule, so the id can't probe for drafts).
+    if testcase_data.template_id:
+        from routers.testcase_templates import _get_visible_template
+        from utils.template_revisions import current_revision_number
+        try:
+            tmpl = await _get_visible_template(testcase_data.template_id, db, current_user)
+        except HTTPException:
+            raise HTTPException(status_code=400, detail="Test case template not found")
+        testcase_dict["source_template_id"] = tmpl.id
+        testcase_dict["source_template_revision"] = await current_revision_number(db, "testcase", tmpl.id)
 
     db_testcase = TestCase(
         id=str(uuid.uuid4()),

@@ -578,9 +578,11 @@ async def create_finding(
     if finding_data.intel_item_id:
         source_intel = await _intel_item_for_new_finding(finding_data.intel_item_id, current_user, db)
 
+    from utils.template_revisions import current_revision_number
     new_finding = Finding(
         **finding_dict,
         source_template_id=source_template_id,
+        source_template_revision=await current_revision_number(db, "finding", source_template_id),
         created_by=current_user.id
     )
     statuses = await status_roles.finding_statuses(db)

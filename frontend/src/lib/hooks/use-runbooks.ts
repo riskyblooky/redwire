@@ -70,6 +70,10 @@ export interface RunbookPageParams {
     runbook_type?: string;
     status?: string;
     mine_only?: boolean;
+    /** Never applied and no record made from it. */
+    unused?: boolean;
+    /** Not updated in the last 12 months. */
+    stale?: boolean;
     sort_by?: string;
     sort_order?: 'asc' | 'desc';
     page?: number;
@@ -78,9 +82,9 @@ export interface RunbookPageParams {
 
 /** Server-paged + server-searched runbooks. Returns { items, total }. */
 export function useRunbooksPaged(params: RunbookPageParams = {}) {
-    const { q, runbook_type, status, mine_only, sort_by = 'name', sort_order = 'asc', page = 1, pageSize = 20 } = params;
+    const { q, runbook_type, status, mine_only, unused, stale, sort_by = 'name', sort_order = 'asc', page = 1, pageSize = 20 } = params;
     return useQuery({
-        queryKey: ['runbooks', 'paged', { q, runbook_type, status, mine_only, sort_by, sort_order, page, pageSize }],
+        queryKey: ['runbooks', 'paged', { q, runbook_type, status, mine_only, unused, stale, sort_by, sort_order, page, pageSize }],
         queryFn: async () => {
             const res = await api.get<ListEnvelope<Runbook>>('/runbooks', {
                 params: {
@@ -88,6 +92,8 @@ export function useRunbooksPaged(params: RunbookPageParams = {}) {
                     runbook_type: runbook_type || undefined,
                     status: status && status !== 'ALL' ? status : undefined,
                     mine: mine_only || undefined,
+                    unused: unused || undefined,
+                    stale: stale || undefined,
                     sort_by, sort_order,
                     skip: (Math.max(1, page) - 1) * pageSize,
                     limit: pageSize,
@@ -196,13 +202,19 @@ export const useUnarchiveRunbook = rbAction('unarchive');
 export function useApplyRunbook() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async ({ runbookId, engagementId, parentTestcaseId }: {
+        mutationFn: async ({ runbookId, engagementId, parentTestcaseId, itemIds }: {
             runbookId: string;
             engagementId: string;
+            /** Nest the created test cases under this one (same engagement). */
             parentTestcaseId?: string;
+            /** Only these runbook items (omit for all). A left-out item is
+             *  skipped; its chosen descendants attach to the nearest chosen
+             *  ancestor, else the parent test case / top level. */
+            itemIds?: string[];
         }) => {
             const { data } = await api.post<void>(`/runbooks/${runbookId}/apply/${engagementId}`, {
                 parent_testcase_id: parentTestcaseId ?? null,
+                ...(itemIds ? { item_ids: itemIds } : {}),
             });
             return data;
         },

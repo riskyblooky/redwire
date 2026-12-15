@@ -26,6 +26,13 @@ export interface FindingTemplate {
     published_at: string | null;
     published_by: string | null;
     review_note: string | null;
+    // Defaults the picker pre-fills on a new finding (null: the form's own).
+    default_severity: string | null;
+    default_cvss_score: number | null;
+    default_cvss_vector: string | null;
+    default_score_model: string | null;
+    default_score_inputs: Record<string, unknown> | null;
+    default_tag_ids: string[];
 }
 
 export function useFindingTemplate(id?: string) {
@@ -45,6 +52,10 @@ export interface TemplatePageParams {
     category?: string;   // 'all' or '' => omitted
     status?: string;     // 'ALL' or '' => omitted
     mine_only?: boolean;
+    /** Never applied and no record made from it. */
+    unused?: boolean;
+    /** Not updated in the last 12 months. */
+    stale?: boolean;
     sort_by?: string;
     sort_order?: 'asc' | 'desc';
     page?: number;       // 1-based
@@ -54,9 +65,9 @@ export interface TemplatePageParams {
 /** Server-paged + server-searched finding templates. Returns { items, total };
  *  total counts every match so the UI can page the full set. */
 export function useFindingTemplatesPaged(params: TemplatePageParams = {}) {
-    const { q, category, status, mine_only, sort_by = 'title', sort_order = 'asc', page = 1, pageSize = 20 } = params;
+    const { q, category, status, mine_only, unused, stale, sort_by = 'title', sort_order = 'asc', page = 1, pageSize = 20 } = params;
     return useQuery({
-        queryKey: ['finding-templates', 'paged', { q, category, status, mine_only, sort_by, sort_order, page, pageSize }],
+        queryKey: ['finding-templates', 'paged', { q, category, status, mine_only, unused, stale, sort_by, sort_order, page, pageSize }],
         queryFn: async () => {
             const res = await api.get<ListEnvelope<FindingTemplate>>('/finding-templates', {
                 params: {
@@ -64,6 +75,8 @@ export function useFindingTemplatesPaged(params: TemplatePageParams = {}) {
                     category: category && category !== 'all' ? category : undefined,
                     status: status && status !== 'ALL' ? status : undefined,
                     mine: mine_only || undefined,
+                    unused: unused || undefined,
+                    stale: stale || undefined,
                     sort_by, sort_order,
                     skip: (Math.max(1, page) - 1) * pageSize,
                     limit: pageSize,
@@ -96,6 +109,12 @@ export interface FindingTemplateInput {
     mitigations?: string | null;
     references?: string | null;
     attack_technique_ids?: string[];
+    default_severity?: string | null;
+    default_cvss_score?: number | null;
+    default_cvss_vector?: string | null;
+    default_score_model?: string | null;
+    default_score_inputs?: Record<string, unknown> | null;
+    default_tag_ids?: string[] | null;
 }
 
 export function useCreateFindingTemplate() {

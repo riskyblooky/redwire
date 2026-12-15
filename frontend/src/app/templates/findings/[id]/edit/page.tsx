@@ -17,7 +17,11 @@ import { useState } from 'react';
 import type { AiDraftTarget } from '@/lib/types';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth-store';
-import { useFindingTemplate, useCreateFindingTemplate, useUpdateFindingTemplate } from '@/lib/hooks/use-finding-templates';
+import { useFindingTemplate, useCreateFindingTemplate, useUpdateFindingTemplate, useSubmitFindingTemplate } from '@/lib/hooks/use-finding-templates';
+import { useTemplateWorkflow } from '@/lib/hooks/use-template-workflow';
+import { useTemplateDuplicate } from '@/lib/hooks/use-template-duplicate';
+import { TemplateStatusBadge } from '@/components/templates/template-status-badge';
+import { ReviewerFeedbackBanner } from '@/components/templates/template-review';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { MarkdownEditor } from '@/components/ui/markdown-editor';
 import { Button } from '@/components/ui/button';
@@ -36,8 +40,14 @@ import {
     ArrowLeft,
     Save,
     FileText,
+    Send,
+    Copy,
 } from 'lucide-react';
 import { TechniquePicker } from '@/components/ui/technique-picker';
+import {
+    EMPTY_TEMPLATE_DEFAULTS, FindingTemplateDefaultsCard, templateDefaultsOf, templateDefaultsPayload,
+    type FindingTemplateDefaults,
+} from '@/components/templates/finding-template-defaults';
 import { apiErrorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -60,6 +70,9 @@ export default function FindingTemplateEditPage() {
     const { data: template, isLoading } = useFindingTemplate(templateId);
     const createTemplate = useCreateFindingTemplate();
     const updateTemplate = useUpdateFindingTemplate();
+    const submitTemplate = useSubmitFindingTemplate();
+    const reviewed = useTemplateWorkflow().require_review.finding;
+    const { duplicate, isPending: duplicating } = useTemplateDuplicate();
 
     // Allow:
     //  - any user to create a new template (it starts as DRAFT)
@@ -87,6 +100,7 @@ export default function FindingTemplateEditPage() {
     const [mitigations, setMitigations] = useState('');
     const [references, setReferences] = useState('');
     const [attackTechniqueIds, setAttackTechniqueIds] = useState<string[]>([]);
+    const [defaults, setDefaults] = useState<FindingTemplateDefaults>(EMPTY_TEMPLATE_DEFAULTS);
     // Draft with AI: the saved template is loaded server-side by its id; the
     // form's values go along too (unsaved edits, or a new template).
     const draftTarget = (field: string, label: string): AiDraftTarget => {
@@ -97,9 +111,10 @@ export default function FindingTemplateEditPage() {
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const [initialSnapshot, setInitialSnapshot] = useState(() => JSON.stringify({
         title: '', category: '', description: '', impact: '', mitigations: '', references: '', attackTechniqueIds: [] as string[],
+        defaults: EMPTY_TEMPLATE_DEFAULTS,
     }));
 
-    const currentSnapshot = JSON.stringify({ title, category, description, impact, mitigations, references, attackTechniqueIds });
+    const currentSnapshot = JSON.stringify({ title, category, description, impact, mitigations, references, attackTechniqueIds, defaults });
     // Refetches (focus, invalidation) reseed only while nothing is edited.
     useFormFromQuery(template, (template) => {
         setTitle(template.title);
@@ -109,6 +124,7 @@ export default function FindingTemplateEditPage() {
         setMitigations(template.mitigations || '');
         setReferences(template.references || '');
         setAttackTechniqueIds(template.attack_technique_ids || []);
+        setDefaults(templateDefaultsOf(template));
         setInitialSnapshot(JSON.stringify({
             title: template.title,
             category: template.category || '',
@@ -117,13 +133,40 @@ export default function FindingTemplateEditPage() {
             mitigations: template.mitigations || '',
             references: template.references || '',
             attackTechniqueIds: template.attack_technique_ids || [],
+            defaults: templateDefaultsOf(template),
         }));
     }, { key: template?.id, isDirty: currentSnapshot !== initialSnapshot });
     const isDirty = allowedToEdit && currentSnapshot !== initialSnapshot;
     const backPath = '/templates?tab=findings';
     const { navigateWithGuard } = useNavigationGuard(isDirty, confirm);
 
-    const handleSave = async () => {
+    // Submitting is the creator's (backend: creator only), from a draft.
+    const canSubmit = isNew || (isDraft && isOwner);
+    const submitLabel = reviewed ? 'Submit for review' : 'Publish';
+    /** Submit a saved draft, then back to the library (the draft stays saved if it fails). */
+    const submitSaved = async (id: string) => {
+        try {
+            await submitTemplate.mutateAsync({ id });
+            toast.success(reviewed ? 'Submitted for review' : 'Published');
+        } catch (err) {
+            toast.error(apiErrorMessage(err, 'Saved, but failed to submit'));
+        }
+        router.push('/templates?tab=findings');
+    };
+    /** A DRAFT copy of the saved template, opened here (unsaved edits aren't copied). */
+    const handleDuplicate = async () => {
+        if (!template) return;
+        if (isDirty && !(await confirm({
+            title: 'Duplicate the saved version?',
+            description: 'The copy is made from the last saved version; your unsaved changes here are discarded.',
+            confirmLabel: 'Duplicate',
+            variant: 'warning',
+        }))) return;
+        await duplicate({ kind: 'finding', record: template });
+    };
+
+    /** Save; `andSubmit` then submits the draft (publishes when review is off). */
+    const handleSave = async (andSubmit = false) => {
         if (!title.trim()) {
             toast.error('Title is required');
             return;
@@ -142,15 +185,21 @@ export default function FindingTemplateEditPage() {
             mitigations: mitigations.trim() || null,
             references: references.trim() || null,
             attack_technique_ids: attackTechniqueIds,
+            ...templateDefaultsPayload(defaults),
         };
 
         try {
+            let savedId = templateId!;
             if (isNew) {
-                await createTemplate.mutateAsync(data);
+                savedId = (await createTemplate.mutateAsync(data)).id;
                 toast.success('Finding template created');
             } else {
                 await updateTemplate.mutateAsync({ id: templateId!, ...data });
                 toast.success('Finding template updated');
+            }
+            if (andSubmit) {
+                await submitSaved(savedId);
+                return;
             }
             router.push('/templates?tab=findings');
         } catch (err) {
@@ -209,14 +258,30 @@ export default function FindingTemplateEditPage() {
                                 {isNew ? 'New Finding Template' : 'Edit Finding Template'}
                             </h1>
                             {!isNew && template && (
-                                <p className="text-slate-400 text-sm mt-0.5 truncate">{template.title}</p>
+                                <p className="text-slate-400 text-sm mt-0.5 truncate flex items-center gap-2">
+                                    <span className="truncate">{template.title}</span>
+                                    <TemplateStatusBadge status={template.status} />
+                                </p>
                             )}
                         </div>
                     </div>
+                    {!isNew && template && (
+                        <div className="flex items-center gap-2">
+                            <Button variant="outline" size="sm" className="gap-2 border-slate-700" disabled={duplicating} onClick={handleDuplicate}>
+                                <Copy className="h-4 w-4" /> Duplicate
+                            </Button>
+                            {canSubmit && !isDirty && (
+                                <Button size="sm" className="gap-2" disabled={submitTemplate.isPending} onClick={() => submitSaved(template.id)}>
+                                    <Send className="h-4 w-4" /> {submitLabel}
+                                </Button>
+                            )}
+                        </div>
+                    )}
                 </div>
             </div>
 
             <div className="p-6 space-y-6 w-full max-w-5xl mx-auto flex-1">
+                <ReviewerFeedbackBanner status={template?.status} note={template?.review_note} />
                 {/* Form */}
                 <div className="space-y-6">
                     <Card className="border-slate-800 bg-slate-900/50">
@@ -320,6 +385,8 @@ export default function FindingTemplateEditPage() {
                             />
                         </CardContent>
                     </Card>
+
+                    <FindingTemplateDefaultsCard value={defaults} onChange={setDefaults} />
                 </div>
             </div>
             {/* ── Save bar — only when dirty, pinned to the bottom (like edit-finding) ── */}
@@ -335,7 +402,13 @@ export default function FindingTemplateEditPage() {
                         <Button variant="ghost" size="sm" onClick={() => navigateWithGuard(backPath)} className="text-slate-400 hover:text-white">
                             Discard
                         </Button>
-                        <Button onClick={handleSave} disabled={isPending} size="sm" className="gap-2">
+                        {canSubmit && (
+                            <Button onClick={() => handleSave(true)} disabled={isPending || submitTemplate.isPending} size="sm" variant="outline" className="gap-2 border-slate-700">
+                                <Send className="h-4 w-4" />
+                                {isNew ? 'Create' : 'Save'} and {reviewed ? 'submit' : 'publish'}
+                            </Button>
+                        )}
+                        <Button onClick={() => handleSave()} disabled={isPending} size="sm" className="gap-2">
                             {isPending ? <Spinner /> : <Save className="h-4 w-4" />}
                             {isNew ? 'Create Template' : 'Save Changes'}
                         </Button>

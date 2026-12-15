@@ -280,7 +280,26 @@ export default function NewFindingPage() {
                 attack_technique_ids: (template.attack_technique_ids?.length ?? 0) > 0
                     ? template.attack_technique_ids
                     : prev.attack_technique_ids,
+                // The template's defaults, where it sets them (else the form's own).
+                ...(template.default_severity ? { severity: template.default_severity } : {}),
+                ...(template.default_cvss_score != null ? { cvss_score: template.default_cvss_score } : {}),
+                ...(template.default_cvss_score != null || template.default_cvss_vector
+                    ? { cvss_vector: template.default_cvss_vector ?? '' } : {}),
+                // The scoring inputs come along only when this engagement allows
+                // the model (the server refuses others); else just the values.
+                ...(template.default_score_model && template.default_score_inputs
+                    && scoringModels.some(m => m.id === template.default_score_model)
+                    ? { score_model: template.default_score_model, score_inputs: template.default_score_inputs }
+                    : template.default_severity || template.default_cvss_score != null
+                        ? { score_model: '', score_inputs: null }
+                        : {}),
+                tag_ids: template.default_tag_ids?.length
+                    ? [...new Set([...prev.tag_ids, ...template.default_tag_ids.filter(t => tags.some(x => x.id === t))])]
+                    : prev.tag_ids,
             }));
+            // A scored default: show its model in the picker when the engagement allows it.
+            const model = template.default_score_model;
+            if (model && template.default_score_inputs && scoringModels.some(m => m.id === model)) setScoreModelId(model);
         }
     };
 

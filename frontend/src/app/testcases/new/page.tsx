@@ -63,6 +63,9 @@ export default function NewTestCasePage() {
     const { data: tags = [], isLoading: isLoadingTags } = useTags('testcase');
     const { data: allTestCases = [] } = useTestCases(engagementIdParam || undefined);
     const [templateOpen, setTemplateOpen] = useState(false);
+    // The last template applied: sent as template_id so the test case
+    // remembers it ("where used", "template changed since").
+    const [templateId, setTemplateId] = useState<string | undefined>(undefined);
 
     // Find parent test case name for display
     const parentTestCase = parentIdParam ? allTestCases.find(tc => tc.id === parentIdParam) : null;
@@ -100,6 +103,7 @@ export default function NewTestCasePage() {
 
     const applyTemplate = (template: PickerTemplate) => {
         if (template) {
+            setTemplateId(template.id);
             setFormData(prev => ({
                 ...prev,
                 title: template.title,
@@ -141,6 +145,7 @@ export default function NewTestCasePage() {
                 parent_id: formData.parent_id || null,
                 tag_ids: formData.tag_ids || [],
                 attack_technique_ids: formData.attack_technique_ids || [],
+                template_id: templateId,
             };
             const newTC = await createTestCase.mutateAsync(submitData);
             router.push(`/testcases/${newTC.id}?engagementId=${formData.engagement_id}&tab=testcases`);

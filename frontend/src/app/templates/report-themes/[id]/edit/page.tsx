@@ -34,8 +34,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
 import {
-    ArrowLeft, Save, Palette, Image as ImageIcon, X, Upload, Eye,
+    ArrowLeft, Save, Palette, Image as ImageIcon, X, Upload, Eye, Copy,
 } from 'lucide-react';
+import { useTemplateDuplicate } from '@/lib/hooks/use-template-duplicate';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import {
@@ -289,6 +290,18 @@ export default function ReportThemeEditPage() {
     const isDirty = useSnapshotDirty(payload, isNew || seeded);
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const { navigateWithGuard } = useNavigationGuard(isDirty, confirm);
+    const { duplicate, isPending: duplicating } = useTemplateDuplicate();
+    /** A copy of the saved theme, opened here (unsaved edits aren't copied). */
+    const handleDuplicate = async () => {
+        if (!existing) return;
+        if (isDirty && !(await confirm({
+            title: 'Duplicate the saved version?',
+            description: 'The copy is made from the last saved version; your unsaved changes here are discarded.',
+            confirmLabel: 'Duplicate',
+            variant: 'warning',
+        }))) return;
+        await duplicate({ kind: 'report-theme', record: existing });
+    };
 
     const handleSave = async () => {
         if (!name.trim()) {
@@ -339,14 +352,21 @@ export default function ReportThemeEditPage() {
                             <p className="text-slate-400 text-sm mt-0.5 truncate">Customize PDF report visual settings</p>
                         </div>
                     </div>
-                    <Button
-                        onClick={handleSave}
-                        disabled={saving || !name.trim()}
-                        className="bg-primary hover:bg-primary/90 text-white gap-2"
-                    >
-                        {saving ? <Spinner /> : <Save className="h-4 w-4" />}
-                        {isNew ? 'Create Theme' : 'Save Changes'}
-                    </Button>
+                    <div className="flex items-center gap-2">
+                        {!isNew && existing && (
+                            <Button variant="outline" className="gap-2 border-slate-700" disabled={duplicating} onClick={handleDuplicate}>
+                                <Copy className="h-4 w-4" /> Duplicate
+                            </Button>
+                        )}
+                        <Button
+                            onClick={handleSave}
+                            disabled={saving || !name.trim()}
+                            className="bg-primary hover:bg-primary/90 text-white gap-2"
+                        >
+                            {saving ? <Spinner /> : <Save className="h-4 w-4" />}
+                            {isNew ? 'Create Theme' : 'Save Changes'}
+                        </Button>
+                    </div>
                 </div>
             </div>
             <div className="p-6 max-w-5xl mx-auto w-full space-y-6">

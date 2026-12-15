@@ -10,7 +10,7 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
-    Bug, CheckCircle2, Clock, ExternalLink, Key, Link2, Lock, MinusCircle, Pencil, Play, Plus, Radar,
+    Bug, CheckCircle2, Clock, ExternalLink, GitBranch, Key, Link2, Lock, MinusCircle, Pencil, Play, Plus, Radar,
     Save, Server, Shield, Sparkles, StickyNote, User, X, XCircle,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -128,6 +128,21 @@ const VERDICT_BADGE = {
 
 const verdictOf = (testcase: TestCase) =>
     testcase.is_successful === true ? 'pass' : testcase.is_successful === false ? 'fail' : 'none';
+
+/** "From runbook X" when a runbook apply made this test case (links to the
+ *  runbook in the template library). Nothing once the runbook is deleted. */
+export function TestCaseRunbookSource({ testcase, className, onNavigate }: {
+    testcase: TestCase; className?: string; onNavigate?: () => void;
+}) {
+    if (!testcase.source_runbook_id || !testcase.source_runbook_name) return null;
+    const href = `/templates?tab=runbooks&rb_q=${encodeURIComponent(testcase.source_runbook_name)}`;
+    return (
+        <Link href={href} onClick={onNavigate} title="The runbook this test case was applied from"
+            className={cn('flex items-center gap-1 text-muted-foreground hover:text-primary hover:underline', className)}>
+            <GitBranch className="h-3 w-3" /> From runbook {testcase.source_runbook_name}
+        </Link>
+    );
+}
 
 /** Header status badge: Passed / Failed / Executed / Pending. */
 export function TestCaseExecutionBadge({ testcase, compact }: { testcase: TestCase; compact?: boolean }) {

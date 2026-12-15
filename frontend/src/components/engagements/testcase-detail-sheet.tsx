@@ -23,7 +23,7 @@ import { useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { useTestCaseDetail } from '@/components/testcases/use-testcase-detail';
 import {
     TestCaseTitleField, TestCaseCategoryField, TestCaseTagsField, TestCaseDetectionField,
-    TestCaseExecutionBadge, TestCaseVerdictBadge, TestCaseMarkdownField, TestCaseExecutionResult,
+    TestCaseExecutionBadge, TestCaseRunbookSource, TestCaseVerdictBadge, TestCaseMarkdownField, TestCaseExecutionResult,
     TestCaseTechniques, TestCaseClassification, TestCaseLinkButton, TestCaseLinkedResources,
     TestCaseEvidenceList, TestCaseEvidenceCount, TestCaseMetadata, TestCaseDiscussion,
 } from '@/components/testcases/testcase-detail-sections';
@@ -77,6 +77,7 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
                                                     <ClipboardCheck className="h-3 w-3" /> {d.engagement.name}
                                                 </Link>
                                             )}
+                                            <TestCaseRunbookSource testcase={testcase} className="text-xs" onNavigate={close} />
                                         </div>
                                         <div className="mt-2">
                                             <TestCaseTagsField testcase={testcase} {...fieldProps} />

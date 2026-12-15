@@ -1,6 +1,8 @@
-from sqlalchemy import Column, String, DateTime, Text, ForeignKey, Boolean, JSON
-from sqlalchemy.orm import relationship, backref
+from sqlalchemy import Column, String, DateTime, Text, ForeignKey, Boolean, JSON, Integer
+from sqlalchemy import select
+from sqlalchemy.orm import relationship, backref, column_property
 from database import Base, AuditMixin
+from models.runbook import Runbook
 from datetime import datetime
 import uuid
 
@@ -36,6 +38,28 @@ class TestCase(Base, AuditMixin):
 
     # Admin-defined custom field values, keyed by CustomFieldDefinition.field_key.
     custom_fields = Column(JSON, nullable=True, default=dict)
+
+    # Provenance: the runbook (and runbook item) an apply made this from.
+    # SET NULL on delete; editing a runbook's items replaces the item rows,
+    # so the item link of earlier applies goes NULL while the runbook stays.
+    source_runbook_id = Column(String, ForeignKey("runbooks.id", ondelete="SET NULL",
+                                                  name="fk_testcases_source_runbook_id"),
+                               nullable=True, index=True)
+    source_runbook_item_id = Column(String, ForeignKey("runbook_items.id", ondelete="SET NULL",
+                                                       name="fk_testcases_source_runbook_item_id"),
+                                    nullable=True, index=True)
+    # Its name, read with the row ("From runbook X" on the test case).
+    source_runbook_name = column_property(
+        select(Runbook.name).where(Runbook.id == source_runbook_id).correlate_except(Runbook).scalar_subquery()
+    )
+
+    # The test case template it was made from (template picker, or a runbook
+    # apply), and that template's revision number at the time (see
+    # Finding.source_template_revision). Deleting the template clears it.
+    source_template_id = Column(String, ForeignKey("testcase_templates.id", ondelete="SET NULL",
+                                                   name="fk_testcases_source_template_id"),
+                                nullable=True, index=True)
+    source_template_revision = Column(Integer, nullable=True)
 
     # Relationships
     engagement = relationship("Engagement", back_populates="testcases")

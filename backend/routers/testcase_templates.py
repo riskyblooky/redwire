@@ -7,6 +7,7 @@ from sqlalchemy import select, func, text
 from typing import List, Optional
 from datetime import datetime
 from database import get_db
+from utils import template_revisions
 
 from models.user import User
 from models.permission import Permission
@@ -46,6 +47,8 @@ async def get_testcase_templates(
     category: Optional[List[str]] = Query(None),
     status_filter: Optional[TemplateStatus] = Query(None, alias="status"),
     mine: bool = Query(False, description="Only the caller's own"),
+    unused: bool = Query(False, description="Only templates never used (never applied, no test case made from one)"),
+    stale: bool = Query(False, description="Only templates not updated in the last 12 months"),
     page: listing.ListParams = Depends(listing.list_params(default_limit=100)),
 ):
     """List test case templates the user is allowed to see.
@@ -65,6 +68,9 @@ async def get_testcase_templates(
         base = base.where(TestCaseTemplate.status == status_filter)
     if mine:
         base = base.where(TestCaseTemplate.created_by == current_user.id)
+    if unused or stale:
+        from models.testcase import TestCase
+        base = base.where(*template_revisions.library_filters(TestCaseTemplate, TestCase.source_template_id, unused, stale))
     if page.q:
         base = base.where(listing.search_clause(page.q, [TestCaseTemplate.title, TestCaseTemplate.category, TestCaseTemplate.description]))
 
@@ -165,6 +171,9 @@ async def update_testcase_template(
         setattr(template, field, value)
 
     template.updated_by = current_user.id
+    if template.status == TemplateStatus.PUBLISHED:
+        # A published template's edit is a new revision (when the content changed).
+        await template_revisions.record_revision(db, "testcase", template, current_user.id, "edited")
 
     await db.commit()
     await db.refresh(template)
@@ -215,6 +224,7 @@ async def delete_testcase_template(
             detail=f"This template is used in {len(used_in)} runbook(s): {shown}. Remove it from them first.",
         )
 
+    await template_revisions.delete_revisions(db, "testcase", template.id)
     await db.delete(template)
     await db.commit()
     return None
@@ -246,6 +256,7 @@ async def submit_testcase_template(
         template.status = TemplateStatus.PUBLISHED
         template.published_at = datetime.utcnow()
         template.published_by = current_user.id
+        await template_revisions.record_revision(db, "testcase", template, current_user.id, "published")
         await db.commit()
         await db.refresh(template)
         return template
@@ -308,6 +319,7 @@ async def approve_testcase_template(
     template.published_by = current_user.id
     template.review_note = None
     template.updated_by = current_user.id
+    await template_revisions.record_revision(db, "testcase", template, current_user.id, "published")
 
     await db.commit()
     await db.refresh(template)

@@ -244,6 +244,8 @@ async def merge_tag(
             .execution_options(synchronize_session=False)
         )
         await db.execute(sa_delete(table).where(table.tag_id == tag_id).execution_options(synchronize_session=False))
+    from utils.template_revisions import replace_default_tag
+    await replace_default_tag(db, tag_id, target_id)  # finding templates' default tags
     await db.execute(sa_delete(Tag).where(Tag.id == tag_id).execution_options(synchronize_session=False))
     await db.commit()
 
@@ -274,6 +276,8 @@ async def delete_tag(
         raise HTTPException(status_code=404, detail="Tag not found")
 
     name, entity_type = tag.name, tag.entity_type
+    from utils.template_revisions import replace_default_tag
+    await replace_default_tag(db, tag.id, None)  # finding templates' default tags
     await db.delete(tag)
     await db.commit()
     await create_activity_log(

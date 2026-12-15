@@ -44,6 +44,8 @@ export interface Finding {
     closed_at?: string | null;
     /** The finding template it was created from. */
     source_template_id?: string | null;
+    /** The template's revision when this was made from it. */
+    source_template_revision?: number | null;
     evidence?: Evidence[];
     asset_ids: string[];
     /** Linked assets (schemas/finding.py FindingLinkedAssetResponse): the asset plus its selected ports. */
