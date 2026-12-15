@@ -8,7 +8,8 @@
  *    a "Used by" column: how many findings / test cases / engagements carry
  *    the tag, counting only records the caller can see (GET /tags with
  *    `with_usage`). Each number opens that list filtered to the tag.
- *  - "Unused only" filter.
+ *  - Filters: usage (used / unused), colour, possible duplicates, age;
+ *    sortable Name, Used by and Created columns.
  *  - Create / edit dialogs (name, hex colour with 16 presets). A name that
  *    matches another tag of the scope ignoring case and separators is
  *    flagged; the backend refuses it (409), so the edit dialog offers a
@@ -79,8 +80,14 @@ import {
     Briefcase,
     Merge,
     AlertTriangle,
+    ArrowUp,
+    ArrowDown,
+    ChevronsUpDown,
+    X,
     type LucideIcon,
 } from 'lucide-react';
+import { formatDate } from '@/lib/dates';
+import { cn } from '@/lib/utils';
 import { Spinner } from '@/components/ui/spinner';
 
 // ─── Color presets ───────────────────────────────────────────────
@@ -104,6 +111,17 @@ const COLOR_PRESETS = [
 ];
 
 type TabKey = 'findings' | 'testcases' | 'engagements';
+type UsageFilter = 'all' | 'used' | 'unused';
+type AgeFilter = 'all' | '30d' | '90d' | 'older1y';
+type SortKey = 'name' | 'usage' | 'created';
+
+const DAY_MS = 86_400_000;
+const AGE_LABEL: Record<AgeFilter, string> = {
+    all: 'Any age',
+    '30d': 'Created in the last 30 days',
+    '90d': 'Created in the last 90 days',
+    older1y: 'Created over a year ago',
+};
 
 const TABS: { key: TabKey; type: TagEntityType; label: string; icon: LucideIcon; description: string }[] = [
     { key: 'findings', type: 'finding', label: 'Finding Tags', icon: Bug,
@@ -162,7 +180,16 @@ export default function TagsPage() {
 
     // ── UI state ──
     const [search, setSearch] = useState('');
-    const [unusedOnly, setUnusedOnly] = useState(false);
+    const [usageFilter, setUsageFilter] = useState<UsageFilter>('all');
+    const [colorFilter, setColorFilter] = useState<string>('all');
+    const [duplicatesOnly, setDuplicatesOnly] = useState(false);
+    const [ageFilter, setAgeFilter] = useState<AgeFilter>('all');
+    const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null);
+    const filtersActive = usageFilter !== 'all' || colorFilter !== 'all' || duplicatesOnly || ageFilter !== 'all';
+    const clearFilters = () => { setUsageFilter('all'); setColorFilter('all'); setDuplicatesOnly(false); setAgeFilter('all'); };
+    // First click sorts names A→Z, counts and dates biggest / newest first.
+    const toggleSort = (key: SortKey) => setSort(cur =>
+        cur?.key === key ? { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'name' ? 'asc' : 'desc' });
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [editingTag, setEditingTag] = useState<TagWithUsage | null>(null);
     const [merging, setMerging] = useState<{ source: TagWithUsage; targetId: string } | null>(null);
@@ -177,18 +204,6 @@ export default function TagsPage() {
 
     const { confirm } = useConfirmDialog();
 
-    // ── Filter tags ──
-    const filteredTags = tags.filter(tag => {
-        if (tag.entity_type !== activeType) return false;   // scope to the active tab
-        if (unusedOnly && tag.usage.total > 0) return false;
-        if (!search) return true;
-        return tag.name.toLowerCase().includes(search.toLowerCase());
-    }).sort(relevanceComparator(
-        search,
-        [tag => tag.name],
-        (a, b) => a.name.localeCompare(b.name)
-    ));
-
     // Groups of the active scope's tags that differ only in case / separators.
     const duplicateGroups = useMemo(() => {
         const groups = new Map<string, TagWithUsage[]>();
@@ -200,6 +215,61 @@ export default function TagsPage() {
         return [...groups.values()].filter(g => g.length > 1);
     }, [tags, activeType]);
     const duplicateIds = new Set(duplicateGroups.flat().map(t => t.id));
+
+    // Colours in use in this scope, most common first.
+    const scopeColors = useMemo(() => {
+        const counts = new Map<string, number>();
+        for (const t of tags) {
+            if (t.entity_type !== activeType) continue;
+            const c = (t.color || '#64748b').toLowerCase();
+            counts.set(c, (counts.get(c) ?? 0) + 1);
+        }
+        return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+    }, [tags, activeType]);
+
+    // ── Filter and sort tags ──
+    const now = Date.now();
+    const filteredTags = tags.filter(tag => {
+        if (tag.entity_type !== activeType) return false;   // scope to the active tab
+        if (usageFilter === 'used' && tag.usage.total === 0) return false;
+        if (usageFilter === 'unused' && tag.usage.total > 0) return false;
+        if (colorFilter !== 'all' && (tag.color || '#64748b').toLowerCase() !== colorFilter) return false;
+        if (duplicatesOnly && !duplicateIds.has(tag.id)) return false;
+        if (ageFilter !== 'all') {
+            const age = now - new Date(tag.created_at).getTime();
+            if (ageFilter === '30d' && age > 30 * DAY_MS) return false;
+            if (ageFilter === '90d' && age > 90 * DAY_MS) return false;
+            if (ageFilter === 'older1y' && age < 365 * DAY_MS) return false;
+        }
+        if (!search) return true;
+        return tag.name.toLowerCase().includes(search.toLowerCase());
+    }).sort(sort ? (a, b) => {
+        const byName = a.name.localeCompare(b.name);
+        const v = sort.key === 'name' ? byName
+            : sort.key === 'usage' ? a.usage.total - b.usage.total
+            : new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+        return (sort.dir === 'asc' ? v : -v) || byName;
+    } : relevanceComparator(
+        search,
+        [tag => tag.name],
+        (a, b) => a.name.localeCompare(b.name)
+    ));
+
+    const sortHead = (key: SortKey, label: string, className?: string, title?: string) => {
+        const active = (sort?.key ?? (search ? null : 'name')) === key;
+        const dir = sort?.dir ?? 'asc';
+        const Icon = active ? (dir === 'asc' ? ArrowUp : ArrowDown) : ChevronsUpDown;
+        return (
+            <TableHead className={cn('text-slate-400', className)} title={title}
+                aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <button type="button" onClick={() => toggleSort(key)}
+                    className={cn('inline-flex items-center gap-1 hover:text-white transition-colors', active && 'text-white')}>
+                    {label}
+                    <Icon className={cn('h-3.5 w-3.5', !active && 'opacity-40')} />
+                </button>
+            </TableHead>
+        );
+    };
 
     const createClash = similarTags(tags, newName, activeType)[0];
     const editClash = editingTag ? similarTags(tags, editName, editingTag.entity_type, editingTag.id)[0] : undefined;
@@ -298,7 +368,7 @@ export default function TagsPage() {
                 </>} />
 
                 {/* Tabs */}
-                <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabKey)} className="space-y-4">
+                <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v as TabKey); setColorFilter('all'); }} className="space-y-4">
                     <TabsList className="bg-slate-800/50 border border-slate-700">
                         {TABS.map(({ key, type, label, icon: Icon }) => (
                             <TabsTrigger key={key} value={key} className="data-[state=active]:bg-primary/15 data-[state=active]:text-primary gap-2">
@@ -328,15 +398,6 @@ export default function TagsPage() {
                                                     className="pl-10 w-64 bg-slate-800/50 border-slate-700"
                                                 />
                                             </div>
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                aria-pressed={unusedOnly}
-                                                onClick={() => setUnusedOnly(v => !v)}
-                                                className={unusedOnly ? 'border-primary/50 bg-primary/15 text-primary' : 'border-slate-700 text-slate-400'}
-                                            >
-                                                Unused only
-                                            </Button>
                                             <ResultCount count={filteredTags.length} noun="tag" />
                                             {canManage && (
                                                 <Button
@@ -351,6 +412,61 @@ export default function TagsPage() {
                                     </div>
                                 </CardHeader>
                                 <CardContent className="space-y-4">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <Select value={usageFilter} onValueChange={v => setUsageFilter(v as UsageFilter)}>
+                                            <SelectTrigger aria-label="Usage" className="h-8 w-36 bg-slate-800/50 border-slate-700 text-sm">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="all">Any usage</SelectItem>
+                                                <SelectItem value="used">Used</SelectItem>
+                                                <SelectItem value="unused">Unused</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                        <Select value={colorFilter} onValueChange={setColorFilter}>
+                                            <SelectTrigger aria-label="Colour" className="h-8 w-36 bg-slate-800/50 border-slate-700 text-sm">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="all">Any colour</SelectItem>
+                                                {scopeColors.map(([c, n]) => (
+                                                    <SelectItem key={c} value={c}>
+                                                        <span className="inline-flex items-center gap-2">
+                                                            <span className="h-3 w-3 rounded-full border border-slate-600" style={{ backgroundColor: c }} />
+                                                            <span className="font-mono text-xs">{c}</span>
+                                                            <span className="text-muted-foreground text-xs">({n})</span>
+                                                        </span>
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <Select value={ageFilter} onValueChange={v => setAgeFilter(v as AgeFilter)}>
+                                            <SelectTrigger aria-label="Age" className="h-8 w-60 bg-slate-800/50 border-slate-700 text-sm">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {(Object.keys(AGE_LABEL) as AgeFilter[]).map(k => (
+                                                    <SelectItem key={k} value={k}>{AGE_LABEL[k]}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            aria-pressed={duplicatesOnly}
+                                            onClick={() => setDuplicatesOnly(v => !v)}
+                                            className={cn('h-8', duplicatesOnly ? 'border-primary/50 bg-primary/15 text-primary' : 'border-slate-700 text-slate-400')}
+                                        >
+                                            <AlertTriangle className="h-3.5 w-3.5 mr-1.5" />
+                                            Possible duplicates
+                                        </Button>
+                                        {filtersActive && (
+                                            <Button variant="ghost" size="sm" onClick={clearFilters} className="h-8 text-slate-400 hover:text-white">
+                                                <X className="h-3.5 w-3.5 mr-1" />
+                                                Clear filters
+                                            </Button>
+                                        )}
+                                    </div>
                                     {duplicateGroups.length > 0 && (
                                         <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
                                             <div className="flex items-center gap-2 font-medium text-amber-400">
@@ -386,7 +502,7 @@ export default function TagsPage() {
                                         </div>
                                     ) : filteredTags.length === 0 ? (
                                         <div className="text-center py-12 text-slate-500">
-                                            {search || unusedOnly ? 'No tags match your filters' : 'No tags yet'}
+                                            {search || filtersActive ? 'No tags match your filters' : 'No tags yet'}
                                         </div>
                                     ) : (
                                         <div className="rounded-lg border border-slate-800 overflow-x-auto">
@@ -394,12 +510,11 @@ export default function TagsPage() {
                                                 <TableHeader>
                                                     <TableRow className="border-slate-800 hover:bg-transparent">
                                                         <TableHead className="text-slate-400 w-16">Color</TableHead>
-                                                        <TableHead className="text-slate-400">Name</TableHead>
+                                                        {sortHead('name', 'Name')}
                                                         <TableHead className="text-slate-400 w-48">Preview</TableHead>
-                                                        <TableHead className="text-slate-400"
-                                                            title={seesEverything ? undefined : 'Counts only records in engagements you can view'}>
-                                                            Used by
-                                                        </TableHead>
+                                                        {sortHead('usage', 'Used by', undefined,
+                                                            seesEverything ? undefined : 'Counts only records in engagements you can view')}
+                                                        {sortHead('created', 'Created', 'w-36')}
                                                         {canManage && (
                                                             <TableHead className="text-slate-400 w-36 text-right">Actions</TableHead>
                                                         )}
@@ -436,6 +551,9 @@ export default function TagsPage() {
                                                             </TableCell>
                                                             <TableCell className="text-sm text-slate-300">
                                                                 <UsageCell tag={tag} href={(kind) => usageHref(tag, kind)} />
+                                                            </TableCell>
+                                                            <TableCell className="text-sm text-slate-400 whitespace-nowrap">
+                                                                {formatDate(tag.created_at)}
                                                             </TableCell>
                                                             {canManage && (
                                                                 <TableCell className="text-right">
