@@ -1031,7 +1031,9 @@ through the server, so the key never reaches the browser.
   test case templates, report sections and report layout template sections
   (picked by the section title: executive summary, scope and methodology,
   conclusion, anything else), runbook templates, engagements and assets.
-  Saving a custom prompt replaces the shipped default for that prompt;
+  Prompts are edited in the same rich-text editor as the rest of the app and
+  saved as plain markdown, which is what the AI receives. Saving a custom
+  prompt replaces the shipped default for that prompt;
   **Reset to default** removes it, and **Shipped default** shows the
   original text. Prompts can use the placeholders `{resource_type}`,
   `{field}`, `{section_title}`, `{section_note}`, `{engagement_type}` and

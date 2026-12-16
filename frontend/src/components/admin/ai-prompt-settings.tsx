@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Textarea } from '@/components/ui/textarea';
+import { MarkdownEditor } from '@/components/ui/markdown-editor';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { apiErrorMessage } from '@/lib/api';
@@ -29,19 +29,27 @@ export function AiPromptSettings({ canManage }: { canManage: boolean }) {
 
     const [selectedKey, setSelectedKey] = useState<string>('draft.rules');
     const [text, setText] = useState('');
+    // TipTap re-serialises the markdown it loads (joins wrapped lines, spaces
+    // list items), so a just-opened prompt never equals the stored string.
+    // ``baseline`` is the editor's own rendering of the stored text, taken
+    // when it mounts; only a change from that is an edit. ``loaded`` names the
+    // prompt + stored text the editor was mounted with.
+    const [baseline, setBaseline] = useState<string | null>(null);
+    const [loaded, setLoaded] = useState<string | null>(null);
     const [showDefault, setShowDefault] = useState(false);
 
     const prompts = useMemo(() => data?.prompts ?? [], [data]);
     const selected = prompts.find(p => p.key === selectedKey) ?? prompts[0];
     const current = selected ? (selected.override ?? selected.default) : '';
-    const isDirty = !!selected && text !== current;
+    const loadKey = selected ? `${selected.key}\u0000${current}` : null;
+    const isDirty = !!selected && loaded === loadKey && text !== current && text !== baseline;
     const maxLength = data?.max_length ?? 8192;
 
     useNavigationGuard(isDirty, confirm);
 
     // Load the selected prompt into the editor (and again after a save/reset
     // refetch changes what is stored).
-    useEffect(() => { setText(current); }, [selected?.key, current]);
+    useEffect(() => { setText(current); setBaseline(null); setLoaded(loadKey); }, [selected?.key, current]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const groups = useMemo(() => {
         const out: { name: string; items: AiPrompt[] }[] = [];
@@ -74,7 +82,9 @@ export function AiPromptSettings({ canManage }: { canManage: boolean }) {
             return;
         }
         try {
-            await update.mutateAsync({ key: selected.key, text });
+            // TipTap escapes square brackets (\[affected host\]); the prompts tell
+            // the model to write [bracketed] gaps, so store them plain.
+            await update.mutateAsync({ key: selected.key, text: text.replace(/\\([[\]])/g, '$1') });
             toast.success(`Saved the “${selected.label}” prompt`);
         } catch (err) {
             toast.error(apiErrorMessage(err, 'Could not save the prompt'));
@@ -169,15 +179,19 @@ export function AiPromptSettings({ canManage }: { canManage: boolean }) {
                                 )}
                             </div>
 
-                            <Textarea
-                                aria-label={`${selected.label} prompt`}
-                                value={text}
-                                onChange={e => setText(e.target.value)}
-                                readOnly={!canManage}
-                                maxLength={maxLength}
-                                spellCheck={false}
-                                className="min-h-[280px] bg-slate-950/50 border-slate-700 font-mono text-xs leading-relaxed text-slate-200"
-                            />
+                            {/* TipTap edits it; what is stored and sent to the AI is the raw markdown. */}
+                            {loaded === loadKey && (
+                                <MarkdownEditor
+                                    key={loadKey ?? ''}
+                                    id="ai-prompt-editor"
+                                    value={text}
+                                    onChange={setText}
+                                    onEditorReady={ed => setBaseline(prev => prev ?? (ed.storage.markdown?.getMarkdown?.() ?? null))}
+                                    disabled={!canManage}
+                                    minHeight="280px"
+                                    placeholder="The prompt text (markdown)"
+                                />
+                            )}
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className={cn('text-[11px]', text.length >= maxLength ? 'text-amber-400' : 'text-slate-500')}>
                                     {text.length.toLocaleString()} / {maxLength.toLocaleString()} characters
