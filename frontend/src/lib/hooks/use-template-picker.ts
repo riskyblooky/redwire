@@ -38,6 +38,8 @@ export interface PickerTemplate {
     // Test-case templates
     steps?: string | null;
     expected_result?: string | null;
+    /** Internal-only operator notes: shown to the operator, never applied to the record. */
+    internal_notes?: string | null;
 }
 
 export interface TemplatePickerFilters {

@@ -84,6 +84,7 @@ import { typeBadgeStyle } from '@/lib/type-style';
 import { relevanceComparator } from '@/lib/search-relevance';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
+import { PageReminder } from '@/components/page-reminder';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { TECHNIQUE_MAP } from '@/lib/attack-data';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -140,6 +141,7 @@ import { PreviewReviewPanel, ReviewerFeedbackBanner, TemplateAuthorship } from '
 import { useTemplateDuplicate } from '@/lib/hooks/use-template-duplicate';
 import { activate } from '@/lib/a11y';
 import { track } from '@/lib/usage-features';
+import { TemplateNotesCallout } from '@/components/templates/template-notes-panel';
 
 // ─── Helper: build tree from flat RunbookItem list ───────────────
 type RunbookTreeNode = RunbookItem & { children: RunbookTreeNode[] };
@@ -392,6 +394,7 @@ function Templates() {
                         </Badge>
                     )}
                 </>} />
+                <PageReminder slot="page.templates" />
 
                 {/* Tabs */}
                 <Tabs value={tabState.tab} onValueChange={(tab) => setTabState({ tab })} className="space-y-4">
@@ -739,6 +742,7 @@ function Templates() {
                                         </div>
                                     </div>
                                 )}
+                                <TemplateNotesCallout notes={viewingFT.internal_notes} />
                                 {(viewingFT.attack_technique_ids?.length ?? 0) > 0 && (
                                     <div>
                                         <Label className="text-slate-400 text-xs uppercase tracking-wide">Attack Techniques</Label>
@@ -822,6 +826,7 @@ function Templates() {
                                         </div>
                                     </div>
                                 )}
+                                <TemplateNotesCallout notes={viewingTC.internal_notes} />
                                 {(viewingTC.attack_technique_ids?.length ?? 0) > 0 && (
                                     <div>
                                         <Label className="text-slate-400 text-xs uppercase tracking-wide">Attack Techniques</Label>

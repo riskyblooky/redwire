@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from schemas.base import Instant, read_fields
 from typing import Optional
 from models.template_status import TemplateStatus
-from schemas._field_limits import LONG_TEXT, NARROW_LABEL, TITLE
+from schemas._field_limits import DESCRIPTION, LONG_TEXT, NARROW_LABEL, TITLE
 
 
 class TestCaseTemplateBase(BaseModel):
@@ -11,6 +11,8 @@ class TestCaseTemplateBase(BaseModel):
     description: str = Field(..., max_length=LONG_TEXT)
     steps: Optional[str] = Field(None, max_length=LONG_TEXT)
     expected_result: Optional[str] = Field(None, max_length=LONG_TEXT)
+    # Internal-only operator notes (markdown); see FindingTemplateBase.
+    internal_notes: Optional[str] = Field(None, max_length=DESCRIPTION)
     attack_technique_ids: list[str] = []
 
 
@@ -24,6 +26,7 @@ class TestCaseTemplateUpdate(BaseModel):
     description: Optional[str] = Field(None, max_length=LONG_TEXT)
     steps: Optional[str] = Field(None, max_length=LONG_TEXT)
     expected_result: Optional[str] = Field(None, max_length=LONG_TEXT)
+    internal_notes: Optional[str] = Field(None, max_length=DESCRIPTION)
     attack_technique_ids: Optional[list[str]] = None
 
 

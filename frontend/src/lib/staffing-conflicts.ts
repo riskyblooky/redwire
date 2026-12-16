@@ -4,6 +4,11 @@
  * overlap. Pure; the page feeds it the engagements it shows (with any drag
  * preview substituted, so conflicts recompute live) and the team's OOO.
  *
+ * The page indexes them per person (buildStaffingIndex), draws every row from
+ * the cheap summary (summarizeStaffingConflicts: a count and the conflicting
+ * days) and lists the entries for one engagement at a time
+ * (staffingConflictsFor: the inspector, a marker's tooltip).
+ *
  * Rules:
  *  - Days are whole calendar days of the wall-clock dates. An engagement
  *    covers start..end inclusive; no end date = ongoing (open-ended), as the
@@ -109,73 +114,220 @@ export interface StaffingConflicts {
     count: number;
 }
 
+/** A day range in "yyyy-MM-dd"; end null = open-ended. */
+export interface ConflictSpan { start: string; end: string | null }
+
+/** What a Gantt row needs: how many conflict entries it has and on which
+ *  days (the union of every entry's overlapping days, merged). */
+export interface ConflictSummary {
+    count: number;
+    spans: ConflictSpan[];
+}
+
+interface IndexedEngagement { e: ConflictEngagement; span: Span }
+interface IndexedUser {
+    name: string;
+    /** Their engagements, by start day. */
+    items: IndexedEngagement[];
+    ooo: { o: ConflictOoo; span: Span }[];
+}
+
+/**
+ * The engagements and OOO regrouped per person, built once per data (or drag
+ * preview) change; the summary and the per-engagement detail both read it.
+ */
+export interface StaffingIndex {
+    users: Map<string, IndexedUser>;
+    engagements: Map<string, IndexedEngagement>;
+}
+
+export function buildStaffingIndex(engagements: ConflictEngagement[], ooo: ConflictOoo[]): StaffingIndex {
+    const users = new Map<string, IndexedUser>();
+    const byId = new Map<string, IndexedEngagement>();
+    for (const e of engagements) {
+        if (IGNORED_STATUSES.has(e.status) || byId.has(e.id)) continue;
+        const span = engagementSpan(e);
+        if (!span) continue;
+        const item = { e, span };
+        byId.set(e.id, item);
+        const seen = new Set<string>();
+        for (const u of e.assignees) {
+            if (seen.has(u.id)) continue;
+            seen.add(u.id);
+            let entry = users.get(u.id);
+            if (!entry) { entry = { name: u.name, items: [], ooo: [] }; users.set(u.id, entry); }
+            entry.items.push(item);
+        }
+    }
+    for (const o of ooo) users.get(o.user_id)?.ooo.push({ o, span: oooSpan(o) });
+    for (const u of users.values()) u.items.sort((a, b) => a.span[0] - b.span[0]);
+    return { users, engagements: byId };
+}
+
+function windowSpan(window?: { start: string; end: string }): Span {
+    return window ? [dayNumber(window.start), dayNumber(window.end)] : [-Infinity, Infinity];
+}
+
+/**
+ * Per-engagement conflict counts and days, without building an entry per
+ * conflict: a 25-person team on dozens of overlapping engagements is
+ * ~10^5 entries, but a row only draws its conflicting days and a count.
+ *
+ * Per person, a sweep over their engagements sorted by start: the pair loop
+ * stops at the first engagement starting after the current one ends, and
+ * only counts. The days they're double-booked are the days covered twice,
+ * i.e. each engagement's overlap with the furthest end reached before it;
+ * an engagement's conflicting days for that person are its span intersected
+ * with those (plus their OOO). Counts and days match computeStaffingConflicts.
+ */
+export function summarizeStaffingConflicts(
+    index: StaffingIndex,
+    window?: { start: string; end: string },
+): Map<string, ConflictSummary> {
+    const win = windowSpan(window);
+    const counts = new Map<string, number>();
+    const raw = new Map<string, Span[]>();
+    const bump = (id: string, n = 1) => counts.set(id, (counts.get(id) ?? 0) + n);
+    const mark = (id: string, s: Span) => {
+        const list = raw.get(id);
+        if (list) list.push(s); else raw.set(id, [s]);
+    };
+
+    for (const u of index.users.values()) {
+        // Engagements wholly outside the window can't have a conflict in it.
+        const items = u.items.filter(it => intersect(it.span, win));
+        if (items.length === 0) continue;
+
+        for (const it of items) {
+            for (const { span: os } of u.ooo) {
+                const hit = intersect(it.span, os);
+                const clipped = hit && intersect(hit, win);
+                if (!clipped) continue;
+                bump(it.e.id);
+                mark(it.e.id, clipped);
+            }
+        }
+
+        // Pairs (counts only), pruned by the start order.
+        for (let i = 0; i < items.length; i++) {
+            const a = items[i];
+            for (let j = i + 1; j < items.length && items[j].span[0] <= a.span[1]; j++) {
+                const b = items[j];
+                const hit = intersect(a.span, b.span);
+                if (!hit || !intersect(hit, win)) continue;
+                bump(a.e.id);
+                bump(b.e.id);
+            }
+        }
+
+        // Days covered by two or more of their engagements (merged, clipped).
+        const doubled: Span[] = [];
+        let reach = -Infinity;
+        for (const it of items) {
+            const seg = intersect(it.span, [it.span[0], reach]);
+            const clipped = seg && intersect(seg, win);
+            if (clipped) {
+                const last = doubled[doubled.length - 1];
+                if (last && clipped[0] <= last[1] + 1) last[1] = Math.max(last[1], clipped[1]);
+                else doubled.push([clipped[0], clipped[1]]);
+            }
+            reach = Math.max(reach, it.span[1]);
+        }
+        if (doubled.length === 0) continue;
+        for (const it of items) {
+            for (const seg of doubled) {
+                if (seg[0] > it.span[1]) break;
+                const hit = intersect(it.span, seg);
+                if (hit) mark(it.e.id, hit);
+            }
+        }
+    }
+
+    const out = new Map<string, ConflictSummary>();
+    for (const [id, count] of counts) {
+        out.set(id, { count, spans: mergeSpans(raw.get(id) ?? []).map(describeSpan) });
+    }
+    return out;
+}
+
+function mergeSpans(spans: Span[]): Span[] {
+    const sorted = [...spans].sort((a, b) => a[0] - b[0]);
+    const merged: Span[] = [];
+    for (const s of sorted) {
+        const last = merged[merged.length - 1];
+        if (last && s[0] <= last[1] + 1) last[1] = Math.max(last[1], s[1]);
+        else merged.push([s[0], s[1]]);
+    }
+    return merged;
+}
+
+function describeSpan(span: Span): ConflictSpan {
+    return { start: dayToIso(span[0]), end: span[1] === Infinity ? null : dayToIso(span[1]) };
+}
+
+/**
+ * One engagement's conflict entries (the inspector list and the row marker's
+ * tooltip), grouped by its assignees in team order: OOO first, then the
+ * other engagements by start. The same entries computeStaffingConflicts
+ * lists under that engagement.
+ */
+export function staffingConflictsFor(
+    index: StaffingIndex,
+    engagementId: string,
+    window?: { start: string; end: string },
+): StaffingConflict[] {
+    const self = index.engagements.get(engagementId);
+    if (!self) return [];
+    const win = windowSpan(window);
+    const out: StaffingConflict[] = [];
+    const seen = new Set<string>();
+    for (const { id: userId } of self.e.assignees) {
+        if (seen.has(userId)) continue;
+        seen.add(userId);
+        const u = index.users.get(userId);
+        if (!u) continue;
+        for (const { o, span: os } of u.ooo) {
+            const hit = intersect(self.span, os);
+            const clipped = hit && intersect(hit, win);
+            if (!clipped) continue;
+            out.push({
+                kind: 'ooo', user_id: userId, user_name: u.name, engagement_id: engagementId,
+                ooo_id: o.id, ooo_title: o.title, ...describe(clipped),
+            });
+        }
+        for (const other of u.items) {
+            if (other.span[0] > self.span[1]) break;
+            if (other.e.id === engagementId) continue;
+            const hit = intersect(self.span, other.span);
+            const clipped = hit && intersect(hit, win);
+            if (!clipped) continue;
+            out.push({
+                kind: 'double', user_id: userId, user_name: u.name, engagement_id: engagementId,
+                other_engagement_id: other.e.id, other_engagement_name: other.e.name, ...describe(clipped),
+            });
+        }
+    }
+    return out;
+}
+
+/**
+ * Every conflict entry, per engagement. Builds an entry per conflict, so on
+ * big teams prefer summarizeStaffingConflicts + staffingConflictsFor.
+ */
 export function computeStaffingConflicts(
     engagements: ConflictEngagement[],
     ooo: ConflictOoo[],
     window?: { start: string; end: string },
 ): StaffingConflicts {
-    const win: Span = window ? [dayNumber(window.start), dayNumber(window.end)] : [-Infinity, Infinity];
+    const index = buildStaffingIndex(engagements, ooo);
     const byEngagement = new Map<string, StaffingConflict[]>();
-    const add = (c: StaffingConflict) => {
-        const list = byEngagement.get(c.engagement_id);
-        if (list) list.push(c); else byEngagement.set(c.engagement_id, [c]);
-    };
-
-    const oooByUser = new Map<string, { o: ConflictOoo; span: Span }[]>();
-    for (const o of ooo) {
-        const list = oooByUser.get(o.user_id) ?? [];
-        list.push({ o, span: oooSpan(o) });
-        oooByUser.set(o.user_id, list);
-    }
-
-    // user -> the engagements they're on (with spans)
-    const byUser = new Map<string, { name: string; items: { e: ConflictEngagement; span: Span }[] }>();
-    for (const e of engagements) {
-        if (IGNORED_STATUSES.has(e.status)) continue;
-        const span = engagementSpan(e);
-        if (!span) continue;
-        const seen = new Set<string>();
-        for (const u of e.assignees) {
-            if (seen.has(u.id)) continue;
-            seen.add(u.id);
-            const entry = byUser.get(u.id) ?? { name: u.name, items: [] };
-            entry.items.push({ e, span });
-            byUser.set(u.id, entry);
-        }
-    }
-
-    for (const [userId, { name, items }] of byUser) {
-        // Out of office during an engagement.
-        for (const { e, span } of items) {
-            for (const { o, span: os } of oooByUser.get(userId) ?? []) {
-                const hit = intersect(span, os);
-                const clipped = hit && intersect(hit, win);
-                if (!clipped) continue;
-                add({
-                    kind: 'ooo', user_id: userId, user_name: name, engagement_id: e.id,
-                    ooo_id: o.id, ooo_title: o.title, ...describe(clipped),
-                });
-            }
-        }
-        // Double-booked: every pair of their engagements that overlaps.
-        for (let i = 0; i < items.length; i++) {
-            for (let j = i + 1; j < items.length; j++) {
-                const a = items[i], b = items[j];
-                if (a.e.id === b.e.id) continue;
-                const hit = intersect(a.span, b.span);
-                const clipped = hit && intersect(hit, win);
-                if (!clipped) continue;
-                const d = describe(clipped);
-                add({ kind: 'double', user_id: userId, user_name: name, engagement_id: a.e.id,
-                    other_engagement_id: b.e.id, other_engagement_name: b.e.name, ...d });
-                add({ kind: 'double', user_id: userId, user_name: name, engagement_id: b.e.id,
-                    other_engagement_id: a.e.id, other_engagement_name: a.e.name, ...d });
-            }
-        }
-    }
-
     let count = 0;
-    for (const list of byEngagement.values()) count += list.length;
+    for (const id of index.engagements.keys()) {
+        const list = staffingConflictsFor(index, id, window);
+        if (list.length === 0) continue;
+        byEngagement.set(id, list);
+        count += list.length;
+    }
     return { byEngagement, count };
 }
 

@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-    MAX_PINS, MAX_RECENTS, addRecent, clipLabel, forgetRecent, groupNav, isPinned, readRecents,
-    recordHref, recordRecent, relabelPin, togglePin, visibleRecents,
+    MAX_PINS, MAX_RECENTS, NAV_SECTIONS, SECTION_TITLES, SIDEBAR_SECTIONS, addRecent, canLinkRecord, clipEngagementName,
+    clipLabel, forgetRecent, groupNav, isPinActive, isPinned, movePin, readRecents, recordHref, recordPin, recordRecent,
+    relabelPin, togglePin, toggleSection, visibleRecents,
     type PinnedItem, type RecentItem,
 } from '@/lib/sidebar';
 
 const rec = (key: string, kind: RecentItem['kind'] = 'engagement'): RecentItem =>
     ({ kind, key, label: key, href: recordHref(kind, key), at: 0 });
 const pin = (key: string, kind: PinnedItem['kind'] = 'engagement'): PinnedItem =>
-    ({ kind, key, label: key, href: kind === 'nav' ? key : recordHref(kind, key) });
+    ({ kind, key, label: key, href: kind === 'nav' ? key : recordHref(kind, key, 'e1') });
 
 describe('recents', () => {
     it('moves a revisit to the front without duplicating, capped', () => {
@@ -57,6 +58,81 @@ describe('pins', () => {
     });
 });
 
+describe('record kinds', () => {
+    it('links every kind, engagement-scoped ones through their engagement', () => {
+        expect(recordHref('asset', 'a1')).toBe('/assets/a1');
+        expect(recordHref('note', 'n1', 'e1')).toBe('/engagements/e1?tab=notes&noteId=n1');
+        expect(recordHref('vault_item', 'v1', 'e1')).toBe('/engagements/e1?tab=vault&vaultItemId=v1');
+        expect(recordHref('evidence', 'x/y', 'e1')).toBe('/engagements/e1/evidence/x%2Fy');
+        expect(canLinkRecord('note', 'n1', undefined)).toBe(false);
+        expect(canLinkRecord('asset', 'a1', undefined)).toBe(true);
+        expect(canLinkRecord('asset', undefined, 'e1')).toBe(false);
+    });
+
+    it('builds a pin with an engagement line only where it belongs, clipped', () => {
+        expect(recordPin('note', 'n1', 'Recon', { engagementId: 'e1', engagementName: 'Acme' })).toEqual(
+            { kind: 'note', key: 'n1', label: 'Recon', href: '/engagements/e1?tab=notes&noteId=n1', engagement_name: 'Acme' });
+        expect(recordPin('engagement', 'e1', 'Acme', { engagementName: 'Acme' })).not.toHaveProperty('engagement_name');
+        expect(recordPin('asset', 'a1', 'dc01', { engagementName: '  ' })).not.toHaveProperty('engagement_name');
+        expect(clipEngagementName('asset', 'x'.repeat(400))).toHaveLength(255);
+        expect(clipEngagementName('nav', 'Acme')).toBeUndefined();
+    });
+
+    it('relabel refreshes the engagement line too, and only when it changed', () => {
+        const pins = [{ ...pin('n1', 'note'), engagement_name: 'Old' }, pin('e1')];
+        expect(relabelPin(pins, { kind: 'note', key: 'n1', label: 'n1', engagement_name: 'Old' })).toBeNull();
+        expect(relabelPin(pins, { kind: 'note', key: 'n1', label: 'n1' })).toBeNull();  // unknown: left alone
+        expect(relabelPin(pins, { kind: 'note', key: 'n1', label: 'n1', engagement_name: 'New' })?.[0].engagement_name).toBe('New');
+        // An engagement pin never gets one.
+        expect(relabelPin(pins, { kind: 'engagement', key: 'e1', label: 'e1', engagement_name: 'X' })).toBeNull();
+    });
+
+    it('marks query-string pins active only on their own record', () => {
+        const note = pin('n1', 'note');
+        const sp = (q: string) => new URLSearchParams(q);
+        expect(isPinActive(note, '/engagements/e1', sp('tab=notes&noteId=n1&x=1'))).toBe(true);
+        expect(isPinActive(note, '/engagements/e1', sp('tab=notes&noteId=n2'))).toBe(false);
+        expect(isPinActive(note, '/engagements/e1', null)).toBe(false);
+        expect(isPinActive(pin('a1', 'asset'), '/assets/a1', null)).toBe(true);
+        expect(isPinActive(pin('a1', 'asset'), '/assets/a1/edit', null)).toBe(false);
+        expect(isPinActive(pin('/stats', 'nav'), '/stats/x', null)).toBe(true);
+    });
+});
+
+describe('reordering pins', () => {
+    const pins = ['a', 'b', 'c', 'd'].map(k => pin(k));
+    const keys = (l: PinnedItem[]) => l.map(p => p.key);
+
+    it('moves up, down and across, clamped', () => {
+        expect(keys(movePin(pins, 2, 1))).toEqual(['a', 'c', 'b', 'd']);
+        expect(keys(movePin(pins, 0, 1))).toEqual(['b', 'a', 'c', 'd']);
+        expect(keys(movePin(pins, 3, 0))).toEqual(['d', 'a', 'b', 'c']);
+        expect(keys(movePin(pins, 1, 99))).toEqual(['a', 'c', 'd', 'b']);
+    });
+
+    it('returns the same array when nothing moves', () => {
+        expect(movePin(pins, 0, 0)).toBe(pins);
+        expect(movePin(pins, 0, -1)).toBe(pins);
+        expect(movePin(pins, 7, 0)).toBe(pins);
+    });
+});
+
+describe('sidebar sections', () => {
+    it('keeps every title in one list, with stable ids', () => {
+        expect(SIDEBAR_SECTIONS.map(s => s.id)).toEqual(['pinned', 'work', 'knowledge', 'operations', 'admin', 'plugins', 'recent']);
+        expect(NAV_SECTIONS.map(s => s.id)).toEqual(['work', 'knowledge', 'operations', 'admin']);
+        expect(SECTION_TITLES.work).toBe('Ops');
+        expect(NAV_SECTIONS.map(s => s.label)).toEqual(['Ops', 'Intel', 'Arsenal', 'Command']);
+    });
+
+    it('toggles a section, kept in sidebar order and once each', () => {
+        expect(toggleSection([], 'recent')).toEqual(['recent']);
+        expect(toggleSection(['recent'], 'pinned')).toEqual(['pinned', 'recent']);
+        expect(toggleSection(['pinned', 'recent'], 'pinned')).toEqual(['recent']);
+        expect(toggleSection(['bogus', 'work', 'work'], 'admin')).toEqual(['work', 'admin']);
+    });
+});
+
 describe('groupNav', () => {
     const items = [
         { href: '/dashboard', section: 'work' },
@@ -64,17 +140,17 @@ describe('groupNav', () => {
         { href: '/stats', section: 'work' },
         { href: '/odd', section: 'nowhere' },
     ];
-    const order = [{ id: 'work', label: 'Work' }, { id: 'knowledge', label: 'Knowledge' }, { id: 'ops', label: 'Ops' }];
+    const order = [{ id: 'work', label: 'Ops' }, { id: 'knowledge', label: 'Intel' }, { id: 'ops', label: 'Arsenal' }];
 
     it('groups in section order, drops empty sections, puts unknown under More', () => {
         const g = groupNav(items, order);
-        expect(g.map(s => s.label)).toEqual(['Work', 'Knowledge', 'More']);
+        expect(g.map(s => s.label)).toEqual(['Ops', 'Intel', 'More']);
         expect(g[0].items.map(i => i.href)).toEqual(['/dashboard', '/stats']);
     });
 
     it('leaves out pinned pages', () => {
         const g = groupNav(items, order, new Set(['/tags']));
-        expect(g.map(s => s.label)).toEqual(['Work', 'More']);
+        expect(g.map(s => s.label)).toEqual(['Ops', 'More']);
     });
 });
 
@@ -107,6 +183,7 @@ describe('recents store', () => {
     it('drops malformed or off-site entries', () => {
         store['redwire_recent_items_u1'] = JSON.stringify([
             rec('ok'), { kind: 'vault', key: 'v', label: 'v', href: '/v', at: 0 },
+            { ...rec('badeng'), engagement_name: 5 },
             { ...rec('evil'), href: '//evil.example' }, { ...rec('js'), href: 'javascript:x' }, 'junk',
         ]);
         expect(readRecents('u1').map(r => r.key)).toEqual(['ok']);
@@ -122,6 +199,14 @@ describe('recents store', () => {
         });
         expect(() => recordRecent('u1', 'engagement', 'e1', 'x')).not.toThrow();
         expect(readRecents('u1')).toEqual([]);
+    });
+
+    it('records engagement-scoped kinds with their engagement, skips them without', () => {
+        recordRecent('u1', 'note', 'n1', 'Recon', { engagementId: 'e1', engagementName: 'Acme' });
+        recordRecent('u1', 'vault_item', 'v1', 'Creds');  // no engagement: no link, not recorded
+        const [r] = readRecents('u1');
+        expect(r).toMatchObject({ kind: 'note', href: '/engagements/e1?tab=notes&noteId=n1', engagement_name: 'Acme' });
+        expect(readRecents('u1')).toHaveLength(1);
     });
 
     it('encodes ids in hrefs', () => {

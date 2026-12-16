@@ -22,6 +22,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import { pluralize } from '@/lib/utils';
+import { AiPromptSettings } from '@/components/admin/ai-prompt-settings';
 
 export function AiSettingsManagement() {
     const { data: settings, isLoading } = useAiSettings();
@@ -762,6 +763,9 @@ export function AiSettingsManagement() {
                 </CardContent>
             </Card>
 
+
+            {/* Per-field prompts for Draft with AI and the assistant bar */}
+            <AiPromptSettings canManage={canManage} />
 
             {/* Info footer */}
             <Card className="border-slate-800 bg-slate-900/30">

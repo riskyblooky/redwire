@@ -58,6 +58,8 @@ import { EntityClassificationField } from '@/components/marking/entity-classific
 import { Spinner } from '@/components/ui/spinner';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { formatDateTime } from '@/lib/dates';
+import { PinButton } from '@/components/layout/pin-button';
+import { useRecordVisit } from '@/lib/hooks/use-recents';
 
 export default function EvidenceDetailPage({ params }: { params: Promise<{ id: string; eid: string }> }) {
     const { id, eid } = useParams(params);
@@ -67,6 +69,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
     const { data: evidence, isLoading: isLoadingEvidence, error: evidenceError } = useEvidence(eid);
     const findingStatuses = useFindingStatuses();
     const { data: engagement, isLoading: isLoadingEngagement } = useEngagement(id);
+    useRecordVisit('evidence', evidence?.id, evidence?.original_filename, { engagementId: evidence ? id : undefined, engagementName: engagement?.name });
 
     const { activeUsers } = useCollaboration({
         resourceType: 'evidence',
@@ -248,9 +251,12 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                             <ArrowLeft className="h-5 w-5" />
                         </Button>
                         <div>
-                            <h1 className="text-2xl font-bold text-white max-w-md truncate">
-                                {evidence.original_filename}
-                            </h1>
+                            <div className="flex items-center gap-2">
+                                <h1 className="text-2xl font-bold text-white max-w-md truncate">
+                                    {evidence.original_filename}
+                                </h1>
+                                <PinButton kind="evidence" id={evidence.id} label={evidence.original_filename} engagementId={id} engagementName={engagement?.name} />
+                            </div>
                             <p className="text-slate-400 text-sm mt-0.5">
                                 {engagement?.name}
                             </p>

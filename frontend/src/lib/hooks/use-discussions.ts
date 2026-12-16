@@ -116,6 +116,8 @@ export function useActivityLog(engagementId: string, params: ActivityParams) {
     return useQuery({
         queryKey: ['activity', engagementId, 'log', params],
         staleTime: 30_000,
+        // Rows stay up while the next page (or infinite window) loads.
+        placeholderData: (prev) => prev,
         queryFn: async () => (await api.get<ListEnvelope<ActivityLog>>('/discussions/activity',
             { params: dropEmpty({ engagement_id: engagementId, ...params }) })).data,
         enabled: !!engagementId,
@@ -128,6 +130,8 @@ export function useActivityFeed(engagementId: string, params: ActivityParams) {
     return useQuery({
         queryKey: ['activity', engagementId, 'feed', params],
         staleTime: 30_000,
+        // Rows stay up while the next page (or infinite window) loads.
+        placeholderData: (prev) => prev,
         queryFn: async () => (await api.get<ListEnvelope<ActivityFeedItem>>('/discussions/activity/feed',
             { params: dropEmpty({ engagement_id: engagementId, ...params }) })).data,
         enabled: !!engagementId,

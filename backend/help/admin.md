@@ -926,6 +926,19 @@ the save buttons).
   from the RedWire server only when someone clicks *Check now*; off by
   default) and the currency for server and domain costs (changing it
   doesn't convert stored amounts).
+- **Page reminders** — a banner at the top of an engagement tab
+  (Overview, Findings, ATT&CK, Assets, Test Cases, Team, Activity, Notes,
+  Vault, Evidence, Cleanup, Reporting) or a main page (Engagements,
+  Findings, Test Cases, Assets, Remediation, Templates, Infrastructure,
+  Intelligence), shown to everyone who opens it. Per page: an on/off switch,
+  an optional title, Markdown text (up to 2,000 characters, sanitised like
+  the rest of the app) and a tone (*info* or *warning*), with a live
+  preview. The switch saves at once; text changes save with **Save**, and
+  **Default text** restores the shipped text. A reminder that is on but has
+  no text isn't shown. Only the Cleanup tab's reminder ships on. Users can
+  hide a reminder for the rest of their browser session; it comes back if
+  its text changes. Changes appear for others within a few minutes (on
+  their next page load after that) and are recorded in the activity log.
 
 ## Invite codes
 
@@ -1010,6 +1023,23 @@ through the server, so the key never reaches the browser.
 - **Context budget & compaction** — the per-request token budget, how many
   recent turns are kept verbatim, and the percentage at which older turns
   are summarised.
+- **Prompts** — the instructions behind **Draft with AI** and the editor
+  assistant bar. The *General* group holds the shared rules (Draft with AI's
+  output and facts rules, the assistant bar's rules, the human-readability
+  rules, and the voice and assistant rules from the writing guide); the
+  other groups hold one prompt per field: findings, test cases, finding and
+  test case templates, report sections and report layout template sections
+  (picked by the section title: executive summary, scope and methodology,
+  conclusion, anything else), runbook templates, engagements and assets.
+  Saving a custom prompt replaces the shipped default for that prompt;
+  **Reset to default** removes it, and **Shipped default** shows the
+  original text. Prompts can use the placeholders `{resource_type}`,
+  `{field}`, `{section_title}`, `{section_note}`, `{engagement_type}` and
+  `{word_count}`, filled in on the server; any other text in braces is sent
+  as written. The record's own content (its fields, the current text,
+  house-style examples) is always added after the prompt and marked as
+  untrusted data, so it needs no placeholder. A prompt is at most 8,192
+  characters. Changes are recorded in the activity log.
 
 ## Skills
 

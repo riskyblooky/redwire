@@ -6,7 +6,7 @@
  * Layout is persisted per-user via the dashboard-widgets API. Features:
  *  - Drag-and-drop grid with snap-to-grid and resize handles
  *  - Edit mode toggle with visual feedback
- *  - Quick-action buttons for creating findings and assets
+ *  - Quick-action buttons (the user's pick of up to 3 create flows; components/dashboard/quick-actions)
  *  - Real-time updates via WebSocket (activity_log events)
  */
 'use client';
@@ -16,12 +16,12 @@ import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEngagementContext } from '@/stores/engagement-store';
-import { useEngagements, useHasPermissionSomewhere } from '@/lib/hooks/use-engagements';
+import { useEngagements } from '@/lib/hooks/use-engagements';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Shield, Zap, Bug, Server, Settings2, Plus, RotateCcw, Save, X, Move, Maximize2, Wifi, type LucideIcon } from 'lucide-react';
+import { Shield, Settings2, Plus, RotateCcw, Save, X, Move, Maximize2, Wifi } from 'lucide-react';
 import { useDashboardStats } from '@/lib/hooks/use-analytics';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { useQueryClient } from '@tanstack/react-query';
@@ -32,6 +32,7 @@ import {
 import WidgetRenderer from '@/components/dashboard/widget-renderer';
 import WidgetPicker from '@/components/dashboard/widget-picker';
 import { SetupChecklistCard } from '@/components/dashboard/setup-checklist-card';
+import { DashboardQuickActions } from '@/components/dashboard/quick-actions';
 import { PageLoader } from '@/components/ui/spinner';
 import { QueryError } from '@/components/ui/query-error';
 import { SIZE_SPANS, layoutToRGL, rglToLayout } from '@/lib/widget-layout';
@@ -43,27 +44,10 @@ const DashboardGrid = dynamic(
     { ssr: false }
 );
 
-/* ── Quick Action ───────────────────────────────────────────────── */
-function QuickAction({ icon: Icon, label, onClick, color }: { icon: LucideIcon; label: string; onClick: () => void; color: string }) {
-    const m: Record<string, { hover: string; icon: string; ring: string }> = {
-        red: { hover: 'hover:border-red-500/40 hover:bg-red-500/5', icon: 'text-red-400 group-hover:text-red-300', ring: 'group-hover:ring-red-500/10' },
-        cyan: { hover: 'hover:border-cyan-500/40 hover:bg-cyan-500/5', icon: 'text-cyan-400 group-hover:text-cyan-300', ring: 'group-hover:ring-cyan-500/10' },
-    };
-    const c = m[color] || m.cyan;
-    return (
-        <button onClick={onClick} className={`group flex items-center gap-2.5 rounded-lg border border-slate-800/80 bg-slate-900/30 px-4 py-2.5 transition-all duration-200 ${c.hover} ring-1 ring-transparent ${c.ring}`}>
-            <Icon className={`h-4 w-4 ${c.icon} transition-colors`} />
-            <span className="text-[11px] font-bold text-slate-300 uppercase tracking-wider group-hover:text-white transition-colors">{label}</span>
-        </button>
-    );
-}
-
 /* ══════════════ Dashboard Page ══════════════ */
 
 export default function DashboardPage() {
     const router = useRouter();
-    const canCreateFinding = useHasPermissionSomewhere('finding_create');
-    const canCreateAsset = useHasPermissionSomewhere('asset_create');
     const { isAuthenticated, isLoading: isAuthLoading, user } = useAuthStore();
     const queryClient = useQueryClient();
 
@@ -253,11 +237,8 @@ export default function DashboardPage() {
                             </>
                         ) : (
                             <>
-                                <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mr-1 hidden lg:block">
-                                    <Zap className="h-3 w-3 inline -mt-0.5 mr-0.5" />Quick Actions
-                                </span>
-                                {canCreateFinding && <QuickAction icon={Bug} label="Finding" onClick={() => router.push('/findings/new')} color="red" />}
-                                {canCreateAsset && <QuickAction icon={Server} label="Asset" onClick={() => router.push('/assets/new')} color="cyan" />}
+                                {/* The user's pick (Finding + Asset by default), each gated on its create permission. */}
+                                <DashboardQuickActions scopeEngagementId={engagementId} />
                                 <Button size="sm" variant="outline" onClick={startEditing}
                                     className="border-slate-700 text-slate-400 hover:bg-slate-800 h-8 text-xs gap-1.5 ml-2">
                                     <Settings2 className="h-3.5 w-3.5" /> Customize

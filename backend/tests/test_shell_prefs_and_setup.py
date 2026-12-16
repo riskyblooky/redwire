@@ -11,6 +11,14 @@ from tests.factories import _grant
 
 PIN = {"kind": "engagement", "key": "e1", "label": "Acme external", "href": "/engagements/e1"}
 
+NOTE_PIN = {"kind": "note", "key": "n1", "label": "Recon notes",
+            "href": "/engagements/e1?tab=notes&noteId=n1", "engagement_name": "Acme external"}
+
+
+def out(*pins):
+    """Pins as the response returns them (engagement_name always present)."""
+    return [{"engagement_name": None, **p} for p in pins]
+
 
 @pytest.fixture(autouse=True)
 def _offline_posture(monkeypatch):
@@ -29,17 +37,18 @@ async def test_preferences_default_and_round_trip(client, make_user, authenticat
     r = await client.get("/users/me/preferences")
     assert r.status_code == 200
     assert r.json() == {"pins": [], "setup_checklist_dismissed": False, "setup_acknowledged": [],
-                        "changelog_seen_version": None}
+                        "changelog_seen_version": None, "collapsed_sections": [],
+                        "list_paging": "pages", "dashboard_quick_actions": ["finding", "asset"]}
 
     nav = {"kind": "nav", "key": "/stats", "label": "Stats", "href": "/stats"}
     r = await client.put("/users/me/preferences", json={"pins": [PIN, nav, PIN]})
     assert r.status_code == 200, r.text
-    assert r.json()["pins"] == [PIN, nav]  # duplicate (kind, key) dropped
+    assert r.json()["pins"] == out(PIN, nav)  # duplicate (kind, key) dropped
 
     # Partial: sending only the dismissal keeps the pins.
     r = await client.put("/users/me/preferences", json={"setup_checklist_dismissed": True})
-    assert r.json()["pins"] == [PIN, nav] and r.json()["setup_checklist_dismissed"] is True
-    assert (await client.get("/users/me/preferences")).json()["pins"] == [PIN, nav]
+    assert r.json()["pins"] == out(PIN, nav) and r.json()["setup_checklist_dismissed"] is True
+    assert (await client.get("/users/me/preferences")).json()["pins"] == out(PIN, nav)
 
 
 async def test_preferences_are_per_user(client, make_user, authenticate_as):
@@ -57,6 +66,16 @@ async def test_preferences_are_per_user(client, make_user, authenticate_as):
     {"pins": [{**PIN, "href": "javascript:alert(1)"}]},
     {"pins": [{**PIN, "href": "/x\"><script>"}]},
     {"pins": [{**PIN, "kind": "vault"}]},
+    {"pins": [{**PIN, "kind": "cleanup"}]},
+    {"pins": [{**NOTE_PIN, "engagement_name": "x" * 256}]},
+    {"pins": [{**NOTE_PIN, "engagement_name": ""}]},
+    {"pins": [{**NOTE_PIN, "engagement_name": 5}]},
+    {"pins": [{**PIN, "engagement_name": "Acme"}]},  # an engagement has no engagement line
+    {"pins": [{**PIN, "kind": "nav", "engagement_name": "Acme"}]},
+    {"collapsed_sections": ["work", "nowhere"]},
+    {"collapsed_sections": ["More"]},
+    {"collapsed_sections": "work"},
+    {"collapsed_sections": ["work"] * 8},
     {"pins": [{**PIN, "label": "x" * 256}]},
     {"pins": [{**PIN, "key": ""}]},
     {"pins": [{**PIN, "key": f"k{i}"} for i in range(21)]},
@@ -70,10 +89,55 @@ async def test_preferences_are_per_user(client, make_user, authenticate_as):
     {"changelog_seen_version": "1." * 20 + "1"},
     {"changelog_seen_version": 230},
     {"unknown": True},
+    {"list_paging": "scroll"},
+    {"list_paging": ""},
+    {"list_paging": True},
+    {"dashboard_quick_actions": ["finding", "asset", "testcase", "note"]},
+    {"dashboard_quick_actions": ["finding", "finding"]},
+    {"dashboard_quick_actions": ["report"]},
+    {"dashboard_quick_actions": ["FINDING"]},
+    {"dashboard_quick_actions": "finding"},
+    {"dashboard_quick_actions": [{"id": "finding"}]},
 ])
 async def test_preferences_limits(client, make_user, authenticate_as, bad):
     authenticate_as(await make_user(role="operator"))
     assert (await client.put("/users/me/preferences", json=bad)).status_code == 422
+
+
+async def test_record_pins_engagement_name_and_order(client, make_user, authenticate_as):
+    """Every pinnable record kind round-trips with its engagement line, in the
+    order sent (the sidebar's drag / move up-down writes the reordered list)."""
+    authenticate_as(await make_user(role="operator"))
+    pins = [
+        NOTE_PIN,
+        {"kind": "vault_item", "key": "v1", "label": "DA creds",
+         "href": "/engagements/e1?tab=vault&vaultItemId=v1", "engagement_name": "Acme external"},
+        {"kind": "asset", "key": "a1", "label": "dc01", "href": "/assets/a1", "engagement_name": "x" * 255},
+        {"kind": "evidence", "key": "ev1", "label": "shot.png", "href": "/engagements/e1/evidence/ev1",
+         "engagement_name": "Acme external"},
+        {"kind": "finding", "key": "f1", "label": "SQLi", "href": "/findings/f1"},  # no engagement line: fine
+        PIN,
+    ]
+    r = await client.put("/users/me/preferences", json={"pins": pins})
+    assert r.status_code == 200, r.text
+    assert r.json()["pins"] == out(*pins)
+    reordered = [pins[-1], *pins[:-1]]
+    r = await client.put("/users/me/preferences", json={"pins": reordered})
+    assert r.json()["pins"] == out(*reordered)
+    assert (await client.get("/users/me/preferences")).json()["pins"] == out(*reordered)
+
+
+async def test_collapsed_sections_round_trip(client, make_user, authenticate_as):
+    authenticate_as(await make_user(role="operator"))
+    r = await client.put("/users/me/preferences", json={"collapsed_sections": ["recent", "work", "pinned", "work"]})
+    assert r.status_code == 200, r.text
+    # Sidebar order, once each.
+    assert r.json()["collapsed_sections"] == ["pinned", "work", "recent"]
+    # Partial: a pins write keeps them, and they keep the pins.
+    await client.put("/users/me/preferences", json={"pins": [PIN]})
+    r = await client.put("/users/me/preferences", json={"collapsed_sections": []})
+    assert r.json()["collapsed_sections"] == [] and r.json()["pins"] == out(PIN)
+    assert (await client.put("/users/me/preferences", json={"collapsed_sections": None})).status_code == 400
 
 
 async def test_preferences_null_is_400(client, make_user, authenticate_as):
@@ -83,14 +147,17 @@ async def test_preferences_null_is_400(client, make_user, authenticate_as):
 
 async def test_malformed_stored_preferences_read_as_defaults(client, db_session, make_user, authenticate_as):
     u = await make_user(role="operator")
-    u.ui_preferences = {"pins": [PIN, {"kind": "nav", "href": "javascript:x"}, "junk"],
+    u.ui_preferences = {"pins": [PIN, {"kind": "nav", "href": "javascript:x"}, "junk",
+                                 {**NOTE_PIN, "engagement_name": "x" * 300}],
                         "setup_checklist_dismissed": "yes", "setup_acknowledged": ["backups", "x"],
-                        "changelog_seen_version": "<script>"}
+                        "changelog_seen_version": "<script>",
+                        "collapsed_sections": ["work", "bogus", {"x": 1}, "admin"]}
     await db_session.flush()
     authenticate_as(u)
     assert (await client.get("/users/me/preferences")).json() == {
-        "pins": [PIN], "setup_checklist_dismissed": False, "setup_acknowledged": ["backups"],
-        "changelog_seen_version": None}
+        "pins": out(PIN), "setup_checklist_dismissed": False, "setup_acknowledged": ["backups"],
+        "changelog_seen_version": None, "collapsed_sections": ["work", "admin"],
+        "list_paging": "pages", "dashboard_quick_actions": ["finding", "asset"]}
 
 
 async def test_changelog_seen_version_round_trip(client, make_user, authenticate_as):
@@ -99,10 +166,66 @@ async def test_changelog_seen_version_round_trip(client, make_user, authenticate
     r = await client.put("/users/me/preferences", json={"changelog_seen_version": "2.3.0"})
     assert r.status_code == 200, r.text
     # Partial: the pins stay, and a later pins write keeps the version.
-    assert r.json()["pins"] == [PIN] and r.json()["changelog_seen_version"] == "2.3.0"
+    assert r.json()["pins"] == out(PIN) and r.json()["changelog_seen_version"] == "2.3.0"
     r = await client.put("/users/me/preferences", json={"pins": []})
     assert r.json()["changelog_seen_version"] == "2.3.0"
     assert (await client.put("/users/me/preferences", json={"changelog_seen_version": None})).status_code == 400
+
+
+async def test_list_paging_round_trip(client, make_user, authenticate_as):
+    authenticate_as(await make_user(role="operator"))
+    await client.put("/users/me/preferences", json={"pins": [PIN]})
+    r = await client.put("/users/me/preferences", json={"list_paging": "infinite"})
+    assert r.status_code == 200, r.text
+    assert r.json()["list_paging"] == "infinite" and r.json()["pins"] == out(PIN)
+    # Other writes keep it.
+    r = await client.put("/users/me/preferences", json={"setup_checklist_dismissed": True})
+    assert r.json()["list_paging"] == "infinite"
+    assert (await client.put("/users/me/preferences", json={"list_paging": "pages"})).json()["list_paging"] == "pages"
+    assert (await client.put("/users/me/preferences", json={"list_paging": None})).status_code == 400
+
+
+async def test_quick_actions_round_trip(client, make_user, authenticate_as):
+    authenticate_as(await make_user(role="operator"))
+    r = await client.put("/users/me/preferences", json={"dashboard_quick_actions": ["vault", "finding", "engagement"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["dashboard_quick_actions"] == ["vault", "finding", "engagement"]  # the user's order
+    r = await client.put("/users/me/preferences", json={"list_paging": "infinite"})
+    assert r.json()["dashboard_quick_actions"] == ["vault", "finding", "engagement"]
+    # An empty pick hides them (it doesn't fall back to the default pair).
+    r = await client.put("/users/me/preferences", json={"dashboard_quick_actions": []})
+    assert r.json()["dashboard_quick_actions"] == []
+    assert (await client.get("/users/me/preferences")).json()["dashboard_quick_actions"] == []
+    assert (await client.put("/users/me/preferences", json={"dashboard_quick_actions": None})).status_code == 400
+
+
+async def test_malformed_stored_paging_and_quick_actions(client, db_session, make_user, authenticate_as):
+    u = await make_user(role="operator")
+    u.ui_preferences = {"list_paging": "<script>",
+                        "dashboard_quick_actions": ["note", "bogus", "note", 7, "asset", "cleanup", "evidence"]}
+    await db_session.flush()
+    authenticate_as(u)
+    body = (await client.get("/users/me/preferences")).json()
+    # Unknown / repeated ids dropped, then capped at three.
+    assert body["list_paging"] == "pages"
+    assert body["dashboard_quick_actions"] == ["note", "asset", "cleanup"]
+    u.ui_preferences = {"dashboard_quick_actions": "finding"}
+    await db_session.flush()
+    assert (await client.get("/users/me/preferences")).json()["dashboard_quick_actions"] == ["finding", "asset"]
+
+
+def test_quick_action_ids_match_frontend():
+    """The backend's allow-list and the frontend catalogue name the same actions."""
+    import pathlib
+    import re as _re
+
+    from schemas.ui_preferences import QUICK_ACTION_IDS
+    src = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "quick-actions.ts"
+    if not src.exists():
+        pytest.skip("frontend source not mounted")
+    block = _re.search(r"QUICK_ACTION_IDS = \[([^\]]*)\]", src.read_text())
+    assert block, "QUICK_ACTION_IDS not found in quick-actions.ts"
+    assert tuple(_re.findall(r"'([a-z_]+)'", block.group(1))) == QUICK_ACTION_IDS
 
 
 # ── Setup checklist ─────────────────────────────────────────────────────────

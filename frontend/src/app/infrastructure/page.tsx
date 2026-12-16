@@ -34,6 +34,7 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
+import { PageReminder } from '@/components/page-reminder';
 import { SplitView, DetailShell, DetailHeader, DetailTitle } from '@/components/ui/split-detail';
 import api, { apiErrorMessage } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -73,7 +74,8 @@ import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
-import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { cn, timeAgo, pluralize } from '@/lib/utils';
 import { copyText } from '@/lib/clipboard';
@@ -1096,6 +1098,7 @@ export default function InfrastructurePage() {
 
 function Infrastructure() {
     const [p, setP] = useListParams(SPEC);
+    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
     const [search, setSearch] = useState(p.q);
     const debouncedSearch = useDebounce(search, 300);
     useEffect(() => { if (debouncedSearch !== p.q) setP({ q: debouncedSearch }); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1119,7 +1122,7 @@ function Infrastructure() {
         usage: (p.usage || undefined) as 'in_use' | 'idle' | undefined,
         expiring_within: expiring ? 30 : undefined,
         ...(sorting.sort_by ? sorting : expiring ? { sort_by: 'expires_on' } : {}),
-        ...toSkipLimit(p.page, p.size),
+        ...paging.request,
     }, onServers);
     const { data, isLoading, isFetching } = itemsQuery;
     const items = data?.items || [];
@@ -1258,6 +1261,7 @@ function Infrastructure() {
                         </Button>
                     )}
                 </>} />
+                <PageReminder slot="page.infrastructure" />
 
                 <InfraSummaryStrip current={stripCurrent} onFilter={applyStrip} />
 
@@ -1438,8 +1442,7 @@ function Infrastructure() {
                 )}
 
                 <ListPagination
-                    page={p.page} pageSize={p.size} total={totalItems} isFetching={isFetching}
-                    onPageChange={(n) => setP({ page: n })} onPageSizeChange={(n) => setP({ size: n })}
+                    {...paging.pager} total={totalItems} isFetching={isFetching}
                 />
                 </SplitView>
                 </TabsContent>

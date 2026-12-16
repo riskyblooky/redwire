@@ -83,6 +83,19 @@ export function useVaultFacets(engagementId: string) {
     });
 }
 
+/** One vault item (masked, like the list): the vault tab's ?vaultItemId= view
+ *  (sidebar pins and recents). Keyed under the engagement's list so its
+ *  mutations refresh it too. */
+export function useVaultItem(engagementId: string, id: string | null | undefined) {
+    return useQuery({
+        queryKey: ['vault-items', 'engagement', engagementId, 'item', id],
+        queryFn: async () => (await api.get<VaultItem>(`/vault/${encodeURIComponent(id!)}`)).data,
+        enabled: !!engagementId && !!id,
+        staleTime: 30_000,
+        retry: false,
+    });
+}
+
 export function useVaultItems(engagementId: string, enabled: boolean = true) {
     return useQuery({
         queryKey: ['vault-items', 'engagement', engagementId],

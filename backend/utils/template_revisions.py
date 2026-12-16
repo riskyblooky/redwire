@@ -29,10 +29,11 @@ from models.template_revision import TemplateRevision
 
 #: The content fields a snapshot holds, per library, in display order.
 SNAPSHOT_FIELDS: dict[str, tuple[str, ...]] = {
-    "finding": ("title", "category", "description", "impact", "mitigations", "references",
+    "finding": ("title", "category", "description", "impact", "mitigations", "references", "internal_notes",
                 "attack_technique_ids", "default_severity", "default_cvss_score", "default_cvss_vector",
                 "default_score_model", "default_score_inputs", "default_tags"),
-    "testcase": ("title", "category", "description", "steps", "expected_result", "attack_technique_ids"),
+    "testcase": ("title", "category", "description", "steps", "expected_result", "internal_notes",
+                 "attack_technique_ids"),
     "runbook": ("name", "description", "runbook_type", "items"),
 }
 

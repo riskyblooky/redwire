@@ -18,7 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { Search, BookOpen, FileText, Filter, Check, ChevronsUpDown, X, Eye, Shield, TrendingUp } from 'lucide-react';
+import { Search, BookOpen, FileText, Filter, Check, ChevronsUpDown, X, Eye, Shield, TrendingUp, NotebookPen } from 'lucide-react';
 import { cn, pluralize } from '@/lib/utils';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useConfigurableTypes, useTypeColor, useTypeName } from '@/lib/hooks/use-configurable-types';
@@ -28,6 +28,7 @@ import { TECHNIQUE_MAP } from '@/lib/attack-data';
 import { Spinner } from '@/components/ui/spinner';
 import { QueryError } from '@/components/ui/query-error';
 import { TemplateStatusBadge } from '@/components/templates/template-status-badge';
+import { TemplateNotesCallout } from '@/components/templates/template-notes-panel';
 import { track } from '@/lib/usage-features';
 import { useTemplatePicker, useRecordTemplateUse, type PickerTemplate } from '@/lib/hooks/use-template-picker';
 
@@ -281,6 +282,11 @@ export function TemplatePickerDialog({
                                                             <TrendingUp className="h-3 w-3" />{t.usage_count}
                                                         </span>
                                                     )}
+                                                    {t.internal_notes?.trim() && (
+                                                        <span className="shrink-0 text-slate-500" title="Has internal notes for operators (preview to read)">
+                                                            <NotebookPen className="h-3 w-3" aria-label="Has internal notes" />
+                                                        </span>
+                                                    )}
                                                 </div>
                                                 {t.description && (
                                                     <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed group-hover:text-slate-400">{stripHtml(t.description)}</p>
@@ -381,6 +387,7 @@ export function TemplatePickerDialog({
                                     </div>
                                 </div>
                             ) : null)}
+                            <TemplateNotesCallout notes={previewing.internal_notes} />
                             {(previewing.attack_technique_ids?.length ?? 0) > 0 && (
                                 <div>
                                     <p className="text-[10px] uppercase tracking-wide text-slate-400 mb-1">Attack Techniques</p>

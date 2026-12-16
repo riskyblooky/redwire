@@ -22,7 +22,7 @@ from database import Base, engine
 import utils.storage_tx  # noqa: F401  registers the session events that keep storage in step
 
 # Import routers
-from routers import auth, engagements, engagements_transfer, findings, users, assets, testcases, calendar, analytics, reports, admin, websocket, stats, templates, discussions, evidence, vault, testcase_templates, permissions, notes, tags, runbooks, report_layouts, report_layout_templates, report_docx_templates, report_themes, marking_profiles, clients, cleanup_artifacts, auth_settings, api_tokens, configurable_types, search, attack_graph, chain_links, wordlist, notifications, automations, ai, intel, infra, skills, dashboard_widgets, stats_pages, custom_fields, changelog, upload_limits, scoring, finding_statuses, detection_results, template_workflow, template_coverage, template_transfer, infra_domains, plugins as plugins_router
+from routers import auth, engagements, engagements_transfer, findings, users, assets, testcases, calendar, analytics, reports, admin, websocket, stats, templates, discussions, evidence, vault, testcase_templates, permissions, notes, tags, runbooks, report_layouts, report_layout_templates, report_docx_templates, report_themes, marking_profiles, clients, cleanup_artifacts, auth_settings, api_tokens, configurable_types, search, attack_graph, chain_links, wordlist, notifications, automations, ai, intel, infra, skills, dashboard_widgets, stats_pages, custom_fields, changelog, upload_limits, scoring, finding_statuses, detection_results, template_workflow, page_reminders, template_coverage, template_transfer, infra_domains, plugins as plugins_router
 from routers import imports as imports_router
 from routers import template_history as template_history_router
 from routers import template_variables as template_variables_router
@@ -91,6 +91,7 @@ openapi_tags = [
     {"name": "clients", "description": "Client organization management"},
     {"name": "configurable-types", "description": "Custom type management for assets, engagements, clients, findings, and more"},
     {"name": "template-workflow", "description": "Template status labels and colours, and whether each template library needs review"},
+    {"name": "page-reminders", "description": "Admin-set reminder banners per engagement tab and list page"},
     {"name": "template-transfer", "description": "Export finding / test case templates and runbooks as portable JSON, and import them with a per-item preview"},
     {"name": "template-library", "description": "Across the template libraries: ATT&CK coverage of the test case and finding templates"},
     {"name": "template-variables", "description": "Variables in finding / test case / runbook template text ({{ engagement.name }} …): the list, and resolving them for an engagement"},
@@ -625,6 +626,7 @@ app.include_router(configurable_types.router)
 app.include_router(finding_statuses.router)
 app.include_router(detection_results.router)
 app.include_router(template_workflow.router)
+app.include_router(page_reminders.router)
 app.include_router(template_transfer.router)
 app.include_router(template_coverage.router)
 app.include_router(template_history_router.router)

@@ -61,6 +61,7 @@ export function useNotificationsBrowse(params: NotificationBrowseParams) {
     return useQuery<NotificationBrowseResult>({
         queryKey: ['notifications', 'browse', params],
         staleTime: 30_000,
+        placeholderData: (prev) => prev,
         queryFn: async () => {
             const sp = new URLSearchParams();
             sp.set('skip', String(params.skip ?? 0));

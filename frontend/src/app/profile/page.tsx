@@ -60,6 +60,7 @@ import { cn } from '@/lib/utils';
 import { apiErrorMessage } from '@/lib/api';
 import { toast } from 'sonner';
 import { ApiTokensCard } from '@/components/profile/api-tokens-card';
+import { ListPagingCard } from '@/components/profile/list-paging-card';
 import { SignInHistoryCard, SignOutEverywhereCard } from '@/components/profile/sign-in-history-card';
 import { NotificationPreferencesCard } from '@/components/notifications/notification-preferences';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -529,6 +530,9 @@ function ProfilePageInner() {
 
                             {/* Appearance / Theme Picker */}
                             <AppearanceCard />
+
+                            {/* List paging: pages or infinite scroll */}
+                            <ListPagingCard />
 
                             {/* Password Change Form */}
                             <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">

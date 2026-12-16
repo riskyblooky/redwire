@@ -28,6 +28,7 @@ import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { useEngagement } from '@/lib/hooks/use-engagements';
 import { PageLoader } from '@/components/ui/spinner';
 import { ListPagination } from '@/components/ui/list-pagination';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
 import { resourceLink } from '@/lib/resource-link';
 import { formatDateTime } from '@/lib/dates';
 
@@ -218,6 +219,8 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
     const [includeAll, setIncludeAll] = useState(false);
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
     const [page, setPage] = useState(1);
+    const filterKey = [debouncedSearch, types, itemIds, actionCategories, userIds, dateFrom, dateTo, includeAll, sortOrder];
+    const paging = useListPaging({ page, size: PAGE_SIZE, setPage, resetKey: filterKey });
 
     useEffect(() => {
         setPage(1);
@@ -238,8 +241,7 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
         end_date: dateTo ? `${dateTo}T23:59:59` : undefined,
         include_all: includeAll || undefined,
         sort_order: sortOrder,
-        limit: PAGE_SIZE,
-        skip: (page - 1) * PAGE_SIZE,
+        ...paging.request,
     });
 
     const items = data?.items ?? [];
@@ -350,10 +352,8 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
                 )}
 
                 <ListPagination
-                    page={page}
-                    pageSize={PAGE_SIZE}
+                    {...paging.pager}
                     total={total}
-                    onPageChange={setPage}
                     isFetching={isFetching}
                     className="border-t border-slate-800/50"
                 />

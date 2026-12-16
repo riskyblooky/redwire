@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { ListPagination } from '@/components/ui/list-pagination';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
 import {
     Select,
     SelectContent,
@@ -77,6 +78,10 @@ export function LogsTab({ engagementId }: LogsTabProps) {
     const [userFilter, setUserFilter] = useState<string>('all');
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
     const [currentPage, setCurrentPage] = useState(1);
+    const paging = useListPaging({
+        page: currentPage, size: PAGE_SIZE, setPage: setCurrentPage,
+        resetKey: [debouncedSearch, resourceType, actionFilter, userFilter, sortOrder],
+    });
 
     // Reset to page 1 when filters change
     useEffect(() => {
@@ -96,8 +101,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
         user_id: userFilter !== 'all' ? userFilter : undefined,
         sort_order: sortOrder,
         sort_by: 'created_at',
-        limit: PAGE_SIZE,
-        skip: (currentPage - 1) * PAGE_SIZE,
+        ...paging.request,
     });
 
     const logs = logsData?.items ?? [];
@@ -283,10 +287,8 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                 )}
 
                 <ListPagination
-                    page={currentPage}
-                    pageSize={PAGE_SIZE}
+                    {...paging.pager}
                     total={totalLogs}
-                    onPageChange={setCurrentPage}
                     isFetching={isFetching}
                     className="border-t border-slate-800/50"
                 />

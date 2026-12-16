@@ -9,8 +9,13 @@
  */
 import { readJsonPref, writeJsonPref } from '@/lib/prefs';
 
-export type PinKind = 'nav' | 'engagement' | 'finding' | 'testcase';
-export type RecordKind = Exclude<PinKind, 'nav'>;
+/** Pinnable kinds; the server validates the same list (schemas/ui_preferences.py PinKind). */
+export const RECORD_KINDS = ['engagement', 'finding', 'testcase', 'note', 'vault_item', 'asset', 'evidence'] as const;
+export type RecordKind = typeof RECORD_KINDS[number];
+export type PinKind = 'nav' | RecordKind;
+
+/** Kinds whose link goes through their engagement's page (no route of their own). */
+const ENGAGEMENT_SCOPED: ReadonlySet<RecordKind> = new Set(['note', 'vault_item', 'evidence']);
 
 export interface PinnedItem {
     kind: PinKind;
@@ -18,6 +23,8 @@ export interface PinnedItem {
     key: string;
     label: string;
     href: string;
+    /** The record's engagement, the pin's second line (records inside an engagement only). */
+    engagement_name?: string | null;
 }
 
 export interface RecentItem {
@@ -27,13 +34,53 @@ export interface RecentItem {
     href: string;
     /** Epoch ms of the last visit. */
     at: number;
+    engagement_name?: string;
+}
+
+/** Where a record lives; the engagement is needed for notes, vault items and
+ *  evidence (their links go through it) and names the pin's second line. */
+export interface RecordContext {
+    engagementId?: string | null;
+    engagementName?: string | null;
+}
+
+// ── Sidebar sections ───────────────────────────────────────────────────────
+
+/** Every sidebar section, in order, with its title: rename a section here.
+ *  The ids are what users' collapsed state stores (the server accepts these
+ *  only: schemas/ui_preferences.py SidebarSection), so never change an id —
+ *  they predate the titles (work = Ops, knowledge = Intel, operations =
+ *  Arsenal, admin = Command). */
+export const SIDEBAR_SECTIONS = [
+    { id: 'pinned', label: 'Pinned' },
+    { id: 'work', label: 'Ops' },
+    { id: 'knowledge', label: 'Intel' },
+    { id: 'operations', label: 'Arsenal' },
+    { id: 'admin', label: 'Command' },
+    { id: 'plugins', label: 'Plugins' },
+    { id: 'recent', label: 'Recent' },
+] as const;
+export type SidebarSectionId = typeof SIDEBAR_SECTIONS[number]['id'];
+export const SECTION_TITLES = Object.fromEntries(SIDEBAR_SECTIONS.map(s => [s.id, s.label])) as Record<SidebarSectionId, string>;
+/** The sections that group nav pages (the rest are Pinned, Plugins, Recent), in order. */
+export const NAV_SECTIONS = SIDEBAR_SECTIONS.filter(s => ['work', 'knowledge', 'operations', 'admin'].includes(s.id));
+
+export function isSectionId(id: string): id is SidebarSectionId {
+    return SIDEBAR_SECTIONS.some(s => s.id === id);
+}
+
+/** Collapse or expand ``id``; kept in sidebar order, once each. */
+export function toggleSection(collapsed: readonly string[], id: SidebarSectionId): SidebarSectionId[] {
+    const next = new Set(collapsed.filter(isSectionId));
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return SIDEBAR_SECTIONS.map(s => s.id).filter(s => next.has(s));
 }
 
 export const MAX_PINS = 20;
 export const MAX_RECENTS = 8;
 /** How many recents the sidebar shows. */
 export const SHOWN_RECENTS = 5;
-/** Matches the server's label cap (schemas/ui_preferences.py). */
+/** Matches the server's label and engagement_name cap (schemas/ui_preferences.py). */
 const LABEL_MAX = 255;
 
 export const RECENTS_KEY_PREFIX = 'redwire_recent_items';
@@ -64,13 +111,65 @@ export function togglePin(pins: PinnedItem[], item: PinnedItem, max = MAX_PINS):
     return [...pins, { ...item, label: clipLabel(item.label) }];
 }
 
-/** Refresh a pinned record's label (it's a snapshot from when it was pinned);
- *  returns null when nothing changed, so no write is needed. */
-export function relabelPin(pins: PinnedItem[], item: { kind: string; key: string; label: string }): PinnedItem[] | null {
+/** The engagement line as the server takes it: none for nav / engagement
+ *  pins or when unknown, else clipped to the cap. */
+export function clipEngagementName(kind: string, name: string | null | undefined): string | undefined {
+    if (kind === 'nav' || kind === 'engagement') return undefined;
+    const t = (name || '').trim();
+    if (!t) return undefined;
+    return t.length > LABEL_MAX ? t.slice(0, LABEL_MAX - 1) + '…' : t;
+}
+
+/** The pin for a record (label and engagement line clipped to the server's caps). */
+export function recordPin(kind: RecordKind, id: string, label: string, ctx: RecordContext = {}): PinnedItem {
+    const engagement_name = clipEngagementName(kind, ctx.engagementName);
+    return {
+        kind, key: id, label: clipLabel(label), href: recordHref(kind, id, ctx.engagementId),
+        ...(engagement_name ? { engagement_name } : {}),
+    };
+}
+
+/** Refresh a pinned record's label and engagement line (snapshots from when it
+ *  was pinned); ``engagement_name`` undefined leaves that line alone. Returns
+ *  null when nothing changed, so no write is needed. */
+export function relabelPin(
+    pins: PinnedItem[], item: { kind: string; key: string; label: string; engagement_name?: string | null },
+): PinnedItem[] | null {
     const label = clipLabel(item.label);
     const hit = pins.find(p => sameItem(p, item));
-    if (!hit || hit.label === label) return null;
-    return pins.map(p => (sameItem(p, item) ? { ...p, label } : p));
+    if (!hit) return null;
+    const eng = item.engagement_name === undefined ? hit.engagement_name ?? undefined : clipEngagementName(hit.kind, item.engagement_name);
+    if (hit.label === label && (hit.engagement_name ?? undefined) === eng) return null;
+    return pins.map(p => {
+        if (!sameItem(p, item)) return p;
+        const { engagement_name: _old, ...rest } = p;
+        return { ...rest, label, ...(eng ? { engagement_name: eng } : {}) };
+    });
+}
+
+/** Move the pin at ``from`` to index ``to`` (clamped); the same array back
+ *  when nothing moves, so the caller can skip the write. */
+export function movePin(pins: PinnedItem[], from: number, to: number): PinnedItem[] {
+    const dest = Math.max(0, Math.min(pins.length - 1, to));
+    if (from < 0 || from >= pins.length || dest === from) return pins;
+    const next = [...pins];
+    const [item] = next.splice(from, 1);
+    next.splice(dest, 0, item);
+    return next;
+}
+
+/** Whether a pinned link points at the page being shown: the path matches and
+ *  every query parameter the link sets (``?tab=notes&noteId=…``) is present.
+ *  Nav pins also match their sub-pages. */
+export function isPinActive(pin: Pick<PinnedItem, 'kind' | 'href'>, pathname: string | null, search: URLSearchParams | null): boolean {
+    if (!pathname) return false;
+    const [path, query] = pin.href.split('?', 2);
+    if (pin.kind === 'nav') return pathname === path || pathname.startsWith(path + '/');
+    if (pathname !== path) return false;
+    if (!query) return true;
+    if (!search) return false;
+    for (const [k, v] of new URLSearchParams(query)) if (search.get(k) !== v) return false;
+    return true;
 }
 
 /** Recents without the ones already pinned (they show in Pinned). */
@@ -94,10 +193,25 @@ export function groupNav<T extends { href: string; section: string }>(
     return sections.filter(s => s.items.length > 0);
 }
 
-/** Href for a record kind (detail page). */
-export function recordHref(kind: RecordKind, id: string): string {
-    const base = kind === 'engagement' ? '/engagements' : kind === 'finding' ? '/findings' : '/testcases';
-    return `${base}/${encodeURIComponent(id)}`;
+/** Href for a record (its detail page, or its view on the engagement page).
+ *  Notes, vault items and evidence need ``engagementId``. */
+export function recordHref(kind: RecordKind, id: string, engagementId?: string | null): string {
+    const i = encodeURIComponent(id);
+    const e = encodeURIComponent(engagementId || '');
+    switch (kind) {
+        case 'engagement': return `/engagements/${i}`;
+        case 'finding': return `/findings/${i}`;
+        case 'testcase': return `/testcases/${i}`;
+        case 'asset': return `/assets/${i}`;
+        case 'note': return `/engagements/${e}?tab=notes&noteId=${i}`;
+        case 'vault_item': return `/engagements/${e}?tab=vault&vaultItemId=${i}`;
+        case 'evidence': return `/engagements/${e}/evidence/${i}`;
+    }
+}
+
+/** Whether a record can be linked: engagement-scoped kinds need their engagement. */
+export function canLinkRecord(kind: RecordKind, id: string | undefined, engagementId?: string | null): boolean {
+    return !!id && (!ENGAGEMENT_SCOPED.has(kind) || !!engagementId);
 }
 
 // ── Per-browser recents store ──────────────────────────────────────────────
@@ -108,10 +222,11 @@ function sanitize(raw: unknown): RecentItem[] {
     if (!Array.isArray(raw)) return [];
     return raw.filter((r): r is RecentItem =>
         !!r && typeof r === 'object'
-        && ['engagement', 'finding', 'testcase'].includes((r as RecentItem).kind)
+        && (RECORD_KINDS as readonly string[]).includes((r as RecentItem).kind)
         && typeof (r as RecentItem).key === 'string' && typeof (r as RecentItem).label === 'string'
         && typeof (r as RecentItem).href === 'string' && (r as RecentItem).href.startsWith('/')
-        && !(r as RecentItem).href.startsWith('//'),
+        && !(r as RecentItem).href.startsWith('//')
+        && ((r as RecentItem).engagement_name === undefined || typeof (r as RecentItem).engagement_name === 'string'),
     ).slice(0, MAX_RECENTS);
 }
 
@@ -121,11 +236,18 @@ export function readRecents(userId: string | undefined): RecentItem[] {
 }
 
 /** Record a visit to a record's page and tell mounted sidebars. */
-export function recordRecent(userId: string | undefined, kind: RecordKind, id: string, label: string): void {
-    if (!userId || !id) return;
-    const item: RecentItem = { kind, key: id, label: clipLabel(label), href: recordHref(kind, id), at: Date.now() };
+export function recordRecent(
+    userId: string | undefined, kind: RecordKind, id: string, label: string, ctx: RecordContext = {},
+): void {
+    if (!userId || !canLinkRecord(kind, id, ctx.engagementId)) return;
+    const engagement_name = clipEngagementName(kind, ctx.engagementName);
+    const item: RecentItem = {
+        kind, key: id, label: clipLabel(label), href: recordHref(kind, id, ctx.engagementId), at: Date.now(),
+        ...(engagement_name ? { engagement_name } : {}),
+    };
     const current = readRecents(userId);
-    if (current[0] && sameItem(current[0], item) && current[0].label === item.label) return;
+    if (current[0] && sameItem(current[0], item) && current[0].label === item.label
+        && current[0].engagement_name === item.engagement_name) return;
     writeJsonPref(recentsKey(userId), addRecent(current, item));
     try { window.dispatchEvent(new CustomEvent(RECENTS_EVENT)); } catch { /* SSR / no window */ }
 }

@@ -21,6 +21,7 @@ import { Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
+import { PageReminder } from '@/components/page-reminder';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -54,6 +55,7 @@ import { useTags } from '@/lib/hooks/use-findings';
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
 import { type ParamSpec } from '@/lib/list-params';
 import {
     ENGAGEMENT_FILTERS, clearedFilters, filterKeys, hasActiveFilters as filtersActive, pruneFilters,
@@ -311,8 +313,10 @@ function EngagementsList() {
     const debouncedSearch = useDebounce(searchTerm, 300);
     useEffect(() => { if (debouncedSearch !== p.q) setP({ q: debouncedSearch }); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => { setSearchTerm(p.q); }, [p.q]);
-    const page = p.page;
-    const pageSize = p.size;
+    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
+    // Infinite mode asks for the whole window from the top as "page 1".
+    const page = paging.infinite ? 1 : p.page;
+    const pageSize = paging.request.limit;
 
     const engagementsQuery = useEngagementsPage({
         includeProposed: canSeeProposed && showProposed,
@@ -596,10 +600,7 @@ function EngagementsList() {
     // long list. Both instances read the same state, so page/size changes
     // stay in sync.
     const paginationBar = !isLoading && totalEngagements > 0 ? (
-        <ListPagination
-            page={page} pageSize={pageSize} total={totalEngagements} isFetching={engagementsQuery.isFetching}
-            onPageChange={(n) => setP({ page: n })} onPageSizeChange={(n) => setP({ size: n })}
-        />
+        <ListPagination {...paging.pager} total={totalEngagements} isFetching={engagementsQuery.isFetching} />
     ) : null;
 
     return (
@@ -638,6 +639,7 @@ function EngagementsList() {
                         </>}
                     </div>
                 </>} />
+                <PageReminder slot="page.engagements" />
 
                 <SavedViewsBar resource="engagements" />
 
@@ -783,7 +785,8 @@ function EngagementsList() {
                 {/* Engagements Table */}
                 <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
                     <CardContent className="pt-6">
-                        {paginationBar && <div className="pb-3">{paginationBar}</div>}
+                        {/* Infinite mode: only the footer below (it loads as it scrolls into view). */}
+                        {paginationBar && !paging.infinite && <div className="pb-3">{paginationBar}</div>}
 
                         {isLoading ? (
                             <div className="flex items-center justify-center py-10">

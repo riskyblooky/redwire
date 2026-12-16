@@ -47,17 +47,26 @@ engagement from the **Engagements** list.
 
 ### The sidebar
 
-Pages are grouped under **Work**, **Knowledge**, **Operations** and
-**Administration**; you only see the pages your permissions open. Collapse the
-sidebar with the arrow at the top; collapsed, hover an icon for its name.
+Pages are grouped under **Ops**, **Intel**, **Arsenal** and **Command**; you
+only see the pages your permissions open. Click a section's title to fold it
+away (click again to open it); which sections you folded is saved to your
+account. Collapse the whole sidebar with the arrow at the top; collapsed, every
+icon shows and hovering one gives its name.
 
-- **Pinned.** Hover a page and click its pin, or click the pin next to an
-  engagement, finding or test case title, to keep it at the top of the sidebar
-  (up to 20). Pins are saved to your account, so they follow you to other
-  browsers. Click the pin again (or the unpin icon in the sidebar) to remove it.
-- **Recent.** The last engagements, findings and test cases you opened in this
-  browser. It's kept in the browser only and cleared when you sign out; the ×
-  removes an entry.
+- **Pinned.** Hover a page and click its pin, or click the pin next to a
+  record's title (engagement, finding, test case, asset, evidence, a note in
+  the Notes tab), or use **Pin to sidebar** in a vault item's ⋮ menu, to keep it
+  at the top of the sidebar (up to 20). A pinned record shows its engagement on
+  a second line; hover it for the full title. Pins are saved to your account,
+  so they follow you to other browsers.
+  - **Reorder** by dragging a pin, or from its grip menu (**Move up** /
+    **Move down**), or press **Alt+↑** / **Alt+↓** on a focused pin.
+  - **Unpin** with the unpin icon on hover, from the grip menu, or by clicking
+    the pin on the record again.
+  - A pinned vault item opens the engagement's Vault tab with that item shown
+    on top.
+- **Recent.** The last records you opened in this browser. It's kept in the
+  browser only and cleared when you sign out; the × removes an entry.
 
 ## Working an engagement
 
@@ -140,6 +149,14 @@ are personal: only you see them. **Pinned** views show as chips above the
 filters and in the command palette; the **Views** menu opens, pins, renames,
 updates or deletes them. If a saved filter points at something that no longer
 exists, such as a deleted tag, that filter is ignored.
+
+**Pages or infinite scroll.** Long lists (these pages, Engagements, the
+engagement tabs, Intelligence, Infrastructure, Notifications, the template
+libraries) show numbered pages by default. Under **Profile › Lists** you can
+switch to **Infinite scroll**: more rows load as you reach the bottom (or with
+**Load more**), up to 500 at a time; narrow the filters to see past that. In
+that mode the page number isn't in the address, but filters and sort still
+are, and ticked rows stay ticked as more load.
 
 ### Tags
 
@@ -353,6 +370,16 @@ flowchart LR
   select it and use *Reschedule…* in the side panel. You can only reschedule
   engagements you can edit, and completed ones stay locked. Moving an
   engagement moves its phases too.
+- **Moving one phase** — a Gantt row with phases has a chevron next to its
+  name; click it to show each phase on its own line. Drag a phase bar to move
+  that phase, or drag its edges to change its start or end; the same snapping,
+  keyboard keys, *Undo* and permissions apply as for the engagement bar. A
+  phase stays inside its engagement's dates: dragging it past the start or
+  end stops it there (to change the engagement's dates, drag the engagement's
+  own bar first). The collapsed row still moves the whole engagement.
+- **Long timelines** — the Gantt shows the first 20 engagements in the range;
+  *Show more* or *Show all* at the bottom adds the rest. Changing the range or
+  a filter starts again from 20.
 - **Scheduling** — find availability across the team for an engagement or date
   range, factoring in out-of-office.
 - **Calendar** — your personal Day / Week / Month / Gantt view of assignments and
@@ -524,6 +551,18 @@ the same engagement; **Apply Runbook Here…** in a test case's row menu opens t
 dialog with that test case picked. Each created test case shows **From runbook
 …** and the Test Cases filters take **From Runbook**. Deleting the runbook clears
 that link; the test cases stay.
+
+**Internal notes.** Finding and test case templates have an **Internal notes
+(never in reports)** field: reminders for operators, such as gotchas, what
+evidence to capture and how to verify. They show in the template picker's
+preview (a notebook icon marks templates that have them), under the form after
+you pick a template on a new finding or test case, and as a collapsible
+**Template notes** panel on every finding or test case made from the template,
+for as long as you can see the template. The record reads them from the
+template, so editing the notes reaches records made earlier; they are never
+copied onto the record. They never appear in a report (any format), a client
+export, template variables or Draft with AI. Template import / export carries
+them, and revision history tracks their changes.
 
 **Defaults for new findings.** A finding template can carry a default severity,
 score (typed in, or from a scoring model's calculator, which then sets the
@@ -831,6 +870,19 @@ you can see.
 Set your display name, photo, and password; enrol **TOTP** two-factor; manage
 notification preferences; and record your **skills** (used by the growth-fit
 matching on the planning page).
+
+**Lists** chooses how long lists show more rows: numbered **Pages** or
+**Infinite scroll** (see *Lists across engagements* above).
+
+**Dashboard quick actions.** The buttons beside *Quick Actions* in the
+dashboard header are yours to choose: the sliders button next to them picks up
+to three from Finding, Asset, Test Case, Engagement, Note, Vault Item,
+Evidence and Cleanup (Finding and Asset until you change it). You only see
+the ones you're allowed to create. When the dashboard is scoped to an
+engagement where you can create that record, the action uses it; otherwise
+Finding, Asset and Test Case ask on their form, and Note, Vault Item,
+Evidence and Cleanup ask which engagement first, then open that tab's
+create dialog.
 
 **Security** also lists **your sign-in history**: each recent sign-in to your
 account, successful or failed, with when, how (password, SSO, 2FA), the IP

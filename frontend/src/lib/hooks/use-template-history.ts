@@ -79,6 +79,8 @@ export interface TemplateDrift {
     current_revision: number | null;
     changed: boolean;
     changed_fields: string[];
+    /** The template's current internal-only operator notes (when visible), read live. */
+    internal_notes?: string | null;
 }
 
 /** A template's published versions, newest first (up to 200). */

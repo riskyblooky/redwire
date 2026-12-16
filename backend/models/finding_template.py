@@ -16,6 +16,11 @@ class FindingTemplate(Base, AuditMixin):
     impact = Column(Text)
     mitigations = Column(Text)
     references = Column(Text)
+    # Internal-only operator notes (markdown): gotchas, what evidence to
+    # capture, how to verify. Never copied onto a finding and never in report
+    # output, exports for clients, template variables or AI draft context;
+    # records made from the template read them live (TemplateDrift).
+    internal_notes = Column(Text, nullable=True)
     # MITRE ATT&CK technique IDs (e.g. ["T1059", "T1190.001"]). JSON array
     # rather than a join table — templates aren't engagement-scoped and we
     # don't query "which template uses technique X", so simpler wins.

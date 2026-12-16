@@ -27,7 +27,8 @@ import { Input } from '@/components/ui/input';
 import { ResultCount } from '@/components/ui/result-count';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useListParams } from '@/lib/hooks/use-list-params';
-import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { type ParamSpec } from '@/lib/list-params';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -59,7 +60,6 @@ import {
     Package,
     CheckCircle2,
     Clock,
-    AlertTriangle,
     MapPin,
     ArrowUpDown,
     ArrowUp,
@@ -74,6 +74,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useCanEdit, useCanDelete, usePermission } from '@/lib/hooks/use-permissions';
+import { useCreateParam } from '@/lib/hooks/use-create-param';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
 import { StickyNote } from 'lucide-react';
@@ -126,6 +127,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
     // several lists); the sort default is the last one this browser used.
     const cleanupSpec = useMemo(() => cleanupListSpec(), []);
     const [cp, setCp] = useListParams(cleanupSpec, 'c_');
+    const paging = useListPaging({ page: cp.page, size: cp.size, setPage: (n) => setCp({ page: n }), setSize: (n) => setCp({ size: n }), resetKey: cp });
     const [searchQuery, setSearchQuery] = useState(cp.q);
     const debouncedCleanupSearch = useDebounce(searchQuery, 300);
     useEffect(() => { if (debouncedCleanupSearch !== cp.q) setCp({ q: debouncedCleanupSearch }); }, [debouncedCleanupSearch]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -140,7 +142,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
         status: statusFilter === 'ALL' ? undefined : [statusFilter],
         sort_by: sortField,
         sort_order: sortOrder,
-        ...toSkipLimit(cp.page, cp.size),
+        ...paging.request,
     });
     const artifacts = cleanupPage?.rows ?? [];
     const cleanupTotal = cleanupPage?.total ?? 0;
@@ -169,6 +171,8 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
     const [isAddOpen, setIsAddOpen] = useState(false);
+    // A dashboard quick action links here with ?create=1.
+    useCreateParam(canCreate, () => setIsAddOpen(true));
     const [isEditOpen, setIsEditOpen] = useState(false);
     const [isLinkOpen, setIsLinkOpen] = useState(false);
     const [viewArtifact, setViewArtifact] = useState<CleanupArtifact | null>(null);
@@ -487,21 +491,8 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
                     </Card>
                 )}
                 <ListPagination
-                    page={cp.page} pageSize={cp.size} total={cleanupTotal} isFetching={cleanupFetching}
-                    onPageChange={(n) => setCp({ page: n })} onPageSizeChange={(n) => setCp({ size: n })}
+                    {...paging.pager} total={cleanupTotal} isFetching={cleanupFetching}
                 />
-
-                {/* Cleanup reminder */}
-                <div className="bg-amber-500/5 border border-amber-500/20 rounded-2xl p-4 flex gap-4">
-                    <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0" />
-                    <div>
-                        <h4 className="text-sm font-bold text-amber-500">Cleanup Reminder</h4>
-                        <p className="text-xs text-amber-500/70 mt-0.5">
-                            All artifacts should be cleaned up before engagement close-out.
-                            Document any items that could not be fully removed for the client.
-                        </p>
-                    </div>
-                </div>
 
                 {/* Cleanup Discussions */}
                 <DiscussionSection

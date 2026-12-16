@@ -63,6 +63,23 @@ export function applyDrag(range: DateRange, mode: DragMode, delta: number): Date
 }
 
 /**
+ * applyDrag kept inside `bounds` (a phase inside its engagement): a move
+ * stops at the bounds keeping its length, an edge stops at the bound; an
+ * open bound end doesn't limit. A range already sticking out isn't pulled
+ * in, it just can't go further out. Ranges here have an end (phases do).
+ */
+export function applyDragWithin(range: DateRange, mode: DragMode, delta: number, bounds: DateRange | null): DateRange {
+    if (!bounds || !range.end) return applyDrag(range, mode, delta);
+    const s = dayNumber(range.start), e = dayNumber(range.end);
+    const lo = Math.min(dayNumber(bounds.start), s);
+    const hi = bounds.end ? Math.max(dayNumber(bounds.end), e) : Infinity;
+    let d = delta;
+    if (mode === 'move' || mode === 'start') d = Math.max(d, lo - s);
+    if (mode === 'move' || mode === 'end') d = Math.min(d, hi - e);
+    return applyDrag(range, mode, d === 0 ? 0 : d);
+}
+
+/**
  * Whole-day shift between two ranges when both ends moved together (a move),
  * else null (a resize). An open end that stayed open counts as moving with
  * the start.

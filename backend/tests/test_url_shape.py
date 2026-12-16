@@ -61,10 +61,12 @@ def test_download_streams_and_url_points():
 # Parameters that aren't an entity's id.
 # status_key / result_key: finding statuses and detection results are
 # addressed by their immutable key (what records store), not a surrogate id.
+# prompt_key: an admin AI prompt, addressed by its fixed registry key
+# (utils/ai_prompts.PROMPTS), e.g. "finding.impact".
 # feed_token: the calendar subscribe feed's secret URL token (a credential,
 # not an id), in "/calendar/feed/{feed_token}.ics".
 _NOT_IDS = {"category", "entity_type", "entity", "slot", "slug", "field", "resource_type", "path", "status_key", "result_key",
-            "feed_token"}
+            "feed_token", "prompt_key"}
 _VAGUE = {"id", "item_id", "cat_id", "artifact_id", "vault_id"}
 
 

@@ -14,6 +14,8 @@ export interface TestCaseTemplate {
     description: string;
     steps: string | null;
     expected_result: string | null;
+    /** Internal-only operator notes (markdown): never copied onto a test case or into reports. */
+    internal_notes: string | null;
     attack_technique_ids: string[];
     usage_count: number;
     created_at: string;
@@ -33,6 +35,7 @@ export interface TestCaseTemplateCreate {
     description: string;
     steps?: string | null;  // null clears on update
     expected_result?: string | null;
+    internal_notes?: string | null;
     attack_technique_ids?: string[];
 }
 

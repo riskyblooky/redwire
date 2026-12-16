@@ -127,6 +127,7 @@ class DraftContext:
     field_label: str
     record_id: Optional[str] = None
     section_title: str = ""
+    engagement_type: str = ""
     parts: list[Part] = dc_field(default_factory=list)
 
     def add(self, heading: str, body: str, priority: int = 1) -> None:
@@ -147,6 +148,17 @@ class DraftContext:
 
 # ── per-resource loaders ─────────────────────────────────────────────────
 
+async def _set_engagement_type(ctx: DraftContext, engagement_id: Optional[str], db) -> None:
+    """The record's engagement type, for the admin prompts' {engagement_type}.
+    The caller already passed the record's GET, which needs a view
+    permission on that engagement."""
+    if not engagement_id:
+        return
+    from models.engagement import Engagement
+    ctx.engagement_type = (await db.execute(
+        select(Engagement.engagement_type).where(Engagement.id == engagement_id))).scalar_one_or_none() or ""
+
+
 _FINDING_TEXT = DRAFT_FIELDS["finding"]
 _TESTCASE_TEXT = {"description": "Description", "steps": "Steps", "expected_result": "Expected result",
                   "notes": "Notes"}
@@ -155,6 +167,7 @@ _TESTCASE_TEXT = {"description": "Description", "steps": "Steps", "expected_resu
 async def _finding(ctx: DraftContext, rid: str, db, user) -> None:
     from routers.findings import get_finding
     f = await get_finding(finding_id=rid, db=db, current_user=user)
+    await _set_engagement_type(ctx, f.engagement_id, db)
     cvss = " ".join(x for x in (str(f.cvss_score) if f.cvss_score is not None else "", f.cvss_vector or "") if x)
     ctx.facts("Finding", [
         ("Title", f.title), ("Severity", _v(f.severity)), ("Score", cvss),
@@ -175,6 +188,7 @@ async def _finding(ctx: DraftContext, rid: str, db, user) -> None:
 async def _testcase(ctx: DraftContext, rid: str, db, user) -> None:
     from routers.testcases import get_testcase
     t = await get_testcase(testcase_id=rid, db=db, current_user=user)
+    await _set_engagement_type(ctx, t.engagement_id, db)
     executed = "yes" if t.is_executed else "no"
     outcome = {True: "succeeded", False: "failed"}.get(t.is_successful, "") if t.is_executed else ""
     ctx.facts("Test case", [
@@ -221,6 +235,7 @@ async def _runbook_template(ctx: DraftContext, rid: str, db, user) -> None:
 
 
 def _engagement_facts(ctx: DraftContext, e, *, skip: str = "") -> None:
+    ctx.engagement_type = e.engagement_type or ""
     ctx.facts("Engagement", [
         ("Name", e.name), ("Client", e.client_name), ("Type", e.engagement_type),
         ("Status", _v(e.status)),
@@ -393,16 +408,10 @@ def render_client_context(record_context) -> str:
 
 # ── prompt ───────────────────────────────────────────────────────────────
 
-DRAFT_SYSTEM_PROMPT = """You are drafting one field of a {resource_label} in RedWire, a red team operations platform. The draft goes into the "{field_label}" field{section_note}. The author reviews it before saving.
-
-OUTPUT:
-- Output ONLY the field content as plain markdown, ready to insert. No preamble, no closing remarks, no code fence around the whole answer, no heading or label naming the field.
-- Write this one field only. Content that belongs to the record's other fields stays out of it.
-- Do not ask questions or address the author: the whole answer goes into the field. Where the draft needs a fact the context does not give, ask for it with a bracketed placeholder naming it, such as [affected host] or [date tested], and carry on.
-
-FACTS (strict):
-- Use only facts from the record context, the current text and the author's instruction. Never invent hostnames, IP addresses, URLs, paths, accounts, versions, CVE numbers, dates, commands, tool output or test results.
-- Keep severity, impact and certainty where the record puts them. Do not raise the claim.
+# ``rules`` is the admin's "draft.rules" prompt (utils/ai_prompts.py; the
+# shipped default is the old opening text). Everything after it is fixed:
+# the record's data only ever goes inside the untrusted-data envelope.
+DRAFT_SYSTEM_PROMPT = """{rules}
 {redraft_rule}{humanize_rules}
 
 WRITING GUIDANCE:
@@ -442,9 +451,26 @@ def fit_parts(parts: list[Part], char_budget: int) -> list[Part]:
     return kept
 
 
+def section_note(ctx: DraftContext) -> str:
+    return f' of the section "{_one_line(ctx.section_title, 200)}"' if ctx.section_title else ""
+
+
+def prompt_values(ctx: DraftContext, current_text: str) -> dict:
+    """Values for the admin prompts' placeholders (utils/ai_prompts.PLACEHOLDERS)."""
+    return {
+        "resource_type": RESOURCE_LABELS[ctx.resource_type],
+        "field": ctx.field_label,
+        "section_title": _one_line(ctx.section_title, 200),
+        "section_note": section_note(ctx),
+        "engagement_type": ctx.engagement_type,
+        "word_count": str(len((current_text or "").split())),
+    }
+
+
 def build_messages(
     ctx: DraftContext,
     *,
+    rules: str,
     instruction: str,
     current_text: str,
     guidance: str,
@@ -453,12 +479,12 @@ def build_messages(
     wrap: Callable[[str], str],
     max_context_tokens: int,
 ) -> list[dict]:
-    """The system + user messages for one draft. The prompt is fitted to the
+    """The system + user messages for one draft: ``rules``, ``guidance`` and
+    ``humanize_rules`` are the admin's prompts, already filled in; the record
+    data is added inside ``wrap``'s envelope. The prompt is fitted to the
     admin's token budget (chars/4, like utils.token_budget), keeping three
     quarters of it for the prompt and the rest for the answer."""
     current = _clip(current_text, CURRENT_TEXT_CAP)
-    resource_label = RESOURCE_LABELS[ctx.resource_type]
-    section_note = f' of the section "{_one_line(ctx.section_title, 200)}"' if ctx.section_title else ""
     current_block = (f"\nCURRENT TEXT OF THE FIELD (redraft this; it is the author's own text):\n---\n{current}\n---\n"
                      if current else "")
 
@@ -469,8 +495,7 @@ def build_messages(
             ex_block = ("\nHOUSE STYLE. The same field from other records, for tone, depth and format only; "
                         "never copy their facts:\n" + wrap("\n\n---\n\n".join(exs)) + "\n")
         return DRAFT_SYSTEM_PROMPT.format(
-            resource_label=resource_label, field_label=ctx.field_label, section_note=section_note,
-            redraft_rule=_REDRAFT_RULE if current else _FIRST_DRAFT_RULE,
+            rules=rules, redraft_rule=_REDRAFT_RULE if current else _FIRST_DRAFT_RULE,
             humanize_rules=humanize_rules, guidance=guidance or "(none)",
             context=wrap(body), examples=ex_block, current=current_block,
         )

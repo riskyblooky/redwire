@@ -32,6 +32,7 @@ export const TEMPLATE_FIELD_LABELS: Record<string, string> = {
     references: 'References',
     steps: 'Steps',
     expected_result: 'Expected result',
+    internal_notes: 'Internal notes',
     attack_technique_ids: 'ATT&CK techniques',
     default_severity: 'Default severity',
     default_cvss_score: 'Default score',

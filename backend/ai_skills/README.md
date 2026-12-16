@@ -14,5 +14,10 @@ license like the rest of the source.
 around them. Edit the Markdown to change the guidance; no code change is
 needed, but the backend caches each file after first read, so restart it.
 
+`field-writing.md`'s Voice and assistant-rules sections and each field's
+paragraph are also the shipped defaults of the admin prompts (Admin → AI
+Assistant → Prompts, `utils/ai_prompts.py`); an admin override replaces the
+file's text for that prompt.
+
 Keep the files as plain Markdown with no front matter. They are pasted into an
 LLM prompt as they are.

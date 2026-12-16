@@ -32,6 +32,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { TemplatePickerDialog } from '@/components/ui/template-picker-dialog';
+import { TemplateNotesCallout } from '@/components/templates/template-notes-panel';
 import type { PickerTemplate } from '@/lib/hooks/use-template-picker';
 import { ArrowLeft, Save, CornerDownRight, BookOpen, CheckCircle2 } from 'lucide-react';
 import { useCreateTestCase, useTestCases } from '@/lib/hooks/use-testcases';
@@ -69,6 +70,9 @@ export default function NewTestCasePage() {
     // The last template applied: sent as template_id so the test case
     // remembers it ("where used", "template changed since").
     const [templateId, setTemplateId] = useState<string | undefined>(undefined);
+    // The picked template's internal-only operator notes: shown while
+    // filling the form, never sent (the record reads them live later).
+    const [templateNotes, setTemplateNotes] = useState<{ title: string; notes?: string | null } | null>(null);
     // Template variables ({{ client.name }} …) are filled in by the backend
     // when the template is applied (if an engagement is picked), else on
     // create. The engagement of the last resolve:
@@ -123,6 +127,7 @@ export default function NewTestCasePage() {
     const applyTemplate = async (template: PickerTemplate) => {
         if (template) {
             setTemplateId(template.id);
+            setTemplateNotes({ title: template.title, notes: template.internal_notes });
             let text: TemplateTextFields = {
                 title: template.title, description: template.description,
                 steps: template.steps, expected_result: template.expected_result,
@@ -258,6 +263,7 @@ export default function NewTestCasePage() {
                 </div>
             </div>
             <div className="p-6 space-y-6 w-full">
+                <TemplateNotesCallout notes={templateNotes?.notes} templateTitle={templateNotes?.title} />
                 <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-4">
                     <div className="lg:col-span-3">
                         <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">

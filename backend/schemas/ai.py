@@ -224,3 +224,43 @@ class ToolApprovalDecisionBody(BaseModel):
 class McpCallToolRequest(BaseModel):
     tool_name: str = Field(..., max_length=SLUG)
     arguments: dict = {}
+
+
+# ── admin-customisable prompts (utils/ai_prompts.py) ────────────────────
+
+from schemas.base import Instant  # noqa: E402
+from utils.ai_prompts import PROMPT_MAX_LENGTH  # noqa: E402
+
+
+class AiPrompt(ResponseModel):
+    """One prompt: its shipped default and the admin's override (None when
+    the default is in use)."""
+    key: str
+    group: str
+    label: str
+    description: str
+    default: str
+    override: Optional[str] = None
+    updated_at: Optional[Instant] = None
+    # The last editor (names filled in by utils.user_refs).
+    updated_by: Optional[str] = None
+    updated_by_username: Optional[str] = None
+    updated_by_full_name: Optional[str] = None
+    updated_by_profile_photo: Optional[str] = None
+
+
+class AiPromptPlaceholder(ResponseModel):
+    name: str
+    description: str
+
+
+class AiPromptCatalog(ResponseModel):
+    prompts: list[AiPrompt]
+    placeholders: list[AiPromptPlaceholder]
+    max_length: int
+
+
+class AiPromptUpdate(BaseModel):
+    """PUT /ai/prompts/{prompt_key}: the override text. Placeholders are
+    replaced from a fixed whitelist, nothing else in it is interpreted."""
+    text: str = Field(..., min_length=1, max_length=PROMPT_MAX_LENGTH)

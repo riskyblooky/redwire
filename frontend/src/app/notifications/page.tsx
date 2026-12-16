@@ -21,7 +21,8 @@ import {
 } from '@/lib/hooks/use-notifications';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
-import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { cn, parseUTCDate } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
@@ -72,6 +73,7 @@ export default function NotificationsPage() {
 function NotificationsList() {
     const router = useRouter();
     const [p, setP] = useListParams(SPEC);
+    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
     const [search, setSearch] = useState(p.q);
     const debouncedSearch = useDebounce(search, 400);
     useEffect(() => { if (debouncedSearch !== p.q) setP({ q: debouncedSearch }); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -83,7 +85,7 @@ function NotificationsList() {
 
     const { data: prefs = [] } = useNotificationPreferences();
     const notificationsQuery = useNotificationsBrowse({
-        ...toSkipLimit(p.page, p.size),
+        ...paging.request,
         read_status: readStatus === 'all' ? '' : readStatus,
         event_type: eventType === 'all' ? '' : eventType,
         q: p.q,
@@ -287,8 +289,7 @@ function NotificationsList() {
                 )}
 
                 <ListPagination
-                    page={p.page} pageSize={p.size} total={total} isFetching={isFetching}
-                    onPageChange={(n) => setP({ page: n })} onPageSizeChange={(n) => setP({ size: n })}
+                    {...paging.pager} total={total} isFetching={isFetching}
                 />
             </PageShell>
             <ConfirmDialog />

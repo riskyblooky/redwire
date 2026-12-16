@@ -35,6 +35,7 @@ import { userRefName } from '@/lib/user-ref';
 import { useState, useMemo } from 'react';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
+import { PageReminder } from '@/components/page-reminder';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -264,6 +265,7 @@ export default function RemediationPage() {
             <PageShell>
                 {/* Header */}
                 <PageHeader icon={ClipboardCheck} title="Remediation" />
+                <PageReminder slot="page.remediation" />
 
                 {/* Engagement Selector */}
                 <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-md">

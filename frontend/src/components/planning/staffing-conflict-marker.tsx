@@ -19,9 +19,13 @@ export function conflictDates(c: StaffingConflict): string {
     return `${span} (${c.days} ${pluralize(c.days ?? 0, 'day')})`;
 }
 
-export function StaffingConflictMarker({ conflicts }: { conflicts: StaffingConflict[] }) {
-    if (conflicts.length === 0) return null;
-    const label = `${conflicts.length} staffing ${pluralize(conflicts.length, 'conflict')}`;
+/**
+ * `count` labels the icon; the entries are only built when the tooltip opens
+ * (`load`), so a page of rows with hundreds of conflicts each stays cheap.
+ */
+export function StaffingConflictMarker({ count, load }: { count: number; load: () => StaffingConflict[] }) {
+    if (count === 0) return null;
+    const label = `${count} staffing ${pluralize(count, 'conflict')}`;
     return (
         <Tooltip>
             <TooltipTrigger asChild>
@@ -36,24 +40,40 @@ export function StaffingConflictMarker({ conflicts }: { conflicts: StaffingConfl
             </TooltipTrigger>
             <TooltipContent side="top" className="bg-popover border-border text-xs max-w-sm">
                 <div className="font-medium text-amber-400 mb-1">{label}</div>
-                <div className="space-y-1.5">
-                    {groupConflictsByUser(conflicts).map(({ userId, name, items }) => (
-                        <div key={userId}>
-                            <div className="font-medium text-foreground">{name}</div>
-                            <ul className="space-y-0.5">
-                                {items.map((c, i) => (
-                                    <li key={i} className="text-muted-foreground">
-                                        {c.kind === 'ooo'
-                                            ? <>Out of office{c.ooo_title ? <> ({c.ooo_title})</> : null}</>
-                                            : <>Also on <span className="text-foreground">{c.other_engagement_name}</span></>}
-                                        {' · '}{conflictDates(c)}
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                    ))}
-                </div>
+                <ConflictList conflicts={load()} />
             </TooltipContent>
         </Tooltip>
+    );
+}
+
+/** Long lists stop after a few people; the inspector has the full list. */
+const MAX_PEOPLE = 8;
+
+function ConflictList({ conflicts }: { conflicts: StaffingConflict[] }) {
+    const people = groupConflictsByUser(conflicts);
+    return (
+        <div className="space-y-1.5">
+            {people.slice(0, MAX_PEOPLE).map(({ userId, name, items }) => (
+                <div key={userId}>
+                    <div className="font-medium text-foreground">{name}</div>
+                    <ul className="space-y-0.5">
+                        {items.slice(0, 4).map((c, i) => (
+                            <li key={i} className="text-muted-foreground">
+                                {c.kind === 'ooo'
+                                    ? <>Out of office{c.ooo_title ? <> ({c.ooo_title})</> : null}</>
+                                    : <>Also on <span className="text-foreground">{c.other_engagement_name}</span></>}
+                                {' · '}{conflictDates(c)}
+                            </li>
+                        ))}
+                        {items.length > 4 && <li className="text-muted-foreground italic">+{items.length - 4} more</li>}
+                    </ul>
+                </div>
+            ))}
+            {people.length > MAX_PEOPLE && (
+                <div className="text-muted-foreground italic">
+                    +{people.length - MAX_PEOPLE} more {pluralize(people.length - MAX_PEOPLE, 'person', 'people')} · select the engagement for the full list
+                </div>
+            )}
+        </div>
     );
 }

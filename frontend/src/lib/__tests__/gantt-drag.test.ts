@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyDrag, dayNumber, dayToIso, daysFromPixels, rangeShift, sameRange, shiftIso } from '../gantt-drag';
+import { applyDrag, applyDragWithin, dayNumber, dayToIso, daysFromPixels, rangeShift, sameRange, shiftIso } from '../gantt-drag';
 
 describe('day helpers', () => {
     it('round-trips day numbers', () => {
@@ -79,5 +79,41 @@ describe('rangeShift / sameRange', () => {
         expect(sameRange(r, applyDrag(r, 'move', 1))).toBe(false);
         expect(sameRange({ start: r.start, end: null }, { start: r.start, end: null })).toBe(true);
         expect(sameRange({ start: r.start, end: null }, r)).toBe(false);
+    });
+});
+
+describe('applyDragWithin (a phase inside its engagement)', () => {
+    const eng = { start: '2026-05-01T00:00:00', end: '2026-05-31T00:00:00' };
+    const phase = { start: '2026-05-10T00:00:00', end: '2026-05-15T00:00:00' };
+
+    it('moves freely inside the bounds', () => {
+        expect(applyDragWithin(phase, 'move', 5, eng)).toEqual({ start: '2026-05-15T00:00:00', end: '2026-05-20T00:00:00' });
+    });
+
+    it('stops a move at either bound, keeping the length', () => {
+        expect(applyDragWithin(phase, 'move', -30, eng)).toEqual({ start: '2026-05-01T00:00:00', end: '2026-05-06T00:00:00' });
+        expect(applyDragWithin(phase, 'move', 40, eng)).toEqual({ start: '2026-05-26T00:00:00', end: '2026-05-31T00:00:00' });
+    });
+
+    it('stops an edge at its bound (and still keeps end >= start)', () => {
+        expect(applyDragWithin(phase, 'start', -20, eng).start).toBe('2026-05-01T00:00:00');
+        expect(applyDragWithin(phase, 'end', 30, eng).end).toBe('2026-05-31T00:00:00');
+        expect(applyDragWithin(phase, 'start', 20, eng)).toEqual({ start: '2026-05-15T00:00:00', end: '2026-05-15T00:00:00' });
+    });
+
+    it('an open-ended engagement only bounds the start', () => {
+        const open = { start: '2026-05-01T00:00:00', end: null };
+        expect(applyDragWithin(phase, 'move', 100, open).start).toBe('2026-08-18T00:00:00');
+        expect(applyDragWithin(phase, 'move', -100, open).start).toBe('2026-05-01T00:00:00');
+    });
+
+    it('does not pull in a phase already outside; it just cannot go further out', () => {
+        const out = { start: '2026-04-25T00:00:00', end: '2026-05-05T00:00:00' };
+        expect(applyDragWithin(out, 'move', -3, eng)).toEqual(out);
+        expect(applyDragWithin(out, 'move', 2, eng)).toEqual({ start: '2026-04-27T00:00:00', end: '2026-05-07T00:00:00' });
+    });
+
+    it('without bounds behaves like applyDrag', () => {
+        expect(applyDragWithin(phase, 'move', -30, null)).toEqual(applyDrag(phase, 'move', -30));
     });
 });

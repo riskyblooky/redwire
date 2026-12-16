@@ -74,11 +74,16 @@ TEMPLATE_IMPORT_MAX_BYTES = int(os.getenv("TEMPLATE_IMPORT_MAX_BYTES", str(16 * 
 _MAX_JSON_DEPTH = 2 * MAX_RUNBOOK_DEPTH + 8
 
 # Columns copied as-is. Finding templates also carry ``default_tags`` (tag
-# names in the file, finding tag ids in the row).
-FINDING_FIELDS = ("title", "category", "description", "impact", "mitigations", "references", "attack_technique_ids",
+# names in the file, finding tag ids in the row). ``internal_notes`` (the
+# operator notes) travel too: the file is for the team, not a client; the
+# key is left out when empty, so such a document still imports into an
+# instance that predates it (the format refuses unknown keys).
+FINDING_FIELDS = ("title", "category", "description", "impact", "mitigations", "references", "internal_notes",
+                  "attack_technique_ids",
                   "default_severity", "default_cvss_score", "default_cvss_vector", "default_score_model",
                   "default_score_inputs")
-TESTCASE_FIELDS = ("title", "category", "description", "steps", "expected_result", "attack_technique_ids")
+TESTCASE_FIELDS = ("title", "category", "description", "steps", "expected_result", "internal_notes",
+                   "attack_technique_ids")
 RUNBOOK_FIELDS = ("name", "description", "runbook_type")
 
 # library → (model, name column, manage permission, compared / exported fields)

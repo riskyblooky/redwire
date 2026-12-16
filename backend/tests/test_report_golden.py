@@ -26,6 +26,7 @@ from types import SimpleNamespace
 import pytest
 
 from models.report_layout import SectionType
+from tests.report_factories import pdf_pages_text
 
 GOLDEN = Path(__file__).parent / "fixtures" / "reports"
 UPDATE = os.getenv("UPDATE_GOLDEN") == "1"
@@ -203,25 +204,6 @@ def test_html_payload_cannot_leave_its_script_element(hostile):
 
 # ── PDF marking contract ────────────────────────────────────────────────
 
-def _pdf_pages_text(pdf: bytes) -> list[str]:
-    """Text drawn on each page, from the content streams (ReportLab writes
-    one ASCII85 + Flate stream per page, in page order)."""
-    import base64
-    pages = []
-    for m in re.finditer(rb"stream\r?\n(.*?)\s*endstream", pdf, re.DOTALL):
-        raw = m.group(1).strip()
-        try:
-            if raw.endswith(b"~>"):
-                raw = base64.a85decode(raw[:-2].removeprefix(b"<~"))
-            data = zlib.decompress(raw)
-        except (zlib.error, ValueError):
-            continue
-        if b" Tj" in data or b"TJ" in data:
-            strings = re.findall(rb"\((.*?)(?<!\\)\)\s*Tj", data)
-            pages.append(" ".join(re.sub(rb"\\([()\\])", rb"\1", t).decode("latin-1") for t in strings))
-    return pages
-
-
 @pytest.mark.parametrize("scheme,banner,marks", [
     # IC/DoD: a strip top and bottom; TLP: a chip in the header and footer.
     ("ic", "SECRET", {"SQL injection in search": "(S)", "Verbose server banner": "(U)",
@@ -231,7 +213,7 @@ def _pdf_pages_text(pdf: bytes) -> list[str]:
 ])
 def test_pdf_banner_on_every_page_and_portion_marks(scheme, banner, marks):
     from utils.reports import PDFReportGenerator
-    pages = _pdf_pages_text(PDFReportGenerator(**_build(scheme), theme=None, storage=None).generate())
+    pages = pdf_pages_text(PDFReportGenerator(**_build(scheme), theme=None, storage=None).generate())
     assert len(pages) >= 3, "the fixture spans several pages"
     for i, text in enumerate(pages, 1):
         assert text.count(banner) >= 2, f"page {i}: banner {banner!r} drawn {text.count(banner)}x"
@@ -243,7 +225,7 @@ def test_pdf_banner_on_every_page_and_portion_marks(scheme, banner, marks):
 
 def test_pdf_unmarked_has_no_banner():
     from utils.reports import PDFReportGenerator
-    body = " ".join(_pdf_pages_text(PDFReportGenerator(**_build("unmarked"), theme=None, storage=None).generate()))
+    body = " ".join(pdf_pages_text(PDFReportGenerator(**_build("unmarked"), theme=None, storage=None).generate()))
     assert "SQL injection in search" in body
     # (The theme's default footer says "CONFIDENTIAL"; that's not a marking.)
     assert not re.search(r"\bSECRET\b|UNCLASSIFIED|TLP:|\((U|C|S|TS)\)", body)

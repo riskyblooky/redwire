@@ -51,6 +51,7 @@ import { InfraSettings } from '@/components/admin/infra-settings';
 import { FindingStatusSettings } from '@/components/admin/finding-status-settings';
 import { DetectionResultSettings } from '@/components/admin/detection-result-settings';
 import { TemplateWorkflowSettings } from '@/components/admin/template-workflow-settings';
+import { PageReminderSettings } from '@/components/admin/page-reminder-settings';
 import { ScoringPolicySettings } from '@/components/admin/scoring-policy-settings';
 import { TypeManagement } from '@/components/admin/type-management';
 import { AuthSettingsManagement } from '@/components/admin/auth-settings';
@@ -230,6 +231,7 @@ export default function AdminPage() {
                                 <PeerReviewSettings />
                                 <ScoringPolicySettings />
                                 <InfraSettings />
+                                <PageReminderSettings />
                             </>
                         )}
                     </TabsContent>

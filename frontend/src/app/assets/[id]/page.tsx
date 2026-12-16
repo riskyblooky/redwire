@@ -37,6 +37,8 @@ import {
 import { useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { Spinner } from '@/components/ui/spinner';
 import { TYPE_FALLBACK_HEX } from '@/lib/type-style';
+import { PinButton } from '@/components/layout/pin-button';
+import { useRecordVisit } from '@/lib/hooks/use-recents';
 
 export default function AssetDetailPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = useParams(params);
@@ -56,6 +58,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
     const d = useAssetDetail(id, { onDeleted: goBack });
     const { asset, isLoading, error, engagement, canEdit, canDelete, saveField } = d;
     useEffect(() => { engagementIdRef.current = asset?.engagement_id ?? null; }, [asset?.engagement_id]);
+    useRecordVisit('asset', asset?.id, asset?.name || asset?.identifier, { engagementId: asset?.engagement_id, engagementName: engagement?.name });
     const fieldProps = { canEdit, saveField };
     const typeColor = useTypeColor('asset');
 
@@ -92,6 +95,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
                         <div>
                             <h1 className="flex items-center gap-3">
                                 <AssetNameField asset={asset} {...fieldProps} className="text-3xl font-bold text-white tracking-tight" />
+                                <PinButton kind="asset" id={asset.id} label={asset.name || asset.identifier || 'Asset'} engagementId={asset.engagement_id} engagementName={engagement?.name} />
                             </h1>
                             <div className="flex items-center gap-2 mt-1">
                                 <AssetTypeField asset={asset} {...fieldProps} />

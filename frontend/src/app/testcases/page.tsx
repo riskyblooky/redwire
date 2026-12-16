@@ -29,6 +29,7 @@ import { useRouter } from 'next/navigation';
 import { useCanDelete, useCanEdit, usePermission } from '@/lib/hooks/use-permissions';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
+import { PageReminder } from '@/components/page-reminder';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -46,7 +47,8 @@ import { CustomFieldListHeads, CustomFieldListCells } from '@/components/custom-
 import { Plus, Search, Eye, Pencil, Trash2, CheckSquare, MessageSquare, ChevronRight, ChevronDown, CornerDownRight } from 'lucide-react';
 import { useTestCasesPage, useTestCaseFacets, useDeleteTestCase, buildTestCaseTree, flattenTree, TestCaseTreeNode, type TestCase } from '@/lib/hooks/use-testcases';
 import { useListParams } from '@/lib/hooks/use-list-params';
-import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { type ParamSpec } from '@/lib/list-params';
 import {
     TESTCASE_FILTERS, TESTCASE_RESULTS, TESTCASE_RESULT_LABELS, clearedFilters, filterKeys, filtersToApiParams,
     hasActiveFilters, pruneFilters, type TestCaseFilters,
@@ -105,6 +107,7 @@ export default function TestCasesPage() {
 function TestCasesList() {
     const router = useRouter();
     const [p, setP] = useListParams(PAGE_SPEC);
+    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
     const [searchTerm, setSearchTerm] = useState(p.q);
     const debouncedSearch = useDebounce(searchTerm, 300);
     useEffect(() => { if (debouncedSearch !== p.q) setP({ q: debouncedSearch }); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -137,7 +140,7 @@ function TestCasesList() {
     // tree would show unmatched descendants).
     const { data: page, isLoading, isFetching, error, refetch } = useTestCasesPage({
         q: p.q || undefined, tree: !flat || undefined, sort_by: 'title', sort_order: 'asc',
-        ...toSkipLimit(p.page, p.size),
+        ...paging.request,
         ...filtersToApiParams(filters),
     }, referencesReady);
     const testcases = useMemo(() => page?.rows ?? [], [page]);
@@ -265,6 +268,7 @@ function TestCasesList() {
                         New Test Case
                     </Button>}
                 </>} />
+                <PageReminder slot="page.testcases" />
 
                 <SavedViewsBar resource="testcases" />
 
@@ -479,8 +483,7 @@ function TestCasesList() {
                                 </Table>
                                 <ListPagination
                                     className="px-6"
-                                    page={p.page} pageSize={p.size} total={total} isFetching={isFetching}
-                                    onPageChange={(n) => setP({ page: n })} onPageSizeChange={(n) => setP({ size: n })}
+                                    {...paging.pager} total={total} isFetching={isFetching}
                                 />
                             </div>
                         )}

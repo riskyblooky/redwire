@@ -30,6 +30,7 @@ import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
 import { Suspense, useEffect, useState } from 'react';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
+import { PageReminder } from '@/components/page-reminder';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -75,7 +76,8 @@ import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { apiErrorMessage } from '@/lib/api';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
-import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { pluralize, timeAgo, formatBytes } from '@/lib/utils';
 import { Spinner } from '@/components/ui/spinner';
@@ -109,6 +111,7 @@ export default function IntelligencePage() {
 
 function Intelligence() {
     const [p, setP] = useListParams(SPEC);
+    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
     const activeTab = p.tab as 'items' | 'feeds';
     const setActiveTab = (tab: 'items' | 'feeds') => setP({ tab, page: p.page });
     const [search, setSearch] = useState(p.q);
@@ -143,7 +146,7 @@ function Intelligence() {
         severity: severityFilter || undefined,
         review_status: statusFilter === 'ALL' ? undefined : statusFilter,
         feed_id: feedFilter || undefined,
-        ...toSkipLimit(p.page, p.size),
+        ...paging.request,
     });
     const { data: itemsData, isLoading: itemsLoading, isFetching: itemsFetching } = itemsQuery;
     const items = itemsData?.items ?? [];
@@ -331,6 +334,7 @@ function Intelligence() {
                         )}
                     </div>
                 </>} />
+                <PageReminder slot="page.intelligence" />
 
                 {/* Tabs */}
                 <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)}>
@@ -411,7 +415,7 @@ function Intelligence() {
                                         setAllMatching(false);
                                         setSelected(allOnPageSelected ? new Set() : new Set(items.map(i => i.id)));
                                     }}
-                                    aria-label="Select all on this page"
+                                    aria-label={paging.infinite ? 'Select all loaded items' : 'Select all on this page'}
                                 />
                                 <span className="text-xs text-muted-foreground mr-2">
                                     {allMatching
@@ -493,8 +497,7 @@ function Intelligence() {
                         )}
 
                         <ListPagination
-                            page={p.page} pageSize={p.size} total={totalItems} isFetching={itemsFetching}
-                            onPageChange={(n) => setP({ page: n })} onPageSizeChange={(n) => setP({ size: n })}
+                            {...paging.pager} total={totalItems} isFetching={itemsFetching}
                         />
                     </div>
                 )}

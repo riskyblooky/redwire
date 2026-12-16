@@ -37,6 +37,7 @@ import { TemplateTransferControls } from '@/components/templates/template-transf
 import { Checkbox } from '@/components/ui/checkbox';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
 import { useTemplateWorkflow } from '@/lib/hooks/use-template-workflow';
 import { type ParamSpec } from '@/lib/list-params';
 import { TEMPLATE_STATUS_ORDER, type TemplateLibrary } from '@/lib/template-status';
@@ -179,9 +180,13 @@ export function LibraryTab<T extends LibraryItem>({
     const usageKind = c.library;
     const mineOnly = p.mine === '1';
 
+    const paging = useListPaging({
+        page: p.page, size: p.size, setPage: (n) => set({ page: n } as never), setSize: (n) => set({ size: n } as never), resetKey: p,
+    });
     const paged = c.usePaged({
         q: p.q, group: p.cat, status, mine_only: mineOnly, sort_by: p.sort, sort_order: p.dir as 'asc' | 'desc',
-        page: p.page, pageSize: p.size, unused: unusedOnly, stale: staleOnly,
+        // Infinite mode: the window from the top, as one "page".
+        page: paging.infinite ? 1 : p.page, pageSize: paging.request.limit, unused: unusedOnly, stale: staleOnly,
     });
     const items = paged.data?.items ?? [];
     // Rows ticked for "Export selected" (kept across pages and filters).
@@ -433,7 +438,7 @@ export function LibraryTab<T extends LibraryItem>({
                             <TableHeader>
                                 <TableRow className="border-slate-800 hover:bg-transparent">
                                     <TableHead className="w-10">
-                                        <Checkbox checked={allOnPage} aria-label="Select all on this page"
+                                        <Checkbox checked={allOnPage} aria-label={paging.infinite ? 'Select all loaded' : 'Select all on this page'}
                                             onCheckedChange={v => toggleSelected(items.map(i => i.id), v === true)} />
                                     </TableHead>
                                     {columns.map(col => {
@@ -546,8 +551,7 @@ export function LibraryTab<T extends LibraryItem>({
                         </Table>
                     </div>
                 )}
-                <ListPagination page={p.page} pageSize={p.size} total={paged.data?.total ?? 0} isFetching={paged.isFetching}
-                    onPageChange={n => set({ page: n } as never)} onPageSizeChange={n => set({ size: n } as never)} />
+                <ListPagination {...paging.pager} total={paged.data?.total ?? 0} isFetching={paged.isFetching} />
             </CardContent>
 
             <Dialog open={!!rejecting} onOpenChange={open => { if (!open) closeReject(); }}>

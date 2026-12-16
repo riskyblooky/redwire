@@ -301,7 +301,10 @@ async def _drift(kind, record, db, user) -> dict:
     except HTTPException:
         # Unpublished to someone else's draft: say nothing about it.
         return {"template_id": record.source_template_id, "visible": False}
-    return {**out, "visible": True, "template_title": template.title, "template_status": template.status}
+    # The template's internal operator notes, read live (never copied onto
+    # the record), so an edit reaches every record already made from it.
+    return {**out, "visible": True, "template_title": template.title, "template_status": template.status,
+            "internal_notes": template.internal_notes or None}
 
 
 @findings.get("/{finding_id}/template-drift", response_model=TemplateDrift)

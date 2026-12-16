@@ -128,6 +128,7 @@ export function useInfraDomains(params: {
         enabled: enabled && canView,
         queryKey: ['infra-domains', params],
         staleTime: 30_000,
+        placeholderData: (prev) => prev,
         queryFn: async () => {
             const { data } = await api.get<{ items: InfraDomain[]; total: number }>('/infra/domains', {
                 params, paramsSerializer: { serialize: serializeListQuery },

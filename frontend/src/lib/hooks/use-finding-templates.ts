@@ -15,6 +15,8 @@ export interface FindingTemplate {
     impact: string | null;
     mitigations: string | null;
     references: string | null;
+    /** Internal-only operator notes (markdown): never copied onto a finding or into reports. */
+    internal_notes: string | null;
     attack_technique_ids: string[];
     usage_count: number;
     created_at: string;
@@ -108,6 +110,7 @@ export interface FindingTemplateInput {
     impact?: string | null;
     mitigations?: string | null;
     references?: string | null;
+    internal_notes?: string | null;
     attack_technique_ids?: string[];
     default_severity?: string | null;
     default_cvss_score?: number | null;

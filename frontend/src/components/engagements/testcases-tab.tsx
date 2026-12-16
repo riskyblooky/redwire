@@ -77,7 +77,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { TestCaseDetailSheet } from '@/components/engagements/testcase-detail-sheet';
 import { ChainLinksDialog } from '@/components/engagements/chain-links-section';
 import { useListParams } from '@/lib/hooks/use-list-params';
-import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { type ParamSpec } from '@/lib/list-params';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { ListPagination } from '@/components/ui/list-pagination';
 import {
@@ -451,6 +452,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
     const listSpec = useMemo(() => testcaseListSpec(), []);
     const detection = useDetectionResults();
     const [p, setP] = useListParams(listSpec, 't_');
+    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
     const [sheet, setSheet] = useListParams(SHEET_SPEC);
 
     // Typed inputs commit to the URL after a pause.
@@ -512,7 +514,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
         tree: isTreeView || undefined,
         sort_by: sortField,
         sort_order: sortOrder,
-        ...toSkipLimit(p.page, p.size),
+        ...paging.request,
     });
     const testcases = useMemo(() => page?.rows ?? [], [page]);
     const total = page?.total ?? 0;
@@ -876,8 +878,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                             </Table>
                         </SortableContext>
                         <ListPagination
-                            page={p.page} pageSize={p.size} total={total} isFetching={isFetching}
-                            onPageChange={(n) => setP({ page: n })} onPageSizeChange={(n) => setP({ size: n })}
+                            {...paging.pager} total={total} isFetching={isFetching}
                         />
                         <DragOverlay>
                             {activeDragId ? (<div className="bg-slate-800 border border-primary/50 rounded-lg px-4 py-2 shadow-xl shadow-primary/20 text-sm text-white font-medium">{testcases.find(tc => tc.id === activeDragId)?.title || 'Test Case'}</div>) : null}

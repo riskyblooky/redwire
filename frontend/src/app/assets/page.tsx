@@ -25,6 +25,7 @@ import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
+import { PageReminder } from '@/components/page-reminder';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,7 +38,8 @@ import { Plus, Search, Eye, Pencil, Trash2, Server, MessageSquare, ArrowUpDown, 
 import { useAssetFacets, useAssetsPage, useDeleteAsset } from '@/lib/hooks/use-assets';
 import type { Asset } from '@/lib/types';
 import { useListParams } from '@/lib/hooks/use-list-params';
-import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { type ParamSpec } from '@/lib/list-params';
 import {
     ASSET_FILTERS, clearedFilters, filterKeys, filtersToApiParams, hasActiveFilters, pruneFilters, type AssetFilters,
 } from '@/lib/list-filters';
@@ -148,6 +150,7 @@ function AssetsList() {
     const router = useRouter();
     const spec = useMemo(() => assetsPageSpec(), []);
     const [p, setP] = useListParams(spec);
+    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
     const [searchTerm, setSearchTerm] = useState(p.q);
     const debouncedSearch = useDebounce(searchTerm, 300);
     useEffect(() => { if (debouncedSearch !== p.q) setP({ q: debouncedSearch }); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -168,7 +171,7 @@ function AssetsList() {
     const filtering = hasActiveFilters('assets', filters);
 
     const { data: page, isLoading, isFetching, error, refetch } = useAssetsPage({
-        q: p.q || undefined, sort_by: p.sort, sort_order: sortOrder, ...toSkipLimit(p.page, p.size),
+        q: p.q || undefined, sort_by: p.sort, sort_order: sortOrder, ...paging.request,
         ...filtersToApiParams(filters),
     }, referencesReady);
     const assets = page?.rows ?? [];
@@ -234,6 +237,7 @@ function AssetsList() {
                         New Asset
                     </Button>}
                 </>} />
+                <PageReminder slot="page.assets" />
 
                 <SavedViewsBar resource="assets" />
 
@@ -360,8 +364,7 @@ function AssetsList() {
                                 </Table>
                                 <ListPagination
                                     className="px-6"
-                                    page={p.page} pageSize={p.size} total={total} isFetching={isFetching}
-                                    onPageChange={(n) => setP({ page: n })} onPageSizeChange={(n) => setP({ size: n })}
+                                    {...paging.pager} total={total} isFetching={isFetching}
                                 />
                             </div>
                         )}

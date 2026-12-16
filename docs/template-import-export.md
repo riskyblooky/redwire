@@ -87,8 +87,8 @@ user choose **which to keep** (existing vs. imported) per item.
 
 | Type | Name key | Content fields | Relationships |
 |---|---|---|---|
-| `FindingTemplate` | `title` | `category`, `description`, `impact`, `mitigations`, `references`, `attack_technique_ids[]`, `status` | — |
-| `TestCaseTemplate` | `title` | `category`, `description`, `steps`, `expected_result`, `attack_technique_ids[]`, `status` | — |
+| `FindingTemplate` | `title` | `category`, `description`, `impact`, `mitigations`, `references`, `internal_notes`, `attack_technique_ids[]`, `status` | — |
+| `TestCaseTemplate` | `title` | `category`, `description`, `steps`, `expected_result`, `internal_notes`, `attack_technique_ids[]`, `status` | — |
 | `Runbook` | `name` | `description`, `runbook_type`, `status` | `RunbookItem[]` |
 | `RunbookItem` | — | `sort_order` | `template_id → testcase_templates`, `parent_id → runbook_items` (tree) |
 
@@ -118,12 +118,14 @@ fresh instance can recreate anything missing.
   "finding_templates": [
     { "title": "...", "category": "...", "description": "...",
       "impact": "...", "mitigations": "...", "references": "...",
+      "internal_notes": "...",
       "attack_technique_ids": ["T1059"] }
   ],
 
   "testcase_templates": [
     { "title": "...", "category": "...", "description": "...",
       "steps": "...", "expected_result": "...",
+      "internal_notes": "...",
       "attack_technique_ids": ["T1595"] }
   ],
 
@@ -143,6 +145,11 @@ Rules:
   template **by `template_title`** (not id — ids aren't portable across
   instances). The full defs of every referenced test case go in
   `testcase_templates` so the importer can create any that are missing.
+- `internal_notes` (the templates' operator-only notes, added 2026-12) is
+  optional and still version 1: the file is for the team, not a client. Export
+  leaves the key out when the notes are empty, so a library without notes
+  still imports into an instance that predates the key (documents refuse
+  unknown keys); a file that carries notes needs an instance that knows it.
 - Export omits per-instance/workflow fields: `id`, `status`, `submitted_at`,
   `published_*`, `review_note`, `created_by`, timestamps. Imported rows get a
   fresh identity.

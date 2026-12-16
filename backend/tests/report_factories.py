@@ -78,3 +78,24 @@ _SECTIONS = [
     _section(SectionType.FINDINGS, "Findings"),
     _section(SectionType.TESTCASES, "Tests"),
 ]
+
+
+def pdf_pages_text(pdf: bytes) -> list[str]:
+    """Text drawn on each page, from the content streams (ReportLab writes
+    one ASCII85 + Flate stream per page, in page order)."""
+    import base64
+    import re
+    import zlib
+    pages = []
+    for m in re.finditer(rb"stream\r?\n(.*?)\s*endstream", pdf, re.DOTALL):
+        raw = m.group(1).strip()
+        try:
+            if raw.endswith(b"~>"):
+                raw = base64.a85decode(raw[:-2].removeprefix(b"<~"))
+            data = zlib.decompress(raw)
+        except (zlib.error, ValueError):
+            continue
+        if b" Tj" in data or b"TJ" in data:
+            strings = re.findall(rb"\((.*?)(?<!\\)\)\s*Tj", data)
+            pages.append(" ".join(re.sub(rb"\\([()\\])", rb"\1", t).decode("latin-1") for t in strings))
+    return pages

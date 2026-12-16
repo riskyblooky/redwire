@@ -1,7 +1,7 @@
 'use client';
 
 import { ListPagination } from '@/components/ui/list-pagination';
-import { toSkipLimit } from '@/lib/list-params';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
 import { useState, useMemo, useCallback } from 'react';
 import {
     useSprayCampaigns, useSprayCampaign, useImportSpray, useCommitSpray, useDeleteSprayCampaign,
@@ -76,7 +76,11 @@ const protocolColors: Record<string, string> = {
 export function SprayTracker({ engagementId }: SprayTrackerProps) {
     const [campaignPage, setCampaignPage] = useState(1);
     const [campaignSize, setCampaignSize] = useState(25);
-    const { data: campaignData, isLoading, isFetching: campaignsFetching } = useSprayCampaigns(engagementId, toSkipLimit(campaignPage, campaignSize));
+    const paging = useListPaging({
+        page: campaignPage, size: campaignSize, setPage: setCampaignPage,
+        setSize: (n) => { setCampaignSize(n); setCampaignPage(1); }, resetKey: campaignSize,
+    });
+    const { data: campaignData, isLoading, isFetching: campaignsFetching } = useSprayCampaigns(engagementId, paging.request);
     const campaigns = campaignData?.rows ?? [];
     const campaignTotal = campaignData?.total ?? 0;
     const importSpray = useImportSpray();
@@ -324,8 +328,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                     </div>
                 )}
                 <ListPagination
-                    page={campaignPage} pageSize={campaignSize} total={campaignTotal} isFetching={campaignsFetching}
-                    onPageChange={setCampaignPage} onPageSizeChange={(n) => { setCampaignSize(n); setCampaignPage(1); }}
+                    {...paging.pager} total={campaignTotal} isFetching={campaignsFetching}
                 />
             </div>
 

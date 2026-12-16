@@ -24,6 +24,7 @@ import { useState, useEffect, useMemo, Suspense, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
+import { PageReminder } from '@/components/page-reminder';
 import { parseUTCDate } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -41,7 +42,8 @@ import { CustomFieldListHeads, CustomFieldListCells } from '@/components/custom-
 import { Plus, Search, Eye, Pencil, Trash2, Bug, AlertTriangle, AlertCircle, Info, ShieldAlert, MessageSquare, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { useFindingsPage, useFindingFacets, useDeleteFinding, type FindingListItem } from '@/lib/hooks/use-findings';
 import { useListParams } from '@/lib/hooks/use-list-params';
-import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { type ParamSpec } from '@/lib/list-params';
 import {
     FINDING_FILTERS, SEVERITIES, clearedFilters, filterKeys, filtersToApiParams, hasActiveFilters, pruneFilters,
     type FindingFilters,
@@ -172,6 +174,7 @@ function FindingsList() {
     const router = useRouter();
     const spec = useMemo(() => findingsPageSpec(), []);
     const [p, setP] = useListParams(spec);
+    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
     const [searchTerm, setSearchTerm] = useState(p.q);
     const debouncedSearch = useDebounce(searchTerm, 300);
     useEffect(() => { if (debouncedSearch !== p.q) setP({ q: debouncedSearch }); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -206,7 +209,7 @@ function FindingsList() {
     };
 
     const { data: page, isLoading, isFetching, error, refetch } = useFindingsPage({
-        q: p.q || undefined, sort_by: p.sort, sort_order: sortOrder, ...toSkipLimit(p.page, p.size),
+        q: p.q || undefined, sort_by: p.sort, sort_order: sortOrder, ...paging.request,
         ...filtersToApiParams(filters),
     }, referencesReady);
     const findings = page?.rows ?? [];
@@ -283,6 +286,7 @@ function FindingsList() {
                         New Finding
                     </Button>}
                 </>} />
+                <PageReminder slot="page.findings" />
 
                 <SavedViewsBar resource="findings" />
 
@@ -449,8 +453,7 @@ function FindingsList() {
                                 </Table>
                                 <ListPagination
                                     className="px-6"
-                                    page={p.page} pageSize={p.size} total={total} isFetching={isFetching}
-                                    onPageChange={(n) => setP({ page: n })} onPageSizeChange={(n) => setP({ size: n })}
+                                    {...paging.pager} total={total} isFetching={isFetching}
                                 />
                             </div>
                         )}

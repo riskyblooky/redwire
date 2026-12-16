@@ -67,3 +67,7 @@ class TemplateDrift(ResponseModel):
     current_revision: Optional[int] = None
     changed: bool = False
     changed_fields: list[str] = []
+    # The template's current internal-only operator notes (markdown), when
+    # visible: shown on the record's page as "Template notes", never in
+    # reports or client output.
+    internal_notes: Optional[str] = None

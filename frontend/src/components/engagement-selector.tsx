@@ -19,6 +19,7 @@ import {
     CommandSeparator,
 } from '@/components/ui/command';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Briefcase, Check, ChevronsUpDown, Globe } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ENGAGEMENT_ACTIVE } from '@/lib/engagement-status';
@@ -83,10 +84,11 @@ export default function EngagementSelector() {
         [engagements],
     );
 
-    const selectedName = useMemo(() => {
+    const selected = useMemo(() => {
         if (!selectedEngagementId || selectedEngagementId === 'global') return null;
-        return engagements?.find(e => e.id === selectedEngagementId)?.name ?? null;
+        return engagements?.find(e => e.id === selectedEngagementId) ?? null;
     }, [engagements, selectedEngagementId]);
+    const selectedName = selected?.name ?? null;
 
     const handleValueChange = (value: string) => {
         const currentTab = searchParams?.get('tab');
@@ -119,23 +121,38 @@ export default function EngagementSelector() {
         // Disabled buttons take no pointer events, so the hint sits on a wrapper.
         <span className="inline-flex" title={!shouldShow ? "The engagement scope doesn't apply on this page" : undefined}>
         <Popover open={open && !disabled} onOpenChange={o => setOpen(o && !disabled)}>
-            <PopoverTrigger asChild>
-                <Button
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={open && !disabled}
-                    disabled={disabled}
-                    className="w-[280px] justify-between bg-slate-900 border-slate-700 text-white font-normal hover:bg-slate-800 hover:text-white disabled:opacity-50"
-                >
-                    <div className="flex items-center gap-2 min-w-0">
-                        <Briefcase className="h-4 w-4 shrink-0" />
-                        <span className="truncate">
-                            {selectedName ?? 'Global (All Engagements)'}
-                        </span>
-                    </div>
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-            </PopoverTrigger>
+            <TooltipProvider delayDuration={500}>
+            <Tooltip>
+                {/* Full name on hover (the trigger truncates it), styled like the sidebar's pinned items. */}
+                <TooltipTrigger asChild>
+                    <PopoverTrigger asChild>
+                        <Button
+                            variant="outline"
+                            role="combobox"
+                            aria-expanded={open && !disabled}
+                            disabled={disabled}
+                            className="w-[280px] justify-between bg-slate-900 border-slate-700 text-white font-normal hover:bg-slate-800 hover:text-white disabled:opacity-50"
+                        >
+                            <div className="flex items-center gap-2 min-w-0">
+                                <Briefcase className="h-4 w-4 shrink-0" />
+                                <span className="truncate">
+                                    {selectedName ?? 'Global (All Engagements)'}
+                                </span>
+                            </div>
+                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                        </Button>
+                    </PopoverTrigger>
+                </TooltipTrigger>
+                {selected && !open && (
+                    <TooltipContent side="bottom" align="start" sideOffset={6} className="max-w-xs">
+                        <div className="break-words">{selected.name}</div>
+                        <div className="mt-0.5 break-words text-xs text-slate-400">
+                            {['Engagement', selected.client_name].filter(Boolean).join(' · ')}
+                        </div>
+                    </TooltipContent>
+                )}
+            </Tooltip>
+            </TooltipProvider>
             <PopoverContent
                 className="w-[320px] p-0 bg-slate-900 border-slate-700"
                 align="start"

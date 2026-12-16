@@ -3,7 +3,8 @@
  *
  * Create / edit form for test-case templates. Fields: title, category
  * (select from the configured types), description (MarkdownEditor),
- * steps (MarkdownEditor), expected result (MarkdownEditor).
+ * steps (MarkdownEditor), expected result (MarkdownEditor), and internal
+ * operator notes (shown to operators, never in reports or AI drafts).
  *
  * Route `[id]=new` enters create mode; any other ID loads the existing
  * template for editing. Gated on manage_testcase_templates (drafts: their creator).
@@ -59,6 +60,7 @@ import { UnsavedBadge } from '@/components/ui/unsaved-badge';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { typeSelectOptions } from '@/lib/type-style';
 import { TemplateVariablesBar, useVariableInsertion } from '@/components/templates/template-variables';
+import { InternalNotesCard } from '@/components/templates/template-notes-panel';
 
 export default function TestCaseTemplateEditPage() {
     const params = useParams();
@@ -95,6 +97,7 @@ export default function TestCaseTemplateEditPage() {
     const [description, setDescription] = useState('');
     const [steps, setSteps] = useState('');
     const [expectedResult, setExpectedResult] = useState('');
+    const [internalNotes, setInternalNotes] = useState('');
     const [attackTechniqueIds, setAttackTechniqueIds] = useState<string[]>([]);
     // Draft with AI: the saved template is loaded server-side by its id; the
     // form's values go along too (unsaved edits, or a new template).
@@ -107,10 +110,11 @@ export default function TestCaseTemplateEditPage() {
     };
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const [initialSnapshot, setInitialSnapshot] = useState(() => JSON.stringify({
-        title: '', category: '', description: '', steps: '', expectedResult: '', attackTechniqueIds: [] as string[],
+        title: '', category: '', description: '', steps: '', expectedResult: '', internalNotes: '',
+        attackTechniqueIds: [] as string[],
     }));
 
-    const currentSnapshot = JSON.stringify({ title, category, description, steps, expectedResult, attackTechniqueIds });
+    const currentSnapshot = JSON.stringify({ title, category, description, steps, expectedResult, internalNotes, attackTechniqueIds });
     // Refetches (focus, invalidation) reseed only while nothing is edited.
     useFormFromQuery(template, (template) => {
         setTitle(template.title);
@@ -118,6 +122,7 @@ export default function TestCaseTemplateEditPage() {
         setDescription(template.description || '');
         setSteps(template.steps || '');
         setExpectedResult(template.expected_result || '');
+        setInternalNotes(template.internal_notes || '');
         setAttackTechniqueIds(template.attack_technique_ids || []);
         setInitialSnapshot(JSON.stringify({
             title: template.title,
@@ -125,6 +130,7 @@ export default function TestCaseTemplateEditPage() {
             description: template.description || '',
             steps: template.steps || '',
             expectedResult: template.expected_result || '',
+            internalNotes: template.internal_notes || '',
             attackTechniqueIds: template.attack_technique_ids || [],
         }));
     }, { key: template?.id, isDirty: currentSnapshot !== initialSnapshot });
@@ -179,6 +185,7 @@ export default function TestCaseTemplateEditPage() {
             // Emptied optional fields are null so an edit clears them.
             steps: steps.trim() || null,
             expected_result: expectedResult.trim() || null,
+            internal_notes: internalNotes.trim() || null,
             attack_technique_ids: attackTechniqueIds,
         };
 
@@ -357,6 +364,8 @@ export default function TestCaseTemplateEditPage() {
                             />
                         </CardContent>
                     </Card>
+
+                    <InternalNotesCard value={internalNotes} onChange={setInternalNotes} noun="test case" />
 
                     <Card className="border-slate-800 bg-slate-900/50">
                         <CardContent className="p-6 space-y-2">

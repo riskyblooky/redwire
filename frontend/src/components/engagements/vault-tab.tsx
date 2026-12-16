@@ -4,12 +4,13 @@ import { QueryError } from '@/components/ui/query-error';
 import { EmptyState } from '@/components/ui/empty-state';
 import { readPref, writePref } from '@/lib/prefs';
 import { useState, useEffect, useMemo } from 'react';
-import { useVaultItemsPage, useVaultFacets, useCreateVaultItem, useUpdateVaultItem, useDeleteVaultItem, revealVaultItem, downloadVaultFile, VaultItem, VaultItemReveal, useLinkVaultToFinding, useUnlinkVaultFromFinding, useLinkVaultToTestCase, useUnlinkVaultFromTestCase, useLinkVaultToAsset, useUnlinkVaultFromAsset } from '@/lib/hooks/use-vault';
+import { useVaultItem, useVaultItemsPage, useVaultFacets, useCreateVaultItem, useUpdateVaultItem, useDeleteVaultItem, revealVaultItem, downloadVaultFile, VaultItem, VaultItemReveal, useLinkVaultToFinding, useUnlinkVaultFromFinding, useLinkVaultToTestCase, useUnlinkVaultFromTestCase, useLinkVaultToAsset, useUnlinkVaultFromAsset } from '@/lib/hooks/use-vault';
 import { ResultCount } from '@/components/ui/result-count';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
-import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { type ParamSpec } from '@/lib/list-params';
 import { useCheckPassword, useLookupHash } from '@/lib/hooks/use-wordlist';
 import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
 import { toast } from 'sonner';
@@ -44,6 +45,7 @@ import {
     Check,
     CheckCircle,
     AlertCircle,
+    X,
     FileKey,
     Bug,
     CheckSquare,
@@ -71,6 +73,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useCanEdit, useCanDelete, usePermission } from '@/lib/hooks/use-permissions';
+import { useCreateParam } from '@/lib/hooks/use-create-param';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -78,6 +81,10 @@ import { SprayTracker } from './spray-tracker';
 import { LinkEntityDialog, LinkedIdMap, LinkResourceType } from '@/components/ui/link-entity-dialog';
 import { ChainLinksDialog } from '@/components/engagements/chain-links-section';
 import { GitBranch } from 'lucide-react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEngagement } from '@/lib/hooks/use-engagements';
+import { useRecordVisit } from '@/lib/hooks/use-recents';
+import { PinButton, PinMenuItem } from '@/components/layout/pin-button';
 import { copyText } from '@/lib/clipboard';
 import { downloadBlob } from '@/lib/download';
 import { Spinner } from '@/components/ui/spinner';
@@ -103,6 +110,8 @@ interface VaultItemViewProps {
     handleSecureDownload: (itemId: string, filename: string) => void;
     onEdit: (item: VaultItem) => void;
     onLink: (item: VaultItem) => void;
+    /** For the pin's second line. */
+    engagementName?: string;
 }
 
 const VaultItemCard = ({
@@ -117,7 +126,8 @@ const VaultItemCard = ({
     copiedId,
     handleSecureDownload,
     onEdit,
-    onLink
+    onLink,
+    engagementName,
 }: VaultItemViewProps) => {
     const canDeleteVault = useCanDelete(engagementId, 'vault', item.created_by);
     const canEditVault = useCanEdit(engagementId, 'vault', item.created_by);
@@ -221,6 +231,8 @@ const VaultItemCard = ({
                                 <GitBranch className="h-4 w-4 mr-2" />
                                 Attack Chain
                             </DropdownMenuItem>
+                            <PinMenuItem kind="vault_item" id={item.id} label={item.name} engagementId={engagementId} engagementName={engagementName}
+                                className="text-slate-300 focus:bg-slate-800/50 focus:text-white" />
                             {canDeleteVault && (
                                 <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={() => handleDeleteItem(item.id)}>
                                     <Trash2 className="h-4 w-4 mr-2" />
@@ -477,7 +489,7 @@ const VaultItemCard = ({
 // ── Vault Item Row (Table view) ──
 const VaultItemRow = ({
     item, engagementId, getItemIcon, handleDeleteItem, togglePassword,
-    copyToClipboard, revealedItems, revealAndGet, copiedId, handleSecureDownload, onEdit, onLink
+    copyToClipboard, revealedItems, revealAndGet, copiedId, handleSecureDownload, onEdit, onLink, engagementName,
 }: VaultItemViewProps) => {
     const canDeleteVault = useCanDelete(engagementId, 'vault', item.created_by);
     const canEditVault = useCanEdit(engagementId, 'vault', item.created_by);
@@ -649,6 +661,8 @@ const VaultItemRow = ({
                         <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={() => setChainOpen(true)}>
                             <GitBranch className="h-4 w-4 mr-2" /> Attack Chain
                         </DropdownMenuItem>
+                        <PinMenuItem kind="vault_item" id={item.id} label={item.name} engagementId={engagementId} engagementName={engagementName}
+                            className="text-slate-300 focus:bg-slate-800/50 focus:text-white" />
                         {item.item_type === 'CREDENTIAL' && item.has_password && (
                             <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={handleCheckWordlist} disabled={checking}>
                                 {checking ? <Spinner className="mr-2" /> : <Search className="h-4 w-4 mr-2" />} Check Wordlist
@@ -697,6 +711,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
     // View state lives in the URL (v_-prefixed: the engagement page hosts
     // several lists).
     const [vp, setVp] = useListParams(VAULT_SPEC, 'v_');
+    const paging = useListPaging({ page: vp.page, size: vp.size, setPage: (n) => setVp({ page: n }), setSize: (n) => setVp({ size: n }), resetKey: vp });
     const [searchQuery, setSearchQuery] = useState(vp.q);
     const debouncedVaultSearch = useDebounce(searchQuery, 300);
     useEffect(() => { if (debouncedVaultSearch !== vp.q) setVp({ q: debouncedVaultSearch }); }, [debouncedVaultSearch]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -710,7 +725,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
         q: vp.q || undefined,
         item_type: filterType === 'ALL' ? undefined : [filterType],
         ...VAULT_SORT[sortBy],
-        ...toSkipLimit(vp.page, vp.size),
+        ...paging.request,
     });
     const items = useMemo(() => vaultPage?.rows ?? [], [vaultPage]);
     const vaultTotal = vaultPage?.total ?? 0;
@@ -785,6 +800,8 @@ export function VaultTab({ engagementId }: VaultTabProps) {
 
 
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+    // A dashboard quick action links here with ?create=1.
+    useCreateParam(canCreateVault, () => setIsAddDialogOpen(true));
     const [newItem, setNewItem] = useState<{
         name: string;
         item_type: 'CREDENTIAL' | 'KEY' | 'FILE' | 'NOTE';
@@ -1010,6 +1027,23 @@ export function VaultTab({ engagementId }: VaultTabProps) {
 
     // Sub-tab state (Secrets vs Spray Tracker)
     const [subTab, setSubTab] = useState<'secrets' | 'spray'>('secrets');
+
+    // ?vaultItemId=: one item opened from a link (a sidebar pin or recent),
+    // shown above the list whatever page / filter the list is on.
+    const searchParams = useSearchParams();
+    const router = useRouter();
+    const pathname = usePathname();
+    const focusId = searchParams?.get('vaultItemId') || null;
+    const { data: engagement } = useEngagement(engagementId);
+    const { data: focusFetched, isError: focusFailed } = useVaultItem(engagementId, focusId);
+    const focusItem = focusFetched && focusFetched.engagement_id === engagementId ? focusFetched : undefined;
+    useRecordVisit('vault_item', focusItem?.id, focusItem?.name, { engagementId, engagementName: engagement?.name });
+    useEffect(() => { if (focusId) setSubTab('secrets'); }, [focusId]);
+    const closeFocus = () => {
+        const p = new URLSearchParams(searchParams?.toString() || '');
+        p.delete('vaultItemId');
+        router.replace(`${pathname}?${p.toString()}`, { scroll: false });
+    };
 
     return (
         <>
@@ -1321,6 +1355,46 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                         </DialogContent>
                     </Dialog>
 
+                {/* The item a link opened (?vaultItemId=) */}
+                {focusId && (focusItem ? (
+                    <section aria-label="Linked vault item" className="space-y-3 rounded-xl border border-primary/40 bg-primary/5 p-3">
+                        <div className="flex items-center gap-2 text-sm">
+                            <Lock className="h-4 w-4 shrink-0 text-amber-400" />
+                            <span className="shrink-0 font-medium text-white">Linked item</span>
+                            <span className="truncate text-slate-400">{focusItem.name}</span>
+                            <div className="ml-auto flex shrink-0 items-center gap-1">
+                                <PinButton kind="vault_item" id={focusItem.id} label={focusItem.name} engagementId={engagementId} engagementName={engagement?.name} />
+                                <Button aria-label="Close linked item" variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:text-white" onClick={closeFocus}>
+                                    <X className="h-4 w-4" />
+                                </Button>
+                            </div>
+                        </div>
+                        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                            <VaultItemCard
+                                item={{ ...focusItem, _noteCount: noteCountByVaultItem[focusItem.id] || 0 }}
+                                engagementId={engagementId}
+                                getItemIcon={getItemIcon}
+                                handleDeleteItem={handleDeleteItem}
+                                togglePassword={togglePassword}
+                                copyToClipboard={copyToClipboard}
+                                revealedItems={revealedItems}
+                                revealAndGet={revealAndGet}
+                                copiedId={copiedId}
+                                handleSecureDownload={handleSecureDownload}
+                                onEdit={handleEditItem}
+                                onLink={handleOpenLinkDialog}
+                                engagementName={engagement?.name}
+                            />
+                        </div>
+                    </section>
+                ) : (focusFailed || (focusFetched && !focusItem)) ? (
+                    <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/50 p-3 text-sm text-slate-400">
+                        <AlertCircle className="h-4 w-4 shrink-0 text-amber-500" />
+                        That vault item no longer exists, or you can&apos;t see it.
+                        <Button variant="ghost" size="sm" className="ml-auto" onClick={closeFocus}>Dismiss</Button>
+                    </div>
+                ) : null)}
+
                 {/* Content List */}
                 {isLoading ? (
                     <div className="flex justify-center py-20">
@@ -1349,6 +1423,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                                 handleSecureDownload={handleSecureDownload}
                                 onEdit={handleEditItem}
                                 onLink={handleOpenLinkDialog}
+                                engagementName={engagement?.name}
                             />
                         ))}
                     </div>
@@ -1379,13 +1454,13 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                                 handleSecureDownload={handleSecureDownload}
                                 onEdit={handleEditItem}
                                 onLink={handleOpenLinkDialog}
+                                engagementName={engagement?.name}
                             />
                         ))}
                     </div>
                 )}
                 <ListPagination
-                    page={vp.page} pageSize={vp.size} total={vaultTotal} isFetching={vaultFetching}
-                    onPageChange={(n) => setVp({ page: n })} onPageSizeChange={(n) => setVp({ size: n })}
+                    {...paging.pager} total={vaultTotal} isFetching={vaultFetching}
                 />
 
                 <div className="bg-amber-500/5 border border-amber-500/20 rounded-2xl p-4 flex gap-4">

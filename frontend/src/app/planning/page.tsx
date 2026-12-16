@@ -21,14 +21,16 @@
  * **Scheduling tab**
  *  - Delegated to `<SchedulingAssistant>` component.
  *
- * Helpers: `getPhaseHealth`, `getOverallHealth`, `getPosition` (bar
- * positioning), phase and status colour maps.
+ * Rows are `<GanttRow>` (components/planning/gantt-row.tsx, memoised): the
+ * first ROW_PAGE are drawn, "Show more" adds the rest. A row with phases
+ * expands (chevron) into one draggable bar per phase. Phase health lives in
+ * lib/phase-health.ts.
  */
 'use client';
 
 import { Tabs } from '@/components/ui/tabs';
 import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
@@ -97,7 +99,6 @@ import { cn, pluralize } from '@/lib/utils';
 import {
     format, startOfMonth, endOfMonth, addMonths, subMonths,
     parseISO, differenceInDays, addDays,
-    max as dateMax, min as dateMin,
     isAfter, startOfDay, endOfDay, startOfWeek, endOfWeek,
     eachDayOfInterval, isSameMonth, isSameDay, isToday,
 } from 'date-fns';
@@ -107,17 +108,18 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useFocusFit } from '@/lib/hooks/use-skills';
 import { useGlobalPermission, usePermission } from '@/lib/hooks/use-permissions';
 import { useTeamAvailability } from '@/lib/hooks/use-calendar';
-import { computeStaffingConflicts, type ConflictOoo, groupConflictsByUser } from '@/lib/staffing-conflicts';
-import { rangeShift, sameRange, shiftIso, type DateRange } from '@/lib/gantt-drag';
-import { GanttDragTrack, formatRange } from '@/components/planning/gantt-drag-track';
+import { buildStaffingIndex, summarizeStaffingConflicts, staffingConflictsFor, type ConflictOoo, groupConflictsByUser } from '@/lib/staffing-conflicts';
+import { rangeShift, sameRange, type DateRange } from '@/lib/gantt-drag';
+import { formatRange } from '@/components/planning/gantt-drag-track';
+import { GanttRow, type GanttRowActions, type GanttView, type PhasePreview } from '@/components/planning/gantt-row';
 import { GanttHeader } from '@/components/planning/gantt-header';
 import { ganttTodayPct, ganttTotalDays } from '@/lib/gantt-header';
-import { StaffingConflictMarker, conflictDates } from '@/components/planning/staffing-conflict-marker';
+import { conflictDates } from '@/components/planning/staffing-conflict-marker';
 import { RescheduleDialog } from '@/components/planning/reschedule-dialog';
-import { STATUS_PHASE_INDEX, ENGAGEMENT_STATUS_LABELS, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_TERMINAL, ENGAGEMENT_ACTIVE, ENGAGEMENT_UPCOMING, ENGAGEMENT_PIPELINE, ENGAGEMENT_APPROVED_TO } from '@/lib/engagement-status';
+import { getOverallHealth, getPhaseHealth } from '@/lib/phase-health';
+import { ENGAGEMENT_STATUS_LABELS, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_TERMINAL, ENGAGEMENT_ACTIVE, ENGAGEMENT_UPCOMING, ENGAGEMENT_PIPELINE, ENGAGEMENT_APPROVED_TO } from '@/lib/engagement-status';
 import { Spinner } from '@/components/ui/spinner';
 import { track } from '@/lib/usage-features';
-import { activate } from '@/lib/a11y';
 import { ENGAGEMENT_PHASE } from '@/lib/engagement-phase';
 
 
@@ -126,39 +128,8 @@ import { ENGAGEMENT_PHASE } from '@/lib/engagement-phase';
 
 type TabType = 'timeline' | 'scheduling';
 
-// ── Helpers ────────────────────────────────────────────────────
-function getPhaseHealth(phase: EngagementPhase, engagementStatus: string): 'on-time' | 'late' | 'completed' | 'future' {
-    const now = new Date();
-    const phaseIdx = STATUS_PHASE_INDEX[phase.phase_name] ?? -1;
-    const statusIdx = STATUS_PHASE_INDEX[engagementStatus] ?? -1;
-
-    // If the engagement has progressed past this phase, it's completed
-    if (statusIdx > phaseIdx) return 'completed';
-
-    // If no planned end, can't determine
-    if (!phase.planned_end) return 'future';
-
-    const plannedEnd = parseISO(phase.planned_end);
-
-    // If we're currently in or before this phase and past its end date → late
-    if (statusIdx <= phaseIdx && isAfter(now, plannedEnd)) return 'late';
-
-    // If the status hasn't reached this phase yet → future
-    if (statusIdx < phaseIdx) return 'future';
-
-    return 'on-time';
-}
-
-function getOverallHealth(phases: EngagementPhase[], status: string): { late: number; onTime: number; completed: number } {
-    let late = 0, onTime = 0, completed = 0;
-    for (const p of phases) {
-        const h = getPhaseHealth(p, status);
-        if (h === 'late') late++;
-        else if (h === 'on-time') onTime++;
-        else if (h === 'completed') completed++;
-    }
-    return { late, onTime, completed };
-}
+/** Gantt rows drawn at first, and added per "Show more". */
+const ROW_PAGE = 20;
 
 export default function PlanningPage() {
     const router = useRouter();
@@ -307,7 +278,6 @@ export default function PlanningPage() {
             setCurrentMonth(startOfMonth(parseISO(customRange.start)));
         }
     }, [timelineView, customRange?.start]);
-    const totalDays = ganttTotalDays(viewStart, viewEnd);
 
     // ── Staffing conflicts ─────────────────────────────────────
     // OOO comes from team availability (calendar_view); without it only
@@ -319,8 +289,14 @@ export default function PlanningPage() {
         (m.ooo_events ?? []).map(o => ({ id: o.id, user_id: m.user.id, title: o.title, start_time: o.start_time, end_time: o.end_time }))),
     [availability]);
     // Every engagement the timeline can show, with the drag preview swapped
-    // in so conflicts recompute while dragging.
-    const conflicts = useMemo(() => computeStaffingConflicts(
+    // in so conflicts recompute while dragging. Rows draw from the summary
+    // (a count and the conflicting days); the entries are built for one
+    // engagement at a time (inspector, a marker's tooltip).
+    const conflictWindow = useMemo(
+        () => ({ start: format(viewStart, 'yyyy-MM-dd'), end: format(viewEnd, 'yyyy-MM-dd') }),
+        [viewStart, viewEnd],
+    );
+    const staffingIndex = useMemo(() => buildStaffingIndex(
         allEngagements.map(e => {
             const r = dragPreview?.id === e.id ? dragPreview.range : null;
             return {
@@ -331,8 +307,11 @@ export default function PlanningPage() {
             };
         }),
         oooBlocks,
-        { start: format(viewStart, 'yyyy-MM-dd'), end: format(viewEnd, 'yyyy-MM-dd') },
-    ), [allEngagements, dragPreview, oooBlocks, viewStart, viewEnd]);
+    ), [allEngagements, dragPreview, oooBlocks]);
+    const conflictSummary = useMemo(
+        () => summarizeStaffingConflicts(staffingIndex, conflictWindow),
+        [staffingIndex, conflictWindow],
+    );
 
     // Sort engagements: proposed first, then by start date
     const sortedEngagements = useMemo(() => {
@@ -376,7 +355,7 @@ export default function PlanningPage() {
         }
         if (conflictsOnly) {
             // The row being dragged stays put even if it drags out of conflict.
-            rows = rows.filter(e => conflicts.byEngagement.has(e.id) || e.id === dragPreview?.id);
+            rows = rows.filter(e => conflictSummary.has(e.id) || e.id === dragPreview?.id);
         }
         if (growthFitOnly) {
             if (isManageRole) {
@@ -398,21 +377,21 @@ export default function PlanningPage() {
             });
         }
         return rows;
-    }, [sortedEngagements, filterTypes, growthFitOnly, isManageRole, focusFitByEngagement, myFocusEngagementIds, customRange, conflictsOnly, conflicts, dragPreview?.id]);
+    }, [sortedEngagements, filterTypes, growthFitOnly, isManageRole, focusFitByEngagement, myFocusEngagementIds, customRange, conflictsOnly, conflictSummary, dragPreview?.id]);
 
     // The inspector's conflict list: the selected engagement's entries from
     // the same computation, grouped by person.
     // Staffing conflicts section in the inspector: open by default, remembered while on the page.
     const [conflictsOpen, setConflictsOpen] = useState(true);
     const selectedConflictsByUser = useMemo(() => {
-        const list = selectedEngagement ? conflicts.byEngagement.get(selectedEngagement.id) ?? [] : [];
+        const list = selectedEngagement ? staffingConflictsFor(staffingIndex, selectedEngagement.id, conflictWindow) : [];
         return groupConflictsByUser(list);
-    }, [selectedEngagement, conflicts]);
+    }, [selectedEngagement, staffingIndex, conflictWindow]);
 
     // Engagements in view with at least one conflict (the header count).
     const conflictedInView = useMemo(
-        () => sortedEngagements.filter(e => conflicts.byEngagement.has(e.id)).length,
-        [sortedEngagements, conflicts],
+        () => sortedEngagements.filter(e => conflictSummary.has(e.id)).length,
+        [sortedEngagements, conflictSummary],
     );
 
     const toggleTypeFilter = (type: string) => {
@@ -556,46 +535,89 @@ export default function PlanningPage() {
         }
     };
 
-    // The engagement as drawn: a previewed range moves the bar, and a move
-    // (not a resize) carries the phases along.
-    const displayed = (eng: Engagement): Engagement => {
-        if (dragPreview?.id !== eng.id) return eng;
-        const from = rangeOf(eng);
-        const r = dragPreview.range;
-        const shift = from ? rangeShift(from, r) : null;
-        return {
-            ...eng,
-            start_date: r.start,
-            end_date: r.end,
-            phases: shift ? (eng.phases ?? []).map(p => ({
-                ...p,
-                planned_start: p.planned_start ? shiftIso(p.planned_start, shift) : null,
-                planned_end: p.planned_end ? shiftIso(p.planned_end, shift) : null,
-            })) : eng.phases,
-        };
+    // ── Phase drag (expanded rows) ─────────────────────────────
+    // A phase bar drags / resizes on its own, kept inside the engagement's
+    // dates (GanttDragTrack bounds). Saved through PUT /engagements/{id}/phases
+    // (engagement_edit, the bar's gate), optimistic, with Undo.
+    const [phasePreview, setPhasePreview] = useState<PhasePreview | null>(null);
+    const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() => new Set());
+    const phaseLabel = (p: EngagementPhase) => ENGAGEMENT_PHASE[p.phase_name]?.label ?? p.phase_name;
+
+    const commitPhase = async (eng: Engagement, phase: EngagementPhase, next: DateRange) => {
+        if (!phase.planned_start || !phase.planned_end) return;
+        const from: DateRange = { start: phase.planned_start, end: phase.planned_end };
+        if (sameRange(from, next)) { setPhasePreview(null); return; }
+        setPhasePreview({ engagementId: eng.id, phaseId: phase.id, range: next });
+        const label = `${eng.name}'s ${phaseLabel(phase)} phase`;
+        try {
+            await updatePhases.mutateAsync({
+                engagementId: eng.id,
+                phases: [{ id: phase.id, planned_start: next.start, planned_end: next.end }],
+            });
+            toast.success(`Rescheduled ${label}`, {
+                description: `${formatRange(from)} → ${formatRange(next)}`,
+                duration: 10_000,
+                action: {
+                    label: 'Undo',
+                    onClick: () => {
+                        updatePhases.mutate(
+                            { engagementId: eng.id, phases: [{ id: phase.id, planned_start: from.start, planned_end: from.end }] },
+                            {
+                                onSuccess: () => toast.success(`Restored ${label}'s dates`),
+                                onError: err => toast.error(getErrorMessage(err, 'Failed to undo the phase change')),
+                            },
+                        );
+                    },
+                },
+            });
+        } catch (err) {
+            // useUpdateEngagementPhases rolled the bar back.
+            toast.error(getErrorMessage(err, 'Failed to reschedule the phase'));
+        } finally {
+            setPhasePreview(p => (p?.phaseId === phase.id ? null : p));
+        }
     };
+
+    // One stable handler object for every row (rows are memoised); each call
+    // goes to the latest render's handlers.
+    const latest = useRef({ commitReschedule, commitPhase, staffingIndex, conflictWindow });
+    useEffect(() => { latest.current = { commitReschedule, commitPhase, staffingIndex, conflictWindow }; });
+    const rowActions = useMemo<GanttRowActions>(() => ({
+        select: e => setSelectedEngagement(e),
+        toggleExpanded: id => setExpandedIds(prev => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id); else next.add(id);
+            return next;
+        }),
+        preview: (id, r) => setDragPreview(r ? { id, range: r } : null),
+        commit: (e, r) => { void latest.current.commitReschedule(e, r); },
+        previewPhase: (engagementId, phaseId, r) => setPhasePreview(r ? { engagementId, phaseId, range: r } : null),
+        commitPhase: (e, p, r) => { void latest.current.commitPhase(e, p, r); },
+        conflictsFor: id => staffingConflictsFor(latest.current.staffingIndex, id, latest.current.conflictWindow),
+    }), []);
 
     // Reschedule from the inspector: same gate as the bar.
     const canEditSelected = usePermission(selectedEngagement?.id, 'engagement_edit');
     const selectedLocked = selectedEngagement?.status === ENGAGEMENT_TERMINAL && !canOverrideWorkflow;
 
-    // ── Gantt bar positioning ──────────────────────────────────
-    const getPosition = (startDate: string | null, endDate: string | null) => {
-        if (!startDate) return { left: 0, width: 0 };
-        const eStart = parseISO(startDate);
-        const eEnd = endDate ? parseISO(endDate) : eStart;
-        const clampedStart = dateMax([eStart, viewStart]);
-        const clampedEnd = dateMin([eEnd, viewEnd]);
-        const leftDays = differenceInDays(clampedStart, viewStart);
-        const widthDays = Math.max(differenceInDays(clampedEnd, clampedStart), 1);
-        return {
-            left: Math.max(0, Math.min((leftDays / totalDays) * 100, 100)),
-            width: Math.max(0.5, Math.min((widthDays / totalDays) * 100, 100 - (leftDays / totalDays) * 100)),
-        };
-    };
-
     // "Today" marker position
-    const todayPosition = useMemo(() => ganttTodayPct(viewStart, viewEnd), [viewStart, viewEnd]);
+    const ganttView = useMemo<GanttView>(
+        () => ({ viewStart, viewEnd, totalDays: ganttTotalDays(viewStart, viewEnd), todayPct: ganttTodayPct(viewStart, viewEnd) }),
+        [viewStart, viewEnd],
+    );
+
+    // ── Row cap ────────────────────────────────────────────────
+    // Draw the first ROW_PAGE rows; "Show more" / "Show all" add the rest.
+    // The limit resets when the window or the filters change, and the
+    // selected engagement's row is always included.
+    const rowLimitKey = `${+viewStart}|${+viewEnd}|${filterTypes.join(',')}|${conflictsOnly}|${growthFitOnly}`;
+    const [rowLimitState, setRowLimit] = useState({ key: rowLimitKey, limit: ROW_PAGE });
+    const rowLimit = rowLimitState.key === rowLimitKey ? rowLimitState.limit : ROW_PAGE;
+    const shownEngagements = useMemo(() => {
+        const selIdx = selectedEngagement ? filteredEngagements.findIndex(e => e.id === selectedEngagement.id) : -1;
+        return filteredEngagements.slice(0, Math.max(rowLimit, selIdx + 1));
+    }, [filteredEngagements, rowLimit, selectedEngagement]);
+    const hiddenRows = filteredEngagements.length - shownEngagements.length;
 
     const nextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
     const prevMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
@@ -1027,184 +1049,41 @@ export default function PlanningPage() {
                                                     </Button>
                                                 </div>
                                             ) : (
-                                                filteredEngagements.map(savedEng => {
-                                                    const eng = displayed(savedEng);
-                                                    const savedRange = rangeOf(savedEng);
-                                                    const rowConflicts = conflicts.byEngagement.get(eng.id) ?? [];
-                                                    const isProposed = eng.status === ENGAGEMENT_PIPELINE;
-                                                    const isSelected = selectedEngagement?.id === eng.id;
-                                                    const hasPhases = eng.phases && eng.phases.length > 0;
-                                                    const health = hasPhases ? getOverallHealth(eng.phases, eng.status) : null;
-                                                    const isLate = health && health.late > 0;
-                                                    const matches = focusFitByEngagement.get(eng.id) ?? [];
-                                                    const myMatch = matches.find(m => m.user_id === currentUser?.id);
-                                                    const isGrowthFitForMe = !!myMatch;
-                                                    const hasTeamFit = isManageRole && matches.length > 0;
-
-                                                    return (
-                                                        <div
-                                                            key={eng.id}
-                                                            className={cn(
-                                                                'flex items-center gap-3 px-3 py-2.5 transition-colors cursor-pointer group',
-                                                                isSelected ? 'bg-primary/5 border-l-2 border-l-primary'
-                                                                    : isLate ? 'hover:bg-red-500/5 border-l-2 border-l-red-500/50'
-                                                                    : 'hover:bg-slate-800/30 border-l-2 border-l-transparent'
-                                                            )}
-                                                            {...activate(() => setSelectedEngagement(savedEng))}
-                                                        >
-                                                            {/* Name column */}
-                                                            <div className="w-[200px] shrink-0 min-w-0">
-                                                                <div className="flex items-center gap-1.5">
-                                                                    {isProposed && <Sparkles className="h-3 w-3 text-teal-400 shrink-0" />}
-                                                                    {isLate && <AlertTriangle className="h-3 w-3 text-red-400 shrink-0" />}
-                                                                    <StaffingConflictMarker conflicts={rowConflicts} />
-                                                                    {(isGrowthFitForMe || hasTeamFit) && (
-                                                                        <Tooltip>
-                                                                            <TooltipTrigger asChild>
-                                                                                <span className="inline-flex items-center shrink-0" onClick={e => e.stopPropagation()}>
-                                                                                    <Target className="h-3 w-3 text-fuchsia-400" />
-                                                                                </span>
-                                                                            </TooltipTrigger>
-                                                                            <TooltipContent side="top" className="bg-slate-800 border-slate-700 text-xs max-w-xs">
-                                                                                {isManageRole ? (
-                                                                                    <div className="space-y-1.5">
-                                                                                        <div className="font-medium text-fuchsia-300">Growth fit for {matches.length} {pluralize(matches.length, 'team member')}</div>
-                                                                                        {matches.slice(0, 5).map(m => (
-                                                                                            <div key={m.user_id} className="flex items-center gap-1.5 text-slate-300">
-                                                                                                <UserAvatar
-                                                                                                    user={{ id: m.user_id, username: m.username, full_name: m.full_name ?? undefined, profile_photo: m.profile_photo ?? undefined }}
-                                                                                                    className="h-4 w-4 ring-0 shadow-none shrink-0"
-                                                                                                />
-                                                                                                <span><span className="text-white">{m.full_name || m.username}</span>
-                                                                                                <span className="text-slate-500"> — {m.matching_skills.map(s => s.name).join(', ')}</span></span>
-                                                                                            </div>
-                                                                                        ))}
-                                                                                        {matches.length > 5 && <div className="text-slate-500 italic">+{matches.length - 5} more</div>}
-                                                                                    </div>
-                                                                                ) : (
-                                                                                    <div>
-                                                                                        <div className="font-medium text-fuchsia-300 mb-0.5">Matches your growth focus</div>
-                                                                                        <div className="text-slate-300">{myMatch?.matching_skills.map(s => s.name).join(', ')}</div>
-                                                                                    </div>
-                                                                                )}
-                                                                            </TooltipContent>
-                                                                        </Tooltip>
-                                                                    )}
-                                                                    <span className="text-sm font-medium text-white truncate">{eng.name}</span>
-                                                                </div>
-                                                                <span className="text-[10px] text-slate-600 truncate block">{eng.client_name}</span>
-                                                                {eng.engagement_type && (
-                                                                    <span
-                                                                        className="text-[9px] font-medium px-1.5 py-0.5 rounded-full inline-flex items-center gap-1 mt-0.5 w-fit"
-                                                                        style={{
-                                                                            backgroundColor: (typeMap[eng.engagement_type]?.color || '#6366f1') + '20',
-                                                                            color: typeMap[eng.engagement_type]?.color || '#6366f1',
-                                                                        }}
-                                                                    >
-                                                                        <span
-                                                                            className="w-1 h-1 rounded-full"
-                                                                            style={{ backgroundColor: typeMap[eng.engagement_type]?.color || '#6366f1' }}
-                                                                        />
-                                                                        {eng.engagement_type}
-                                                                    </span>
-                                                                )}
-                                                            </div>
-
-                                                            {/* Timeline bar (drag to reschedule) */}
-                                                            <GanttDragTrack
-                                                                engagementId={savedEng.id}
-                                                                engagementName={savedEng.name}
-                                                                range={savedRange ?? { start: '', end: null }}
-                                                                preview={dragPreview?.id === savedEng.id ? dragPreview.range : null}
-                                                                editable={!!savedRange && (savedEng.status !== ENGAGEMENT_TERMINAL || canOverrideWorkflow)}
-                                                                totalDays={totalDays}
-                                                                getPosition={getPosition}
-                                                                startVisible={!!savedEng.start_date && parseISO(savedEng.start_date) >= viewStart}
-                                                                endVisible={parseISO(savedEng.end_date || savedEng.start_date!) <= viewEnd}
-                                                                onPreview={r => setDragPreview(r ? { id: savedEng.id, range: r } : null)}
-                                                                onCommit={r => commitReschedule(savedEng, r)}
-                                                                className="flex-1 relative h-8 bg-slate-800/20 rounded overflow-hidden border border-slate-800/40"
-                                                            >
-                                                                {/* Conflicting days */}
-                                                                {rowConflicts.map((c, ci) => {
-                                                                    const cp = getPosition(`${c.start}T00:00:00`, c.end ? `${c.end}T00:00:00` : format(viewEnd, "yyyy-MM-dd'T'00:00:00"));
-                                                                    return (
-                                                                        <div key={ci} aria-hidden
-                                                                            className="pointer-events-none absolute bottom-0 h-1 bg-amber-500/80 z-[6]"
-                                                                            style={{ left: `${cp.left}%`, width: `${cp.width}%`, minWidth: '2px' }} />
-                                                                    );
-                                                                })}
-                                                                {todayPosition !== null && (
-                                                                    <div className="absolute top-0 h-full w-px bg-red-500/40 z-[5]"
-                                                                        style={{ left: `${todayPosition}%` }} />
-                                                                )}
-
-                                                                {hasPhases ? (
-                                                                    // Multi-segment phase bars
-                                                                    eng.phases.map((phase: EngagementPhase) => {
-                                                                        if (!phase.planned_start || !phase.planned_end) return null;
-                                                                        const pos = getPosition(phase.planned_start, phase.planned_end);
-                                                                        const phaseColor = ENGAGEMENT_PHASE[phase.phase_name];
-                                                                        const phaseHealth = getPhaseHealth(phase, eng.status);
-                                                                        if (!phaseColor) return null;
-
-                                                                        return (
-                                                                            <Tooltip key={phase.id}>
-                                                                                <TooltipTrigger asChild>
-                                                                                    <div
-                                                                                        className={cn(
-                                                                                            'absolute top-1 bottom-1 rounded-sm transition-opacity',
-                                                                                            phaseColor.bg,
-                                                                                            phaseHealth === 'late' ? 'opacity-90 ring-1 ring-red-500/60' :
-                                                                                            phaseHealth === 'completed' ? 'opacity-30' :
-                                                                                            phaseHealth === 'on-time' ? 'opacity-70' : 'opacity-40',
-                                                                                            'hover:opacity-100'
-                                                                                        )}
-                                                                                        style={{ left: `${pos.left}%`, width: `${pos.width}%`, minWidth: '2px' }}
-                                                                                    />
-                                                                                </TooltipTrigger>
-                                                                                <TooltipContent side="top" className="bg-slate-800 border-slate-700 text-xs">
-                                                                                    <div className="flex items-center gap-1.5">
-                                                                                        <div className={cn('w-2 h-2 rounded-full', phaseColor.bg)} />
-                                                                                        <span className="font-semibold text-white">{phaseColor.label}</span>
-                                                                                        {phaseHealth === 'late' && (
-                                                                                            <Badge variant="outline" className="text-[8px] py-0 border-red-500/40 text-red-400 ml-1">LATE</Badge>
-                                                                                        )}
-                                                                                        {phaseHealth === 'completed' && (
-                                                                                            <CheckCircle2 className="h-3 w-3 text-green-500 ml-1" />
-                                                                                        )}
-                                                                                    </div>
-                                                                                    <div className="text-slate-500 mt-0.5">
-                                                                                        {format(parseISO(phase.planned_start), 'MMM d')} – {format(parseISO(phase.planned_end), 'MMM d')}
-                                                                                    </div>
-                                                                                </TooltipContent>
-                                                                            </Tooltip>
-                                                                        );
-                                                                    })
-                                                                ) : (
-                                                                    // Fallback: single bar for proposed (no phases yet)
-                                                                    (() => {
-                                                                        const pos = getPosition(eng.start_date, eng.end_date);
-                                                                        return (
-                                                                            <Tooltip>
-                                                                                <TooltipTrigger asChild>
-                                                                                    <div
-                                                                                        className="absolute top-1 bottom-1 rounded-sm bg-teal-500 opacity-50 border border-dashed border-teal-400/60 hover:opacity-80 transition-opacity"
-                                                                                        style={{ left: `${pos.left}%`, width: `${pos.width}%`, minWidth: '4px' }}
-                                                                                    />
-                                                                                </TooltipTrigger>
-                                                                                <TooltipContent side="top" className="bg-slate-800 border-slate-700 text-xs">
-                                                                                    <p className="font-semibold text-white">{eng.name}</p>
-                                                                                    <p className="text-teal-400 text-[9px]">Proposed — no phases yet</p>
-                                                                                </TooltipContent>
-                                                                            </Tooltip>
-                                                                        );
-                                                                    })()
-                                                                )}
-                                                            </GanttDragTrack>
+                                                <>
+                                                    {shownEngagements.map(e => (
+                                                        <GanttRow
+                                                            key={e.id}
+                                                            eng={e}
+                                                            preview={dragPreview?.id === e.id ? dragPreview.range : null}
+                                                            phasePreview={phasePreview?.engagementId === e.id ? phasePreview : null}
+                                                            summary={conflictSummary.get(e.id)}
+                                                            selected={selectedEngagement?.id === e.id}
+                                                            expanded={expandedIds.has(e.id)}
+                                                            view={ganttView}
+                                                            typeColor={typeMap[e.engagement_type]?.color || '#6366f1'}
+                                                            matches={focusFitByEngagement.get(e.id)}
+                                                            currentUserId={currentUser?.id}
+                                                            isManageRole={isManageRole}
+                                                            canOverrideWorkflow={canOverrideWorkflow}
+                                                            actions={rowActions}
+                                                        />
+                                                    ))}
+                                                    {hiddenRows > 0 && (
+                                                        <div className="flex items-center justify-center gap-2 px-3 py-2.5 text-xs">
+                                                            <span className="text-slate-500">
+                                                                Showing {shownEngagements.length} of {filteredEngagements.length}
+                                                            </span>
+                                                            <Button variant="ghost" size="sm" className="h-7 text-xs text-primary hover:text-primary/80"
+                                                                onClick={() => setRowLimit({ key: rowLimitKey, limit: rowLimit + ROW_PAGE })}>
+                                                                Show {Math.min(ROW_PAGE, hiddenRows)} more
+                                                            </Button>
+                                                            <Button variant="ghost" size="sm" className="h-7 text-xs text-slate-400 hover:text-white"
+                                                                onClick={() => setRowLimit({ key: rowLimitKey, limit: Infinity })}>
+                                                                Show all
+                                                            </Button>
                                                         </div>
-                                                    );
-                                                })
+                                                    )}
+                                                </>
                                             )}
                                         </div>
                                     </TooltipProvider>

@@ -196,6 +196,10 @@ class FindingTemplateBase(BaseModel):
     impact: Optional[str] = Field(None, max_length=LONG_TEXT)
     mitigations: Optional[str] = Field(None, max_length=LONG_TEXT)
     references: Optional[str] = Field(None, max_length=DESCRIPTION)
+    # Internal-only operator notes (markdown). Shown to operators in the
+    # picker and on findings made from the template (read live); never
+    # copied onto the finding or into reports / client output.
+    internal_notes: Optional[str] = Field(None, max_length=DESCRIPTION)
     attack_technique_ids: list[IdStr] = Field([], max_length=ID_LIST)
     # Defaults the picker pre-fills on a new finding (all optional; unset =
     # the form's own MEDIUM / 5.0 / no tags). With default_score_model +
@@ -218,6 +222,7 @@ class FindingTemplateUpdate(BaseModel):
     impact: Optional[str] = Field(None, max_length=LONG_TEXT)
     mitigations: Optional[str] = Field(None, max_length=LONG_TEXT)
     references: Optional[str] = Field(None, max_length=DESCRIPTION)
+    internal_notes: Optional[str] = Field(None, max_length=DESCRIPTION)
     attack_technique_ids: Optional[list[IdStr]] = Field(None, max_length=ID_LIST)
     default_severity: Optional[Severity] = None
     default_cvss_score: Optional[float] = Field(None, ge=0.0, le=10.0)

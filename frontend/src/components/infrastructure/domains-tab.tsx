@@ -50,7 +50,7 @@ import {
     useInfraSettings, useUpdateInfraDomain,
     type InfraDomain, type InfraDomainStatus, type InfraDomainWrite,
 } from '@/lib/hooks/use-infra-domains';
-import { toSkipLimit } from '@/lib/list-params';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
 import { activate } from '@/lib/a11y';
 import { cn, parseDateOnly, pluralize, timeAgo } from '@/lib/utils';
 import { InfraUsageHistory, formatDay } from './infra-usage-history';
@@ -524,13 +524,14 @@ export function DomainsTab({
     onSize: (n: number) => void;
 }) {
     const sorting = sortParams(sort);
+    const paging = useListPaging({ page, size, setPage: onPage, setSize: onSize, resetKey: [q, status, expiring, usage, sort] });
     const domainsQuery = useInfraDomains({
         q: q || undefined,
         status: status.length ? status : undefined,
         expiring_within: expiring ? 30 : undefined,
         usage: (usage || undefined) as 'in_use' | 'idle' | undefined,
         ...(sorting.sort_by ? sorting : expiring ? { sort_by: 'expires_on' } : {}),
-        ...toSkipLimit(page, size),
+        ...paging.request,
     });
     const { data, isLoading, isFetching } = domainsQuery;
     const domains = data?.items ?? [];
@@ -696,8 +697,7 @@ export function DomainsTab({
                 </div>
             )}
 
-            <ListPagination page={page} pageSize={size} total={total} isFetching={isFetching}
-                onPageChange={onPage} onPageSizeChange={onSize} />
+            <ListPagination {...paging.pager} total={total} isFetching={isFetching} />
             </SplitView>
 
             {formOpen && <DomainFormDialog editing={editing} onClose={() => { setFormOpen(false); setEditing(null); }} />}

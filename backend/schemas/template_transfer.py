@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
 from models.finding import Severity
 from models.template_status import TemplateStatus
@@ -62,6 +62,8 @@ class FindingTemplateTransfer(_Strict):
     impact: Optional[str] = Field(None, max_length=LONG_TEXT)
     mitigations: Optional[str] = Field(None, max_length=LONG_TEXT)
     references: Optional[str] = Field(None, max_length=DESCRIPTION)
+    # Internal-only operator notes (optional: older documents lack the key).
+    internal_notes: Optional[str] = Field(None, max_length=DESCRIPTION)
     attack_technique_ids: list[IdStr] = Field([], max_length=ID_LIST)
     # Picker defaults. Score inputs are re-evaluated on import (as on a save);
     # tags travel by name and map to the finding tags that exist here.
@@ -80,6 +82,7 @@ class TestCaseTemplateTransfer(_Strict):
     description: str = Field("", max_length=LONG_TEXT)
     steps: Optional[str] = Field(None, max_length=LONG_TEXT)
     expected_result: Optional[str] = Field(None, max_length=LONG_TEXT)
+    internal_notes: Optional[str] = Field(None, max_length=DESCRIPTION)
     attack_technique_ids: list[IdStr] = Field([], max_length=ID_LIST)
 
 
@@ -180,13 +183,27 @@ class TemplateExportRequest(_Strict):
 
 # ── Responses ─────────────────────────────────────────────────────────────
 
-class FindingTemplateExportResponse(ResponseModel):
+class _OmitEmptyNotes(ResponseModel):
+    """Leaves ``internal_notes`` out of the document when empty: a version-1
+    reader that predates the key (it refuses unknown keys) still imports
+    a library without notes."""
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_notes(self, handler):
+        out = handler(self)
+        if isinstance(out, dict) and not out.get("internal_notes"):
+            out.pop("internal_notes", None)
+        return out
+
+
+class FindingTemplateExportResponse(_OmitEmptyNotes):
     title: str
     category: Optional[str] = None
     description: str
     impact: Optional[str] = None
     mitigations: Optional[str] = None
     references: Optional[str] = None
+    internal_notes: Optional[str] = None
     attack_technique_ids: list[str] = []
     default_severity: Optional[Severity] = None
     default_cvss_score: Optional[float] = None
@@ -196,12 +213,13 @@ class FindingTemplateExportResponse(ResponseModel):
     default_tags: list[str] = []
 
 
-class TestCaseTemplateExportResponse(ResponseModel):
+class TestCaseTemplateExportResponse(_OmitEmptyNotes):
     title: str
     category: str
     description: str
     steps: Optional[str] = None
     expected_result: Optional[str] = None
+    internal_notes: Optional[str] = None
     attack_technique_ids: list[str] = []
 
 

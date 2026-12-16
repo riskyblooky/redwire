@@ -31,8 +31,9 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useAssetsPage, useAssetFacets, useEngagementAssetLinks, useUpdateAsset, useDeleteAsset, useAssetPortFilters } from '@/lib/hooks/use-assets';
 import { useListParams } from '@/lib/hooks/use-list-params';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
 import { useConfigurableTypes, useTypeColor } from '@/lib/hooks/use-configurable-types';
-import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
+import { type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useEngagementNoteLinks, type NoteLinkRef } from '@/lib/hooks/use-notes';
 import type { Asset } from '@/lib/types';
@@ -450,6 +451,7 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
     // several lists); the sort default is the last one this browser used.
     const listSpec = useMemo(() => assetListSpec(), []);
     const [p, setP] = useListParams(listSpec, 'a_');
+    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
     const [sheet, setSheet] = useListParams(SHEET_SPEC);
 
     // Search (with port: / service: / version: tokens) is typed: keep the
@@ -502,7 +504,7 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
         created_after: p.after || undefined,
         sort_by: sortField,
         sort_order: sortOrder,
-        ...toSkipLimit(p.page, p.size),
+        ...paging.request,
     });
     const assets = page?.rows ?? [];
     const totalAssets = page?.total ?? 0;
@@ -879,8 +881,7 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
                 )}
 
                 <ListPagination
-                    page={p.page} pageSize={p.size} total={totalAssets} isFetching={isFetching}
-                    onPageChange={(n) => setP({ page: n })} onPageSizeChange={(n) => setP({ size: n })}
+                    {...paging.pager} total={totalAssets} isFetching={isFetching}
                 />
             </CardContent>
         </Card>

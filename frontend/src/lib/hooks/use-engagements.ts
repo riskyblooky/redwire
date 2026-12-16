@@ -425,7 +425,8 @@ export function useAllEngagementsIncludingProposed() {
     });
 }
 
-// Update phases for an engagement
+// Update phases for an engagement. Optimistic on the Planning list (a
+// dragged phase bar stays where it was dropped), rolled back on error.
 export function useUpdateEngagementPhases() {
     const queryClient = useQueryClient();
 
@@ -434,7 +435,30 @@ export function useUpdateEngagementPhases() {
             const { data } = await api.put<EngagementPhase[]>(`/engagements/${engagementId}/phases`, phases);
             return data;
         },
-        onSuccess: (_, variables) => {
+        onMutate: async ({ engagementId, phases }) => {
+            await queryClient.cancelQueries({ queryKey: PLANNING_KEY });
+            const previous = queryClient.getQueryData<Engagement[]>(PLANNING_KEY);
+            if (previous) {
+                const byId = new Map(phases.map(p => [p.id, p]));
+                queryClient.setQueryData<Engagement[]>(PLANNING_KEY, previous.map(e => e.id !== engagementId ? e : {
+                    ...e,
+                    phases: (e.phases ?? []).map(p => {
+                        const u = byId.get(p.id);
+                        if (!u) return p;
+                        return {
+                            ...p,
+                            ...(u.planned_start !== undefined && { planned_start: u.planned_start }),
+                            ...(u.planned_end !== undefined && { planned_end: u.planned_end }),
+                        };
+                    }),
+                }));
+            }
+            return { previous };
+        },
+        onError: (_err, _vars, context) => {
+            if (context?.previous) queryClient.setQueryData(PLANNING_KEY, context.previous);
+        },
+        onSettled: (_data, _err, variables) => {
             queryClient.invalidateQueries({ queryKey: ['engagements'] });
             queryClient.invalidateQueries({ queryKey: ['engagements', variables.engagementId] });
         },
@@ -473,4 +497,18 @@ export function useHasPermissionSomewhere(permission: string): boolean {
         staleTime: 60_000,
     });
     return writesAll || (data ?? 0) > 0;
+}
+
+/**
+ * The engagements where the caller holds ``permission`` (e.g. a dashboard
+ * quick action asking which engagement to add a vault item to). Fetched only
+ * while ``enabled`` (the picker is open).
+ */
+export function useEngagementsWithPermission(permission: string, enabled: boolean = true) {
+    return useQuery({
+        queryKey: ['engagements', 'with-permission', permission, 'list'],
+        queryFn: () => fetchAllPages<Engagement>('/engagements', { permission }),
+        enabled,
+        staleTime: 30_000,
+    });
 }

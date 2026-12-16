@@ -28,6 +28,7 @@ import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PinButton } from '@/components/layout/pin-button';
 import { useRecordVisit } from '@/lib/hooks/use-recents';
 import { PluginSlot, type PluginExtension } from '@/components/plugin-slot';
+import { PageReminder } from '@/components/page-reminder';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
@@ -444,6 +445,9 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                             )}
                         />
                     </TabsList>
+
+                    {/* Admin-set reminder for the open tab (Admin → Policies → Page reminders). */}
+                    <PageReminder slot={`engagement.${activeTab}`} />
 
                     <TabsContent value="logs" className="mt-0 focus-visible:outline-hidden focus-visible:ring-0">
                         <ActivityTab engagementId={id} />

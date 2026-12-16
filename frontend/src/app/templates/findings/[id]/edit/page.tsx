@@ -3,7 +3,8 @@
  *
  * Create / edit form for finding templates. Fields: title, category
  * (select from the configured types), description (MarkdownEditor),
- * impact (MarkdownEditor), mitigations (MarkdownEditor).
+ * impact (MarkdownEditor), mitigations (MarkdownEditor), and internal
+ * operator notes (shown to operators, never in reports or AI drafts).
  *
  * Route `[id]=new` enters create mode; any other ID loads the existing
  * template for editing. Gated on manage_finding_templates (drafts: their creator).
@@ -58,6 +59,7 @@ import { UnsavedBadge } from '@/components/ui/unsaved-badge';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { typeSelectOptions } from '@/lib/type-style';
 import { TemplateVariablesBar, useVariableInsertion } from '@/components/templates/template-variables';
+import { InternalNotesCard } from '@/components/templates/template-notes-panel';
 
 export default function FindingTemplateEditPage() {
     const params = useParams();
@@ -100,6 +102,7 @@ export default function FindingTemplateEditPage() {
     const [impact, setImpact] = useState('');
     const [mitigations, setMitigations] = useState('');
     const [references, setReferences] = useState('');
+    const [internalNotes, setInternalNotes] = useState('');
     const [attackTechniqueIds, setAttackTechniqueIds] = useState<string[]>([]);
     const [defaults, setDefaults] = useState<FindingTemplateDefaults>(EMPTY_TEMPLATE_DEFAULTS);
     // Draft with AI: the saved template is loaded server-side by its id; the
@@ -113,11 +116,11 @@ export default function FindingTemplateEditPage() {
     };
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const [initialSnapshot, setInitialSnapshot] = useState(() => JSON.stringify({
-        title: '', category: '', description: '', impact: '', mitigations: '', references: '', attackTechniqueIds: [] as string[],
-        defaults: EMPTY_TEMPLATE_DEFAULTS,
+        title: '', category: '', description: '', impact: '', mitigations: '', references: '', internalNotes: '',
+        attackTechniqueIds: [] as string[], defaults: EMPTY_TEMPLATE_DEFAULTS,
     }));
 
-    const currentSnapshot = JSON.stringify({ title, category, description, impact, mitigations, references, attackTechniqueIds, defaults });
+    const currentSnapshot = JSON.stringify({ title, category, description, impact, mitigations, references, internalNotes, attackTechniqueIds, defaults });
     // Refetches (focus, invalidation) reseed only while nothing is edited.
     useFormFromQuery(template, (template) => {
         setTitle(template.title);
@@ -126,6 +129,7 @@ export default function FindingTemplateEditPage() {
         setImpact(template.impact || '');
         setMitigations(template.mitigations || '');
         setReferences(template.references || '');
+        setInternalNotes(template.internal_notes || '');
         setAttackTechniqueIds(template.attack_technique_ids || []);
         setDefaults(templateDefaultsOf(template));
         setInitialSnapshot(JSON.stringify({
@@ -135,6 +139,7 @@ export default function FindingTemplateEditPage() {
             impact: template.impact || '',
             mitigations: template.mitigations || '',
             references: template.references || '',
+            internalNotes: template.internal_notes || '',
             attackTechniqueIds: template.attack_technique_ids || [],
             defaults: templateDefaultsOf(template),
         }));
@@ -187,6 +192,7 @@ export default function FindingTemplateEditPage() {
             impact: impact.trim() || null,
             mitigations: mitigations.trim() || null,
             references: references.trim() || null,
+            internal_notes: internalNotes.trim() || null,
             attack_technique_ids: attackTechniqueIds,
             ...templateDefaultsPayload(defaults),
         };
@@ -384,6 +390,8 @@ export default function FindingTemplateEditPage() {
                             />
                         </CardContent>
                     </Card>
+
+                    <InternalNotesCard value={internalNotes} onChange={setInternalNotes} noun="finding" />
 
                     <Card className="border-slate-800 bg-slate-900/50">
                         <CardContent className="p-6 space-y-2">

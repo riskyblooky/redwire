@@ -212,7 +212,14 @@ def _field_guide() -> dict[str, dict[str, str]]:
     return out
 
 
-def _report_section_key(section_title: str) -> str:
+def guide_text(kind: str, key: str) -> str:
+    """One block of field-writing.md: a field's paragraph (``key`` is the
+    field) or a heading's own text (``key`` ""). The shipped default of the
+    matching admin prompt (utils/ai_prompts.py); "" when not on disk."""
+    return _field_guide().get(kind, {}).get(key, "").strip()
+
+
+def report_section_key(section_title: str) -> str:
     """Which report-section paragraph fits a text section, by its title."""
     t = (section_title or "").lower()
     if "executive" in t or "summary" in t:
@@ -224,24 +231,30 @@ def _report_section_key(section_title: str) -> str:
     return "other_sections"
 
 
-def field_writing_guidance(resource_type: str, field: str, section_title: str = "") -> str:
+def field_writing_guidance(resource_type: str, field: str, section_title: str = "", *,
+                           voice: str | None = None, assistant_rules: str | None = None,
+                           field_text: str | None = None) -> str:
     """The part of field-writing.md a draft of this field needs: the Voice
     rules, the target field's paragraph, and the template note for
-    templates. "" when the guide isn't on disk."""
+    templates. ``voice`` / ``assistant_rules`` / ``field_text`` replace the
+    guide's own blocks (the admin's prompts, utils/ai_prompts.py); "" when
+    the guide isn't on disk and nothing replaces it."""
     guide = _field_guide()
-    if not guide:
-        return ""
     kind = _GUIDE_KIND.get(resource_type, resource_type)
-    key = _report_section_key(section_title) if kind == "report_section" else _norm_label(field)
+    key = report_section_key(section_title) if kind == "report_section" else _norm_label(field)
+    given = {"voice": voice, "rules for an assistant drafting a field": assistant_rules}
     parts = []
     for heading in ("voice", "rules for an assistant drafting a field"):
-        text = guide.get(heading, {}).get("", "").strip()
+        text = given[heading]
+        if text is None:
+            text = guide.get(heading, {}).get("", "")
+        text = text.strip()
         if text:
             parts.append(f"{heading.capitalize()}:\n{text}")
     general = guide.get(kind, {}).get("", "").strip()
     if general:
         parts.append(general)
-    para = guide.get(kind, {}).get(key, "").strip()
+    para = (field_text if field_text is not None else guide.get(kind, {}).get(key, "")).strip()
     if para:
         parts.append("This field:\n" + para)
     if resource_type in _TEMPLATE_TYPES:

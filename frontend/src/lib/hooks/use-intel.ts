@@ -88,6 +88,8 @@ export function useIntelItems(params?: { q?: string; item_type?: string; severit
     return useQuery({
         queryKey: ['intel-items', params],
         enabled: enabled && canView,
+        // The page's rows stay up while the next page (or infinite window) loads.
+        placeholderData: (prev) => prev,
         queryFn: async () => {
             const { data } = await api.get<IntelItemsResponse>('/intel/items', { params });
             return data;

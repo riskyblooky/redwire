@@ -7,6 +7,8 @@ import os
 import logging
 import json
 
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -368,6 +370,95 @@ async def fetch_models(
         raise HTTPException(status_code=502, detail=f"Failed to reach API: {str(e)}")
 
 
+# ── admin: per-field prompts (utils/ai_prompts.py) ────────────────────
+
+async def _prompt_view(db: AsyncSession, keys: Optional[list[str]] = None) -> list[dict]:
+    """The catalog rows (all, or ``keys``) with when and by whom each
+    override was last saved (the editor's names are filled by utils.user_refs)."""
+    from utils import ai_prompts
+    rows = (await db.execute(
+        select(AiSetting.key, AiSetting.value, AiSetting.updated_at, AiSetting.updated_by)
+        .where(AiSetting.key.startswith(ai_prompts.SETTING_PREFIX)))).all()
+    stored = {r.key[len(ai_prompts.SETTING_PREFIX):]: r for r in rows}
+    out = []
+    for item in ai_prompts.catalog({ai_prompts.SETTING_PREFIX + k: r.value for k, r in stored.items()}):
+        if keys is not None and item["key"] not in keys:
+            continue
+        row = stored.get(item["key"]) if item["override"] is not None else None
+        out.append({**item, "updated_at": row.updated_at if row else None,
+                    "updated_by": row.updated_by if row else None})
+    return out
+
+
+def _known_prompt(prompt_key: str) -> None:
+    from utils import ai_prompts
+    if prompt_key not in ai_prompts.PROMPTS:
+        raise HTTPException(status_code=404, detail="Unknown prompt")
+
+
+async def _audit_prompt(db: AsyncSession, user: User, prompt_key: str, details: str) -> None:
+    from utils import ai_prompts
+    from utils.collaboration import create_activity_log
+    p = ai_prompts.PROMPTS[prompt_key]
+    await create_activity_log(
+        db=db, engagement_id=None, user_id=user.id, action="updated_setting",
+        resource_type="ai_setting", resource_id=ai_prompts.SETTING_PREFIX + prompt_key,
+        resource_name=f"AI prompt: {p.group} / {p.label}", details=details,
+    )
+
+
+@router.get("/prompts", response_model=ai_schemas.AiPromptCatalog,
+            dependencies=[Depends(require_global_perm_read(Permission.MANAGE_SITE_SETTINGS))])
+async def list_ai_prompts(db: AsyncSession = Depends(get_db)):
+    """Every AI draft / editor prompt with its shipped default, the admin's
+    override, and the placeholders a prompt can use."""
+    from utils import ai_prompts
+    return {
+        "prompts": await _prompt_view(db),
+        "placeholders": [{"name": k, "description": v} for k, v in ai_prompts.PLACEHOLDERS.items()],
+        "max_length": ai_prompts.PROMPT_MAX_LENGTH,
+    }
+
+
+@router.put("/prompts/{prompt_key}", response_model=ai_schemas.AiPrompt,
+            dependencies=[Depends(require_global_perm(Permission.MANAGE_SITE_SETTINGS))])
+async def update_ai_prompt(
+    prompt_key: str,
+    data: ai_schemas.AiPromptUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Set the override for one prompt (audit-logged). It replaces the
+    shipped default as a whole; Reset (DELETE) goes back to the default."""
+    from models.ai_settings import set_ai_setting
+    from utils import ai_prompts
+    _known_prompt(prompt_key)
+    if not data.text.strip():
+        raise HTTPException(status_code=400, detail="A prompt can't be blank; reset it to use the default.")
+    await set_ai_setting(db, ai_prompts.SETTING_PREFIX + prompt_key, data.text, current_user.id)
+    await db.commit()
+    await _audit_prompt(db, current_user, prompt_key, f"Custom prompt saved ({len(data.text)} characters)")
+    return (await _prompt_view(db, [prompt_key]))[0]
+
+
+@router.delete("/prompts/{prompt_key}", status_code=status.HTTP_204_NO_CONTENT,
+               dependencies=[Depends(require_global_perm(Permission.MANAGE_SITE_SETTINGS))])
+async def reset_ai_prompt(
+    prompt_key: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Remove the override so the shipped default is used again
+    (audit-logged when there was one)."""
+    from sqlalchemy import delete
+    from utils import ai_prompts
+    _known_prompt(prompt_key)
+    result = await db.execute(delete(AiSetting).where(AiSetting.key == ai_prompts.SETTING_PREFIX + prompt_key))
+    await db.commit()
+    if result.rowcount:
+        await _audit_prompt(db, current_user, prompt_key, "Prompt reset to the default")
+
+
 # ── chat proxy (streaming) ───────────────────────────────────────────
 
 # GHSA-q4x9-5gmc-fxh5: untrusted-data envelope. Tool results are wrapped in
@@ -384,41 +475,18 @@ def _wrap_untrusted(payload: str) -> str:
     return f"{_TOOL_DATA_BEGIN}\n{safe}\n{_TOOL_DATA_END}"
 
 
-EDITOR_SYSTEM_PROMPT = """You are an expert cybersecurity assessment assistant integrated into a penetration testing report editor called RedWire.
-The user is currently editing the "{field_name}" field of a {resource_type}.
-{entity_context}
-IMPORTANT RULES:
-- Output ONLY the suggested content in clean markdown format, ready to be inserted directly into the editor.
-- Do NOT include any preamble, explanation, thinking, commentary, or conversational text.
-- Do NOT wrap your output in code fences or quote blocks unless the content itself requires it.
-- Do NOT say things like "Here is..." or "Sure, here's..." — just output the content itself.
-- If the user asks a question rather than requesting content, answer concisely in 1-2 sentences.
-- Write in a professional, technically precise tone appropriate for a cybersecurity assessment report.
-- Use proper markdown formatting: headers, bullet lists, bold for emphasis, code blocks for technical values.
-- Produce content for THIS ONE field only — not a whole finding/report. Do not add sections, headings, or labels (e.g. "Vulnerability Type:", "Technical Details:", "Remediation:") that belong to other fields.{shape_note}{humanize_rules}
-{tools_block}
+# The editor assistant bar's prompt. ``rules`` is the admin's "editor.rules"
+# prompt, ``humanize_rules`` the "shared.humanize" one and ``field_guidance``
+# the edited field's own prompt (utils/ai_prompts.py, whose shipped defaults
+# are the old fixed text). The record facts and the editor content are put in
+# by the handler below, after the admin text.
+EDITOR_SYSTEM_PROMPT = """{rules}{shape_note}{humanize_rules}
+{field_guidance}{entity_context}{tools_block}
 Current editor content{content_note}:
 ---
 {editor_content}
 ---
 {selection_block}"""
-
-
-# Human-readability directives folded into the generation prompt so AI-written
-# field content avoids the usual LLM tells. The on-demand review path applies
-# the fuller checklist in backend/ai_skills/ (via utils/writing_skills.py).
-EDITOR_HUMANIZE_RULES = (
-    "\nHUMAN-READABILITY (write like a practitioner's notes, not an AI):\n"
-    "- State only what is evidenced. Avoid \"could\", \"may\", \"potentially\", "
-    "\"with the right conditions\" and other theoretical-impact hedging.\n"
-    "- No textbook definitions or generic boilerplate about the vulnerability "
-    "class; assume a technical reader.\n"
-    "- Drop filler phrases (\"It is important to note\", \"In conclusion\", "
-    "\"This highlights\"), needless bold, and headings this single field doesn't need.\n"
-    "- Prefer plain prose over three-item bullet lists that restate each other.\n"
-    "- In payloads and code, use straight quotes and hyphens (never smart quotes "
-    "or em-dashes) so they stay copy-pasteable."
-)
 
 
 # Guidance appended to the editor prompt only when read-only MCP data tools are
@@ -798,15 +866,23 @@ async def ai_chat(
             )
         else:
             shape_note = ""
+        from utils import ai_prompts
+        values = {"resource_type": resource_type, "field": field_name,
+                  "word_count": str(existing_words)}
+        prompt_key = ai_prompts.field_prompt_key(resource_type, field_name)
+        if prompt_key and prompt_key.startswith(("report_section.", "report_layout_template_section.")):
+            values["section_title"] = field_name  # a section's editor names the field after it
+            values["section_note"] = f' of the section "{field_name}"'
+        field_text = ai_prompts.resolve(settings, prompt_key, values).strip() if prompt_key else ""
         system_prompt = EDITOR_SYSTEM_PROMPT.format(
-            field_name=field_name,
-            resource_type=resource_type,
+            rules=ai_prompts.resolve(settings, "editor.rules", values),
             editor_content=editor_content or "(empty)",
             entity_context=entity_block,
             selection_block=selection_block,
             content_note=content_note,
             shape_note=shape_note,
-            humanize_rules=EDITOR_HUMANIZE_RULES,
+            humanize_rules="\n" + ai_prompts.resolve(settings, "shared.humanize", values),
+            field_guidance=f"\nFIELD GUIDANCE (what this field is for and how to write it):\n{field_text}\n" if field_text else "",
             tools_block=EDITOR_TOOLS_BLOCK if mcp_enabled else "",
         )
 
@@ -1272,7 +1348,7 @@ async def ai_draft(
     Streams the same SSE events as /ai/chat (``chunk``…, ``done``), without
     tools. Writes nothing: the editor inserts the text, and the field's own
     save path stores it."""
-    from utils import ai_draft
+    from utils import ai_draft, ai_prompts
     from utils.writing_skills import field_writing_guidance
 
     settings = await _get_ai_settings(db)
@@ -1290,13 +1366,24 @@ async def ai_draft(
         max_tokens = int(settings.get("ai_max_context_tokens") or 8000)
     except ValueError:
         max_tokens = 8000
+    # The admin's prompts (override or shipped default), placeholders filled
+    # from record metadata only; the record's content goes in build_messages'
+    # untrusted-data envelope, never into these.
+    values = ai_draft.prompt_values(ctx, request.current_text or "")
+    field_key = ai_prompts.field_prompt_key(request.resource_type, field, ctx.section_title)
     messages = ai_draft.build_messages(
         ctx,
+        rules=ai_prompts.resolve(settings, "draft.rules", values),
         instruction=request.instruction or "",
         current_text=request.current_text or "",
-        guidance=field_writing_guidance(request.resource_type, field, ctx.section_title),
+        guidance=field_writing_guidance(
+            request.resource_type, field, ctx.section_title,
+            voice=ai_prompts.resolve(settings, "guide.voice", values),
+            assistant_rules=ai_prompts.resolve(settings, "guide.assistant_rules", values),
+            field_text=ai_prompts.resolve(settings, field_key, values) if field_key else None,
+        ),
         examples=examples,
-        humanize_rules=EDITOR_HUMANIZE_RULES,
+        humanize_rules="\n" + ai_prompts.resolve(settings, "shared.humanize", values),
         wrap=_wrap_untrusted,
         max_context_tokens=max(1000, max_tokens),
     )

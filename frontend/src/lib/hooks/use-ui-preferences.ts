@@ -7,7 +7,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import api, { apiErrorMessage } from '../api';
 import { useAuthStore } from '@/stores/auth-store';
-import { MAX_PINS, isPinned, relabelPin, togglePin, type PinnedItem } from '@/lib/sidebar';
+import {
+    MAX_PINS, isPinned, movePin, relabelPin, toggleSection, togglePin,
+    type PinnedItem, type SidebarSectionId,
+} from '@/lib/sidebar';
+
+import type { PagingMode } from '@/lib/list-paging';
+import type { QuickActionId } from '@/lib/quick-actions';
 
 export type { PinnedItem } from '@/lib/sidebar';
 
@@ -17,6 +23,12 @@ export interface UiPreferences {
     setup_acknowledged: string[];
     /** Newest release when they last opened /changelog (null: never). */
     changelog_seen_version: string | null;
+    /** Sidebar sections the user collapsed (lib/sidebar.ts SIDEBAR_SECTIONS ids). */
+    collapsed_sections: SidebarSectionId[];
+    /** How API-paged lists page (lib/list-paging.ts). */
+    list_paging: PagingMode;
+    /** The dashboard header's quick actions, in order (lib/quick-actions.ts; up to 3). */
+    dashboard_quick_actions: QuickActionId[];
 }
 
 export type UiPreferencesUpdate = Partial<Omit<UiPreferences, 'changelog_seen_version'>> & {
@@ -72,10 +84,16 @@ export function usePins() {
         update.mutate({ pins: next });
     }, [pins, update]);
 
-    /** Keep a pinned record's label current when its page loads. */
-    const relabel = useCallback((item: { kind: string; key: string; label: string }) => {
+    /** Keep a pinned record's label (and engagement line) current when its page loads. */
+    const relabel = useCallback((item: { kind: string; key: string; label: string; engagement_name?: string | null }) => {
         const next = relabelPin(pins, item);
         if (next) update.mutate({ pins: next });
+    }, [pins, update]);
+
+    /** Move the pin at ``from`` to ``to`` (drag, or move up / down). */
+    const move = useCallback((from: number, to: number) => {
+        const next = movePin(pins, from, to);
+        if (next !== pins) update.mutate({ pins: next });
     }, [pins, update]);
 
     return {
@@ -84,5 +102,17 @@ export function usePins() {
         isPinned: (item: { kind: string; key: string }) => isPinned(pins, item),
         toggle,
         relabel,
+        move,
     };
+}
+
+/** Which sidebar sections the user collapsed, and the toggle (saved per user). */
+export function useCollapsedSections() {
+    const { data } = useUiPreferences();
+    const update = useUpdateUiPreferences();
+    const collapsed = useMemo(() => data?.collapsed_sections ?? [], [data]);
+    const toggle = useCallback((id: SidebarSectionId) => {
+        update.mutate({ collapsed_sections: toggleSection(collapsed, id) });
+    }, [collapsed, update]);
+    return { collapsed, isCollapsed: (id: SidebarSectionId) => collapsed.includes(id), toggle };
 }

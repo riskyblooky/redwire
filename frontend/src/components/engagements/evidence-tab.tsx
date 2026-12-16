@@ -9,7 +9,8 @@ import { ColumnToggle } from '@/components/ui/column-toggle';
 import { ResultCount } from '@/components/ui/result-count';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useListParams } from '@/lib/hooks/use-list-params';
-import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { type ParamSpec } from '@/lib/list-params';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import {
     Table,
@@ -57,6 +58,7 @@ import { formatBytes, parseUTCDate } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useCanEdit, useCanDelete, usePermission } from '@/lib/hooks/use-permissions';
+import { useCreateParam } from '@/lib/hooks/use-create-param';
 import {
     Dialog,
     DialogContent,
@@ -290,8 +292,9 @@ export function EvidenceTab({ engagementId }: EvidenceTabProps) {
     // several lists); the sort default is the last one this browser used.
     const evSpec = useMemo(() => evidenceListSpec(), []);
     const [ep, setEp] = useListParams(evSpec, 'e_');
+    const paging = useListPaging({ page: ep.page, size: ep.size, setPage: (n) => setEp({ page: n }), setSize: (n) => setEp({ size: n }), resetKey: ep });
     const { data: evPage, isLoading, isFetching: evFetching, isError: loadFailed, error: loadError, refetch: refetchList } = useEngagementEvidencePage(engagementId, {
-        q: ep.q || undefined, sort_by: ep.sort, sort_order: ep.dir as 'asc' | 'desc', ...toSkipLimit(ep.page, ep.size),
+        q: ep.q || undefined, sort_by: ep.sort, sort_order: ep.dir as 'asc' | 'desc', ...paging.request,
     });
     // The unfiltered count, for "N of M" and the empty state.
     const { data: evAll } = useEngagementEvidencePage(engagementId, { skip: 0, limit: 1 });
@@ -307,6 +310,8 @@ export function EvidenceTab({ engagementId }: EvidenceTabProps) {
 
     // Permission guards
     const canCreateEvidence = usePermission(engagementId, 'evidence_create');
+    // A dashboard quick action links here with ?create=1.
+    useCreateParam(canCreateEvidence, () => setIsUploadDialogOpen(true));
 
     const [uploadFile, setUploadFile] = useState<File | null>(null);
     const [description, setDescription] = useState('');
@@ -459,8 +464,7 @@ export function EvidenceTab({ engagementId }: EvidenceTabProps) {
                     </div>
                 )}
                 <ListPagination
-                    page={ep.page} pageSize={ep.size} total={evTotal} isFetching={evFetching}
-                    onPageChange={(n) => setEp({ page: n })} onPageSizeChange={(n) => setEp({ size: n })}
+                    {...paging.pager} total={evTotal} isFetching={evFetching}
                 />
             </CardContent>
 

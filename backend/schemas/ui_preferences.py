@@ -2,8 +2,11 @@
 
 Pins are links the user put at the top of their sidebar: a nav page
 (``kind="nav"``, ``key`` = its path) or a record (engagement, finding,
-test case; ``key`` = its id). The label is a snapshot taken when pinned;
-the link is a same-origin path, never a URL with a scheme or host.
+test case, note, vault item, asset, evidence; ``key`` = its id), in the
+order the user arranged them. The label (and, for a record inside an
+engagement, ``engagement_name``) is a snapshot taken when pinned and
+refreshed when the record's page loads; the link is a same-origin path,
+never a URL with a scheme or host.
 """
 
 from __future__ import annotations
@@ -11,15 +14,27 @@ from __future__ import annotations
 import re
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from schemas._field_limits import NAME, SLUG
 from schemas.base import ResponseModel, Timestamp
 
 MAX_PINS = 20
 PIN_HREF = 300
-PinKind = Literal["nav", "engagement", "finding", "testcase"]
+PinKind = Literal["nav", "engagement", "finding", "testcase", "note", "vault_item", "asset", "evidence"]
+# Sidebar sections a user can collapse (frontend lib/sidebar.ts SIDEBAR_SECTIONS).
+SidebarSection = Literal["pinned", "work", "knowledge", "operations", "admin", "plugins", "recent"]
+SIDEBAR_SECTIONS: tuple[str, ...] = SidebarSection.__args__
 AcknowledgedStep = Literal["backups"]
+# How the API-paged lists page: numbered pages, or rows appended as you
+# scroll (frontend lib/list-paging.ts).
+ListPaging = Literal["pages", "infinite"]
+# The dashboard header's quick actions (frontend lib/quick-actions.ts); each is
+# a create flow, shown only to holders of its create permission.
+QuickActionId = Literal["finding", "asset", "testcase", "engagement", "note", "vault", "evidence", "cleanup"]
+QUICK_ACTION_IDS: tuple[str, ...] = QuickActionId.__args__
+MAX_QUICK_ACTIONS = 3
+DEFAULT_QUICK_ACTIONS = ["finding", "asset"]
 # A release number as CHANGELOG.md headings write it ("2.3.0").
 VERSION_STR = 32
 VERSION_PATTERN = r"^\d{1,6}(\.\d{1,6}){0,3}$"
@@ -36,6 +51,9 @@ class PinnedItem(BaseModel):
     key: str = Field(min_length=1, max_length=SLUG)
     label: str = Field(min_length=1, max_length=NAME)
     href: str = Field(min_length=1, max_length=PIN_HREF)
+    # The record's engagement, shown as the pin's second line (None for nav
+    # and engagement pins). Display text only: never used to build a link.
+    engagement_name: Optional[str] = Field(None, min_length=1, max_length=NAME)
 
     @field_validator("href")
     @classmethod
@@ -43,6 +61,12 @@ class PinnedItem(BaseModel):
         if not _SAFE_PATH.match(v):
             raise ValueError("href must be a path on this site (starting with a single /)")
         return v
+
+    @model_validator(mode="after")
+    def _engagement_name_on_records_only(self):
+        if self.engagement_name is not None and self.kind in ("nav", "engagement"):
+            raise ValueError("engagement_name is only for records inside an engagement")
+        return self
 
 
 class UiPreferencesUpdate(BaseModel):
@@ -55,6 +79,18 @@ class UiPreferencesUpdate(BaseModel):
     # The newest release whose notes this user opened on /changelog (drives the
     # sidebar's What's New dot and the page's "new since your last visit" line).
     changelog_seen_version: Optional[str] = Field(None, max_length=VERSION_STR, pattern=VERSION_PATTERN)
+    # Sidebar sections the user collapsed (known ids only).
+    collapsed_sections: Optional[list[SidebarSection]] = Field(None, max_length=len(SIDEBAR_SECTIONS))
+    list_paging: Optional[ListPaging] = None
+    # In the order shown; an empty list hides the quick actions.
+    dashboard_quick_actions: Optional[list[QuickActionId]] = Field(None, max_length=MAX_QUICK_ACTIONS)
+
+    @field_validator("dashboard_quick_actions")
+    @classmethod
+    def _quick_actions_once_each(cls, v):
+        if v is not None and len(set(v)) != len(v):
+            raise ValueError("each quick action can be picked once")
+        return v
 
 
 class PinnedItemResponse(ResponseModel):
@@ -62,6 +98,7 @@ class PinnedItemResponse(ResponseModel):
     key: str
     label: str
     href: str
+    engagement_name: Optional[str] = None
 
 
 class UiPreferencesResponse(ResponseModel):
@@ -70,6 +107,9 @@ class UiPreferencesResponse(ResponseModel):
     setup_acknowledged: list[str]
     # Null until the user first opens /changelog.
     changelog_seen_version: Optional[str] = None
+    collapsed_sections: list[str] = []
+    list_paging: str = "pages"
+    dashboard_quick_actions: list[str] = DEFAULT_QUICK_ACTIONS
 
 
 class SetupStepResponse(ResponseModel):

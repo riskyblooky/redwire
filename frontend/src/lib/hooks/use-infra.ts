@@ -152,6 +152,7 @@ export function useInfraItems(params: {
         enabled: enabled && canView,
         queryKey: ['infra-items', params],
         staleTime: 30_000,
+        placeholderData: (prev) => prev,
         queryFn: async () => {
             const { data } = await api.get<{ items: InfraItem[]; total: number }>('/infra/items', {
                 params, paramsSerializer: { serialize: serializeListQuery },

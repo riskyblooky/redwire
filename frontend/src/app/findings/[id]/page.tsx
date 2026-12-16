@@ -43,6 +43,7 @@ import { useRightPaneCollapsed, RightPaneCollapseButton, RightPaneExpandTab } fr
 import { AnchoredCommentsProvider } from '@/components/discussions/anchored-comments-context';
 import { VersionHistoryPanel } from '@/components/ui/version-history-panel';
 import { TemplateDriftBanner } from '@/components/templates/template-drift-banner';
+import { TemplateNotesPanel } from '@/components/templates/template-notes-panel';
 import { CustomFieldsDisplay } from '@/components/custom-fields/custom-fields-display';
 import { ChainLinksSection } from '@/components/engagements/chain-links-section';
 import { AttackGraph } from '@/components/engagements/attack-graph';
@@ -66,7 +67,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
     const d = useFindingDetail(id, { onDeleted: goBack });
     const { finding, isLoading, error, engagement, statuses, canEdit, canDelete, saveField } = d;
     useEffect(() => { engagementIdRef.current = finding?.engagement_id ?? null; }, [finding?.engagement_id]);
-    useRecordVisit('finding', finding?.id, finding?.title);
+    useRecordVisit('finding', finding?.id, finding?.title, { engagementId: finding?.engagement_id, engagementName: engagement?.name });
     const fieldProps = { canEdit, saveField };
 
     const [isEvidenceCollapsed, setIsEvidenceCollapsed] = useState(true);
@@ -107,7 +108,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                         <div>
                             <h1 className="flex items-center gap-3">
                                 <FindingTitleField finding={finding} {...fieldProps} className="text-3xl font-bold text-white tracking-tight" />
-                                <PinButton kind="finding" id={finding.id} label={finding.title} />
+                                <PinButton kind="finding" id={finding.id} label={finding.title} engagementId={finding.engagement_id} engagementName={engagement?.name} />
                             </h1>
                             <div className="flex items-center gap-2 mt-1">
                                 <FindingSeverityField finding={finding} {...fieldProps} />
@@ -149,6 +150,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                 </div>
 
                 <TemplateDriftBanner kind="finding" recordId={id} templateId={finding.source_template_id} />
+                <TemplateNotesPanel kind="finding" recordId={id} templateId={finding.source_template_id} />
 
                 <div className={cn("grid gap-6", rightCollapsed ? "lg:grid-cols-[1fr_auto]" : "lg:grid-cols-4")}>
                     <div className={cn("space-y-6", !rightCollapsed && "lg:col-span-3")}>

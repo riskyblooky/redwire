@@ -36,6 +36,7 @@ import { cn, timeAgo } from '@/lib/utils';
 import { useAuthedImageUrl } from '@/lib/hooks/use-authed-image';
 import EngagementSelector from '@/components/engagement-selector';
 import { SidebarNav, SidebarFooterLinks } from '@/components/layout/sidebar-nav';
+import { NAV_SECTIONS } from '@/lib/sidebar';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
@@ -56,7 +57,7 @@ interface NavItem {
     title: string;
     href: string;
     icon: LucideIcon;
-    /** Sidebar section id (NAV_SECTIONS). */
+    /** Sidebar section id (lib/sidebar.ts NAV_SECTIONS; titles live there). */
     section: string;
     badge?: string;
     adminOnly?: boolean;
@@ -64,13 +65,6 @@ interface NavItem {
     permission?: string;
 }
 
-/** Sidebar sections, in order. Labels hide when the sidebar is collapsed. */
-const NAV_SECTIONS = [
-    { id: 'work', label: 'Work' },
-    { id: 'knowledge', label: 'Knowledge' },
-    { id: 'operations', label: 'Operations' },
-    { id: 'admin', label: 'Administration' },
-];
 
 const navItems: NavItem[] = [
     { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, section: 'work' },

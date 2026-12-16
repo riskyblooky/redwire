@@ -29,6 +29,7 @@ import {
 import { useGroups } from '@/lib/hooks/use-admin-permissions';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useListParams } from '@/lib/hooks/use-list-params';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { hasNonDefault, type ParamSpec } from '@/lib/list-params';
 import { User, UserRole } from '@/lib/hooks/use-auth';
@@ -135,7 +136,8 @@ export function OperatorsManagement() {
         sort_by: p.sort,
         sort_order: p.dir as 'asc' | 'desc',
     };
-    const paged = useAdminUsersPage(filters, p.page, p.size);
+    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => set({ page: n }), setSize: (n) => set({ size: n }), resetKey: p });
+    const paged = useAdminUsersPage(filters, paging.infinite ? 1 : p.page, paging.request.limit);
     const users = paged.data?.items ?? [];
     const total = paged.data?.total ?? 0;
     const { data: summary } = useAdminUsersSummary();
@@ -544,8 +546,7 @@ export function OperatorsManagement() {
                             )}
                         </TableBody>
                     </Table>
-                    <ListPagination page={p.page} pageSize={p.size} total={total} isFetching={paged.isFetching}
-                        onPageChange={(n) => set({ page: n })} onPageSizeChange={(n) => set({ size: n })} />
+                    <ListPagination {...paging.pager} total={total} isFetching={paged.isFetching} />
                 </CardContent>
             </Card>
 

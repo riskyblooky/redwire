@@ -11,6 +11,7 @@ import {
     useLinkNoteToCleanupArtifact, useUnlinkNoteFromCleanupArtifact,
 } from '@/lib/hooks/use-notes';
 import { usePermission, useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
+import { useCreateParam } from '@/lib/hooks/use-create-param';
 import { useCollaboration, type LiveMessage } from '@/lib/hooks/use-collaboration';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { useQueryClient } from '@tanstack/react-query';
@@ -53,6 +54,9 @@ const CollaborativeEditor = dynamic(() => import('@/components/ui/collaborative-
     loading: () => <Skeleton className="h-[300px] w-full" />,
 });
 import { useAuthStore } from '@/stores/auth-store';
+import { useEngagement } from '@/lib/hooks/use-engagements';
+import { useRecordVisit } from '@/lib/hooks/use-recents';
+import { PinButton } from '@/components/layout/pin-button';
 import { LinkNoteDialog } from '@/components/ui/link-note-dialog';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { UserAvatar } from '@/components/ui/user-avatar';
@@ -104,7 +108,9 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
     // Warm the (code-split) collaborative editor chunk as soon as the notes tab
     // opens, so selecting the first note doesn't also pay the chunk fetch.
     useEffect(() => { import('@/components/ui/collaborative-editor'); }, []);
-    const hasAutoSelected = useRef(false);
+    // The last ?noteId= acted on: a later link to another note (a sidebar pin
+    // or recent while this tab is open) selects that one too.
+    const autoSelectedId = useRef<string | null>(null);
 
     // Intel linked to the selected note
     const { data: linkedIntel = [] } = useIntelByEntity('note', selectedNoteId || '');
@@ -116,11 +122,11 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
 
     // Auto-select note from URL param when notes load
     useEffect(() => {
-        if (initialNoteId && !hasAutoSelected.current && notes.length > 0) {
+        if (initialNoteId && autoSelectedId.current !== initialNoteId && notes.length > 0) {
             const noteExists = notes.find(n => n.id === initialNoteId);
             if (noteExists) {
                 setSelectedNoteId(initialNoteId);
-                hasAutoSelected.current = true;
+                autoSelectedId.current = initialNoteId;
             }
         }
     }, [initialNoteId, notes]);
@@ -140,6 +146,8 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
     const [searchQuery, setSearchQuery] = useState('');
     const [isCreating, setIsCreating] = useState(false);
     const [creatingParentId, setCreatingParentId] = useState<string | null>(null);
+    // A dashboard quick action links here with ?create=1.
+    useCreateParam(canCreate, () => { setCreatingParentId(null); setIsCreating(true); });
     const [newTitle, setNewTitle] = useState('');
     const [isTitleSaving, setIsTitleSaving] = useState(false);
     const [showSidebar, setShowSidebar] = useState(true);
@@ -162,6 +170,8 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
     updateNoteRef.current = updateNote;
 
     const selectedNote = notes.find(n => n.id === selectedNoteId) || null;
+    const { data: engagement } = useEngagement(engagementId);
+    useRecordVisit('note', selectedNote?.id, selectedNote?.title || undefined, { engagementId, engagementName: engagement?.name });
 
     // Permission checks for the selected note
     const canEditNote = useCanEdit(engagementId, 'note', selectedNote?.created_by);
@@ -714,6 +724,8 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                                 />
                             </div>
                             <div className="flex items-center gap-2">
+                                <PinButton kind="note" id={selectedNote.id} label={selectedNote.title || 'Untitled note'}
+                                    engagementId={engagementId} engagementName={engagement?.name} className="h-7 w-7" />
                                 {/* Who's viewing this note */}
                                 {activeUsers.length > 0 && <PresenceIndicator users={activeUsers} />}
 

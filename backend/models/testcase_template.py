@@ -14,6 +14,8 @@ class TestCaseTemplate(Base, AuditMixin):
     description = Column(Text, nullable=False)
     steps = Column(Text)
     expected_result = Column(Text)
+    # Internal-only operator notes (markdown); see FindingTemplate.internal_notes.
+    internal_notes = Column(Text, nullable=True)
     # MITRE ATT&CK technique IDs (e.g. ["T1059.001"]). JSON array — see
     # rationale on FindingTemplate.attack_technique_ids.
     attack_technique_ids = Column(JSON, nullable=False, default=list, server_default='[]')

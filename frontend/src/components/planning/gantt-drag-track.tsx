@@ -10,6 +10,9 @@
  * parent owns the preview (so conflicts recompute live) and the save; this
  * only turns pointer / key input into a date range.
  *
+ * With `bounds` (a phase row) the range stays inside them: a move stops at
+ * the edge keeping its length, an edge stops at the bound.
+ *
  * Draggable only with `engagement_edit` on the engagement (usePermission, the
  * check the edit page's write gate uses) and when the parent says the status
  * allows edits (`editable`: COMPLETED is locked to override holders).
@@ -17,11 +20,12 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { format, parseISO } from 'date-fns';
 import { usePermission } from '@/lib/hooks/use-permissions';
-import { applyDrag, daysFromPixels, sameRange, type DateRange, type DragMode } from '@/lib/gantt-drag';
+import { applyDragWithin, daysFromPixels, sameRange, type DateRange, type DragMode } from '@/lib/gantt-drag';
 import { cn } from '@/lib/utils';
 
 interface Props {
     engagementId: string;
+    /** Names the track for screen readers (the engagement, or "engagement: phase"). */
     engagementName: string;
     /** The saved range. */
     range: DateRange;
@@ -29,6 +33,8 @@ interface Props {
     preview: DateRange | null;
     /** Status allows edits (the permission is checked here). */
     editable: boolean;
+    /** Keep the range inside these dates (a phase inside its engagement). */
+    bounds?: DateRange | null;
     totalDays: number;
     /** Same mapping as the bars: range → left/width in % of the track. */
     getPosition: (start: string | null, end: string | null) => { left: number; width: number };
@@ -45,7 +51,7 @@ const fmt = (iso: string) => format(parseISO(iso), 'MMM d');
 export const formatRange = (r: DateRange) => `${fmt(r.start)} – ${r.end ? fmt(r.end) : 'ongoing'}`;
 
 export function GanttDragTrack({
-    engagementId, engagementName, range, preview, editable, totalDays, getPosition,
+    engagementId, engagementName, range, preview, editable, bounds = null, totalDays, getPosition,
     startVisible, endVisible, onPreview, onCommit, className, children,
 }: Props) {
     const canEdit = usePermission(engagementId, 'engagement_edit');
@@ -93,7 +99,8 @@ export function GanttDragTrack({
         if (delta === d.delta) return;
         d.delta = delta;
         if (!dragging) setDragging(true);
-        onPreview(delta === 0 ? null : applyDrag(range, d.mode, delta));
+        const next = applyDragWithin(range, d.mode, delta, bounds);
+        onPreview(sameRange(next, range) ? null : next);
     };
 
     const end = (e: PointerEvent<HTMLDivElement>, cancel: boolean) => {
@@ -103,7 +110,7 @@ export function GanttDragTrack({
         setDragging(false);
         if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
         if (cancel || d.delta === 0) { onPreview(null); return; }
-        const next = applyDrag(range, d.mode, d.delta);
+        const next = applyDragWithin(range, d.mode, d.delta, bounds);
         if (sameRange(next, range)) { onPreview(null); return; }
         onCommit(next);
     };
@@ -114,7 +121,7 @@ export function GanttDragTrack({
             e.preventDefault();
             e.stopPropagation();
             const step = e.key === 'ArrowLeft' ? -1 : 1;
-            const next = applyDrag(shown, e.ctrlKey || e.metaKey ? 'end' : 'move', step);
+            const next = applyDragWithin(shown, e.ctrlKey || e.metaKey ? 'end' : 'move', step, bounds);
             onPreview(sameRange(next, range) ? null : next);
         } else if (e.key === 'Enter' && preview) {
             e.preventDefault();

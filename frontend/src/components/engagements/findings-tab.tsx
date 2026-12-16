@@ -28,7 +28,8 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useFindingsPage, useFindingFacets, useDeleteFinding, useTags, type FindingListItem } from '@/lib/hooks/use-findings';
 import { useListParams } from '@/lib/hooks/use-list-params';
-import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
+import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { type ParamSpec } from '@/lib/list-params';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { ResultCount } from '@/components/ui/result-count';
@@ -418,6 +419,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
     // several lists); the sort default is the last one this browser used.
     const listSpec = useMemo(() => findingListSpec(), []);
     const [p, setP] = useListParams(listSpec, 'f_');
+    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
     const [sheet, setSheet] = useListParams(SHEET_SPEC);
 
     // Search and created-by are typed: keep the keystrokes local and commit
@@ -446,7 +448,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
         created_after: p.after || undefined,
         sort_by: p.sort,
         sort_order: p.dir as 'asc' | 'desc',
-        ...toSkipLimit(p.page, p.size),
+        ...paging.request,
     });
     const { data: facets } = useFindingFacets(engagementId);
     const rows = page?.rows ?? [];
@@ -723,8 +725,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
                     </Table>
                 )}
                 <ListPagination
-                    page={p.page} pageSize={p.size} total={total} isFetching={isFetching}
-                    onPageChange={(n) => setP({ page: n })} onPageSizeChange={(n) => setP({ size: n })}
+                    {...paging.pager} total={total} isFetching={isFetching}
                 />
             </CardContent>
         </Card>

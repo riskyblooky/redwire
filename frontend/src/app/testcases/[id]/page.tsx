@@ -33,6 +33,7 @@ import { cn } from '@/lib/utils';
 import { useRightPaneCollapsed, RightPaneCollapseButton, RightPaneExpandTab } from '@/components/ui/right-pane-collapse';
 import { VersionHistoryPanel } from '@/components/ui/version-history-panel';
 import { TemplateDriftBanner } from '@/components/templates/template-drift-banner';
+import { TemplateNotesPanel } from '@/components/templates/template-notes-panel';
 import { CustomFieldsDisplay } from '@/components/custom-fields/custom-fields-display';
 import { ChainLinksSection } from '@/components/engagements/chain-links-section';
 import { AttackGraph } from '@/components/engagements/attack-graph';
@@ -67,7 +68,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
     const d = useTestCaseDetail(id, { onDeleted: goBack });
     const { testcase, isLoading, error, engagement, canEdit, canDelete, saveField } = d;
     useEffect(() => { engagementIdRef.current = testcase?.engagement_id ?? null; }, [testcase?.engagement_id]);
-    useRecordVisit('testcase', testcase?.id, testcase?.title);
+    useRecordVisit('testcase', testcase?.id, testcase?.title, { engagementId: testcase?.engagement_id, engagementName: engagement?.name });
     const fieldProps = { canEdit, saveField };
     const typeColor = useTypeColor('testcase');
 
@@ -114,7 +115,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                         <div>
                             <h1 className="flex items-center gap-3">
                                 <TestCaseTitleField testcase={testcase} {...fieldProps} className="text-3xl font-bold text-white tracking-tight" />
-                                <PinButton kind="testcase" id={testcase.id} label={testcase.title} />
+                                <PinButton kind="testcase" id={testcase.id} label={testcase.title} engagementId={testcase.engagement_id} engagementName={engagement?.name} />
                             </h1>
                             <div className="flex flex-wrap items-center gap-2 mt-1">
                                 <TestCaseCategoryField testcase={testcase} {...fieldProps} />
@@ -168,6 +169,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                 </div>
 
                 <TemplateDriftBanner kind="testcase" recordId={id} templateId={testcase.source_template_id} />
+                <TemplateNotesPanel kind="testcase" recordId={id} templateId={testcase.source_template_id} />
 
                 {/* Main Grid: 4-col like findings */}
                 <div className={cn("grid gap-6", rightCollapsed ? "lg:grid-cols-[1fr_auto]" : "lg:grid-cols-4")}>
