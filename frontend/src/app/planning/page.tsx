@@ -402,6 +402,8 @@ export default function PlanningPage() {
 
     // The inspector's conflict list: the selected engagement's entries from
     // the same computation, grouped by person.
+    // Staffing conflicts section in the inspector: open by default, remembered while on the page.
+    const [conflictsOpen, setConflictsOpen] = useState(true);
     const selectedConflictsByUser = useMemo(() => {
         const list = selectedEngagement ? conflicts.byEngagement.get(selectedEngagement.id) ?? [] : [];
         return groupConflictsByUser(list);
@@ -1314,10 +1316,14 @@ export default function PlanningPage() {
                                                 clipped to the visible window); hidden when there are none. */}
                                             {selectedConflictsByUser.length > 0 && (
                                                 <div className="space-y-2">
-                                                    <p className="flex items-center gap-1.5 text-xs text-amber-400 font-medium uppercase tracking-wider">
-                                                        <UserX className="h-3 w-3" /> Staffing conflicts
-                                                        <span className="normal-case tracking-normal text-[10px] font-normal text-slate-500">in view</span>
-                                                    </p>
+                                                    <button type="button" onClick={() => setConflictsOpen(o => !o)} aria-expanded={conflictsOpen}
+                                                        className="flex w-full items-center gap-1.5 text-left text-xs text-amber-400 font-medium uppercase tracking-wider hover:text-amber-300">
+                                                        <ChevronRight className={`h-3 w-3 transition-transform ${conflictsOpen ? 'rotate-90' : ''}`} />
+                                                        <UserX className="h-3 w-3 shrink-0" /> <span className="whitespace-nowrap">Staffing conflicts</span>
+                                                        <span className="rounded-full bg-amber-500/15 px-1.5 text-[10px] normal-case tracking-normal">{selectedConflictsByUser.length}</span>
+                                                        <span className="whitespace-nowrap normal-case tracking-normal text-[10px] font-normal text-slate-500">in view</span>
+                                                    </button>
+                                                    {conflictsOpen && (
                                                     <div className="space-y-1.5">
                                                         {selectedConflictsByUser.map(({ userId, name, items }) => (
                                                             <div key={userId} className="rounded-lg border border-amber-500/20 bg-slate-950/50 p-2.5">
@@ -1346,6 +1352,7 @@ export default function PlanningPage() {
                                                             </div>
                                                         ))}
                                                     </div>
+                                                    )}
                                                 </div>
                                             )}
 
