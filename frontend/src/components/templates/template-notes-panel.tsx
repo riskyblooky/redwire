@@ -46,7 +46,8 @@ export function TemplateNotesCallout({ notes, templateTitle, className, defaultO
 }
 
 /** On a record's detail page: its source template's current notes, if any
- *  and if the viewer can see that template. */
+ *  and if the viewer can see that template. Starts collapsed: a reference
+ *  operators open when they need it, not part of the record. */
 export function TemplateNotesPanel({ kind, recordId, templateId, className }: {
     kind: 'finding' | 'testcase';
     recordId: string;
@@ -57,7 +58,7 @@ export function TemplateNotesPanel({ kind, recordId, templateId, className }: {
     // Same query (and cache entry) as TemplateDriftBanner.
     const { data } = useTemplateDrift(kind, recordId, !!templateId);
     if (!templateId || !data?.visible) return null;
-    return <TemplateNotesCallout notes={data.internal_notes} templateTitle={data.template_title} className={className} />;
+    return <TemplateNotesCallout notes={data.internal_notes} templateTitle={data.template_title} className={className} defaultOpen={false} />;
 }
 
 /** The template editors' field. No Draft with AI and no template variables:
