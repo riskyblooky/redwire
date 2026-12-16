@@ -316,8 +316,11 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                     </Button>
                 </div>
 
-                {/* Navigation: Pinned, sections, Plugins, Recent (components/layout/sidebar-nav.tsx) */}
-                <ScrollArea className="flex-1 px-3 py-4">
+                {/* Navigation: Pinned, sections, Plugins, Recent (components/layout/sidebar-nav.tsx).
+                    Radix wraps the content in a display:table div that grows to the widest
+                    line (a long pinned title), pushing the hover pin buttons out of view;
+                    forcing it to block keeps rows at the sidebar's width so labels truncate. */}
+                <ScrollArea className="flex-1 px-3 py-4 [&_[data-radix-scroll-area-viewport]>div]:block!">
                     <SidebarNav
                         items={filteredNavItems}
                         sections={NAV_SECTIONS}
