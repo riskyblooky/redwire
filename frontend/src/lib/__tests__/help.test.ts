@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     activeAnchor, helpHref, highlightParts, matchHeadingAnchors, normalizeHeading, searchTerms, tocEntries,
 } from '@/lib/help';
-import { getPageHelp, pageHelpHref } from '@/lib/page-help';
+import { getPageHelp, helpForTab, pageHelpHref } from '@/lib/page-help';
 import { ADMIN_TAB_ORDER } from '@/lib/admin-tabs';
 
 const SECTIONS = [
@@ -111,5 +111,13 @@ describe('page help deep links', () => {
         const help = getPageHelp('/admin')!;
         // backend/tests/test_help_search.py checks each anchor exists in admin.md.
         expect(ADMIN_TAB_ORDER.filter((t) => !help.tabAnchors?.[t])).toEqual([]);
+    });
+
+    it('gives every admin tab its own help text in the ? popup', () => {
+        const help = getPageHelp('/admin')!;
+        expect(ADMIN_TAB_ORDER.filter((t) => !help.tabHelp?.[t])).toEqual([]);
+        expect(helpForTab(help, '?tab=wordlists').title).toBe('Wordlists');
+        expect(helpForTab(help, '').title).toBe('Admin Console');
+        expect(helpForTab(help, '?tab=nope').title).toBe('Admin Console');
     });
 });

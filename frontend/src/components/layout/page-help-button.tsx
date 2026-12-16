@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { HelpCircle, BookOpen } from 'lucide-react';
-import { getPageHelp, pageHelpHref } from '@/lib/page-help';
+import { getPageHelp, helpForTab, pageHelpHref, type PageHelp } from '@/lib/page-help';
 import {
     Dialog,
     DialogContent,
@@ -22,9 +22,14 @@ import { track } from '@/lib/usage-features';
 export function PageHelpButton() {
     const pathname = usePathname();
     const router = useRouter();
-    const [open, setOpen] = useState(false);
+    // The help shown, with the open tab's own title and body (read when
+    // opened: useSearchParams here would need a Suspense boundary on every page).
+    const [shown, setShown] = useState<PageHelp | null>(null);
     const help = getPageHelp(pathname || '');
     if (!help) return null;
+    const open = shown !== null;
+    const setOpen = (o: boolean) => setShown(o ? helpForTab(help, window.location.search) : null);
+    const view = shown ?? help;
 
     return (
         <>
@@ -43,11 +48,11 @@ export function PageHelpButton() {
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
                             <HelpCircle className="h-5 w-5 text-blue-400" />
-                            {help.title}
+                            {view.title}
                         </DialogTitle>
                     </DialogHeader>
                     <div className="text-sm text-slate-300">
-                        <MarkdownPreview value={help.body} />
+                        <MarkdownPreview value={view.body} />
                     </div>
                     {help.doc && (
                         <Button
