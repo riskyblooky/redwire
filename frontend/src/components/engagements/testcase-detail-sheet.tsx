@@ -9,6 +9,7 @@
  */
 
 import { useRouter } from 'next/navigation';
+import { PinButton } from '@/components/layout/pin-button';
 import { SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { DetailSheetShell, LinkedNoteRows } from '@/components/engagements/detail-sheet-parts';
 import { Button } from '@/components/ui/button';
@@ -89,6 +90,7 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
                                 <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-slate-800/60">
                                     {d.activeUsers.length > 0 && <PresenceIndicator users={d.activeUsers} />}
                                     <VersionHistoryPanel entityType="testcase" entityId={testcase.id} currentData={testcase} />
+                                    <PinButton kind="testcase" id={testcase.id} label={testcase.title} engagementId={testcase.engagement_id} engagementName={d.engagement?.name} />
                                     <Button
                                         size="sm" variant="outline"
                                         className="border-slate-700 text-slate-300 text-xs h-8"

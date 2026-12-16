@@ -9,6 +9,7 @@
  */
 
 import { useRouter } from 'next/navigation';
+import { PinButton } from '@/components/layout/pin-button';
 import { SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { DetailSheetShell, LinkedNoteRows } from '@/components/engagements/detail-sheet-parts';
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
@@ -97,6 +98,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
 
                                 {/* Action bar */}
                                 <div className="flex items-center gap-2 mt-3 pt-3 border-t border-slate-800/60">
+                                    <PinButton kind="finding" id={finding.id} label={finding.title} engagementId={finding.engagement_id} engagementName={d.engagement?.name} />
                                     <Button
                                         size="sm" variant="outline"
                                         className="border-slate-700 text-slate-300 text-xs h-8"

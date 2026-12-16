@@ -10,6 +10,7 @@
 
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { PinButton } from '@/components/layout/pin-button';
 import { SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { DetailSheetShell, LinkedNoteRows } from '@/components/engagements/detail-sheet-parts';
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
@@ -85,6 +86,7 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
 
                                 {/* Action buttons */}
                                 <div className="flex items-center gap-2 mt-3 pt-3 border-t border-slate-800/60">
+                                    <PinButton kind="asset" id={asset.id} label={asset.name || asset.identifier || 'Asset'} engagementId={asset.engagement_id} engagementName={d.engagement?.name} />
                                     <Button
                                         size="sm" variant="outline"
                                         className="border-slate-700 text-slate-300 text-xs h-8"
