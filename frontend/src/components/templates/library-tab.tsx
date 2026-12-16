@@ -175,7 +175,8 @@ export function LibraryTab<T extends LibraryItem>({
     // "Where used" (finding / test case templates) and revision history dialogs.
     const [usageOf, setUsageOf] = useState<T | null>(null);
     const [historyOf, setHistoryOf] = useState<T | null>(null);
-    const usageKind = c.library === 'runbook' ? null : c.library;
+    // Where used: findings / test cases from a template, test cases from a runbook.
+    const usageKind = c.library;
     const mineOnly = p.mine === '1';
 
     const paged = c.usePaged({

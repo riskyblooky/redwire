@@ -28,7 +28,8 @@ async def test_preferences_default_and_round_trip(client, make_user, authenticat
     authenticate_as(await make_user(role="operator"))
     r = await client.get("/users/me/preferences")
     assert r.status_code == 200
-    assert r.json() == {"pins": [], "setup_checklist_dismissed": False, "setup_acknowledged": []}
+    assert r.json() == {"pins": [], "setup_checklist_dismissed": False, "setup_acknowledged": [],
+                        "changelog_seen_version": None}
 
     nav = {"kind": "nav", "key": "/stats", "label": "Stats", "href": "/stats"}
     r = await client.put("/users/me/preferences", json={"pins": [PIN, nav, PIN]})
@@ -61,6 +62,13 @@ async def test_preferences_are_per_user(client, make_user, authenticate_as):
     {"pins": [{**PIN, "key": f"k{i}"} for i in range(21)]},
     {"pins": [{**PIN, "extra": 1}]},
     {"setup_acknowledged": ["anything"]},
+    {"changelog_seen_version": "latest"},
+    {"changelog_seen_version": "2.3.0\n"},
+    {"changelog_seen_version": "2.3.0-rc1"},
+    {"changelog_seen_version": "v2.3.0"},
+    {"changelog_seen_version": ""},
+    {"changelog_seen_version": "1." * 20 + "1"},
+    {"changelog_seen_version": 230},
     {"unknown": True},
 ])
 async def test_preferences_limits(client, make_user, authenticate_as, bad):
@@ -76,11 +84,25 @@ async def test_preferences_null_is_400(client, make_user, authenticate_as):
 async def test_malformed_stored_preferences_read_as_defaults(client, db_session, make_user, authenticate_as):
     u = await make_user(role="operator")
     u.ui_preferences = {"pins": [PIN, {"kind": "nav", "href": "javascript:x"}, "junk"],
-                        "setup_checklist_dismissed": "yes", "setup_acknowledged": ["backups", "x"]}
+                        "setup_checklist_dismissed": "yes", "setup_acknowledged": ["backups", "x"],
+                        "changelog_seen_version": "<script>"}
     await db_session.flush()
     authenticate_as(u)
     assert (await client.get("/users/me/preferences")).json() == {
-        "pins": [PIN], "setup_checklist_dismissed": False, "setup_acknowledged": ["backups"]}
+        "pins": [PIN], "setup_checklist_dismissed": False, "setup_acknowledged": ["backups"],
+        "changelog_seen_version": None}
+
+
+async def test_changelog_seen_version_round_trip(client, make_user, authenticate_as):
+    authenticate_as(await make_user(role="operator"))
+    await client.put("/users/me/preferences", json={"pins": [PIN]})
+    r = await client.put("/users/me/preferences", json={"changelog_seen_version": "2.3.0"})
+    assert r.status_code == 200, r.text
+    # Partial: the pins stay, and a later pins write keeps the version.
+    assert r.json()["pins"] == [PIN] and r.json()["changelog_seen_version"] == "2.3.0"
+    r = await client.put("/users/me/preferences", json={"pins": []})
+    assert r.json()["changelog_seen_version"] == "2.3.0"
+    assert (await client.put("/users/me/preferences", json={"changelog_seen_version": None})).status_code == 400
 
 
 # ── Setup checklist ─────────────────────────────────────────────────────────

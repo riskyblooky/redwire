@@ -231,6 +231,65 @@ async def testcase_template_usage(
     return await _usage("testcase", template_id, response, page, db, current_user)
 
 
+@runbooks.get("/{runbook_id}/usage", response_model=Page[TemplateUseRecord])
+async def runbook_usage(
+    runbook_id: str, response: Response,
+    page: listing.ListParams = Depends(listing.list_params(default_limit=50)),
+    db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user),
+):
+    """Where used: the test cases created by applying this runbook
+    (source_runbook_id), in engagements where the caller holds testcase_view
+    (the total counts the same rows). Grouped by engagement by default
+    (sort_by=engagement: engagement name, newest first inside each);
+    sort_by created_at | title; q searches titles. ``source_template_revision``
+    is the runbook revision that was current when the test case was made
+    (derived from the revision timestamps: test cases don't store it)."""
+    from models.engagement import Engagement
+    from models.testcase import TestCase as M
+    runbook = await _visible("runbook", runbook_id, db, current_user)
+    filters = [M.source_runbook_id == runbook.id]
+    if (clause := scope_filter(current_user, M.engagement_id, Permission.TESTCASE_VIEW)) is not None:
+        filters.append(clause)
+    if page.q:
+        filters.append(listing.search_clause(page.q, [M.title]))
+    order = listing.order_keys(
+        page, {"engagement": func.lower(Engagement.name), "created_at": M.created_at,
+               "title": func.lower(M.title)},
+        default="engagement", default_descending=False, pk=M.id)
+    if (page.sort_by or "engagement") == "engagement":
+        # Each engagement's rows together, newest first inside it.
+        order = order[:-1] + [M.engagement_id, M.created_at.desc()] + order[-1:]
+    query = (select(M.id, M.title, M.engagement_id, M.created_at, M.created_by, M.detection_result)
+             .outerjoin(Engagement, Engagement.id == M.engagement_id).where(*filters))
+    rows = await listing.count_and_page(db, response, query, page, count_from=M, filters=filters, order=order)
+    refs = await engagement_refs(db, [r.engagement_id for r in rows])
+    # The revision current at each row's creation: the latest written by then.
+    revisions = (await db.execute(
+        select(TemplateRevision.revision, TemplateRevision.created_at)
+        .where(TemplateRevision.template_type == "runbook", TemplateRevision.template_id == runbook.id)
+        .order_by(TemplateRevision.revision)
+    )).all()
+
+    def revision_at(when):
+        found = None
+        for number, at in revisions:
+            if at is not None and when is not None and at <= when:
+                found = number
+        return found
+
+    items = []
+    for r in rows:
+        ref = refs.get(r.engagement_id, {})
+        items.append({
+            "kind": "testcase", "id": r.id, "title": r.title, "engagement_id": r.engagement_id,
+            "engagement_name": ref.get("engagement_name"), "client_id": ref.get("client_id"),
+            "client_name": ref.get("client_name"), "severity": None, "status": r.detection_result,
+            "created_at": r.created_at, "created_by": r.created_by,
+            "source_template_revision": revision_at(r.created_at),
+        })
+    return listing.page(items, page)
+
+
 # ── changed since ─────────────────────────────────────────────────────────
 
 async def _drift(kind, record, db, user) -> dict:

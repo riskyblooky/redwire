@@ -531,7 +531,14 @@ severity, score and vector together) and tags, in the **Defaults for new
 findings** card of its editor. **Use Template…** on a new finding fills them in
 along with the text; a template without them leaves the form's own Medium / 5.0
 and no tags. The calculator's inputs come along only when the engagement allows
-that scoring model; otherwise just the severity, score and vector do.
+that scoring model; otherwise just the severity, score and vector do. On an
+existing finding's edit page, **Use Template** replaces the text as before but
+asks about the defaults, since the finding has its own: it lists only those that
+would change (for example *Severity High (currently Medium)*, the score, *Add
+tags …*) as checkboxes. Severity and score start unticked, tags (which only add)
+ticked. Saving links the finding to the template, as making it from the
+template would: it then counts under **Where used** and shows when the template
+changes.
 
 **Where used.** The number in a finding or test case template's **Used** column
 is how many times it has been applied. Click it to list the findings or test
@@ -539,8 +546,12 @@ cases made from it, with their engagement and client: only records in
 engagements you can view are listed, and the count shown is of those. Rows made
 from an older version of the template are marked. Test cases record their
 template when made with **Use Template…** or by applying a runbook; ones made
-before this release don't. The **Filters** panel has **Never used** (never
-applied and nothing made from it) and **Not updated in 12 months**.
+before this release don't. A runbook's **Used** number (times applied) opens
+the test cases its applications created, grouped by engagement, again only in
+engagements where you can view test cases; a test case created before the
+runbook's latest revision is marked as from an older revision. The **Filters**
+panel has **Never used** (never applied and nothing made from it) and **Not
+updated in 12 months**.
 
 **Revision history.** Each time a finding template, test case template or
 runbook is published, and each time a published one is edited, its content is
@@ -577,6 +588,42 @@ publish to that library (its manage permission, or review turned off). A
 runbook's steps reuse test case templates already in your library by title,
 create the ones the file carries, and skip any that are in neither. The import
 is all or nothing, and it is recorded in the activity log. Needs `template_view`.
+
+**Variables in templates.** The title and text of a finding or test case
+template (description, impact, mitigations, references, steps, expected
+result) can hold variables that fill in when the template is used:
+**Use Template…** on a new finding or test case (once you've picked the
+engagement) and **Apply** of a runbook. Write them like the Word template
+variables, with the same names where both have one:
+
+| Variable | Becomes |
+|---|---|
+| `{{ engagement.name }}` | The engagement's name |
+| `{{ engagement.client }}` | The client name recorded on the engagement |
+| `{{ engagement.type }}`, `{{ engagement.status }}` | Its type and status ("Red Team", "In Progress") |
+| `{{ engagement.start_date }}`, `{{ engagement.end_date }}` | Its dates, long form ("3 November 2026") |
+| `{{ client.name }}`, `{{ client.contact_name }}` | The linked client's name (else the engagement's client name) and contact |
+| `{{ asset.name }}`, `{{ asset.identifier }}` | The finding's assets' names / identifiers, comma-separated (picked on the finding; none on a runbook apply) |
+| `{{ operator.name }}`, `{{ operator.username }}` | You: your full name (else username), your username |
+| `{{ today }}`, `{{ today_iso }}` | Today's date, long form and `2026-12-15` |
+
+Spaces inside the braces don't matter (`{{client.name}}` works too). The
+values are plain text: they never become formatting, links or HTML, and only
+values you can already see in that engagement are used (asset values need
+`asset_view` there). Anything else in `{{ … }}`, a misspelt name or an
+expression like `{{ 7*7 }}`, is **left as written** and listed in a warning,
+as is a variable with no value (no asset picked yet, no end date): you see
+`{{ typo }}` in the result, never a silent blank. A new finding fills in the
+asset variables when you create it, from the assets you picked. Runbook
+apply notes what it left as written in the activity log.
+
+In the template editors, **Insert variable** lists them with a description
+and puts the one you pick where your cursor was; unknown variables in the
+text are flagged in red under it. **Preview with engagement…** shows the
+title and text filled in from an engagement you choose, with anything left
+as written highlighted. Export and import carry the variables as written.
+Word report templates have their own, larger set (below); the shared names
+mean the same thing in both.
 
 ## <span class="rw-icon rw-icon-FileText text-sky-400"></span> Word report templates
 
@@ -618,6 +665,9 @@ several pieces, and a split tag won't be recognised. If a tag misbehaves, delete
 it and type it again.
 
 ### The main variables
+
+The engagement and client names below are also the variables of finding /
+test case templates (see *Variables in templates* under Templates).
 
 - `report` — `title`, `subtitle`, `date`, `version`, `ref` (from the report
   theme), `layout`.
@@ -744,8 +794,10 @@ email, add tags). **Org Rules** need `automation_view` to see and
 
 The bell in the header shows in-app notifications (mentions, assignments,
 automation actions). The full **Notifications** page lets you search, filter,
-sort, and mark read/unread. In your **Profile** you can opt in to **email**
-notifications and mute categories you don't care about.
+sort, and mark read/unread. Under **Profile › Notifications** you can opt in to
+**email** notifications and mute categories you don't care about; **Notification
+Settings** in the account menu and **Preferences** on the Notifications page
+open the same place.
 
 The **My queue** dashboard widget lists what's waiting on you: findings in a
 review status on your engagements (not your own, not yet reviewed by you),

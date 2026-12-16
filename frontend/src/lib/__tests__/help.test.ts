@@ -3,6 +3,7 @@ import {
     activeAnchor, helpHref, highlightParts, matchHeadingAnchors, normalizeHeading, searchTerms, tocEntries,
 } from '@/lib/help';
 import { getPageHelp, pageHelpHref } from '@/lib/page-help';
+import { ADMIN_TAB_ORDER } from '@/lib/admin-tabs';
 
 const SECTIONS = [
     { level: 1, title: 'RedWire user guide', anchor: 'redwire-user-guide' },
@@ -101,7 +102,14 @@ describe('page help deep links', () => {
     it('uses the admin tab section when the tab has one', () => {
         const help = getPageHelp('/admin')!;
         expect(pageHelpHref(help, '?tab=security')).toBe('/help?doc=admin#security-center');
-        expect(pageHelpHref(help, '?tab=about')).toBe('/help?doc=admin');
+        expect(pageHelpHref(help, '?tab=about')).toBe('/help?doc=admin#system-status-admin-about');
+        expect(pageHelpHref(help, '?tab=nope')).toBe('/help?doc=admin');
         expect(pageHelpHref(help, '')).toBe('/help?doc=admin');
+    });
+
+    it('maps every admin tab to a section', () => {
+        const help = getPageHelp('/admin')!;
+        // backend/tests/test_help_search.py checks each anchor exists in admin.md.
+        expect(ADMIN_TAB_ORDER.filter((t) => !help.tabAnchors?.[t])).toEqual([]);
     });
 });

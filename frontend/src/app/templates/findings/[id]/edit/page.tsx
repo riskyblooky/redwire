@@ -57,6 +57,7 @@ import { AccessDenied } from '@/components/ui/access-denied';
 import { UnsavedBadge } from '@/components/ui/unsaved-badge';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { typeSelectOptions } from '@/lib/type-style';
+import { TemplateVariablesBar, useVariableInsertion } from '@/components/templates/template-variables';
 
 export default function FindingTemplateEditPage() {
     const params = useParams();
@@ -103,6 +104,8 @@ export default function FindingTemplateEditPage() {
     const [defaults, setDefaults] = useState<FindingTemplateDefaults>(EMPTY_TEMPLATE_DEFAULTS);
     // Draft with AI: the saved template is loaded server-side by its id; the
     // form's values go along too (unsaved edits, or a new template).
+    // Insert variable puts {{ … }} into the field last focused.
+    const variables = useVariableInsertion('description');
     const draftTarget = (field: string, label: string): AiDraftTarget => {
         const recordContext: Record<string, string> = { Title: title, Category: category, Description: description, Impact: impact, Mitigations: mitigations, References: references };
         delete recordContext[label];
@@ -282,6 +285,10 @@ export default function FindingTemplateEditPage() {
 
             <div className="p-6 space-y-6 w-full max-w-5xl mx-auto flex-1">
                 <ReviewerFeedbackBanner status={template?.status} note={template?.review_note} />
+                <TemplateVariablesBar
+                    fields={{ title, description, impact, mitigations, references }}
+                    onInsert={variables.insert}
+                />
                 {/* Form */}
                 <div className="space-y-6">
                     <Card className="border-slate-800 bg-slate-900/50">
@@ -293,6 +300,7 @@ export default function FindingTemplateEditPage() {
                                         id="title"
                                         value={title}
                                         onChange={e => setTitle(e.target.value)}
+                                        {...variables.inputProps('title', title, setTitle)}
                                         placeholder="e.g. SQL Injection"
                                         className="bg-slate-800/50 border-slate-700"
                                     />
@@ -321,6 +329,7 @@ export default function FindingTemplateEditPage() {
                                 imageScope="library"
                                 value={description}
                                 onChange={setDescription}
+                                {...variables.editorProps('description')}
                                 placeholder="Detailed description of the finding..."
                                 minHeight="200px"
                                 fieldContext={{ resourceType: 'finding template', fieldName: 'Description', draft: draftTarget('description', 'Description') }}
@@ -335,6 +344,7 @@ export default function FindingTemplateEditPage() {
                                 imageScope="library"
                                 value={impact}
                                 onChange={setImpact}
+                                {...variables.editorProps('impact')}
                                 placeholder="Business/technical impact..."
                                 minHeight="150px"
                                 fieldContext={{ resourceType: 'finding template', fieldName: 'Impact', draft: draftTarget('impact', 'Impact') }}
@@ -349,6 +359,7 @@ export default function FindingTemplateEditPage() {
                                 imageScope="library"
                                 value={mitigations}
                                 onChange={setMitigations}
+                                {...variables.editorProps('mitigations')}
                                 placeholder="Recommended remediation steps..."
                                 minHeight="150px"
                                 fieldContext={{ resourceType: 'finding template', fieldName: 'Mitigations', draft: draftTarget('mitigations', 'Mitigations') }}
@@ -366,6 +377,7 @@ export default function FindingTemplateEditPage() {
                                 imageScope="library"
                                 value={references}
                                 onChange={setReferences}
+                                {...variables.editorProps('references')}
                                 placeholder={'- [CWE-89: SQL Injection](https://cwe.mitre.org/data/definitions/89.html)\n- [OWASP SQLi Prevention](https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html)'}
                                 minHeight="150px"
                                 fieldContext={{ resourceType: 'finding template', fieldName: 'References', draft: draftTarget('references', 'References') }}

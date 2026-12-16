@@ -388,6 +388,8 @@ async def update_smtp_settings(
         await _set_setting(db, "smtp_password", new_password, current_user.id)
 
     await db.commit()
+    from utils.sign_in_options import invalidate as _invalidate_sign_in_options
+    _invalidate_sign_in_options()
     return await get_smtp_settings(db)
 
 

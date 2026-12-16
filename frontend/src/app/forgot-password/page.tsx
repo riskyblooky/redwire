@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import api, { apiErrorMessage } from '@/lib/api';
 import { Mail, ArrowLeft } from 'lucide-react';
+import { useSignInAvailability } from '@/lib/hooks/use-sign-in-options';
 
 /* ── reused components from login page ── */
 function GridBackground() {
@@ -52,6 +53,8 @@ export default function ForgotPasswordPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [successMsg, setSuccessMsg] = useState('');
     const [errorMsg, setErrorMsg] = useState('');
+    const { loading: optionsLoading, passwordReset } = useSignInAvailability();
+    const unavailable = !optionsLoading && !passwordReset;
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -95,15 +98,36 @@ export default function ForgotPasswordPage() {
 
                     <div className="px-6 pt-6 pb-2 text-center">
                         <h1 className="text-xl font-bold text-white tracking-tight">Forgot Password</h1>
-                        <p className="text-[11px] font-mono text-white/40 mt-1.5 leading-relaxed">
-                            Enter your email address and we'll send you a link to reset your password.
-                        </p>
+                        {!unavailable && !optionsLoading && (
+                            <p className="text-[11px] font-mono text-white/40 mt-1.5 leading-relaxed">
+                                Enter your email address and we'll send you a link to reset your password.
+                            </p>
+                        )}
                     </div>
 
                     <div className="px-6 py-2">
                         <ProgressStrip />
                     </div>
 
+                    {optionsLoading ? (
+                        <div className="px-6 pb-6 pt-4 text-center">
+                            <p className="text-[11px] font-mono text-white/30">Checking...</p>
+                        </div>
+                    ) : unavailable ? (
+                        <div className="px-6 pb-6 pt-2 space-y-4">
+                            <div role="status" className="px-3 py-3 bg-amber-500/10 border border-amber-500/20 rounded-lg">
+                                <p className="text-xs font-mono text-amber-300 text-center leading-relaxed">
+                                    Password reset by email is not available on this server: outgoing email is not set up.
+                                    Ask an administrator to reset your password.
+                                </p>
+                            </div>
+                            <div className="pt-4 border-t border-white/5 text-center">
+                                <Link href="/login" className="inline-flex items-center gap-1.5 text-[11px] font-mono text-white/30 hover:text-white/60 transition-colors">
+                                    <ArrowLeft className="w-3 h-3" /> Back to Login
+                                </Link>
+                            </div>
+                        </div>
+                    ) : (
                     <div className="px-6 pb-6 pt-2">
                         {errorMsg && (
                             <div className="mb-4 px-3 py-2.5 bg-red-500/10 border border-red-500/20 rounded-lg">
@@ -150,8 +174,12 @@ export default function ForgotPasswordPage() {
                             </div>
                         </form>
                     </div>
+                    )}
 
-                    <StatusLine text={successMsg ? 'Email dispatched' : isLoading ? 'Contacting server...' : 'Awaiting input'} variant={successMsg ? 'success' : isLoading ? 'active' : 'idle'} />
+                    <StatusLine
+                        text={unavailable ? 'Reset unavailable' : successMsg ? 'Email dispatched' : isLoading ? 'Contacting server...' : 'Awaiting input'}
+                        variant={unavailable ? 'error' : successMsg ? 'success' : isLoading ? 'active' : 'idle'}
+                    />
                 </div>
             </div>
         </div>

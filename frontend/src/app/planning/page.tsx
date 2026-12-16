@@ -96,7 +96,7 @@ import { toast } from 'sonner';
 import { cn, pluralize } from '@/lib/utils';
 import {
     format, startOfMonth, endOfMonth, addMonths, subMonths,
-    parseISO, differenceInDays, eachWeekOfInterval, addDays,
+    parseISO, differenceInDays, addDays,
     max as dateMax, min as dateMin,
     isAfter, startOfDay, endOfDay, startOfWeek, endOfWeek,
     eachDayOfInterval, isSameMonth, isSameDay, isToday,
@@ -107,10 +107,12 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useFocusFit } from '@/lib/hooks/use-skills';
 import { useGlobalPermission, usePermission } from '@/lib/hooks/use-permissions';
 import { useTeamAvailability } from '@/lib/hooks/use-calendar';
-import { computeStaffingConflicts, type ConflictOoo } from '@/lib/staffing-conflicts';
+import { computeStaffingConflicts, type ConflictOoo, groupConflictsByUser } from '@/lib/staffing-conflicts';
 import { rangeShift, sameRange, shiftIso, type DateRange } from '@/lib/gantt-drag';
 import { GanttDragTrack, formatRange } from '@/components/planning/gantt-drag-track';
-import { StaffingConflictMarker } from '@/components/planning/staffing-conflict-marker';
+import { GanttHeader } from '@/components/planning/gantt-header';
+import { ganttTodayPct, ganttTotalDays } from '@/lib/gantt-header';
+import { StaffingConflictMarker, conflictDates } from '@/components/planning/staffing-conflict-marker';
 import { RescheduleDialog } from '@/components/planning/reschedule-dialog';
 import { STATUS_PHASE_INDEX, ENGAGEMENT_STATUS_LABELS, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_TERMINAL, ENGAGEMENT_ACTIVE, ENGAGEMENT_UPCOMING, ENGAGEMENT_PIPELINE, ENGAGEMENT_APPROVED_TO } from '@/lib/engagement-status';
 import { Spinner } from '@/components/ui/spinner';
@@ -305,7 +307,7 @@ export default function PlanningPage() {
             setCurrentMonth(startOfMonth(parseISO(customRange.start)));
         }
     }, [timelineView, customRange?.start]);
-    const totalDays = Math.max(differenceInDays(viewEnd, viewStart), 1);
+    const totalDays = ganttTotalDays(viewStart, viewEnd);
 
     // ── Staffing conflicts ─────────────────────────────────────
     // OOO comes from team availability (calendar_view); without it only
@@ -331,33 +333,6 @@ export default function PlanningPage() {
         oooBlocks,
         { start: format(viewStart, 'yyyy-MM-dd'), end: format(viewEnd, 'yyyy-MM-dd') },
     ), [allEngagements, dragPreview, oooBlocks, viewStart, viewEnd]);
-
-    // Week markers for the timeline header
-    const weekMarkers = useMemo(() => {
-        return eachWeekOfInterval({ start: viewStart, end: viewEnd }, { weekStartsOn: 1 });
-    }, [viewStart, viewEnd]);
-
-    // Month labels for the header
-    const monthLabels = useMemo(() => {
-        const labels: { label: string; month: Date; left: number; width: number }[] = [];
-        let cursor = viewStart;
-        while (cursor < viewEnd) {
-            const mStart = dateMax([startOfMonth(cursor), viewStart]);
-            const mEnd = dateMin([endOfMonth(cursor), viewEnd]);
-            const leftDays = differenceInDays(mStart, viewStart);
-            const widthDays = differenceInDays(mEnd, mStart) + 1;
-            labels.push({
-                label: format(cursor, 'MMMM yyyy'),
-                month: startOfMonth(cursor),
-                left: (leftDays / totalDays) * 100,
-                // Clamped: totalDays counts whole days between the edges, so
-                // the last month's inclusive day count overshoots by one.
-                width: Math.min((widthDays / totalDays) * 100, 100 - (leftDays / totalDays) * 100),
-            });
-            cursor = addMonths(startOfMonth(cursor), 1);
-        }
-        return labels;
-    }, [viewStart, viewEnd, totalDays]);
 
     // Sort engagements: proposed first, then by start date
     const sortedEngagements = useMemo(() => {
@@ -424,6 +399,13 @@ export default function PlanningPage() {
         }
         return rows;
     }, [sortedEngagements, filterTypes, growthFitOnly, isManageRole, focusFitByEngagement, myFocusEngagementIds, customRange, conflictsOnly, conflicts, dragPreview?.id]);
+
+    // The inspector's conflict list: the selected engagement's entries from
+    // the same computation, grouped by person.
+    const selectedConflictsByUser = useMemo(() => {
+        const list = selectedEngagement ? conflicts.byEngagement.get(selectedEngagement.id) ?? [] : [];
+        return groupConflictsByUser(list);
+    }, [selectedEngagement, conflicts]);
 
     // Engagements in view with at least one conflict (the header count).
     const conflictedInView = useMemo(
@@ -611,11 +593,7 @@ export default function PlanningPage() {
     };
 
     // "Today" marker position
-    const todayPosition = useMemo(() => {
-        const today = new Date();
-        if (today < viewStart || today > viewEnd) return null;
-        return (differenceInDays(today, viewStart) / totalDays) * 100;
-    }, [viewStart, viewEnd, totalDays]);
+    const todayPosition = useMemo(() => ganttTodayPct(viewStart, viewEnd), [viewStart, viewEnd]);
 
     const nextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
     const prevMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
@@ -855,8 +833,10 @@ export default function PlanningPage() {
                 {/* ═══════ TIMELINE TAB ═══════ */}
                 {activeTab === 'timeline' && (
                     <div className="grid lg:grid-cols-4 gap-6">
-                        {/* View toggle + date-range picker */}
-                        <div className="lg:col-span-4 flex flex-wrap items-center justify-between gap-3">
+                        {/* View toggle + date-range picker. Spans the chart's columns (not
+                            the inspector's) so the range / jump controls end at the chart's
+                            right edge; on a narrow row they wrap, still right-aligned. */}
+                        <div className="lg:col-span-3 flex flex-wrap items-center gap-3">
                             <div className="flex flex-wrap items-center gap-2">
                             <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-lg p-1">
                                 {([{ id: 'gantt' as const, label: 'Gantt', icon: GanttChart }, { id: 'calendar' as const, label: 'Calendar', icon: CalendarDays }]).map(v => (
@@ -897,14 +877,14 @@ export default function PlanningPage() {
                             </Tooltip>
                             </TooltipProvider>
                             </div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex-1 min-w-[min(100%,560px)] flex flex-wrap items-center justify-end gap-2">
                                 <span className="text-xs text-slate-500">Custom range</span>
                                 <Input
                                     type="date"
                                     aria-label="Range start"
                                     value={customRange?.start || ''}
                                     onChange={e => setCustomRange(r => ({ start: e.target.value, end: r?.end || e.target.value }))}
-                                    className="h-8 w-[150px] bg-slate-900 border-slate-800 text-xs"
+                                    className="h-8 w-[150px] shrink-0 bg-slate-900 border-slate-800 text-xs"
                                 />
                                 <span className="text-slate-600 text-xs">→</span>
                                 <Input
@@ -912,7 +892,7 @@ export default function PlanningPage() {
                                     aria-label="Range end"
                                     value={customRange?.end || ''}
                                     onChange={e => setCustomRange(r => ({ start: r?.start || e.target.value, end: e.target.value }))}
-                                    className="h-8 w-[150px] bg-slate-900 border-slate-800 text-xs"
+                                    className="h-8 w-[150px] shrink-0 bg-slate-900 border-slate-800 text-xs"
                                 />
                                 {(customRange?.start || customRange?.end) && (
                                     <Button variant="ghost" size="sm" onClick={() => setCustomRange(null)} className="h-8 text-xs text-slate-400 hover:text-white">
@@ -926,7 +906,7 @@ export default function PlanningPage() {
                                             variant="outline"
                                             size="sm"
                                             role="combobox"
-                                            className="h-8 w-[380px] justify-between gap-2 border-slate-800 bg-slate-900 text-[11px] text-slate-300 hover:bg-slate-800/60"
+                                            className="h-8 basis-[180px] grow max-w-[380px] min-w-0 justify-between gap-2 border-slate-800 bg-slate-900 text-[11px] text-slate-300 hover:bg-slate-800/60"
                                         >
                                             <span className="flex items-center gap-1.5 truncate">
                                                 <Target className="h-3.5 w-3.5 text-slate-500 shrink-0" />
@@ -974,62 +954,18 @@ export default function PlanningPage() {
                                     </div>
                                 )}
                                 <CardContent className="p-0">
-                                    {/* Month labels header. Laid out like a row (200px name column,
-                                        then the track) so months and weeks sit over the bars below;
-                                        the name column holds the window controls. */}
-                                    <div className="flex items-stretch gap-3 px-3 border-l-2 border-l-transparent h-8 border-b border-slate-800 bg-slate-800/30">
-                                        <div className="w-[200px] shrink-0 flex items-center gap-1">
-                                            <Button aria-label={hasCustomRange ? 'Earlier range' : 'Previous month'} title={hasCustomRange ? 'Earlier range' : 'Previous month'}
-                                                variant="ghost" size="icon" onClick={() => shiftGantt(-1)} className="h-6 w-6 text-slate-400 hover:text-white">
-                                                <ChevronLeft className="h-4 w-4" />
-                                            </Button>
-                                            <Button variant="ghost" size="sm" onClick={() => centerGanttOn(new Date())}
-                                                title="Center on this month" className="h-6 px-2 text-[11px] text-slate-400 hover:text-white">
-                                                Today
-                                            </Button>
-                                            <Button aria-label={hasCustomRange ? 'Later range' : 'Next month'} title={hasCustomRange ? 'Later range' : 'Next month'}
-                                                variant="ghost" size="icon" onClick={() => shiftGantt(1)} className="h-6 w-6 text-slate-400 hover:text-white">
-                                                <ChevronRight className="h-4 w-4" />
-                                            </Button>
-                                        </div>
-                                        <div className="relative flex-1">
-                                            {monthLabels.map((m, i) => {
-                                                const centered = !hasCustomRange && isSameMonth(m.month, currentMonth);
-                                                return (
-                                                    <button key={i} type="button" onClick={() => centerGanttOn(m.month)}
-                                                        title={centered ? 'Centered' : `Center on ${m.label}`}
-                                                        aria-current={centered ? 'date' : undefined}
-                                                        className={cn(
-                                                            'absolute top-0 h-full flex items-center px-3 text-xs font-bold uppercase tracking-wider border-r border-slate-700/30 truncate transition-colors',
-                                                            centered ? 'text-white bg-primary/10' : 'text-white/60 hover:text-white hover:bg-slate-700/30',
-                                                        )}
-                                                        style={{ left: `${m.left}%`, width: `${m.width}%` }}
-                                                    >{m.label}</button>
-                                                );
-                                            })}
-                                        </div>
-                                    </div>
-
-                                    {/* Week tick marks */}
-                                    <div className="flex items-stretch gap-3 px-3 border-l-2 border-l-transparent h-6 border-b border-slate-800/80 bg-slate-900/30">
-                                        <div className="w-[200px] shrink-0" />
-                                        <div className="relative flex-1">
-                                            {weekMarkers.map((w, i) => {
-                                                const pct = (differenceInDays(w, viewStart) / totalDays) * 100;
-                                                if (pct < 0 || pct > 100) return null;
-                                                return (
-                                                    <div key={i} className="absolute top-0 h-full border-l border-slate-700/30 flex items-center pl-1.5"
-                                                        style={{ left: `${pct}%` }}>
-                                                        {/* No label in the last sliver: it would run past the edge. */}
-                                                        {pct <= 96 && <span className="text-[9px] text-slate-600 font-medium whitespace-nowrap">{format(w, 'MMM d')}</span>}
-                                                    </div>
-                                                );
-                                            })}
-                                            {todayPosition !== null && (
-                                                <div className="absolute top-0 h-full w-0.5 bg-red-500 z-10" style={{ left: `${todayPosition}%` }} />
-                                            )}
-                                        </div>
-                                    </div>
+                                    {/* Month + week header rows, laid out like the engagement rows
+                                        (200px name column, then the track); the name column holds
+                                        the window controls. */}
+                                    <GanttHeader
+                                        viewStart={viewStart}
+                                        viewEnd={viewEnd}
+                                        centeredMonth={hasCustomRange ? null : currentMonth}
+                                        onShift={shiftGantt}
+                                        onCenter={centerGanttOn}
+                                        shiftUnit={hasCustomRange ? 'range' : 'month'}
+                                        rowClassName="gap-3 px-3 border-l-2 border-l-transparent"
+                                    />
 
                                     {/* Engagement type filter chips */}
                                     {visibleTypes.length > 0 && (
@@ -1373,6 +1309,45 @@ export default function PlanningPage() {
                                                     </div>
                                                 )}
                                             </div>
+
+                                            {/* Staffing conflicts (same computation as the row markers, so
+                                                clipped to the visible window); hidden when there are none. */}
+                                            {selectedConflictsByUser.length > 0 && (
+                                                <div className="space-y-2">
+                                                    <p className="flex items-center gap-1.5 text-xs text-amber-400 font-medium uppercase tracking-wider">
+                                                        <UserX className="h-3 w-3" /> Staffing conflicts
+                                                        <span className="normal-case tracking-normal text-[10px] font-normal text-slate-500">in view</span>
+                                                    </p>
+                                                    <div className="space-y-1.5">
+                                                        {selectedConflictsByUser.map(({ userId, name, items }) => (
+                                                            <div key={userId} className="rounded-lg border border-amber-500/20 bg-slate-950/50 p-2.5">
+                                                                <p className="text-xs font-medium text-white">{name}</p>
+                                                                <ul className="mt-1 space-y-1">
+                                                                    {items.map((c, i) => {
+                                                                        const other = c.kind === 'double' ? allEngagements.find(e => e.id === c.other_engagement_id) : undefined;
+                                                                        return (
+                                                                            <li key={i} className="text-[10px] text-slate-500">
+                                                                                {c.kind === 'ooo'
+                                                                                    ? <span className="text-slate-400">Out of office{c.ooo_title ? ` (${c.ooo_title})` : ''}</span>
+                                                                                    : <>Also on{' '}
+                                                                                        {other ? (
+                                                                                            <button type="button" onClick={() => setSelectedEngagement(other)}
+                                                                                                title={`Select ${other.name}`}
+                                                                                                className="text-primary hover:text-primary/80 hover:underline">
+                                                                                                {c.other_engagement_name}
+                                                                                            </button>
+                                                                                        ) : <span className="text-slate-300">{c.other_engagement_name}</span>}
+                                                                                    </>}
+                                                                                <span className="block">{conflictDates(c)}</span>
+                                                                            </li>
+                                                                        );
+                                                                    })}
+                                                                </ul>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            )}
 
                                             {/* Phase breakdown */}
                                             {selectedEngagement.phases?.length > 0 && (

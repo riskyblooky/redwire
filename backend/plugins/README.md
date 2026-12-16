@@ -72,6 +72,20 @@ each synced dir carries a `.plugin-managed` marker so the cleanup
 pass only touches what it owns (hand-authored routes at
 `src/app/plugins/foo/page.tsx` are safe).
 
+### Shared layout for plugin pages
+
+`frontend/src/app/plugins/layout.tsx` wraps every `/plugins/<slug>/...`
+page in the app shell (sidebar, top bar) with the plugin's name and
+description as the page header. Plugin pages render **body content
+only** — don't wrap them in `DashboardLayout` or add your own `<h1>`.
+The layout asks `GET /plugins/pages/{slug}` for the plugin's state and,
+instead of your page, shows one consistent state when the plugin is
+disabled, failed to load, is waiting for a backend restart, or the
+user lacks its `required_permissions`. A page that throws while
+rendering is caught by `app/plugins/error.tsx` inside the same frame.
+Hand-authored routes under `src/app/plugins/` with no matching plugin
+get the shell without the header.
+
 ### Extension slots (how plugins inject into core pages)
 
 Core pages call `<PluginSlot slot="engagement.tabs" props={...} />`
@@ -180,6 +194,44 @@ The frontend admin page invalidates `['plugins']`,
 every consumer refetches immediately — if you add a new query that
 depends on plugin state, invalidate the same keys or your surface
 will lag until its staleTime elapses.
+
+### What needs a backend restart
+
+Takes effect at once: disabling a plugin, re-enabling one that was
+loaded at startup, and settings (plugins read them per call).
+
+Needs a restart: enabling a plugin that was disabled at startup (its
+code never ran), installing a plugin (a new directory), upgrading one
+(the `plugin.yaml` version on disk differs from the loaded one),
+removing one, and changing a setting the manifest marks
+`restart_required: true`:
+
+```yaml
+settings:
+  - key: POOL_SIZE
+    type: number
+    restart_required: true   # read once in setup()
+```
+
+Admin → Plugins shows a **Backend restart required** banner listing
+the pending plugins and why. Nothing is stored for the first four: each
+worker compares the enabled flag and the plugin directory with what it
+loaded, so the banner clears itself after a restart. A changed
+`restart_required` setting is a timestamp in Redis
+(`rw:plugins:restart_settings`), pending while newer than the worker's
+start.
+
+### Runtime health
+
+`GET /plugins/health` (`manage_plugins`, read-only admins included)
+reports, per plugin: `status` (`loaded`, `failed`, `disabled`,
+`pending_restart`), the load error as a one-line summary (no
+traceback; credentials in URLs and `password=` / `token=`-style values
+redacted — the full trace is in the backend log), the pending-restart
+reasons, whether its plugin-branch migrations are applied
+(`none` / `applied` / `pending` / `unknown`), how many routes were
+mounted, and which event-bus events it subscribed to. The Plugins tab
+shows these on each plugin card.
 
 ## Event hooks
 

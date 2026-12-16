@@ -8,7 +8,7 @@ from typing import Any, Optional
 
 from pydantic import ConfigDict
 
-from schemas.base import ResponseModel
+from schemas.base import Instant, ResponseModel
 from pydantic import BaseModel
 from pydantic import Field
 from schemas._field_limits import LONG_TEXT, PLUGIN_SETTING_KEY
@@ -86,3 +86,72 @@ class PluginSettingUpdate(BaseModel):
 
 class PluginSettingsUpdate(BaseModel):
     settings: list[PluginSettingUpdate]
+
+
+# ── Runtime health (GET /plugins/health) ─────────────────────────────
+
+class PluginPendingReason(ResponseModel):
+    # enabled | installed | upgraded | removed | settings
+    code: str
+    message: str
+
+
+class PluginPending(ResponseModel):
+    id: str
+    name: str
+    reasons: list[PluginPendingReason]
+
+
+class PluginMigrationHealth(ResponseModel):
+    # none | applied | pending | unknown
+    status: str
+    heads: list[str] = []
+    current: list[str] = []
+
+
+class PluginRouteHealth(ResponseModel):
+    provided: bool
+    registered: bool
+    count: int
+
+
+class PluginEventHealth(ResponseModel):
+    provided: bool
+    count: int
+    events: list[str]
+
+
+class PluginHealthEntry(ResponseModel):
+    id: str
+    slug: str
+    name: str
+    version: Optional[str] = None
+    # loaded | failed | disabled | pending_restart
+    status: str
+    enabled: bool
+    loaded: bool
+    # One line, no traceback, credentials redacted (utils/plugin_health).
+    error: Optional[str] = None
+    pending_restart: bool
+    pending_reasons: list[PluginPendingReason]
+    migrations: PluginMigrationHealth
+    routes: PluginRouteHealth
+    event_handlers: PluginEventHealth
+
+
+class PluginHealth(ResponseModel):
+    restart_required: bool
+    pending: list[PluginPending]
+    booted_at: Instant
+    plugins: list[PluginHealthEntry]
+
+
+class PluginPageInfo(ResponseModel):
+    """What the shared /plugins/<slug> layout renders around a plugin page."""
+    slug: str
+    # active | disabled | failed | pending_restart | forbidden | not_found
+    status: str
+    plugin_id: Optional[str] = None
+    name: Optional[str] = None
+    version: Optional[str] = None
+    description: Optional[str] = None

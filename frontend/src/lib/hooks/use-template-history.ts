@@ -65,6 +65,8 @@ export interface TemplateUseRecord {
     created_by_username: string | null;
     created_by_full_name: string | null;
     created_by_profile_photo: string | null;
+    /** The template's revision when this was made (a runbook's: derived
+     *  from when the test case was created). */
     source_template_revision: number | null;
 }
 
@@ -112,9 +114,10 @@ export function useTemplateRevisionDiff(
     });
 }
 
-/** Where used: findings / test cases made from a template, in engagements the
- *  viewer can see (the total counts the same rows). */
-export function useTemplateUsage(kind: 'finding' | 'testcase', id: string | null | undefined,
+/** Where used: findings / test cases made from a template, or the test cases
+ *  a runbook's applications created (grouped by engagement), in engagements
+ *  the viewer can see (the total counts the same rows). */
+export function useTemplateUsage(kind: TemplateHistoryKind, id: string | null | undefined,
     params: { q?: string; page?: number; pageSize?: number } = {}) {
     const { q, page = 1, pageSize = 25 } = params;
     return useQuery({

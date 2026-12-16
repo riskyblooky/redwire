@@ -57,6 +57,7 @@ import { Tag as TagIcon, User as UserIcon, X } from 'lucide-react';
 import { useUsers } from '@/lib/hooks/use-users';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { ListPagination } from '@/components/ui/list-pagination';
+import { ResultCount } from '@/components/ui/result-count';
 import { useHasPermissionSomewhere } from '@/lib/hooks/use-engagements';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
@@ -298,6 +299,7 @@ function FindingsList() {
                                     className="pl-10 bg-slate-800/50 border-slate-700 text-white focus:ring-red-500 focus:border-red-500"
                                 />
                             </div>
+                            {!isLoading && !error && <ResultCount count={total} total={facets?.total} noun="finding" className="self-center" />}
                         </div>
                         <ListFilterBar
                             scope={scope}

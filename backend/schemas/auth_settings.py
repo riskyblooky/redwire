@@ -95,6 +95,13 @@ class AuthProvidersResponse(BaseModel):
     saml_login_url: Optional[str] = None
 
 
+class SignInOptions(ResponseModel):
+    """Public ``GET /auth/sign-in-options``: what the sign-in pages may link
+    to. Two booleans only; nothing about how SMTP or the codes are set up."""
+    password_reset_available: bool
+    registration_available: bool
+
+
 class SmtpSettings(BaseModel):
     """SMTP / email configuration submitted by admin."""
     enabled: bool = False

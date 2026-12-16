@@ -34,7 +34,7 @@ import {
 } from '@/components/ui/table';
 import { CustomFieldListHeads, CustomFieldListCells } from '@/components/custom-fields/custom-field-list-columns';
 import { Plus, Search, Eye, Pencil, Trash2, Server, MessageSquare, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
-import { useAssetsPage, useDeleteAsset } from '@/lib/hooks/use-assets';
+import { useAssetFacets, useAssetsPage, useDeleteAsset } from '@/lib/hooks/use-assets';
 import type { Asset } from '@/lib/types';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { toSkipLimit, type ParamSpec } from '@/lib/list-params';
@@ -49,6 +49,7 @@ import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { ListPagination } from '@/components/ui/list-pagination';
+import { ResultCount } from '@/components/ui/result-count';
 import { toast } from 'sonner';
 import { useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
@@ -172,6 +173,7 @@ function AssetsList() {
     }, referencesReady);
     const assets = page?.rows ?? [];
     const total = page?.total ?? 0;
+    const { data: facets } = useAssetFacets();
     const deleteAsset = useDeleteAsset();
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
@@ -238,14 +240,17 @@ function AssetsList() {
                 {/* Search and Filters */}
                 <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
                     <CardContent className="pt-6 space-y-4">
-                        <div className="relative">
-                            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
-                            <Input
-                                placeholder="Search assets…"
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                className="pl-10 bg-slate-800/50 border-slate-700 text-white"
-                            />
+                        <div className="flex gap-4">
+                            <div className="relative flex-1">
+                                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
+                                <Input
+                                    placeholder="Search assets…"
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                    className="pl-10 bg-slate-800/50 border-slate-700 text-white"
+                                />
+                            </div>
+                            {!isLoading && !error && <ResultCount count={total} total={facets?.total} noun="asset" className="self-center" />}
                         </div>
                         <ListFilterBar
                             scope={scope}

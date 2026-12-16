@@ -9,11 +9,12 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Briefcase, Bug, CheckSquare, Pin, PinOff, X, type LucideIcon } from 'lucide-react';
+import { BookOpen, Briefcase, Bug, CheckSquare, Pin, PinOff, Sparkles, X, type LucideIcon } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { usePins } from '@/lib/hooks/use-ui-preferences';
+import { useChangelogDot } from '@/lib/hooks/use-changelog';
 import {
     RECENTS_EVENT, forgetRecent, groupNav, readRecents, visibleRecents,
     type PinnedItem, type RecentItem, type RecordKind,
@@ -64,16 +65,18 @@ interface ItemProps {
     /** Hover action (pin / unpin / forget), shown when expanded. */
     action?: { icon: LucideIcon; label: string; onClick: () => void };
     small?: boolean;
+    /** Unseen marker: a dot after the label (on the icon when collapsed). */
+    dot?: string;
 }
 
-function NavRow({ href, icon: Icon, label, hint, active, expanded, activeClass, badge, action, small }: ItemProps) {
+function NavRow({ href, icon: Icon, label, hint, active, expanded, activeClass, badge, action, small, dot }: ItemProps) {
     const row = (
         <div className="group relative">
             <Link
                 href={href}
-                aria-label={expanded ? undefined : label}
+                aria-label={dot ? `${label} (${dot})` : expanded ? undefined : label}
                 className={cn(
-                    'flex items-center gap-3 rounded-lg px-3 font-medium transition-colors',
+                    'relative flex items-center gap-3 rounded-lg px-3 font-medium transition-colors',
                     small ? 'py-1.5 text-xs' : 'py-2 text-sm',
                     active
                         ? cn(activeClass ?? 'bg-primary hover:bg-primary/90 text-white', 'shadow-lg')
@@ -86,7 +89,11 @@ function NavRow({ href, icon: Icon, label, hint, active, expanded, activeClass, 
                     <>
                         <span className="flex-1 truncate">{label}</span>
                         {badge && <Badge variant="secondary" className="ml-auto">{badge}</Badge>}
+                        {dot && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden />}
                     </>
+                )}
+                {!expanded && dot && (
+                    <span className="absolute left-7 top-1 h-2 w-2 rounded-full bg-primary ring-2 ring-slate-900" aria-hidden />
                 )}
             </Link>
             {expanded && action && (
@@ -111,7 +118,7 @@ function NavRow({ href, icon: Icon, label, hint, active, expanded, activeClass, 
         <Tooltip>
             <TooltipTrigger asChild>{row}</TooltipTrigger>
             <TooltipContent side="right" sideOffset={8}>
-                {label}{hint && <span className="ml-1 text-slate-400">· {hint}</span>}
+                {label}{(hint || dot) && <span className="ml-1 text-slate-400">· {hint ?? dot}</span>}
             </TooltipContent>
         </Tooltip>
     );
@@ -267,6 +274,28 @@ export function SidebarNav({ items, sections, pluginItems, pathname, expanded, u
                         ))}
                     </div>
                 )}
+            </nav>
+        </TooltipProvider>
+    );
+}
+
+/** The sidebar footer: Help, and What's New with a dot while the running
+ *  release's notes are unopened (cleared by visiting /changelog). */
+export function SidebarFooterLinks({ pathname, expanded }: { pathname: string | null; expanded: boolean }) {
+    const unseen = useChangelogDot();
+    return (
+        <TooltipProvider delayDuration={150}>
+            <nav className="space-y-0.5" aria-label="Help and release notes">
+                <NavRow href="/help" icon={BookOpen} label="Help" active={isActivePath(pathname, '/help')} expanded={expanded} small />
+                <NavRow
+                    href="/changelog"
+                    icon={Sparkles}
+                    label="What's New"
+                    dot={unseen ? 'new release' : undefined}
+                    active={isActivePath(pathname, '/changelog')}
+                    expanded={expanded}
+                    small
+                />
             </nav>
         </TooltipProvider>
     );

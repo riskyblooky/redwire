@@ -8,9 +8,11 @@ GET    /plugins/{id}/settings — Get plugin settings
 PUT    /plugins/{id}/settings — Update plugin settings
 GET    /plugins/nav-items     — Get all nav items from active plugins
 GET    /plugins/widgets       — Get all widget defs from active plugins
+GET    /plugins/health        — Per-plugin runtime health + pending restart
+GET    /plugins/pages/{slug}  — Name and state for the shared plugin page layout
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import Optional
@@ -93,6 +95,32 @@ async def get_plugin_extensions(
     slot to ask for.
     """
     return await plugin_registry.get_extensions(slot, current_user, db, engagement_id=engagement_id)
+
+
+@router.get("/health", response_model=plugin_schemas.PluginHealth, dependencies=[Depends(require_global_perm_read(Permission.MANAGE_PLUGINS))])
+async def get_plugin_health(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Each plugin's runtime state (loaded / failed / disabled / pending
+    restart), its migrations, mounted routes and event-bus handlers, and the
+    changes that wait for a backend restart. Same gate as the plugin list.
+    Errors are one-line summaries; tracebacks stay in the server log."""
+    from utils.plugin_health import build_health
+    return await build_health(plugin_registry, db)
+
+
+@router.get("/pages/{slug}", response_model=plugin_schemas.PluginPageInfo)
+async def get_plugin_page_info(
+    slug: str = Path(..., max_length=100),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """The plugin's name and whether its page can be used, for the shared
+    ``/plugins/<slug>`` layout. Any signed-in user: it is the same UI
+    metadata the sidebar shows; the load error is never included."""
+    from utils.plugin_health import page_info
+    return await page_info(plugin_registry, slug, current_user, db)
 
 
 # ── Plugin details ───────────────────────────────────────────────────
@@ -231,6 +259,18 @@ async def update_plugin_settings(
     # Build schema lookup
     schema_map = {s["key"]: s for s in plugin.manifest.settings}
 
+    # Settings the manifest marks restart_required only apply on restart:
+    # note which ones actually change so the Plugins tab can say so.
+    restart_keys = {k for k, sch in schema_map.items() if sch.get("restart_required")}
+    before: dict = {}
+    if restart_keys:
+        rows = (await db.execute(
+            select(PluginSetting).where(PluginSetting.plugin_id == plugin_id,
+                                        PluginSetting.key.in_(restart_keys))
+        )).scalars().all()
+        before = {r.key: r.value for r in rows}
+    changed_restart: list[str] = []
+
     for setting in body.settings:
         if setting.key not in schema_map:
             continue
@@ -241,7 +281,15 @@ async def update_plugin_settings(
 
         is_secret = schema_map[setting.key].get("type") == "secret"
 
+        if setting.key in restart_keys:
+            old = before.get(setting.key, schema_map[setting.key].get("default"))
+            if (old or None) != (setting.value or None) and setting.key not in changed_restart:
+                changed_restart.append(setting.key)
+
         await upsert_plugin_setting(db, plugin_id, setting.key, setting.value, is_secret)
 
     await db.commit()
+    if changed_restart and plugin.loaded:
+        from utils.plugin_health import mark_settings_restart
+        await mark_settings_restart(plugin_id, changed_restart, plugin_registry.booted_at)
     return await _settings_view(plugin, db)

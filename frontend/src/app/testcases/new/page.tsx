@@ -45,6 +45,9 @@ import { cn } from '@/lib/utils';
 import { TechniquePicker } from '@/components/ui/technique-picker';
 import { CustomFieldsForm } from '@/components/custom-fields/custom-fields-form';
 import { apiErrorMessage } from '@/lib/api';
+import {
+    hasTemplateTokens, resolveTemplateVariables, unresolvedSummary, type TemplateTextFields,
+} from '@/lib/hooks/use-template-variables';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Spinner, PageLoader } from '@/components/ui/spinner';
@@ -66,6 +69,22 @@ export default function NewTestCasePage() {
     // The last template applied: sent as template_id so the test case
     // remembers it ("where used", "template changed since").
     const [templateId, setTemplateId] = useState<string | undefined>(undefined);
+    // Template variables ({{ client.name }} …) are filled in by the backend
+    // when the template is applied (if an engagement is picked), else on
+    // create. The engagement of the last resolve:
+    const [varsResolvedFor, setVarsResolvedFor] = useState<string | null>(null);
+    const resolveVars = async (fields: TemplateTextFields, engagementId: string) => {
+        try {
+            const r = await resolveTemplateVariables(engagementId, fields);
+            setVarsResolvedFor(engagementId);
+            const msg = unresolvedSummary(r);
+            if (msg) toast.warning(msg);
+            return r.fields;
+        } catch (error) {
+            toast.error(apiErrorMessage(error, "Couldn't fill in the template variables"));
+            return null;
+        }
+    };
 
     // Find parent test case name for display
     const parentTestCase = parentIdParam ? allTestCases.find(tc => tc.id === parentIdParam) : null;
@@ -101,16 +120,25 @@ export default function NewTestCasePage() {
         setFormData(prev => ({ ...prev, [field]: value }));
     };
 
-    const applyTemplate = (template: PickerTemplate) => {
+    const applyTemplate = async (template: PickerTemplate) => {
         if (template) {
             setTemplateId(template.id);
+            let text: TemplateTextFields = {
+                title: template.title, description: template.description,
+                steps: template.steps, expected_result: template.expected_result,
+            };
+            setVarsResolvedFor(null);
+            if (formData.engagement_id && Object.values(text).some(hasTemplateTokens)) {
+                const resolved = await resolveVars(text, formData.engagement_id);
+                if (resolved) text = { ...text, ...resolved };
+            }
             setFormData(prev => ({
                 ...prev,
-                title: template.title,
+                title: text.title || '',
                 category: template.category ?? '', // always set on a test-case template
-                description: template.description,
-                steps: template.steps || '',
-                expected_result: template.expected_result || '',
+                description: text.description || '',
+                steps: text.steps || '',
+                expected_result: text.expected_result || '',
                 attack_technique_ids: (template.attack_technique_ids?.length ?? 0) > 0
                     ? template.attack_technique_ids
                     : prev.attack_technique_ids,
@@ -139,9 +167,30 @@ export default function NewTestCasePage() {
             return;
         }
 
+        // Made from a template: fill in variables still in the text when the
+        // engagement changed since the last resolve (or none ran).
+        let text: TemplateTextFields = {
+            title: formData.title, description: formData.description,
+            steps: formData.steps, expected_result: formData.expected_result,
+        };
+        if (templateId && varsResolvedFor !== formData.engagement_id) {
+            const pending = Object.fromEntries(
+                Object.entries(text).filter(([, v]) => hasTemplateTokens(v))) as TemplateTextFields;
+            if (Object.keys(pending).length) {
+                const resolved = await resolveVars(pending, formData.engagement_id);
+                if (!resolved) return;
+                text = { ...text, ...resolved };
+                setFormData(prev => ({ ...prev, ...Object.fromEntries(Object.entries(resolved).map(([k, v]) => [k, v ?? ''])) }));
+            }
+        }
+
         try {
             const submitData = {
                 ...formData,
+                title: text.title || '',
+                description: text.description || '',
+                steps: text.steps || '',
+                expected_result: text.expected_result || '',
                 parent_id: formData.parent_id || null,
                 tag_ids: formData.tag_ids || [],
                 attack_technique_ids: formData.attack_technique_ids || [],

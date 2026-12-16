@@ -1,13 +1,14 @@
 'use client';
 
 /**
- * "Where used": the findings / test cases made from a template, opened from
- * the library's Used column. Lists only records in engagements the viewer
- * can see; the count in the header is the same set. Rows made from an older
- * revision than the template's current one are marked.
+ * "Where used": the findings / test cases made from a template, or the test
+ * cases a runbook's applications created (grouped by engagement), opened
+ * from the library's Used column. Lists only records in engagements the
+ * viewer can see; the count in the header is the same set. Rows made from an
+ * older revision than the template's current one are marked.
  */
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import Link from 'next/link';
 import { History, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -16,7 +17,7 @@ import { Input } from '@/components/ui/input';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { Spinner } from '@/components/ui/spinner';
 import { useDebounce } from '@/lib/hooks/use-debounce';
-import { useTemplateRevisions, useTemplateUsage } from '@/lib/hooks/use-template-history';
+import { useTemplateRevisions, useTemplateUsage, type TemplateHistoryKind } from '@/lib/hooks/use-template-history';
 import { formatDate } from '@/lib/dates';
 import { SEVERITY_BADGE } from '@/lib/severity';
 import { parseUTCDate, pluralize } from '@/lib/utils';
@@ -24,7 +25,7 @@ import { parseUTCDate, pluralize } from '@/lib/utils';
 export function TemplateUsageDialog({
     kind, templateId, templateName, usageCount, open, onOpenChange,
 }: {
-    kind: 'finding' | 'testcase';
+    kind: TemplateHistoryKind;
     templateId: string | null;
     templateName?: string;
     /** The library's Used counter (times applied, across all engagements). */
@@ -41,6 +42,10 @@ export function TemplateUsageDialog({
     const items = usage.data?.items ?? [];
     const total = usage.data?.total ?? 0;
     const noun = kind === 'finding' ? 'finding' : 'test case';
+    const source = kind === 'runbook' ? 'runbook' : 'template';
+    // A runbook makes a batch of test cases per engagement: list them under
+    // an engagement heading (the server sorts them together).
+    const grouped = kind === 'runbook';
     const href = (r: (typeof items)[number]) => kind === 'finding'
         ? `/findings/${r.id}${r.engagement_id ? `?engagementId=${r.engagement_id}` : ''}`
         : `/testcases/${r.id}${r.engagement_id ? `?engagementId=${r.engagement_id}` : ''}`;
@@ -53,7 +58,7 @@ export function TemplateUsageDialog({
                     <DialogDescription>
                         {templateName ? <>&ldquo;{templateName}&rdquo;: </> : null}
                         {usage.isLoading ? 'loading…' : (
-                            <>{total} {pluralize(total, noun)} you can see {total === 1 ? 'was' : 'were'} made from it</>
+                            <>{total} {pluralize(total, noun)} you can see {total === 1 ? 'was' : 'were'} {kind === 'runbook' ? 'created by applying it' : 'made from it'}</>
                         )}
                         {typeof usageCount === 'number' && <> · applied {usageCount} {pluralize(usageCount, 'time')} in all</>}.
                     </DialogDescription>
@@ -69,27 +74,39 @@ export function TemplateUsageDialog({
                         <div className="flex justify-center py-10"><Spinner size="lg" className="text-primary" /></div>
                     ) : items.length === 0 ? (
                         <p className="text-sm text-muted-foreground text-center py-10">
-                            {q ? `No ${noun}s match.` : `No ${noun}s you can see were made from this template.`}
+                            {q ? `No ${noun}s match.` : `No ${noun}s you can see were made from this ${source}.`}
                         </p>
                     ) : (
                         <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800">
-                            {items.map(r => {
+                            {items.map((r, i) => {
                                 const outdated = current != null && (r.source_template_revision == null || r.source_template_revision < current);
+                                const heading = grouped && (i === 0 || items[i - 1].engagement_id !== r.engagement_id);
                                 return (
-                                    <li key={r.id} className="px-3 py-2 flex items-center gap-3 hover:bg-accent">
+                                    <Fragment key={r.id}>
+                                    {heading && (
+                                        <li className="px-3 py-1.5 bg-slate-900/60 text-xs font-semibold text-slate-300 flex items-center gap-2">
+                                            {r.engagement_id ? (
+                                                <Link href={`/engagements/${r.engagement_id}?tab=testcases`} className="hover:underline truncate">
+                                                    {r.engagement_name || 'Engagement'}
+                                                </Link>
+                                            ) : <span>No engagement</span>}
+                                            {r.client_name && <span className="font-normal text-muted-foreground truncate">{r.client_name}</span>}
+                                        </li>
+                                    )}
+                                    <li className="px-3 py-2 flex items-center gap-3 hover:bg-accent">
                                         <div className="min-w-0 flex-1">
                                             <Link href={href(r)} className="text-sm font-medium text-white hover:underline truncate block">
                                                 {r.title}
                                             </Link>
                                             <div className="text-xs text-muted-foreground truncate">
-                                                {[r.client_name, r.engagement_name].filter(Boolean).join(' · ') || '—'}
-                                                {' · '}{formatDate(parseUTCDate(r.created_at))}
+                                                {grouped ? null : <>{[r.client_name, r.engagement_name].filter(Boolean).join(' · ') || '—'}{' · '}</>}
+                                                {formatDate(parseUTCDate(r.created_at))}
                                                 {r.created_by_username ? ` · ${r.created_by_full_name || r.created_by_username}` : ''}
                                             </div>
                                         </div>
                                         {outdated && (
                                             <Badge variant="outline" className="gap-1 text-[10px] border-amber-500/30 text-amber-400 bg-amber-500/10"
-                                                title="The template has changed since this was made">
+                                                title={`The ${source} has changed since this was made`}>
                                                 <History className="h-3 w-3" /> older revision
                                             </Badge>
                                         )}
@@ -97,6 +114,7 @@ export function TemplateUsageDialog({
                                             <Badge variant="outline" className={SEVERITY_BADGE[r.severity]}>{r.severity}</Badge>
                                         )}
                                     </li>
+                                    </Fragment>
                                 );
                             })}
                         </ul>

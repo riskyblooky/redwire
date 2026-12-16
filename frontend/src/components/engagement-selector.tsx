@@ -34,7 +34,9 @@ export default function EngagementSelector() {
     const { error: selectedError } = useEngagement(hasSelection ? selectedEngagementId : '');
     const [open, setOpen] = useState(false);
 
-    // Only show on dashboard, engagements, findings, assets, testcases and stats pages
+    // The scope applies on the dashboard, engagements, findings, assets, test
+    // cases and stats. Elsewhere the selector stays in place, disabled, so the
+    // header doesn't shift between pages.
     const isDashboard = pathname === '/dashboard';
     const isEngagements = pathname?.startsWith('/engagements');
     const isFindings = pathname?.startsWith('/findings');
@@ -111,18 +113,19 @@ export default function EngagementSelector() {
         }
     };
 
-    if (!shouldShow || isLoading) {
-        return null;
-    }
+    const disabled = !shouldShow || isLoading;
 
     return (
-        <Popover open={open} onOpenChange={setOpen}>
+        // Disabled buttons take no pointer events, so the hint sits on a wrapper.
+        <span className="inline-flex" title={!shouldShow ? "The engagement scope doesn't apply on this page" : undefined}>
+        <Popover open={open && !disabled} onOpenChange={o => setOpen(o && !disabled)}>
             <PopoverTrigger asChild>
                 <Button
                     variant="outline"
                     role="combobox"
-                    aria-expanded={open}
-                    className="w-[280px] justify-between bg-slate-900 border-slate-700 text-white font-normal hover:bg-slate-800 hover:text-white"
+                    aria-expanded={open && !disabled}
+                    disabled={disabled}
+                    className="w-[280px] justify-between bg-slate-900 border-slate-700 text-white font-normal hover:bg-slate-800 hover:text-white disabled:opacity-50"
                 >
                     <div className="flex items-center gap-2 min-w-0">
                         <Briefcase className="h-4 w-4 shrink-0" />
@@ -199,5 +202,6 @@ export default function EngagementSelector() {
                 </Command>
             </PopoverContent>
         </Popover>
+        </span>
     );
 }

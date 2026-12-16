@@ -92,6 +92,65 @@ _PAGE_ARGS = ('q', 'skip', 'limit')
 _OPTIONAL_ENGAGEMENT = {'type': 'string',
                         'description': 'The engagement UUID. Omit to list across every engagement you can see.'}
 
+# ── template revision history, "where used", "changed since" ──────────────
+_REVISION_FIELDS = ('revision', 'event', 'changed_fields', 'created_at', 'created_by_username', 'created_by_full_name')
+_USAGE_FIELDS = ('id', 'title', 'engagement_id', 'engagement_name', 'client_name', 'severity', 'status',
+                 'created_at', 'created_by_username', 'source_template_revision')
+_REVISION_PAGE = {'sort_order': {'type': 'string', 'enum': ['asc', 'desc'],
+                                 'description': 'desc = newest revision first (default), asc = oldest first'},
+                  'skip': _PAGE_PROPS['skip'], 'limit': _PAGE_PROPS['limit']}
+_DIFF_PROPS = {'from_revision': {'type': 'integer', 'minimum': 1,
+                                 'description': 'Older revision number (default: the one before to_revision)'},
+               'to_revision': {'type': 'integer', 'minimum': 1,
+                               'description': 'Newer revision number (default: the latest)'}}
+_DRIFT_FIELDS = ('template_id', 'template_title', 'template_status', 'visible', 'created_from_revision',
+                 'current_revision', 'changed', 'changed_fields')
+
+
+def _template_history_tools(kind: str, noun: str, root: str, id_arg: str) -> list:
+    """Revisions, revision diff and "where used" for one template library."""
+    the_id = {id_arg: {'type': 'string', 'description': f'The {noun} UUID'}}
+    made = ('findings' if kind == 'finding' else 'test cases')
+    tool = {'finding': 'finding_template', 'testcase': 'testcase_template', 'runbook': 'runbook'}[kind]
+    return [
+        ToolSpec(
+            name=f'list_{tool}_revisions',
+            description=(f"List a {noun}'s published revisions (a new one each time a published {noun} is "
+                         f"published or edited with different content): revision number, event (published / "
+                         f"edited / baseline), the fields it changed, who and when. Newest first. Only {noun}s "
+                         f"you can see."),
+            input_schema={'type': 'object', 'properties': {**the_id, **_REVISION_PAGE}, 'required': [id_arg]},
+            method='GET',
+            path=f'/{root}/{{{id_arg}}}/revisions',
+            query=('sort_order', 'skip', 'limit'),
+            fields=_REVISION_FIELDS,
+        ),
+        ToolSpec(
+            name=f'get_{tool}_revision_diff',
+            description=(f"Field-level changes between two revisions of a {noun} (each change: field, before, "
+                         f"after). With no revision numbers it compares the latest revision with the one before; "
+                         f"list_{tool}_revisions gives the numbers."),
+            input_schema={'type': 'object', 'properties': {**the_id, **_DIFF_PROPS}, 'required': [id_arg]},
+            method='GET',
+            path=f'/{root}/{{{id_arg}}}/revisions/diff',
+            query=('from_revision', 'to_revision'),
+            fields=('template_id', 'changes'),
+        ),
+        ToolSpec(
+            name=f'list_{tool}_usage',
+            description=(f"Where used: the {made} made from this {noun}"
+                         + (" (by applying it to an engagement), grouped by engagement" if kind == 'runbook' else "")
+                         + f", only in engagements where you may view {made}. source_template_revision is the "
+                         f"{noun} revision current when each was made (older than the latest = made from an "
+                         f"older version). Search titles with q."),
+            input_schema={'type': 'object', 'properties': {**the_id, **_PAGE_PROPS}, 'required': [id_arg]},
+            method='GET',
+            path=f'/{root}/{{{id_arg}}}/usage',
+            query=_PAGE_ARGS,
+            fields=_USAGE_FIELDS,
+        ),
+    ]
+
 
 TOOLS: list[ToolSpec] = [
     ToolSpec(
@@ -894,6 +953,36 @@ TOOLS: list[ToolSpec] = [
                       'required': ['runbook_id']},
         method='GET',
         path='/runbooks/{runbook_id}',
+    ),
+    *_template_history_tools('finding', 'finding template', 'finding-templates', 'template_id'),
+    *_template_history_tools('testcase', 'test case template', 'testcase-templates', 'template_id'),
+    *_template_history_tools('runbook', 'runbook', 'runbooks', 'runbook_id'),
+    ToolSpec(
+        name='get_finding_template_drift',
+        description=("Whether the finding template a finding was made from has changed since: the template, "
+                     "the revision the finding was made from, the template's current revision, and the fields "
+                     "changed in between. visible=false (and the rest empty) when the finding wasn't made from "
+                     "a template you can see. Needs finding view on the finding's engagement."),
+        input_schema={'type': 'object',
+                      'properties': {'finding_id': {'type': 'string', 'description': 'The finding UUID'}},
+                      'required': ['finding_id']},
+        method='GET',
+        path='/findings/{finding_id}/template-drift',
+        fields=_DRIFT_FIELDS,
+        in_app=True,
+    ),
+    ToolSpec(
+        name='get_testcase_template_drift',
+        description=("Whether the test case template a test case was made from has changed since: the "
+                     "template, the revision the test case was made from, the template's current revision, and "
+                     "the fields changed in between. visible=false when it wasn't made from a template you can "
+                     "see. Needs test case view on the test case's engagement."),
+        input_schema={'type': 'object',
+                      'properties': {'testcase_id': {'type': 'string', 'description': 'The test case UUID'}},
+                      'required': ['testcase_id']},
+        method='GET',
+        path='/testcases/{testcase_id}/template-drift',
+        fields=_DRIFT_FIELDS,
     ),
     ToolSpec(
         name='list_evidence',

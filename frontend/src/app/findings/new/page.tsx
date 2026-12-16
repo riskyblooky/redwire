@@ -71,6 +71,9 @@ import { TechniquePicker } from '@/components/ui/technique-picker';
 import { CustomFieldsForm } from '@/components/custom-fields/custom-fields-form';
 import { useCustomFieldDefs } from '@/lib/hooks/use-custom-fields';
 import { apiErrorMessage } from '@/lib/api';
+import {
+    hasTemplateTokens, resolveTemplateVariables, unresolvedSummary, type TemplateTextFields,
+} from '@/lib/hooks/use-template-variables';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Spinner, PageLoader } from '@/components/ui/spinner';
@@ -145,6 +148,23 @@ export default function NewFindingPage() {
     // The last template applied: sent as template_id so the finding
     // remembers it (recurring findings on the client analytics).
     const [templateId, setTemplateId] = useState<string | undefined>(undefined);
+    // Template variables ({{ client.name }} …) are filled in by the backend
+    // when the template is applied (if an engagement is picked) and again on
+    // create when the engagement or assets changed since (asset variables
+    // need the assets). Key of the last resolve: engagement + assets.
+    const [varsResolvedFor, setVarsResolvedFor] = useState<string | null>(null);
+    const resolveVars = async (fields: TemplateTextFields, engagementId: string, assetIds: string[]) => {
+        try {
+            const r = await resolveTemplateVariables(engagementId, fields, assetIds);
+            setVarsResolvedFor(`${engagementId}|${assetIds.join(',')}`);
+            const msg = unresolvedSummary(r);
+            if (msg) toast.warning(msg);
+            return r.fields;
+        } catch (error) {
+            toast.error(apiErrorMessage(error, "Couldn't fill in the template variables"));
+            return null;
+        }
+    };
     const [cvssCalcOpen, setCvssCalcOpen] = useState(false);
     const { data: scoringPolicy } = useEffectiveScoringPolicy(formData.engagement_id || undefined);
     const scoringModels = scoringPolicy?.allowed ?? [];
@@ -266,17 +286,26 @@ export default function NewFindingPage() {
         });
     };
 
-    const applyTemplate = (template: PickerTemplate) => {
+    const applyTemplate = async (template: PickerTemplate) => {
         if (template) {
             setTemplateId(template.id);
+            let text: TemplateTextFields = {
+                title: template.title, description: template.description, impact: template.impact,
+                mitigations: template.mitigations, references: template.references,
+            };
+            setVarsResolvedFor(null);
+            if (formData.engagement_id && Object.values(text).some(hasTemplateTokens)) {
+                const resolved = await resolveVars(text, formData.engagement_id, formData.asset_ids);
+                if (resolved) text = { ...text, ...resolved };
+            }
             setFormData(prev => ({
                 ...prev,
-                title: template.title,
+                title: text.title || '',
                 category: template.category || '',
-                description: template.description,
-                impact: template.impact || '',
-                mitigations: template.mitigations || '',
-                references: template.references || prev.references,
+                description: text.description || '',
+                impact: text.impact || '',
+                mitigations: text.mitigations || '',
+                references: text.references || prev.references,
                 attack_technique_ids: (template.attack_technique_ids?.length ?? 0) > 0
                     ? template.attack_technique_ids
                     : prev.attack_technique_ids,
@@ -319,6 +348,24 @@ export default function NewFindingPage() {
 
         const score = parseFloat(formData.cvss_score.toString());
 
+        // Made from a template: fill in variables still in the text when the
+        // engagement or assets changed since the last resolve (or none ran).
+        let text: TemplateTextFields = {
+            title: formData.title, description: formData.description, impact: formData.impact,
+            mitigations: formData.mitigations, references: formData.references,
+        };
+        const varsKey = `${formData.engagement_id}|${formData.asset_ids.join(',')}`;
+        if (templateId && varsResolvedFor !== varsKey) {
+            const pending = Object.fromEntries(
+                Object.entries(text).filter(([, v]) => hasTemplateTokens(v))) as TemplateTextFields;
+            if (Object.keys(pending).length) {
+                const resolved = await resolveVars(pending, formData.engagement_id, formData.asset_ids);
+                if (!resolved) return;
+                text = { ...text, ...resolved };
+                setFormData(prev => ({ ...prev, ...Object.fromEntries(Object.entries(resolved).map(([k, v]) => [k, v ?? ''])) }));
+            }
+        }
+
         // Strictly pick fields that exist in the Backend FindingCreate schema
         // Build asset_port_ids map from selected ports
         const assetPortIds: Record<string, string[]> = {};
@@ -330,15 +377,15 @@ export default function NewFindingPage() {
 
         const payload = {
             engagement_id: formData.engagement_id,
-            title: formData.title,
+            title: text.title || '',
             category: formData.category || undefined,
             severity: formData.severity,
-            description: formData.description,
-            impact: formData.impact || undefined,
+            description: text.description || '',
+            impact: text.impact || undefined,
             technical_details: formData.technical_details || undefined,
             steps_to_reproduce: formData.steps_to_reproduce || undefined,
-            mitigations: formData.mitigations || undefined,
-            references: formData.references || undefined,
+            mitigations: text.mitigations || undefined,
+            references: text.references || undefined,
             cvss_score: isNaN(score) ? 0 : score,
             cvss_vector: formData.cvss_vector || undefined,
             score_model: formData.score_model || undefined,

@@ -14,6 +14,14 @@ documented inline there.
 - [Upgrades](#upgrades)
 - [Rotating credentials and keys](#rotating-credentials-and-keys)
 - [Optional integrations](#optional-integrations)
+- Admin console tabs: [Operators](#operators-user-management),
+  [Security Center](#security-center), [Usage](#usage-analytics),
+  [Policies](#policies), [Invite codes](#invite-codes),
+  [Taxonomy](#taxonomy-configurable-types), [Auth & Sessions](#auth-sessions),
+  [API tokens](#api-tokens), [Wordlists](#wordlists),
+  [AI Assistant](#ai-assistant), [Skills](#skills),
+  [Dashboard widgets](#dashboard-widgets), [Custom fields](#custom-fields),
+  [Audit](#audit-deleted-engagement-logs), [About](#system-status-admin-about)
 - [Plugins](#plugins)
 - [Troubleshooting](#troubleshooting)
 
@@ -300,7 +308,7 @@ with `docker compose --profile migrate-storage create minio-legacy` and
 `redwire-minio-legacy` / `minio.tar.gz` in place of the seaweedfs names),
 then `rm backups/.storage-migrated-seaweedfs` and run `./deploy_server.sh`,
 which copies it into SeaweedFS as described in
-[Moving to SeaweedFS](#moving-to-seaweedfs-200).
+[Moving to SeaweedFS](#moving-to-seaweedfs-2-0-0).
 
 Verify by logging in as the original admin and opening a vault item whose
 plaintext you know — or run `./backup.sh --verify` on the backup first.
@@ -567,7 +575,7 @@ keeps secrets out of `.env` and lets you rotate them without restarts.
 
 ### LDAP (Active Directory / OpenLDAP)
 
-Admin → Auth Settings → LDAP:
+Admin → Auth & Sessions → LDAP / Active Directory:
 
 - Enable the integration.
 - Enter `server_url` — `ldap://` for plaintext or `ldap://` with
@@ -585,7 +593,7 @@ the users table on first successful login.
 
 ### SAML 2.0 SSO
 
-Admin → Auth Settings → SAML:
+Admin → Auth & Sessions → SAML 2.0 SSO:
 
 - Provide the IdP metadata: `idp_entity_id`, `idp_sso_url`,
   `idp_slo_url`, `idp_x509_cert`.
@@ -598,11 +606,15 @@ and SAML validation fails with cryptic errors.
 
 ### SMTP (password reset emails, notification digests)
 
-Admin → Auth Settings → SMTP:
+Admin → Email (administrators only):
 
-- Standard SMTP fields (host, port, username, password, from address).
-- Enable STARTTLS if your server supports it (most do on port 587).
-- Test with the "send test email" button before enabling in production.
+- **Enable Email**, then the standard SMTP fields (host, port, username,
+  password, from email and from name).
+- **Use TLS** turns on STARTTLS (most servers offer it on port 587).
+- Save, then use **Send Test Email** to check delivery before relying on it.
+- While email is off (or has no host or from address), the login page hides
+  **Forgot password?** and the Forgot Password page says reset by email isn't
+  available, since no reset link could be sent.
 
 ### Word report templates
 
@@ -876,6 +888,161 @@ The database keeps only daily totals.
 **Retention.** Daily counts are kept 730 days by default; change it in the tab
 (0 keeps everything).
 
+## Policies
+
+Admin → Policies holds the site-wide rules for how records behave. The
+**Stats visibility scope** card needs `manage_stats_pages`; every other
+card needs `manage_site_settings` (read-only admins see them all without
+the save buttons).
+
+- **Stats visibility scope** — *Global*: non-admins see platform-wide
+  counts on the dashboard and stats pages, with identifying fields
+  (engagement, client and user names, finding titles, activity details)
+  stripped. *Scoped*: non-admins see only their assigned engagements, with
+  full detail. Admins always see everything.
+- **Finding statuses** — rename, recolour, reorder and add statuses. A
+  status's key never changes, so renaming never touches findings,
+  automation rules or dashboards. What a status does comes from its roles
+  (initial, needs peer review, no self-attest, evidence locked, resolved,
+  remediation target, excluded, notify reviewers…); the security roles must
+  stay on at least one status. Deleting a status in use asks where to move
+  its findings.
+- **Detection results** — what operators record about whether the blue
+  team caught a test case. Rename, recolour, reorder and add; each result
+  counts as an outcome for the stats. The default ("not assessed") can be
+  renamed but not deleted.
+- **Template workflow** — rename and recolour the draft → submitted →
+  published states shared by finding templates, test case templates and
+  runbooks, and choose per library whether a reviewer must publish a
+  submission.
+- **Finding peer review** — require a minimum number of approvals from
+  operators other than the author before a finding can enter a status with
+  the *Needs peer review* role. The gate applies to everyone, team leads and
+  admins included.
+- **Finding scoring models** — which scoring models are available, the
+  default for new findings, and optionally one model locked site-wide
+  (engagements can narrow the set unless a model is locked).
+- **Infrastructure** — allow on-demand DNS checks (A / AAAA / CNAME, run
+  from the RedWire server only when someone clicks *Check now*; off by
+  default) and the currency for server and domain costs (changing it
+  doesn't convert stored amounts).
+
+## Invite codes
+
+Admin → Invite Codes (`manage_registration_codes`) manages the codes
+people use on the Register page. **Generate Code** creates a random code
+with an optional label and a maximum number of uses. Each code shows its
+usage (used / max) and is *Active*, *Disabled* (switched off) or
+*Exhausted* (all uses taken). Toggle a code on or off, see which users
+registered with it, or delete it. With no usable code, nobody can
+self-register; accounts can still be created under Operators, through LDAP
+or SAML. The login page shows **Request credentials** (the link to Register)
+only while at least one code is usable (active, not expired, uses left), and
+the Register page says registration is closed otherwise.
+
+## Taxonomy (configurable types)
+
+Admin → Taxonomy (`manage_configurable_types`) edits the pick-lists used
+across the app, one sub-tab each: client types, engagement types, asset
+types, test case categories, finding categories, vault item types, cleanup
+item types, intel types, infra types and runbook types. Each entry has a
+name, colour and optional description. Entries marked **System** ship with
+RedWire and can be edited but not deleted.
+
+## Auth & Sessions
+
+Admin → Auth & Sessions (administrators only) configures how people sign
+in, in three cards:
+
+- **LDAP / Active Directory** — server, bind account, search base and
+  filter, attribute mapping, TLS mode and certificate checking, plus
+  **Test Connection** and **Test Login…** (a real two-stage bind with the
+  saved settings; passwords never appear in the trace). See
+  [LDAP](#ldap-active-directory-openldap).
+- **SAML 2.0 SSO** — IdP entity ID, SSO / SLO URLs and certificate, your SP
+  entity ID, the ACS and metadata URLs to give your IdP, and **Download SP
+  Metadata**. See [SAML 2.0 SSO](#saml-2-0-sso).
+- **Login Banner** — an optional splash (title and message, e.g. a consent
+  banner) shown before the login form, with a preview.
+
+Local login always stays available; LDAP and SAML users are created on
+first sign-in with the Operator role and the default group. SMTP lives on
+the **Email** tab.
+
+## API tokens
+
+Admin → API Tokens (`api_token_manage`) lists every API token across all
+users: name, prefix, read-only or read & write, active or revoked, created
+and last used. Revoked tokens are hidden behind **Show revoked**.
+**Service Token** creates a token for a chosen user (name, permission and
+an optional expiry date); the token is shown once, so copy it before
+closing. Revoke a token from its row. Tokens authenticate as their user with
+that user's permissions (read-only tokens can't write), for scripts and
+[external MCP clients](#external-mcp-clients).
+
+## Wordlists
+
+Admin → Wordlists (`wordlist_manage`) builds a weak-password lookup table.
+Upload a plaintext wordlist (`.txt`, one password per line); each password
+is hashed to NTLM, MD5 and SHA-1 in the background and indexed behind a
+Bloom filter. Vault credentials can then be checked against it, and
+unsalted hashes reverse-looked-up to their plaintext. The tab shows the
+Bloom filter's state and the number of passwords indexed, and each
+wordlist's entries and status (processing, ready, failed). Deleting one
+removes its entries and rebuilds the filter. Large lists are expensive:
+`rockyou.txt` (~14M passwords) takes about 30 minutes and ~5.4 GB of
+database space.
+
+## AI Assistant
+
+Admin → AI Assistant (`manage_site_settings`) connects RedWire to any
+OpenAI-compatible API (OpenAI, Ollama, LM Studio, vLLM…). Requests go
+through the server, so the key never reaches the browser.
+
+- **API Configuration** — base URL, API key, TLS verification, custom
+  headers and query parameters, request timeout, streaming, and the default
+  model (**Fetch Models** lists what the endpoint offers, or type one in).
+- **AI Features** — switch on the editor assistant bar, the site-wide
+  chatbot, the RedWire MCP tools (read access to engagements, findings,
+  assets) and the MCP write tools. Leave write tools off unless everyone who
+  writes finding, note or asset content is trusted: text in a record can
+  steer the assistant into writing on behalf of whoever opens it.
+- **Context budget & compaction** — the per-request token budget, how many
+  recent turns are kept verbatim, and the percentage at which older turns
+  are summarised.
+
+## Skills
+
+Admin → Skills configures the skill categories and skills operators add to
+their profiles (they drive growth-fit matching on the Planning page).
+Adding, renaming and recolouring categories needs
+`skill_manage_categories`; adding skills `skill_create`; deleting them
+`skill_delete`. **Seed Default Skills** loads a starter set.
+
+## Dashboard widgets
+
+Admin → Widgets (`manage_dashboard_widgets`) defines the widgets users can
+add to their dashboards. **System** widgets ship with RedWire and can't be
+deleted. **Create Widget** sets a name, chart type (bar, pie, area, stat
+card, gauge, list, heatmap, scatter, ratio, percentage, delta, overlay…),
+size and category, then either a built-in data source or the query builder:
+pick a table, metric, grouping and aggregation, an optional date range with
+day / week / month buckets, a series split, and filters. Queries are
+parameterised (no raw SQL), and the live preview shows the result as a
+chart or table.
+
+## Custom fields
+
+Admin → Custom Fields (`manage_custom_fields`) adds fields to the forms and
+detail views of engagements, findings, assets, test cases and clients. Each
+field has a label, a type (text, text area, number, date, yes / no,
+dropdown, multi-select, URL), options for dropdowns, help text and
+placeholder, and switches for required, active, a column in the list view
+(not for clients) and inclusion in generated reports (findings only).
+Reorder fields with the arrows; untick *Active* to hide a field without
+deleting it. Deleting a field removes it from the forms; values already
+saved stay in the database but aren't shown.
+
 ## Plugins
 
 RedWire ships two example plugins (`servicenow_cmdb`, `shodan_enricher`)
@@ -904,6 +1071,17 @@ For the full plugin author reference, see
   Routes go 503, event listeners silence, sidebar item disappears. No
   restart needed.
 - **Configure plugin settings:** Admin → Plugins → click the plugin.
+- **Restart required / health:** a banner on Admin → Plugins lists the
+  plugins waiting for a backend restart and why: enabled after startup
+  (it was disabled then), installed, upgraded or removed since startup, or
+  a setting marked *Applies after restart* changed. It clears once the
+  backend restarts with the new state. Each plugin card shows whether it
+  loaded, failed (one-line error; the traceback is in the backend log),
+  is disabled or pending, plus its migrations, mounted routes and event
+  handlers (`GET /plugins/health`, `manage_plugins`).
+- **Plugin pages** (`/plugins/<slug>`) open inside the app shell with the
+  plugin's name as the header; a disabled, failed or not-yet-loaded
+  plugin shows that state instead of a broken page.
 - **Install a new plugin:** drop the plugin dir into `backend/plugins/<slug>/`,
   then rebuild. The production images bake the code in (nothing is
   bind-mounted), so a restart alone doesn't see the new directory:
@@ -924,6 +1102,15 @@ For the full plugin author reference, see
   package), then rebuild as above. Any data the plugin persisted stays
   until you drop its tables (they're on their own Alembic branch — see
   `backend/migrate.py` for the multi-head handling).
+
+## Audit (deleted engagement logs)
+
+Admin → Audit (`view_all_engagements`) keeps the activity history of
+engagements after they're deleted: one row per deleted engagement with who
+deleted it and when, expanding to its paged activity log (time, user,
+action, resource, details). Engagements deleted before 1.6.2 show only their
+deletion record. Admin configuration changes are audited separately, under
+[Security Center](#security-center) → Admin audit.
 
 ---
 

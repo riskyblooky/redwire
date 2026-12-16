@@ -125,6 +125,10 @@ class FindingUpdate(BaseModel):
     custom_fields: Optional[dict] = None
     score_model: Optional[str] = Field(None, max_length=SCORE_MODEL)
     score_inputs: Optional[dict] = None
+    # A finding template applied on the edit page: re-links the finding to it
+    # (source_template_id + its current revision), as template_id does on
+    # create. Omitted = the link stays as it is.
+    template_id: Optional[str] = Field(None, max_length=UUID_FIELD)
 
 # The long-form report sections: the list leaves them out (the detail GET
 # has them), which is most of a finding's bytes.

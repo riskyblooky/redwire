@@ -639,6 +639,8 @@ async def create_registration_code(
     )
     db.add(new_code)
     await db.commit()
+    from utils.sign_in_options import invalidate as _invalidate_sign_in_options
+    _invalidate_sign_in_options()
     await db.refresh(new_code)
     return new_code
 
@@ -658,6 +660,8 @@ async def update_registration_code(
         setattr(code, key, value)
     
     await db.commit()
+    from utils.sign_in_options import invalidate as _invalidate_sign_in_options
+    _invalidate_sign_in_options()
     await db.refresh(code)
     return code
 
@@ -687,6 +691,8 @@ async def delete_registration_code(code_id: str, db: AsyncSession = Depends(get_
         
     await db.delete(code)
     await db.commit()
+    from utils.sign_in_options import invalidate as _invalidate_sign_in_options
+    _invalidate_sign_in_options()
     return None
 
 

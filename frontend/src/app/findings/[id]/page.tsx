@@ -16,8 +16,9 @@
 import { RecordUnavailable } from '@/components/ui/record-unavailable';
 import { FindingStatusSelect } from '@/components/findings/finding-status-select';
 import { useParams } from '@/lib/hooks/use-params';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useGoBack } from '@/lib/nav-history';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PinButton } from '@/components/layout/pin-button';
 import { useRecordVisit } from '@/lib/hooks/use-recents';
@@ -53,10 +54,18 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
     const searchParams = useSearchParams();
     const returnEngagementId = searchParams?.get('engagementId');
     const returnTab = searchParams?.get('tab') || 'findings';
-    const backPath = returnEngagementId ? `/engagements/${returnEngagementId}?tab=${returnTab}` : '/findings';
+    // Back: the page you came from, else this record's engagement tab
+    // (the list root only before the record has loaded).
+    const engagementIdRef = useRef<string | null>(null);
+    const backFallback = useCallback(() => {
+        const eng = returnEngagementId || engagementIdRef.current;
+        return eng ? `/engagements/${eng}?tab=${returnTab}` : '/findings';
+    }, [returnEngagementId, returnTab]);
+    const goBack = useGoBack(`/findings/${id}`, backFallback);
 
-    const d = useFindingDetail(id, { onDeleted: () => router.push(backPath) });
+    const d = useFindingDetail(id, { onDeleted: goBack });
     const { finding, isLoading, error, engagement, statuses, canEdit, canDelete, saveField } = d;
+    useEffect(() => { engagementIdRef.current = finding?.engagement_id ?? null; }, [finding?.engagement_id]);
     useRecordVisit('finding', finding?.id, finding?.title);
     const fieldProps = { canEdit, saveField };
 
@@ -90,7 +99,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                         <Button aria-label="Back"
                             variant="ghost"
                             size="icon"
-                            onClick={() => router.push(backPath)}
+                            onClick={goBack}
                             className="text-slate-400 hover:text-white"
                         >
                             <ArrowLeft className="h-5 w-5" />

@@ -3,16 +3,21 @@
  *
  * New operator registration form requiring a valid invite/registration
  * code. Uses the same animated grid background and visual style as the
- * login page. Fields: invite code, username, full name, email, password.
- * On success, redirects to /login with a toast notification.
+ * login page. Fields: invite code, username, full name, email, password
+ * and its confirmation, with the backend's password rules ticked live
+ * (`lib/password-rules.ts`). On success, redirects to /login with a toast.
+ * When no registration code can be redeemed (`/auth/sign-in-options`) the
+ * page says registration is closed instead of showing a form that would fail.
  */
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { api,  apiErrorMessage } from '@/lib/api';
-import { Ticket, Zap } from 'lucide-react';
+import api, { apiErrorMessage } from '@/lib/api';
+import { ArrowLeft, Check, Circle, Ticket, Zap } from 'lucide-react';
+import { useSignInAvailability } from '@/lib/hooks/use-sign-in-options';
+import { checkPasswordRules } from '@/lib/password-rules';
 import { toast } from 'sonner';
 import { AuthFooter } from '@/components/auth/auth-footer';
 
@@ -200,6 +205,24 @@ function StatusLine({ text }: { text: string }) {
     );
 }
 
+/* ── password rules, ticked as the user types ── */
+function PasswordRules({ password, confirm }: { password: string; confirm: string }) {
+    const rules = checkPasswordRules(password, confirm);
+    return (
+        <ul id="password-rules" aria-label="Password rules" className="space-y-1 px-1 -mt-1">
+            {rules.map((r) => (
+                <li key={r.id} className={`flex items-center gap-1.5 text-[10px] font-mono ${r.met ? 'text-green-400/80' : 'text-white/30'}`}>
+                    {r.met
+                        ? <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        : <Circle className="h-2.5 w-2.5 shrink-0 mx-[1px]" aria-hidden="true" />}
+                    <span>{r.label}</span>
+                    <span className="sr-only">{r.met ? '(met)' : '(not met)'}</span>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
 /* ═══════ MAIN PAGE ═══════ */
 export default function RegisterPage() {
     const router = useRouter();
@@ -210,8 +233,12 @@ export default function RegisterPage() {
         full_name: '',
         registration_code: ''
     });
+    const [confirmPassword, setConfirmPassword] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [statusText, setStatusText] = useState('Registration module loaded');
+    const { loading: optionsLoading, registration } = useSignInAvailability();
+    const closed = !optionsLoading && !registration;
+    const rulesMet = checkPasswordRules(formData.password, confirmPassword).every((r) => r.met);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setFormData(prev => ({ ...prev, [e.target.id]: e.target.value }));
@@ -219,6 +246,10 @@ export default function RegisterPage() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!rulesMet) {
+            toast.error('Check the password rules below the password field');
+            return;
+        }
         setIsLoading(true);
         setStatusText('Validating registration code...');
 
@@ -274,7 +305,7 @@ export default function RegisterPage() {
                             New Operator
                         </h1>
                         <p className="text-[11px] font-mono text-white/25 mt-1">
-                            Valid invite code required for access
+                            {closed ? 'Registration is closed' : 'Valid invite code required for access'}
                         </p>
                     </div>
 
@@ -282,7 +313,26 @@ export default function RegisterPage() {
                         <ProgressStrip />
                     </div>
 
-                    {/* Form */}
+                    {optionsLoading ? (
+                        <div className="px-6 pt-4 pb-4 text-center">
+                            <p className="text-[11px] font-mono text-white/30">Checking...</p>
+                        </div>
+                    ) : closed ? (
+                        <div className="px-6 pt-3 pb-4 space-y-4">
+                            <div role="status" className="px-3 py-3 bg-amber-500/10 border border-amber-500/20 rounded-lg">
+                                <p className="text-xs font-mono text-amber-300 text-center leading-relaxed">
+                                    Self-registration is not open: there is no usable invite code on this server.
+                                    Ask an administrator for an account or an invite code.
+                                </p>
+                            </div>
+                            <div className="pt-3 border-t border-white/5 text-center">
+                                <Link href="/login" className="inline-flex items-center gap-1.5 text-[11px] font-mono text-white/30 hover:text-white/60 transition-colors">
+                                    <ArrowLeft className="w-3 h-3" /> Back to Login
+                                </Link>
+                            </div>
+                        </div>
+                    ) : (
+                    /* Form */
                     <form onSubmit={handleSubmit} className="px-6 pt-3 pb-2 space-y-3">
                         {/* Serial / Invite Code */}
                         <StyledInput
@@ -343,13 +393,29 @@ export default function RegisterPage() {
                             label="Password"
                             type="password"
                             placeholder="••••••••"
+                            autoComplete="new-password"
                             value={formData.password}
                             onChange={handleChange}
+                            aria-describedby="password-rules"
                             required
                         />
 
+                        <StyledInput
+                            id="confirm_password"
+                            label="Confirm Password"
+                            type="password"
+                            placeholder="••••••••"
+                            autoComplete="new-password"
+                            value={confirmPassword}
+                            onChange={(e) => setConfirmPassword(e.target.value)}
+                            aria-describedby="password-rules"
+                            required
+                        />
+
+                        <PasswordRules password={formData.password} confirm={confirmPassword} />
+
                         <div className="pt-1">
-                            <GlowButton type="submit" disabled={isLoading}>
+                            <GlowButton type="submit" disabled={isLoading || !rulesMet}>
                                 <Zap className="w-3.5 h-3.5" />
                                 {isLoading ? 'Processing...' : 'Register Operator'}
                             </GlowButton>
@@ -364,12 +430,13 @@ export default function RegisterPage() {
                             </p>
                         </div>
                     </form>
+                    )}
 
                     {/* Footer */}
                     <div className="px-6 pb-1">
                         <div className="h-px bg-white/[0.04]" />
                     </div>
-                    <StatusLine text={statusText} />
+                    <StatusLine text={closed ? 'Registration closed' : statusText} />
                 </div>
 
                 <AuthFooter />

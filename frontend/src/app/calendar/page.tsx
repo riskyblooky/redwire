@@ -547,6 +547,7 @@ export default function CalendarPage() {
                             {viewMode === 'gantt' && (
                                 <PersonalGanttView
                                     currentMonth={currentDate}
+                                    onNavigate={setCurrentDate}
                                     feed={feed}
                                     onSelect={setSelectedEvent}
                                     selectedId={selectedEvent?.id ?? null}

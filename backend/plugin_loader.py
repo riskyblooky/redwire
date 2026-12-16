@@ -16,6 +16,7 @@ import importlib
 import importlib.util
 import os
 import sys
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -68,6 +69,8 @@ class LoadedPlugin:
     # then it has no routes or event handlers, and its nav items / tabs /
     # widgets must not be offered.
     loaded: bool = False
+    # Its router was included into the app at startup (mount_routes).
+    routes_mounted: bool = False
 
     @property
     def id(self) -> str:
@@ -217,6 +220,10 @@ class PluginRegistry:
     def __init__(self):
         self.plugins: dict[str, LoadedPlugin] = {}
         self._plugins_dir: str = ""
+        # When this process loaded its plugins (epoch seconds). A change that
+        # only takes effect on restart and was made after this is pending
+        # here (utils/plugin_health).
+        self.booted_at: float = time.time()
 
     def discover(self, plugins_dir: str = "plugins") -> list[LoadedPlugin]:
         """Scan plugins/ directory for valid plugin manifests."""
@@ -287,7 +294,9 @@ class PluginRegistry:
         """
         from version import VERSION, version_meets
         from utils.plugin_signature import gate_plugin_load
+        from utils.plugin_health import summarize_error
 
+        self.booted_at = time.time()
         for plugin_id, plugin in self.plugins.items():
             if not plugin.manifest.enabled:
                 logger.info(f"Plugin '{plugin.manifest.name}' is disabled, skipping")
@@ -315,7 +324,9 @@ class PluginRegistry:
                 plugin.loaded = True
                 logger.info(f"Loaded plugin: {plugin.manifest.name}")
             except Exception as e:
-                plugin.error = str(e)
+                # The admin UI shows this: one line, no traceback, credentials
+                # redacted. The full trace goes to the log only.
+                plugin.error = summarize_error(e)
                 logger.warning(f"Error loading plugin '{plugin.manifest.name}': {e}", exc_info=True)
 
     def mount_routes(self, app: FastAPI):
@@ -363,6 +374,7 @@ class PluginRegistry:
                         Depends(_make_permission_check(plugin)),
                     ],
                 )
+                plugin.routes_mounted = True
                 logger.info(f"Mounted routes: {prefix}")
 
     def get_all_widgets(self) -> list[dict]:

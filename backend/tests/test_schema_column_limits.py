@@ -62,6 +62,7 @@ NO_MODEL = {
     "AdminUserBulkAction": "bulk action over user ids, not persisted",
     "TagMerge": "merge target id only, not persisted",
     "TemplateExportRequest": "template export filters, not persisted",
+    "TemplateVariablesResolve": "template text to resolve for a preview / apply, not persisted",
     "TemplateTransferDocument": "template import envelope; its templates are matched below",
     "RunbookItemTransfer": "runbook step naming its test case by title; stored as an id",
     "AiSettingsUpdate": "stored as key/value rows in ai_settings",

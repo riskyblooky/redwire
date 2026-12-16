@@ -108,6 +108,8 @@ export interface FindingUpdate extends Omit<Partial<FindingCreate>, ClearableFin
     asset_port_ids?: Record<string, string[]>;
     score_model?: string;
     score_inputs?: Record<string, unknown>;
+    /** A template applied on the edit page: re-links the finding to it (omit = keep the link). */
+    template_id?: string;
 }
 
 import type { TemplateStatus } from '@/lib/types';

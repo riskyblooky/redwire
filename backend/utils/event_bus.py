@@ -104,6 +104,10 @@ class EventBus:
             self._plugin_handlers[plugin_id].append((event_type, handler))
             self._handler_owner[id(handler)] = plugin_id
 
+    def plugin_event_types(self, plugin_id: str) -> list[str]:
+        """The event types a plugin subscribed to (one entry per handler)."""
+        return [event_type for event_type, _ in self._plugin_handlers.get(plugin_id, [])]
+
     def unregister_plugin(self, plugin_id: str):
         """Remove all handlers registered by a specific plugin."""
         for event_type, handler in self._plugin_handlers.pop(plugin_id, []):

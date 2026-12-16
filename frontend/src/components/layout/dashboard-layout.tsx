@@ -35,7 +35,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn, timeAgo } from '@/lib/utils';
 import { useAuthedImageUrl } from '@/lib/hooks/use-authed-image';
 import EngagementSelector from '@/components/engagement-selector';
-import { SidebarNav } from '@/components/layout/sidebar-nav';
+import { SidebarNav, SidebarFooterLinks } from '@/components/layout/sidebar-nav';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
@@ -44,10 +44,9 @@ import { apiErrorMessage } from '@/lib/api';
 import { useForceChangePassword } from '@/lib/hooks/use-profile';
 import { usePluginNavItems } from '@/lib/hooks/use-plugins';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useNotifications, useUnreadCount, useMarkRead, useMarkAllRead, useClearAllNotifications, useNotificationPreferences, useUpdateNotificationPreferences } from '@/lib/hooks/use-notifications';
+import { useNotifications, useUnreadCount, useMarkRead, useMarkAllRead, useClearAllNotifications } from '@/lib/hooks/use-notifications';
+import { NOTIFICATION_PREFERENCES_HREF } from '@/components/notifications/notification-preferences';
 import { useQueryClient } from '@tanstack/react-query';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Spinner } from '@/components/ui/spinner';
@@ -192,19 +191,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     const clearAll = useClearAllNotifications();
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const [notifOpen, setNotifOpen] = useState(false);
-    const [notifSettingsOpen, setNotifSettingsOpen] = useState(false);
-    const { data: notifPrefs = [] } = useNotificationPreferences();
-    const updateNotifPrefs = useUpdateNotificationPreferences();
-
-    const handleNotifPrefToggle = (eventType: string, field: 'site_muted' | 'email_muted', currentValue: boolean) => {
-        const updated = notifPrefs.map((p) => ({
-            event_type: p.event_type,
-            site_muted: field === 'site_muted' && p.event_type === eventType ? !currentValue : p.site_muted,
-            email_muted: field === 'email_muted' && p.event_type === eventType ? !currentValue : p.email_muted,
-        }));
-        updateNotifPrefs.mutate(updated, {
-            onSuccess: () => toast.success('Notification preferences saved'), onError: (e) => toast.error(apiErrorMessage(e, 'Could not save notification preferences')) });
-    };
 
     // Listen for user-level notifications via WebSocket
     useCollaboration({
@@ -342,6 +328,11 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                     />
                 </ScrollArea>
 
+                {/* Footer: Help and What's New (unseen dot) */}
+                <div className="border-t border-slate-800 px-3 py-2">
+                    <SidebarFooterLinks pathname={pathname} expanded={expanded} />
+                </div>
+
                 {/* User Profile */}
                 <div className="border-t border-slate-800 p-3">
                     <DropdownMenu>
@@ -385,9 +376,11 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                                     Profile
                                 </Link>
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setNotifSettingsOpen(true)}>
-                                <Bell className="mr-2 h-4 w-4" />
-                                Notification Settings
+                            <DropdownMenuItem asChild>
+                                <Link href={NOTIFICATION_PREFERENCES_HREF} className="flex w-full items-center">
+                                    <Bell className="mr-2 h-4 w-4" />
+                                    Notification Settings
+                                </Link>
                             </DropdownMenuItem>
                             <DropdownMenuItem asChild>
                                 <Link href="/changelog" className="flex w-full items-center">
@@ -671,50 +664,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 </div>
             )}
 
-            {/* Notification Settings Modal */}
-            <Dialog open={notifSettingsOpen} onOpenChange={setNotifSettingsOpen}>
-                <DialogContent className="bg-slate-900 border-slate-700 text-white sm:max-w-lg">
-                    <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2">
-                            <BellRing className="h-5 w-5 text-blue-500" />
-                            Notification Settings
-                        </DialogTitle>
-                        <DialogDescription>
-                            Choose which events you want to be notified about
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-1 mt-2">
-                        <div className="flex items-center text-xs text-slate-500 uppercase tracking-wider mb-3 px-1">
-                            <span className="flex-1">Event</span>
-                            <span className="w-20 text-center">Site</span>
-                            <span className="w-20 text-center">Email</span>
-                        </div>
-                        {notifPrefs.map((pref) => (
-                            <div
-                                key={pref.event_type}
-                                className="flex items-center py-3 px-3 rounded-lg hover:bg-slate-800/30 transition-colors"
-                            >
-                                <div className="flex-1">
-                                    <p className="text-sm font-medium text-white">{pref.label}</p>
-                                    <p className="text-xs text-slate-500">{pref.event_type}</p>
-                                </div>
-                                <div className="w-20 flex justify-center">
-                                    <Switch
-                                        checked={!pref.site_muted}
-                                        onCheckedChange={() => handleNotifPrefToggle(pref.event_type, 'site_muted', pref.site_muted)}
-                                    />
-                                </div>
-                                <div className="w-20 flex justify-center">
-                                    <Switch
-                                        checked={!pref.email_muted}
-                                        onCheckedChange={() => handleNotifPrefToggle(pref.event_type, 'email_muted', pref.email_muted)}
-                                    />
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </DialogContent>
-            </Dialog>
             <ConfirmDialog />
         </div>
     );

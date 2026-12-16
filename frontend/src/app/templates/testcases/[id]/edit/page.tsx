@@ -58,6 +58,7 @@ import { AccessDenied } from '@/components/ui/access-denied';
 import { UnsavedBadge } from '@/components/ui/unsaved-badge';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { typeSelectOptions } from '@/lib/type-style';
+import { TemplateVariablesBar, useVariableInsertion } from '@/components/templates/template-variables';
 
 export default function TestCaseTemplateEditPage() {
     const params = useParams();
@@ -97,6 +98,8 @@ export default function TestCaseTemplateEditPage() {
     const [attackTechniqueIds, setAttackTechniqueIds] = useState<string[]>([]);
     // Draft with AI: the saved template is loaded server-side by its id; the
     // form's values go along too (unsaved edits, or a new template).
+    // Insert variable puts {{ … }} into the field last focused.
+    const variables = useVariableInsertion('description');
     const draftTarget = (field: string, label: string): AiDraftTarget => {
         const recordContext: Record<string, string> = { Title: title, Category: category, Description: description, Steps: steps, 'Expected result': expectedResult };
         delete recordContext[label];
@@ -273,6 +276,10 @@ export default function TestCaseTemplateEditPage() {
 
             <div className="p-6 space-y-6 w-full max-w-5xl mx-auto flex-1">
                 <ReviewerFeedbackBanner status={template?.status} note={template?.review_note} />
+                <TemplateVariablesBar
+                    fields={{ title, description, steps, expected_result: expectedResult }}
+                    onInsert={variables.insert}
+                />
                 {/* Form */}
                 <div className="space-y-6">
                     <Card className="border-slate-800 bg-slate-900/50">
@@ -284,6 +291,7 @@ export default function TestCaseTemplateEditPage() {
                                         id="title"
                                         value={title}
                                         onChange={e => setTitle(e.target.value)}
+                                        {...variables.inputProps('title', title, setTitle)}
                                         placeholder="e.g. Check for Default Credentials"
                                         className="bg-slate-800/50 border-slate-700"
                                     />
@@ -312,6 +320,7 @@ export default function TestCaseTemplateEditPage() {
                                 imageScope="library"
                                 value={description}
                                 onChange={setDescription}
+                                {...variables.editorProps('description')}
                                 placeholder="What this test case verifies..."
                                 minHeight="200px"
                                 fieldContext={{ resourceType: 'testcase template', fieldName: 'Description', draft: draftTarget('description', 'Description') }}
@@ -326,6 +335,7 @@ export default function TestCaseTemplateEditPage() {
                                 imageScope="library"
                                 value={steps}
                                 onChange={setSteps}
+                                {...variables.editorProps('steps')}
                                 placeholder="Step-by-step test procedure..."
                                 minHeight="200px"
                                 fieldContext={{ resourceType: 'testcase template', fieldName: 'Steps', draft: draftTarget('steps', 'Steps') }}
@@ -340,6 +350,7 @@ export default function TestCaseTemplateEditPage() {
                                 imageScope="library"
                                 value={expectedResult}
                                 onChange={setExpectedResult}
+                                {...variables.editorProps('expected_result')}
                                 placeholder="What should happen if the test passes..."
                                 minHeight="150px"
                                 fieldContext={{ resourceType: 'testcase template', fieldName: 'Expected Result', draft: draftTarget('expected_result', 'Expected result') }}

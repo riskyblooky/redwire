@@ -16,8 +16,9 @@
 
 import { RecordUnavailable } from '@/components/ui/record-unavailable';
 import { useParams } from '@/lib/hooks/use-params';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useGoBack } from '@/lib/nav-history';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PinButton } from '@/components/layout/pin-button';
 import { useRecordVisit } from '@/lib/hooks/use-recents';
@@ -54,10 +55,18 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
     const searchParams = useSearchParams();
     const returnEngagementId = searchParams?.get('engagementId');
     const returnTab = searchParams?.get('tab') || 'testcases';
-    const backPath = returnEngagementId ? `/engagements/${returnEngagementId}?tab=${returnTab}` : '/testcases';
+    // Back: the page you came from, else this record's engagement tab
+    // (the list root only before the record has loaded).
+    const engagementIdRef = useRef<string | null>(null);
+    const backFallback = useCallback(() => {
+        const eng = returnEngagementId || engagementIdRef.current;
+        return eng ? `/engagements/${eng}?tab=${returnTab}` : '/testcases';
+    }, [returnEngagementId, returnTab]);
+    const goBack = useGoBack(`/testcases/${id}`, backFallback);
 
-    const d = useTestCaseDetail(id, { onDeleted: () => router.push(backPath) });
+    const d = useTestCaseDetail(id, { onDeleted: goBack });
     const { testcase, isLoading, error, engagement, canEdit, canDelete, saveField } = d;
+    useEffect(() => { engagementIdRef.current = testcase?.engagement_id ?? null; }, [testcase?.engagement_id]);
     useRecordVisit('testcase', testcase?.id, testcase?.title);
     const fieldProps = { canEdit, saveField };
     const typeColor = useTypeColor('testcase');
@@ -97,7 +106,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
                         <Button aria-label="Back"
                             variant="ghost"
                             size="icon"
-                            onClick={() => router.push(backPath)}
+                            onClick={goBack}
                             className="text-slate-400 hover:text-white"
                         >
                             <ArrowLeft className="h-5 w-5" />

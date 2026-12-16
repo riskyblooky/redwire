@@ -6,7 +6,9 @@
  * including previously selected assets, port mappings, and tags.
  *
  * Key differences from the create page:
- *  - Template application requires a confirmation dialog (overwrites fields).
+ *  - Applying a template asks first (its text overwrites the fields) and
+ *    offers its default severity / score / tags one by one; the save links
+ *    the finding to the template (template_id).
  *  - Port selections are initialised from the finding's saved port_ids.
  *  - The engagement selector is read-only (engagement cannot be changed).
  *  - Preserves ?engagementId and ?tab query params for return navigation.
@@ -41,6 +43,8 @@ import {
 } from '@/components/ui/select';
 import { TemplatePickerDialog } from '@/components/ui/template-picker-dialog';
 import type { PickerTemplate } from '@/lib/hooks/use-template-picker';
+import { FindingTemplateApplyDialog, type TemplateApplyChoice } from '@/components/templates/finding-template-apply-dialog';
+import { templateDefaultChanges } from '@/lib/template-defaults';
 import type { Asset } from '@/lib/types';
 import {
     ArrowLeft, Save, Target, FileText, ListPlus, Terminal, Shield, BookOpen, CheckCircle2, Pencil, Calculator,
@@ -310,16 +314,23 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
         setIsDirty(true);
     };
 
-    const applyTemplate = async (template: PickerTemplate) => {
-        const confirmed = await confirm({
-            title: 'Apply Template',
-            description: 'This will overwrite current fields with the selected template. Continue?',
-            variant: 'warning',
-            confirmLabel: 'Apply',
-        });
-        if (!confirmed) return;
+    // Picking a template opens the apply dialog: its text replaces the
+    // finding's, its defaults (severity / score / tags) are offered one by
+    // one, and the save links the finding to it (template_id).
+    const [pendingTemplate, setPendingTemplate] = useState<PickerTemplate | null>(null);
+    const [appliedTemplateId, setAppliedTemplateId] = useState<string | undefined>(undefined);
+    const pendingChanges = pendingTemplate
+        ? templateDefaultChanges(pendingTemplate, formData, scoringModels.map(m => m.id), tags.map(t => t.id))
+        : null;
+    const applyTemplate = (template: PickerTemplate) => setPendingTemplate(template);
 
-        if (template) {
+    const confirmApplyTemplate = (choice: TemplateApplyChoice) => {
+        const template = pendingTemplate;
+        const changes = pendingChanges;
+        setPendingTemplate(null);
+        if (template && changes) {
+            setAppliedTemplateId(template.id);
+            const score = choice.score ? changes.score : null;
             setFormData(prev => ({
                 ...prev,
                 title: template.title,
@@ -331,10 +342,14 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
                 attack_technique_ids: (template.attack_technique_ids?.length ?? 0) > 0
                     ? template.attack_technique_ids
                     : prev.attack_technique_ids,
-                // Preserve other fields like severity/status unless you want to overwrite them too?
-                // Usually templates might have a default severity but often we want to keep current context.
-                // Let's assume we keep finding specific fields like assets, but overwrite content.
+                // The defaults the user ticked (the finding's own values otherwise).
+                ...(choice.severity && changes.severity ? { severity: changes.severity.to } : {}),
+                ...(score ? score.patch : {}),
+                ...(choice.tags && changes.addTagIds.length
+                    ? { tag_ids: [...new Set([...prev.tag_ids, ...changes.addTagIds])] } : {}),
             }));
+            // A scored default: show its model in the picker.
+            if (score?.modelId) setScoreModelId(score.modelId);
             setIsDirty(true);
         }
     };
@@ -400,6 +415,8 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
             tag_ids: formData.tag_ids || [],
             attack_technique_ids: formData.attack_technique_ids || [],
             custom_fields: formData.custom_fields,
+            // A template applied in this edit: links the finding to it.
+            template_id: appliedTemplateId,
         };
 
         try {
@@ -484,6 +501,15 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
                 onSelect={applyTemplate}
                 title="Select Finding Template"
                 description="This will overwrite current fields with the selected template."
+            />
+            <FindingTemplateApplyDialog
+                key={pendingTemplate?.id ?? 'none'}
+                template={pendingTemplate}
+                changes={pendingChanges}
+                tagName={(tagId) => tags.find(t => t.id === tagId)?.name ?? tagId}
+                modelLabel={(modelId) => scoringModels.find(m => m.id === modelId)?.label ?? modelId}
+                onApply={confirmApplyTemplate}
+                onCancel={() => setPendingTemplate(null)}
             />
 
             <EditLockBanner otherEditors={otherEditors} liveText />

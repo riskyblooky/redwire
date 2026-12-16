@@ -20,6 +20,7 @@ import { Shield, ArrowLeft, LogIn, Zap, AlertTriangle } from 'lucide-react';
 import { API_URL, apiErrorMessage } from '@/lib/api';
 import { afterLoginPath, stashNextForSso } from '@/lib/login-redirect';
 import { AuthFooter } from '@/components/auth/auth-footer';
+import { useSignInAvailability } from '@/lib/hooks/use-sign-in-options';
 
 interface AuthProviders {
     local: boolean;
@@ -258,6 +259,9 @@ export default function LoginPage() {
     });
 
     const API = API_URL;
+    // "Forgot password?" needs SMTP and "Register" a usable code (cosmetic;
+    // the endpoints keep their own checks).
+    const { passwordReset: showForgot, registration: showRegister } = useSignInAvailability();
 
     useEffect(() => {
         fetch(`${API}/auth/providers`)
@@ -478,11 +482,13 @@ export default function LoginPage() {
                                     onChange={(e) => setPassword(e.target.value)}
                                     required
                                 />
-                                <div className="flex justify-end -mt-2">
-                                    <Link href="/forgot-password" className="text-[10px] font-mono text-white/30 hover:text-white/60 transition-colors">
-                                        Forgot password?
-                                    </Link>
-                                </div>
+                                {showForgot && (
+                                    <div className="flex justify-end -mt-2">
+                                        <Link href="/forgot-password" className="text-[10px] font-mono text-white/30 hover:text-white/60 transition-colors">
+                                            Forgot password?
+                                        </Link>
+                                    </div>
+                                )}
                                 <div className="pt-1 space-y-3">
                                     <GlowButton type="submit" disabled={isLoading}>
                                         <Zap className="w-3.5 h-3.5" />
@@ -511,14 +517,16 @@ export default function LoginPage() {
                                     )}
                                 </div>
 
-                                <div className="text-center pt-1">
-                                    <p className="text-[11px] font-mono text-white/25">
-                                        No access?{' '}
-                                        <Link href="/register" className="text-red-400/70 hover:text-red-400 underline underline-offset-2 transition-colors">
-                                            Request credentials
-                                        </Link>
-                                    </p>
-                                </div>
+                                {showRegister && (
+                                    <div className="text-center pt-1">
+                                        <p className="text-[11px] font-mono text-white/25">
+                                            No access?{' '}
+                                            <Link href="/register" className="text-red-400/70 hover:text-red-400 underline underline-offset-2 transition-colors">
+                                                Request credentials
+                                            </Link>
+                                        </p>
+                                    </div>
+                                )}
                             </form>
                         )}
                     </div>

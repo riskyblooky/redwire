@@ -645,6 +645,13 @@ async def apply_runbook_to_engagement(
         if parent_tc.engagement_id != engagement_id:
             raise HTTPException(status_code=400, detail="Parent test case belongs to a different engagement")
 
+    # Template variables ({{ engagement.name }} …) in the items' text are
+    # filled in with this engagement's values (utils/template_variables: a
+    # whitelist token replace, never evaluated). Unknown ones stay as written.
+    from utils import template_variables as template_vars
+    var_values = await template_vars.build_values(db, current_user, engagement_id)
+    unresolved_vars: list[str] = []
+
     # Build test cases from runbook items, preserving tree structure
     runbook_item_id_to_testcase_id = {}
     created_testcases = []
@@ -681,16 +688,24 @@ async def apply_runbook_to_engagement(
             runbook_item_id_to_testcase_id[item.id] = tc_parent_id
             continue
 
+        texts, unknown_vars, unavailable_vars = template_vars.resolve_fields({
+            "title": item.frozen_title if frozen else template.title,
+            "description": item.frozen_description if frozen else template.description,
+            "steps": item.frozen_steps if frozen else template.steps,
+            "expected_result": item.frozen_expected_result if frozen else template.expected_result,
+        }, var_values, max_lens={"title": 500})
+        unresolved_vars += unknown_vars + unavailable_vars
+
         testcase_id = str(uuid.uuid4())
         testcase = TestCase(
             id=testcase_id,
             engagement_id=engagement_id,
             parent_id=tc_parent_id,
-            title=item.frozen_title if frozen else template.title,
+            title=texts["title"],
             category=item.frozen_category if frozen else template.category,
-            description=item.frozen_description if frozen else template.description,
-            steps=item.frozen_steps if frozen else template.steps,
-            expected_result=item.frozen_expected_result if frozen else template.expected_result,
+            description=texts["description"],
+            steps=texts["steps"],
+            expected_result=texts["expected_result"],
             source_runbook_id=runbook.id,
             source_runbook_item_id=item.id,
             # The template and its revision the content came from (the one
@@ -748,7 +763,9 @@ async def apply_runbook_to_engagement(
         resource_type="testcase",
         resource_id=runbook.id,
         resource_name=runbook.name,
-        details=f"Applied runbook '{runbook.name}' — created {len(created_testcases)} test cases",
+        details=f"Applied runbook '{runbook.name}' — created {len(created_testcases)} test cases"
+        + (f"; left unresolved: {', '.join('{{ ' + v + ' }}' for v in list(dict.fromkeys(unresolved_vars))[:10])}"
+           if unresolved_vars else ""),
     )
 
     return None

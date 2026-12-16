@@ -16,6 +16,8 @@
 import { RecordUnavailable } from '@/components/ui/record-unavailable';
 import { useParams } from '@/lib/hooks/use-params';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useRef } from 'react';
+import { useGoBack } from '@/lib/nav-history';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -42,10 +44,18 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
     const searchParams = useSearchParams();
     const returnEngagementId = searchParams?.get('engagementId');
     const returnTab = searchParams?.get('tab') || 'assets';
-    const backPath = returnEngagementId ? `/engagements/${returnEngagementId}?tab=${returnTab}` : '/assets';
+    // Back: the page you came from, else this record's engagement tab
+    // (the list root only before the record has loaded).
+    const engagementIdRef = useRef<string | null>(null);
+    const backFallback = useCallback(() => {
+        const eng = returnEngagementId || engagementIdRef.current;
+        return eng ? `/engagements/${eng}?tab=${returnTab}` : '/assets';
+    }, [returnEngagementId, returnTab]);
+    const goBack = useGoBack(`/assets/${id}`, backFallback);
 
-    const d = useAssetDetail(id, { onDeleted: () => router.push(backPath) });
+    const d = useAssetDetail(id, { onDeleted: goBack });
     const { asset, isLoading, error, engagement, canEdit, canDelete, saveField } = d;
+    useEffect(() => { engagementIdRef.current = asset?.engagement_id ?? null; }, [asset?.engagement_id]);
     const fieldProps = { canEdit, saveField };
     const typeColor = useTypeColor('asset');
 
@@ -74,7 +84,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
                         <Button aria-label="Back"
                             variant="ghost"
                             size="icon"
-                            onClick={() => router.push(backPath)}
+                            onClick={goBack}
                             className="text-slate-400 hover:text-white"
                         >
                             <ArrowLeft className="h-5 w-5" />

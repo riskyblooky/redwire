@@ -766,7 +766,19 @@ async def update_finding(
     is_admin, is_owner = await _require_finding_edit(finding, current_user, db)
 
     # Update fields
-    update_data = finding_data.model_dump(exclude_unset=True, exclude={"asset_ids", "asset_port_ids", "tag_ids", "attack_technique_ids"})
+    update_data = finding_data.model_dump(exclude_unset=True, exclude={"asset_ids", "asset_port_ids", "tag_ids",
+                                                                       "attack_technique_ids", "template_id"})
+
+    # A template applied on the edit page re-links the finding to it, as the
+    # create form's template_id does (the same visibility rule, so the id
+    # can't probe for drafts).
+    relinked_template = None
+    if finding_data.template_id:
+        from routers.templates import _get_visible_template
+        try:
+            relinked_template = await _get_visible_template(finding_data.template_id, db, current_user)
+        except HTTPException:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Finding template not found")
 
     # Validate/apply custom fields separately (full-replace on save).
     if "custom_fields" in update_data:
@@ -816,6 +828,8 @@ async def update_finding(
         change_details += ", tags updated"
     if finding_data.attack_technique_ids is not None:
         change_details += ", ATT&CK techniques updated"
+    if relinked_template is not None:
+        change_details += f", template '{relinked_template.title}' applied"
 
     # Snapshot current state before applying changes
     await create_version_snapshot(db, finding, "finding", update_data, current_user.id)
@@ -834,7 +848,11 @@ async def update_finding(
         update_data["status"] = new_status_val
 
     finding.updated_by = current_user.id
-    
+    if relinked_template is not None:
+        from utils.template_revisions import current_revision_number
+        finding.source_template_id = relinked_template.id
+        finding.source_template_revision = await current_revision_number(db, "finding", relinked_template.id)
+
     # Update assets if provided — only assets in the SAME engagement; foreign
     # ids are silently dropped from the .in_() filter.
     if finding_data.asset_ids is not None:

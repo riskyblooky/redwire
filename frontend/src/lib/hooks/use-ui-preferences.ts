@@ -1,6 +1,6 @@
 /**
- * The caller's UI preferences (GET/PUT /users/me/preferences): sidebar pins
- * and the setup-checklist dismissal. Pure pin helpers live in lib/sidebar.ts.
+ * The caller's UI preferences (GET/PUT /users/me/preferences): sidebar pins,
+ * the setup-checklist dismissal and the last changelog release they opened. Pure pin helpers live in lib/sidebar.ts.
  */
 import { useCallback, useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,9 +15,13 @@ export interface UiPreferences {
     pins: PinnedItem[];
     setup_checklist_dismissed: boolean;
     setup_acknowledged: string[];
+    /** Newest release when they last opened /changelog (null: never). */
+    changelog_seen_version: string | null;
 }
 
-export type UiPreferencesUpdate = Partial<UiPreferences>;
+export type UiPreferencesUpdate = Partial<Omit<UiPreferences, 'changelog_seen_version'>> & {
+    changelog_seen_version?: string;
+};
 
 const KEY = ['ui-preferences'] as const;
 

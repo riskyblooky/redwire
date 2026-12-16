@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { usePlugins, usePluginSettings, useTogglePlugin, useSavePluginSettings, type Plugin } from '@/lib/hooks/use-plugins';
+import { usePlugins, usePluginSettings, useTogglePlugin, useSavePluginSettings, usePluginHealth, type Plugin, type PluginHealth, type PluginHealthEntry } from '@/lib/hooks/use-plugins';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import { toast } from 'sonner';
@@ -31,6 +31,8 @@ import {
     Code2,
     FolderOpen,
     BookOpen,
+    RotateCw,
+    Database,
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
@@ -40,6 +42,8 @@ import { activate } from '@/lib/a11y';
 export function PluginManagement() {
     const canManage = useGlobalPermission('manage_plugins');
     const { data: plugins = [], isLoading } = usePlugins();
+    const { data: health } = usePluginHealth();
+    const healthById = new Map((health?.plugins ?? []).map(h => [h.id, h]));
     const [expandedPlugin, setExpandedPlugin] = useState<string | null>(null);
 
     if (isLoading) {
@@ -64,6 +68,8 @@ export function PluginManagement() {
             </div>
 
             {!canManage && <ReadOnlyNotice permission="manage_plugins" />}
+
+            {health?.restart_required && <RestartBanner health={health} />}
 
             {/* Stats */}
             <div className="grid gap-4 md:grid-cols-3">
@@ -119,6 +125,7 @@ export function PluginManagement() {
                         <PluginCard
                             key={plugin.id}
                             plugin={plugin}
+                            health={healthById.get(plugin.id)}
                             canManage={canManage}
                             isExpanded={expandedPlugin === plugin.id}
                             onToggleExpand={() => setExpandedPlugin(
@@ -138,13 +145,16 @@ export function PluginManagement() {
 
 // ── Plugin Card ───────────────────────────────────────────────────
 
-function PluginCard({ plugin, canManage, isExpanded, onToggleExpand }: {
+function PluginCard({ plugin, health, canManage, isExpanded, onToggleExpand }: {
     plugin: Plugin;
+    health?: PluginHealthEntry;
     canManage: boolean;
     isExpanded: boolean;
     onToggleExpand: () => void;
 }) {
     const toggle = useTogglePlugin();
+    const error = health?.error ?? plugin.error;
+    const pendingRestart = health ? health.pending_restart : !!plugin.requires_restart;
 
     const handleToggle = async (enabled: boolean) => {
         try {
@@ -175,17 +185,17 @@ function PluginCard({ plugin, canManage, isExpanded, onToggleExpand }: {
                                 <Badge variant="outline" className="text-[10px] border-slate-700 text-slate-500">
                                     v{plugin.version}
                                 </Badge>
-                                {plugin.error ? (
+                                {error ? (
                                     <Badge className="bg-red-500/10 text-red-400 border-red-500/20 text-[10px]">
-                                        Error
+                                        Failed
                                     </Badge>
-                                ) : plugin.requires_restart ? (
+                                ) : pendingRestart ? (
                                     <Badge className="bg-yellow-500/10 text-yellow-500 border-yellow-500/20 text-[10px]">
                                         Restart required
                                     </Badge>
-                                ) : plugin.enabled ? (
+                                ) : plugin.enabled && (!health || health.loaded) ? (
                                     <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20 text-[10px]">
-                                        Active
+                                        Loaded
                                     </Badge>
                                 ) : (
                                     <Badge variant="outline" className="text-[10px] border-slate-700 text-slate-500">
@@ -225,6 +235,8 @@ function PluginCard({ plugin, canManage, isExpanded, onToggleExpand }: {
                                     </Badge>
                                 )}
                             </div>
+
+                            {health && <RuntimeHealth health={health} />}
                         </div>
                     </div>
 
@@ -250,10 +262,16 @@ function PluginCard({ plugin, canManage, isExpanded, onToggleExpand }: {
                     </div>
                 </div>
 
-                {plugin.error && (
+                {error && (
                     <div className="mt-3 p-3 rounded-lg bg-red-500/5 border border-red-500/20">
-                        <p className="text-xs text-red-400 font-mono">{plugin.error}</p>
+                        <p className="text-xs text-red-400 font-mono break-words">{error}</p>
+                        <p className="text-[11px] text-slate-500 mt-1">Full traceback in the backend log.</p>
                     </div>
+                )}
+                {health && health.pending_reasons.length > 0 && (
+                    <ul className="mt-3 space-y-1 rounded-lg border border-yellow-500/20 bg-yellow-500/5 p-3 text-xs text-yellow-500">
+                        {health.pending_reasons.map(r => <li key={r.code}>{r.message}</li>)}
+                    </ul>
                 )}
             </CardHeader>
 
@@ -264,6 +282,72 @@ function PluginCard({ plugin, canManage, isExpanded, onToggleExpand }: {
                 </CardContent>
             )}
         </Card>
+    );
+}
+
+
+// ── Restart banner + runtime health ───────────────────────────────
+
+function RestartBanner({ health }: { health: PluginHealth }) {
+    return (
+        <div role="status" className="flex gap-3 rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-4">
+            <RotateCw className="h-5 w-5 shrink-0 text-yellow-500 mt-0.5" />
+            <div className="min-w-0 space-y-1">
+                <p className="text-sm font-semibold text-white">Backend restart required</p>
+                <p className="text-sm text-slate-400">
+                    These changes take effect only after the backend restarts. In production, plugin
+                    code is baked into the images: rebuild them for an install or upgrade
+                    (see Help › Admin › Plugins).
+                </p>
+                <ul className="space-y-0.5 text-sm text-slate-300">
+                    {health.pending.map(p => (
+                        <li key={p.id}>
+                            <span className="font-medium text-white">{p.name}</span>
+                            <span className="text-slate-400"> — {p.reasons.map(r => r.message).join(' ')}</span>
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        </div>
+    );
+}
+
+const MIGRATION_LABEL: Record<PluginHealthEntry['migrations']['status'], { text: string; cls: string }> = {
+    none: { text: 'No migrations', cls: 'text-slate-500' },
+    applied: { text: 'Migrations applied', cls: 'text-emerald-400' },
+    pending: { text: 'Migrations pending', cls: 'text-yellow-500' },
+    unknown: { text: 'Migrations unknown', cls: 'text-slate-500' },
+};
+
+function RuntimeHealth({ health }: { health: PluginHealthEntry }) {
+    const m = MIGRATION_LABEL[health.migrations.status];
+    const { routes, event_handlers: ev } = health;
+    return (
+        <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]" aria-label="Runtime health">
+            <div className="flex items-center gap-1">
+                <dt className="sr-only">Migrations</dt>
+                <Database className={`h-3 w-3 ${m.cls}`} />
+                <dd className={m.cls} title={health.migrations.heads?.length ? `Head: ${health.migrations.heads.join(', ')}` : undefined}>{m.text}</dd>
+            </div>
+            {routes.provided && (
+                <div className="flex items-center gap-1">
+                    <dt className="sr-only">Routes</dt>
+                    <Globe className={`h-3 w-3 ${routes.registered ? 'text-emerald-400' : 'text-slate-500'}`} />
+                    <dd className={routes.registered ? 'text-slate-300' : 'text-slate-500'}>
+                        {routes.registered ? `${routes.count} route${routes.count === 1 ? '' : 's'} registered` : 'Routes not registered'}
+                    </dd>
+                </div>
+            )}
+            {(ev.provided || ev.count > 0) && (
+                <div className="flex items-center gap-1">
+                    <dt className="sr-only">Event handlers</dt>
+                    <Zap className={`h-3 w-3 ${ev.count ? 'text-emerald-400' : 'text-slate-500'}`} />
+                    <dd className={ev.count ? 'text-slate-300' : 'text-slate-500'} title={ev.events.join(', ') || undefined}>
+                        {ev.count ? `${ev.count} event handler${ev.count === 1 ? '' : 's'}${ev.events.length ? ` (${ev.events.join(', ')})` : ''}` : 'No event handlers registered'}
+                    </dd>
+                </div>
+            )}
+        </dl>
     );
 }
 
@@ -315,6 +399,11 @@ function PluginSettingsForm({ pluginId, canManage }: { pluginId: string; canMana
                     <Label className="text-sm text-slate-300 flex items-center gap-2">
                         {setting.label}
                         {setting.required && ' *'}
+                        {setting.restart_required && (
+                            <Badge variant="outline" className="text-[10px] border-yellow-500/30 text-yellow-500 gap-1">
+                                <RotateCw className="h-2.5 w-2.5" /> Applies after restart
+                            </Badge>
+                        )}
                     </Label>
                     {setting.description && (
                         <p className="text-[11px] text-slate-500">{setting.description}</p>

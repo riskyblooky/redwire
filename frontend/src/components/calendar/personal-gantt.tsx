@@ -13,10 +13,12 @@
  *   Events      → one row per ops event (blue)
  *   Out of Office → one row per OOO block (red)
  *
- * Bar-positioning math (getPosition, monthLabels, weekMarkers, today
- * marker) mirrors /planning — kept inline rather than extracted because
- * the two views' surrounding chrome is otherwise very different and
- * premature abstraction would obscure both.
+ * The header rows (month labels, week ticks, today line, and the
+ * previous / Today / next + click-a-month controls) are the shared
+ * GanttHeader also used by /planning; the window here is always the 3
+ * months around `currentMonth`, so every control just moves that month
+ * via onNavigate. Bar positioning stays local (its rows differ from
+ * /planning's draggable ones).
  *
  * Clicking a bar surfaces the same inspector event shape as the month
  * grid so the parent's inspector sidebar keeps working unchanged.
@@ -32,7 +34,7 @@ import {
 } from '@/components/ui/tooltip';
 import {
     format, startOfMonth, endOfMonth, addMonths, subMonths,
-    parseISO, differenceInDays, eachWeekOfInterval,
+    parseISO, differenceInDays,
     max as dateMax, min as dateMin,
 } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -40,10 +42,14 @@ import { Target, Clock, TreePalm, CalendarDays } from 'lucide-react';
 import type { FeedItem } from '@/lib/hooks/use-calendar';
 import { activate } from '@/lib/a11y';
 import { ENGAGEMENT_PHASE } from '@/lib/engagement-phase';
+import { GanttHeader } from '@/components/planning/gantt-header';
+import { ganttTodayPct, ganttTotalDays } from '@/lib/gantt-header';
 
 
 interface PersonalGanttViewProps {
     currentMonth: Date;
+    /** Move the window: the 3 months shown are centered on this date's month. */
+    onNavigate: (month: Date) => void;
     feed: FeedItem[];
     onSelect: (event: FeedItem) => void;
     selectedId?: string | null;
@@ -59,44 +65,18 @@ interface GanttRow {
 
 export function PersonalGanttView({
     currentMonth,
+    onNavigate,
     feed,
     onSelect,
     selectedId,
 }: PersonalGanttViewProps) {
     // 3-month sliding window centered on the currently-visible month
-    const viewStart = startOfMonth(subMonths(currentMonth, 1));
-    const viewEnd = endOfMonth(addMonths(currentMonth, 1));
-    const totalDays = Math.max(differenceInDays(viewEnd, viewStart), 1);
-
-    // Month labels stripe
-    const monthLabels = useMemo(() => {
-        const labels: { label: string; left: number; width: number }[] = [];
-        let cursor = viewStart;
-        while (cursor < viewEnd) {
-            const mStart = dateMax([startOfMonth(cursor), viewStart]);
-            const mEnd = dateMin([endOfMonth(cursor), viewEnd]);
-            const leftDays = differenceInDays(mStart, viewStart);
-            const widthDays = differenceInDays(mEnd, mStart) + 1;
-            labels.push({
-                label: format(cursor, 'MMMM yyyy'),
-                left: (leftDays / totalDays) * 100,
-                width: (widthDays / totalDays) * 100,
-            });
-            cursor = addMonths(startOfMonth(cursor), 1);
-        }
-        return labels;
-    }, [viewStart, viewEnd, totalDays]);
-
-    const weekMarkers = useMemo(
-        () => eachWeekOfInterval({ start: viewStart, end: viewEnd }, { weekStartsOn: 1 }),
-        [viewStart, viewEnd],
-    );
-
-    const todayPosition = useMemo(() => {
-        const today = new Date();
-        if (today < viewStart || today > viewEnd) return null;
-        return (differenceInDays(today, viewStart) / totalDays) * 100;
-    }, [viewStart, viewEnd, totalDays]);
+    const { viewStart, viewEnd } = useMemo(() => ({
+        viewStart: startOfMonth(subMonths(currentMonth, 1)),
+        viewEnd: endOfMonth(addMonths(currentMonth, 1)),
+    }), [currentMonth]);
+    const totalDays = ganttTotalDays(viewStart, viewEnd);
+    const todayPosition = useMemo(() => ganttTodayPct(viewStart, viewEnd), [viewStart, viewEnd]);
 
     // Position a single feed item's bar within the viewport
     const getPosition = (start: string, end: string) => {
@@ -187,49 +167,15 @@ export function PersonalGanttView({
     return (
         <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-md overflow-hidden">
             <CardContent className="p-0">
-                {/* Month labels */}
-                <div className="relative flex">
-                    <div className="w-[200px] shrink-0 border-r border-slate-800 bg-slate-800/30" />
-                    <div className="flex-1 relative h-8 border-b border-slate-800 bg-slate-800/30">
-                        {monthLabels.map((m, i) => (
-                            <div
-                                key={i}
-                                className="absolute top-0 h-full flex items-center px-3 text-xs font-bold text-white/70 uppercase tracking-wider border-r border-slate-700/30"
-                                style={{ left: `${m.left}%`, width: `${m.width}%` }}
-                            >
-                                {m.label}
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Week ticks */}
-                <div className="relative flex">
-                    <div className="w-[200px] shrink-0 border-r border-slate-800 bg-slate-900/30" />
-                    <div className="flex-1 relative h-6 border-b border-slate-800/80 bg-slate-900/30">
-                        {weekMarkers.map((w, i) => {
-                            const pct = (differenceInDays(w, viewStart) / totalDays) * 100;
-                            if (pct < 0 || pct > 100) return null;
-                            return (
-                                <div
-                                    key={i}
-                                    className="absolute top-0 h-full border-l border-slate-700/30 flex items-center pl-1.5"
-                                    style={{ left: `${pct}%` }}
-                                >
-                                    <span className="text-[9px] text-slate-600 font-medium">
-                                        {format(w, 'MMM d')}
-                                    </span>
-                                </div>
-                            );
-                        })}
-                        {todayPosition !== null && (
-                            <div
-                                className="absolute top-0 h-full w-0.5 bg-red-500 z-10"
-                                style={{ left: `${todayPosition}%` }}
-                            />
-                        )}
-                    </div>
-                </div>
+                <GanttHeader
+                    viewStart={viewStart}
+                    viewEnd={viewEnd}
+                    centeredMonth={currentMonth}
+                    onShift={dir => onNavigate(addMonths(currentMonth, dir))}
+                    onCenter={onNavigate}
+                    rowClassName="border-l-2 border-l-transparent"
+                    gutterClassName="px-2 border-r border-slate-800"
+                />
 
                 {/* Rows */}
                 <TooltipProvider delayDuration={200}>

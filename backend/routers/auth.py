@@ -15,7 +15,7 @@ from schemas.user import (
     TwoFactorVerifyRequest, RecoveryCodesRegenerateRequest, RecoveryCodesResponse,
     LoginResponse, AccessTokenResponse, SplashConfig,
 )
-from schemas.auth_settings import AuthProvidersResponse, ForgotPasswordRequest, ResetPasswordRequest
+from schemas.auth_settings import AuthProvidersResponse, ForgotPasswordRequest, ResetPasswordRequest, SignInOptions
 from schemas.sign_ins import MySignInPage
 from utils import listing
 from auth import (
@@ -301,6 +301,9 @@ async def register(request: Request, user_data: UserCreate, db: AsyncSession = D
         )
     
     await db.commit()
+    # The code just lost a use; it may have been the last one.
+    from utils.sign_in_options import invalidate as _invalidate_sign_in_options
+    _invalidate_sign_in_options()
     await record_security_event("register", request=request, user=new_user,
                                 details={"registration_code_id": reg_code.id})
     from utils.event_bus import emit_user_created
@@ -1256,6 +1259,28 @@ async def get_auth_providers(db: AsyncSession = Depends(get_db)):
         saml=saml_on,
         saml_login_url=saml_login,
     )
+
+
+@router.get(
+    "/sign-in-options",
+    response_model=SignInOptions,
+    summary="Sign-in page options",
+    description="Public endpoint — whether the sign-in pages should offer password reset "
+                "(SMTP is set up) and self-registration (a registration code can still be "
+                "redeemed). Booleans only; the reset and register endpoints keep their own checks.",
+)
+async def get_sign_in_options(db: AsyncSession = Depends(get_db)):
+    """Public: two booleans for the login / register / forgot-password pages."""
+    from utils.sign_in_options import sign_in_options
+    try:
+        return await sign_in_options(db)
+    except Exception:
+        # Same stance as /auth/providers: a settings read failure must not
+        # break the login page. Report both as available (the links were
+        # always shown before; the real endpoints still decide).
+        logger.exception("sign-in options: could not load; reporting both available")
+        await db.rollback()
+        return SignInOptions(password_reset_available=True, registration_available=True)
 
 
 async def _saml_jit_username(db: AsyncSession, raw: str) -> str:

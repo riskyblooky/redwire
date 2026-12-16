@@ -4,3 +4,5 @@
 # build. Ignore everything except this file and hand-authored routes.
 *
 !.gitignore
+!layout.tsx
+!error.tsx

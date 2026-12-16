@@ -22,12 +22,12 @@
  * The active tab is in the URL (`?tab=profile|skills|security|notifications`).
  *
  * **Notifications tab**
- *  - Delegated to `<NotificationSettingsCard>`.
+ *  - `<NotificationPreferencesCard>` (components/notifications), the one
+ *    preferences editor; the account menu links here.
  *
  * Hooks: `useUpdateProfile`, `useUpdatePassword`, `useUploadProfilePhoto`,
  * `useCheckPassword` (wordlist breach check), `useSkillCategories`,
- * `useUserSkills`, `useSetMySkills`, `useAverageSkills`,
- * `useNotificationPreferences`, `useUpdateNotificationPreferences`.
+ * `useUserSkills`, `useSetMySkills`, `useAverageSkills`.
  */
 'use client';
 
@@ -61,8 +61,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { toast } from 'sonner';
 import { ApiTokensCard } from '@/components/profile/api-tokens-card';
 import { SignInHistoryCard, SignOutEverywhereCard } from '@/components/profile/sign-in-history-card';
-import { useNotificationPreferences, useUpdateNotificationPreferences } from '@/lib/hooks/use-notifications';
-import { Switch } from '@/components/ui/switch';
+import { NotificationPreferencesCard } from '@/components/notifications/notification-preferences';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useSkillCategories, useUserSkills, useSetMySkills, useAverageSkills, SKILL_LEVELS, MAX_GROWTH_FOCUSES } from '@/lib/hooks/use-skills';
 import { SkillsRadarChart, buildCategoryRadarData } from '@/components/ui/skills-radar-chart';
@@ -935,7 +934,7 @@ function ProfilePageInner() {
                 {/* ═══════ NOTIFICATIONS TAB ═══════ */}
                 {activeTab === 'notifications' && (
                     <div className="max-w-3xl">
-                        <NotificationSettingsCard />
+                        <NotificationPreferencesCard />
                     </div>
                 )}
             </PageShell>
@@ -1519,75 +1518,5 @@ function SkillsTab({ userId }: { userId: string | undefined }) {
                 ))}
             </div>
         </div>
-    );
-}
-
-
-// ═══════════════════════════════════════════════════════════════════
-//  NOTIFICATION SETTINGS CARD
-// ═══════════════════════════════════════════════════════════════════
-
-function NotificationSettingsCard() {
-    const { data: preferences = [], isLoading } = useNotificationPreferences();
-    const updatePrefs = useUpdateNotificationPreferences();
-
-    const handleToggle = (eventType: string, field: 'site_muted' | 'email_muted', currentValue: boolean) => {
-        const updated = preferences.map((p) => ({
-            event_type: p.event_type,
-            site_muted: field === 'site_muted' && p.event_type === eventType ? !currentValue : p.site_muted,
-            email_muted: field === 'email_muted' && p.event_type === eventType ? !currentValue : p.email_muted,
-        }));
-        updatePrefs.mutate(updated, {
-            onSuccess: () => toast.success('Notification preferences saved'), onError: (e) => toast.error(apiErrorMessage(e, 'Could not save notification preferences')) });
-    };
-
-    return (
-        <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
-            <CardHeader>
-                <CardTitle className="text-white flex items-center gap-2 text-lg">
-                    <BellRing className="h-5 w-5 text-blue-500" />
-                    Notification Settings
-                </CardTitle>
-                <CardDescription>Choose which events you want to be notified about</CardDescription>
-            </CardHeader>
-            <CardContent>
-                {isLoading ? (
-                    <div className="flex justify-center py-6">
-                        <Spinner size="lg" className="text-slate-500" />
-                    </div>
-                ) : (
-                    <div className="space-y-1">
-                        <div className="flex items-center text-xs text-slate-500 uppercase tracking-wider mb-3 px-1">
-                            <span className="flex-1">Event</span>
-                            <span className="w-20 text-center">Site</span>
-                            <span className="w-20 text-center">Email</span>
-                        </div>
-                        {preferences.map((pref) => (
-                            <div
-                                key={pref.event_type}
-                                className="flex items-center py-3 px-3 rounded-lg hover:bg-slate-800/30 transition-colors"
-                            >
-                                <div className="flex-1">
-                                    <p className="text-sm font-medium text-white">{pref.label}</p>
-                                    <p className="text-xs text-slate-500">{pref.event_type}</p>
-                                </div>
-                                <div className="w-20 flex justify-center">
-                                    <Switch
-                                        checked={!pref.site_muted}
-                                        onCheckedChange={() => handleToggle(pref.event_type, 'site_muted', pref.site_muted)}
-                                    />
-                                </div>
-                                <div className="w-20 flex justify-center">
-                                    <Switch
-                                        checked={!pref.email_muted}
-                                        onCheckedChange={() => handleToggle(pref.event_type, 'email_muted', pref.email_muted)}
-                                    />
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                )}
-            </CardContent>
-        </Card>
     );
 }

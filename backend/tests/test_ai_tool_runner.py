@@ -46,6 +46,7 @@ def _args(name, eng, finding):
     return {"list_engagements": {}, "get_engagement": {"engagement_id": eng.id},
             "list_findings": {"engagement_id": eng.id},
             "get_finding": {"finding_id": finding.id, "engagement_id": eng.id},
+            "get_finding_template_drift": {"finding_id": finding.id},
             "list_assets": {"engagement_id": eng.id}, "list_testcases": {"engagement_id": eng.id},
             "list_notes": {"engagement_id": eng.id}, "search": {"q": "domain"}}[name]
 

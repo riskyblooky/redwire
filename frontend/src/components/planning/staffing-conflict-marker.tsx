@@ -8,7 +8,7 @@
 import { UserX } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import type { StaffingConflict } from '@/lib/staffing-conflicts';
+import { groupConflictsByUser, type StaffingConflict } from '@/lib/staffing-conflicts';
 import { pluralize } from '@/lib/utils';
 
 const day = (iso: string) => format(parseISO(iso), 'MMM d');
@@ -21,12 +21,6 @@ export function conflictDates(c: StaffingConflict): string {
 
 export function StaffingConflictMarker({ conflicts }: { conflicts: StaffingConflict[] }) {
     if (conflicts.length === 0) return null;
-    const byUser = new Map<string, { name: string; items: StaffingConflict[] }>();
-    for (const c of conflicts) {
-        const entry = byUser.get(c.user_id) ?? { name: c.user_name, items: [] };
-        entry.items.push(c);
-        byUser.set(c.user_id, entry);
-    }
     const label = `${conflicts.length} staffing ${pluralize(conflicts.length, 'conflict')}`;
     return (
         <Tooltip>
@@ -43,8 +37,8 @@ export function StaffingConflictMarker({ conflicts }: { conflicts: StaffingConfl
             <TooltipContent side="top" className="bg-popover border-border text-xs max-w-sm">
                 <div className="font-medium text-amber-400 mb-1">{label}</div>
                 <div className="space-y-1.5">
-                    {[...byUser.entries()].map(([id, { name, items }]) => (
-                        <div key={id}>
+                    {groupConflictsByUser(conflicts).map(({ userId, name, items }) => (
+                        <div key={userId}>
                             <div className="font-medium text-foreground">{name}</div>
                             <ul className="space-y-0.5">
                                 {items.map((c, i) => (

@@ -7,8 +7,10 @@ import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';
 import {
     Bell, Search, Filter, ArrowUp, ArrowDown, Mail, MailOpen, Trash2,
-    ExternalLink, CheckCheck, X, User as UserIcon,
+    ExternalLink, CheckCheck, X, User as UserIcon, Settings2,
 } from 'lucide-react';
+import Link from 'next/link';
+import { NOTIFICATION_PREFERENCES_HREF } from '@/components/notifications/notification-preferences';
 import { toast } from 'sonner';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
@@ -113,6 +115,16 @@ function NotificationsList() {
             <PageShell width="narrow">
                 {/* Header */}
                 <PageHeader icon={Bell} title="Notifications" subtitle={`${total} total`} actions={<>
+                    <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5 border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white"
+                    >
+                        <Link href={NOTIFICATION_PREFERENCES_HREF}>
+                            <Settings2 className="h-3.5 w-3.5" /> Preferences
+                        </Link>
+                    </Button>
                     <Button
                         variant="outline"
                         size="sm"

@@ -178,3 +178,14 @@ export function computeStaffingConflicts(
     for (const list of byEngagement.values()) count += list.length;
     return { byEngagement, count };
 }
+
+/** Conflicts grouped by person, in first-seen order. */
+export function groupConflictsByUser(conflicts: StaffingConflict[]): { userId: string; name: string; items: StaffingConflict[] }[] {
+    const byUser = new Map<string, { userId: string; name: string; items: StaffingConflict[] }>();
+    for (const c of conflicts) {
+        const entry = byUser.get(c.user_id) ?? { userId: c.user_id, name: c.user_name, items: [] };
+        entry.items.push(c);
+        byUser.set(c.user_id, entry);
+    }
+    return [...byUser.values()];
+}

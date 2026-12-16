@@ -300,3 +300,97 @@ async def test_testcase_from_template_records_it(client, db_session, make_user, 
     await client.put(f"/testcase-templates/{tid}", json={"steps": "1. secretsdump"})
     r = await client.get(f"/testcases/{tc['id']}/template-drift")
     assert r.json()["changed"] is True and r.json()["changed_fields"] == ["steps"]
+
+
+# ── applied on the edit page ─────────────────────────────────────────────
+
+async def test_template_applied_on_edit_links_the_finding(client, db_session, make_user, authenticate_as):
+    admin = await make_user(role="admin")
+    authenticate_as(admin)
+    eng = await _make_engagement(db_session)
+    tid = await _published_finding_template(client)
+    await client.put(f"/finding-templates/{tid}", json={"mitigations": "Require signing"})  # revision 2
+    plain = await _make_finding(db_session, eng, title="Hand-written")
+    await db_session.commit()
+
+    r = await client.put(f"/findings/{plain.id}", json={"title": "SMB signing", "template_id": tid})
+    assert r.status_code == 200, r.text
+    assert (r.json()["source_template_id"], r.json()["source_template_revision"]) == (tid, 2)
+    r = await client.get(f"/finding-templates/{tid}/usage")
+    assert plain.id in {i["id"] for i in r.json()["items"]}
+    r = await client.get(f"/findings/{plain.id}/template-drift")
+    assert r.json()["changed"] is False and r.json()["created_from_revision"] == 2
+
+    # Saving without template_id keeps the link; an unknown / unseen template is a 400.
+    r = await client.put(f"/findings/{plain.id}", json={"title": "SMB signing (edited)"})
+    assert r.json()["source_template_id"] == tid
+    r = await client.put(f"/findings/{plain.id}", json={"template_id": str(uuid.uuid4())})
+    assert r.status_code == 400
+    r = await client.post("/finding-templates", json={"title": "Admin draft", "description": "d"})
+    draft = r.json()["id"]
+    op = await make_user()
+    await _assign(db_session, op, eng, await _make_engagement_role(
+        db_session, [Permission.FINDING_VIEW.value, "finding_edit_any"]))
+    await db_session.commit()
+    authenticate_as(op)
+    r = await client.put(f"/findings/{plain.id}", json={"template_id": draft})
+    assert r.status_code == 400, r.text
+
+
+# ── runbook "where used" ─────────────────────────────────────────────────
+
+async def test_runbook_usage_scoped_grouped_and_revision_marked(client, db_session, make_user, authenticate_as):
+    from models.testcase import TestCase
+    admin = await make_user(role="admin")
+    authenticate_as(admin)
+    tmpl = CaseTemplate(id=str(uuid.uuid4()), title="Kerberoast", category="Credential Access", description="d",
+                        status=TemplateStatus.PUBLISHED)
+    db_session.add(tmpl)
+    await db_session.flush()
+    r = await client.post("/runbooks", json={"name": "AD sweep", "items": [
+        {"template_id": tmpl.id, "temp_key": "a", "sort_order": 0}]})
+    rid = r.json()["id"]
+    assert (await client.post(f"/runbooks/{rid}/approve")).status_code == 200
+    b_eng, a_eng = await _make_engagement(db_session, name="Bravo"), await _make_engagement(db_session, name="Alpha")
+    await db_session.commit()
+    for eng in (b_eng, a_eng):
+        r = await client.post(f"/runbooks/{rid}/apply/{eng.id}")
+        assert r.status_code == 204, r.text
+    # An older application: made before revision 1 existed.
+    old = TestCase(id=str(uuid.uuid4()), engagement_id=b_eng.id, title="Old kerberoast", category="c",
+                   description="d", source_runbook_id=rid)
+    db_session.add(old)
+    await db_session.flush()
+    old.created_at = datetime.utcnow() - timedelta(days=30)
+    await db_session.commit()
+
+    r = await client.get(f"/runbooks/{rid}/usage")
+    assert r.status_code == 200, r.text
+    items = r.json()["items"]
+    assert r.json()["total"] == 3
+    assert [i["engagement_name"] for i in items] == ["Alpha", "Bravo", "Bravo"]
+    assert all(i["kind"] == "testcase" for i in items)
+    by_id = {i["id"]: i for i in items}
+    assert by_id[old.id]["source_template_revision"] is None
+    assert {i["source_template_revision"] for i in items if i["id"] != old.id} == {1}
+    assert (await client.get(f"/runbooks/{rid}/usage", params={"sort_by": "title"})).status_code == 200
+    assert (await client.get(f"/runbooks/{rid}/usage", params={"sort_by": "nope"})).status_code == 422
+    assert (await client.get(f"/runbooks/{rid}/usage", params={"q": "Old"})).json()["total"] == 1
+
+    # Scoped: only engagements where the caller holds testcase_view.
+    op = await make_user()
+    await _assign(db_session, op, a_eng, await _make_engagement_role(db_session, [Permission.TESTCASE_VIEW.value]))
+    await _assign(db_session, op, b_eng, await _make_engagement_role(db_session, ["engagement_view"]))
+    await db_session.commit()
+    authenticate_as(op)
+    r = await client.get(f"/runbooks/{rid}/usage")
+    assert r.status_code == 200, r.text
+    assert r.json()["total"] == 1 and r.headers["X-Total-Count"] == "1"
+    assert {i["engagement_id"] for i in r.json()["items"]} == {a_eng.id}
+
+    # A runbook the caller can't see is a 404.
+    authenticate_as(admin)
+    r = await client.post("/runbooks", json={"name": "Admin draft", "items": []})
+    draft = r.json()["id"]
+    authenticate_as(op)
+    assert (await client.get(f"/runbooks/{draft}/usage")).status_code == 404

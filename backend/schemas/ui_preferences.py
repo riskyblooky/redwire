@@ -20,6 +20,9 @@ MAX_PINS = 20
 PIN_HREF = 300
 PinKind = Literal["nav", "engagement", "finding", "testcase"]
 AcknowledgedStep = Literal["backups"]
+# A release number as CHANGELOG.md headings write it ("2.3.0").
+VERSION_STR = 32
+VERSION_PATTERN = r"^\d{1,6}(\.\d{1,6}){0,3}$"
 
 # A path on this site: one leading slash (``//host`` is protocol-relative,
 # a backslash is read as a slash by browsers), then URL-safe characters only.
@@ -49,6 +52,9 @@ class UiPreferencesUpdate(BaseModel):
     pins: Optional[list[PinnedItem]] = Field(None, max_length=MAX_PINS)
     setup_checklist_dismissed: Optional[bool] = None
     setup_acknowledged: Optional[list[AcknowledgedStep]] = Field(None, max_length=5)
+    # The newest release whose notes this user opened on /changelog (drives the
+    # sidebar's What's New dot and the page's "new since your last visit" line).
+    changelog_seen_version: Optional[str] = Field(None, max_length=VERSION_STR, pattern=VERSION_PATTERN)
 
 
 class PinnedItemResponse(ResponseModel):
@@ -62,6 +68,8 @@ class UiPreferencesResponse(ResponseModel):
     pins: list[PinnedItemResponse]
     setup_checklist_dismissed: bool
     setup_acknowledged: list[str]
+    # Null until the user first opens /changelog.
+    changelog_seen_version: Optional[str] = None
 
 
 class SetupStepResponse(ResponseModel):

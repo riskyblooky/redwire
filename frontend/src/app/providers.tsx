@@ -2,7 +2,8 @@
 
 import { shouldRetryQuery } from '@/lib/query-retry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ReactNode, useEffect } from 'react';
+import { ReactNode, Suspense, useEffect } from 'react';
+import { NavHistoryTracker } from '@/lib/nav-history';
 import { useAuthStore } from '@/stores/auth-store';
 import { AuthGuard } from '@/components/auth/auth-guard';
 import { AiChatbot } from '@/components/ui/ai-chatbot';
@@ -111,6 +112,7 @@ export function Providers({ children }: { children: ReactNode }) {
         <QueryClientProvider client={queryClient}>
             <ThemeApplier />
             <UnhandledRequestErrors />
+            <Suspense fallback={null}><NavHistoryTracker /></Suspense>
             <AuthGuard>
                 {children}
                 <AiChatbot />
