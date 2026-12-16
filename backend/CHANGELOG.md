@@ -4,7 +4,7 @@ All notable user-facing changes to RedWire. This file is the source for the
 in-app **What's New** modal and the `/changelog` page — each `## [version] — date`
 section becomes one release entry.
 
-## [Unreleased]
+## [2.4.0] — 2026-12-16
 
 ### Added
 - **Internal notes on finding and test case templates.** A markdown **Internal notes (never in reports)** field on both template editors for operator reminders (gotchas, evidence to capture, how to verify), up to 32,768 characters (`internal_notes` on the template create / update / read routes). Operators see them in the template picker's preview, after picking a template on the new finding / test case form, and in a collapsible **Template notes** panel on findings and test cases made from the template. Records read them live from the template (`internal_notes` on `GET /findings/{finding_id}/template-drift` and `GET /testcases/{testcase_id}/template-drift`, only while the caller can see the template), so an edit reaches existing records; they are never copied onto the record. They stay out of every report format (PDF, HTML, Markdown, Word, JSON exports), template variables and the Draft with AI context. Template import / export carries them (an optional `internal_notes` key in the version 1 document, left out when empty so older instances still import the file), and revision history snapshots and diffs them. Migration `d5a9c3e7f214` adds a nullable `internal_notes` column to `finding_templates` and `testcase_templates`.
