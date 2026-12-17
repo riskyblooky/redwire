@@ -369,7 +369,7 @@ if [ "${SKIP_BACKUP:-0}" != "1" ] && docker inspect -f '{{.State.Running}}' redw
     fi
     SNAP="backups/$(date -u +%Y%m%dT%H%M%SZ)-predeploy"
     # Written as <snap>.partial and renamed once complete, so a failed dump
-    # never counts toward the 5 kept below (backup.sh does the same).
+    # never counts toward the snapshots kept below (backup.sh does the same).
     mkdir -p "$SNAP.partial" && chmod 700 "$SNAP.partial"
     if ! ( umask 077; docker exec redwire-db pg_dump -U "$PG_U" -d "$PG_D" -Fc > "$SNAP.partial/db.dump" \
            && docker exec -i redwire-db pg_restore -l < "$SNAP.partial/db.dump" > /dev/null ); then
@@ -382,9 +382,12 @@ if [ "${SKIP_BACKUP:-0}" != "1" ] && docker inspect -f '{{.State.Running}}' redw
     echo -e "${GREEN}Database snapshot: $SNAP/db.dump ($(du -sh "$SNAP" | cut -f1))${NC}"
     echo "  Restore: ./$(backup_script) --restore-db $SNAP/db.dump   (or ./deploy_server.sh --rollback)"
     record_rollback_point "$SNAP"
-    # Keep the newest 5 pre-deploy snapshots (the rollback point is a hard
-    # link, so pruning its snapshot dir doesn't remove it).
-    ls -1d backups/2*Z-predeploy 2>/dev/null | sort | head -n -5 | xargs -r rm -rf
+    # Keep the newest BACKUP_KEEP pre-deploy snapshots (from .env, like
+    # backup.sh; default 5). The rollback point is a hard link, so pruning
+    # its snapshot dir doesn't remove it.
+    SNAP_KEEP="$(grep -E '^BACKUP_KEEP=' .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -dc '0-9')"
+    [ "${SNAP_KEEP:-0}" -ge 1 ] 2>/dev/null || SNAP_KEEP=5
+    ls -1d backups/2*Z-predeploy 2>/dev/null | sort | head -n -"$SNAP_KEEP" | xargs -r rm -rf
 fi
 # From here until the end, a failure leaves the install mid-deploy.
 rm -f "$DEPLOY_OK_MARK"
