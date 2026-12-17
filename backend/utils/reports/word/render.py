@@ -1,4 +1,4 @@
-"""Render a Word template (docxtpl) safely.
+"""Render a Word template (docform) safely.
 
 Two layers keep a template — or the data poured into it — from doing harm:
 
@@ -89,7 +89,7 @@ class RichField:
 
 
 def _materialize(value, tpl, converter, images: dict, box: tuple[int, int]):
-    from docxtpl import InlineImage
+    from docform import InlineImage
     from utils.reports.word.markdown_docx import image_size
     from utils.reports.word.variables import IMAGE, RICH
 
@@ -123,7 +123,7 @@ def _make_env(tpl, box):
     from jinja2.runtime import LoopContext, Macro
     from jinja2.sandbox import ImmutableSandboxedEnvironment
     from jinja2.utils import Namespace
-    from docxtpl import InlineImage
+    from docform import InlineImage
     from docx.shared import Emu
 
     def bounded_range(*args):
@@ -248,7 +248,7 @@ def _jinja_message(exc) -> str:
 
 def render_docx(template_bytes: bytes, context: dict, images: dict) -> bytes:
     """Render in *this* process (the child calls it). Raises DocxRenderError."""
-    from docxtpl import DocxTemplate
+    from docform import DocxTemplate
     from jinja2 import TemplateError, TemplateSyntaxError
     from utils.reports.word.markdown_docx import MarkdownConverter, page_box
 
@@ -314,7 +314,7 @@ def _context():
             method = 'forkserver' if 'forkserver' in multiprocessing.get_all_start_methods() else 'spawn'
             ctx = multiprocessing.get_context(method)
             if method == 'forkserver':
-                ctx.set_forkserver_preload(['utils.reports.word.render', 'docxtpl', 'docx',
+                ctx.set_forkserver_preload(['utils.reports.word.render', 'docform', 'docx',
                                             'utils.reports.word.markdown_docx',
                                             'utils.reports.html_report'])
             _mp_ctx = ctx
