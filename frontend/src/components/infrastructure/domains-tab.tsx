@@ -51,6 +51,7 @@ import {
     type InfraDomain, type InfraDomainStatus, type InfraDomainWrite,
 } from '@/lib/hooks/use-infra-domains';
 import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { activate } from '@/lib/a11y';
 import { cn, parseDateOnly, pluralize, timeAgo } from '@/lib/utils';
 import { InfraUsageHistory, formatDay } from './infra-usage-history';
@@ -524,7 +525,7 @@ export function DomainsTab({
     onSize: (n: number) => void;
 }) {
     const sorting = sortParams(sort);
-    const paging = useListPaging({ page, size, setPage: onPage, setSize: onSize, resetKey: [q, status, expiring, usage, sort] });
+    const paging = useListPaging({ maxRows: LIST_ROW_CAPS.infraDomains.max, page, size, setPage: onPage, setSize: onSize, resetKey: [q, status, expiring, usage, sort] });
     const domainsQuery = useInfraDomains({
         q: q || undefined,
         status: status.length ? status : undefined,
@@ -567,6 +568,8 @@ export function DomainsTab({
         if (!ok) return;
         try {
             await deleteDomain.mutateAsync(d.id);
+            // The detail pane mustn't keep showing what's gone.
+            setDetailId(cur => (cur === d.id ? null : cur));
             toast.success('Domain deleted');
         } catch (err) {
             toast.error(apiErrorMessage(err, 'Failed to delete domain'));

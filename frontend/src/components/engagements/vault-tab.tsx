@@ -10,6 +10,7 @@ import { ListPagination } from '@/components/ui/list-pagination';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { type ParamSpec } from '@/lib/list-params';
 import { useCheckPassword, useLookupHash } from '@/lib/hooks/use-wordlist';
 import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
@@ -88,6 +89,7 @@ import { PinButton, PinMenuItem } from '@/components/layout/pin-button';
 import { copyText } from '@/lib/clipboard';
 import { downloadBlob } from '@/lib/download';
 import { Spinner } from '@/components/ui/spinner';
+import { CardGridSkeleton, TableRowsSkeleton } from '@/components/ui/skeletons';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
@@ -711,7 +713,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
     // View state lives in the URL (v_-prefixed: the engagement page hosts
     // several lists).
     const [vp, setVp] = useListParams(VAULT_SPEC, 'v_');
-    const paging = useListPaging({ page: vp.page, size: vp.size, setPage: (n) => setVp({ page: n }), setSize: (n) => setVp({ size: n }), resetKey: vp });
+    const paging = useListPaging({ maxRows: LIST_ROW_CAPS.vault.max, page: vp.page, size: vp.size, setPage: (n) => setVp({ page: n }), setSize: (n) => setVp({ size: n }), resetKey: vp });
     const [searchQuery, setSearchQuery] = useState(vp.q);
     const debouncedVaultSearch = useDebounce(searchQuery, 300);
     useEffect(() => { if (debouncedVaultSearch !== vp.q) setVp({ q: debouncedVaultSearch }); }, [debouncedVaultSearch]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1397,9 +1399,10 @@ export function VaultTab({ engagementId }: VaultTabProps) {
 
                 {/* Content List */}
                 {isLoading ? (
-                    <div className="flex justify-center py-20">
-                        <Spinner size="xl" className="text-indigo-500" />
-                    </div>
+                    // The chosen view's shape, so the warning below stays put.
+                    viewMode === 'tile'
+                        ? <CardGridSkeleton cardClassName="h-72" label="Loading vault items" />
+                        : <TableRowsSkeleton label="Loading vault items" />
                 ) : loadFailed ? (
                     <QueryError title="Couldn't load vault items" error={loadError} onRetry={() => { void refetchList(); }} />
                 ) : processedItems.length === 0 ? (

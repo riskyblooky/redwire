@@ -25,6 +25,9 @@ class ReportDocxTemplateResponse(UserRef("created_by"), UserRef("updated_by"), R
     description: Optional[str] = None
     client_id: Optional[str] = None
     client_name: Optional[str] = None
+    # Linked to a client the reader can't see: client_id and client_name
+    # are withheld (the clients list's rule).
+    client_hidden: bool = False
     original_filename: str
     file_size: int
     sha256: str

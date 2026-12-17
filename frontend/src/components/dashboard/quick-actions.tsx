@@ -25,6 +25,7 @@ import {
     normalizeQuickActions, quickActionHref, toggleQuickAction,
     type QuickActionDef, type QuickActionId,
 } from '@/lib/quick-actions';
+import { QueryError } from '@/components/ui/query-error';
 
 /* ── Permission gates ─────────────────────────────────────────────── */
 
@@ -49,7 +50,7 @@ function Allowed({ def, children }: { def: QuickActionDef; children: (allowed: b
 function EngagementPickDialog({ def, open, onOpenChange, onPick }: {
     def: QuickActionDef; open: boolean; onOpenChange: (open: boolean) => void; onPick: (engagementId: string) => void;
 }) {
-    const { data: engagements, isLoading } = useEngagementsWithPermission(def.permission, open);
+    const { data: engagements, isLoading, isError, error, refetch } = useEngagementsWithPermission(def.permission, open);
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-md p-0 overflow-hidden">
@@ -60,7 +61,9 @@ function EngagementPickDialog({ def, open, onOpenChange, onPick }: {
                 <Command className="bg-transparent">
                     <CommandInput placeholder="Search engagements…" />
                     <CommandList className="max-h-72">
-                        {isLoading ? (
+                        {isError ? (
+                            <QueryError compact title="Couldn't load your engagements" error={error} onRetry={() => { void refetch(); }} />
+                        ) : isLoading ? (
                             <div className="flex justify-center py-6"><Spinner size="sm" /></div>
                         ) : (
                             <>

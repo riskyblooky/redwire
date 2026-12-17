@@ -43,13 +43,37 @@ function Tile({ icon: Icon, tone, title, children }: { icon: LucideIcon; tone: s
     );
 }
 
+const TILES: { icon: LucideIcon; tone: string; title: string }[] = [
+    { icon: Briefcase, tone: 'text-blue-400', title: 'In use' },
+    { icon: Moon, tone: 'text-amber-400', title: 'Idle' },
+    { icon: Clock, tone: 'text-amber-400', title: 'Expiring ≤ 30 days' },
+    { icon: Flame, tone: 'text-red-400', title: 'Burned' },
+    { icon: Wallet, tone: 'text-emerald-400', title: 'Monthly spend' },
+    { icon: Wallet, tone: 'text-amber-400', title: 'Spend on idle' },
+];
+
+function StripSkeleton() {
+    return (
+        <div className="grid gap-2 grid-cols-2 md:grid-cols-3 xl:grid-cols-6" aria-busy="true">
+            {TILES.map(t => (
+                <Tile key={t.title} {...t}>
+                    {/* text-lg line height (28px) */}
+                    <span className="my-1 h-5 w-20 animate-pulse rounded bg-slate-800" />
+                </Tile>
+            ))}
+        </div>
+    );
+}
+
 export function InfraSummaryStrip({ current, onFilter }: {
     /** The filter the page shows now (to highlight its number). */
     current: StripFilter;
     onFilter: (f: StripFilter) => void;
 }) {
-    const { data } = useInfraSummary();
-    if (!data) return null;
+    const { data, isError } = useInfraSummary();
+    if (isError) return null;
+    // Loading: the same tiles at full height, so the page below doesn't move.
+    if (!data) return <StripSkeleton />;
     const is = (f: StripFilter) => current.tab === f.tab && !!current.usage === !!f.usage && current.usage === f.usage
         && !!current.expiring === !!f.expiring && !!current.burned === !!f.burned;
     const num = (f: StripFilter, value: number, label: string) => (

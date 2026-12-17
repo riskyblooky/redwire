@@ -11,11 +11,12 @@ import { SlidersHorizontal, Save, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
+import { QueryError } from '@/components/ui/query-error';
 
 const NO_LOCK = '__none__';
 
 export function ScoringPolicySettings() {
-    const { data, isLoading } = useScoringPolicy();
+    const { data, isLoading, isError, error, refetch } = useScoringPolicy();
     const update = useUpdateScoringPolicy();
     const canManage = useGlobalPermission('manage_site_settings');
 
@@ -76,6 +77,10 @@ export function ScoringPolicySettings() {
             </CardHeader>
             <CardContent className="space-y-5">
                 {!canManage && <ReadOnlyNotice permission="manage_site_settings" />}
+                {isError ? (
+                    // Not the form: its defaults would be saved over the real setting.
+                    <QueryError title="Couldn't load the scoring policy" error={error} onRetry={() => { void refetch(); }} />
+                ) : (<>
                 <div className="space-y-2">
                     <Label className="text-xs text-slate-400">Enabled models</Label>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -145,6 +150,7 @@ export function ScoringPolicySettings() {
                         <Save className="h-3.5 w-3.5" /> Save
                     </Button>}
                 </div>
+                </>)}
             </CardContent>
         </Card>
     );

@@ -61,6 +61,7 @@ import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { typeSelectOptions } from '@/lib/type-style';
 import { TemplateVariablesBar, useVariableInsertion } from '@/components/templates/template-variables';
 import { InternalNotesCard } from '@/components/templates/template-notes-panel';
+import { QueryError } from '@/components/ui/query-error';
 
 export default function TestCaseTemplateEditPage() {
     const params = useParams();
@@ -71,7 +72,7 @@ export default function TestCaseTemplateEditPage() {
 
     const canManage = useGlobalPermission('manage_testcase_templates');  // what the API checks
 
-    const { data: template, isLoading } = useTestCaseTemplate(templateId);
+    const { data: template, isLoading, isError: loadFailed, error: loadError, refetch: refetchRecord } = useTestCaseTemplate(templateId);
     const createTemplate = useCreateTestCaseTemplate();
     const updateTemplate = useUpdateTestCaseTemplate();
     const submitTemplate = useSubmitTestCaseTemplate();
@@ -208,6 +209,17 @@ export default function TestCaseTemplateEditPage() {
             toast.error(message);
         }
     };
+
+    // A failed load must not fall through to an empty form (Save would
+    // overwrite the template with it).
+    if (!isNew && loadFailed) {
+        return (
+            <DashboardLayout>
+                <QueryError title="Couldn't load this template" error={loadError} onRetry={() => { void refetchRecord(); }}
+                    action={<Button variant="outline" size="sm" onClick={() => router.push('/templates?tab=testcases')}>Back to templates</Button>} />
+            </DashboardLayout>
+        );
+    }
 
     if (!isNew && !isLoading && permsReady && !allowedToEdit) {
         return (

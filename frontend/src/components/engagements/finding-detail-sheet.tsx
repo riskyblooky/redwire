@@ -59,6 +59,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                 nonModal={nonModal}
                 record={d.finding}
                 isLoading={d.isLoading}
+                error={d.error}
                 loadingTitle="Loading finding details"
                 accent={(finding) => severityAccent[finding.severity]}
             >

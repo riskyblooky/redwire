@@ -84,6 +84,7 @@ import {
     TabsTrigger,
 } from '@/components/ui/tabs';
 import { Spinner } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 
 export default function AdminPage() {
     const { user } = useAuthStore();
@@ -324,7 +325,7 @@ export default function AdminPage() {
 // ═══════════════════════════════════════════════════════════════════
 
 function SkillsAdminPanel() {
-    const { data: categories = [], isLoading } = useSkillCategories();
+    const { data: categories = [], isLoading, isError, error, refetch } = useSkillCategories();
     const createCategory = useCreateSkillCategory();
     const updateCategory = useUpdateSkillCategory();
     const deleteCategory = useDeleteSkillCategory();
@@ -407,6 +408,10 @@ function SkillsAdminPanel() {
             toast.error(apiErrorMessage(error, 'Failed to seed skills'));
         }
     };
+
+    if (isError) {
+        return <QueryError title="Couldn't load the skill categories" error={error} onRetry={() => { void refetch(); }} />;
+    }
 
     if (isLoading) {
         return (

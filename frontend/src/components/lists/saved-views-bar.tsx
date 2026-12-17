@@ -36,9 +36,15 @@ const NAME_MAX = 100;
 
 type DialogState = { mode: 'create' } | { mode: 'rename'; view: SavedView } | null;
 
-export function SavedViewsBar({ resource }: { resource: ListResource }) {
+export function SavedViewsBar({ resource, explicit }: {
+    resource: ListResource;
+    /** State saved with the view even when the URL leaves it out because it
+     *  equals this browser's default (sort, direction, "show proposed"). */
+    explicit?: Record<string, string | undefined>;
+}) {
     const search = useSearchParams();
-    const current = savedViewQuery(search.toString());
+    const urlQuery = savedViewQuery(search.toString());
+    const current = savedViewQuery(search.toString(), explicit);
     const { data: views = [] } = useSavedViews(resource);
     const create = useCreateSavedView();
     const update = useUpdateSavedView();
@@ -49,7 +55,8 @@ export function SavedViewsBar({ resource }: { resource: ListResource }) {
     const [pinned, setPinned] = useState(true);
 
     const pinnedViews = views.filter((v) => v.pinned);
-    const activeId = views.find((v) => sameQuery(v.query, current))?.id;
+    // A view saved before the explicit keys matches the bare URL.
+    const activeId = views.find((v) => sameQuery(v.query, current) || sameQuery(v.query, urlQuery))?.id;
 
     const openCreate = () => { setName(''); setPinned(true); setDialog({ mode: 'create' }); };
     const openRename = (view: SavedView) => { setName(view.name); setDialog({ mode: 'rename', view }); };

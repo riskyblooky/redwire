@@ -17,6 +17,7 @@ import {
 } from '@/lib/hooks/use-scoring';
 import { severityHex } from '@/lib/severity';
 import { copyText } from '@/lib/clipboard';
+import { QueryError } from '@/components/ui/query-error';
 
 
 export interface ScoringApplyResult {
@@ -43,7 +44,7 @@ interface ScoringCalculatorModalProps {
 export function ScoringCalculatorModal({
     open, onOpenChange, modelId, initialInputs, onApply, models, onModelChange,
 }: ScoringCalculatorModalProps) {
-    const { data: model, isLoading } = useScoringModel(open ? modelId : null);
+    const { data: model, isLoading, isError, error, refetch } = useScoringModel(open ? modelId : null);
     const evaluate = useEvaluateScoring();
     const [inputs, setInputs] = useState<Record<string, unknown>>({});
     const [result, setResult] = useState<ScoreResult | null>(null);
@@ -180,6 +181,7 @@ export function ScoringCalculatorModal({
                         </div>
 
                         {isLoading && <div className="text-xs text-slate-500 py-8 text-center">Loading model…</div>}
+                        {isError && <QueryError compact title="Couldn't load the scoring model" error={error} onRetry={() => { void refetch(); }} />}
 
                         <TooltipProvider delayDuration={200}>
                             <div className="space-y-4">

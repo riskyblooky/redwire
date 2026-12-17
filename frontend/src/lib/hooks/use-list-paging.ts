@@ -22,6 +22,9 @@ interface ListPagingOptions {
     resetKey: unknown;
     /** Force a mode (a list that only pages). Default: the user's preference. */
     mode?: PagingMode;
+    /** The most rows one request may ask for: the endpoint's ``limit`` cap,
+     *  ``LIST_ROW_CAPS.<list>.max`` (lib/list-row-caps). */
+    maxRows: number;
 }
 
 /**
@@ -34,7 +37,7 @@ interface ListPagingOptions {
  * while the next window loads (``placeholderData: prev``) so rows don't
  * blink out.
  */
-export function useListPaging({ page, size, setPage, setSize, resetKey, mode: forced }: ListPagingOptions) {
+export function useListPaging({ page, size, setPage, setSize, resetKey, mode: forced, maxRows }: ListPagingOptions) {
     const preferred = usePagingMode();
     const mode = forced ?? preferred;
     const infinite = mode === 'infinite';
@@ -49,7 +52,7 @@ export function useListPaging({ page, size, setPage, setSize, resetKey, mode: fo
         if (infinite && page !== 1) setPage(1);
     }, [infinite, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const request = pagingWindow(mode, page, size, loaded);
+    const request = pagingWindow(mode, page, size, loaded, maxRows);
     const loadMore = useCallback(() => setLoaded((n) => n + 1), []);
 
     return {
@@ -62,7 +65,7 @@ export function useListPaging({ page, size, setPage, setSize, resetKey, mode: fo
             pageSize: size,
             onPageChange: setPage,
             onPageSizeChange: setSize,
-            infinite: infinite ? { limit: request.limit, onLoadMore: loadMore } : undefined,
+            infinite: infinite ? { limit: request.limit, maxRows, onLoadMore: loadMore } : undefined,
         },
     };
 }

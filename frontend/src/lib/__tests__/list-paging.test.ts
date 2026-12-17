@@ -51,3 +51,16 @@ describe('infiniteProgress', () => {
         expect(infiniteProgress(0, 25, 25)).toEqual({ shown: 0, hasMore: false, capped: false, next: 0 });
     });
 });
+
+describe('per-list cap (maxRows)', () => {
+    it('a list capped lower than the default stops its window there', () => {
+        expect(pagingWindow('infinite', 1, 50, 3, 100)).toEqual({ skip: 0, limit: 100 });
+        expect(pagingWindow('infinite', 1, 25, 3, 100)).toEqual({ skip: 0, limit: 75 });
+    });
+
+    it('and says it is capped at that number', () => {
+        expect(infiniteProgress(300, 100, 50, 100)).toEqual({ shown: 100, hasMore: false, capped: true, next: 0 });
+        expect(infiniteProgress(300, 175, 25, 200).next).toBe(25);
+        expect(infiniteProgress(300, 150, 100, 200).next).toBe(50);
+    });
+});

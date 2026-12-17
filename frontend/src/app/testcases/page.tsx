@@ -48,6 +48,7 @@ import { Plus, Search, Eye, Pencil, Trash2, CheckSquare, MessageSquare, ChevronR
 import { useTestCasesPage, useTestCaseFacets, useDeleteTestCase, buildTestCaseTree, flattenTree, TestCaseTreeNode, type TestCase } from '@/lib/hooks/use-testcases';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { type ParamSpec } from '@/lib/list-params';
 import {
     TESTCASE_FILTERS, TESTCASE_RESULTS, TESTCASE_RESULT_LABELS, clearedFilters, filterKeys, filtersToApiParams,
@@ -107,7 +108,7 @@ export default function TestCasesPage() {
 function TestCasesList() {
     const router = useRouter();
     const [p, setP] = useListParams(PAGE_SPEC);
-    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
+    const paging = useListPaging({ maxRows: LIST_ROW_CAPS.testcases.max, page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
     const [searchTerm, setSearchTerm] = useState(p.q);
     const debouncedSearch = useDebounce(searchTerm, 300);
     useEffect(() => { if (debouncedSearch !== p.q) setP({ q: debouncedSearch }); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -75,6 +75,7 @@ import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { cn, timeAgo, pluralize } from '@/lib/utils';
@@ -1098,7 +1099,7 @@ export default function InfrastructurePage() {
 
 function Infrastructure() {
     const [p, setP] = useListParams(SPEC);
-    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
+    const paging = useListPaging({ maxRows: LIST_ROW_CAPS.infraServers.max, page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
     const [search, setSearch] = useState(p.q);
     const debouncedSearch = useDebounce(search, 300);
     useEffect(() => { if (debouncedSearch !== p.q) setP({ q: debouncedSearch }); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1227,6 +1228,8 @@ function Infrastructure() {
         if (!ok) return;
         try {
             await deleteItem.mutateAsync(item.id);
+            // The detail pane mustn't keep showing what's gone.
+            setDetailItem(cur => (cur === item.id ? null : cur));
             toast.success('Infrastructure item deleted');
         } catch (err) {
             toast.error(apiErrorMessage(err, 'Failed to delete'));

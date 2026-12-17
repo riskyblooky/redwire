@@ -2,6 +2,7 @@
 
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { useState, useMemo, useCallback } from 'react';
 import {
     useSprayCampaigns, useSprayCampaign, useImportSpray, useCommitSpray, useDeleteSprayCampaign,
@@ -47,6 +48,7 @@ import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialo
 import { apiErrorMessage } from '@/lib/api';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDate } from '@/lib/dates';
+import { QueryError } from '@/components/ui/query-error';
 
 interface SprayTrackerProps {
     engagementId: string;
@@ -77,10 +79,11 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
     const [campaignPage, setCampaignPage] = useState(1);
     const [campaignSize, setCampaignSize] = useState(25);
     const paging = useListPaging({
+        maxRows: LIST_ROW_CAPS.spray.max,
         page: campaignPage, size: campaignSize, setPage: setCampaignPage,
         setSize: (n) => { setCampaignSize(n); setCampaignPage(1); }, resetKey: campaignSize,
     });
-    const { data: campaignData, isLoading, isFetching: campaignsFetching } = useSprayCampaigns(engagementId, paging.request);
+    const { data: campaignData, isLoading, isFetching: campaignsFetching, isError: campaignsFailed, error: campaignsError, refetch: refetchCampaigns } = useSprayCampaigns(engagementId, paging.request);
     const campaigns = campaignData?.rows ?? [];
     const campaignTotal = campaignData?.total ?? 0;
     const importSpray = useImportSpray();
@@ -231,7 +234,9 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                 </div>
 
                 {/* Campaign list */}
-                {isLoading ? (
+                {campaignsFailed ? (
+                    <QueryError title="Couldn't load the spray campaigns" error={campaignsError} onRetry={() => { void refetchCampaigns(); }} />
+                ) : isLoading ? (
                     <div className="flex items-center justify-center py-20">
                         <Spinner size="xl" className="text-slate-500" />
                     </div>
@@ -593,7 +598,7 @@ function CampaignDetail({
     onVaultHits: (id: string) => void;
     isVaulting: boolean;
 }) {
-    const { data: campaign, isLoading } = useSprayCampaign(campaignId);
+    const { data: campaign, isLoading, isError, error, refetch } = useSprayCampaign(campaignId);
     const [searchQuery, setSearchQuery] = useState('');
     const [filterResult, setFilterResult] = useState<string>('all');
     const [showPassword, setShowPassword] = useState(false);
@@ -616,6 +621,10 @@ function CampaignDetail({
         if (!campaign) return 0;
         return campaign.results.filter(r => r.result.startsWith('success') && !r.vault_item_id).length;
     }, [campaign]);
+
+    if (isError) {
+        return <QueryError title="Couldn't load the campaign" error={error} onRetry={() => { void refetch(); }} />;
+    }
 
     if (isLoading || !campaign) {
         return (

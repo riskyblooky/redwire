@@ -142,6 +142,7 @@ import { useTemplateDuplicate } from '@/lib/hooks/use-template-duplicate';
 import { activate } from '@/lib/a11y';
 import { track } from '@/lib/usage-features';
 import { TemplateNotesCallout } from '@/components/templates/template-notes-panel';
+import { QueryError } from '@/components/ui/query-error';
 
 // ─── Helper: build tree from flat RunbookItem list ───────────────
 type RunbookTreeNode = RunbookItem & { children: RunbookTreeNode[] };
@@ -299,11 +300,11 @@ function Templates() {
     const runbookTypeOptions = useMemo(() => runbookTypeConfigs.map(t => t.name), [runbookTypeConfigs]);
 
     // ── Report layout templates ──
-    const { data: reportLayoutTemplates = [], isLoading: rltLoading } = useReportLayoutTemplates();
+    const { data: reportLayoutTemplates = [], isLoading: rltLoading, isError: rltFailed, error: rltError, refetch: refetchRlt } = useReportLayoutTemplates();
     const deleteRLT = useDeleteReportLayoutTemplate();
 
     // ── Report themes ──
-    const { data: reportThemes = [], isLoading: rtLoading } = useReportThemes();
+    const { data: reportThemes = [], isLoading: rtLoading, isError: rtFailed, error: rtError, refetch: refetchRt } = useReportThemes();
     const { data: wordTemplates = [] } = useReportDocxTemplates();
     const { data: markingProfiles = [] } = useMarkingProfiles();
     const deleteRT = useDeleteReportTheme();
@@ -493,7 +494,9 @@ function Templates() {
                                 </div>
                             </CardHeader>
                             <CardContent>
-                                {rltLoading ? (
+                                {rltFailed ? (
+                                    <QueryError title="Couldn't load the report layouts" error={rltError} onRetry={() => { void refetchRlt(); }} />
+                                ) : rltLoading ? (
                                     <PageLoader size="lg" />
                                 ) : filteredRLT.length === 0 ? (
                                     <div className="text-center py-12">
@@ -589,7 +592,9 @@ function Templates() {
                                 </div>
                             </CardHeader>
                             <CardContent>
-                                {rtLoading ? (
+                                {rtFailed ? (
+                                    <QueryError title="Couldn't load the report themes" error={rtError} onRetry={() => { void refetchRt(); }} />
+                                ) : rtLoading ? (
                                     <PageLoader size="lg" />
                                 ) : filteredRT.length === 0 ? (
                                     <div className="text-center py-12">

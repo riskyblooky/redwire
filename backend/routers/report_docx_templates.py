@@ -1,12 +1,16 @@
 """Customer Word (.docx) report templates (docxtpl / Jinja).
 
-A global library with an optional client link. Managing (upload, replace,
-edit, delete, validate) needs ``manage_report_layout_templates``; listing,
-reading and downloading need ``template_view`` (or the manage permission).
-Listing for an engagement (``?engagement_id=``) is also open to anyone who
-can generate that engagement's reports, so the report builder can offer the
-templates; that listing puts the engagement's client's templates first,
-newest first.
+A global library with an optional client link, under the same permissions
+as report themes and report layout templates: any signed-in user lists,
+reads and downloads it (the report builder offers it); managing (upload,
+replace, edit, delete, validate) needs ``manage_report_layout_templates``.
+Listing for an engagement (``?engagement_id=``) needs report_generate there
+and puts the engagement's client's templates first, newest first.
+
+A client link follows the clients rule (routers/clients.py): a reader who
+can't see the client gets no client id or name (``client_hidden`` is set),
+a ``client_id`` filter on such a client lists nothing, and a manager can
+neither link a template to such a client nor clear its link by omission.
 
 Every upload is checked (``utils/reports/word/validate.py``): a real .docx,
 no macros, bounded size and expansion, then a sample render in the sandboxed
@@ -26,7 +30,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.dependencies import get_current_user
-from auth.permissions import has_global_permission, require_global_permission
+from auth.permissions import require_global_permission
 from auth.rbac import require_engagement_perm
 from database import get_db
 from models.client import Client
@@ -71,19 +75,22 @@ _NOTES = [
 
 # ── permissions ──────────────────────────────────────────────────────────────
 
-async def _can_view(user: User, db: AsyncSession) -> bool:
-    return (await has_global_permission(user, Permission.TEMPLATE_VIEW, db)
-            or await has_global_permission(user, Permission.MANAGE_REPORT_LAYOUT_TEMPLATES, db))
-
-
-async def _require_view(user: User, db: AsyncSession) -> None:
-    if not await _can_view(user, db):
-        await require_global_permission(Permission.TEMPLATE_VIEW, user, db, "view Word report templates")
-
-
 async def _require_manage(user: User, db: AsyncSession) -> None:
     await require_global_permission(Permission.MANAGE_REPORT_LAYOUT_TEMPLATES, user, db,
                                     "manage Word report templates")
+
+
+async def _visible_clients(user: User, db: AsyncSession) -> Optional[set]:
+    """Client ids the user can see (grants and their descendants); None =
+    every client. The clients list's rule."""
+    from routers.clients import get_accessible_client_ids, sees_every_client
+    if await sees_every_client(user, db):
+        return None
+    return await get_accessible_client_ids(user.id, db)
+
+
+def _client_shown(client_id: Optional[str], visible: Optional[set]) -> bool:
+    return not client_id or visible is None or client_id in visible
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -94,10 +101,13 @@ def _status(row: ReportDocxTemplate) -> str:
     return "warning" if row.validation_error else "ok"
 
 
-def _out(row: ReportDocxTemplate, client_name: Optional[str] = None, linked: bool = False) -> dict:
+def _out(row: ReportDocxTemplate, client_name: Optional[str] = None, linked: bool = False,
+         visible: Optional[set] = None) -> dict:
+    shown = _client_shown(row.client_id, visible)
     return {
-        "id": row.id, "name": row.name, "description": row.description, "client_id": row.client_id,
-        "client_name": client_name, "original_filename": row.original_filename, "file_size": row.file_size,
+        "id": row.id, "name": row.name, "description": row.description,
+        "client_id": row.client_id if shown else None, "client_name": client_name if shown else None,
+        "client_hidden": not shown, "original_filename": row.original_filename, "file_size": row.file_size,
         "sha256": row.sha256, "is_default": bool(row.is_default), "last_validated_at": row.last_validated_at,
         "validation_error": row.validation_error, "validation_status": _status(row), "client_linked": linked,
         "created_at": row.created_at, "updated_at": row.updated_at,
@@ -118,11 +128,18 @@ async def _get(db: AsyncSession, template_id: str) -> ReportDocxTemplate:
     return row
 
 
-async def _check_client(db: AsyncSession, client_id: Optional[str]) -> Optional[str]:
+async def _check_client(db: AsyncSession, client_id: Optional[str], visible: Optional[set]) -> Optional[str]:
+    """The client to link (None = global). A client the caller can't see
+    is refused like a missing one, so the check doesn't reveal it."""
     client_id = (client_id or "").strip() or None
-    if client_id and await _client_name(db, client_id) is None:
+    if client_id and (not _client_shown(client_id, visible) or await _client_name(db, client_id) is None):
         raise HTTPException(status_code=400, detail="Client not found")
     return client_id
+
+
+async def _row_out(db: AsyncSession, user: User, row: ReportDocxTemplate) -> dict:
+    visible = await _visible_clients(user, db)
+    return _out(row, await _client_name(db, row.client_id), visible=visible)
 
 
 async def _checked_upload(file: UploadFile) -> tuple[bytes, str, list[str], Optional[str]]:
@@ -133,7 +150,7 @@ async def _checked_upload(file: UploadFile) -> tuple[bytes, str, list[str], Opti
         file, MAX_DOCX_TEMPLATE_BYTES,
         detail=f"The template is larger than the {MAX_DOCX_TEMPLATE_BYTES // (1024 * 1024)} MB limit.")
     try:
-        warnings = check_package(content, file.filename, MAX_DOCX_TEMPLATE_BYTES)
+        warnings = await asyncio.to_thread(check_package, content, file.filename, MAX_DOCX_TEMPLATE_BYTES)
         runtime = await _sample_render(content)
     except TemplateRejected as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -171,7 +188,6 @@ async def list_template_variables(db: AsyncSession = Depends(get_db),
                                   current_user: User = Depends(get_current_user)):
     """Every variable a Word template can use, with type, description,
     example and a copyable snippet."""
-    await _require_view(current_user, db)
     from utils.reports.word.variables import reference
     return {"variables": reference(), "notes": _NOTES}
 
@@ -181,7 +197,6 @@ async def list_template_variables(db: AsyncSession = Depends(get_db),
 async def download_starter_template(db: AsyncSession = Depends(get_db),
                                     current_user: User = Depends(get_current_user)):
     """The built-in starter template: a base to customise."""
-    await _require_view(current_user, db)
     from utils.reports.word.generator import starter_template_bytes
     data = await asyncio.to_thread(starter_template_bytes)
     return Response(content=data, media_type=DOCX_MIME,
@@ -206,13 +221,15 @@ async def list_docx_templates(
                                 .where(Engagement.id == engagement_id))).one_or_none()
         if eng is None:
             raise HTTPException(status_code=404, detail="Engagement not found")
-        if not await _can_view(current_user, db):
-            await require_engagement_perm(current_user, engagement_id, Permission.REPORT_GENERATE, db,
-                                          action="list Word templates for this engagement's report")
+        await require_engagement_perm(current_user, engagement_id, Permission.REPORT_GENERATE, db,
+                                      action="list Word templates for this engagement's report")
         eng_client = eng.client_id
-    else:
-        await _require_view(current_user, db)
 
+    visible = await _visible_clients(current_user, db)
+    if visible is not None and eng_client:
+        visible = visible | {eng_client}  # the engagement names its own client
+    if client_id and not _client_shown(client_id, visible):
+        return []  # a hidden client's templates: as for a client with none
     q = select(ReportDocxTemplate, Client.name).outerjoin(Client, Client.id == ReportDocxTemplate.client_id)
     if client_id:
         q = q.where(ReportDocxTemplate.client_id == client_id)
@@ -220,16 +237,15 @@ async def list_docx_templates(
     linked = [r for r in rows if eng_client and r[0].client_id == eng_client]
     linked.sort(key=lambda r: (r[0].updated_at or r[0].created_at), reverse=True)
     rest = [r for r in rows if not (eng_client and r[0].client_id == eng_client)]
-    return [_out(t, name, True) for t, name in linked] + [_out(t, name) for t, name in rest]
+    return ([_out(t, name, True, visible) for t, name in linked]
+            + [_out(t, name, visible=visible) for t, name in rest])
 
 
 @router.get("/{template_id}", response_model=ReportDocxTemplateResponse)
 async def get_docx_template(template_id: str, db: AsyncSession = Depends(get_db),
                             current_user: User = Depends(get_current_user)):
     """One template's metadata and last validation result."""
-    await _require_view(current_user, db)
-    row = await _get(db, template_id)
-    return _out(row, await _client_name(db, row.client_id))
+    return await _row_out(db, current_user, await _get(db, template_id))
 
 
 @router.post("", response_model=ReportDocxTemplateResponse, status_code=status.HTTP_201_CREATED)
@@ -247,7 +263,7 @@ async def upload_docx_template(
     await _require_manage(current_user, db)
     if not name.strip():
         raise HTTPException(status_code=400, detail="Give the template a name")
-    client_id = await _check_client(db, client_id)
+    client_id = await _check_client(db, client_id, await _visible_clients(current_user, db))
     content, filename, warnings, runtime = await _checked_upload(file)
     key = storage_key("template.docx", prefix="report-docx-templates")
     await storage_tx.upload(db, content, key, DOCX_MIME)
@@ -262,7 +278,7 @@ async def upload_docx_template(
     await db.refresh(row)
     await _log(db, current_user, "uploaded_docx_template", row, f"Uploaded Word template {filename} ({len(content)} bytes)"
                + (" with warnings" if row.validation_error else ""))
-    return _out(row, await _client_name(db, row.client_id))
+    return await _row_out(db, current_user, row)
 
 
 @router.put("/{template_id}/file", response_model=ReportDocxTemplateResponse)
@@ -289,7 +305,7 @@ async def replace_docx_template_file(
     await db.commit()
     await db.refresh(row)
     await _log(db, current_user, "replaced_docx_template", row, f"Replaced the file of Word template {row.name} with {filename}")
-    return _out(row, await _client_name(db, row.client_id))
+    return await _row_out(db, current_user, row)
 
 
 @router.put("/{template_id}", response_model=ReportDocxTemplateResponse)
@@ -314,8 +330,14 @@ async def update_docx_template(
         row.description = data.description or None
         changed.append("description")
     if "client_id" in sent:
-        row.client_id = await _check_client(db, data.client_id)
-        changed.append("client")
+        visible = await _visible_clients(current_user, db)
+        if _client_shown(row.client_id, visible) or data.client_id:
+            # A link to a client the caller can't see stays unless they
+            # pick another client (the form sends the null it was shown).
+            new_client = await _check_client(db, data.client_id, visible)
+            if new_client != row.client_id:
+                row.client_id = new_client
+                changed.append("client")
     if "is_default" in sent and bool(row.is_default) != data.is_default:
         if data.is_default:
             # One default: clear the old one first (partial unique index).
@@ -330,7 +352,7 @@ async def update_docx_template(
     await db.refresh(row)
     if changed:
         await _log(db, current_user, "updated_docx_template", row, f"Updated Word template {row.name}: {', '.join(changed)}")
-    return _out(row, await _client_name(db, row.client_id))
+    return await _row_out(db, current_user, row)
 
 
 @router.delete("/{template_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -354,7 +376,6 @@ async def delete_docx_template(template_id: str, db: AsyncSession = Depends(get_
 async def download_docx_template(template_id: str, db: AsyncSession = Depends(get_db),
                                  current_user: User = Depends(get_current_user)):
     """The template file, as uploaded."""
-    await _require_view(current_user, db)
     row = await _get(db, template_id)
     try:
         data = await storage_service.download_file(row.storage_key)
@@ -379,7 +400,7 @@ async def validate_docx_template(template_id: str, db: AsyncSession = Depends(ge
         logger.exception("Word template %s: file missing from the object store", row.id)
         raise HTTPException(status_code=404, detail="The template file is missing from storage")
     try:
-        warnings = check_package(content, row.original_filename, MAX_DOCX_TEMPLATE_BYTES)
+        warnings = await asyncio.to_thread(check_package, content, row.original_filename, MAX_DOCX_TEMPLATE_BYTES)
         runtime = await _sample_render(content)
         error = _stored_error(runtime, warnings)
     except TemplateRejected as exc:
@@ -388,4 +409,4 @@ async def validate_docx_template(template_id: str, db: AsyncSession = Depends(ge
     row.validation_error = error
     await db.commit()
     await db.refresh(row)
-    return _out(row, await _client_name(db, row.client_id))
+    return await _row_out(db, current_user, row)

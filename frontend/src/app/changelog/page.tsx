@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { MarkdownPreview } from '@/components/ui/markdown-editor';
 import { PageLoader } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
+import { QueryError } from '@/components/ui/query-error';
 
 function Divider({ label, accent }: { label: string; accent?: boolean }) {
     return (
@@ -61,7 +62,7 @@ function Release({ entry, current, isNew, open, onToggle }: {
 }
 
 export default function ChangelogPage() {
-    const { data, isLoading } = useChangelog();
+    const { data, isLoading, isError, error, refetch } = useChangelog();
     const { data: prefs } = useUiPreferences();
     const updatePrefs = useUpdateUiPreferences();
 
@@ -114,7 +115,9 @@ export default function ChangelogPage() {
                     ) : undefined}
                 />
 
-                {isLoading ? (
+                {isError ? (
+                    <QueryError title="Couldn't load the release notes" error={error} onRetry={() => { void refetch(); }} />
+                ) : isLoading ? (
                     <PageLoader className="py-16" />
                 ) : entries.length === 0 ? (
                     <Card className="border-slate-800 bg-slate-900/50">

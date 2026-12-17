@@ -71,6 +71,7 @@ import { ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
 import { listFilterHref, type FindingFilters } from '@/lib/list-filters';
 import { useEngagementViewGate } from '@/lib/hooks/use-permissions';
 import { CountLink, useCountedStatuses, useSeesEveryEngagement } from '@/components/ui/count-link';
+import { QueryError } from '@/components/ui/query-error';
 
 
 const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const;
@@ -104,12 +105,21 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
     const clientId = client?.id ?? null;
     const [includeDescendants, setIncludeDescendants] = useState(true);
     const effectiveInclude = hasDescendants && includeDescendants;
-    const { data: stats, isLoading: statsLoading } = useClientStats(clientId, effectiveInclude);
-    const { data: engagements, isLoading: engsLoading } = useClientEngagements(clientId, effectiveInclude);
+    const statsQuery = useClientStats(clientId, effectiveInclude);
+    const engsQuery = useClientEngagements(clientId, effectiveInclude);
+    const { data: stats, isLoading: statsLoading } = statsQuery;
+    const { data: engagements, isLoading: engsLoading } = engsQuery;
     // One analytics query feeds the Overview additions, both Trends views and
     // the Recurring tab; the range only moves the monthly series.
     const [range, setRange] = useState<AnalyticsRange>(() => presetRange(12));
-    const { data: analytics, isLoading: analyticsLoading } = useClientAnalytics(clientId, effectiveInclude, range);
+    const analyticsQuery = useClientAnalytics(clientId, effectiveInclude, range);
+    const { data: analytics, isLoading: analyticsLoading } = analyticsQuery;
+    const analyticsError = analyticsQuery.isError && (
+        <QueryError title="Couldn't load the client analytics" error={analyticsQuery.error} onRetry={() => { void analyticsQuery.refetch(); }} />
+    );
+    const engsError = engsQuery.isError && (
+        <QueryError title="Couldn't load the client's engagements" error={engsQuery.error} onRetry={() => { void engsQuery.refetch(); }} />
+    );
 
     const [tab, setTab] = useState<'overview' | 'engagements' | 'trends' | 'recurring'>('overview');
     const [trendView, setTrendView] = useState<'engagement' | 'month'>('engagement');
@@ -201,7 +211,9 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
 
                     {/* OVERVIEW */}
                     <TabsContent value="overview" className="space-y-4">
-                        {statsLoading ? (
+                        {statsQuery.isError ? (
+                            <QueryError title="Couldn't load the client stats" error={statsQuery.error} onRetry={() => { void statsQuery.refetch(); }} />
+                        ) : statsLoading ? (
                             <div className="flex items-center justify-center py-12 text-slate-500">
                                 <Spinner size="lg" className="text-primary" />
                             </div>
@@ -227,7 +239,9 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
                                 <SeverityBar counts={stats.findings_by_severity}
                                     hrefFor={(severity) => clientHref(severity ? { severity: [severity] } : {})} />
 
-                                {analyticsLoading ? (
+                                {analyticsError ? (
+                                    <QueryError compact title="Couldn't load the remediation summary" error={analyticsQuery.error} onRetry={() => { void analyticsQuery.refetch(); }} />
+                                ) : analyticsLoading ? (
                                     <div className="flex items-center justify-center py-6 text-slate-500">
                                         <Spinner className="text-primary" />
                                     </div>
@@ -284,7 +298,7 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
                             </Button>
                         </div>
 
-                        {engsLoading ? (
+                        {engsError || (engsLoading ? (
                             <div className="flex items-center justify-center py-8 text-slate-500">
                                 <Spinner size="lg" className="text-primary" />
                             </div>
@@ -302,7 +316,7 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
                                     />
                                 ))}
                             </div>
-                        )}
+                        ))}
                     </TabsContent>
 
                     {/* TRENDS */}
@@ -326,14 +340,14 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
                         </div>
 
                         {trendView === 'month' ? (
-                            analyticsLoading || !analytics ? (
+                            analyticsError || (analyticsLoading || !analytics ? (
                                 <div className="flex items-center justify-center py-12 text-slate-500">
                                     <Spinner size="lg" className="text-primary" />
                                 </div>
                             ) : (
                                 <MonthlyTrend data={analytics} />
-                            )
-                        ) : engsLoading ? (
+                            ))
+                        ) : engsError ? engsError : engsLoading ? (
                             <div className="flex items-center justify-center py-12 text-slate-500">
                                 <Spinner size="lg" className="text-primary" />
                             </div>
@@ -350,13 +364,13 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
 
                     {/* RECURRING */}
                     <TabsContent value="recurring" className="space-y-3">
-                        {analyticsLoading || !analytics ? (
+                        {analyticsError || (analyticsLoading || !analytics ? (
                             <div className="flex items-center justify-center py-12 text-slate-500">
                                 <Spinner size="lg" className="text-primary" />
                             </div>
                         ) : (
                             <RecurringTable data={analytics} />
-                        )}
+                        ))}
                     </TabsContent>
                 </Tabs>
             </CardContent>
@@ -584,7 +598,7 @@ function TrendsView({ engagements, rootClientId }: { engagements: EngagementSumm
 // ───────────────────────────── Compare modal ─────────────────────────────
 
 function CompareModal({ open, onOpenChange, a, b }: { open: boolean; onOpenChange: (o: boolean) => void; a: string | null; b: string | null }) {
-    const { data, isLoading } = useCompareEngagements(open ? a : null, open ? b : null);
+    const { data, isLoading, isError, error, refetch } = useCompareEngagements(open ? a : null, open ? b : null);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -595,7 +609,9 @@ function CompareModal({ open, onOpenChange, a, b }: { open: boolean; onOpenChang
                         Compare Engagements
                     </DialogTitle>
                 </DialogHeader>
-                {isLoading || !data ? (
+                {isError ? (
+                    <QueryError title="Couldn't load the comparison" error={error} onRetry={() => { void refetch(); }} />
+                ) : isLoading || !data ? (
                     <div className="py-12 flex items-center justify-center text-slate-500">
                         <Spinner size="lg" className="mr-2 text-primary" /> Loading comparison…
                     </div>

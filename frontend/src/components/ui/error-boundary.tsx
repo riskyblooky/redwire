@@ -7,6 +7,9 @@ import { Button } from '@/components/ui/button';
 interface Props {
     children: ReactNode;
     fallback?: ReactNode;
+    /** Clears a caught error when it changes (e.g. the pathname, for a
+     *  boundary that outlives the page it wraps). */
+    resetKey?: unknown;
 }
 
 interface State {
@@ -26,6 +29,10 @@ export class ErrorBoundary extends Component<Props, State> {
 
     static getDerivedStateFromError(error: Error): State {
         return { hasError: true, error };
+    }
+
+    componentDidUpdate(prev: Props) {
+        if (this.state.hasError && prev.resetKey !== this.props.resetKey) this.setState({ hasError: false, error: null });
     }
 
     componentDidCatch(error: Error, errorInfo: ErrorInfo) {

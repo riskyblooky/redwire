@@ -20,6 +20,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import { useUrlTab } from '@/lib/hooks/use-url-tab';
+import { QueryError } from '@/components/ui/query-error';
 
 const PERMISSION_TABS = ['groups', 'roles'] as const;
 
@@ -35,8 +36,8 @@ export function PermissionsManagement() {
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
     const { data: permissionCategories } = usePermissions();
-    const { data: groups, isLoading: groupsLoading } = useGroups();
-    const { data: roles, isLoading: rolesLoading } = useEngagementRoles();
+    const { data: groups, isLoading: groupsLoading, isError: groupsFailed, error: groupsError, refetch: refetchGroups } = useGroups();
+    const { data: roles, isLoading: rolesLoading, isError: rolesFailed, error: rolesError, refetch: refetchRoles } = useEngagementRoles();
 
     const createGroup = useCreateGroup();
     const deleteGroup = useDeleteGroup();
@@ -180,6 +181,7 @@ export function PermissionsManagement() {
 
                     {!canManageGroups && <ReadOnlyNotice permission="manage_groups" />}
 
+                    {groupsFailed && <QueryError title="Couldn't load the groups" error={groupsError} onRetry={() => { void refetchGroups(); }} />}
                     {groupsLoading && <p className="text-slate-400">Loading groups...</p>}
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -286,6 +288,7 @@ export function PermissionsManagement() {
 
                     {!canManageRoles && <ReadOnlyNotice permission="manage_engagement_roles" />}
 
+                    {rolesFailed && <QueryError title="Couldn't load the engagement roles" error={rolesError} onRetry={() => { void refetchRoles(); }} />}
                     {rolesLoading && <p className="text-slate-400">Loading roles...</p>}
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

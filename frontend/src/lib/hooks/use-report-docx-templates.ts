@@ -9,6 +9,8 @@ export interface ReportDocxTemplate {
     description: string | null;
     client_id: string | null;
     client_name: string | null;
+    /** Linked to a client the reader can't see: client_id and client_name are withheld. */
+    client_hidden: boolean;
     original_filename: string;
     file_size: number;
     sha256: string;

@@ -18,6 +18,10 @@ Event types (``event_type``) and their ``outcome``:
   mfa_enabled / mfa_disabled / mfa_recovery_regenerated  info
   sessions_revoked   info               (all of a user's tokens revoked)
   api_token_created / api_token_revoked  info
+  calendar_feed_created / calendar_feed_revoked  info  (the subscribe-feed
+                                          link; details.regenerated on create.
+                                          A password or 2FA change deletes it
+                                          with the API tokens, auth/sessions.py)
   user_created / user_updated / user_deleted  info  (details: changed fields)
   rate_limited       failure            (HTTP 429; details: path)
   sso_error          failure            (SAML / LDAP problems)
@@ -105,6 +109,8 @@ async def prune(db, older_than_days: int) -> int:
 # fields, marking profiles, wordlists). Rather than instrument each, this
 # middleware records every *successful* write to those paths. User and API
 # token changes are excluded — their handlers record richer events.
+# tests/test_admin_audit_routes.py walks the route table: an admin-gated
+# write that matches nothing here (and records no event of its own) fails it.
 import re as _re
 
 _AUDITED_WRITE = _re.compile(
@@ -117,7 +123,12 @@ _AUDITED_WRITE = _re.compile(
     # runbook libraries, report themes / layout templates, skill catalogue.
     r"|clients(/|$)|infra/|intel/|automations(/|$)|tags(/|$)|dashboard/widgets(/|$)"
     r"|finding-templates(/|$)|testcase-templates(/|$)|runbooks(/|$)"
-    r"|report-themes(/|$)|report-layout-templates(/|$)"
+    r"|report-themes(/|$)|report-layout-templates(/|$)|report-docx-templates(/|$)"
+    # Template import (the preview is a read, below), site-wide settings
+    # outside /admin: AI prompts, page reminders, configurable statuses and
+    # the template review workflow, and the shared stats pages.
+    r"|template-transfer/import$|ai/prompts/|page-reminders/settings$"
+    r"|finding-statuses(/|$)|detection-results(/|$)|template-workflow$|stats-pages(/|$)"
     # The skill catalogue, not a user's own levels or an engagement's requirements.
     r"|skills(?!/(users|engagements|focus-fit)(/|$))(/|$))"
 )

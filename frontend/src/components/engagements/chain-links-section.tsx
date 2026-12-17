@@ -38,6 +38,7 @@ import {
 } from '@/lib/hooks/use-chain-links';
 import { Spinner } from '@/components/ui/spinner';
 import { track } from '@/lib/usage-features';
+import { QueryError } from '@/components/ui/query-error';
 
 const NODE_META: Record<ChainNodeType, { icon: React.ElementType; color: string; label: string }> = {
     testcase:   { icon: Target, color: 'text-primary',     label: 'Test Case' },
@@ -60,7 +61,7 @@ export function ChainLinksSection({
     // (routers/chain_links.py, attack_graph.py), whatever the caller passes.
     const canEditEngagement = usePermission(engagementId, 'engagement_edit');
     const canEdit = canEditProp && canEditEngagement;
-    const { data, isLoading } = useChainLinksFor(engagementId, entityType, entityId);
+    const { data, isLoading, isError, error, refetch } = useChainLinksFor(engagementId, entityType, entityId);
     const deleteLink = useDeleteChainLink(engagementId);
     const createLink = useCreateChainLink(engagementId);
     const { confirm, ConfirmDialog } = useConfirmDialog();
@@ -164,7 +165,9 @@ export function ChainLinksSection({
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Attack Chain</h3>
             </div>
 
-            {isLoading ? (
+            {isError ? (
+                <QueryError compact title="Couldn't load the attack chain" error={error} onRetry={() => { void refetch(); }} />
+            ) : isLoading ? (
                 <div className="flex items-center gap-2 text-xs text-slate-500 px-1">
                     <Spinner size="sm" /> Loading chain…
                 </div>

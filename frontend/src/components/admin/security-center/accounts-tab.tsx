@@ -14,6 +14,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { cn } from '@/lib/utils';
 import { EmptyRow, Panel, StatCard, TD, TH, ago } from './shared';
 import { PageLoader } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 
 type UserFilter = 'all' | 'privileged' | 'no_mfa' | 'dormant' | 'failing' | 'disabled';
 
@@ -30,7 +31,7 @@ const TOKEN_FLAG: Record<string, { label: string; cls: string }> = {
 };
 
 export function AccountsTab({ canManage }: { canManage: boolean }) {
-    const { data, isLoading } = useSecurityAccounts();
+    const { data, isLoading, isError, error, refetch } = useSecurityAccounts();
     const { user: me } = useAuthStore();
     const [filter, setFilter] = useState<UserFilter>('all');
     const [showInactiveTokens, setShowInactiveTokens] = useState(false);
@@ -89,6 +90,7 @@ export function AccountsTab({ canManage }: { canManage: boolean }) {
         }) === true) await run(() => disableUser.mutateAsync(u.id), `${u.username} disabled`);
     };
 
+    if (isError) return <QueryError title="Couldn't load the accounts" error={error} onRetry={() => { void refetch(); }} />;
     if (isLoading) return <PageLoader size="lg" className="p-12" />;
 
     return (

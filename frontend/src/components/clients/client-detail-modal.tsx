@@ -42,6 +42,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { pluralize } from '@/lib/utils';
+import { QueryError } from '@/components/ui/query-error';
 
 interface ClientDetailModalProps {
     client: Client | null;
@@ -74,7 +75,7 @@ export function ClientDetailModal({
     // rather than the role — otherwise they'd see a section that only 403s.
     const isAdmin = useGlobalPermission('manage_client_access');
 
-    const { data: directAccess = [], isLoading: accessLoading } = useClientAccess(open && client && isAdmin ? client.id : null);
+    const { data: directAccess = [], isLoading: accessLoading, isError: accessFailed, error: accessError, refetch: refetchAccess } = useClientAccess(open && client && isAdmin ? client.id : null);
     const { data: allUsers = [] } = useUsers();
     const grantAccess = useGrantClientAccess();
     const revokeAccess = useRevokeClientAccess();
@@ -335,7 +336,9 @@ export function ClientDetailModal({
                                 </div>
 
                                 {/* Direct access users */}
-                                {accessLoading ? (
+                                {accessFailed ? (
+                                    <QueryError compact title="Couldn't load who has access" error={accessError} onRetry={() => { void refetchAccess(); }} />
+                                ) : accessLoading ? (
                                     <div className="flex justify-center py-3">
                                         <Spinner size="lg" className="text-primary" />
                                     </div>

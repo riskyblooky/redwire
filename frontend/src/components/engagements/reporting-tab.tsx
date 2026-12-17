@@ -87,6 +87,7 @@ import { ReportSectionThreads } from '@/components/engagements/report-section-th
 import { downloadBlob } from '@/lib/download';
 import { cleanupStatusStyle } from '@/lib/cleanup-status';
 import { Spinner, PageLoader } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 import { formatTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
@@ -313,7 +314,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     const [isSaving, setIsSaving] = useState(false);
 
     // ── Report layouts CRUD ──
-    const { data: layouts = [], isLoading: layoutsLoading, refetch: refetchLayouts } = useReportLayouts(engagementId);
+    const { data: layouts = [], isLoading: layoutsLoading, isError: layoutsFailed, refetch: refetchLayouts } = useReportLayouts(engagementId);
     const createLayout = useCreateReportLayout();
     const updateLayout = useUpdateReportLayout();
     const deleteLayout = useDeleteReportLayout();
@@ -466,6 +467,10 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     useEffect(() => {
         if (focusSectionId) setExpandedBuilder(true);
     }, [focusSectionId]);
+
+    // Layouts loading, or loaded and the first not applied yet (the effect
+    // above runs after the paint).
+    const builderPending = layoutsLoading || (layouts.length > 0 && !selectedLayoutId);
 
     // ── Handlers ──
     const handleDragEnd = (event: DragEndEvent) => {
@@ -1028,7 +1033,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                 onValueChange={(v) => loadLayout(v)}
                             >
                                 <SelectTrigger className="bg-slate-950/50 border-slate-800 text-white h-10">
-                                    <SelectValue placeholder={layoutsLoading ? 'Loading...' : 'Select a layout'} />
+                                    <SelectValue placeholder={layoutsLoading ? 'Loading...' : layoutsFailed ? "Couldn't load the layouts" : 'Select a layout'} />
                                 </SelectTrigger>
                                 <SelectContent className="bg-slate-900 border-slate-800 text-white">
                                     {layouts.map(l => (
@@ -1058,6 +1063,11 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                             <Import className="h-3.5 w-3.5" /> Import Template
                         </Button>
                     </div>
+
+                    {/* Until the layouts load and the first is applied: the
+                        builder's shape, so Generate Report below doesn't get
+                        pushed off screen when the sections fill in. */}
+                    {builderPending && <ReportBuilderSkeleton />}
 
                     {/* Layout Name */}
                     {selectedLayoutId && (
@@ -1897,6 +1907,36 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                 </DialogContent>
             </Dialog>
         </div >
+    );
+}
+
+/** The builder while its layouts load: name field, section list, editor
+ *  pane and action bar, at their loaded sizes. */
+function ReportBuilderSkeleton() {
+    return (
+        <div role="status" aria-busy="true" className="space-y-4">
+            <span className="sr-only">Loading report layouts</span>
+            <div className="space-y-1.5">
+                <Skeleton className="h-4 w-24 border-transparent" />
+                <Skeleton className="h-9" />
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+                <div className="lg:col-span-2 space-y-3">
+                    <div className="flex items-center justify-between">
+                        <Skeleton className="h-5 w-20 border-transparent" />
+                        <Skeleton className="h-8 w-40" />
+                    </div>
+                    <div className="space-y-2">
+                        {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-[54px]" />)}
+                    </div>
+                </div>
+                <Skeleton className="lg:col-span-3 min-h-[300px] border-dashed bg-transparent" />
+            </div>
+            <div className="flex items-center justify-between pt-4 border-t border-slate-800/50">
+                <Skeleton className="h-8 w-64" />
+                <Skeleton className="h-9 w-32" />
+            </div>
+        </div>
     );
 }
 

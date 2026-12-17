@@ -299,3 +299,22 @@ async def test_token_redacted_from_rate_limit_event(client, monkeypatch):
     except Exception:
         pass  # slowapi's own 429 builder needs more app state; the event is recorded first
     assert recorded and TOKEN not in repr(recorded)
+
+
+async def test_feed_link_create_and_revoke_are_security_events(client, db_session, make_user, authenticate_as,
+                                                               security_events_on):
+    """Like API tokens: the feed link is a long-lived bearer secret, so its
+    creation, regeneration and revocation are on the security log."""
+    from models.security_event import SecurityEvent
+    me = await _subscriber(db_session, make_user)
+    authenticate_as(me)
+    token, _ = await _new_feed(client)
+    await _new_feed(client)
+    assert (await client.delete("/calendar/feed-token")).status_code == 204
+    rows = (await db_session.execute(
+        select(SecurityEvent).where(SecurityEvent.event_type.like("calendar_feed_%"))
+        .order_by(SecurityEvent.created_at))).scalars().all()
+    assert [(e.event_type, (e.details or {}).get("regenerated")) for e in rows] == [
+        ("calendar_feed_created", False), ("calendar_feed_created", True), ("calendar_feed_revoked", None)]
+    assert all(e.user_id == me.id for e in rows)
+    assert not any(token in str(e.details) for e in rows), "the raw token is never logged"

@@ -47,6 +47,7 @@ import {
 } from '@/lib/hooks/use-custom-fields';
 import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { submitOnEnter } from '@/lib/submit-on-enter';
+import { QueryError } from '@/components/ui/query-error';
 
 /** `inList`: the entity's list views render custom-field columns.
  *  `inReport`: generated reports print the fields (findings only today).
@@ -98,7 +99,7 @@ export default function CustomFieldsManagement() {
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const canManage = useGlobalPermission('manage_custom_fields');
 
-    const { data: defs = [], isLoading } = useCustomFieldDefs(entity, true);
+    const { data: defs = [], isLoading, isError, error, refetch } = useCustomFieldDefs(entity, true);
     const createDef = useCreateCustomFieldDef(entity);
     const updateDef = useUpdateCustomFieldDef(entity);
     const deleteDef = useDeleteCustomFieldDef(entity);
@@ -223,7 +224,9 @@ export default function CustomFieldsManagement() {
                 </div>
 
                 {/* Field list */}
-                {isLoading ? (
+                {isError ? (
+                    <QueryError title="Couldn't load the custom fields" error={error} onRetry={() => { void refetch(); }} />
+                ) : isLoading ? (
                     <PageLoader size="lg" className="py-10" />
                 ) : sorted.length === 0 ? (
                     <p className="text-sm text-slate-500 text-center py-10 border border-dashed border-slate-800 rounded-lg">

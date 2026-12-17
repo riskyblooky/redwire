@@ -15,11 +15,20 @@ import { Switch } from '@/components/ui/switch';
 import { MultiSelectFilter, type MultiSelectOption } from '@/components/ui/multi-select-filter';
 import { useEngagements } from '@/lib/hooks/use-engagements';
 import { useClients } from '@/lib/hooks/use-clients';
+import { useGlobalPermissionsQuery } from '@/lib/hooks/use-permissions';
+import { useAuthStore } from '@/stores/auth-store';
 
 /** The Engagement / Client picker options and the ids each list knows
- *  (undefined until loaded, so ``pruneFilters`` leaves them alone). */
+ *  (undefined until loaded, so ``pruneFilters`` leaves them alone).
+ *  Proposed engagements are included for whoever may see them, so a link
+ *  filtered to one keeps its filter; the list waits for the permissions to
+ *  know which. */
 export function useScopeReference() {
-    const { data: engagements } = useEngagements();
+    const user = useAuthStore((s) => s.user);
+    const perms = useGlobalPermissionsQuery();
+    const permsKnown = !!user?.holds_every_global_permission || perms.data !== undefined || perms.isError;
+    const canSeeProposed = !!user?.holds_every_global_permission || !!perms.data?.includes('view_all_engagements');
+    const { data: engagements } = useEngagements({ includeProposed: canSeeProposed, enabled: permsKnown });
     const { data: clients } = useClients();
     return useMemo(() => {
         const clientName = new Map((clients ?? []).map((c) => [c.id, c.name]));

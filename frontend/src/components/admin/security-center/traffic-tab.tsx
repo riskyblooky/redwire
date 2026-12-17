@@ -13,6 +13,7 @@ import {
     ago, agoShort, hourLabel, stamp,
 } from './shared';
 import { activate } from '@/lib/a11y';
+import { QueryError } from '@/components/ui/query-error';
 
 const PAGE = 100;
 const WINDOWS = [
@@ -52,7 +53,7 @@ export function TrafficTab({ initialIp }: { initialIp?: string }) {
     const dPath = useDebounce(path, 300);
     const reset = () => setOffset(0);
 
-    const { data: s, isLoading } = useTrafficSummary(hours);
+    const { data: s, isLoading, isError, error, refetch } = useTrafficSummary(hours);
     const { data: history } = useTrafficHistory(90);
     const { data: reqs, isFetching } = useTrafficRequests({
         hours, skip: offset, limit: PAGE, ip, path: dPath || undefined,
@@ -67,6 +68,7 @@ export function TrafficTab({ initialIp }: { initialIp?: string }) {
 
     return (
         <div className="space-y-4">
+            {isError && <QueryError title="Couldn't load the traffic summary" error={error} onRetry={() => { void refetch(); }} />}
             {s && !s.ingest.configured && (
                 <div className="flex gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-300">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -104,7 +106,7 @@ export function TrafficTab({ initialIp }: { initialIp?: string }) {
 
             <div className="grid gap-4 lg:grid-cols-2">
                 <Panel title="Requests over time">
-                    {isLoading ? null : series.length === 0 ? <p className="text-sm text-muted-foreground">No traffic in this window.</p> : (
+                    {isLoading || isError ? null : series.length === 0 ? <p className="text-sm text-muted-foreground">No traffic in this window.</p> : (
                         <ResponsiveContainer width="100%" height={180}>
                             <AreaChart data={series}>
                                 <CartesianGrid strokeDasharray="3 3" stroke={CHART.grid} />

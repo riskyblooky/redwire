@@ -125,6 +125,36 @@ async def test_export_follows_filters_and_hides_others_drafts(client, db_session
     assert titles(r) == ["Bob submitted", "Pub web"]
 
 
+async def test_export_follows_never_used_and_stale(client, db_session, make_user, authenticate_as):
+    """The filtered-list export honours "Never used" and "Not updated in 12
+    months", as the library list does."""
+    from datetime import datetime, timedelta
+    alice = await _user(make_user, db_session)
+    old = datetime.utcnow() - timedelta(days=400)
+    db_session.add_all([
+        _row(FindingTemplate, alice, title="Fresh unused"),
+        _row(FindingTemplate, alice, title="Fresh used", usage_count=3),
+        _row(FindingTemplate, alice, title="Old unused", updated_at=old),
+        _row(FindingTemplate, alice, title="Old used", usage_count=1, updated_at=old),
+        _row(TestCaseTemplate, alice, title="TC old", updated_at=old),
+        _row(TestCaseTemplate, alice, title="TC fresh"),
+    ])
+    await db_session.flush()
+    authenticate_as(alice)
+
+    def titles(body, key="finding_templates"):
+        return sorted(t["title"] for t in body[key])
+
+    r = await client.post("/template-transfer/export", json={"type": "finding", "unused": True})
+    assert titles(r.json()) == ["Fresh unused", "Old unused"]
+    r = await client.post("/template-transfer/export", json={"type": "finding", "stale": True})
+    assert titles(r.json()) == ["Old unused", "Old used"]
+    r = await client.post("/template-transfer/export", json={"type": "finding", "unused": True, "stale": True})
+    assert titles(r.json()) == ["Old unused"]
+    r = await client.post("/template-transfer/export", json={"type": "testcase", "stale": True})
+    assert titles(r.json(), "testcase_templates") == ["TC old"]
+
+
 async def test_runbook_export_embeds_testcases_and_drops_unreadable_steps(client, db_session, make_user, authenticate_as):
     alice = await _user(make_user, db_session)
     bob = await make_user()

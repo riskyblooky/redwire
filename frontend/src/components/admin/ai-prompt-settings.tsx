@@ -13,6 +13,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useAiPrompts, useResetAiPrompt, useUpdateAiPrompt, type AiPrompt } from '@/lib/hooks/use-ai-prompts';
 import { cn, timeAgo } from '@/lib/utils';
+import { QueryError } from '@/components/ui/query-error';
 
 /**
  * Admin → AI Assistant → Prompts: the instruction text behind Draft with AI
@@ -22,7 +23,7 @@ import { cn, timeAgo } from '@/lib/utils';
  * added by the server after the prompt, never through a placeholder.
  */
 export function AiPromptSettings({ canManage }: { canManage: boolean }) {
-    const { data, isLoading } = useAiPrompts();
+    const { data, isLoading, isError, error, refetch } = useAiPrompts();
     const update = useUpdateAiPrompt();
     const reset = useResetAiPrompt();
     const { confirm, ConfirmDialog } = useConfirmDialog();
@@ -129,7 +130,9 @@ export function AiPromptSettings({ canManage }: { canManage: boolean }) {
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                {isLoading || !selected ? (
+                {isError ? (
+                    <QueryError title="Couldn't load the AI prompts" error={error} onRetry={() => { void refetch(); }} />
+                ) : isLoading || !selected ? (
                     <Skeleton className="h-64 w-full" />
                 ) : (
                     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">

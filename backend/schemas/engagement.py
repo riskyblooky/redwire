@@ -37,6 +37,10 @@ class EngagementPhaseUpdate(BaseModel):
     id: str = Field(..., max_length=UUID_FIELD)
     planned_start: Optional[WallClock] = None
     planned_end: Optional[WallClock] = None
+    # Conditional write (Planning's Undo): when sent, the phase must still have
+    # these dates (null = undated) or the whole request is refused with 409.
+    expected_planned_start: Optional[WallClock] = None
+    expected_planned_end: Optional[WallClock] = None
 
 
 # ── Engagement Schemas ───────────────────────────────────────────
@@ -98,6 +102,14 @@ class EngagementUpdate(BaseModel):
     custom_fields: Optional[dict] = None
     allowed_score_models: Optional[List[Annotated[str, Field(max_length=SCORE_MODEL)]]] = Field(None, max_length=SCORE_MODEL_LIST)
     default_score_model: Optional[str] = Field(None, max_length=SCORE_MODEL)
+    # On a date change, phases the automatic layout doesn't re-spread (someone
+    # adjusted them) are shifted by this many days in the same transaction, so
+    # a Planning move is one atomic save. Ignored when the dates don't change.
+    shift_phases_days: Optional[int] = Field(None, ge=-36500, le=36500)
+    # Conditional write (Planning's Undo): when sent, the engagement must still
+    # have these dates (null end = open-ended) or the update is refused with 409.
+    expected_start_date: Optional[WallClock] = None
+    expected_end_date: Optional[WallClock] = None
 
 class EngagementResponse(read_fields(EngagementBase)):
     id: str

@@ -21,6 +21,7 @@ const TYPE_FILTERS = [
     { value: 'password_changed,password_reset,password_reset_requested', label: 'Passwords' },
     { value: 'logout,sessions_revoked', label: 'Sessions' },
     { value: 'api_token_created,api_token_revoked', label: 'API tokens' },
+    { value: 'calendar_feed_created,calendar_feed_revoked', label: 'Calendar feed links' },
     { value: 'rate_limited', label: 'Rate limited' },
     { value: 'sso_error', label: 'SSO errors' },
 ];

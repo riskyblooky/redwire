@@ -22,6 +22,7 @@ import { TEMPLATE_STATUS_ORDER, templateStatusStyle, type TemplateLibrary } from
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useTemplateWorkflow, useUpdateTemplateWorkflow } from '@/lib/hooks/use-template-workflow';
 import type { TemplateStatus } from '@/lib/types';
+import { QueryError } from '@/components/ui/query-error';
 
 const LIBRARIES: { key: TemplateLibrary; label: string; hint: string }[] = [
     { key: 'finding', label: 'Finding templates', hint: 'Curated by manage_finding_templates' },
@@ -83,7 +84,10 @@ export function TemplateWorkflowSettings() {
             </CardHeader>
             <CardContent className="space-y-5">
                 {!canManage && <ReadOnlyNotice permission="manage_site_settings" />}
-                {workflow.isLoading ? <Spinner /> : (
+                {workflow.isError ? (
+                    // Not the form: the built-in defaults would be saved over the real workflow.
+                    <QueryError title="Couldn't load the template workflow" error={workflow.error} onRetry={() => { void workflow.refetch(); }} />
+                ) : workflow.isLoading ? <Spinner /> : (
                     <>
                         <div className="rounded-lg border border-slate-800 divide-y divide-slate-800">
                             {TEMPLATE_STATUS_ORDER.map(key => {

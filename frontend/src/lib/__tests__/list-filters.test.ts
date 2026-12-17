@@ -194,4 +194,12 @@ describe('saved view queries', () => {
         expect(sameQuery('severity=HIGH&status=OPEN', 'status=OPEN&severity=HIGH&page=2')).toBe(true);
         expect(sameQuery('severity=HIGH', 'severity=LOW')).toBe(false);
     });
+    it('saves state the URL left out because it equals this browser\'s default', () => {
+        // Sort = the remembered default, so the URL has no sort key.
+        expect(savedViewQuery('severity=HIGH', { sort: 'created_at', dir: 'desc' }))
+            .toBe('severity=HIGH&sort=created_at&dir=desc');
+        expect(savedViewQuery('include_proposed=false', { include_proposed: 'true' })).toBe('include_proposed=false');
+        expect(savedViewQuery('sort=title', { sort: 'created_at', dir: 'asc' })).toBe('sort=title&dir=asc');
+        expect(savedViewQuery('q=x', { include_proposed: undefined })).toBe('q=x');
+    });
 });

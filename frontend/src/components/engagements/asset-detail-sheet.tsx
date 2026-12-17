@@ -55,6 +55,7 @@ export function AssetDetailSheet({ assetId, engagementId, open, onOpenChange, no
                 nonModal={nonModal}
                 record={d.asset}
                 isLoading={d.isLoading}
+                error={d.error}
                 loadingTitle="Loading asset details"
                 accentColor={(asset) => typeColor(asset.asset_type)}
             >

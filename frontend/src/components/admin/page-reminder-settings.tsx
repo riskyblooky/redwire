@@ -26,6 +26,7 @@ import {
     usePageReminderSettings, useUpdatePageReminders,
     type PageReminderSlot, type PageReminderTone, type PageReminderUpdate,
 } from '@/lib/hooks/use-page-reminders';
+import { QueryError } from '@/components/ui/query-error';
 
 function SlotEditor({ slot, canManage, textMax, titleMax, save, saving }: {
     slot: PageReminderSlot; canManage: boolean; textMax: number; titleMax: number;
@@ -90,7 +91,7 @@ function SlotEditor({ slot, canManage, textMax, titleMax, save, saving }: {
 
 export function PageReminderSettings() {
     const canManage = useGlobalPermission('manage_site_settings');
-    const { data, isLoading } = usePageReminderSettings();
+    const { data, isLoading, isError, error, refetch } = usePageReminderSettings();
     const update = useUpdatePageReminders();
     const [open, setOpen] = useState<string | null>(null);
 
@@ -122,7 +123,9 @@ export function PageReminderSettings() {
             </CardHeader>
             <CardContent className="space-y-5">
                 {!canManage && <ReadOnlyNotice permission="manage_site_settings" />}
-                {isLoading || !data ? <Spinner /> : [...groups].map(([group, slots]) => (
+                {isError ? (
+                    <QueryError title="Couldn't load the page reminders" error={error} onRetry={() => { void refetch(); }} />
+                ) : isLoading || !data ? <Spinner /> : [...groups].map(([group, slots]) => (
                     <div key={group} className="space-y-2">
                         <Label className="text-xs uppercase tracking-wider text-muted-foreground">{group}</Label>
                         <div className="rounded-lg border border-slate-800 divide-y divide-slate-800">

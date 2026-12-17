@@ -24,8 +24,9 @@ async def end_all_sessions(
 ) -> None:
     """Sign the user out everywhere.
 
-    1. With ``api_tokens``, deactivate their API tokens in the caller's
-       transaction, so they go with the credential change itself.
+    1. With ``api_tokens``, deactivate their API tokens and delete their
+       calendar feed link (the other long-lived bearer secret) in the
+       caller's transaction, so they go with the credential change itself.
     2. Commit (the change, and the token deactivation).
     3. Set the Redis revocation cutoff: every access/refresh token issued
        so far stops working. If that fails, raise 500 — the change is in
@@ -41,9 +42,18 @@ async def end_all_sessions(
     """
     if api_tokens:
         await revoke_user_api_tokens(db, user_id)
+        await revoke_user_feed_token(db, user_id)
     await db.commit()
     if not await asyncio.to_thread(revoke_all_user_tokens, user_id):
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=detail)
+
+
+async def revoke_user_feed_token(db: AsyncSession, user_id: str) -> None:
+    """Delete the user's calendar subscribe-feed token, so the URL answers
+    404 like a revoked one. The caller commits."""
+    from sqlalchemy import delete
+    from models.calendar import CalendarFeedToken
+    await db.execute(delete(CalendarFeedToken).where(CalendarFeedToken.user_id == user_id))
 
 
 async def end_sessions_of(user_ids) -> list[str]:

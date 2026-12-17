@@ -64,6 +64,7 @@ import { AiDraftButton } from '@/components/ui/ai-draft-button';
 import { applyDraftText } from '@/lib/ai-draft';
 import { AccessDenied } from '@/components/ui/access-denied';
 import { RunbookTemplatePalette } from '@/components/templates/runbook-template-palette';
+import { QueryError } from '@/components/ui/query-error';
 
 // ─── Types ────────────────────────────────────────────────────────
 interface TreeNode {
@@ -215,7 +216,7 @@ export default function RunbookEditorPage() {
     const canManage = useGlobalPermission('runbook_edit');  // what the API checks
 
     // ── Data ──
-    const { data: existingRunbook, isLoading: rbLoading } = useRunbook(isNew ? undefined : runbookId);
+    const { data: existingRunbook, isLoading: rbLoading, isError: loadFailed, error: loadError, refetch: refetchRecord } = useRunbook(isNew ? undefined : runbookId);
 
     const isOwner = !!existingRunbook && existingRunbook.created_by === user?.id;
     const isDraft = existingRunbook?.status === 'DRAFT';
@@ -529,6 +530,17 @@ export default function RunbookEditorPage() {
     const countItems = (nodes: TreeNode[]): number => {
         return nodes.reduce((sum, n) => sum + 1 + countItems(n.children), 0);
     };
+
+    // A failed load must not fall through to an empty form (Save would
+    // overwrite the template with it).
+    if (!isNew && loadFailed) {
+        return (
+            <DashboardLayout>
+                <QueryError title="Couldn't load this runbook" error={loadError} onRetry={() => { void refetchRecord(); }}
+                    action={<Button variant="outline" size="sm" onClick={() => router.push('/templates?tab=runbooks')}>Back to templates</Button>} />
+            </DashboardLayout>
+        );
+    }
 
     if (!isNew && (rbLoading || !permsReady)) {
         return (

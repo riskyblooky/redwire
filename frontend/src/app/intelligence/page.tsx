@@ -77,6 +77,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { pluralize, timeAgo, formatBytes } from '@/lib/utils';
@@ -111,7 +112,7 @@ export default function IntelligencePage() {
 
 function Intelligence() {
     const [p, setP] = useListParams(SPEC);
-    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
+    const paging = useListPaging({ maxRows: LIST_ROW_CAPS.intel.max, page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
     const activeTab = p.tab as 'items' | 'feeds';
     const setActiveTab = (tab: 'items' | 'feeds') => setP({ tab, page: p.page });
     const [search, setSearch] = useState(p.q);

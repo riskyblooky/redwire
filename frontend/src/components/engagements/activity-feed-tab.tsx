@@ -26,11 +26,12 @@ import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { DateRangeFilter } from '@/components/ui/date-range-filter';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { useEngagement } from '@/lib/hooks/use-engagements';
-import { PageLoader } from '@/components/ui/spinner';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { resourceLink } from '@/lib/resource-link';
 import { formatDateTime } from '@/lib/dates';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
 
 type FeedChange = ActivityFeedChange;
 type FeedItem = ActivityFeedItem;
@@ -220,7 +221,7 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
     const [page, setPage] = useState(1);
     const filterKey = [debouncedSearch, types, itemIds, actionCategories, userIds, dateFrom, dateTo, includeAll, sortOrder];
-    const paging = useListPaging({ page, size: PAGE_SIZE, setPage, resetKey: filterKey });
+    const paging = useListPaging({ maxRows: LIST_ROW_CAPS.activityFeed.max, page, size: PAGE_SIZE, setPage, resetKey: filterKey });
 
     useEffect(() => {
         setPage(1);
@@ -337,7 +338,7 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
 
                 {/* Feed */}
                 {isLoading ? (
-                    <PageLoader />
+                    <TableRowsSkeleton rows={6} header={false} rowClassName="h-20 rounded-xl" label="Loading the activity feed" />
                 ) : loadFailed ? (
                     <QueryError title="Couldn't load the activity feed" error={loadError} onRetry={() => { void refetchList(); }} />
                 ) : items.length === 0 ? (

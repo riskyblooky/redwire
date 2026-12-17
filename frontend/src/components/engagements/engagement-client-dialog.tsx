@@ -18,6 +18,7 @@ import { useClients } from '@/lib/hooks/use-clients';
 import { useUpdateEngagement } from '@/lib/hooks/use-engagements';
 import { Spinner } from '@/components/ui/spinner';
 import { submitOnEnter } from '@/lib/submit-on-enter';
+import { QueryError } from '@/components/ui/query-error';
 
 /**
  * Set / change the client an engagement is linked to. The primary control is a
@@ -34,7 +35,7 @@ export function EngagementClientDialog({
     currentClientId?: string | null;
     currentClientName?: string | null;
 }) {
-    const { data: clients = [], isLoading } = useClients(open);
+    const { data: clients = [], isLoading, isError, error, refetch } = useClients(open);
     const updateEngagement = useUpdateEngagement();
     const [selectedId, setSelectedId] = useState('');
     const [newName, setNewName] = useState('');
@@ -90,7 +91,9 @@ export function EngagementClientDialog({
                         <Command className="mt-1 rounded-md border border-slate-700 bg-slate-800">
                             <CommandInput placeholder="Search clients…" className="text-white" />
                             <CommandList className="max-h-56">
-                                {isLoading ? (
+                                {isError ? (
+                                    <QueryError compact title="Couldn't load the clients" error={error} onRetry={() => { void refetch(); }} />
+                                ) : isLoading ? (
                                     <div className="flex justify-center py-4">
                                         <Spinner className="text-slate-500" />
                                     </div>

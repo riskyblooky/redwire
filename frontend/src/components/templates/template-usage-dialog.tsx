@@ -21,6 +21,7 @@ import { useTemplateRevisions, useTemplateUsage, type TemplateHistoryKind } from
 import { formatDate } from '@/lib/dates';
 import { SEVERITY_BADGE } from '@/lib/severity';
 import { parseUTCDate, pluralize } from '@/lib/utils';
+import { QueryError } from '@/components/ui/query-error';
 
 export function TemplateUsageDialog({
     kind, templateId, templateName, usageCount, open, onOpenChange,
@@ -57,7 +58,7 @@ export function TemplateUsageDialog({
                     <DialogTitle>Where used</DialogTitle>
                     <DialogDescription>
                         {templateName ? <>&ldquo;{templateName}&rdquo;: </> : null}
-                        {usage.isLoading ? 'loading…' : (
+                        {usage.isLoading ? 'loading…' : usage.isError ? 'couldn’t load' : (
                             <>{total} {pluralize(total, noun)} you can see {total === 1 ? 'was' : 'were'} {kind === 'runbook' ? 'created by applying it' : 'made from it'}</>
                         )}
                         {typeof usageCount === 'number' && <> · applied {usageCount} {pluralize(usageCount, 'time')} in all</>}.
@@ -70,7 +71,9 @@ export function TemplateUsageDialog({
                         className="pl-9 bg-slate-800/50 border-slate-700" />
                 </div>
                 <div className="overflow-y-auto min-h-0 flex-1">
-                    {usage.isLoading ? (
+                    {usage.isError ? (
+                        <QueryError title="Couldn't load where it's used" error={usage.error} onRetry={() => { void usage.refetch(); }} />
+                    ) : usage.isLoading ? (
                         <div className="flex justify-center py-10"><Spinner size="lg" className="text-primary" /></div>
                     ) : items.length === 0 ? (
                         <p className="text-sm text-muted-foreground text-center py-10">

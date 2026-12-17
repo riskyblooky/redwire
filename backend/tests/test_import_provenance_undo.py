@@ -280,6 +280,40 @@ async def test_undo_needs_delete_permissions(client, db_session, make_user, auth
     assert len(await _fresh(db_session, Asset, Asset.engagement_id == eng.id)) == 1
 
 
+async def test_undo_that_removes_nothing_is_not_used_up(client, db_session, make_user, authenticate_as):
+    """D9: an undo that removed nothing (every record kept) leaves the undo
+    unused, so someone allowed to delete can run it later. And the kept
+    list only names findings to a caller with finding_view."""
+    from models.finding import Finding
+    from models.scan_import import ScanImport
+
+    eng = await _make_engagement(db_session)
+    # asset_edit (a starter permission) but no delete, and no finding_view.
+    role = await _make_engagement_role(db_session, ["asset_view", "asset_create", "asset_edit", "finding_create"])
+    member = await make_user(role="operator")
+    await _assign(db_session, member, eng, role)
+    authenticate_as(member)
+    sid = (await _import(client, eng.id, "n.jsonl", _nuclei("10.7.1.1")))["scan_import_id"]
+
+    r = await client.post(f"/imports/scans/{sid}/undo")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["removed"] == [] and not body["already_undone"]
+    assert body["kept"] and all(k["kind"] != "finding" for k in body["kept"])  # no finding_view
+    scan = (await _fresh(db_session, ScanImport, ScanImport.id == sid))[0]
+    assert scan.undone_at is None and scan.undone_by is None
+
+    # An admin can still run it, and it removes the records.
+    admin = await make_user(role="admin")
+    authenticate_as(admin)
+    r = await client.post(f"/imports/scans/{sid}/undo")
+    assert r.status_code == 200, r.text
+    assert {x["kind"] for x in r.json()["removed"]} >= {"finding", "asset"}
+    assert await _fresh(db_session, Finding, Finding.engagement_id == eng.id) == []
+    scan = (await _fresh(db_session, ScanImport, ScanImport.id == sid))[0]
+    assert scan.undone_at is not None and scan.undone_by == admin.id
+
+
 async def test_unknown_scan_import_is_404(client, make_user, authenticate_as):
     admin = await make_user(role="admin")
     authenticate_as(admin)

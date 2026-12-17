@@ -618,7 +618,7 @@ Admin → Email (administrators only):
 
 ### Word report templates
 
-Word reports are built from customer .docx templates (docxtpl / Jinja), managed under **Templates → Word Templates**. Uploading, replacing, editing, making default and deleting need `manage_report_layout_templates`; listing, downloading and the variable reference need `template_view` (anyone with `report_generate` on an engagement can also pick from the list in that engagement's report builder). Generating a Word report uses the normal report permissions. With no template chosen and none marked default, the built-in starter (`backend/report_templates/docx/starter.docx`, rebuilt by `scripts/build_docx_starter_template.py`) is used.
+Word reports are built from customer .docx templates (docxtpl / Jinja), managed under **Templates → Word Templates**. They follow the same permissions as report themes and report layout templates: anyone signed in can list and download them and read the variable reference (the report builder offers them); uploading, replacing, editing, making default and deleting need `manage_report_layout_templates`. A template linked to a client the reader can't see (the Clients rule: a client access grant, or `view_all_engagements`) shows no client; a manager can't link to such a client, and saving the template keeps the existing link. In an engagement's report builder (`report_generate` there) the engagement's own client is always shown. Generating a Word report uses the normal report permissions. With no template chosen and none marked default, the built-in starter (`backend/report_templates/docx/starter.docx`, rebuilt by `scripts/build_docx_starter_template.py`) is used.
 
 Uploads are checked before they are stored: .docx only (macro-enabled files and anything carrying a VBA project are refused), a size limit, zip-bomb caps, and a test render with sample data. Templates render in a Jinja sandbox in a separate process with a time and memory limit. Every upload, replacement, edit and deletion is in the activity log.
 
@@ -810,11 +810,11 @@ as a single change is.
 | Tab | What it shows |
 |---|---|
 | Overview | 24-hour headline numbers and a "needs attention" list (failing posture checks, IPs with repeated sign-in failures, server errors) |
-| Sign-ins | Every sign-in, failed sign-in (with the reason), failed 2FA code, sign-out, password and 2FA change, API-token change, rate-limit hit and SSO error — with the user, IP and browser. Top failing IPs and most-targeted usernames. |
+| Sign-ins | Every sign-in, failed sign-in (with the reason), failed 2FA code, sign-out, password and 2FA change, API-token change, calendar feed link created or revoked, rate-limit hit and SSO error — with the user, IP and browser. Top failing IPs and most-targeted usernames. |
 | Web traffic | Every request that reached nginx — the web app as well as the API — from nginx's access log: status mix, top client IPs, probe paths (scanners looking for `/wp-login.php`, `/.env`, `/.git/config`…), scanner and tool user agents, 404s and 5xx, and a searchable request log. |
 | Accounts & tokens | Privileged accounts, who lacks 2FA, dormant accounts, failed sign-ins per user, every API token with risk flags (never expires, read-write, unused). Sign a user out everywhere, disable an account, or revoke a token. |
 | Posture | A configuration checklist with how to fix each item: signing and encryption keys, admin 2FA, default passwords, LDAP/SMTP TLS, SAML signing, CORS, Redis, TLS certificate expiry, open registration codes, plugin secrets, log ingestion. |
-| Admin audit | Who changed what in admin configuration (groups, roles, registration codes, authentication / SMTP / SAML, plugins, AI, types, custom fields…), account changes, and sensitive actions such as vault secret reveals and exports with secrets. Retention settings. |
+| Admin audit | Who changed what in admin configuration (groups, roles, registration codes, authentication / SMTP / SAML, plugins, AI settings and prompts, types, statuses, custom fields, page reminders, the template, Word template, theme and layout libraries and template imports, stats pages…), account changes, and sensitive actions such as vault secret reveals and exports with secrets. Retention settings. |
 
 **Access.** Viewing needs the `view_security_center` permission (read-only
 admins have it automatically); the actions and retention settings need

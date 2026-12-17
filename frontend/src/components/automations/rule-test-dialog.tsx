@@ -154,7 +154,7 @@ function Result({ result }: { result: AutomationDryRun }) {
 
 export function RuleTestDialog({ rule, onClose }: { rule: AutomationRule; onClose: () => void }) {
     const isManual = rule.trigger_type === 'manual';
-    const { data: events, isLoading } = useAutomationTestEvents(isManual ? null : rule.id);
+    const { data: events, isLoading, isError } = useAutomationTestEvents(isManual ? null : rule.id);
     const test = useTestAutomation();
     const [eventId, setEventId] = useState<string>(NEWEST);
     const [result, setResult] = useState<AutomationDryRun | null>(null);
@@ -191,7 +191,7 @@ export function RuleTestDialog({ rule, onClose }: { rule: AutomationRule; onClos
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value={NEWEST}>
-                                        {isLoading ? 'Loading events…' : (events || []).length ? 'Newest matching event' : 'No matching event (bare context)'}
+                                        {isLoading ? 'Loading events…' : isError ? "Couldn't load events (bare context)" : (events || []).length ? 'Newest matching event' : 'No matching event (bare context)'}
                                     </SelectItem>
                                     {(events || []).map(e => (
                                         <SelectItem key={e.id} value={e.id}>{eventLabel(e)}</SelectItem>

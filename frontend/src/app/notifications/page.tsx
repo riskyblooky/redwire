@@ -22,6 +22,7 @@ import {
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { cn, parseUTCDate } from '@/lib/utils';
@@ -73,7 +74,7 @@ export default function NotificationsPage() {
 function NotificationsList() {
     const router = useRouter();
     const [p, setP] = useListParams(SPEC);
-    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
+    const paging = useListPaging({ maxRows: LIST_ROW_CAPS.notifications.max, page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
     const [search, setSearch] = useState(p.q);
     const debouncedSearch = useDebounce(search, 400);
     useEffect(() => { if (debouncedSearch !== p.q) setP({ q: debouncedSearch }); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps

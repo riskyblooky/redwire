@@ -121,6 +121,7 @@ import { ENGAGEMENT_STATUS_LABELS, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_TERMINAL,
 import { Spinner } from '@/components/ui/spinner';
 import { track } from '@/lib/usage-features';
 import { ENGAGEMENT_PHASE } from '@/lib/engagement-phase';
+import { QueryError } from '@/components/ui/query-error';
 
 
 // Status-to-phase index mapping for on-time/late calculation
@@ -154,7 +155,7 @@ export default function PlanningPage() {
     const [dragPreview, setDragPreview] = useState<{ id: string; range: DateRange } | null>(null);
     const [rescheduleOpen, setRescheduleOpen] = useState(false);
 
-    const { data: allEngagements = [], isLoading } = useAllEngagementsIncludingProposed();
+    const { data: allEngagements = [], isLoading, isError: engagementsFailed, error: engagementsError, refetch: refetchEngagements } = useAllEngagementsIncludingProposed();
     // The inspector follows the live row (a reschedule changes its dates).
     const selectedEngagement = useMemo(
         () => (pickedEngagement && allEngagements.find(e => e.id === pickedEngagement.id)) || pickedEngagement,
@@ -508,7 +509,7 @@ export default function PlanningPage() {
         const shiftDays = rangeShift(from, next);
         try {
             const saved = await reschedule.mutateAsync({
-                id: eng.id, start_date: next.start, end_date: next.end, shiftDays, phasesBefore: eng.phases,
+                id: eng.id, start_date: next.start, end_date: next.end, shiftDays,
             });
             toast.success(`Rescheduled ${eng.name}`, {
                 description: `${formatRange(from)} → ${formatRange(next)}`,
@@ -516,12 +517,18 @@ export default function PlanningPage() {
                 action: {
                     label: 'Undo',
                     onClick: () => {
+                        // Only while the engagement still has the dates we
+                        // saved; a later change (a colleague's) is kept.
                         reschedule.mutate(
                             { id: eng.id, start_date: from.start, end_date: from.end,
-                              shiftDays: shiftDays ? -shiftDays : null, phasesBefore: saved.phases },
+                              shiftDays: shiftDays ? -shiftDays : null,
+                              expected: { start_date: saved.start_date ?? null, end_date: saved.end_date ?? null } },
                             {
                                 onSuccess: () => toast.success(`Restored ${eng.name}'s dates`),
-                                onError: err => toast.error(getErrorMessage(err, 'Failed to undo the reschedule')),
+                                // A 409 says the dates changed since.
+                                onError: err => toast.error(`Couldn't undo ${eng.name}'s reschedule`, {
+                                    description: getErrorMessage(err, 'The server refused the change.'),
+                                }),
                             },
                         );
                     },
@@ -550,21 +557,29 @@ export default function PlanningPage() {
         setPhasePreview({ engagementId: eng.id, phaseId: phase.id, range: next });
         const label = `${eng.name}'s ${phaseLabel(phase)} phase`;
         try {
-            await updatePhases.mutateAsync({
+            const savedPhases = await updatePhases.mutateAsync({
                 engagementId: eng.id,
                 phases: [{ id: phase.id, planned_start: next.start, planned_end: next.end }],
             });
+            const saved = savedPhases.find(p => p.id === phase.id);
             toast.success(`Rescheduled ${label}`, {
                 description: `${formatRange(from)} → ${formatRange(next)}`,
                 duration: 10_000,
                 action: {
                     label: 'Undo',
                     onClick: () => {
+                        // Only while the phase still has the dates we saved.
                         updatePhases.mutate(
-                            { engagementId: eng.id, phases: [{ id: phase.id, planned_start: from.start, planned_end: from.end }] },
+                            { engagementId: eng.id, phases: [{
+                                id: phase.id, planned_start: from.start, planned_end: from.end,
+                                expected_planned_start: saved?.planned_start ?? null,
+                                expected_planned_end: saved?.planned_end ?? null,
+                            }] },
                             {
                                 onSuccess: () => toast.success(`Restored ${label}'s dates`),
-                                onError: err => toast.error(getErrorMessage(err, 'Failed to undo the phase change')),
+                                onError: err => toast.error(`Couldn't undo the change to ${label}`, {
+                                    description: getErrorMessage(err, 'The server refused the change.'),
+                                }),
                             },
                         );
                     },
@@ -970,7 +985,11 @@ export default function PlanningPage() {
 
                         {/* Timeline / Calendar */}
                         <div className="lg:col-span-3">
-                            {timelineView === 'calendar' ? renderCalendar() : (<>
+                            {engagementsFailed ? (
+                                <Card className="border-slate-800 bg-slate-900/50">
+                                    <QueryError title="Couldn't load the engagements" error={engagementsError} onRetry={() => { void refetchEngagements(); }} />
+                                </Card>
+                            ) : timelineView === 'calendar' ? renderCalendar() : (<>
                             <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-md overflow-hidden">
                                 {isLoading && (
                                     <div className="absolute inset-0 bg-slate-950/20 backdrop-blur-xs z-10 flex items-center justify-center">

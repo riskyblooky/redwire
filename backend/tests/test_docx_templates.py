@@ -380,9 +380,10 @@ async def _user_with(db, make_user, *perms):
 
 
 async def test_permission_gates(client, db_session, make_user, authenticate_as, mem_storage):
+    # The same gates as report themes and layout templates: any signed-in
+    # user reads the library; managing needs manage_report_layout_templates.
     manager = await _user_with(db_session, make_user, "manage_report_layout_templates")
-    viewer = await _user_with(db_session, make_user, "template_view")
-    nobody = await _user_with(db_session, make_user)
+    viewer = await _user_with(db_session, make_user)
 
     authenticate_as(manager)
     up = await client.post("/report-docx-templates", data={"name": "Corp"}, files=_files(_template("{{ report.title }}")))
@@ -404,9 +405,8 @@ async def test_permission_gates(client, db_session, make_user, authenticate_as, 
     assert (await client.delete(f"/report-docx-templates/{tid}")).status_code == 403
     assert (await client.post(f"/report-docx-templates/{tid}/validate")).status_code == 403
 
-    authenticate_as(nobody)
-    for path in ("", f"/{tid}", f"/{tid}/download", "/variables", "/starter"):
-        assert (await client.get(f"/report-docx-templates{path}")).status_code == 403, path
+    authenticate_as(await _user_with(db_session, make_user, "template_view"))  # not a manage gate
+    assert (await client.put(f"/report-docx-templates/{tid}", json={"name": "y"})).status_code == 403
 
     authenticate_as(manager)
     assert (await client.delete(f"/report-docx-templates/{tid}")).status_code == 204
@@ -526,7 +526,8 @@ async def test_list_for_engagement_puts_client_templates_first(client, db_sessio
                         tpl("D other", other.id, 0)])
     await db_session.flush()
 
-    # An operator who can generate this engagement's reports (no template_view).
+    # An operator who can generate this engagement's reports (no client grant:
+    # the engagement names its own client, so its link shows; others don't).
     op = await make_user(role="operator")
     await _assign(db_session, op, eng, await _make_engagement_role(db_session, ["engagement_view", "report_generate"]))
     authenticate_as(op)
@@ -535,9 +536,101 @@ async def test_list_for_engagement_puts_client_templates_first(client, db_sessio
     rows = [(t["name"], t["client_linked"]) for t in r.json() if t["name"][1:2] == " "]
     assert rows == [("C acme new", True), ("B acme old", True), ("A generic", False), ("D other", False)]
     assert r.json()[0]["client_name"] == "ACME"
-    # ...but not the library itself.
-    assert (await client.get("/report-docx-templates")).status_code == 403
+    d_other = next(t for t in r.json() if t["name"] == "D other")
+    assert d_other["client_id"] is None and d_other["client_name"] is None and d_other["client_hidden"]
+    # The engagement listing needs report_generate there.
+    viewer_only = await make_user(role="operator")
+    await _assign(db_session, viewer_only, eng, await _make_engagement_role(db_session, ["engagement_view"]))
+    authenticate_as(viewer_only)
+    assert (await client.get("/report-docx-templates", params={"engagement_id": eng.id})).status_code == 403
 
     authenticate_as(await make_user(role="admin"))
     only = await client.get("/report-docx-templates", params={"client_id": acme.id})
     assert {t["name"] for t in only.json()} == {"B acme old", "C acme new"}
+
+
+async def test_client_link_hidden_from_readers_who_cannot_see_the_client(client, db_session, make_user,
+                                                                         authenticate_as, mem_storage):
+    """S2: a template linked to a client follows the clients rule. A reader
+    without access to the client gets neither its id nor its name, can't
+    filter by it, and a manager without access can't link to it or clear
+    the link by sending the null they were shown."""
+    from models.associations import ClientUserAccess
+    from models.client import Client
+    from models.report_docx_template import ReportDocxTemplate
+    secret = Client(id=str(uuid.uuid4()), name="Secret Corp")
+    mine = Client(id=str(uuid.uuid4()), name="Mine Inc")
+    db_session.add_all([secret, mine])
+    await db_session.flush()
+    row = ReportDocxTemplate(id=str(uuid.uuid4()), name="Linked", client_id=secret.id, storage_key="k/linked",
+                             original_filename="linked.docx", file_size=1, sha256="0" * 64)
+    db_session.add(row)
+    manager = await _user_with(db_session, make_user, "manage_report_layout_templates")
+    db_session.add(ClientUserAccess(client_id=mine.id, user_id=manager.id))
+    await db_session.flush()
+
+    authenticate_as(await _user_with(db_session, make_user))
+    listed = (await client.get("/report-docx-templates")).json()
+    t = next(x for x in listed if x["id"] == row.id)
+    assert t["client_id"] is None and t["client_name"] is None and t["client_hidden"] is True
+    assert "Secret Corp" not in (await client.get(f"/report-docx-templates/{row.id}")).text
+    assert (await client.get("/report-docx-templates", params={"client_id": secret.id})).json() == []
+
+    authenticate_as(manager)
+    r = await client.put(f"/report-docx-templates/{row.id}", json={"name": "Linked", "client_id": None})
+    assert r.status_code == 200, r.text
+    assert r.json()["client_hidden"] is True
+    await db_session.refresh(row)
+    assert row.client_id == secret.id  # kept: the null was what the form showed
+    up = await client.post("/report-docx-templates", data={"name": "x", "client_id": secret.id},
+                           files=_files(_template("x")))
+    assert up.status_code == 400 and "Client not found" in up.text
+    r = await client.put(f"/report-docx-templates/{row.id}", json={"client_id": mine.id})
+    assert r.status_code == 200 and r.json()["client_name"] == "Mine Inc"
+
+    authenticate_as(await make_user(role="admin"))
+    r = await client.get(f"/report-docx-templates/{row.id}")
+    assert r.json()["client_name"] == "Mine Inc" and r.json()["client_hidden"] is False
+
+
+def test_external_reference_scan_is_linear():
+    """S3: the .rels scan used to be quadratic (a pattern rescanning to the
+    end of the part from every unclosed <Relationship). Adversarial parts
+    must be checked quickly, and the scan still finds real references."""
+    import time
+    from utils.reports.word.validate import check_package
+    payloads = [
+        b"<Relationship " * 60_000,                              # no closing '>'
+        b'<Relationship TargetMode="External" ' * 30_000,        # ditto, with the attribute
+        b"TargetMode<" * 100_000,
+        b'<Relationship TargetMode="External" Type="' * 30_000 + b">",  # one huge tag
+    ]
+    for payload in payloads:
+        data = _with({"word/_rels/settings.xml.rels": payload})
+        started = time.monotonic()
+        check_package(data, "t.docx", 10**8)
+        assert time.monotonic() - started < 1.0, payload[:40]
+    rels = (b'<Relationships><Relationship Id="r1" Type="x/hyperlink" Target="https://a" TargetMode="External"/>'
+            b'<x TargetMode <Relationship Id="r2" Type="x/image" Target="//share/p.png" TargetMode="External"/>'
+            b'</Relationships>')
+    warnings = check_package(_with({"word/_rels/document.xml.rels": rels}), "t.docx", 10**7)
+    assert len(warnings) == 1 and "(image): //share/p.png" in warnings[0]
+
+
+async def test_package_check_runs_off_the_event_loop(client, db_session, make_user, authenticate_as,
+                                                     mem_storage, monkeypatch):
+    """S3: the package check reads and scans the upload in a worker thread."""
+    import threading
+    import utils.reports.word.validate as v
+    seen = []
+    real = v.check_package
+
+    def spy(*a, **kw):
+        seen.append(threading.current_thread() is threading.main_thread())
+        return real(*a, **kw)
+    monkeypatch.setattr(v, "check_package", spy)
+    authenticate_as(await _user_with(db_session, make_user, "manage_report_layout_templates"))
+    up = await client.post("/report-docx-templates", data={"name": "T"}, files=_files(_template("x")))
+    assert up.status_code == 201, up.text
+    assert (await client.post(f"/report-docx-templates/{up.json()['id']}/validate")).status_code == 200
+    assert seen == [False, False]

@@ -89,6 +89,7 @@ import {
 import { formatDate } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import { Spinner } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 
 // ─── Color presets ───────────────────────────────────────────────
 const COLOR_PRESETS = [
@@ -163,7 +164,7 @@ export default function TagsPage() {
     // the counts include them only for this permission (as the list does).
     const seesProposed = useGlobalPermission('view_all_engagements');
 
-    const { data: tags = [], isLoading } = useTagsWithUsage();
+    const { data: tags = [], isLoading, isError, error, refetch } = useTagsWithUsage();
     const createTag = useCreateTag();
     const updateTag = useUpdateTag();
     const deleteTag = useDeleteTag();
@@ -496,7 +497,9 @@ export default function TagsPage() {
                                             </ul>
                                         </div>
                                     )}
-                                    {isLoading ? (
+                                    {isError ? (
+                                        <QueryError title="Couldn't load the tags" error={error} onRetry={() => { void refetch(); }} />
+                                    ) : isLoading ? (
                                         <div className="flex items-center justify-center py-12">
                                             <Spinner size="lg" className="text-slate-500" />
                                         </div>

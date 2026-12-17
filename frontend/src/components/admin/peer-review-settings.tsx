@@ -12,9 +12,10 @@ import { toast } from 'sonner';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
+import { QueryError } from '@/components/ui/query-error';
 
 export function PeerReviewSettings() {
-    const { data, isLoading } = usePeerReviewConfig();
+    const { data, isLoading, isError, error, refetch } = usePeerReviewConfig();
     const update = useUpdatePeerReviewConfig();
     const canManage = useGlobalPermission('manage_site_settings');
     const findingStatuses = useFindingStatuses();
@@ -60,6 +61,10 @@ export function PeerReviewSettings() {
             </CardHeader>
             <CardContent className="space-y-4">
                 {!canManage && <ReadOnlyNotice permission="manage_site_settings" />}
+                {isError ? (
+                    // Not the form: its defaults would be saved over the real setting.
+                    <QueryError title="Couldn't load the peer review policy" error={error} onRetry={() => { void refetch(); }} />
+                ) : (<>
                 <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/50 p-3">
                     <div className="space-y-0.5">
                         <Label htmlFor="pr-required" className="text-sm font-medium text-slate-200">
@@ -117,6 +122,7 @@ export function PeerReviewSettings() {
                             a finding&apos;s status can verify it directly.</p>
                     )}
                 </div>
+                </>)}
             </CardContent>
         </Card>
     );

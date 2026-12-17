@@ -47,6 +47,7 @@ import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 import { formatDate } from '@/lib/dates';
+import { QueryError } from '@/components/ui/query-error';
 
 export function RegistrationCodeManagement() {
     const canManage = useGlobalPermission('manage_registration_codes');
@@ -60,8 +61,8 @@ export function RegistrationCodeManagement() {
     const [usersDialogCodeId, setUsersDialogCodeId] = useState<string | null>(null);
     const [usersDialogCodeLabel, setUsersDialogCodeLabel] = useState('');
 
-    const { data: codes = [], isLoading } = useRegistrationCodes();
-    const { data: codeUsers = [], isLoading: isLoadingUsers } = useRegistrationCodeUsers(usersDialogCodeId);
+    const { data: codes = [], isLoading, isError, error, refetch } = useRegistrationCodes();
+    const { data: codeUsers = [], isLoading: isLoadingUsers, isError: usersFailed, error: usersError, refetch: refetchUsers } = useRegistrationCodeUsers(usersDialogCodeId);
     const codePage = useClientPage(codes);
 
     const createMutation = useCreateRegistrationCode();
@@ -186,7 +187,13 @@ export function RegistrationCodeManagement() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {isLoading ? (
+                            {isError ? (
+                                <TableRow>
+                                    <TableCell colSpan={canManage ? 7 : 6}>
+                                        <QueryError title="Couldn't load the registration codes" error={error} onRetry={() => { void refetch(); }} />
+                                    </TableCell>
+                                </TableRow>
+                            ) : isLoading ? (
                                 <TableRow>
                                     <TableCell colSpan={canManage ? 7 : 6} className="text-center py-8">
                                         <Spinner size="lg" className="mx-auto text-primary" />
@@ -296,7 +303,9 @@ export function RegistrationCodeManagement() {
                         </DialogDescription>
                     </DialogHeader>
                     <div className="max-h-[300px] overflow-y-auto">
-                        {isLoadingUsers ? (
+                        {usersFailed ? (
+                            <QueryError title="Couldn't load who used this code" error={usersError} onRetry={() => { void refetchUsers(); }} />
+                        ) : isLoadingUsers ? (
                             <div className="flex justify-center py-8">
                                 <Spinner size="lg" className="text-primary" />
                             </div>

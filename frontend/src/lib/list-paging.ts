@@ -9,8 +9,9 @@
  *   with no duplicates or gaps when rows are added between chunks. The page
  *   isn't in the URL (filters and sort still are).
  *
- * The window stops at the backend's per-request cap; past it the footer says
- * so and the user narrows the filters or switches to pages.
+ * The window stops at the list's endpoint's per-request cap (``maxRows``, from
+ * lib/list-row-caps); past it the footer says so and the user narrows the
+ * filters or switches to pages.
  *
  * Pure functions here; the React hook is ``useListPaging``.
  */
@@ -19,8 +20,8 @@ import { toSkipLimit } from './list-params';
 export type PagingMode = 'pages' | 'infinite';
 export const PAGING_MODES: readonly PagingMode[] = ['pages', 'infinite'];
 
-/** The most rows an infinite list holds: one request, the backend's
- *  MAX_LIST_LIMIT (as lib/fetch-all's MAX_PAGE_SIZE). */
+/** The backend's default per-request cap, MAX_LIST_LIMIT (as lib/fetch-all's
+ *  MAX_PAGE_SIZE). A list whose endpoint caps lower passes its own ``maxRows``. */
 export const INFINITE_MAX_ROWS = 500;
 
 export function parsePagingMode(raw: unknown): PagingMode {
@@ -29,16 +30,16 @@ export function parsePagingMode(raw: unknown): PagingMode {
 
 /** The request window: the current page, or every chunk loaded so far. */
 export function pagingWindow(
-    mode: PagingMode, page: number, size: number, loaded: number,
+    mode: PagingMode, page: number, size: number, loaded: number, maxRows: number = INFINITE_MAX_ROWS,
 ): { skip: number; limit: number } {
     if (mode === 'pages') return toSkipLimit(page, size);
     const step = Math.max(1, size);
-    return { skip: 0, limit: Math.min(INFINITE_MAX_ROWS, Math.max(1, loaded) * step) };
+    return { skip: 0, limit: Math.min(maxRows, Math.max(1, loaded) * step) };
 }
 
-/** Where an infinite list stands for ``total`` matching rows and the
- *  current window ``limit``. */
-export function infiniteProgress(total: number, limit: number, step: number): {
+/** Where an infinite list stands for ``total`` matching rows, the current
+ *  window ``limit`` and the list's cap ``maxRows``. */
+export function infiniteProgress(total: number, limit: number, step: number, maxRows: number = INFINITE_MAX_ROWS): {
     /** Rows on screen. */
     shown: number;
     /** More rows can be loaded. */
@@ -49,8 +50,8 @@ export function infiniteProgress(total: number, limit: number, step: number): {
     next: number;
 } {
     const shown = Math.min(Math.max(0, total), limit);
-    const capped = total > limit && limit >= INFINITE_MAX_ROWS;
+    const capped = total > limit && limit >= maxRows;
     const hasMore = total > limit && !capped;
-    const next = hasMore ? Math.min(step, total - limit, INFINITE_MAX_ROWS - limit) : 0;
+    const next = hasMore ? Math.min(step, total - limit, maxRows - limit) : 0;
     return { shown, hasMore, capped, next };
 }

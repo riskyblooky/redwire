@@ -665,7 +665,7 @@ function ListWidget({ widget, stats, statsState, isEditing, onRemove }: {
                         {items.map((f) => {
                             const sevColor = SEVERITY_BADGE[f.severity] ?? SEVERITY_BADGE.INFO;
                             return (
-                                <div key={f.id} {...activate(() => router.push(`/findings/${f.id}?engagementId=${f.engagement_id}`))}
+                                <div key={f.id} {...activate(() => router.push(f.engagement_id ? `/findings/${f.id}?engagementId=${f.engagement_id}` : `/findings/${f.id}`))}
                                     className="flex items-start gap-2 p-2.5 rounded-lg hover:bg-red-500/5 cursor-pointer transition-all group border border-transparent hover:border-red-500/10">
                                     <div className="flex-1 min-w-0">
                                         <p className="text-sm font-semibold text-white group-hover:text-red-400 transition-colors line-clamp-1">{f.title}</p>
@@ -688,9 +688,11 @@ function ListWidget({ widget, stats, statsState, isEditing, onRemove }: {
                 if (items.length === 0) return <p className="text-slate-600 text-xs italic text-center py-4">No upcoming engagements</p>;
                 return (
                     <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 space-y-1">
-                        {items.map((e) => (
-                            <div key={e.id} {...activate(() => router.push(`/engagements/${e.id}`))}
-                                className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-slate-800/40 cursor-pointer transition-all group border border-transparent hover:border-slate-700/50">
+                        {/* Global stats mode strips the id and name for non-admins:
+                            the row is a date only, not a link to /engagements/null. */}
+                        {items.map((e, i) => (
+                            <div key={e.id ?? `stripped-${i}`} {...(e.id ? activate(() => router.push(`/engagements/${e.id}`)) : {})}
+                                className={`flex items-center gap-3 p-2.5 rounded-lg transition-all group border border-transparent ${e.id ? 'hover:bg-slate-800/40 cursor-pointer hover:border-slate-700/50' : ''}`}>
                                 <div className="w-9 text-center shrink-0 rounded-lg bg-slate-800/60 py-1">
                                     <div className="text-[8px] font-bold text-slate-500 uppercase leading-tight">
                                         {e.start_date ? format(parseDateOnly(e.start_date), 'MMM') : '—'}
@@ -700,7 +702,7 @@ function ListWidget({ widget, stats, statsState, isEditing, onRemove }: {
                                     </div>
                                 </div>
                                 <div className="flex-1 min-w-0">
-                                    <p className="text-sm font-semibold text-white group-hover:text-blue-400 transition-colors truncate">{e.name}</p>
+                                    <p className={`text-sm font-semibold truncate ${e.name ? 'text-white group-hover:text-blue-400 transition-colors' : 'text-slate-500 italic'}`}>{e.name ?? 'Engagement'}</p>
                                     <p className="text-[10px] text-slate-500 truncate">{e.client_name}</p>
                                 </div>
                             </div>
@@ -718,9 +720,11 @@ function ListWidget({ widget, stats, statsState, isEditing, onRemove }: {
                             const type = a.type?.toLowerCase();
                             const AIcon = resourceTypeIcons[type] || History;
                             const colors = resourceTypeColors[type] || 'bg-slate-800 text-slate-400 border-slate-700';
+                            // Global stats mode strips resource_id / engagement_id for non-admins: no link then.
+                            const linked = !!a.resource_id && (type === 'engagement' || (type === 'finding' && !!a.engagement_id));
                             return (
-                                <div key={a.id} className="flex items-start gap-2.5 p-2.5 rounded-lg hover:bg-slate-800/40 transition-all cursor-pointer"
-                                    {...((type === 'engagement' || type === 'finding') ? activate(() => {
+                                <div key={a.id} className={`flex items-start gap-2.5 p-2.5 rounded-lg transition-all ${linked ? 'hover:bg-slate-800/40 cursor-pointer' : ''}`}
+                                    {...(linked ? activate(() => {
                                         if (type === 'engagement') router.push(`/engagements/${a.resource_id}`);
                                         else if (type === 'finding') router.push(`/findings/${a.resource_id}?engagementId=${a.engagement_id}`);
                                     }) : {})}>

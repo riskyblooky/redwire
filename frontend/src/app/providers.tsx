@@ -7,6 +7,7 @@ import { NavHistoryTracker } from '@/lib/nav-history';
 import { useAuthStore } from '@/stores/auth-store';
 import { AuthGuard } from '@/components/auth/auth-guard';
 import { AiChatbot } from '@/components/ui/ai-chatbot';
+import { AppShellHost } from '@/components/layout/dashboard-layout';
 
 const ALLOWED_ACCENTS = new Set(['purple', 'crimson', 'blue', 'emerald', 'amber', 'custom']);
 const ALLOWED_PALETTES = new Set(['aurora', 'operator', 'half-dark', 'light']);
@@ -114,7 +115,8 @@ export function Providers({ children }: { children: ReactNode }) {
             <UnhandledRequestErrors />
             <Suspense fallback={null}><NavHistoryTracker /></Suspense>
             <AuthGuard>
-                {children}
+                {/* The sidebar + header, mounted once for every signed-in page. */}
+                <AppShellHost>{children}</AppShellHost>
                 <AiChatbot />
             </AuthGuard>
             <Toaster

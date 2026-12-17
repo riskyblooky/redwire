@@ -21,15 +21,25 @@ import {
     UserRound,
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 
 
 export function FindingPeerReview({ findingId }: { findingId: string }) {
-    const { data, isLoading } = useFindingReviews(findingId);
+    const { data, isLoading, isError, error, refetch } = useFindingReviews(findingId);
     const submit = useSubmitFindingReview(findingId);
     const remove = useDeleteMyFindingReview(findingId);
 
     const [pending, setPending] = useState<ReviewStatus | null>(null);
     const { confirm, ConfirmDialog } = useConfirmDialog();
+
+    if (isError) {
+        return (
+            <div className="space-y-3">
+                <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Peer Review</h4>
+                <QueryError compact title="Couldn't load the reviews" error={error} onRetry={() => { void refetch(); }} />
+            </div>
+        );
+    }
 
     if (isLoading || !data) {
         return (

@@ -179,6 +179,9 @@ class TemplateExportRequest(_Strict):
     runbook_type: Optional[str] = Field(None, max_length=NARROW_LABEL)
     status: Optional[TemplateStatus] = None
     mine: bool = False
+    #: "Never used" / "Not updated in 12 months", as the list endpoints' ``unused`` / ``stale``.
+    unused: bool = False
+    stale: bool = False
 
 
 # ── Responses ─────────────────────────────────────────────────────────────

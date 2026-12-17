@@ -57,6 +57,7 @@ export function TestCaseDetailSheet({ testcaseId, engagementId, open, onOpenChan
                 nonModal={nonModal}
                 record={d.testcase}
                 isLoading={d.isLoading}
+                error={d.error}
                 loadingTitle="Loading test case details"
                 accentColor={(tc) => typeColor(tc.category)}
             >

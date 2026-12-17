@@ -51,6 +51,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { formatDate, formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 import { ImportProvenance } from '@/components/imports/import-provenance';
+import { QueryError } from '@/components/ui/query-error';
 
 /* ── Severity badge helper ──────────────────────────────────────── */
 
@@ -280,9 +281,18 @@ function ScanHistory({ engagementId }: { engagementId: string }) {
     const [scanPage, setScanPage] = useState(1);
     const [scanSize, setScanSize] = useState(25);
     useEffect(() => { setScanPage(1); }, [engagementId]);
-    const { data, isLoading, isFetching } = useScanImports(engagementId, toSkipLimit(scanPage, scanSize));
+    const { data, isLoading, isFetching, isError, error, refetch } = useScanImports(engagementId, toSkipLimit(scanPage, scanSize));
     const scans = data?.rows ?? [];
     const total = data?.total ?? 0;
+    if (isError) {
+        return (
+            <Card className="border-slate-800 bg-slate-900/50">
+                <CardContent className="p-4">
+                    <QueryError compact title="Couldn't load the scan history" error={error} onRetry={() => { void refetch(); }} />
+                </CardContent>
+            </Card>
+        );
+    }
     if (isLoading || total === 0) return null;
     return (
         <Card className="border-slate-800 bg-slate-900/50">

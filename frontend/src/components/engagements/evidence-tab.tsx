@@ -10,6 +10,7 @@ import { ResultCount } from '@/components/ui/result-count';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { type ParamSpec } from '@/lib/list-params';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import {
@@ -84,6 +85,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
 
 interface EvidenceTabProps {
     engagementId: string;
@@ -292,7 +294,7 @@ export function EvidenceTab({ engagementId }: EvidenceTabProps) {
     // several lists); the sort default is the last one this browser used.
     const evSpec = useMemo(() => evidenceListSpec(), []);
     const [ep, setEp] = useListParams(evSpec, 'e_');
-    const paging = useListPaging({ page: ep.page, size: ep.size, setPage: (n) => setEp({ page: n }), setSize: (n) => setEp({ size: n }), resetKey: ep });
+    const paging = useListPaging({ maxRows: LIST_ROW_CAPS.evidence.max, page: ep.page, size: ep.size, setPage: (n) => setEp({ page: n }), setSize: (n) => setEp({ size: n }), resetKey: ep });
     const { data: evPage, isLoading, isFetching: evFetching, isError: loadFailed, error: loadError, refetch: refetchList } = useEngagementEvidencePage(engagementId, {
         q: ep.q || undefined, sort_by: ep.sort, sort_order: ep.dir as 'asc' | 'desc', ...paging.request,
     });
@@ -421,9 +423,7 @@ export function EvidenceTab({ engagementId }: EvidenceTabProps) {
             </CardHeader>
             <CardContent>
                 {isLoading ? (
-                    <div className="flex justify-center py-8">
-                        <Spinner size="lg" className="text-primary" />
-                    </div>
+                    <TableRowsSkeleton label="Loading evidence" />
                 ) : loadFailed ? (
                     <QueryError title="Couldn't load evidence" error={loadError} onRetry={() => { void refetchList(); }} />
                 ) : evidence.length === 0 ? (

@@ -26,6 +26,7 @@ import { useEngagementAccess } from '@/lib/hooks/use-permissions';
 import { apiErrorMessage } from '@/lib/api';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
+import { QueryError } from '@/components/ui/query-error';
 
 type Target = 'finding' | 'testcase' | 'note';
 
@@ -118,6 +119,8 @@ export function IntelLinkDialog({ itemId, linked, onClose }: Props) {
                             <p className="p-4 text-sm text-muted-foreground">Choose an engagement first.</p>
                         ) : denied ? (
                             <p className="p-4 text-sm text-muted-foreground">You can&apos;t view these in this engagement.</p>
+                        ) : active.isError ? (
+                            <QueryError compact title="Couldn't load these" error={active.error} onRetry={() => { void active.refetch(); }} />
                         ) : active.isLoading ? (
                             <div className="flex justify-center p-6"><Spinner /></div>
                         ) : rows.length === 0 ? (

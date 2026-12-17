@@ -30,6 +30,7 @@ import { useGroups } from '@/lib/hooks/use-admin-permissions';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { hasNonDefault, type ParamSpec } from '@/lib/list-params';
 import { User, UserRole } from '@/lib/hooks/use-auth';
@@ -56,6 +57,7 @@ import { UserAvatar } from '@/components/ui/user-avatar';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { Spinner } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 
 // Platform-role badge styling. Covers every UserRole so the users table shows
 // the real role (Operator / Team Lead / …) instead of a generic "User".
@@ -136,7 +138,7 @@ export function OperatorsManagement() {
         sort_by: p.sort,
         sort_order: p.dir as 'asc' | 'desc',
     };
-    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => set({ page: n }), setSize: (n) => set({ size: n }), resetKey: p });
+    const paging = useListPaging({ maxRows: LIST_ROW_CAPS.operators.max, page: p.page, size: p.size, setPage: (n) => set({ page: n }), setSize: (n) => set({ size: n }), resetKey: p });
     const paged = useAdminUsersPage(filters, paging.infinite ? 1 : p.page, paging.request.limit);
     const users = paged.data?.items ?? [];
     const total = paged.data?.total ?? 0;
@@ -530,7 +532,14 @@ export function OperatorsManagement() {
                                     onDelete={() => handleDelete(user.id)}
                                 />
                             ))}
-                            {!paged.isLoading && users.length === 0 && (
+                            {paged.isError && (
+                                <TableRow className="border-slate-800 hover:bg-transparent">
+                                    <TableCell colSpan={colSpan}>
+                                        <QueryError title="Couldn't load the users" error={paged.error} onRetry={() => { void paged.refetch(); }} />
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                            {!paged.isLoading && !paged.isError && users.length === 0 && (
                                 <TableRow className="border-slate-800 hover:bg-transparent">
                                     <TableCell colSpan={colSpan} className="py-10 text-center text-sm text-slate-500">
                                         {hasFilters ? 'No users match the current search / filters.' : 'No users found.'}

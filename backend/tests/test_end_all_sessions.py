@@ -61,3 +61,59 @@ async def test_security_center_disable_leaves_api_tokens_to_is_active(client, db
     r = await client.post(f"/admin/security/users/{target.id}/disable")
     assert r.status_code == 204, r.text
     assert await _active(db_session, tid) is True  # refused via user.is_active instead
+
+
+# ── the calendar feed link goes with the API tokens (S4) ──────────────────
+
+async def _feed(db, user):
+    from models.calendar import CalendarFeedToken
+    db.add(CalendarFeedToken(user_id=user.id, token_hash=uuid.uuid4().hex * 2, created_by=user.id))
+    await db.flush()
+
+
+async def _has_feed(db, user) -> bool:
+    from models.calendar import CalendarFeedToken
+    return (await db.execute(select(CalendarFeedToken.id).where(CalendarFeedToken.user_id == user.id)
+                             .execution_options(populate_existing=True))).first() is not None
+
+
+async def test_password_change_revokes_the_calendar_feed(client, db_session, make_user, authenticate_as,
+                                                         monkeypatch):
+    import auth.sessions
+    monkeypatch.setattr(auth.sessions, "revoke_all_user_tokens", lambda uid: True)
+    user = await make_user()
+    await _feed(db_session, user)
+    authenticate_as(user)
+    r = await client.put("/users/me/password", json={"old_password": "Sup3rSecret!pw", "new_password": "An0ther!Secret-pw"})
+    assert r.status_code == 204, r.text
+    assert not await _has_feed(db_session, user)
+
+
+async def test_2fa_enable_and_disable_revoke_the_calendar_feed(client, db_session, make_user, bearer):
+    import time
+    import pyotp
+    user = await make_user()
+    await _feed(db_session, user)
+    old = bearer(user)
+    setup = await client.post("/auth/totp/setup", headers=old, json={"password": "Sup3rSecret!pw"})
+    totp = pyotp.TOTP(setup.json()["secret"])
+    r = await client.post("/auth/totp/verify-setup", headers=old, json={"code": totp.now()})
+    assert r.status_code == 200, r.text
+    assert not await _has_feed(db_session, user)
+
+    await _feed(db_session, user)
+    fresh = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    r = await client.post("/auth/totp/disable", headers=fresh,
+                          json={"password": "Sup3rSecret!pw", "code": totp.at(time.time() + 30)})
+    assert r.status_code in (200, 204), r.text
+    assert not await _has_feed(db_session, user)
+
+
+async def test_sign_out_everywhere_keeps_the_calendar_feed(db_session, make_user, monkeypatch):
+    """Like API tokens, the feed is left alone when only sessions end."""
+    import auth.sessions
+    monkeypatch.setattr(auth.sessions, "revoke_all_user_tokens", lambda uid: True)
+    user = await make_user()
+    await _feed(db_session, user)
+    await auth.sessions.end_all_sessions(db_session, user.id, api_tokens=False)
+    assert await _has_feed(db_session, user)

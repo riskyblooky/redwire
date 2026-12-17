@@ -78,6 +78,7 @@ import { TestCaseDetailSheet } from '@/components/engagements/testcase-detail-sh
 import { ChainLinksDialog } from '@/components/engagements/chain-links-section';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { type ParamSpec } from '@/lib/list-params';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { ListPagination } from '@/components/ui/list-pagination';
@@ -88,11 +89,11 @@ import {
     SortableContext, useSortable, verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { PageLoader } from '@/components/ui/spinner';
 import { testcaseCategoryIcon, typeBadgeStyle } from '@/lib/type-style';
 import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 import { activate } from '@/lib/a11y';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -452,7 +453,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
     const listSpec = useMemo(() => testcaseListSpec(), []);
     const detection = useDetectionResults();
     const [p, setP] = useListParams(listSpec, 't_');
-    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
+    const paging = useListPaging({ maxRows: LIST_ROW_CAPS.testcases.max, page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
     const [sheet, setSheet] = useListParams(SHEET_SPEC);
 
     // Typed inputs commit to the URL after a pause.
@@ -844,7 +845,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
 
             <CardContent>
                 {isLoading ? (
-                    <PageLoader size="lg" className="py-8" />
+                    <TableRowsSkeleton label="Loading test cases" />
                 ) : loadFailed ? (
                     <QueryError title="Couldn't load test cases" error={loadError} onRetry={() => { void refetchList(); }} />
                 ) : displayTestCases.length === 0 ? (

@@ -34,6 +34,7 @@ import {
     useDeleteConfigurableType,
 } from '@/lib/hooks/use-configurable-types';
 import { Spinner } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 
 // Reusable interface for both client and engagement types
 interface TypeItem {
@@ -50,6 +51,9 @@ interface TypeManagerSectionProps {
     description: string;
     types: TypeItem[];
     isLoading: boolean;
+    /** The list's load error, with a retry. */
+    error?: unknown;
+    onRetry?: () => void;
     onSave: (data: { name: string; description: string; color: string }, editingId: string | null) => Promise<void>;
     onDelete: (id: string) => Promise<void>;
     canManage: boolean;
@@ -57,7 +61,7 @@ interface TypeManagerSectionProps {
     permission?: string;
 }
 
-function TypeManagerSection({ title, description, types, isLoading, onSave, onDelete, canManage, permission = 'manage_configurable_types' }: TypeManagerSectionProps) {
+function TypeManagerSection({ title, description, types, isLoading, error, onRetry, onSave, onDelete, canManage, permission = 'manage_configurable_types' }: TypeManagerSectionProps) {
     const [editingType, setEditingType] = useState<TypeItem | null>(null);
     const [formData, setFormData] = useState({ name: '', description: '', color: '#6366f1' });
     const [isSaving, setIsSaving] = useState(false);
@@ -90,6 +94,16 @@ function TypeManagerSection({ title, description, types, isLoading, onSave, onDe
             toast.error(apiErrorMessage(error, 'Failed to delete type'));
         }
     };
+
+    if (error) {
+        return (
+            <Card className="border-slate-800 bg-slate-900/50">
+                <CardContent>
+                    <QueryError title={`Couldn't load the ${title.toLowerCase()}`} error={error} onRetry={onRetry} />
+                </CardContent>
+            </Card>
+        );
+    }
 
     if (isLoading) {
         return (
@@ -224,7 +238,7 @@ function TypeManagerSection({ title, description, types, isLoading, onSave, onDe
 
 
 function ConfigurableTypeSection({ category, title, description, canManage }: { category: string; title: string; description: string; canManage: boolean }) {
-    const { data: types = [], isLoading } = useConfigurableTypes(category);
+    const { data: types = [], isLoading, error, refetch } = useConfigurableTypes(category);
     const createType = useCreateConfigurableType(category);
     const updateType = useUpdateConfigurableType(category);
     const deleteType = useDeleteConfigurableType(category);
@@ -235,6 +249,8 @@ function ConfigurableTypeSection({ category, title, description, canManage }: { 
             description={description}
             types={types}
             isLoading={isLoading}
+            error={error}
+            onRetry={() => { void refetch(); }}
             onSave={async (data, editingId) => {
                 if (editingId) {
                     await updateType.mutateAsync({ id: editingId, ...data });
@@ -262,13 +278,13 @@ export function TypeManagement() {
     const canManageClients = useGlobalPermission('manage_clients');
 
     // Client types
-    const { data: clientTypes = [], isLoading: clientTypesLoading } = useClientTypes();
+    const { data: clientTypes = [], isLoading: clientTypesLoading, error: clientTypesError, refetch: refetchClientTypes } = useClientTypes();
     const createClientType = useCreateClientType();
     const updateClientType = useUpdateClientType();
     const deleteClientType = useDeleteClientType();
 
     // Engagement types
-    const { data: engagementTypes = [], isLoading: engagementTypesLoading } = useEngagementTypes();
+    const { data: engagementTypes = [], isLoading: engagementTypesLoading, error: engagementTypesError, refetch: refetchEngagementTypes } = useEngagementTypes();
     const createEngagementType = useCreateEngagementType();
     const updateEngagementType = useUpdateEngagementType();
     const deleteEngagementType = useDeleteEngagementType();
@@ -314,6 +330,8 @@ export function TypeManagement() {
                     description="Configure how clients are categorized."
                     types={clientTypes}
                     isLoading={clientTypesLoading}
+                    error={clientTypesError}
+                    onRetry={() => { void refetchClientTypes(); }}
                     onSave={async (data, editingId) => {
                         if (editingId) {
                             await updateClientType.mutateAsync({ id: editingId, ...data });
@@ -337,6 +355,8 @@ export function TypeManagement() {
                     description="Configure engagement type categories."
                     types={engagementTypes}
                     isLoading={engagementTypesLoading}
+                    error={engagementTypesError}
+                    onRetry={() => { void refetchEngagementTypes(); }}
                     onSave={async (data, editingId) => {
                         if (editingId) {
                             await updateEngagementType.mutateAsync({ id: editingId, ...data });

@@ -1,7 +1,7 @@
 'use client';
 
-import { readPref, writePref } from '@/lib/prefs';
-import { ReactNode, useRef, useCallback, useState, useEffect } from 'react';
+import { readPref, writePref, readJsonPref, writeJsonPref } from '@/lib/prefs';
+import { ReactNode, createContext, useContext, useRef, useCallback, useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
@@ -10,6 +10,8 @@ import { WhatsNewModal } from '@/components/layout/whats-new-modal';
 import { PageHelpButton } from '@/components/layout/page-help-button';
 import { useAuthStore } from '@/stores/auth-store';
 import { useGlobalPermissions } from '@/lib/hooks/use-permissions';
+import { usePageReminders } from '@/lib/hooks/use-page-reminders';
+import { PUBLIC_ROUTES } from '@/lib/login-redirect';
 import { ADMIN_SURFACE_PERMISSIONS } from '@/lib/admin-tabs';
 import { useActivityHeartbeat } from '@/lib/hooks/use-activity-heartbeat';
 import { useUsageTracking } from '@/lib/usage';
@@ -88,7 +90,61 @@ interface DashboardLayoutProps {
     children: ReactNode;
 }
 
+/** True under a mounted shell: a nested DashboardLayout draws nothing more. */
+const InShell = createContext(false);
+
+/** Signed-in routes drawn without the shell: the auth pages and the `/` redirect. */
+const BARE_ROUTES = ['/', ...PUBLIC_ROUTES];
+
+/**
+ * The app shell, mounted once in the root providers so it stays up across
+ * navigations (the sidebar keeps its collapsed state, scroll, open sections
+ * and queries; nothing re-animates). Pages still wrap themselves in
+ * `<DashboardLayout>`, which is a pass-through under this host. Signed out,
+ * and on the auth pages, children render bare.
+ *
+ * The shell never server-renders (AuthGuard shows its spinner until the
+ * session check finishes), so it may read localStorage while rendering.
+ */
+export function AppShellHost({ children }: { children: ReactNode }) {
+    const pathname = usePathname() || '';
+    const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+    if (!isAuthenticated || BARE_ROUTES.includes(pathname)) return <>{children}</>;
+    return (
+        <InShell.Provider value={true}>
+            {/* A crash in the shell chrome itself: show the page bare rather
+                than fall through to global-error. */}
+            <ErrorBoundary fallback={<div className="h-screen overflow-y-auto bg-slate-950">{children}</div>}>
+                <DashboardShell>{children}</DashboardShell>
+            </ErrorBoundary>
+        </InShell.Provider>
+    );
+}
+
+/**
+ * What every signed-in page wraps itself in. Under AppShellHost (always, in
+ * the app) it adds nothing; on its own (a test, a page outside the host) it
+ * draws the shell itself.
+ */
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
+    const inShell = useContext(InShell);
+    if (inShell) return <>{children}</>;
+    return (
+        <InShell.Provider value={true}>
+            <DashboardShell>{children}</DashboardShell>
+        </InShell.Provider>
+    );
+}
+
+/** Last known global permissions per user, so permission-gated sidebar links
+ *  are drawn on the first paint. Display only: every page and the server
+ *  still check for themselves. */
+const navPermsKey = (userId: string) => `redwire_nav_perms:${userId}`;
+
+/** Longest the page is held back waiting for the reminders (slow API). */
+const REMINDER_HOLD_MS = 1500;
+
+function DashboardShell({ children }: DashboardLayoutProps) {
     const pathname = usePathname();
     const router = useRouter();
     const { user, logout, mustChangePassword, clearMustChangePassword } = useAuthStore();
@@ -97,17 +153,21 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     useActivityHeartbeat(!!user);
     // Anonymous feature-usage counts (Admin → Usage); idle unless switched on.
     useUsageTracking(!!user);
-    // Persist the collapsed state across route changes. DashboardLayout
-    // re-mounts on every navigation, so a plain useState(false) resets
-    // the sidebar back to expanded on every click. Read the last saved
-    // value on first mount (SSR-safe: no direct window access at the
-    // useState initialiser), then mirror future toggles to localStorage.
-    const [collapsed, setCollapsedRaw] = useState(false);
+    // Read before the first paint (the shell is client-only, see
+    // AppShellHost), so a collapsed sidebar starts collapsed instead of
+    // opening and animating shut. Toggles are mirrored to localStorage.
+    const [collapsed, setCollapsedRaw] = useState(() => readPref('redwire_sidebar_collapsed') === 'true');
+    // Page reminders load with the shell (one request for every page). Until
+    // they are known the page is laid out but not shown, so a banner that
+    // turns out to be on doesn't push the page down when it arrives; capped
+    // so a slow API never hides the page for long.
+    const reminders = usePageReminders();
+    const [reminderWaitOver, setReminderWaitOver] = useState(false);
     useEffect(() => {
-        if (typeof window === 'undefined') return;
-        const saved = readPref('redwire_sidebar_collapsed');
-        if (saved === 'true') setCollapsedRaw(true);
+        const t = setTimeout(() => setReminderWaitOver(true), REMINDER_HOLD_MS);
+        return () => clearTimeout(t);
     }, []);
+    const holdPage = reminders.isPending && !reminderWaitOver;
     const setCollapsed = useCallback((v: boolean | ((prev: boolean) => boolean)) => {
         setCollapsedRaw(prev => {
             const next = typeof v === 'function' ? v(prev) : v;
@@ -240,12 +300,23 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     const isAdmin = !!user?.reads_admin_settings;
     // The Admin link shows for admins OR anyone holding a delegatable admin-surface
     // permission (the admin page then shows only the tabs they can manage).
-    const { data: myGlobalPerms = [] } = useGlobalPermissions();
+    const globalPermsQuery = useGlobalPermissions();
+    const userId = user?.id;
+    useEffect(() => {
+        if (userId && globalPermsQuery.data) writeJsonPref(navPermsKey(userId), globalPermsQuery.data);
+    }, [userId, globalPermsQuery.data]);
+    const cachedPerms = !globalPermsQuery.data && userId && globalPermsQuery.isPending
+        ? readJsonPref<string[] | null>(navPermsKey(userId), null) : null;
+    const myGlobalPerms: string[] = globalPermsQuery.data ?? cachedPerms ?? [];
+    // First sign-in on this browser (nothing remembered yet): lay the links
+    // out but keep them hidden until the permissions arrive, rather than
+    // show a short list that then grows.
+    const holdNav = !globalPermsQuery.data && globalPermsQuery.isPending && cachedPerms === null;
     const canSeeAdmin = isAdmin || myGlobalPerms.some(p => ADMIN_SURFACE_PERMISSIONS.includes(p));
 
     const filteredNavItems = navItems.filter(item => {
         if (item.adminOnly && !canSeeAdmin) return false;
-        // Hidden until permissions load, so a tab never flashes in and out.
+        // Until permissions load: the last known set (navPermsKey), else hidden.
         if (item.permission && !myGlobalPerms.includes(item.permission)) return false;
         return true;
     });
@@ -314,7 +385,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                     Radix wraps the content in a display:table div that grows to the widest
                     line (a long pinned title), pushing the hover pin buttons out of view;
                     forcing it to block keeps rows at the sidebar's width so labels truncate. */}
-                <ScrollArea className="flex-1 px-3 py-4 [&_[data-radix-scroll-area-viewport]>div]:block!">
+                <ScrollArea className={cn('flex-1 px-3 py-4 [&_[data-radix-scroll-area-viewport]>div]:block!', holdNav && 'invisible')}>
                     <SidebarNav
                         items={filteredNavItems}
                         sections={NAV_SECTIONS}
@@ -570,8 +641,12 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
                 {/* Page Content */}
                 <main className="flex-1 overflow-y-auto overflow-x-hidden">
-                    <ErrorBoundary>
-                        {children}
+                    {/* resetKey: the shell outlives the page, so a page that
+                        crashed must not leave the error up after navigating. */}
+                    <ErrorBoundary resetKey={pathname}>
+                        <div className={cn('contents', holdPage && 'invisible')}>
+                            {children}
+                        </div>
                     </ErrorBoundary>
                 </main>
             </div>

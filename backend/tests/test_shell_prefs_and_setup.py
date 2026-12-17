@@ -140,6 +140,75 @@ async def test_collapsed_sections_round_trip(client, make_user, authenticate_as)
     assert (await client.put("/users/me/preferences", json={"collapsed_sections": None})).status_code == 400
 
 
+async def test_pin_ops_apply_to_the_stored_list(client, make_user, authenticate_as):
+    """D5: pin edits are operations (POST /users/me/preferences/ops) applied to the list as stored, so a
+    second browser's pin isn't wiped by this one's stale copy."""
+    authenticate_as(await make_user(role="operator"))
+    nav = {"kind": "nav", "key": "/stats", "label": "Stats", "href": "/stats"}
+    patch = lambda *ops: client.post("/users/me/preferences/ops", json={"ops": list(ops)})  # noqa: E731
+
+    r = await patch({"op": "pin_add", "item": PIN})
+    assert r.status_code == 200, r.text
+    # Browser B (fresh) pins nav; browser A, still holding [PIN], unpins PIN.
+    assert (await patch({"op": "pin_add", "item": nav})).status_code == 200
+    r = await patch({"op": "pin_remove", "kind": "engagement", "key": "e1"})
+    assert r.json()["pins"] == out(nav)  # B's pin survives
+    # Idempotent: adding again / removing a missing one change nothing.
+    assert (await patch({"op": "pin_add", "item": nav}, {"op": "pin_remove", "kind": "finding", "key": "zz"})).json()["pins"] == out(nav)
+
+    # Move: after an anchor, or to the top (null); a missing anchor is a no-op.
+    await patch({"op": "pin_add", "item": PIN}, {"op": "pin_add", "item": NOTE_PIN})
+    r = await patch({"op": "pin_move", "kind": "note", "key": "n1", "after": None})
+    assert [p["key"] for p in r.json()["pins"]] == ["n1", "/stats", "e1"]
+    r = await patch({"op": "pin_move", "kind": "note", "key": "n1", "after": {"kind": "engagement", "key": "e1"}})
+    assert [p["key"] for p in r.json()["pins"]] == ["/stats", "e1", "n1"]
+    r = await patch({"op": "pin_move", "kind": "note", "key": "n1", "after": {"kind": "asset", "key": "gone"}})
+    assert [p["key"] for p in r.json()["pins"]] == ["/stats", "e1", "n1"]
+
+    # Relabel: label, and the engagement line (left out = kept, null = cleared).
+    r = await patch({"op": "pin_relabel", "kind": "note", "key": "n1", "label": "Recon v2"})
+    note = r.json()["pins"][2]
+    assert note["label"] == "Recon v2" and note["engagement_name"] == "Acme external"
+    r = await patch({"op": "pin_relabel", "kind": "note", "key": "n1", "label": "Recon v2", "engagement_name": None})
+    assert r.json()["pins"][2]["engagement_name"] is None
+
+    # Sections: set, not toggle.
+    r = await patch({"op": "section_collapse", "section": "recent", "collapsed": True},
+                    {"op": "section_collapse", "section": "recent", "collapsed": True})
+    assert r.json()["collapsed_sections"] == ["recent"]
+    r = await patch({"op": "section_collapse", "section": "recent", "collapsed": False})
+    assert r.json()["collapsed_sections"] == []
+    assert (await client.get("/users/me/preferences")).json()["pins"] == r.json()["pins"]
+
+
+async def test_pin_add_over_the_limit_is_409_and_saves_nothing(client, make_user, authenticate_as):
+    from schemas.ui_preferences import MAX_PINS
+    authenticate_as(await make_user(role="operator"))
+    pins = [{"kind": "finding", "key": f"f{i}", "label": f"F{i}", "href": f"/findings/f{i}"} for i in range(MAX_PINS)]
+    assert (await client.put("/users/me/preferences", json={"pins": pins})).status_code == 200
+    r = await client.post("/users/me/preferences/ops", json={"ops": [
+        {"op": "pin_remove", "kind": "finding", "key": "f0"},
+        {"op": "pin_add", "item": PIN},
+        {"op": "pin_add", "item": NOTE_PIN},
+    ]})
+    assert r.status_code == 409, r.text
+    assert len((await client.get("/users/me/preferences")).json()["pins"]) == MAX_PINS
+    assert (await client.get("/users/me/preferences")).json()["pins"][0]["key"] == "f0"
+
+
+@pytest.mark.parametrize("bad", [
+    {"ops": []},
+    {"ops": [{"op": "nope"}]},
+    {"ops": [{"op": "pin_add", "item": {**PIN, "href": "//evil.example"}}]},
+    {"ops": [{"op": "pin_remove", "kind": "engagement", "key": "x" * 500}]},
+    {"ops": [{"op": "section_collapse", "section": "bogus", "collapsed": True}]},
+    {"ops": [{"op": "pin_remove", "kind": "engagement", "key": "e1"}] * 21},
+])
+async def test_pin_ops_validation(client, make_user, authenticate_as, bad):
+    authenticate_as(await make_user(role="operator"))
+    assert (await client.post("/users/me/preferences/ops", json=bad)).status_code == 422
+
+
 async def test_preferences_null_is_400(client, make_user, authenticate_as):
     authenticate_as(await make_user(role="operator"))
     assert (await client.put("/users/me/preferences", json={"pins": None})).status_code == 400

@@ -23,7 +23,7 @@ interface ListPaginationProps {
     className?: string;
     /** Infinite-scroll mode (from ``useListPaging``): the rows requested so
      *  far and how to ask for the next chunk. Replaces the page controls. */
-    infinite?: { limit: number; onLoadMore: () => void };
+    infinite?: { limit: number; maxRows?: number; onLoadMore: () => void };
 }
 
 /**
@@ -88,10 +88,10 @@ export function ListPagination({
  * keyboard and screen-reader users (and for when the observer can't fire).
  * Hidden when the first chunk holds every row.
  */
-function InfiniteFooter({ total, limit, step, onLoadMore, isFetching, className }: {
-    total: number; limit: number; step: number; onLoadMore: () => void; isFetching?: boolean; className?: string;
+function InfiniteFooter({ total, limit, maxRows, step, onLoadMore, isFetching, className }: {
+    total: number; limit: number; maxRows?: number; step: number; onLoadMore: () => void; isFetching?: boolean; className?: string;
 }) {
-    const { shown, hasMore, capped, next } = infiniteProgress(total, limit, step);
+    const { shown, hasMore, capped, next } = infiniteProgress(total, limit, step, maxRows);
     const sentinel = useRef<HTMLDivElement>(null);
     // One request per window: the observer can fire again before the
     // bigger window's fetch has started.

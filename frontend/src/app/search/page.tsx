@@ -36,6 +36,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { ENGAGEMENT_STATUSES } from '@/lib/engagement-status';
 import { pluralize } from '@/lib/utils';
+import { QueryError } from '@/components/ui/query-error';
 
 
 /** The category keywords the backend understands ("intel:" scopes to intel). */
@@ -628,7 +629,7 @@ function SearchPageContent() {
 
     useEffect(() => { setLocalQuery(urlQuery); }, [urlQuery]);
 
-    const { data, isLoading, isFetching } = useGlobalSearch(urlQuery, sort);
+    const { data, isLoading, isFetching, isError, error, refetch } = useGlobalSearch(urlQuery, sort);
 
     const terms = data?.parsed_terms || [];
     const totalResults = data?.total ?? 0;
@@ -722,6 +723,10 @@ function SearchPageContent() {
                             ))}
                         </div>
                     </div>
+                )}
+
+                {isError && urlQuery && (
+                    <QueryError title="Search failed" error={error} onRetry={() => { void refetch(); }} />
                 )}
 
                 {/* Loading */}

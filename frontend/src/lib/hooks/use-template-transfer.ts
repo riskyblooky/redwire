@@ -26,6 +26,9 @@ export interface TemplateExportRequest {
     runbook_type?: string;
     status?: TemplateStatus;
     mine?: boolean;
+    /** "Never used" / "Not updated in 12 months". */
+    unused?: boolean;
+    stale?: boolean;
 }
 
 export interface ImportPreviewItem {

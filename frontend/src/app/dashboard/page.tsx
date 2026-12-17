@@ -31,7 +31,7 @@ import {
 } from '@/lib/hooks/use-dashboard-widgets';
 import WidgetRenderer from '@/components/dashboard/widget-renderer';
 import WidgetPicker from '@/components/dashboard/widget-picker';
-import { SetupChecklistCard } from '@/components/dashboard/setup-checklist-card';
+import { SetupChecklistCard, useSetupChecklistPending } from '@/components/dashboard/setup-checklist-card';
 import { DashboardQuickActions } from '@/components/dashboard/quick-actions';
 import { PageLoader } from '@/components/ui/spinner';
 import { QueryError } from '@/components/ui/query-error';
@@ -65,6 +65,8 @@ export default function DashboardPage() {
     // Widget system
     const widgetsQuery = useDashboardWidgets();
     const layoutQuery = useDashboardLayout();
+    // The setup card sits above the grid: wait for it so it can't push the grid down.
+    const checklistPending = useSetupChecklistPending();
     const { data: widgets = [], isLoading: widgetsLoading } = widgetsQuery;
     const { data: layoutData, isLoading: layoutLoading } = layoutQuery;
     const saveLayout = useSaveLayout();
@@ -159,7 +161,7 @@ export default function DashboardPage() {
         setEditLayout(rglToLayout(newLayout));
     }, [isEditing]);
 
-    if (isAuthLoading || isStatsLoading || widgetsLoading || layoutLoading) {
+    if (isAuthLoading || isStatsLoading || widgetsLoading || layoutLoading || checklistPending) {
         return <DashboardLayout><PageLoader label="Synchronizing ops data" className="min-h-[60vh]" /></DashboardLayout>;
     }
 

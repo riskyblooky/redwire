@@ -29,6 +29,7 @@ import { toast } from 'sonner';
 import { useFindingsPage, useFindingFacets, useDeleteFinding, useTags, type FindingListItem } from '@/lib/hooks/use-findings';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { type ParamSpec } from '@/lib/list-params';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { ListPagination } from '@/components/ui/list-pagination';
@@ -88,10 +89,10 @@ import { FindingDetailSheet } from '@/components/engagements/finding-detail-shee
 import { ChainLinksDialog } from '@/components/engagements/chain-links-section';
 import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { ScoreModelPolicyBadge } from '@/components/findings/score-model-policy-badge';
-import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
 import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -419,7 +420,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
     // several lists); the sort default is the last one this browser used.
     const listSpec = useMemo(() => findingListSpec(), []);
     const [p, setP] = useListParams(listSpec, 'f_');
-    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
+    const paging = useListPaging({ maxRows: LIST_ROW_CAPS.findings.max, page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
     const [sheet, setSheet] = useListParams(SHEET_SPEC);
 
     // Search and created-by are typed: keep the keystrokes local and commit
@@ -685,9 +686,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
 
             <CardContent>
                 {isLoading ? (
-                    <div className="flex justify-center py-8">
-                        <Spinner size="lg" className="text-primary" />
-                    </div>
+                    <TableRowsSkeleton label="Loading findings" />
                 ) : loadFailed ? (
                     <QueryError title="Couldn't load findings" error={loadError} onRetry={() => { void refetchList(); }} />
                 ) : total === 0 ? (

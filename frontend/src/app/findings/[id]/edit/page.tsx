@@ -55,6 +55,9 @@ import { useAssets } from '@/lib/hooks/use-assets';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import { toast } from 'sonner';
+import {
+    hasTemplateTokens, resolveTemplateVariables, unresolvedSummary, type TemplateTextFields,
+} from '@/lib/hooks/use-template-variables';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { typeSelectOptions } from '@/lib/type-style';
@@ -324,21 +327,41 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
         : null;
     const applyTemplate = (template: PickerTemplate) => setPendingTemplate(template);
 
-    const confirmApplyTemplate = (choice: TemplateApplyChoice) => {
+    const confirmApplyTemplate = async (choice: TemplateApplyChoice) => {
         const template = pendingTemplate;
         const changes = pendingChanges;
         setPendingTemplate(null);
         if (template && changes) {
+            // Template variables ({{ client.name }} …) are filled in by the
+            // backend, as on the new finding page; the raw tokens must never
+            // be saved into the finding (they'd reach the report).
+            let text: TemplateTextFields = {
+                title: template.title, description: template.description, impact: template.impact,
+                mitigations: template.mitigations, references: template.references,
+            };
+            const engagementId = formData.engagement_id || finding?.engagement_id;
+            if (Object.values(text).some(hasTemplateTokens)) {
+                if (!engagementId) { toast.error("Couldn't fill in the template variables"); return; }
+                try {
+                    const r = await resolveTemplateVariables(engagementId, text, formData.asset_ids);
+                    text = { ...text, ...r.fields };
+                    const msg = unresolvedSummary(r);
+                    if (msg) toast.warning(msg);
+                } catch (error) {
+                    toast.error(apiErrorMessage(error, "Couldn't fill in the template variables; the template wasn't applied"));
+                    return;
+                }
+            }
             setAppliedTemplateId(template.id);
             const score = choice.score ? changes.score : null;
             setFormData(prev => ({
                 ...prev,
-                title: template.title,
+                title: text.title ?? template.title,
                 category: template.category || '',
-                description: template.description,
-                impact: template.impact || '',
-                mitigations: template.mitigations || '',
-                references: template.references || prev.references,
+                description: text.description ?? template.description,
+                impact: text.impact || '',
+                mitigations: text.mitigations || '',
+                references: text.references || prev.references,
                 attack_technique_ids: (template.attack_technique_ids?.length ?? 0) > 0
                     ? template.attack_technique_ids
                     : prev.attack_technique_ids,

@@ -220,9 +220,15 @@ export function filtersToApiParams(filters: object): Record<string, string | str
 
 /** What a saved view stores: the list's current query string without the
  *  page number (a view opens on its first page). */
-export function savedViewQuery(search: URLSearchParams | string): string {
+export function savedViewQuery(search: URLSearchParams | string, explicit?: Record<string, string | undefined>): string {
     const params = new URLSearchParams(typeof search === 'string' ? search.replace(/^\?/, '') : search);
     params.delete('page');
+    // Keys whose default is this browser's remembered choice (sort, "show
+    // proposed") are left out of the URL when they match it; a view saves
+    // them anyway, or it opens with another browser's default.
+    for (const [k, v] of Object.entries(explicit ?? {})) {
+        if (v !== undefined && v !== '' && !params.has(k)) params.set(k, v);
+    }
     return params.toString();
 }
 

@@ -170,6 +170,8 @@ export const EVENT_LABELS: Record<string, string> = {
     sessions_revoked: 'Signed out everywhere',
     api_token_created: 'API token created',
     api_token_revoked: 'API token revoked',
+    calendar_feed_created: 'Calendar feed link created',
+    calendar_feed_revoked: 'Calendar feed link revoked',
     user_created: 'User created',
     user_updated: 'User changed',
     user_deleted: 'User deleted',
@@ -197,6 +199,8 @@ export function describeEvent(e: { event_type: string; reason: string | null; de
         case 'api_token_created':
         case 'api_token_revoked':
             return [d.token_prefix && `${d.token_prefix}…`, d.permission].filter(Boolean).join(' · ');
+        case 'calendar_feed_created':
+            return d.regenerated ? 'regenerated (the old link stopped working)' : '';
         case 'rate_limited':
             return `${d.method ?? ''} ${d.path ?? ''} — ${e.reason ?? ''}`.trim();
         case 'config_changed':

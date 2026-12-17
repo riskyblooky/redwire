@@ -54,3 +54,57 @@ def read_ui_preferences(raw) -> dict:
         "list_paging": paging if paging in ("pages", "infinite") else "pages",
         "dashboard_quick_actions": quick,
     }
+
+
+class PinLimitReached(Exception):
+    """pin_add on a full pin list."""
+
+
+def apply_ui_preference_ops(prefs: dict, ops) -> dict:
+    """Apply POST /users/me/preferences/ops operations (schemas.ui_preferences.UiPreferencesOp) to
+    ``prefs`` (read_ui_preferences shape) and return the new dict. Each op is
+    idempotent against the stored list: adding a pinned item, removing or
+    moving one that isn't there, and the like, change nothing."""
+    pins = [dict(p) for p in prefs["pins"]]
+    collapsed = set(prefs["collapsed_sections"])
+
+    def find(kind, key):
+        return next((i for i, p in enumerate(pins) if p["kind"] == kind and p["key"] == key), None)
+
+    for op in ops:
+        kind = op.op
+        if kind == "pin_add":
+            item = op.item
+            if find(item.kind, item.key) is not None:
+                continue
+            if len(pins) >= MAX_PINS:
+                raise PinLimitReached(f"You can pin up to {MAX_PINS} items; unpin one first.")
+            pins.append(item.model_dump(exclude_none=True))
+        elif kind == "pin_remove":
+            i = find(op.kind, op.key)
+            if i is not None:
+                pins.pop(i)
+        elif kind == "pin_relabel":
+            i = find(op.kind, op.key)
+            if i is None:
+                continue
+            pin = dict(pins[i], label=op.label)
+            if "engagement_name" in op.model_fields_set:
+                pin.pop("engagement_name", None)
+                if op.engagement_name and pin["kind"] not in ("nav", "engagement"):
+                    pin["engagement_name"] = op.engagement_name
+            pins[i] = pin
+        elif kind == "pin_move":
+            i = find(op.kind, op.key)
+            if i is None:
+                continue
+            if op.after is not None:
+                if (op.after.kind, op.after.key) == (op.kind, op.key) or find(op.after.kind, op.after.key) is None:
+                    continue
+            item = pins.pop(i)
+            dest = 0 if op.after is None else find(op.after.kind, op.after.key) + 1
+            pins.insert(dest, item)
+        elif kind == "section_collapse":
+            (collapsed.add if op.collapsed else collapsed.discard)(op.section)
+    # Re-validated on the way out (drops anything malformed, de-duplicates).
+    return read_ui_preferences({**prefs, "pins": pins, "collapsed_sections": list(collapsed)})

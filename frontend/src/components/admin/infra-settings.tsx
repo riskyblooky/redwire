@@ -12,11 +12,12 @@ import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import { apiErrorMessage } from '@/lib/api';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useInfraSettings, useUpdateInfraSettings } from '@/lib/hooks/use-infra-domains';
+import { QueryError } from '@/components/ui/query-error';
 
 /** Site settings: the on-demand domain DNS check (off by default) and the
  *  currency server / domain costs are in. */
 export function InfraSettings() {
-    const { data, isLoading } = useInfraSettings();
+    const { data, isLoading, isError, error, refetch } = useInfraSettings();
     const update = useUpdateInfraSettings();
     const canManage = useGlobalPermission('manage_site_settings');
     const [currency, setCurrency] = useState('');
@@ -57,6 +58,10 @@ export function InfraSettings() {
             </CardHeader>
             <CardContent className="space-y-3">
                 {!canManage && <ReadOnlyNotice permission="manage_site_settings" />}
+                {isError ? (
+                    // Not the form: its defaults would be saved over the real setting.
+                    <QueryError title="Couldn't load the infrastructure settings" error={error} onRetry={() => { void refetch(); }} />
+                ) : (<>
                 <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/50 p-3">
                     <div className="space-y-0.5">
                         <Label htmlFor="infra-dns-check" className="text-sm font-medium text-slate-200">
@@ -92,6 +97,7 @@ export function InfraSettings() {
                         </Button>
                     </div>
                 </div>
+                </>)}
             </CardContent>
         </Card>
     );

@@ -81,7 +81,8 @@ import { ClientDetailModal } from '@/components/clients/client-detail-modal';
 import { useCanEdit, useCanDelete, useEngagementAccess, usePermission } from '@/lib/hooks/use-permissions';
 import { canSeeEngagementTab, canonicalEngagementTab, resolveEngagementTab } from '@/lib/engagement-tabs';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
-import { Spinner } from '@/components/ui/spinner';
+import { DetailHeaderSkeleton, TableRowsSkeleton } from '@/components/ui/skeletons';
+import { Skeleton } from '@/components/ui/skeleton';
 
 
 
@@ -198,10 +199,13 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
     const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
 
     if (isLoadingEngagement) {
+        // The page's shape (header, tab strip, a list) instead of a spinner.
         return (
             <DashboardLayout>
-                <div className="flex h-full items-center justify-center">
-                    <Spinner size="xl" className="text-primary" />
+                <div className="p-6 space-y-6">
+                    <DetailHeaderSkeleton label="Loading the engagement" />
+                    <Skeleton className="h-11" />
+                    <TableRowsSkeleton rows={6} label="Loading the engagement" />
                 </div>
             </DashboardLayout>
         );

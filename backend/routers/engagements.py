@@ -846,6 +846,26 @@ async def update_engagement(
         )
 
     update_data = engagement_data.model_dump(exclude_unset=True)
+    # Request modifiers, not columns.
+    shift_phases_days = update_data.pop("shift_phases_days", None)
+    expected_dates = {
+        col: update_data.pop(key)
+        for key, col in (("expected_start_date", "start_date"), ("expected_end_date", "end_date"))
+        if key in update_data
+    }
+    if expected_dates:
+        # Conditional write (Planning's Undo): only while the engagement still
+        # has the dates the caller set, so a later change (a colleague's, or
+        # another tab's) isn't silently overwritten. Lock the row so the check
+        # and the write can't interleave with another save.
+        await db.execute(select(Engagement.id).where(Engagement.id == engagement_id).with_for_update())
+        await db.refresh(engagement, ["start_date", "end_date"])
+        for col, expected in expected_dates.items():
+            if _naive(getattr(engagement, col)) != _naive(expected):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This engagement's dates have changed since then; reload to see the current dates.",
+                )
 
     # Status workflow: non-admins follow ALLOWED_TRANSITIONS (no skipping
     # straight to COMPLETED, back only one stage); override_engagement_workflow bypasses.
@@ -967,7 +987,22 @@ async def update_engagement(
     engagement.updated_by = current_user.id
 
     # Phases still in their automatic layout follow the new date range.
-    await realign_auto_phases(db, engagement_id, old_start, old_end, engagement.start_date, engagement.end_date)
+    realigned = await realign_auto_phases(db, engagement_id, old_start, old_end, engagement.start_date, engagement.end_date)
+    # A move (shift_phases_days): phases someone adjusted keep their layout and
+    # move by the same number of days, in this same transaction.
+    dates_changed = (_naive(old_start), _naive(old_end)) != (_naive(engagement.start_date), _naive(engagement.end_date))
+    if shift_phases_days and dates_changed and not realigned:
+        shifted = 0
+        for ph in (await db.execute(
+            select(EngagementPhase).where(EngagementPhase.engagement_id == engagement_id)
+        )).scalars().all():
+            if ph.planned_start or ph.planned_end:
+                delta = timedelta(days=shift_phases_days)
+                ph.planned_start = ph.planned_start + delta if ph.planned_start else None
+                ph.planned_end = ph.planned_end + delta if ph.planned_end else None
+                shifted += 1
+        if shifted:
+            change_details += f", {shifted} phase(s) moved with it"
     
     # Track new user IDs for notifications
     new_assigned_user_ids: set = set()
@@ -1393,18 +1428,31 @@ async def update_engagement_phases(
                                   action="modify engagement phases")
 
     for phase_update in phases_data:
-        result = await db.execute(
-            select(EngagementPhase).where(
-                EngagementPhase.id == phase_update.id,
-                EngagementPhase.engagement_id == engagement_id,
-            )
+        sent = phase_update.model_fields_set
+        conditional = bool(sent & {"expected_planned_start", "expected_planned_end"})
+        query = select(EngagementPhase).where(
+            EngagementPhase.id == phase_update.id,
+            EngagementPhase.engagement_id == engagement_id,
         )
+        if conditional:
+            # Locked so the check and the write can't interleave with another save.
+            query = query.with_for_update().execution_options(populate_existing=True)
+        result = await db.execute(query)
         phase = result.scalar_one_or_none()
         if not phase:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Phase {phase_update.id} not found for this engagement"
             )
+        # Conditional write (Planning's Undo): the phase must still have the
+        # dates the caller set; a later change isn't silently overwritten.
+        for field in ("planned_start", "planned_end"):
+            if f"expected_{field}" in sent and \
+                    _naive(getattr(phase, field)) != _naive(getattr(phase_update, f"expected_{field}")):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This phase's dates have changed since then; reload to see the current dates.",
+                )
         # A field that's sent is applied, null included (clears the date);
         # one that's left out is unchanged.
         for field in ("planned_start", "planned_end"):

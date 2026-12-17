@@ -20,6 +20,7 @@ import { computeLineDiff } from '@/lib/line-diff';
 import { formatDateTime } from '@/lib/dates';
 import { SEVERITY_BADGE } from '@/lib/severity';
 import { cn, parseUTCDate } from '@/lib/utils';
+import { QueryError } from '@/components/ui/query-error';
 
 export const TEMPLATE_FIELD_LABELS: Record<string, string> = {
     title: 'Title',
@@ -156,7 +157,9 @@ export function TemplateHistoryDialog({
                         each published version, and what changed between them.
                     </DialogDescription>
                 </DialogHeader>
-                {revisions.isLoading ? (
+                {revisions.isError ? (
+                    <QueryError title="Couldn't load the version history" error={revisions.error} onRetry={() => { void revisions.refetch(); }} />
+                ) : revisions.isLoading ? (
                     <div className="flex justify-center py-12"><Spinner size="lg" className="text-primary" /></div>
                 ) : items.length === 0 ? (
                     <p className="text-sm text-muted-foreground py-8 text-center">
@@ -223,7 +226,7 @@ export function TemplateHistoryDialog({
                             {diff.isLoading ? (
                                 <div className="flex justify-center py-8"><Spinner className="text-primary" /></div>
                             ) : diff.isError ? (
-                                <p className="text-sm text-red-400">Couldn&apos;t load the diff.</p>
+                                <QueryError compact title="Couldn't load the diff" error={diff.error} onRetry={() => { void diff.refetch(); }} />
                             ) : diff.data ? (
                                 diff.data.changes.length === 0 ? (
                                     <p className="text-sm text-muted-foreground">No differences.</p>

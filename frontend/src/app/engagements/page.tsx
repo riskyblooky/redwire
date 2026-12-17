@@ -56,6 +56,7 @@ import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { type ParamSpec } from '@/lib/list-params';
 import {
     ENGAGEMENT_FILTERS, clearedFilters, filterKeys, hasActiveFilters as filtersActive, pruneFilters,
@@ -76,6 +77,7 @@ import { ENGAGEMENT_PIPELINE, ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_LABELS, ENG
 
 const SHOW_PROPOSED_PREF = 'redwire_engagements_show_proposed';
 import { Spinner } from '@/components/ui/spinner';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
 import { activate } from '@/lib/a11y';
 import { formatDate } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
@@ -313,7 +315,7 @@ function EngagementsList() {
     const debouncedSearch = useDebounce(searchTerm, 300);
     useEffect(() => { if (debouncedSearch !== p.q) setP({ q: debouncedSearch }); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => { setSearchTerm(p.q); }, [p.q]);
-    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
+    const paging = useListPaging({ maxRows: LIST_ROW_CAPS.engagements.max, page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
     // Infinite mode asks for the whole window from the top as "page 1".
     const page = paging.infinite ? 1 : p.page;
     const pageSize = paging.request.limit;
@@ -641,7 +643,7 @@ function EngagementsList() {
                 </>} />
                 <PageReminder slot="page.engagements" />
 
-                <SavedViewsBar resource="engagements" />
+                <SavedViewsBar resource="engagements" explicit={{ sort: p.sort, dir: p.dir, include_proposed: canSeeProposed ? p.include_proposed : undefined }} />
 
                 {/* Filters and Search */}
                 <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
@@ -787,11 +789,11 @@ function EngagementsList() {
                     <CardContent className="pt-6">
                         {/* Infinite mode: only the footer below (it loads as it scrolls into view). */}
                         {paginationBar && !paging.infinite && <div className="pb-3">{paginationBar}</div>}
+                        {/* The top pager's height while loading, so it can't push the list down when it lands. */}
+                        {isLoading && !paging.infinite && <div className="pb-3" aria-hidden><div className="h-11" /></div>}
 
                         {isLoading ? (
-                            <div className="flex items-center justify-center py-10">
-                                <Spinner size="xl" className="text-primary" />
-                            </div>
+                            <TableRowsSkeleton rows={8} rowClassName="h-16" label="Loading engagements" />
                         ) : error ? (
                             <QueryError title="Couldn't load engagements" error={error} onRetry={() => { void engagementsQuery.refetch(); }} />
                         ) : (

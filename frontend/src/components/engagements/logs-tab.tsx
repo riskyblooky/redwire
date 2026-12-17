@@ -20,6 +20,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import {
     Select,
     SelectContent,
@@ -40,11 +41,11 @@ import { useDebounce } from '@/lib/hooks/use-debounce';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { userRefAvatar, userRefName } from '@/lib/user-ref';
 import { useEngagement } from '@/lib/hooks/use-engagements';
-import { Spinner } from '@/components/ui/spinner';
 import { resourceLink } from '@/lib/resource-link';
 import { formatDateTime } from '@/lib/dates';
 import { activate } from '@/lib/a11y';
 import { resourceTypeIcons, resourceTypeColors, actionLabel } from '@/lib/activity-style';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
 
 interface LogsTabProps {
     engagementId: string;
@@ -79,6 +80,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
     const [currentPage, setCurrentPage] = useState(1);
     const paging = useListPaging({
+        maxRows: LIST_ROW_CAPS.activityLog.max,
         page: currentPage, size: PAGE_SIZE, setPage: setCurrentPage,
         resetKey: [debouncedSearch, resourceType, actionFilter, userFilter, sortOrder],
     });
@@ -187,9 +189,7 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                 </div>
 
                 {isLoading ? (
-                    <div className="flex justify-center py-12">
-                        <Spinner size="xl" className="text-primary" />
-                    </div>
+                    <TableRowsSkeleton label="Loading the activity log" />
                 ) : loadFailed ? (
                     <QueryError title="Couldn't load the activity log" error={loadError} onRetry={() => { void refetchList(); }} />
                 ) : logs.length === 0 ? (

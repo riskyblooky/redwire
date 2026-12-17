@@ -23,9 +23,10 @@ import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
 import { pluralize } from '@/lib/utils';
 import { AiPromptSettings } from '@/components/admin/ai-prompt-settings';
+import { QueryError } from '@/components/ui/query-error';
 
 export function AiSettingsManagement() {
-    const { data: settings, isLoading } = useAiSettings();
+    const { data: settings, isLoading, isError, error, refetch } = useAiSettings();
     const updateSettings = useUpdateAiSettings();
     const fetchModels = useFetchAiModels();
     const canManage = useGlobalPermission('manage_site_settings');
@@ -189,6 +190,11 @@ export function AiSettingsManagement() {
     };
 
     const markApiChanged = () => setApiHasChanges(true);
+
+    if (isError) {
+        // Not the form: its defaults would be saved over the real settings.
+        return <QueryError title="Couldn't load the AI settings" error={error} onRetry={() => { void refetch(); }} />;
+    }
 
     if (isLoading) {
         return (

@@ -49,6 +49,7 @@ import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useSnapshotDirty } from '@/lib/hooks/use-snapshot-dirty';
 import { Spinner } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 
 // Professional coordinated palettes for the theme editor preset dropdown.
 // Each sets: primary/accent, secondary (dark bars), heading text, body text,
@@ -111,7 +112,7 @@ export default function ReportThemeEditPage() {
     const themeId = params?.id as string;
     const isNew = themeId === 'new';
 
-    const { data: existing, isLoading } = useReportTheme(isNew ? null : themeId);
+    const { data: existing, isLoading, isError: loadFailed, error: loadError, refetch: refetchRecord } = useReportTheme(isNew ? null : themeId);
     const createMutation = useCreateReportTheme();
     const updateMutation = useUpdateReportTheme();
 
@@ -322,6 +323,17 @@ export default function ReportThemeEditPage() {
             toast.error(apiErrorMessage(err, 'Failed to save theme'));
         }
     };
+
+    // A failed load must not fall through to an empty form (Save would
+    // overwrite the template with it).
+    if (!isNew && loadFailed) {
+        return (
+            <DashboardLayout>
+                <QueryError title="Couldn't load this report theme" error={loadError} onRetry={() => { void refetchRecord(); }}
+                    action={<Button variant="outline" size="sm" onClick={() => router.push('/templates?tab=report-themes')}>Back to templates</Button>} />
+            </DashboardLayout>
+        );
+    }
 
     if (!isNew && isLoading) {
         return (

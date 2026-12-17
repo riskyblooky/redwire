@@ -49,6 +49,7 @@ import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { formatBytes, timeAgo, pluralize } from '@/lib/utils';
 import { Spinner } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 
 // ── Constants ───────────────────────────────────────────────────
 
@@ -85,7 +86,7 @@ interface IntelDetailDialogProps {
 
 export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
     const uploadLimits = useUploadLimits();
-    const { data: item, isLoading } = useIntelItem(itemId);
+    const { data: item, isLoading, isError, error, refetch } = useIntelItem(itemId);
     const unlinkIntel = useUnlinkIntel();
     const uploadAttachment = useUploadIntelAttachment();
     const deleteAttachment = useDeleteIntelAttachment();
@@ -107,6 +108,19 @@ export function IntelDetailDialog({ itemId, onClose }: IntelDetailDialogProps) {
                     <div className="flex items-center justify-center py-12">
                         <Spinner size="xl" className="text-cyan-400" />
                     </div>
+                </DialogContent>
+            </Dialog>
+        );
+    }
+
+    if (!item && isError) {
+        return (
+            <Dialog open onOpenChange={() => onClose()}>
+                <DialogContent className="bg-slate-900 border-slate-700 text-white">
+                    <DialogHeader>
+                        <DialogTitle className="sr-only">Intel item</DialogTitle>
+                    </DialogHeader>
+                    <QueryError title="Couldn't load this intel item" error={error} onRetry={() => { void refetch(); }} />
                 </DialogContent>
             </Dialog>
         );

@@ -194,6 +194,67 @@ async def update_tag(
     return tag
 
 
+def _trigger_entity(trigger_type: str) -> Optional[str]:
+    """The tag kind a trigger's ``tags`` condition reads (None: any)."""
+    for kind in ("finding", "testcase", "engagement"):
+        if kind in (trigger_type or ""):
+            return kind
+    return None
+
+
+def _rename_in_tag_condition(value, old_name: str, new_name: str):
+    """A ``tags`` condition value with ``old_name`` swapped for ``new_name``
+    (matched as the engine does: trimmed, case-insensitive), once each;
+    None when it doesn't name ``old_name``. Keeps the value's shape (a list,
+    or a comma-separated string)."""
+    items = [str(v) for v in value] if isinstance(value, (list, tuple)) else \
+        ([] if value is None else str(value).split(","))
+    old_key = old_name.strip().lower()
+    if not any(v.strip().lower() == old_key for v in items):
+        return None
+    out, seen = [], set()
+    for v in items:
+        v = new_name if v.strip().lower() == old_key else v.strip()
+        if v and v.lower() not in seen:
+            seen.add(v.lower())
+            out.append(v)
+    return out if isinstance(value, (list, tuple)) else ", ".join(out)
+
+
+async def _repoint_automation_rules(db: AsyncSession, source: Tag, target: Tag) -> int:
+    """Point automation rules at ``target`` instead of the merged ``source``:
+    add_tags actions (by tag id) and ``tags`` conditions (by tag name) of
+    rules whose trigger reads that kind of tag. Runs in the merge's
+    transaction. Returns the number of rules changed."""
+    from models.automation import AutomationRule
+    changed = 0
+    for rule in (await db.execute(select(AutomationRule).with_for_update())).scalars().all():
+        touched = False
+        actions = []
+        for action in rule.actions or []:
+            ids = action.get("tag_ids") if isinstance(action, dict) and action.get("type") == "add_tags" else None
+            if isinstance(ids, list) and source.id in ids:
+                new_ids = list(dict.fromkeys(target.id if i == source.id else i for i in ids))
+                action = {**action, "tag_ids": new_ids}
+                touched = True
+            actions.append(action)
+        conditions = []
+        entity = _trigger_entity(rule.trigger_type)
+        for cond in rule.conditions or []:
+            if isinstance(cond, dict) and cond.get("field") == "tags" and entity in (None, source.entity_type):
+                new_value = _rename_in_tag_condition(cond.get("value"), source.name, target.name)
+                if new_value is not None:
+                    cond = {**cond, "value": new_value}
+                    touched = True
+            conditions.append(cond)
+        if touched:
+            # Fresh lists so SQLAlchemy sees the JSON columns change.
+            rule.actions = actions
+            rule.conditions = conditions
+            changed += 1
+    return changed
+
+
 @router.post("/{tag_id}/merge", response_model=TagResponse)
 async def merge_tag(
     tag_id: str,
@@ -203,7 +264,8 @@ async def merge_tag(
 ):
     """Merge this tag into another of the same scope: every finding, test
     case and engagement carrying it carries the target instead (once, if it
-    already had both), and this tag is deleted, in one transaction.
+    already had both), automation rules that add it or test for it use the
+    target, and this tag is deleted, in one transaction.
 
     Requires manage_tags, the permission that already edits and deletes a
     tag on every record: like a delete, a merge reaches records in
@@ -246,13 +308,15 @@ async def merge_tag(
         await db.execute(sa_delete(table).where(table.tag_id == tag_id).execution_options(synchronize_session=False))
     from utils.template_revisions import replace_default_tag
     await replace_default_tag(db, tag_id, target_id)  # finding templates' default tags
+    rules_updated = await _repoint_automation_rules(db, source, target)
     await db.execute(sa_delete(Tag).where(Tag.id == tag_id).execution_options(synchronize_session=False))
     await db.commit()
 
     await create_activity_log(
         db=db, engagement_id=None, user_id=current_user.id, action="merged_tag",
         resource_type="tag", resource_id=target_id, resource_name=target_name,
-        details=f"Merged tag '{source_name}' into '{target_name}'",
+        details=f"Merged tag '{source_name}' into '{target_name}'"
+                + (f"; {rules_updated} automation rule(s) now use '{target_name}'" if rules_updated else ""),
         extra_context={"merged_tag_id": tag_id, "merged_tag_name": source_name},
     )
     result = await db.execute(select(Tag).where(Tag.id == target_id))

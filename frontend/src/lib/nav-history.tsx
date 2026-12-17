@@ -11,12 +11,18 @@
  * create / edit form, and falls back to a page the caller chooses (the
  * record's engagement tab) when there is none, e.g. in a fresh tab.
  *
+ * Going back pops: the history is cut at the page returned to, so Back from
+ * B to A doesn't leave B behind as A's own Back target (the two records
+ * bounced between each other forever). Sign-in pages are never recorded or
+ * returned to.
+ *
  * Stored in sessionStorage (per tab); every access is wrapped so a blocked
  * store just means the fallback is used.
  */
 
 import { useCallback, useEffect } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { PUBLIC_ROUTES } from '@/lib/login-redirect';
 
 const KEY = 'redwire_nav_history';
 const MAX = 30;
@@ -37,9 +43,15 @@ function write(list: string[]) {
 
 const pathOf = (loc: string) => loc.split('?')[0].split('#')[0];
 
+/** Sign-in, registration, password reset and SSO pages: going "back" to one
+ *  signs you out of the flow or loops through a redirect. */
+const isAuthPage = (path: string) => PUBLIC_ROUTES.includes(path) || path === '/sso' || path.startsWith('/sso/');
+
 /** Add `loc` to the history. A change of query on the same path (tab
- *  switches, filters) updates the last entry instead of adding one. */
+ *  switches, filters) updates the last entry instead of adding one. Auth
+ *  pages aren't recorded. */
 export function recordLocation(list: string[], loc: string): string[] {
+    if (isAuthPage(pathOf(loc))) return list;
     const last = list[list.length - 1];
     if (last === loc) return list;
     if (last !== undefined && pathOf(last) === pathOf(loc)) return [...list.slice(0, -1), loc];
@@ -50,16 +62,23 @@ export function recordLocation(list: string[], loc: string): string[] {
  *  saving it would reopen it. */
 const isForm = (path: string) => /\/(new|edit)$/.test(path);
 
-/** The most recent page before the current one that isn't under
- *  `recordPath` (the record's own pages) or a form; null if none. */
-export function previousPage(list: string[], recordPath: string): string | null {
-    for (let i = list.length - 2; i >= 0; i--) {
+/** Where Back from `recordPath` goes: the most recent page that isn't under
+ *  `recordPath` (the record's own pages, the current one among them), a
+ *  form or an auth page, with the history cut just before it (the tracker
+ *  records the target again on arrival). Null if there's none. */
+export function backTarget(list: string[], recordPath: string): { target: string; rest: string[] } | null {
+    for (let i = list.length - 1; i >= 0; i--) {
         const path = pathOf(list[i]);
         if (path === recordPath || path.startsWith(recordPath + '/')) continue;
-        if (isForm(path)) continue;
-        return list[i];
+        if (isForm(path) || isAuthPage(path)) continue;
+        return { target: list[i], rest: list.slice(0, i) };
     }
     return null;
+}
+
+/** The page Back from `recordPath` returns to; null if none. */
+export function previousPage(list: string[], recordPath: string): string | null {
+    return backTarget(list, recordPath)?.target ?? null;
 }
 
 export function NavHistoryTracker() {
@@ -79,6 +98,12 @@ export function NavHistoryTracker() {
 export function useGoBack(recordPath: string, fallback: () => string): () => void {
     const router = useRouter();
     return useCallback(() => {
-        router.push(previousPage(read(), recordPath) ?? fallback());
+        const back = backTarget(read(), recordPath);
+        if (!back) {
+            router.push(fallback());
+            return;
+        }
+        write(back.rest);
+        router.push(back.target);
     }, [router, recordPath, fallback]);
 }

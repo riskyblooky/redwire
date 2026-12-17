@@ -60,6 +60,7 @@ import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { typeSelectOptions } from '@/lib/type-style';
 import { TemplateVariablesBar, useVariableInsertion } from '@/components/templates/template-variables';
 import { InternalNotesCard } from '@/components/templates/template-notes-panel';
+import { QueryError } from '@/components/ui/query-error';
 
 export default function FindingTemplateEditPage() {
     const params = useParams();
@@ -70,7 +71,7 @@ export default function FindingTemplateEditPage() {
 
     const canManage = useGlobalPermission('manage_finding_templates');  // what the API checks
 
-    const { data: template, isLoading } = useFindingTemplate(templateId);
+    const { data: template, isLoading, isError: loadFailed, error: loadError, refetch: refetchRecord } = useFindingTemplate(templateId);
     const createTemplate = useCreateFindingTemplate();
     const updateTemplate = useUpdateFindingTemplate();
     const submitTemplate = useSubmitFindingTemplate();
@@ -216,6 +217,17 @@ export default function FindingTemplateEditPage() {
             toast.error(message);
         }
     };
+
+    // A failed load must not fall through to an empty form (Save would
+    // overwrite the template with it).
+    if (!isNew && loadFailed) {
+        return (
+            <DashboardLayout>
+                <QueryError title="Couldn't load this template" error={loadError} onRetry={() => { void refetchRecord(); }}
+                    action={<Button variant="outline" size="sm" onClick={() => router.push('/templates?tab=findings')}>Back to templates</Button>} />
+            </DashboardLayout>
+        );
+    }
 
     if (!isNew && !isLoading && permsReady && !allowedToEdit) {
         return (

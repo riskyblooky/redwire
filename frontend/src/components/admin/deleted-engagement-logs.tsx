@@ -10,6 +10,7 @@ import { formatDateTime } from '@/lib/dates';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { PAGE_SIZES } from '@/lib/list-params';
 import { cn, pluralize } from '@/lib/utils';
+import { QueryError } from '@/components/ui/query-error';
 
 // formatDateTime parses a string as UTC (lib/dates.ts).
 const fmt = (d?: string | null) => (d ? formatDateTime(d) : '—');
@@ -17,7 +18,8 @@ const fmt = (d?: string | null) => (d ? formatDateTime(d) : '—');
 function GroupRows({ engagementId }: { engagementId: string }) {
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState<number>(PAGE_SIZES[1]);
-    const { rows: data, total, isLoading, isFetching } = useDeletedEngagementLogEntries(engagementId, page, pageSize);
+    const { rows: data, total, isLoading, isFetching, isError, error, refetch } = useDeletedEngagementLogEntries(engagementId, page, pageSize);
+    if (isError) return <QueryError compact title="Couldn't load this engagement's log" error={error} onRetry={() => { void refetch(); }} />;
     if (isLoading) return <PageLoader size="md" className="py-4" />;
     return (
         <div className="max-h-[420px] overflow-auto">
@@ -58,7 +60,7 @@ function GroupRows({ engagementId }: { engagementId: string }) {
 /** Audit trail of deleted engagements — activity rows kept after deletion. */
 export function DeletedEngagementLogs() {
     const [open, setOpen] = useState<string | null>(null);
-    const { data: groups = [], isLoading } = useDeletedEngagementLogs();
+    const { data: groups = [], isLoading, isError, error, refetch } = useDeletedEngagementLogs();
 
     return (
         <Card className="border-slate-800 bg-slate-900/50">
@@ -72,7 +74,9 @@ export function DeletedEngagementLogs() {
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
-                {isLoading ? (
+                {isError ? (
+                    <QueryError title="Couldn't load the deleted engagement logs" error={error} onRetry={() => { void refetch(); }} />
+                ) : isLoading ? (
                     <PageLoader size="lg" className="py-8" />
                 ) : groups.length === 0 ? (
                     <p className="py-8 text-center text-sm text-slate-500">No deleted engagements.</p>

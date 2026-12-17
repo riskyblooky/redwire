@@ -149,3 +149,62 @@ def test_import_coercion_rejects_wrong_types():
         "created_by": "someone", "id": "x",
     }, parse)
     assert got == {"title": "t", "severity": "HIGH", "custom_fields": {"a": 1}}
+
+
+async def test_import_keeps_template_runbook_and_scan_import_links(client, db_session, make_user, authenticate_as):
+    """Provenance survives a same-instance restore: template and runbook
+    links are kept when the template / runbook exists here and the importer
+    can see it (dropped otherwise), and scan-import links point at the
+    engagement's imported copy of the scan import."""
+    import uuid
+    from models.asset import Asset
+    from models.finding_template import FindingTemplate
+    from models.runbook import Runbook, RunbookItem
+    from models.scan_import import ScanImport
+    from models.template_status import TemplateStatus
+    from models.testcase import TestCase
+    from models.testcase_template import TestCaseTemplate
+    from tests.factories import _make_engagement, _make_finding
+
+    admin, other = await make_user(role="admin"), await make_user()
+    eng = await _make_engagement(db_session)
+    pub = FindingTemplate(id=str(uuid.uuid4()), title="pub", description="d", status=TemplateStatus.PUBLISHED)
+    # Someone else's draft: the importer can't see it.
+    hidden = FindingTemplate(id=str(uuid.uuid4()), title="draft", description="d",
+                             status=TemplateStatus.DRAFT, created_by=other.id)
+    tct = TestCaseTemplate(id=str(uuid.uuid4()), title="t", category="web", description="d",
+                           status=TemplateStatus.ARCHIVED)
+    rb = Runbook(id=str(uuid.uuid4()), name="rb", status=TemplateStatus.PUBLISHED)
+    db_session.add_all([pub, hidden, tct, rb])
+    await db_session.flush()
+    item = RunbookItem(id=str(uuid.uuid4()), runbook_id=rb.id, template_id=tct.id)
+    scan = ScanImport(id=str(uuid.uuid4()), engagement_id=eng.id, source_tool="nmap")
+    db_session.add_all([item, scan])
+    await db_session.flush()
+    await _make_finding(db_session, eng, title="from pub", source_template_id=pub.id, import_id=scan.id)
+    await _make_finding(db_session, eng, title="from hidden", source_template_id=hidden.id)
+    db_session.add(TestCase(id=str(uuid.uuid4()), engagement_id=eng.id, title="tc", category="web", description="d",
+                            source_template_id=tct.id, source_runbook_id=rb.id, source_runbook_item_id=item.id))
+    db_session.add(Asset(id=str(uuid.uuid4()), engagement_id=eng.id, name="h", identifier="10.9.9.9",
+                         asset_type="Server", import_id=scan.id))
+    await db_session.commit()
+    ids = dict(eng=eng.id, pub=pub.id, tct=tct.id, rb=rb.id, item=item.id, scan=scan.id)
+    db_session.expunge_all()
+    authenticate_as(admin)
+
+    exp = await client.get(f"/engagements/{ids['eng']}/export")
+    assert exp.status_code == 200, exp.text
+    imp = await client.post("/engagements/import", files={"file": ("e.zip", exp.content, "application/zip")})
+    assert imp.status_code == 201, imp.text
+    new_id = imp.json()["id"]
+
+    findings = {f.title: f for f in await _rows(db_session, Finding, engagement_id=new_id)}
+    [new_scan] = await _rows(db_session, ScanImport, engagement_id=new_id)
+    assert new_scan.id != ids["scan"]
+    assert findings["from pub"].source_template_id == ids["pub"]
+    assert findings["from pub"].import_id == new_scan.id
+    assert findings["from hidden"].source_template_id is None
+    [tc] = await _rows(db_session, TestCase, engagement_id=new_id)
+    assert (tc.source_template_id, tc.source_runbook_id, tc.source_runbook_item_id) == (ids["tct"], ids["rb"], ids["item"])
+    [asset] = await _rows(db_session, Asset, engagement_id=new_id)
+    assert asset.import_id == new_scan.id

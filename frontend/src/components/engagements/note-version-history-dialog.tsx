@@ -11,6 +11,7 @@ import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialo
 import { useNoteVersion, useNoteVersions, useRestoreNoteVersion, type NoteVersionSummary } from '@/lib/hooks/use-notes';
 import { cn, parseUTCDate, pluralize, timeAgo } from '@/lib/utils';
 import { formatDateTime } from '@/lib/dates';
+import { QueryError } from '@/components/ui/query-error';
 
 function formatSize(chars: number): string {
     if (chars < 1000) return `${chars} ${pluralize(chars, 'char')}`;
@@ -41,8 +42,8 @@ export function NoteVersionHistoryDialog({
     open, onOpenChange, noteId, engagementId, canRestore, onBeforeRestore, onAfterRestore,
 }: NoteVersionHistoryDialogProps) {
     const [selectedId, setSelectedId] = useState<string | null>(null);
-    const { data: versions = [], isLoading } = useNoteVersions(noteId, open);
-    const { data: selected, isLoading: selectedLoading } = useNoteVersion(noteId, open ? selectedId : null);
+    const { data: versions = [], isLoading, isError, error, refetch } = useNoteVersions(noteId, open);
+    const { data: selected, isLoading: selectedLoading, isError: selectedFailed, error: selectedError, refetch: refetchSelected } = useNoteVersion(noteId, open ? selectedId : null);
     const restore = useRestoreNoteVersion();
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
@@ -91,7 +92,9 @@ export function NoteVersionHistoryDialog({
                     <div className="flex flex-1 min-h-0 flex-col sm:flex-row">
                         {/* Version list */}
                         <div className="sm:w-64 shrink-0 border-b sm:border-b-0 sm:border-r border-border overflow-y-auto max-h-48 sm:max-h-none">
-                            {isLoading ? (
+                            {isError ? (
+                                <QueryError compact title="Couldn't load the versions" error={error} onRetry={() => { void refetch(); }} />
+                            ) : isLoading ? (
                                 <div className="flex justify-center py-10"><Spinner /></div>
                             ) : versions.length === 0 ? (
                                 <p className="px-4 py-10 text-center text-sm text-muted-foreground">
@@ -131,7 +134,9 @@ export function NoteVersionHistoryDialog({
 
                         {/* Read-only preview */}
                         <div className="flex-1 min-w-0 flex flex-col min-h-0">
-                            {selectedLoading ? (
+                            {selectedFailed ? (
+                                <QueryError title="Couldn't load this version" error={selectedError} onRetry={() => { void refetchSelected(); }} />
+                            ) : selectedLoading ? (
                                 <div className="flex flex-1 items-center justify-center"><Spinner size="lg" className="text-primary" /></div>
                             ) : selected ? (
                                 <>

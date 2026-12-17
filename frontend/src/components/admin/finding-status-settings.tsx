@@ -37,6 +37,7 @@ import {
 import { submitOnEnter } from '@/lib/submit-on-enter';
 import { typeBadgeStyle } from '@/lib/type-style';
 import { pluralize } from '@/lib/utils';
+import { QueryError } from '@/components/ui/query-error';
 
 const ROLE_LABEL: Record<FindingStatusRole, string> = {
     initial: 'Initial',
@@ -139,7 +140,7 @@ function LabelInput({ status, disabled, onSave }: {
 }
 
 export function FindingStatusSettings() {
-    const { data, isLoading } = useFindingStatusCatalog();
+    const { data, isLoading, isError, error, refetch } = useFindingStatusCatalog();
     const canManage = useGlobalPermission('manage_site_settings');
     const create = useCreateFindingStatus();
     const update = useUpdateFindingStatus();
@@ -213,7 +214,9 @@ export function FindingStatusSettings() {
             </CardHeader>
             <CardContent className="space-y-3">
                 {!canManage && <ReadOnlyNotice permission="manage_site_settings" />}
-                {isLoading ? <Spinner /> : (
+                {isError ? (
+                    <QueryError title="Couldn't load the finding statuses" error={error} onRetry={() => { void refetch(); }} />
+                ) : isLoading ? <Spinner /> : (
                     <div className="rounded-lg border border-slate-800 divide-y divide-slate-800">
                         {statuses.map((s, i) => {
                             const Icon = findingStatusIcon(s.roles);

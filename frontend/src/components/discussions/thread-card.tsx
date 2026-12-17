@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { fieldLabel } from './field-labels';
 import { Spinner } from '@/components/ui/spinner';
 import type { User } from '@/lib/types';
+import { QueryError } from '@/components/ui/query-error';
 
 interface ThreadCardProps {
     thread: Thread;
@@ -29,7 +30,7 @@ interface ThreadCardProps {
 
 export default function ThreadCard({ thread, currentUserId, users, targetCommentId, targetThreadId }: ThreadCardProps) {
     const [isExpanded, setIsExpanded] = useState(false);
-    const { data: comments = [], isLoading } = useComments(thread.id);
+    const { data: comments = [], isLoading, isError, error, refetch } = useComments(thread.id);
 
     const rootRef = useRef<HTMLDivElement>(null);
     const [flash, setFlash] = useState(false);
@@ -182,7 +183,9 @@ export default function ThreadCard({ thread, currentUserId, users, targetComment
                 {isExpanded && (
                     <div className="border-t border-slate-800">
                         <div className="p-4 space-y-3 bg-slate-950/30">
-                            {isLoading ? (
+                            {isError ? (
+                                <QueryError compact title="Couldn't load the replies" error={error} onRetry={() => { void refetch(); }} />
+                            ) : isLoading ? (
                                 <div className="flex items-center justify-center py-8">
                                     <Spinner size="lg" className="text-primary" />
                                 </div>

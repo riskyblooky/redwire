@@ -31,9 +31,10 @@ import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialo
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDate } from '@/lib/dates';
+import { QueryError } from '@/components/ui/query-error';
 
 export function WordlistManagement() {
-    const { data: status, isLoading } = useWordlistStatus();
+    const { data: status, isLoading, isError, error, refetch } = useWordlistStatus();
     const uploadWordlist = useUploadWordlist();
     const deleteWordlist = useDeleteWordlist();
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -110,6 +111,10 @@ export function WordlistManagement() {
                 return <Badge variant="outline" className="text-[10px]">{s}</Badge>;
         }
     };
+
+    if (isError) {
+        return <QueryError title="Couldn't load the wordlist status" error={error} onRetry={() => { void refetch(); }} />;
+    }
 
     if (isLoading) {
         return (

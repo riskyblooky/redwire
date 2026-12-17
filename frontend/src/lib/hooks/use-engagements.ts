@@ -101,10 +101,11 @@ export interface EngagementUpdate extends Omit<Partial<EngagementCreate>, 'clien
 // Fetch all engagements. Pass `includeProposed` for admins / team leads
 // who want to see PROPOSED rows mixed in with the rest. The backend
 // 403s if a non-privileged caller asks for them.
-export function useEngagements(options?: { includeProposed?: boolean }) {
+export function useEngagements(options?: { includeProposed?: boolean; enabled?: boolean }) {
     const includeProposed = !!options?.includeProposed;
     return useQuery({
         queryKey: ['engagements', { includeProposed }],
+        enabled: options?.enabled ?? true,
         queryFn: async () => {
             // Callers of this hook expect the full engagement list for
             // pickers/dropdowns (asset new, finding new, calendar, dashboard,
@@ -318,44 +319,33 @@ export interface EngagementReschedule {
     start_date: string;
     end_date: string | null;
     /** Whole days the range moved (a move, not a resize); 0 or null leaves
-     *  the phases to the backend. */
+     *  the phases to the backend's automatic layout. */
     shiftDays?: number | null;
-    /** The phases as they were before this change, to tell whether the
-     *  backend re-spread them (automatic layout) or left them alone. */
-    phasesBefore?: EngagementPhase[];
+    /** Conditional save (Undo): the dates the engagement must still have, or
+     *  the backend refuses with 409 rather than overwrite a later change. */
+    expected?: { start_date: string | null; end_date: string | null };
 }
 
 const PLANNING_KEY = ['engagements', 'all-with-proposed'];
-const clock = (v: string | null) => (v ? v.slice(0, 19) : null);
 
 /**
  * Move or resize an engagement's dates (the Planning Gantt). Optimistic on
- * the Planning list, rolled back on error. Saved through PUT /engagements/{id}
- * (which logs the change); on a move, phases the backend didn't re-spread
- * (someone adjusted them) are shifted by the same number of days.
+ * the Planning list, rolled back on error. One PUT /engagements/{id} (which
+ * logs the change): phases still in the automatic layout are re-spread, and
+ * on a move (`shift_phases_days`) phases someone adjusted are shifted by the
+ * same number of days, all in the same transaction, so a failure leaves
+ * nothing half-saved.
  */
 export function useRescheduleEngagement() {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: async ({ id, start_date, end_date, shiftDays, phasesBefore = [] }: EngagementReschedule) => {
-            const { data } = await api.put<Engagement>(`/engagements/${id}`, { start_date, end_date });
-            if (shiftDays && phasesBefore.length > 0) {
-                const after = new Map((data.phases ?? []).map(p => [p.id, p]));
-                const untouched = phasesBefore.every(p => {
-                    const a = after.get(p.id);
-                    return a && clock(a.planned_start) === clock(p.planned_start) && clock(a.planned_end) === clock(p.planned_end);
-                });
-                const dated = phasesBefore.filter(p => p.planned_start || p.planned_end);
-                if (untouched && dated.length > 0) {
-                    const { data: phases } = await api.put<EngagementPhase[]>(`/engagements/${id}/phases`, dated.map(p => ({
-                        id: p.id,
-                        planned_start: p.planned_start ? shiftIso(p.planned_start, shiftDays) : null,
-                        planned_end: p.planned_end ? shiftIso(p.planned_end, shiftDays) : null,
-                    })));
-                    return { ...data, phases };
-                }
-            }
+        mutationFn: async ({ id, start_date, end_date, shiftDays, expected }: EngagementReschedule) => {
+            const { data } = await api.put<Engagement>(`/engagements/${id}`, {
+                start_date, end_date,
+                ...(shiftDays ? { shift_phases_days: shiftDays } : {}),
+                ...(expected ? { expected_start_date: expected.start_date, expected_end_date: expected.end_date } : {}),
+            });
             return data;
         },
         onMutate: async ({ id, start_date, end_date, shiftDays }) => {
@@ -427,11 +417,21 @@ export function useAllEngagementsIncludingProposed() {
 
 // Update phases for an engagement. Optimistic on the Planning list (a
 // dragged phase bar stays where it was dropped), rolled back on error.
+export interface EngagementPhaseDateUpdate {
+    id: string;
+    planned_start?: string | null;
+    planned_end?: string | null;
+    /** Conditional save (Undo): the phase must still have these dates, or the
+     *  backend refuses the whole request with 409. */
+    expected_planned_start?: string | null;
+    expected_planned_end?: string | null;
+}
+
 export function useUpdateEngagementPhases() {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: async ({ engagementId, phases }: { engagementId: string; phases: { id: string; planned_start?: string | null; planned_end?: string | null }[] }) => {
+        mutationFn: async ({ engagementId, phases }: { engagementId: string; phases: EngagementPhaseDateUpdate[] }) => {
             const { data } = await api.put<EngagementPhase[]>(`/engagements/${engagementId}/phases`, phases);
             return data;
         },

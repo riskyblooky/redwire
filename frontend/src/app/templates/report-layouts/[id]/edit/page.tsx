@@ -70,6 +70,7 @@ import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useSnapshotDirty } from '@/lib/hooks/use-snapshot-dirty';
 import { Spinner } from '@/components/ui/spinner';
+import { QueryError } from '@/components/ui/query-error';
 
 const TiptapEditor = dynamic(() => import('@/components/ui/tiptap-editor'), { ssr: false });
 
@@ -166,7 +167,7 @@ export default function ReportLayoutTemplateEditPage() {
     const templateId = params?.id as string;
     const isNew = templateId === 'new';
 
-    const { data: existingTemplate, isLoading } = useReportLayoutTemplate(isNew ? undefined : templateId);
+    const { data: existingTemplate, isLoading, isError: loadFailed, error: loadError, refetch: refetchRecord } = useReportLayoutTemplate(isNew ? undefined : templateId);
     const createTemplate = useCreateReportLayoutTemplate();
     const updateTemplate = useUpdateReportLayoutTemplate();
 
@@ -291,6 +292,17 @@ export default function ReportLayoutTemplateEditPage() {
 
     const selectedSection = selectedSectionIdx !== null ? sections[selectedSectionIdx] : null;
     const isPending = createTemplate.isPending || updateTemplate.isPending;
+
+    // A failed load must not fall through to an empty form (Save would
+    // overwrite the template with it).
+    if (!isNew && loadFailed) {
+        return (
+            <DashboardLayout>
+                <QueryError title="Couldn't load this report layout" error={loadError} onRetry={() => { void refetchRecord(); }}
+                    action={<Button variant="outline" size="sm" onClick={() => router.push('/templates?tab=report-layouts')}>Back to templates</Button>} />
+            </DashboardLayout>
+        );
+    }
 
     if (!isNew && isLoading) {
         return (

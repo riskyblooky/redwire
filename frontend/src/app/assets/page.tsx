@@ -39,6 +39,7 @@ import { useAssetFacets, useAssetsPage, useDeleteAsset } from '@/lib/hooks/use-a
 import type { Asset } from '@/lib/types';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { type ParamSpec } from '@/lib/list-params';
 import {
     ASSET_FILTERS, clearedFilters, filterKeys, filtersToApiParams, hasActiveFilters, pruneFilters, type AssetFilters,
@@ -150,7 +151,7 @@ function AssetsList() {
     const router = useRouter();
     const spec = useMemo(() => assetsPageSpec(), []);
     const [p, setP] = useListParams(spec);
-    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
+    const paging = useListPaging({ maxRows: LIST_ROW_CAPS.assets.max, page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
     const [searchTerm, setSearchTerm] = useState(p.q);
     const debouncedSearch = useDebounce(searchTerm, 300);
     useEffect(() => { if (debouncedSearch !== p.q) setP({ q: debouncedSearch }); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -239,7 +240,7 @@ function AssetsList() {
                 </>} />
                 <PageReminder slot="page.assets" />
 
-                <SavedViewsBar resource="assets" />
+                <SavedViewsBar resource="assets" explicit={{ sort: p.sort, dir: p.dir }} />
 
                 {/* Search and Filters */}
                 <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">

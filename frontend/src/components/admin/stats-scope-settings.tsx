@@ -16,9 +16,10 @@ import { Globe, Save, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
+import { QueryError } from '@/components/ui/query-error';
 
 export function StatsScopeSettings() {
-    const { data, isLoading } = useStatsScopeMode();
+    const { data, isLoading, isError, error, refetch } = useStatsScopeMode();
     const update = useUpdateStatsScopeMode();
     const canManage = useGlobalPermission('manage_stats_pages');
 
@@ -56,6 +57,10 @@ export function StatsScopeSettings() {
             </CardHeader>
             <CardContent className="space-y-4">
                 {!canManage && <ReadOnlyNotice permission="manage_stats_pages" />}
+                {isError ? (
+                    // Not the form: its defaults would be saved over the real setting.
+                    <QueryError title="Couldn't load the stats scope setting" error={error} onRetry={() => { void refetch(); }} />
+                ) : (<>
                 <div className="flex items-end gap-3">
                     <div className="flex-1 max-w-sm">
                         <Select
@@ -122,6 +127,7 @@ export function StatsScopeSettings() {
                         </>
                     )}
                 </div>
+                </>)}
             </CardContent>
         </Card>
     );

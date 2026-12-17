@@ -32,6 +32,7 @@ import {
 } from '@/lib/hooks/use-detection-results';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 import { pluralize } from '@/lib/utils';
+import { QueryError } from '@/components/ui/query-error';
 
 const ASSESSED_OUTCOMES: DetectionOutcome[] = ['detected', 'partial', 'missed'];
 
@@ -63,7 +64,7 @@ function LabelInput({ result, disabled, onSave }: {
 }
 
 export function DetectionResultSettings() {
-    const { data, isLoading } = useDetectionResultCatalog();
+    const { data, isLoading, isError, error, refetch } = useDetectionResultCatalog();
     const canManage = useGlobalPermission('manage_site_settings');
     const create = useCreateDetectionResult();
     const update = useUpdateDetectionResult();
@@ -134,7 +135,9 @@ export function DetectionResultSettings() {
             </CardHeader>
             <CardContent className="space-y-3">
                 {!canManage && <ReadOnlyNotice permission="manage_site_settings" />}
-                {isLoading ? <Spinner /> : (
+                {isError ? (
+                    <QueryError title="Couldn't load the detection results" error={error} onRetry={() => { void refetch(); }} />
+                ) : isLoading ? <Spinner /> : (
                     <div className="rounded-lg border border-slate-800 divide-y divide-slate-800">
                         {results.map((r, i) => (
                             <div key={r.key} className="grid grid-cols-[auto_auto_minmax(8rem,1fr)_11rem_auto] items-center gap-2 p-2">

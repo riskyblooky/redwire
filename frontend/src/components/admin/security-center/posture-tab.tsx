@@ -8,15 +8,17 @@ import { CheckStatus, useRefreshPosture, useSecurityPosture } from '@/lib/hooks/
 import { CheckBadge, Panel, ago } from './shared';
 import { PageLoader } from '@/components/ui/spinner';
 import { useUiPreferences, useUpdateUiPreferences } from '@/lib/hooks/use-ui-preferences';
+import { QueryError } from '@/components/ui/query-error';
 
 const ORDER: Record<CheckStatus, number> = { fail: 0, warn: 1, info: 2, pass: 3 };
 const CATEGORIES = ['Secrets', 'Accounts', 'Identity', 'Platform', 'Configuration'];
 
 export function PostureTab() {
-    const { data, isLoading } = useSecurityPosture();
+    const { data, isLoading, isError, error, refetch } = useSecurityPosture();
     const refresh = useRefreshPosture();
     const { data: prefs } = useUiPreferences();
     const updatePrefs = useUpdateUiPreferences();
+    if (isError) return <QueryError title="Couldn't load the security posture" error={error} onRetry={() => { void refetch(); }} />;
     if (isLoading || !data) return <PageLoader size="lg" className="p-12" />;
 
     const groups = CATEGORIES

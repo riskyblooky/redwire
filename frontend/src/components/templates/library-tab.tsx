@@ -38,6 +38,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { useTemplateWorkflow } from '@/lib/hooks/use-template-workflow';
 import { type ParamSpec } from '@/lib/list-params';
 import { TEMPLATE_STATUS_ORDER, type TemplateLibrary } from '@/lib/template-status';
@@ -46,6 +47,7 @@ import { cn, parseUTCDate } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { formatDate } from '@/lib/dates';
 import { typeBadgeStyle } from '@/lib/type-style';
+import { QueryError } from '@/components/ui/query-error';
 
 /** What every library row has. */
 export interface LibraryItem {
@@ -106,7 +108,10 @@ export interface LibraryConfig<T extends LibraryItem> {
     groupAll: string;
     rowIcon?: ReactNode;
     extraColumn?: { header: string; className?: string; cell: (item: T) => ReactNode };
-    usePaged: (q: LibraryQuery) => { data?: { items: T[]; total: number }; isLoading: boolean; isFetching: boolean };
+    usePaged: (q: LibraryQuery) => {
+        data?: { items: T[]; total: number }; isLoading: boolean; isFetching: boolean;
+        isError: boolean; error: unknown; refetch: () => unknown;
+    };
     useSubmit: () => WorkflowMutation;
     useWithdraw: () => WorkflowMutation;
     useApprove: () => WorkflowMutation;
@@ -181,6 +186,7 @@ export function LibraryTab<T extends LibraryItem>({
     const mineOnly = p.mine === '1';
 
     const paging = useListPaging({
+        maxRows: LIST_ROW_CAPS.templateLibrary.max,
         page: p.page, size: p.size, setPage: (n) => set({ page: n } as never), setSize: (n) => set({ size: n } as never), resetKey: p,
     });
     const paged = c.usePaged({
@@ -347,6 +353,8 @@ export function LibraryTab<T extends LibraryItem>({
                                 q: p.q || undefined,
                                 status: status === 'ALL' ? undefined : status,
                                 mine: mineOnly,
+                                unused: unusedOnly || undefined,
+                                stale: staleOnly || undefined,
                                 ...(c.library === 'runbook'
                                     ? { runbook_type: p.cat || undefined }
                                     : { category: p.cat && p.cat !== c.groupAll ? [p.cat] : undefined }),
@@ -418,7 +426,9 @@ export function LibraryTab<T extends LibraryItem>({
                 )}
             </CardHeader>
             <CardContent>
-                {paged.isLoading ? (
+                {paged.isError ? (
+                    <QueryError title={`Couldn't load the ${c.noun}s`} error={paged.error} onRetry={() => { void paged.refetch(); }} />
+                ) : paged.isLoading ? (
                     <div className="flex items-center justify-center py-16">
                         <Spinner size="xl" className="text-primary" />
                     </div>

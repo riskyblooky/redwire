@@ -85,6 +85,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { QueryError } from '@/components/ui/query-error';
 import { Spinner } from '@/components/ui/spinner';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 import { activate } from '@/lib/a11y';
 
@@ -747,9 +748,9 @@ export default function ClientsPage() {
                     </div>
                     <CardContent className="pt-0">
                         {treeLoading ? (
-                            <div className="flex items-center justify-center py-12">
-                                <Spinner size="xl" className="text-primary" />
-                            </div>
+                            // The loaded list's box and row height, so the stats panel below stays put.
+                            <TableRowsSkeleton rows={8} header={false} rowClassName="h-12"
+                                className="space-y-0.5 max-h-[calc(100vh-460px)] min-h-[300px] overflow-hidden pr-1" label="Loading clients" />
                         ) : treeQuery.isError ? (
                             <QueryError title="Couldn't load clients" error={treeQuery.error} onRetry={() => { void treeQuery.refetch(); }} />
                         ) : filteredTree.length === 0 ? (

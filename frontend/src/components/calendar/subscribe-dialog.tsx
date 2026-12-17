@@ -24,6 +24,7 @@ import {
     Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger,
 } from '@/components/ui/dialog';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
+import { QueryError } from '@/components/ui/query-error';
 import { API_URL, apiErrorMessage } from '@/lib/api';
 import { copyText } from '@/lib/clipboard';
 import { formatDateTime } from '@/lib/dates';
@@ -75,13 +76,28 @@ export function SubscribeDialog() {
     const [open, setOpen] = useState(false);
     // The raw URL, only for the session that created it.
     const [freshUrl, setFreshUrl] = useState<string | null>(null);
-    const { data: status, isLoading } = useCalendarFeedToken(open);
+    const { data: status, isLoading, isError, error, refetch, isFetching } = useCalendarFeedToken(open);
+    // Whether a link exists is only known once the status has loaded; until
+    // then (loading, or a failed load) nothing may create or replace one,
+    // since creating a link replaces any existing one.
+    const known = !!status && !isError;
     const createToken = useCreateCalendarFeedToken();
     const updateToken = useUpdateCalendarFeedToken();
     const revokeToken = useRevokeCalendarFeedToken();
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
     const issue = async (regenerate: boolean) => {
+        if (!regenerate) {
+            // "Create" was offered because no link was active when the status
+            // loaded; check again so a link made since (another tab) isn't
+            // replaced without the regenerate warning.
+            const fresh = await refetch();
+            if (fresh.isError || !fresh.data) {
+                toast.error("Couldn't check for an existing subscribe link", { description: 'Nothing was changed. Try again.' });
+                return;
+            }
+            if (fresh.data.active) regenerate = true;
+        }
         if (regenerate) {
             const ok = await confirm({
                 title: 'Regenerate subscribe link',
@@ -112,7 +128,7 @@ export function SubscribeDialog() {
         }
     };
 
-    const active = !!status?.active;
+    const active = known && !!status?.active;
 
     return (
         <>
@@ -143,6 +159,9 @@ export function SubscribeDialog() {
                                 <CopyRow label="Calendar URL" value={freshUrl} />
                                 <CopyRow label="webcal:// link (Apple Calendar, Outlook desktop)" value={freshUrl.replace(/^https?:/, 'webcal:')} />
                             </div>
+                        ) : !known ? (
+                            <QueryError compact title="Couldn't load your subscribe link" error={error}
+                                onRetry={() => { void refetch(); }} />
                         ) : active ? (
                             <div className="rounded-md border border-slate-800 bg-slate-950 p-3 text-xs text-slate-400 space-y-1">
                                 <p className="text-slate-300 font-medium">You have a subscribe link.</p>
@@ -175,9 +194,10 @@ export function SubscribeDialog() {
                             </div>
                         )}
 
+                        {known && (
                         <div className="flex flex-wrap gap-2">
                             {!active ? (
-                                <Button onClick={() => issue(false)} disabled={createToken.isPending || isLoading}
+                                <Button onClick={() => issue(false)} disabled={createToken.isPending || isFetching}
                                     className="bg-primary hover:bg-primary/90">
                                     <Rss className="h-4 w-4 mr-2" /> Create subscribe link
                                 </Button>
@@ -194,6 +214,7 @@ export function SubscribeDialog() {
                                 </>
                             )}
                         </div>
+                        )}
 
                         <div className="grid gap-3 sm:grid-cols-2 text-xs text-slate-400">
                             <div className="rounded-md border border-slate-800 p-3 space-y-1">

@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 from database import get_db
 from auth.dependencies import get_current_user
-from auth.permissions import has_global_permission
+from auth.permissions import has_global_permission, has_global_permission_or_auditor
 from models.permission import Permission
 from models.user import User
 from utils.storage import storage_service
@@ -1518,6 +1518,20 @@ async def import_engagement(
             return None
         return (await db.execute(select(model.id).where(model.id == oid))).scalar_one_or_none()
 
+    async def visible_library_ids(model, ids, review_perm) -> set[str]:
+        """Of these template / runbook ids, the ones that exist here and the
+        importer can see (the library's own visibility: published, archived,
+        their own drafts, submissions they review). Provenance links to them
+        are kept on a same-instance restore; any other id is dropped."""
+        from models.template_status import TemplateStatus
+        from utils.template_workflow import visible_statuses_clause
+        ids = {i for i in ids if isinstance(i, str) and i}
+        if not ids:
+            return set()
+        can_review = await has_global_permission_or_auditor(current_user, review_perm, db)
+        clause = visible_statuses_clause(model, current_user.id, can_review, TemplateStatus.ARCHIVED)
+        return set((await db.execute(select(model.id).where(model.id.in_(ids), clause))).scalars().all())
+
     async def insert_parents_first(items: list[dict], build) -> None:
         """Self-referencing rows (test case / note hierarchy): pre-register
         ids, then insert level by level so each parent exists first. A
@@ -1663,6 +1677,50 @@ async def import_engagement(
                            **plain(Tag, tag_data, handled={"name", "entity_type"})))
                 await db.flush()
 
+        # ── 2b. Scan import history ──────────────────────────────────
+        # Before the records, so the assets, ports and findings an import
+        # created keep pointing at this engagement's copy of it.
+        from models.scan_import import ScanImport
+        scan_import_map: dict[str, str] = {}
+        for si in rows("scan_imports"):
+            if not isinstance(si.get("source_tool"), str):
+                continue
+            si_id = str(uuid.uuid4())
+            if isinstance(si.get("id"), str) and si["id"] and si["id"] not in scan_import_map:
+                scan_import_map[si["id"]] = si_id
+            db.add(ScanImport(id=si_id, engagement_id=eng_new_id, **plain(ScanImport, si),
+                              created_by=resolve_user(si.get("created_by")),
+                              updated_by=resolve_user(si.get("updated_by"))))
+        await db.flush()
+
+        def import_link(row) -> str | None:
+            """The row's scan import, as this engagement's copy (else none)."""
+            v = row.get("import_id")
+            return scan_import_map.get(v) if isinstance(v, str) else None
+
+        # Template / runbook provenance: kept when the template or runbook
+        # exists here and the importer can see it (a restore on the same
+        # instance), dropped otherwise (another instance's ids).
+        from models.finding_template import FindingTemplate
+        from models.testcase_template import TestCaseTemplate
+        from models.runbook import Runbook, RunbookItem
+        finding_template_ids = await visible_library_ids(
+            FindingTemplate, (f.get("source_template_id") for f in rows("findings")),
+            Permission.MANAGE_FINDING_TEMPLATES)
+        testcase_template_ids = await visible_library_ids(
+            TestCaseTemplate, (t.get("source_template_id") for t in rows("testcases")),
+            Permission.MANAGE_TESTCASE_TEMPLATES)
+        runbook_ids = await visible_library_ids(
+            Runbook, (t.get("source_runbook_id") for t in rows("testcases")), Permission.RUNBOOK_EDIT)
+        _item_ids = {t.get("source_runbook_item_id") for t in rows("testcases")
+                     if isinstance(t.get("source_runbook_item_id"), str)}
+        runbook_item_of: dict[str, str] = dict((await db.execute(
+            select(RunbookItem.id, RunbookItem.runbook_id).where(RunbookItem.id.in_(_item_ids))
+        )).all()) if _item_ids and runbook_ids else {}
+
+        def kept(v, allowed) -> str | None:
+            return v if isinstance(v, str) and v in allowed else None
+
         # ── 3. Assets + ports ────────────────────────────────────────
         from models.asset import Asset
         from models.asset_port import AssetPort
@@ -1693,6 +1751,7 @@ async def import_engagement(
                     a.get("asset_type") if isinstance(a.get("asset_type"), str) else None, db, fallback="Other",
                 ) or "Other",
                 identifier=ident,
+                import_id=import_link(a),
                 created_by=resolve_user(a.get("created_by")),
                 updated_by=resolve_user(a.get("updated_by")),
             ))
@@ -1710,7 +1769,7 @@ async def import_engagement(
                     id_map[p["id"]] = port_by_key[pkey]
                 continue
             port_by_key[pkey] = new_id(p["id"])
-            db.add(AssetPort(id=port_by_key[pkey], asset_id=asset_id, **plain(AssetPort, p)))
+            db.add(AssetPort(id=port_by_key[pkey], asset_id=asset_id, import_id=import_link(p), **plain(AssetPort, p)))
         await db.flush()
 
         # ── 4. Findings ──────────────────────────────────────────────
@@ -1738,6 +1797,8 @@ async def import_engagement(
                 status=_status(f.get("status")),
                 **plain(Finding, f, handled={"description"}),
                 description=f.get("description") if isinstance(f.get("description"), str) else "",
+                import_id=import_link(f),
+                source_template_id=kept(f.get("source_template_id"), finding_template_ids),
                 created_by=finding_author[fid],
                 updated_by=resolve_user(f.get("updated_by")),
             )
@@ -1757,6 +1818,8 @@ async def import_engagement(
             return v if isinstance(v, str) and v in detection else DETECTION_DEFAULT_KEY
 
         def _testcase(tc):
+            runbook_id = kept(tc.get("source_runbook_id"), runbook_ids)
+            item_id = tc.get("source_runbook_item_id") if isinstance(tc.get("source_runbook_item_id"), str) else None
             t = TestCase(
                 id=remap(tc["id"]),
                 engagement_id=eng_new_id,
@@ -1765,6 +1828,10 @@ async def import_engagement(
                 category=tc.get("category") if isinstance(tc.get("category"), str) and tc.get("category") else "Other",
                 description=tc.get("description") if isinstance(tc.get("description"), str) else "",
                 detection_result=_detection(tc.get("detection_result")),
+                source_template_id=kept(tc.get("source_template_id"), testcase_template_ids),
+                source_runbook_id=runbook_id,
+                # The item only with its own runbook.
+                source_runbook_item_id=item_id if item_id and runbook_item_of.get(item_id) == runbook_id else None,
                 created_by=resolve_user(tc.get("created_by")),
                 updated_by=resolve_user(tc.get("updated_by")),
             )
@@ -2013,15 +2080,7 @@ async def import_engagement(
                                vault_item_id=remap(r.get("vault_item_id")), asset_id=remap(r.get("asset_id"))))
         await db.flush()
 
-        # ── 10e. Scan import history ─────────────────────────────────
-        from models.scan_import import ScanImport
-        for si in rows("scan_imports"):
-            if not isinstance(si.get("source_tool"), str):
-                continue
-            db.add(ScanImport(id=str(uuid.uuid4()), engagement_id=eng_new_id, **plain(ScanImport, si),
-                              created_by=resolve_user(si.get("created_by")),
-                              updated_by=resolve_user(si.get("updated_by"))))
-        await db.flush()
+        # ── 10e. Scan import history: imported before the assets (2b) ──
 
         # ── 10f. Automation rules — imported DISABLED ────────────────
         # Rules send webhooks and e-mail. Enabled on import, an archive could

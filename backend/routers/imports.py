@@ -657,8 +657,11 @@ async def undo_import(
     say what was kept and why. Each record needs the permission its own
     delete needs (finding_delete / _any, asset_delete / _any, asset_edit /
     _any for a port on an asset that already existed); without it the
-    record is kept. Needs at least one of those to start. Runs once: a
-    second undo changes nothing and says so."""
+    record is kept. Needs at least one of those to start. Runs once it
+    has removed something: a second undo changes nothing and says so. An
+    undo that removed nothing (every record kept) isn't used up, so it can
+    be retried, e.g. by someone allowed to delete what was kept. Finding
+    records are listed only with finding_view."""
     from datetime import datetime
     from utils.import_undo import execute_undo, plan_undo, summary
 
@@ -683,6 +686,16 @@ async def undo_import(
                     " (or it ran before imports recorded what they created).",
         )
 
+    can_see_findings = await has_engagement_perm(current_user, scan.engagement_id, Permission.FINDING_VIEW, db)
+    visible = [d for d in plan.all() if can_see_findings or d.kind != "finding"]
+    if not any(d.removable for d in plan.all()):
+        # Nothing would be removed: leave the undo unused (retryable).
+        return ImportUndoResponse(
+            scan_import_id=scan_import_id,
+            message=summary(plan) + ". The undo wasn't used up; it can be run again.",
+            kept=[d.as_dict() for d in visible],
+        )
+
     await execute_undo(db, plan)
     scan.undone_at = datetime.utcnow()
     scan.undone_by = current_user.id
@@ -690,9 +703,11 @@ async def undo_import(
     message = summary(plan) + "."
     await db.commit()
 
-    removed = [d.as_dict() for d in plan.all() if d.removable]
-    kept = [d.as_dict() for d in plan.all() if not d.removable]
-    names = ", ".join(d["label"] for d in removed if d["kind"] != "port")
+    removed = [d.as_dict() for d in visible if d.removable]
+    kept = [d.as_dict() for d in visible if not d.removable]
+    # The activity log names what went (any finding removed here was the
+    # caller's to delete, so they could see it).
+    names = ", ".join(d.label for d in plan.all() if d.removable and d.kind != "port")
     await create_activity_log(
         db,
         engagement_id=engagement_id,

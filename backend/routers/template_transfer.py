@@ -56,7 +56,7 @@ from schemas.template_transfer import (
     TemplateImportApply, TemplateImportPreviewResponse, TemplateImportResultResponse,
     TemplateTransferDocument, normalize_name,
 )
-from utils import listing
+from utils import listing, template_revisions
 from utils.collaboration import create_activity_log
 from utils.template_workflow import review_required, visible_statuses_clause
 
@@ -287,6 +287,12 @@ async def _export_query(lib: str, body: TemplateExportRequest, user: User, db):
             q = q.where(model.status == body.status)
         if body.mine:
             q = q.where(model.created_by == user.id)
+        if body.unused or body.stale:
+            from models.finding import Finding
+            from models.testcase import TestCase
+            link = {"finding": Finding.source_template_id, "testcase": TestCase.source_template_id,
+                    "runbook": TestCase.source_runbook_id}[lib]
+            q = q.where(*template_revisions.library_filters(model, link, body.unused, body.stale))
         if lib == "runbook":
             if body.runbook_type:
                 q = q.where(Runbook.runbook_type == body.runbook_type)

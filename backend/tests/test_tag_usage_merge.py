@@ -126,6 +126,60 @@ async def test_merge_moves_dedupes_and_deletes_the_source(client, db_session, ma
     assert ("merged_tag", "tag") in await _actions(db_session, ids["dst"])
 
 
+async def test_merge_repoints_automation_rules(client, db_session, make_user, authenticate_as):
+    """D10: rules that add the merged tag, or test for it by name, use the
+    target after the merge (in the same transaction); others are untouched."""
+    from models.automation import AutomationRule
+    src, dst = await _tag(db_session), await _tag(db_session)
+    other = await _tag(db_session)
+    tc_src = await _tag(db_session, name=src.name, entity_type="testcase")  # same name, other kind
+    adder = AutomationRule(
+        id=str(uuid.uuid4()), name="adder", trigger_type="created_finding",
+        conditions=[{"field": "tags", "operator": "has_any", "value": f"{src.name.upper()}, {other.name}"}],
+        actions=[{"type": "add_tags", "tag_ids": [src.id, dst.id, other.id]},
+                 {"type": "notify_role", "role": "admin"}],
+    )
+    as_list = AutomationRule(
+        id=str(uuid.uuid4()), name="list value", trigger_type="updated_finding",
+        conditions=[{"field": "tags", "operator": "has_all", "value": [src.name, dst.name]},
+                    {"field": "severity", "operator": "equals", "value": src.name}],
+        actions=[],
+    )
+    testcase_rule = AutomationRule(
+        id=str(uuid.uuid4()), name="testcase rule", trigger_type="created_testcase",
+        conditions=[{"field": "tags", "operator": "has_any", "value": src.name}],
+        actions=[{"type": "add_tags", "tag_ids": [tc_src.id]}],
+    )
+    db_session.add_all([adder, as_list, testcase_rule])
+    admin = await make_user(role="admin")
+    await db_session.commit()
+    ids = dict(adder=adder.id, as_list=as_list.id, tc=testcase_rule.id, src=src.id, dst=dst.id,
+               other=other.id, tc_src=tc_src.id, src_name=src.name, dst_name=dst.name, other_name=other.name)
+    authenticate_as(admin)
+
+    r = await client.post(f"/tags/{ids['src']}/merge", json={"into_tag_id": ids["dst"]})
+    assert r.status_code == 200, r.text
+
+    db_session.expire_all()
+    rules = {r.id: r for r in (await db_session.execute(select(AutomationRule).where(
+        AutomationRule.id.in_([ids["adder"], ids["as_list"], ids["tc"]])))).scalars()}
+    a = rules[ids["adder"]]
+    assert a.actions[0]["tag_ids"] == [ids["dst"], ids["other"]]  # once each, order kept
+    assert a.actions[1] == {"type": "notify_role", "role": "admin"}
+    assert a.conditions[0]["value"] == f"{ids['dst_name']}, {ids['other_name']}"
+    b = rules[ids["as_list"]]
+    assert b.conditions[0]["value"] == [ids["dst_name"]]
+    assert b.conditions[1]["value"] == ids["src_name"]  # not a tags condition
+    # A test case rule reads test case tags: the finding tag merge leaves it alone.
+    c = rules[ids["tc"]]
+    assert c.conditions[0]["value"] == ids["src_name"] and c.actions[0]["tag_ids"] == [ids["tc_src"]]
+    r = (await db_session.execute(select(Tag).where(Tag.id == ids["dst"]))).scalar_one()
+    from models.discussion import ActivityLog
+    details = (await db_session.execute(select(ActivityLog.details).where(
+        ActivityLog.resource_id == ids["dst"], ActivityLog.action == "merged_tag"))).scalars().all()
+    assert any("2 automation rule(s)" in d for d in details)
+
+
 async def test_merge_reaches_records_the_merger_cannot_see(client, db_session, make_user, authenticate_as):
     src, dst = await _tag(db_session), await _tag(db_session)
     hidden = await _make_engagement(db_session)

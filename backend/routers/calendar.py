@@ -20,6 +20,7 @@ from datetime import datetime, time
 from utils.timeutil import utcnow, wall_clock
 from rate_limit import limiter
 from utils import calendar_feed
+from utils.security_events import record_security_event
 from utils import status_roles
 
 from schemas.page import Page
@@ -390,6 +391,7 @@ async def get_feed_token(
 
 @router.post("/feed-token", response_model=FeedTokenCreated, status_code=status.HTTP_201_CREATED)
 async def create_feed_token(
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -400,6 +402,7 @@ async def create_feed_token(
         raise permission_denied(Permission.CALENDAR_VIEW, "subscribe to the calendar")
     raw, digest = calendar_feed.new_token()
     row = await _own_feed_token(db, current_user)
+    regenerated = row is not None
     if row is None:
         row = CalendarFeedToken(user_id=current_user.id, created_by=current_user.id)
         db.add(row)
@@ -409,6 +412,9 @@ async def create_feed_token(
     row.updated_by = current_user.id
     await db.commit()
     await db.refresh(row)
+    # A long-lived bearer secret, like an API token: on the security log.
+    await record_security_event("calendar_feed_created", request=request, user=current_user,
+                                details={"regenerated": regenerated})
     return {**_token_status(row), "token": raw, "path": f"/calendar/feed/{raw}.ics"}
 
 
@@ -431,6 +437,7 @@ async def update_feed_token(
 
 @router.delete("/feed-token", status_code=status.HTTP_204_NO_CONTENT)
 async def revoke_feed_token(
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -441,6 +448,7 @@ async def revoke_feed_token(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No calendar feed to revoke")
     await db.delete(row)
     await db.commit()
+    await record_security_event("calendar_feed_revoked", request=request, user=current_user)
     return None
 
 

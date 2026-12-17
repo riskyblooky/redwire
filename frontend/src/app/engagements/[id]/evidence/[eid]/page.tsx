@@ -60,6 +60,7 @@ import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { formatDateTime } from '@/lib/dates';
 import { PinButton } from '@/components/layout/pin-button';
 import { useRecordVisit } from '@/lib/hooks/use-recents';
+import { QueryError } from '@/components/ui/query-error';
 
 export default function EvidenceDetailPage({ params }: { params: Promise<{ id: string; eid: string }> }) {
     const { id, eid } = useParams(params);
@@ -91,7 +92,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
     // Live content updates: a teammate's edit to this evidence refreshes it in place.
     useLiveInvalidate({ types: ['evidence'], id: eid, keys: [['evidence', eid]] });
 
-    const { data: exifData, isLoading: isLoadingExif } = useEvidenceExif(eid, evidence?.mime_type);
+    const { data: exifData, isLoading: isLoadingExif, isError: exifFailed, error: exifError, refetch: refetchExif } = useEvidenceExif(eid, evidence?.mime_type);
 
     const { confirm: confirmDialog, ConfirmDialog } = useConfirmDialog();
 
@@ -650,6 +651,8 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                                 <Spinner size="xs" />
                                                 Loading EXIF...
                                             </div>
+                                        ) : exifFailed ? (
+                                            <QueryError compact title="Couldn't read the EXIF data" error={exifError} onRetry={() => { void refetchExif(); }} />
                                         ) : exifData?.has_exif ? (
                                             <div className="grid grid-cols-1 gap-2 bg-slate-950/50 p-3 rounded-lg border border-slate-800">
                                                 {/* Prioritize important fields first */}

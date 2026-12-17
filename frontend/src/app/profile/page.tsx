@@ -70,6 +70,7 @@ import { copyText } from '@/lib/clipboard';
 import { downloadText } from '@/lib/download';
 import { Spinner } from '@/components/ui/spinner';
 import { track } from '@/lib/usage-features';
+import { QueryError } from '@/components/ui/query-error';
 
 const TABS = [
     { id: 'profile', label: 'Profile', icon: User },
@@ -1219,8 +1220,8 @@ function AppearanceCard() {
 // ═══════════════════════════════════════════════════════════════════
 
 function SkillsTab({ userId }: { userId: string | undefined }) {
-    const { data: categories = [], isLoading: catsLoading } = useSkillCategories();
-    const { data: userSkills = [], isLoading: skillsLoading } = useUserSkills(userId);
+    const { data: categories = [], isLoading: catsLoading, isError: catsFailed, error: catsError, refetch: refetchCats } = useSkillCategories();
+    const { data: userSkills = [], isLoading: skillsLoading, isError: skillsFailed, error: skillsError, refetch: refetchSkills } = useUserSkills(userId);
     const { data: averageSkills = [] } = useAverageSkills();
     const setMySkills = useSetMySkills();
 
@@ -1306,6 +1307,14 @@ function SkillsTab({ userId }: { userId: string | undefined }) {
     }, [categories, localLevels, averageSkills, localTargets]);
 
     const isLoading = catsLoading || skillsLoading;
+
+    // Not an all-zero grid: saving it would wipe the real levels.
+    if (catsFailed || skillsFailed) {
+        return (
+            <QueryError title="Couldn't load your skills" error={catsFailed ? catsError : skillsError}
+                onRetry={() => { void refetchCats(); void refetchSkills(); }} />
+        );
+    }
 
     if (isLoading) {
         return (

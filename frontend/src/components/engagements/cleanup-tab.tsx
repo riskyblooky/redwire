@@ -28,6 +28,7 @@ import { ResultCount } from '@/components/ui/result-count';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { type ParamSpec } from '@/lib/list-params';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { Label } from '@/components/ui/label';
@@ -90,6 +91,7 @@ import { cleanupStatusStyle, CLEANUP_ARTIFACT_TYPES, CLEANUP_STATUSES, cleanupAr
 import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
 import { track } from '@/lib/usage-features';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
 
 interface CleanupTabProps {
     engagementId: string;
@@ -127,7 +129,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
     // several lists); the sort default is the last one this browser used.
     const cleanupSpec = useMemo(() => cleanupListSpec(), []);
     const [cp, setCp] = useListParams(cleanupSpec, 'c_');
-    const paging = useListPaging({ page: cp.page, size: cp.size, setPage: (n) => setCp({ page: n }), setSize: (n) => setCp({ size: n }), resetKey: cp });
+    const paging = useListPaging({ maxRows: LIST_ROW_CAPS.cleanup.max, page: cp.page, size: cp.size, setPage: (n) => setCp({ page: n }), setSize: (n) => setCp({ size: n }), resetKey: cp });
     const [searchQuery, setSearchQuery] = useState(cp.q);
     const debouncedCleanupSearch = useDebounce(searchQuery, 300);
     useEffect(() => { if (debouncedCleanupSearch !== cp.q) setCp({ q: debouncedCleanupSearch }); }, [debouncedCleanupSearch]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -407,9 +409,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
 
                 {/* Table */}
                 {isLoading ? (
-                    <div className="flex justify-center py-20">
-                        <Spinner size="xl" className="text-indigo-500" />
-                    </div>
+                    <TableRowsSkeleton label="Loading cleanup artifacts" />
                 ) : loadFailed ? (
                     <QueryError title="Couldn't load cleanup artifacts" error={loadError} onRetry={() => { void refetch(); }} />
                 ) : filtered.length === 0 ? (

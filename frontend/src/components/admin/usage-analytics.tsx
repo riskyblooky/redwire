@@ -16,6 +16,7 @@ import {
     usePurgeUsageData, useUpdateUsageSettings, useUsageSettings, useUsageSummary, type UsageFeature,
 } from '@/lib/hooks/use-usage-analytics';
 import { ACTIONS, PAGES, featureInfo } from '@/lib/usage-features';
+import { QueryError } from '@/components/ui/query-error';
 
 const RANGES = [7, 30, 90, 365];
 
@@ -130,7 +131,7 @@ function UsageSettingsCard() {
 export function UsageAnalytics() {
     const [days, setDays] = useState(30);
     const [area, setArea] = useState('all');
-    const { data, isLoading, isFetching, refetch, dataUpdatedAt } = useUsageSummary(days);
+    const { data, isLoading, isFetching, isError, error, refetch, dataUpdatedAt } = useUsageSummary(days);
     const canManage = useGlobalPermission('manage_site_settings');
     const update = useUpdateUsageSettings();
 
@@ -234,8 +235,9 @@ export function UsageAnalytics() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-800">
+                                {isError && <tr><td colSpan={6}><QueryError title="Couldn't load the usage summary" error={error} onRetry={() => { void refetch(); }} /></td></tr>}
                                 {isLoading && <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">Loading…</td></tr>}
-                                {!isLoading && shown.length === 0 && (
+                                {!isLoading && !isError && shown.length === 0 && (
                                     <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">No usage counted in this range yet.</td></tr>
                                 )}
                                 {shown.map(f => (

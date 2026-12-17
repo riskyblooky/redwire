@@ -19,10 +19,13 @@ function useTemplateWorkflowQuery() {
 }
 
 /** Template status labels / colours and the per-library review policy
- *  (the built-in defaults until loaded). */
-export function useTemplateWorkflow(): TemplateWorkflow & { isLoading: boolean } {
-    const { data, isLoading } = useTemplateWorkflowQuery();
-    return { ...(data ?? DEFAULT_TEMPLATE_WORKFLOW), isLoading };
+ *  (the built-in defaults until loaded, or when the load failed: the
+ *  settings form checks ``isError`` so it never saves those defaults). */
+export function useTemplateWorkflow(): TemplateWorkflow & {
+    isLoading: boolean; isError: boolean; error: unknown; refetch: () => unknown;
+} {
+    const { data, isLoading, isError, error, refetch } = useTemplateWorkflowQuery();
+    return { ...(data ?? DEFAULT_TEMPLATE_WORKFLOW), isLoading, isError, error, refetch };
 }
 
 export function useUpdateTemplateWorkflow() {

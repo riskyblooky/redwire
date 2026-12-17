@@ -45,6 +45,7 @@ import { ACCENT_COLORS, TOOLTIP_STYLE } from '@/components/dashboard/chart-style
 import { parseDateOnly, pluralize } from '@/lib/utils';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 import { formatDate, formatDayMonth } from '@/lib/dates';
+import { QueryError } from '@/components/ui/query-error';
 
 // ── Constants ──────────────────────────────────────────────────────
 
@@ -237,7 +238,7 @@ const EMPTY_FORM: FormState = {
 
 export function WidgetManagement() {
     const canManage = useGlobalPermission('manage_dashboard_widgets');
-    const { data: widgets = [], isLoading } = useDashboardWidgets();
+    const { data: widgets = [], isLoading, isError, error, refetch } = useDashboardWidgets();
     const createWidget = useCreateWidget();
     const updateWidget = useUpdateWidget();
     const deleteWidget = useDeleteWidget();
@@ -466,6 +467,10 @@ export function WidgetManagement() {
 
     // Current sub-query's table schema
     const tSchema = schema?.schema?.[activeQuery.table];
+
+    if (isError) {
+        return <QueryError title="Couldn't load the widgets" error={error} onRetry={() => { void refetch(); }} />;
+    }
 
     if (isLoading) {
         return (

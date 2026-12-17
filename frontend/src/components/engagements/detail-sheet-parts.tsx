@@ -19,6 +19,7 @@ import { cn, parseUTCDate } from '@/lib/utils';
 import { Spinner } from '@/components/ui/spinner';
 import { TYPE_FALLBACK_HEX } from '@/lib/type-style';
 import { formatDateTime } from '@/lib/dates';
+import { QueryError } from '@/components/ui/query-error';
 
 /**
  * Radix Dialog locks body scroll even with modal={false}. While a non-modal
@@ -46,6 +47,8 @@ interface DetailSheetShellProps<T> {
     /** The sheet's record; the spinner shows while loading or while it's missing. */
     record: T | null | undefined;
     isLoading?: boolean;
+    /** The record's load error: shown instead of a spinner that never stops. */
+    error?: unknown;
     /** Screen-reader title while loading, e.g. "Loading asset details". */
     loadingTitle: string;
     /** Background class of the bar across the top (severity, type, category). */
@@ -58,7 +61,7 @@ interface DetailSheetShellProps<T> {
 }
 
 export function DetailSheetShell<T>({
-    open, onOpenChange, nonModal, record, isLoading, loadingTitle, accent, accentColor, children,
+    open, onOpenChange, nonModal, record, isLoading, error, loadingTitle, accent, accentColor, children,
 }: DetailSheetShellProps<T>) {
     useNonModalScrollUnlock(nonModal, open);
     return (
@@ -68,7 +71,12 @@ export function DetailSheetShell<T>({
                 nonModal={nonModal}
                 className="w-full sm:max-w-[40vw] bg-slate-950 border-slate-800 p-0 overflow-y-auto"
             >
-                {isLoading || record == null ? (
+                {record == null && error ? (
+                    <div className="flex items-center justify-center h-full">
+                        <VisuallyHidden><SheetTitle>{loadingTitle}</SheetTitle></VisuallyHidden>
+                        <QueryError title="Couldn't load this record" error={error} />
+                    </div>
+                ) : isLoading || record == null ? (
                     <div className="flex items-center justify-center h-full">
                         <VisuallyHidden><SheetTitle>{loadingTitle}</SheetTitle></VisuallyHidden>
                         <Spinner size="xl" label={loadingTitle} className="text-primary" />

@@ -61,6 +61,9 @@ import { VersionHistoryPanel } from '@/components/ui/version-history-panel';
 import { EngagementWriteGate, ownedPermission } from '@/components/auth/engagement-write-gate';
 import { useAuthStore } from '@/stores/auth-store';
 import { apiErrorMessage } from '@/lib/api';
+import {
+    hasTemplateTokens, resolveTemplateVariables, unresolvedSummary, type TemplateTextFields,
+} from '@/lib/hooks/use-template-variables';
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
 import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { UnsavedBadge } from '@/components/ui/unsaved-badge';
@@ -163,15 +166,35 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
         if (!meta?.autosaved) setIsDirty(true);
     };
 
-    const applyTemplate = (template: PickerTemplate) => {
+    const applyTemplate = async (template: PickerTemplate) => {
         if (template) {
+            // Template variables ({{ client.name }} …) are filled in by the
+            // backend, as on the new test case page; the raw tokens must never
+            // be saved into the test case (they'd reach the report).
+            let text: TemplateTextFields = {
+                title: template.title, description: template.description,
+                steps: template.steps, expected_result: template.expected_result,
+            };
+            const engagementId = formData.engagement_id || testcase?.engagement_id;
+            if (Object.values(text).some(hasTemplateTokens)) {
+                if (!engagementId) { toast.error("Couldn't fill in the template variables"); return; }
+                try {
+                    const r = await resolveTemplateVariables(engagementId, text);
+                    text = { ...text, ...r.fields };
+                    const msg = unresolvedSummary(r);
+                    if (msg) toast.warning(msg);
+                } catch (error) {
+                    toast.error(apiErrorMessage(error, "Couldn't fill in the template variables; the template wasn't applied"));
+                    return;
+                }
+            }
             setFormData(prev => ({
                 ...prev,
-                title: template.title,
+                title: text.title ?? template.title,
                 category: template.category ?? '', // always set on a test-case template
-                description: template.description,
-                steps: template.steps || '',
-                expected_result: template.expected_result || '',
+                description: text.description ?? template.description,
+                steps: text.steps || '',
+                expected_result: text.expected_result || '',
                 attack_technique_ids: (template.attack_technique_ids?.length ?? 0) > 0
                     ? template.attack_technique_ids
                     : prev.attack_technique_ids,

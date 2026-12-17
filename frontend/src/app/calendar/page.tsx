@@ -101,6 +101,7 @@ import { formatDate, formatDateTime, formatTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 import { activate } from '@/lib/a11y';
 import { ENGAGEMENT_PHASE, ENGAGEMENT_DEFAULT_TILE } from '@/lib/engagement-phase';
+import { QueryError } from '@/components/ui/query-error';
 
 
 /** The event in the detail dialog: a feed item, or an engagement picked from search (its dates may be unset). */
@@ -188,7 +189,7 @@ export default function CalendarPage() {
         ? [currentUser.id]
         : filterUserIds.length > 0 ? filterUserIds : undefined;
 
-    const { data: feed = [], isLoading } = useCalendarFeed(
+    const { data: feed = [], isLoading, isError: feedFailed, error: feedError, refetch: refetchFeed } = useCalendarFeed(
         viewStart, viewEnd, effectiveFilterIds
     );
     const { data: allEngagements = [] } = useEngagements();
@@ -521,7 +522,14 @@ export default function CalendarPage() {
                 <div className="grid lg:grid-cols-4 gap-6">
                     <div className="lg:col-span-3">
                         <div className="relative">
-                            {isLoading && (
+                            {feedFailed ? (
+                                // An empty grid would read as a free calendar.
+                                <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-xs z-10 flex items-center justify-center rounded-lg">
+                                    <div className="rounded-lg border border-slate-800 bg-card px-6">
+                                        <QueryError title="Couldn't load the calendar" error={feedError} onRetry={() => { void refetchFeed(); }} />
+                                    </div>
+                                </div>
+                            ) : isLoading && (
                                 <div className="absolute inset-0 bg-slate-950/20 backdrop-blur-xs z-10 flex items-center justify-center rounded-lg">
                                     <Spinner size="xl" className="text-primary" />
                                 </div>

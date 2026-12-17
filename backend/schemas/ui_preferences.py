@@ -12,7 +12,7 @@ never a URL with a scheme or host.
 from __future__ import annotations
 
 import re
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -91,6 +91,64 @@ class UiPreferencesUpdate(BaseModel):
         if v is not None and len(set(v)) != len(v):
             raise ValueError("each quick action can be picked once")
         return v
+
+
+class PinRef(BaseModel):
+    """A pin by identity: (kind, key)."""
+    model_config = ConfigDict(extra="forbid")
+
+    kind: PinKind
+    key: str = Field(min_length=1, max_length=SLUG)
+
+
+class PinAddOp(BaseModel):
+    """Pin ``item`` at the end; already pinned is a no-op."""
+    model_config = ConfigDict(extra="forbid")
+    op: Literal["pin_add"]
+    item: PinnedItem
+
+
+class PinRemoveOp(PinRef):
+    """Unpin; not pinned is a no-op."""
+    op: Literal["pin_remove"]
+
+
+class PinRelabelOp(PinRef):
+    """Refresh a pin's label (and engagement line); not pinned is a no-op.
+    ``engagement_name`` left out keeps the stored one; null clears it."""
+    op: Literal["pin_relabel"]
+    label: str = Field(min_length=1, max_length=NAME)
+    engagement_name: Optional[str] = Field(None, min_length=1, max_length=NAME)
+
+
+class PinMoveOp(PinRef):
+    """Move a pin to just after ``after`` (null: to the top). A pin or anchor
+    that isn't in the stored list is a no-op."""
+    op: Literal["pin_move"]
+    after: Optional[PinRef] = None
+
+
+class SectionCollapseOp(BaseModel):
+    """Collapse or expand one sidebar section (a set, not a toggle)."""
+    model_config = ConfigDict(extra="forbid")
+    op: Literal["section_collapse"]
+    section: SidebarSection
+    collapsed: bool
+
+
+UiPreferencesOp = Annotated[
+    Union[PinAddOp, PinRemoveOp, PinRelabelOp, PinMoveOp, SectionCollapseOp],
+    Field(discriminator="op"),
+]
+
+
+class UiPreferencesOps(BaseModel):
+    """POST /users/me/preferences/ops: operations applied, in order, to the list
+    as stored now (not to the caller's copy), so edits from two browsers or
+    tabs don't overwrite each other."""
+    model_config = ConfigDict(extra="forbid")
+
+    ops: list[UiPreferencesOp] = Field(min_length=1, max_length=MAX_PINS)
 
 
 class PinnedItemResponse(ResponseModel):

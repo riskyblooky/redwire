@@ -2,10 +2,12 @@
 
 /**
  * Templates → Word Templates: customer .docx report templates (docxtpl /
- * Jinja). Upload, replace, edit, make default and delete need
- * manage_report_layout_templates; listing, downloading and the variable
- * reference need template_view. The reference is the backend's single list
- * of variables (GET /report-docx-templates/variables).
+ * Jinja). Same permissions as report themes and layout templates: upload,
+ * replace, edit, make default and delete need manage_report_layout_templates;
+ * listing, downloading and the variable reference are open to anyone signed
+ * in. A client the reader can't see comes back hidden (`client_hidden`, no
+ * id or name). The reference is the backend's single list of variables
+ * (GET /report-docx-templates/variables).
  */
 
 import { useMemo, useState } from 'react';
@@ -36,6 +38,7 @@ import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { QueryError } from '@/components/ui/query-error';
 
 const NO_CLIENT = '_none';
 
@@ -137,7 +140,7 @@ function UploadDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
                     </div>
                 </div>
                 <DialogFooter>
-                    <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+                    <Button type="button" variant="outline" onClick={() => { reset(); onOpenChange(false); }}>Cancel</Button>
                     <Button type="submit" disabled={upload.isPending} className="bg-primary hover:bg-primary/90 text-white gap-2">
                         {upload.isPending ? <Spinner /> : <Upload className="h-4 w-4" />} Upload
                     </Button>
@@ -151,20 +154,28 @@ function UploadDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
 function ReplaceDialog({ template, onClose }: { template: ReportDocxTemplate | null; onClose: () => void }) {
     const replace = useReplaceDocxTemplateFile();
     const [file, setFile] = useState<File | null>(null);
+    // The picked file belongs to one target. Every close path (Cancel, Esc,
+    // success) clears `template` in the parent, so resetting whenever the
+    // target changes means a file picked for A can never be sent to B.
+    const [pickedFor, setPickedFor] = useState<string | null>(null);
+    const targetId = template?.id ?? null;
+    if (pickedFor !== targetId) {
+        setPickedFor(targetId);
+        setFile(null);
+    }
     const submit = async () => {
         if (!template || !file) { toast.error('Choose a .docx file'); return; }
         try {
             const t = await replace.mutateAsync({ id: template.id, file });
             if (t.validation_status === 'warning') toast.warning('File replaced with warnings', { description: t.validation_error ?? undefined });
             else toast.success('Template file replaced');
-            setFile(null);
             onClose();
         } catch (e) {
             toast.error(apiErrorMessage(e, 'Replace failed'));
         }
     };
     return (
-        <Dialog open={!!template} onOpenChange={(o) => { if (!o) { setFile(null); onClose(); } }}>
+        <Dialog open={!!template} onOpenChange={(o) => { if (!o) onClose(); }}>
             <DialogContent className="bg-card border-border sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>Replace file</DialogTitle>
@@ -191,17 +202,23 @@ function EditDialog({ template, onClose }: { template: ReportDocxTemplate | null
     const [description, setDescription] = useState('');
     const [clientId, setClientId] = useState<string | null>(null);
     const [loadedFor, setLoadedFor] = useState<string | null>(null);
-    if (template && loadedFor !== template.id) {
-        setLoadedFor(template.id);
-        setName(template.name);
-        setDescription(template.description ?? '');
-        setClientId(template.client_id);
+    // Reload the fields from the record on every open, and forget them on
+    // every close (Cancel, Esc or Save all clear `template` in the parent),
+    // so reopening never shows abandoned edits.
+    const targetId = template?.id ?? null;
+    if (loadedFor !== targetId) {
+        setLoadedFor(targetId);
+        setName(template?.name ?? '');
+        setDescription(template?.description ?? '');
+        setClientId(template?.client_id ?? null);
     }
     const submit = async () => {
         if (!template) return;
         if (!name.trim()) { toast.error('Give the template a name'); return; }
         try {
-            await update.mutateAsync({ id: template.id, data: { name: name.trim(), description: description.trim() || null, client_id: clientId } });
+            // A link to a client the user can't see stays unless they pick another one.
+            const client = template.client_hidden && clientId === null ? {} : { client_id: clientId };
+            await update.mutateAsync({ id: template.id, data: { name: name.trim(), description: description.trim() || null, ...client } });
             toast.success('Template updated');
             onClose();
         } catch (e) {
@@ -209,7 +226,7 @@ function EditDialog({ template, onClose }: { template: ReportDocxTemplate | null
         }
     };
     return (
-        <Dialog open={!!template} onOpenChange={(o) => { if (!o) { setLoadedFor(null); onClose(); } }}>
+        <Dialog open={!!template} onOpenChange={(o) => { if (!o) onClose(); }}>
             <DialogContent className="bg-card border-border sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>Edit Word template</DialogTitle>
@@ -228,6 +245,9 @@ function EditDialog({ template, onClose }: { template: ReportDocxTemplate | null
                     <div className="space-y-1.5">
                         <Label>Client</Label>
                         <ClientSelect value={clientId} onChange={setClientId} />
+                        {template?.client_hidden && clientId === null && (
+                            <p className="text-xs text-muted-foreground">Linked to a client you can&apos;t see. The link stays unless you pick another client.</p>
+                        )}
                     </div>
                 </div>
                 <DialogFooter>
@@ -259,7 +279,7 @@ async function copy(text: string) {
 
 /** Searchable reference of every template variable, with copyable snippets. */
 export function DocxVariableReference() {
-    const { data, isLoading, isError } = useDocxTemplateVariables();
+    const { data, isLoading, isError, error, refetch } = useDocxTemplateVariables();
     const [q, setQ] = useState('');
     const rows = useMemo(() => {
         const all = data?.variables ?? [];
@@ -286,7 +306,7 @@ export function DocxVariableReference() {
             </CardHeader>
             <CardContent className="space-y-3">
                 {isLoading ? <PageLoader size="lg" /> : isError ? (
-                    <p className="text-sm text-muted-foreground">The reference could not be loaded.</p>
+                    <QueryError title="Couldn't load the field reference" error={error} onRetry={() => { void refetch(); }} />
                 ) : (
                     <>
                         {!q && (
@@ -340,7 +360,7 @@ export function DocxVariableReference() {
 
 export function WordTemplatesTab() {
     const canManage = useGlobalPermission('manage_report_layout_templates');
-    const { data: templates = [], isLoading } = useReportDocxTemplates();
+    const { data: templates = [], isLoading, isError, error, refetch } = useReportDocxTemplates();
     const update = useUpdateDocxTemplate();
     const del = useDeleteDocxTemplate();
     const validate = useValidateDocxTemplate();
@@ -412,7 +432,9 @@ export function WordTemplatesTab() {
                     </div>
                 </CardHeader>
                 <CardContent>
-                    {isLoading ? <PageLoader size="lg" /> : filtered.length === 0 ? (
+                    {isError ? (
+                        <QueryError title="Couldn't load the Word templates" error={error} onRetry={() => { void refetch(); }} />
+                    ) : isLoading ? <PageLoader size="lg" /> : filtered.length === 0 ? (
                         <div className="text-center py-12">
                             <FileText className="h-10 w-10 text-slate-700 mx-auto mb-3" />
                             <p className="text-slate-500">
@@ -444,7 +466,7 @@ export function WordTemplatesTab() {
                                                     {t.description || t.original_filename}
                                                 </p>
                                             </TableCell>
-                                            <TableCell className="text-sm text-slate-400">{t.client_name ?? <span className="text-slate-600">Global</span>}</TableCell>
+                                            <TableCell className="text-sm text-slate-400">{t.client_name ?? <span className="text-slate-600">{t.client_hidden ? 'A client you can\u2019t see' : 'Global'}</span>}</TableCell>
                                             <TableCell className="text-center">
                                                 {t.is_default && <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20 text-xs">Default</Badge>}
                                             </TableCell>

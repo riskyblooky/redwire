@@ -14,6 +14,7 @@ import { SEVERITY_BADGE as SEVERITY_COLORS } from '@/lib/severity';
 import { computeLineDiff } from '@/lib/line-diff';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDateTime } from '@/lib/dates';
+import { QueryError } from '@/components/ui/query-error';
 
 // Human-readable field labels
 const FIELD_LABELS: Record<string, string> = {
@@ -157,7 +158,7 @@ export function VersionHistoryPanel({ entityType, entityId, currentData, liveEdi
     const [diffOpen, setDiffOpen] = useState(false);
 
     const { data: versions = [], isLoading } = useVersionHistory(entityType, entityId);
-    const { data: selectedVersion, isLoading: snapshotLoading } = useVersionSnapshot(
+    const { data: selectedVersion, isLoading: snapshotLoading, isError: snapshotFailed, error: snapshotError, refetch: refetchSnapshot } = useVersionSnapshot(
         entityType, entityId, selectedVersionId,
     );
 
@@ -311,7 +312,9 @@ export function VersionHistoryPanel({ entityType, entityId, currentData, liveEdi
                         )}
                     </DialogHeader>
 
-                    {snapshotLoading ? (
+                    {snapshotFailed ? (
+                        <QueryError title="Couldn't load this version" error={snapshotError} onRetry={() => { void refetchSnapshot(); }} />
+                    ) : snapshotLoading ? (
                         <div className="flex items-center justify-center py-20">
                             <Spinner size="lg" className="text-primary" />
                         </div>

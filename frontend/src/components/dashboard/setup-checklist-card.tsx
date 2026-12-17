@@ -17,6 +17,23 @@ import { cn } from '@/lib/utils';
 
 export const SETUP_CHECKLIST_PERMISSION = 'view_security_center';
 
+/**
+ * True until the card knows whether it will show. The dashboard holds its
+ * grid until then, so the card (about 380px tall) never arrives after the
+ * widgets and pushes them down. Viewers without the permission wait only
+ * for the permission list, which the shell has already fetched; holders wait
+ * for one more request, made in parallel with the dashboard's own.
+ */
+export function useSetupChecklistPending(): boolean {
+    const perms = useGlobalPermissions();
+    const allowed = !!perms.data?.includes(SETUP_CHECKLIST_PERMISSION);
+    const checklist = useSetupChecklist(allowed);
+    const prefs = useUiPreferences();
+    if (perms.isPending) return true;
+    if (!allowed) return false;
+    return checklist.isPending || prefs.isPending;
+}
+
 export function SetupChecklistCard() {
     const { data: perms = [] } = useGlobalPermissions();
     const allowed = perms.includes(SETUP_CHECKLIST_PERMISSION);

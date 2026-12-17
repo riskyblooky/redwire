@@ -13,6 +13,7 @@ import ThreadCard from './thread-card';
 import NewThreadDialog from './new-thread-dialog';
 import { Spinner } from '@/components/ui/spinner';
 import type { User } from '@/lib/types';
+import { QueryError } from '@/components/ui/query-error';
 
 interface DiscussionSectionProps {
     engagementId: string;
@@ -45,7 +46,7 @@ export default function DiscussionSection({
         resource_id: resourceId,
     }), [engagementId, resourceType, resourceId]);
 
-    const { data: threads = [], isLoading } = useThreads(threadsParams);
+    const { data: threads = [], isLoading, isError, error, refetch } = useThreads(threadsParams);
 
     // Listen for real-time discussion updates via WS
     useCollaboration({
@@ -154,7 +155,9 @@ export default function DiscussionSection({
 
             {!isCollapsed && (
                 <CardContent>
-                    {isLoading ? (
+                    {isError ? (
+                        <QueryError title="Couldn't load the discussion" error={error} onRetry={() => { void refetch(); }} />
+                    ) : isLoading ? (
                         <div className="flex items-center justify-center py-12">
                             <Spinner size="lg" className="text-primary" />
                         </div>

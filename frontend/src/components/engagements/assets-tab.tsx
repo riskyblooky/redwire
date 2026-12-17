@@ -32,6 +32,7 @@ import { toast } from 'sonner';
 import { useAssetsPage, useAssetFacets, useEngagementAssetLinks, useUpdateAsset, useDeleteAsset, useAssetPortFilters } from '@/lib/hooks/use-assets';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { useListPaging } from '@/lib/hooks/use-list-paging';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { useConfigurableTypes, useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
@@ -75,11 +76,12 @@ import {
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { Spinner, PageLoader } from '@/components/ui/spinner';
+import { Spinner } from '@/components/ui/spinner';
 import { assetTypeIcon, typeBadgeStyle } from '@/lib/type-style';
 import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 import { activate } from '@/lib/a11y';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
 
 // ── Constants ────────────────────────────────────────────────────────
 /** "IP Address" / "ip_address" → IP_ADDRESS: stored types are the configured
@@ -451,7 +453,7 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
     // several lists); the sort default is the last one this browser used.
     const listSpec = useMemo(() => assetListSpec(), []);
     const [p, setP] = useListParams(listSpec, 'a_');
-    const paging = useListPaging({ page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
+    const paging = useListPaging({ maxRows: LIST_ROW_CAPS.assets.max, page: p.page, size: p.size, setPage: (n) => setP({ page: n }), setSize: (n) => setP({ size: n }), resetKey: p });
     const [sheet, setSheet] = useListParams(SHEET_SPEC);
 
     // Search (with port: / service: / version: tokens) is typed: keep the
@@ -835,7 +837,7 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
 
             <CardContent>
                 {isLoading ? (
-                    <PageLoader size="lg" className="py-8" />
+                    <TableRowsSkeleton label="Loading assets" />
                 ) : loadFailed ? (
                     <QueryError title="Couldn't load assets" error={loadError} onRetry={() => { void refetchList(); }} />
                 ) : assets.length === 0 ? (

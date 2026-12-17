@@ -176,6 +176,7 @@ tab.
 With `manage_tags` you can create, edit and delete tags, and **Merge into…**
 another tag of the same kind: every record carrying the first tag carries the
 second instead (once, if it already had both) and the first tag is deleted.
+Automation rules that add the first tag or test for it switch to the second.
 Deleting or merging a tag affects every record that carries it, including ones
 in engagements you can't view; the confirmation says how many you can see.
 Tag changes are recorded in the activity log.
@@ -327,8 +328,10 @@ pre-scoped, upload the file, review the **preview**, then commit.
   untouched. Each record needs the permission its own delete needs
   (`finding_delete`, `asset_delete`, or `asset_edit` for a port on an
   existing asset; the `_any` variant for someone else's); without it the
-  record is kept. An import can be undone once; it is recorded in the
-  activity log. Imports from before this release recorded nothing, so there
+  record is kept. An import can be undone once it has removed something; an
+  undo that kept everything leaves it available, e.g. for someone allowed to
+  delete what was kept. Findings are listed only if you can view findings.
+  The undo is recorded in the activity log. Imports from before this release recorded nothing, so there
   is nothing to undo for them.
 
 ## <span class="rw-icon rw-icon-CalendarDays text-primary"></span> Planning, scheduling & calendar
@@ -369,7 +372,9 @@ flowchart LR
   (Ctrl+Shift+←/→ moves the end), then Enter to save or Escape to cancel. Or
   select it and use *Reschedule…* in the side panel. You can only reschedule
   engagements you can edit, and completed ones stay locked. Moving an
-  engagement moves its phases too.
+  engagement moves its phases too, in the same save. *Undo* only puts the old
+  dates back while the engagement still has the ones you set; if someone
+  changed them since, it says so and leaves their change.
 - **Moving one phase** — a Gantt row with phases has a chevron next to its
   name; click it to show each phase on its own line. Drag a phase bar to move
   that phase, or drag its edges to change its start or end; the same snapping,
@@ -400,7 +405,9 @@ flowchart LR
     hide client names. The link is shown once; *Regenerate* replaces it (the
     old one stops working) and *Revoke* turns it off. Anyone with the link can
     read the calendar, so treat it like a password. It stops working if your
-    account is disabled or you lose `calendar_view`. Subscribed calendars
+    account is disabled or you lose `calendar_view`, and it is revoked (like
+    API tokens) when you change your password or turn 2FA on or off: subscribe
+    again afterwards. Creating and revoking it is on the security log. Subscribed calendars
     refresh on their own schedule: hours for Outlook, up to a day for Google.
 
 ## <span class="rw-icon rw-icon-FileText text-green-400"></span> Reports
@@ -681,7 +688,8 @@ trips on the sample data (a misspelt variable, say) is kept with a **Warnings**
 badge, which you can click to read. **Make default** picks the template used
 when nobody chooses one; with no default the starter is used. Link a template
 to a **client** and it's listed (and preselected) first when you generate for
-that client's engagements.
+that client's engagements. Everyone signed in can see and download the
+library, like report themes and layouts; a client you can't see isn't named.
 
 The **Template reference** panel under the list has every variable, with a
 description, an example, and a snippet you can click to copy.
@@ -819,7 +827,8 @@ email, add tags). **Org Rules** need `automation_view` to see and
 - **History tab.** Every rule's runs in one list, newest first: org rules
   if you have `automation_view`, plus your own personal rules. Filter by
   status, org or personal, or search by rule name or the record it fired
-  on; pick a rule (or click its name in the table) to see only its runs.
+  on. A run on a record you can't open (another engagement, or a type you
+  can't view there) shows no record name, and search doesn't match it; pick a rule (or click its name in the table) to see only its runs.
   The tab shows how many runs are recorded.
 - **Test (dry run).** **Test** (needs `automation_edit`) evaluates the rule
   against a recent matching event you can see, or, for a time-based

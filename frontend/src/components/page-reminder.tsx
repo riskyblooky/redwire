@@ -3,8 +3,10 @@
 /**
  * The reminder banner an admin sets per page or engagement tab
  * (Admin → Policies → Page reminders). Place it with the slot's key:
- * `<PageReminder slot="page.findings" />`. Renders nothing while loading or
- * when the slot is off. The user can hide it for the rest of the browser
+ * `<PageReminder slot="page.findings" />`. Renders nothing when the slot is
+ * off. The app shell fetches the reminders on its first mount and keeps the
+ * page hidden until they are known (components/layout/dashboard-layout.tsx),
+ * so a banner never arrives late and pushes the page down. The user can hide it for the rest of the browser
  * session; it comes back if the admin changes the text.
  */
 

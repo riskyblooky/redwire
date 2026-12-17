@@ -29,9 +29,49 @@ MAX_UNCOMPRESSED_BYTES = 150 * 1024 * 1024
 _DOCX_MAIN = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'
 _MACRO_TYPES = re.compile(r'macroEnabled|vbaProject|vbaData|ms-office\.vbaProject|ms-word\.(?:keyMapCustomizations|attachedToolbars)', re.I)
 _MACRO_NAMES = re.compile(r'(?:^|/)(?:vbaProject\.bin|vbaData\.xml|vbaProjectSignature\.bin|attachedToolbars\.bin)$', re.I)
-_EXTERNAL_REL = re.compile(rb'<Relationship\b[^>]*\bTargetMode="External"[^>]*>', re.I)
-_REL_TYPE = re.compile(rb'\bType="([^"]+)"')
-_REL_TARGET = re.compile(rb'\bTarget="([^"]*)"')
+# The .rels scan is linear in the part's size: it finds each TargetMode
+# with bytes.find, takes the enclosing tag from the last '<' before it to
+# the next '>', and resumes after that tag, so no byte is scanned twice
+# (attributes are read the same way). An earlier single pattern,
+# <Relationship[^>]*TargetMode="External"[^>]*>, rescanned to the end of the
+# part from every "<Relationship" with no closing '>': a few hundred bytes
+# of upload held a worker for seconds.
+_REL_START = re.compile(rb'<Relationship\b', re.I)
+_REL_EXTERNAL = re.compile(rb'\bTargetMode\s*=\s*"External"', re.I)
+_ATTR = {name: re.compile(rb'\b' + name + rb'="') for name in (b'Type', b'Target')}
+
+
+def _external_relationships(rels: bytes):
+    """The <Relationship> tags with TargetMode="External", in order."""
+    low = rels.lower()
+    floor, end = 0, -1
+    pos = low.find(b'targetmode')
+    while pos != -1:
+        if end < pos:
+            end = low.find(b'>', pos)
+            if end == -1:
+                return  # no tag closes after here
+        lt = low.find(b'<', pos, end)
+        if lt != -1:  # a new tag opens before this one closes
+            floor = lt
+            pos = low.find(b'targetmode', lt)
+            continue
+        start = low.rfind(b'<', floor, pos)
+        if start != -1:
+            tag = rels[start:end + 1]
+            if _REL_START.match(tag) and _REL_EXTERNAL.search(tag):
+                yield tag
+        floor = end + 1
+        pos = low.find(b'targetmode', floor)
+
+
+def _attr(tag: bytes, name: bytes) -> Optional[bytes]:
+    """The first ``name="..."`` value in one tag, or None."""
+    m = _ATTR[name].search(tag)
+    if not m:
+        return None
+    close = tag.find(b'"', m.end())
+    return tag[m.end():close] if close != -1 else None
 
 
 class TemplateRejected(ValueError):
@@ -54,7 +94,8 @@ class ValidationResult:
 
 def check_package(data: bytes, filename: Optional[str], max_bytes: int) -> list[str]:
     """Raise TemplateRejected unless ``data`` is an acceptable .docx.
-    Returns package-level warnings (external references)."""
+    Returns package-level warnings (external references). Blocking (it
+    reads the package): call from a worker thread."""
     name = (filename or '').strip().lower()
     if name.endswith(('.docm', '.dotm')):
         raise TemplateRejected('Macro-enabled documents (.docm / .dotm) are not accepted. Save the template as a .docx.')
@@ -106,14 +147,13 @@ def check_package(data: bytes, filename: Optional[str], max_bytes: int) -> list[
             rels = zf.read(n)
         except (zipfile.BadZipFile, KeyError, OSError, RuntimeError):
             continue
-        for m in _EXTERNAL_REL.finditer(rels):
-            tag = m.group(0)
-            t = _REL_TYPE.search(tag)
-            kind = t.group(1).decode('utf-8', 'replace').rsplit('/', 1)[-1] if t else 'unknown'
+        for tag in _external_relationships(rels):
+            t = _attr(tag, b'Type')
+            kind = t.decode('utf-8', 'replace').rsplit('/', 1)[-1] if t else 'unknown'
             if kind == 'hyperlink':
                 continue
-            target = _REL_TARGET.search(tag)
-            tgt = target.group(1).decode('utf-8', 'replace')[:120] if target else ''
+            target = _attr(tag, b'Target')
+            tgt = target.decode('utf-8', 'replace')[:120] if target is not None else ''
             key = (kind, tgt)
             if key not in seen:
                 seen.add(key)

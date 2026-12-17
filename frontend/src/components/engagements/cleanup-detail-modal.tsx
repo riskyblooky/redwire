@@ -16,6 +16,7 @@ import { userRefName } from '@/lib/user-ref';
 import { cleanupStatusStyle, cleanupArtifactType } from '@/lib/cleanup-status';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDateTime } from '@/lib/dates';
+import { QueryError } from '@/components/ui/query-error';
 
 
 
@@ -28,7 +29,7 @@ interface CleanupDetailModalProps {
 export function CleanupDetailModal({ artifact: partialArtifact, open, onOpenChange }: CleanupDetailModalProps) {
     // When the modal receives a partial artifact (e.g. from a finding/testcase detail page),
     // fetch the full artifact by ID so all fields (linked items, audit info, etc.) are populated.
-    const { data: fetchedArtifact, isLoading } = useCleanupArtifact(
+    const { data: fetchedArtifact, isLoading, isError, error, refetch } = useCleanupArtifact(
         open && partialArtifact?.id ? partialArtifact.id : undefined
     );
 
@@ -54,7 +55,9 @@ export function CleanupDetailModal({ artifact: partialArtifact, open, onOpenChan
                     </DialogTitle>
                 </DialogHeader>
 
-                {isLoading ? (
+                {isError ? (
+                    <QueryError title="Couldn't load this artifact" error={error} onRetry={() => { void refetch(); }} />
+                ) : isLoading ? (
                     <div className="flex justify-center py-8">
                         <Spinner size="lg" className="text-lime-400" />
                     </div>

@@ -74,6 +74,7 @@ import { useTags } from '@/lib/hooks/use-tags';
 // frontend/src/lib/automation-known-values.ts to avoid drift.
 import { useAutomationKnownValues } from '@/lib/automation-known-values';
 import { track } from '@/lib/usage-features';
+import { QueryError } from '@/components/ui/query-error';
 
 // Numeric fields use number input + numeric operators
 const NUMERIC_FIELDS = new Set(['cvss_score', 'days_left', 'days_overdue', 'pending_cleanup']);
@@ -958,8 +959,10 @@ export default function AutomationsPage() {
         delete: useGlobalPermission('automation_delete'),
     };
     const isPersonalRule = (rule: AutomationRule) => !!(rule.is_personal || rule.owner_user_id);
-    const { data: orgRules, isLoading: orgLoading } = useAutomations(canViewOrg);
-    const { data: personalRules, isLoading: personalLoading } = useMyPersonalAutomations();
+    const orgQuery = useAutomations(canViewOrg);
+    const personalQuery = useMyPersonalAutomations();
+    const orgRules = orgQuery.data;
+    const personalRules = personalQuery.data;
     const { data: triggers } = useTriggerTypes();
     // One-row page: only its total is used, for the History tab's count.
     const { data: runTotal } = useAllAutomationRuns({ page: 1, pageSize: 1 });
@@ -981,9 +984,10 @@ export default function AutomationsPage() {
     const [testRule, setTestRule] = useState<AutomationRule | null>(null);
     const [search, setSearch] = useState('');
 
-    const rules = scope === 'personal' ? personalRules : orgRules;
+    const rulesQuery = scope === 'personal' ? personalQuery : orgQuery;
+    const rules = rulesQuery.data;
     const canCreate = scope === 'personal' || orgCan.create;
-    const isLoading = scope === 'personal' ? personalLoading : orgLoading;
+    const isLoading = rulesQuery.isLoading;
 
     const filteredRules = (rules || []).filter(r =>
         r.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -1076,7 +1080,9 @@ export default function AutomationsPage() {
                 )}
 
                 {/* Rules list */}
-                {isLoading ? (
+                {rulesQuery.isError ? (
+                    <QueryError title="Couldn't load the rules" error={rulesQuery.error} onRetry={() => { void rulesQuery.refetch(); }} />
+                ) : isLoading ? (
                     <div className="text-center py-20 text-slate-500">Loading rules...</div>
                 ) : (rules || []).length === 0 ? (
                     <NoRulesYet onCreateClick={canCreate ? handleCreate : undefined} />

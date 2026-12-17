@@ -36,15 +36,20 @@ import {
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
+import { QueryError } from '@/components/ui/query-error';
 
 // ── Main component ────────────────────────────────────────────────
 
 export function PluginManagement() {
     const canManage = useGlobalPermission('manage_plugins');
-    const { data: plugins = [], isLoading } = usePlugins();
+    const { data: plugins = [], isLoading, isError, error, refetch } = usePlugins();
     const { data: health } = usePluginHealth();
     const healthById = new Map((health?.plugins ?? []).map(h => [h.id, h]));
     const [expandedPlugin, setExpandedPlugin] = useState<string | null>(null);
+
+    if (isError) {
+        return <QueryError title="Couldn't load the plugins" error={error} onRetry={() => { void refetch(); }} />;
+    }
 
     if (isLoading) {
         return (
@@ -355,7 +360,7 @@ function RuntimeHealth({ health }: { health: PluginHealthEntry }) {
 // ── Settings Form ─────────────────────────────────────────────────
 
 function PluginSettingsForm({ pluginId, canManage }: { pluginId: string; canManage: boolean }) {
-    const { data, isLoading } = usePluginSettings(pluginId);
+    const { data, isLoading, isError, error, refetch } = usePluginSettings(pluginId);
     const saveSettings = useSavePluginSettings();
     const [values, setValues] = useState<Record<string, string>>({});
     const [initialized, setInitialized] = useState(false);
@@ -368,6 +373,10 @@ function PluginSettingsForm({ pluginId, canManage }: { pluginId: string; canMana
         }
         setValues(initial);
         setInitialized(true);
+    }
+
+    if (isError) {
+        return <QueryError compact title="Couldn't load the plugin's settings" error={error} onRetry={() => { void refetch(); }} />;
     }
 
     if (isLoading) {

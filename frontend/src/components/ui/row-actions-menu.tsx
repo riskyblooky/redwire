@@ -37,7 +37,11 @@ export function RowActionsMenu({ actions, label = 'More actions' }: { actions: R
                 className={cn(a.destructive
                     ? 'text-red-400 focus:bg-red-500/10 focus:text-red-400'
                     : 'text-slate-300 focus:bg-slate-800/50 focus:text-white')}
-                onClick={(e) => { e.stopPropagation(); a.onSelect(); }}
+                // Run the action after the menu has closed. A dialog opened while
+                // the (modal) menu is still unmounting leaves Radix's
+                // `pointer-events: none` on <body> once the dialog closes, and the
+                // whole page stops taking clicks.
+                onClick={(e) => { e.stopPropagation(); setTimeout(a.onSelect, 0); }}
             >
                 {Icon && <Icon className="h-4 w-4 mr-2" />}
                 {a.label}

@@ -41,6 +41,51 @@ from schemas.page import Page
 router = APIRouter(prefix="/automations", tags=["automations"])
 
 
+# Run-log rows with no engagement: the record types a reader may still see,
+# and the global permission that shows them (None = the rule itself, which
+# the reader can already open). Every other engagement-less row is hidden.
+_NO_ENGAGEMENT_TYPES = {"automation": None, "infra_domain": Permission.INFRA_VIEW,
+                        "infra_item": Permission.INFRA_VIEW}
+
+
+async def _run_record_visible(db: AsyncSession, user: User):
+    """SQL truth value: the run's record (name and id) is one the reader may
+    view. The dry run's rule (utils.automation_dry_run): on an engagement,
+    the record type's *_view there (engagement_view for other types);
+    without one, only the rule itself and infrastructure (infra_view). A
+    run fired by a rule the reader can open still names a record from an
+    engagement they can't, so the log redacts it and search skips it."""
+    from sqlalchemy import and_, false, or_, true
+    from auth.rbac import scope_filter, type_view_permissions
+
+    def scoped(perm):
+        clause = scope_filter(user, AutomationRun.engagement_id, perm)
+        return true() if clause is None else clause
+
+    by_perm: dict = {}
+    for rtype, perm in type_view_permissions().items():
+        by_perm.setdefault(perm, []).append(rtype)
+    typed = [and_(AutomationRun.resource_type.in_(types), scoped(perm)) for perm, types in by_perm.items()]
+    other = and_(or_(AutomationRun.resource_type.is_(None),
+                     AutomationRun.resource_type.notin_(list(type_view_permissions()))),
+                 scoped(Permission.ENGAGEMENT_VIEW))
+    no_eng = []
+    for rtype, perm in _NO_ENGAGEMENT_TYPES.items():
+        if perm is None or await has_global_permission(user, perm, db):
+            no_eng.append(AutomationRun.resource_type == rtype)
+    return or_(
+        and_(AutomationRun.engagement_id.isnot(None), or_(*typed, other)),
+        and_(AutomationRun.engagement_id.is_(None), or_(*no_eng) if no_eng else false()),
+    )
+
+
+def _redacted_run(run: AutomationRun, visible: bool) -> dict:
+    item = AutomationRunResponse.model_validate(run).model_dump()
+    if not visible:
+        item.update(resource_name=None, resource_id=None)
+    return item
+
+
 # ── schemas ───────────────────────────────────────────────────────────
 
 
@@ -237,10 +282,14 @@ async def list_all_runs(
         filters.append(AutomationRun.trigger_type.in_(trigger_type))
     if rule_id:
         filters.append(AutomationRun.rule_id == rule_id)
+    shown = await _run_record_visible(db, current_user)
     if page.q:
-        filters.append(listing.search_clause(page.q, [AutomationRule.name, AutomationRun.resource_name]))
+        # A hidden record's name must not match either (its existence leaks).
+        from sqlalchemy import and_, or_
+        filters.append(or_(listing.search_clause(page.q, [AutomationRule.name]),
+                           and_(shown, listing.search_clause(page.q, [AutomationRun.resource_name]))))
     joined = AutomationRun.__table__.join(AutomationRule.__table__, AutomationRun.rule_id == AutomationRule.id)
-    query = (select(AutomationRun, AutomationRule.name, AutomationRule.owner_user_id)
+    query = (select(AutomationRun, AutomationRule.name, AutomationRule.owner_user_id, shown.label("shown"))
              .join(AutomationRule, AutomationRun.rule_id == AutomationRule.id).where(*filters))
     order = listing.order_keys(page, {"started_at": AutomationRun.started_at,
                                       "rule": func.lower(AutomationRule.name),
@@ -248,8 +297,8 @@ async def list_all_runs(
                                default="started_at", default_descending=True, pk=AutomationRun.id)
     rows = await listing.count_and_page(db, response, query, page, count_from=joined, filters=filters, order=order)
     items = []
-    for run, name, owner in rows:
-        item = AutomationRunResponse.model_validate(run).model_dump()
+    for run, name, owner, visible in rows:
+        item = _redacted_run(run, bool(visible))
         item.update(rule_name=name, rule_is_personal=owner is not None)
         items.append(item)
     return listing.page(items, page)
@@ -532,9 +581,10 @@ async def list_rule_runs(
         filters.append(AutomationRun.status.in_([s.upper() for s in status_filter]))
     order = listing.order_keys(page, {"started_at": AutomationRun.started_at}, default="started_at",
                                default_descending=True, pk=AutomationRun.id)
-    rows = await listing.count_and_page(db, response, select(AutomationRun).where(*filters), page,
-                                        count_from=AutomationRun, filters=filters, order=order)
-    return listing.page([r[0] for r in rows], page)
+    shown = await _run_record_visible(db, current_user)
+    rows = await listing.count_and_page(db, response, select(AutomationRun, shown.label("shown")).where(*filters),
+                                        page, count_from=AutomationRun, filters=filters, order=order)
+    return listing.page([_redacted_run(run, bool(visible)) for run, visible in rows], page)
 
 
 @router.get("/{rule_id}/test-events", response_model=AutomationTestEvents)
