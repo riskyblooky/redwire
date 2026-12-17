@@ -202,7 +202,7 @@ export default function TagsPage() {
     const [editName, setEditName] = useState('');
     const [editColor, setEditColor] = useState('');
 
-    const { confirm } = useConfirmDialog();
+    const { confirm, ConfirmDialog } = useConfirmDialog();
 
     // Groups of the active scope's tags that differ only in case / separators.
     const duplicateGroups = useMemo(() => {
@@ -744,6 +744,7 @@ export default function TagsPage() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+            <ConfirmDialog />
         </DashboardLayout>
     );
 }
