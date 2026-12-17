@@ -2,7 +2,7 @@
 from reportlab.lib import colors
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch
-from reportlab.platypus import KeepTogether, Paragraph, Spacer, Table, TableStyle
+from reportlab.platypus import Indenter, KeepTogether, Paragraph, Spacer, Table, TableStyle
 from utils.reports.common import _escape_xml, _t
 from utils.reports.pdf.text import _bold_font
 
@@ -19,6 +19,61 @@ class SectionsMixin:
         'exec': ('Executed · no verdict', '#2563EB'),
         'none': ('Not executed', '#64748B'),
     }
+
+    def _detail_block(self, elements, header, meta_rows, md_fields, mark, indent, key):
+        """One test case / cleanup artifact: title bar + a small table of short
+        values (kept together), then each markdown field as a label and
+        top-level flowables, the way findings render theirs. Markdown can
+        hold tables, code blocks and images; nested inside a table cell they
+        can't split across a page (reportlab raised AttributeError: 'Table'
+        object has no attribute 'height', or LayoutError), so they flow on
+        the page instead. `md_fields` is [(label, markdown)]."""
+        font_b = _bold_font(_t(self.theme, 'font_family'))
+        muted = _t(self.theme, 'muted_text_color')
+        head = [header]
+        if meta_rows:
+            meta_t = Table(meta_rows, colWidths=[1.3 * inch, 5.2 * inch])
+            meta_t.setStyle(TableStyle([
+                ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+                ('TOPPADDING', (0, 0), (-1, -1), 6),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+                ('LEFTPADDING', (0, 0), (0, -1), indent),
+                ('LEFTPADDING', (1, 0), (1, -1), 8),
+                ('ROWBACKGROUNDS', (0, 0), (-1, -1), [colors.white, colors.HexColor('#F8FAFC')]),
+                ('LINEBELOW', (0, 0), (-1, -2), 0.25, colors.HexColor('#E2E8F0')),
+                ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#E2E8F0')),
+            ]))
+            head.append(meta_t)
+
+        body = []
+        for label, md in md_fields:
+            if not md:
+                continue
+            cs = ParagraphStyle(name=f'DBM_{key}_{label}', parent=self.styles['BodyText2'],
+                                fontSize=9, spaceAfter=2)
+            fls = self._md_flowables(
+                str(md), cs, mark, max_chars=50000,
+                max_image_width=4.5 * inch, max_image_height=3.0 * inch)
+            if not fls:
+                continue
+            body.append(Paragraph(label, ParagraphStyle(
+                name=f'DBL_{key}_{label}', parent=self.styles['Label'],
+                fontName=font_b, fontSize=8, leading=10,
+                textColor=colors.HexColor(muted), spaceBefore=10, spaceAfter=3)))
+            body.extend(fls)
+
+        above, below = self._table_mark_flowables([mark])
+        # The head stays together with the first field's label and first
+        # block; the rest of the field bodies flow across pages.
+        # Field bodies sit under the title's indent (a child test case's
+        # fields line up with its title).
+        if body:
+            elements.append(KeepTogether(above + head + [Indenter(left=indent)] + body[:2]))
+            elements.extend(body[2:])
+            elements.append(Indenter(left=-indent))
+        else:
+            elements.append(KeepTogether(above + head))
+        elements.extend(below)
 
     def _render_testcases_section(self, elements, section):
         """Hierarchical test plan: one detail block per test case (parent → child),
@@ -63,23 +118,10 @@ class SectionsMixin:
                 det_rows.append([_label(label), Paragraph(_escape_xml(str(val)[:800]), ParagraphStyle(
                     name=f'TCV_{t.id}_{label}', parent=self.styles['BodyText2'], fontSize=9))])
 
-            def _add_md(label, val, max_chars=50000):
-                if not val:
-                    return
-                cs = ParagraphStyle(name=f'TCM_{t.id}_{label}', parent=self.styles['BodyText2'],
-                                    fontSize=9, spaceAfter=2)
-                fls = self._md_flowables(
-                    str(val), cs, item.mark, max_chars=max_chars,
-                    max_image_width=4.5 * inch, max_image_height=3.0 * inch)
-                if fls:
-                    det_rows.append([_label(label), fls])
-
             if item.category:
                 _add('CATEGORY', item.category)
             if self.doc.shows_detection:
                 _add('DETECTION', item.detection)
-            for fld in item.fields:
-                _add_md(fld.label.upper(), fld.markdown)
             if item.assets:
                 _add('ASSETS', ', '.join(item.assets))
             if item.findings:
@@ -106,24 +148,10 @@ class SectionsMixin:
                 ('LINEBEFORE', (0, 0), (0, 0), 4, colors.HexColor(sc_hex)),
             ]))
 
-            tc_above, tc_below = self._table_mark_flowables([item.mark])
-            block = [header]
-            if det_rows:
-                # splitInRow: a field taller than a page splits inside its row
-                # (a row that can't split aborted the whole PDF with LayoutError).
-                body_t = Table(det_rows, colWidths=[1.3 * inch, 5.2 * inch], splitInRow=1)
-                body_t.setStyle(TableStyle([
-                    ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-                    ('TOPPADDING', (0, 0), (-1, -1), 6),
-                    ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
-                    ('LEFTPADDING', (0, 0), (0, -1), indent),
-                    ('LEFTPADDING', (1, 0), (1, -1), 8),
-                    ('ROWBACKGROUNDS', (0, 0), (-1, -1), [colors.white, colors.HexColor('#F8FAFC')]),
-                    ('LINEBELOW', (0, 0), (-1, -2), 0.25, colors.HexColor('#E2E8F0')),
-                    ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#E2E8F0')),
-                ]))
-                block.append(body_t)
-            elements.append(KeepTogether(tc_above + block + tc_below))
+            self._detail_block(
+                elements, header, det_rows,
+                [(fld.label.upper(), fld.markdown) for fld in item.fields],
+                item.mark, indent, f'tc{t.id}')
             elements.append(Spacer(1, 10))
         elements.append(Spacer(1, 10))
 
@@ -223,32 +251,15 @@ class SectionsMixin:
                     )),
                 ])
 
-            def _add_md(label, val, max_chars=50000):
-                """Markdown row — renders block-level markdown into the cell."""
-                if not val:
-                    return
-                cell_style = ParagraphStyle(
-                    name=f'CAV_{idx}_{label}', parent=self.styles['BodyText2'],
-                    fontSize=9, spaceAfter=2,
-                )
-                flowables = self._md_flowables(
-                    str(val), cell_style, ca.mark, max_chars=max_chars,
-                    max_image_width=4.5 * inch, max_image_height=3.0 * inch,
-                )
-                if not flowables:
-                    return
-                det_rows.append([_label(label), flowables])
-
             _add('TYPE', ca.artifact_type)
             _add('STATUS', ca.status)
             if ca.location:
                 _add('LOCATION', ca.location)
-            for fld in ca.fields:
-                _add_md(fld.label.upper(), fld.markdown)
             if ca.assets:
                 _add('ASSETS', ', '.join(ca.assets))
 
-            if det_rows:
+            md_fields = [(fld.label.upper(), fld.markdown) for fld in ca.fields]
+            if det_rows or any(md for _, md in md_fields):
                 header = Table(
                     [[Paragraph(f'{idx}. {self._mark_prefix(ca.mark)}{_escape_xml(ca.title)}', ParagraphStyle(
                         name=f'CATitle_{idx}', parent=self.styles['FindingTitle'],
@@ -263,20 +274,5 @@ class SectionsMixin:
                     ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
                     ('LINEBEFORE', (0, 0), (0, 0), 4, colors.HexColor(_t(self.theme, 'primary_color'))),
                 ]))
-                # splitInRow: a field taller than a page splits inside its row
-                # (a row that can't split aborted the whole PDF with LayoutError).
-                body_t = Table(det_rows, colWidths=[1.3 * inch, 5.2 * inch], splitInRow=1)
-                body_t.setStyle(TableStyle([
-                    ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-                    ('TOPPADDING', (0, 0), (-1, -1), 6),
-                    ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
-                    ('LEFTPADDING', (0, 0), (0, -1), 14),
-                    ('LEFTPADDING', (1, 0), (1, -1), 8),
-                    ('ROWBACKGROUNDS', (0, 0), (-1, -1), [colors.white, colors.HexColor('#F8FAFC')]),
-                    ('LINEBELOW', (0, 0), (-1, -2), 0.25, colors.HexColor('#E2E8F0')),
-                    ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#E2E8F0')),
-                ]))
-                # Each cleanup entry is its own table → mark per the table guide.
-                ca_above, ca_below = self._table_mark_flowables([ca.mark])
-                elements.append(KeepTogether(ca_above + [header, body_t] + ca_below))
+                self._detail_block(elements, header, det_rows, md_fields, ca.mark, 14, f'ca{idx}')
                 elements.append(Spacer(1, 12))

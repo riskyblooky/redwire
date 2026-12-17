@@ -58,3 +58,27 @@ def test_one_huge_block_in_a_testcase_still_builds(body):
     gen = PDFReportGenerator(_engagement(), [_section(SectionType.TESTCASES, "Tests")], [],
                              [_tc("Huge", notes=body)], [])
     assert _pdf_text(gen).startswith("%PDF")
+
+
+# A markdown table nested in the old splitInRow=1 detail-table cell raised
+# AttributeError: 'Table' object has no attribute 'height' (reportlab can't
+# split a cell holding a nested table). Fields now render as top-level
+# flowables, like findings.
+_SMALL_TABLE = "Before\n\n| Host | Port |\n|---|---|\n| web01 | 443 |\n| db01 | 5432 |\n\nAfter"
+_TALL_TABLE = "| Row | Value |\n|---|---|\n" + "\n".join(f"| r{i} | value {i} |" for i in range(120))
+
+
+@pytest.mark.parametrize("body", [_SMALL_TABLE, _TALL_TABLE, _LONG + "\n\n" + _SMALL_TABLE], ids=["small", "tall", "long+table"])
+def test_testcase_field_with_a_markdown_table_builds(body):
+    gen = PDFReportGenerator(_engagement(), [_section(SectionType.TESTCASES, "Tests")], [],
+                             [_tc("Tabled", steps=body)], [])
+    text = _pdf_text(gen)
+    assert "web01" in text or "r119" in text
+
+
+@pytest.mark.parametrize("body", [_SMALL_TABLE, _TALL_TABLE, _LONG + "\n\n" + _SMALL_TABLE], ids=["small", "tall", "long+table"])
+def test_cleanup_field_with_a_markdown_table_builds(body):
+    gen = PDFReportGenerator(_engagement(), [_section(SectionType.CLEANUP_ARTIFACTS, "Cleanup")], [],
+                             [], [_cleanup(cleanup_notes=body)])
+    text = _pdf_text(gen)
+    assert "web01" in text or "r119" in text

@@ -16,6 +16,7 @@ it out of What's New and the `/changelog` page, so it lives only here.
 
 ### Fixed
 - **Lists no longer jump when they finish loading.** While a list loads, its placeholder now has as many rows as will arrive, at the real row height, with room for the pager below: engagement tabs (findings, test cases, assets, evidence, cleanup, vault, notes) use the counts on their tab badges, and Findings, Test Cases, Assets, Engagements, Intelligence, Clients and the engagement activity log use how many rows they showed you last time. When the guess is still off, the list slides to its size instead of jumping (no animation if you prefer reduced motion).
+- **PDF reports with a table in a test case or cleanup field build again.** A markdown table in a test case or cleanup artifact field (steps, notes, cleanup notes and so on) failed the whole PDF once the field had to continue onto the next page. These fields now flow down the page like a finding's, with the short details (category, type, status, location, assets) kept in their box above.
 
 ## [2.5.0] — 2026-12-17
 
