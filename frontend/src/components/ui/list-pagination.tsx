@@ -24,6 +24,10 @@ interface ListPaginationProps {
     /** Infinite-scroll mode (from ``useListPaging``): the rows requested so
      *  far and how to ask for the next chunk. Replaces the page controls. */
     infinite?: { limit: number; maxRows?: number; onLoadMore: () => void };
+    /** While the list loads: hold the bar's space, invisible and inert, for
+     *  the expected ``total`` (``useExpectedRows``), so the list's skeleton
+     *  plus this is as tall as the loaded list plus its bar. */
+    placeholder?: boolean;
 }
 
 /**
@@ -32,9 +36,15 @@ interface ListPaginationProps {
  * size, so short lists look as they did. With ``infinite`` set it is the
  * infinite-scroll footer instead.
  */
-export function ListPagination({
+export function ListPagination({ placeholder, ...props }: ListPaginationProps) {
+    if (!placeholder) return <PagerBar {...props} />;
+    // isFetching keeps the infinite footer's load-more observer off.
+    return <div aria-hidden className="invisible"><PagerBar {...props} isFetching /></div>;
+}
+
+function PagerBar({
     page, pageSize, total, onPageChange, onPageSizeChange, isFetching, className, infinite,
-}: ListPaginationProps) {
+}: Omit<ListPaginationProps, 'placeholder'>) {
     if (infinite) {
         return <InfiniteFooter total={total} step={pageSize} isFetching={isFetching} className={className} {...infinite} />;
     }

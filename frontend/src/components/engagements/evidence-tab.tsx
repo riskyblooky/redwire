@@ -3,7 +3,7 @@
 import { QueryError } from '@/components/ui/query-error';
 import { EmptyState } from '@/components/ui/empty-state';
 import { readPref, writePref } from '@/lib/prefs';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useColumnVisibility, ColumnDef } from '@/lib/hooks/use-column-visibility';
 import { ColumnToggle } from '@/components/ui/column-toggle';
 import { ResultCount } from '@/components/ui/result-count';
@@ -86,6 +86,9 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { LoadSwap } from '@/components/ui/load-swap';
+import { useEngagementCounts } from '@/lib/hooks/use-engagements';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { afterMenuClose } from '@/lib/after-menu-close';
 
 interface EvidenceTabProps {
@@ -303,6 +306,13 @@ export function EvidenceTab({ engagementId }: EvidenceTabProps) {
     const { data: evAll } = useEngagementEvidencePage(engagementId, { skip: 0, limit: 1 });
     const evidence = evPage?.rows ?? [];
     const evTotal = evPage?.total ?? 0;
+    // The skeleton draws the rows that will arrive: the tab badge's count.
+    const { data: counts } = useEngagementCounts(engagementId);
+    const bodyRef = useRef<HTMLTableSectionElement>(null);
+    const expected = useExpectedRows('eng-evidence', {
+        known: counts?.evidence, skip: paging.request.skip, cap: paging.request.limit, fallback: 8,
+        rendered: isLoading || loadFailed ? undefined : evidence.length, total: evTotal, bodyRef,
+    });
     const uploadEvidence = useUploadEvidence({ engagementId });
     const updateEvidence = useUpdateEvidence();
     const deleteEvidence = useDeleteEvidence();
@@ -423,49 +433,51 @@ export function EvidenceTab({ engagementId }: EvidenceTabProps) {
                 </div>
             </CardHeader>
             <CardContent>
-                {isLoading ? (
-                    <TableRowsSkeleton label="Loading evidence" />
-                ) : loadFailed ? (
-                    <QueryError title="Couldn't load evidence" error={loadError} onRetry={() => { void refetchList(); }} />
-                ) : evidence.length === 0 ? (
-                    <EmptyState icon={FileIcon} title={ep.q ? 'No evidence match your search' : 'No evidence yet'} />
-                ) : (
-                    <div className="overflow-x-auto">
-                        <Table>
-                            <TableHeader>
-                            <TableRow className="border-slate-800 hover:bg-transparent">
-                                <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => setSort('original_filename', sortField === 'original_filename' && sortOrder === 'asc' ? 'desc' : 'asc')}>
-                                    <div className="flex items-center">File <SortIcon field="original_filename" currentField={sortField} order={sortOrder} /></div>
-                                </TableHead>
-                                {col('context') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => setSort('context', sortField === 'context' && sortOrder === 'asc' ? 'desc' : 'asc')}><div className="flex items-center">Context <SortIcon field="context" currentField={sortField} order={sortOrder} /></div></TableHead>}
-                                {col('linkedTo') && <TableHead className="text-slate-400"><div className="flex items-center gap-1"><Link2 className="h-3 w-3" />Linked To</div></TableHead>}
-                                {col('size') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => setSort('file_size', sortField === 'file_size' && sortOrder === 'asc' ? 'desc' : 'asc')}><div className="flex items-center">Size <SortIcon field="file_size" currentField={sortField} order={sortOrder} /></div></TableHead>}
-                                {col('uploaded') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => setSort('created_at', sortField === 'created_at' ? (sortOrder === 'asc' ? 'desc' : 'asc') : 'desc')}><div className="flex items-center">Uploaded <SortIcon field="created_at" currentField={sortField} order={sortOrder} /></div></TableHead>}
-                                {col('createdBy') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => setSort('created_by_username', sortField === 'created_by_username' && sortOrder === 'asc' ? 'desc' : 'asc')}><div className="flex items-center">Created By <SortIcon field="created_by_username" currentField={sortField} order={sortOrder} /></div></TableHead>}
-                                {col('report') && <TableHead className="text-slate-400">Report</TableHead>}
-                                <TableHead className="text-slate-400 text-right">Actions</TableHead>
-                            </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {filteredEvidence.map((item) => (
-                                    <EvidenceRow
-                                        key={item.id}
-                                        item={item}
-                                        engagementId={engagementId}
-                                        router={router}
-                                        getFileIcon={getFileIcon}
-                                        handleToggleReportStatus={handleToggleReportStatus}
-                                        handleDelete={handleDelete}
-                                        onLink={setLinkingItem}
-                                        col={col}
-                                    />
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
-                )}
+                <LoadSwap loading={isLoading}>
+                    {isLoading ? (
+                        <TableRowsSkeleton rows={expected.rows} rowHeight={expected.rowHeight ?? 69} emptyHeight={160} label="Loading evidence" />
+                    ) : loadFailed ? (
+                        <QueryError title="Couldn't load evidence" error={loadError} onRetry={() => { void refetchList(); }} />
+                    ) : evidence.length === 0 ? (
+                        <EmptyState icon={FileIcon} title={ep.q ? 'No evidence match your search' : 'No evidence yet'} />
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                <TableRow className="border-slate-800 hover:bg-transparent">
+                                    <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => setSort('original_filename', sortField === 'original_filename' && sortOrder === 'asc' ? 'desc' : 'asc')}>
+                                        <div className="flex items-center">File <SortIcon field="original_filename" currentField={sortField} order={sortOrder} /></div>
+                                    </TableHead>
+                                    {col('context') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => setSort('context', sortField === 'context' && sortOrder === 'asc' ? 'desc' : 'asc')}><div className="flex items-center">Context <SortIcon field="context" currentField={sortField} order={sortOrder} /></div></TableHead>}
+                                    {col('linkedTo') && <TableHead className="text-slate-400"><div className="flex items-center gap-1"><Link2 className="h-3 w-3" />Linked To</div></TableHead>}
+                                    {col('size') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => setSort('file_size', sortField === 'file_size' && sortOrder === 'asc' ? 'desc' : 'asc')}><div className="flex items-center">Size <SortIcon field="file_size" currentField={sortField} order={sortOrder} /></div></TableHead>}
+                                    {col('uploaded') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => setSort('created_at', sortField === 'created_at' ? (sortOrder === 'asc' ? 'desc' : 'asc') : 'desc')}><div className="flex items-center">Uploaded <SortIcon field="created_at" currentField={sortField} order={sortOrder} /></div></TableHead>}
+                                    {col('createdBy') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => setSort('created_by_username', sortField === 'created_by_username' && sortOrder === 'asc' ? 'desc' : 'asc')}><div className="flex items-center">Created By <SortIcon field="created_by_username" currentField={sortField} order={sortOrder} /></div></TableHead>}
+                                    {col('report') && <TableHead className="text-slate-400">Report</TableHead>}
+                                    <TableHead className="text-slate-400 text-right">Actions</TableHead>
+                                </TableRow>
+                                </TableHeader>
+                                <TableBody ref={bodyRef}>
+                                    {filteredEvidence.map((item) => (
+                                        <EvidenceRow
+                                            key={item.id}
+                                            item={item}
+                                            engagementId={engagementId}
+                                            router={router}
+                                            getFileIcon={getFileIcon}
+                                            handleToggleReportStatus={handleToggleReportStatus}
+                                            handleDelete={handleDelete}
+                                            onLink={setLinkingItem}
+                                            col={col}
+                                        />
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    )}
+                </LoadSwap>
                 <ListPagination
-                    {...paging.pager} total={evTotal} isFetching={evFetching}
+                    {...paging.pager} total={isLoading ? (expected.total ?? 0) : evTotal} isFetching={evFetching} placeholder={isLoading}
                 />
             </CardContent>
 

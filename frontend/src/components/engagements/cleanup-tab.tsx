@@ -3,7 +3,7 @@
 import { QueryError } from '@/components/ui/query-error';
 import { EmptyState } from '@/components/ui/empty-state';
 import { readPref, writePref } from '@/lib/prefs';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import {
     useCleanupArtifactsPage,
     useCleanupFacets,
@@ -92,6 +92,9 @@ import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
 import { track } from '@/lib/usage-features';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { LoadSwap } from '@/components/ui/load-swap';
+import { useEngagementCounts } from '@/lib/hooks/use-engagements';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { afterMenuClose } from '@/lib/after-menu-close';
 
 interface CleanupTabProps {
@@ -149,6 +152,13 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
     });
     const artifacts = cleanupPage?.rows ?? [];
     const cleanupTotal = cleanupPage?.total ?? 0;
+    // The skeleton draws the rows that will arrive: the tab badge's count.
+    const { data: counts } = useEngagementCounts(engagementId);
+    const bodyRef = useRef<HTMLTableSectionElement>(null);
+    const expected = useExpectedRows('eng-cleanup', {
+        known: counts?.cleanup, skip: paging.request.skip, cap: paging.request.limit, fallback: 4,
+        rendered: isLoading || loadFailed ? undefined : artifacts.length, total: cleanupTotal, bodyRef,
+    });
     const { data: cleanupFacets } = useCleanupFacets(engagementId);
     const { data: noteLinks } = useEngagementNoteLinks(engagementId);
     const user = useAuthStore((s) => s.user);
@@ -409,92 +419,94 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
                 </div>
 
                 {/* Table */}
-                {isLoading ? (
-                    // Most engagements have a handful of artifacts; 4 rows is
-                    // closer to the typical list than the 8-row default.
-                    <TableRowsSkeleton rows={4} label="Loading cleanup artifacts" />
-                ) : loadFailed ? (
-                    <QueryError title="Couldn't load cleanup artifacts" error={loadError} onRetry={() => { void refetch(); }} />
-                ) : filtered.length === 0 ? (
-                    <EmptyState icon={Package}
-                        title={totalCount ? 'No cleanup artifacts match your search or filters' : 'No cleanup artifacts yet'}
-                        description={totalCount ? undefined : 'Document red team artifacts that require cleanup.'} />
-                ) : (
-                    <Card className="border-slate-800 bg-slate-900/40 backdrop-blur-xs overflow-hidden">
-                        <div className="overflow-x-auto">
-                            <table className="w-full">
-                                <thead>
-                                    <tr className="border-b border-slate-800">
-                                        <th
-                                            className="text-left px-4 py-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold cursor-pointer hover:text-white transition-colors"
-                                            onClick={() => {
-                                                if (sortField === 'title') setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-                                                else setSort('title', 'asc');
-                                            }}
-                                        >
-                                            <div className="flex items-center">
-                                                Title <SortIcon field="title" currentField={sortField} order={sortOrder} />
-                                            </div>
-                                        </th>
-                                        <th
-                                            className="text-left px-4 py-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold cursor-pointer hover:text-white transition-colors"
-                                            onClick={() => {
-                                                if (sortField === 'artifact_type') setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-                                                else setSort('artifact_type', 'asc');
-                                            }}
-                                        >
-                                            <div className="flex items-center">
-                                                Type <SortIcon field="artifact_type" currentField={sortField} order={sortOrder} />
-                                            </div>
-                                        </th>
-                                        <th
-                                            className="text-left px-4 py-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold cursor-pointer hover:text-white transition-colors"
-                                            onClick={() => {
-                                                if (sortField === 'status') setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-                                                else setSort('status', 'asc');
-                                            }}
-                                        >
-                                            <div className="flex items-center">
-                                                Status <SortIcon field="status" currentField={sortField} order={sortOrder} />
-                                            </div>
-                                        </th>
-                                        <th className="text-left px-4 py-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold">Location</th>
-                                        <th className="text-left px-4 py-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold">Links</th>
-                                        <th
-                                            className="text-left px-4 py-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold cursor-pointer hover:text-white transition-colors"
-                                            onClick={() => {
-                                                if (sortField === 'created_by_username') setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-                                                else setSort('created_by_username', 'asc');
-                                            }}
-                                        >
-                                            <div className="flex items-center">
-                                                Created By <SortIcon field="created_by_username" currentField={sortField} order={sortOrder} />
-                                            </div>
-                                        </th>
-                                        <th className="text-right px-4 py-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {sortedArtifacts.map((artifact) => (
-                                        <ArtifactRow
-                                            key={artifact.id}
-                                            artifact={artifact}
-                                            engagementId={engagementId}
-                                            onEdit={handleEdit}
-                                            onDelete={handleDelete}
-                                            onLink={openLinkDialog}
-                                            onStatusToggle={handleStatusToggle}
-                                            onView={handleViewArtifact}
-                                            noteCount={noteCountByCleanup[artifact.id] || 0}
-                                        />
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </Card>
-                )}
+                <LoadSwap loading={isLoading}>
+                    {isLoading ? (
+                        // The bordered table card: its 1px border, header and rows.
+                        <TableRowsSkeleton rows={expected.rows} headerHeight={39.5} rowHeight={expected.rowHeight ?? 62}
+                            emptyHeight={180} className={expected.rows > 0 ? 'border border-transparent' : undefined} label="Loading cleanup artifacts" />
+                    ) : loadFailed ? (
+                        <QueryError title="Couldn't load cleanup artifacts" error={loadError} onRetry={() => { void refetch(); }} />
+                    ) : filtered.length === 0 ? (
+                        <EmptyState icon={Package}
+                            title={totalCount ? 'No cleanup artifacts match your search or filters' : 'No cleanup artifacts yet'}
+                            description={totalCount ? undefined : 'Document red team artifacts that require cleanup.'} />
+                    ) : (
+                        <Card className="border-slate-800 bg-slate-900/40 backdrop-blur-xs overflow-hidden">
+                            <div className="overflow-x-auto">
+                                <table className="w-full">
+                                    <thead>
+                                        <tr className="border-b border-slate-800">
+                                            <th
+                                                className="text-left px-4 py-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold cursor-pointer hover:text-white transition-colors"
+                                                onClick={() => {
+                                                    if (sortField === 'title') setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+                                                    else setSort('title', 'asc');
+                                                }}
+                                            >
+                                                <div className="flex items-center">
+                                                    Title <SortIcon field="title" currentField={sortField} order={sortOrder} />
+                                                </div>
+                                            </th>
+                                            <th
+                                                className="text-left px-4 py-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold cursor-pointer hover:text-white transition-colors"
+                                                onClick={() => {
+                                                    if (sortField === 'artifact_type') setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+                                                    else setSort('artifact_type', 'asc');
+                                                }}
+                                            >
+                                                <div className="flex items-center">
+                                                    Type <SortIcon field="artifact_type" currentField={sortField} order={sortOrder} />
+                                                </div>
+                                            </th>
+                                            <th
+                                                className="text-left px-4 py-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold cursor-pointer hover:text-white transition-colors"
+                                                onClick={() => {
+                                                    if (sortField === 'status') setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+                                                    else setSort('status', 'asc');
+                                                }}
+                                            >
+                                                <div className="flex items-center">
+                                                    Status <SortIcon field="status" currentField={sortField} order={sortOrder} />
+                                                </div>
+                                            </th>
+                                            <th className="text-left px-4 py-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold">Location</th>
+                                            <th className="text-left px-4 py-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold">Links</th>
+                                            <th
+                                                className="text-left px-4 py-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold cursor-pointer hover:text-white transition-colors"
+                                                onClick={() => {
+                                                    if (sortField === 'created_by_username') setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+                                                    else setSort('created_by_username', 'asc');
+                                                }}
+                                            >
+                                                <div className="flex items-center">
+                                                    Created By <SortIcon field="created_by_username" currentField={sortField} order={sortOrder} />
+                                                </div>
+                                            </th>
+                                            <th className="text-right px-4 py-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody ref={bodyRef}>
+                                        {sortedArtifacts.map((artifact) => (
+                                            <ArtifactRow
+                                                key={artifact.id}
+                                                artifact={artifact}
+                                                engagementId={engagementId}
+                                                onEdit={handleEdit}
+                                                onDelete={handleDelete}
+                                                onLink={openLinkDialog}
+                                                onStatusToggle={handleStatusToggle}
+                                                onView={handleViewArtifact}
+                                                noteCount={noteCountByCleanup[artifact.id] || 0}
+                                            />
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </Card>
+                    )}
+                </LoadSwap>
                 <ListPagination
-                    {...paging.pager} total={cleanupTotal} isFetching={cleanupFetching}
+                    {...paging.pager} total={isLoading ? (expected.total ?? 0) : cleanupTotal} isFetching={cleanupFetching} placeholder={isLoading}
                 />
 
                 {/* Cleanup Discussions */}

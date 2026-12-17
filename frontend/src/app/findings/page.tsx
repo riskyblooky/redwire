@@ -17,11 +17,13 @@
 
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { LoadSwap } from '@/components/ui/load-swap';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { QueryError } from '@/components/ui/query-error';
 import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { activate } from '@/lib/a11y';
 import { readPref, writePref } from '@/lib/prefs';
-import { useState, useEffect, useMemo, Suspense, type ReactNode } from 'react';
+import { useState, useEffect, useMemo, useRef, Suspense, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
@@ -234,6 +236,12 @@ function FindingsList() {
     };
 
     const sortedFindings = findings;
+    // No count before the first load: draw the rows (and pager) the list showed last time.
+    const bodyRef = useRef<HTMLTableSectionElement>(null);
+    const expected = useExpectedRows('findings', {
+        cap: paging.request.limit, fallback: 10,
+        rendered: isLoading || error ? undefined : sortedFindings.length, total, bodyRef,
+    });
 
     const handleDelete = async (id: string) => {
         const confirmed = await confirm({
@@ -379,83 +387,89 @@ function FindingsList() {
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="px-0">
-                        {isLoading ? (
-                            <TableRowsSkeleton rows={10} label="Loading findings" className="border-t border-slate-800 px-4 pt-2" />
-                        ) : error ? (
-                            <QueryError title="Couldn't load findings" error={error} onRetry={() => { void refetch(); }} />
-                        ) : (
-                            <div className="border-t border-slate-800">
-                                <Table>
-                                    <TableHeader className="bg-slate-800/30">
-                                        <TableRow className="border-slate-800 hover:bg-transparent">
-                                            <TableHead
-                                                className="text-slate-300 font-semibold pl-6 cursor-pointer hover:text-white transition-colors"
-                                                onClick={() => handleSort('title')}
-                                            >
-                                                <div className="flex items-center">
-                                                    Finding Title <SortIcon field="title" />
-                                                </div>
-                                            </TableHead>
-                                            <TableHead
-                                                className="text-slate-300 font-semibold cursor-pointer hover:text-white transition-colors"
-                                                onClick={() => handleSort('severity')}
-                                            >
-                                                <div className="flex items-center">
-                                                    Severity <SortIcon field="severity" />
-                                                </div>
-                                            </TableHead>
-                                            <TableHead
-                                                className="text-slate-300 font-semibold cursor-pointer hover:text-white transition-colors"
-                                                onClick={() => handleSort('status')}
-                                            >
-                                                <div className="flex items-center">
-                                                    Status <SortIcon field="status" />
-                                                </div>
-                                            </TableHead>
-                                            <TableHead className="text-slate-300 font-semibold">Engagement</TableHead>
-                                            <TableHead className="text-slate-300 font-semibold">Client</TableHead>
-                                            <TableHead className="text-slate-300 font-semibold">Discussions</TableHead>
-                                            <TableHead className="text-slate-300 font-semibold">Asset</TableHead>
-                                            <TableHead
-                                                className="text-slate-300 font-semibold cursor-pointer hover:text-white transition-colors"
-                                                onClick={() => handleSort('created_at')}
-                                            >
-                                                <div className="flex items-center">
-                                                    Created <SortIcon field="created_at" />
-                                                </div>
-                                            </TableHead>
-                                            <CustomFieldListHeads entity="finding" />
-                                            <TableHead className="text-right text-slate-300 font-semibold pr-6">Actions</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {sortedFindings.length === 0 ? (
-                                            <TableRow>
-                                                <TableCell colSpan={10} className="p-0">
-                                                    <EmptyState icon={Bug} title={filtering ? 'No findings match your filters' : p.q ? 'No findings match your search' : 'No findings yet'} />
-                                                </TableCell>
+                        <LoadSwap loading={isLoading}>
+                            {isLoading ? (
+                                <div className="border-t border-slate-800">
+                                    <TableRowsSkeleton rows={expected.rows} rowHeight={expected.rowHeight ?? 73} emptyHeader emptyHeight={160}
+                                        className="px-4" label="Loading findings" />
+                                    <ListPagination className="px-6" {...paging.pager} total={expected.total ?? 0} placeholder />
+                                </div>
+                            ) : error ? (
+                                <QueryError title="Couldn't load findings" error={error} onRetry={() => { void refetch(); }} />
+                            ) : (
+                                <div className="border-t border-slate-800">
+                                    <Table>
+                                        <TableHeader className="bg-slate-800/30">
+                                            <TableRow className="border-slate-800 hover:bg-transparent">
+                                                <TableHead
+                                                    className="text-slate-300 font-semibold pl-6 cursor-pointer hover:text-white transition-colors"
+                                                    onClick={() => handleSort('title')}
+                                                >
+                                                    <div className="flex items-center">
+                                                        Finding Title <SortIcon field="title" />
+                                                    </div>
+                                                </TableHead>
+                                                <TableHead
+                                                    className="text-slate-300 font-semibold cursor-pointer hover:text-white transition-colors"
+                                                    onClick={() => handleSort('severity')}
+                                                >
+                                                    <div className="flex items-center">
+                                                        Severity <SortIcon field="severity" />
+                                                    </div>
+                                                </TableHead>
+                                                <TableHead
+                                                    className="text-slate-300 font-semibold cursor-pointer hover:text-white transition-colors"
+                                                    onClick={() => handleSort('status')}
+                                                >
+                                                    <div className="flex items-center">
+                                                        Status <SortIcon field="status" />
+                                                    </div>
+                                                </TableHead>
+                                                <TableHead className="text-slate-300 font-semibold">Engagement</TableHead>
+                                                <TableHead className="text-slate-300 font-semibold">Client</TableHead>
+                                                <TableHead className="text-slate-300 font-semibold">Discussions</TableHead>
+                                                <TableHead className="text-slate-300 font-semibold">Asset</TableHead>
+                                                <TableHead
+                                                    className="text-slate-300 font-semibold cursor-pointer hover:text-white transition-colors"
+                                                    onClick={() => handleSort('created_at')}
+                                                >
+                                                    <div className="flex items-center">
+                                                        Created <SortIcon field="created_at" />
+                                                    </div>
+                                                </TableHead>
+                                                <CustomFieldListHeads entity="finding" />
+                                                <TableHead className="text-right text-slate-300 font-semibold pr-6">Actions</TableHead>
                                             </TableRow>
-                                        ) : (
-                                            sortedFindings.map((f) => (
-                                                <FindingRow
-                                                    key={f.id}
-                                                    finding={f}
-                                                    router={router}
-                                                    severityColors={severityColors}
-                                                    getSeverityIcon={getSeverityIcon}
-                                                    handleDelete={handleDelete}
-                                                    isDeleting={deleteFinding.isPending}
-                                                />
-                                            ))
-                                        )}
-                                    </TableBody>
-                                </Table>
-                                <ListPagination
-                                    className="px-6"
-                                    {...paging.pager} total={total} isFetching={isFetching}
-                                />
-                            </div>
-                        )}
+                                        </TableHeader>
+                                        <TableBody ref={bodyRef}>
+                                            {sortedFindings.length === 0 ? (
+                                                <TableRow>
+                                                    <TableCell colSpan={10} className="p-0">
+                                                        <EmptyState icon={Bug} title={filtering ? 'No findings match your filters' : p.q ? 'No findings match your search' : 'No findings yet'} />
+                                                    </TableCell>
+                                                </TableRow>
+                                            ) : (
+                                                sortedFindings.map((f) => (
+                                                    <FindingRow
+                                                        key={f.id}
+                                                        finding={f}
+                                                        router={router}
+                                                        severityColors={severityColors}
+                                                        getSeverityIcon={getSeverityIcon}
+                                                        handleDelete={handleDelete}
+                                                        isDeleting={deleteFinding.isPending}
+                                                    />
+                                                ))
+                                            )}
+                                        </TableBody>
+                                    </Table>
+                                    <ListPagination
+                                        className="px-6"
+                                        {...paging.pager} total={total} isFetching={isFetching}
+                                    />
+                                </div>
+                            )}
+                        </LoadSwap>
                     </CardContent>
                 </Card>
             </PageShell>

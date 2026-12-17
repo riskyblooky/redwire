@@ -1,7 +1,7 @@
 'use client';
 
 import { QueryError } from '@/components/ui/query-error';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
     Table,
     TableBody,
@@ -46,6 +46,8 @@ import { formatDateTime } from '@/lib/dates';
 import { activate } from '@/lib/a11y';
 import { resourceTypeIcons, resourceTypeColors, actionLabel } from '@/lib/activity-style';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { LoadSwap } from '@/components/ui/load-swap';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 
 interface LogsTabProps {
     engagementId: string;
@@ -108,6 +110,12 @@ export function LogsTab({ engagementId }: LogsTabProps) {
 
     const logs = logsData?.items ?? [];
     const totalLogs = logsData?.total ?? 0;
+    // No count before the first load: draw what this engagement's log showed last time.
+    const bodyRef = useRef<HTMLTableSectionElement>(null);
+    const expected = useExpectedRows(`eng-log:${engagementId}`, {
+        cap: paging.request.limit, fallback: 8,
+        rendered: isLoading || loadFailed ? undefined : logs.length, total: totalLogs, bodyRef,
+    });
 
     // Extract unique actions for filter (from current page — best effort)
     const uniqueActions = Array.from(new Set(logs.map(log => log.action))).sort();
@@ -188,108 +196,112 @@ export function LogsTab({ engagementId }: LogsTabProps) {
                     </div>
                 </div>
 
-                {isLoading ? (
-                    <TableRowsSkeleton label="Loading the activity log" />
-                ) : loadFailed ? (
-                    <QueryError title="Couldn't load the activity log" error={loadError} onRetry={() => { void refetchList(); }} />
-                ) : logs.length === 0 ? (
-                    <div className="text-center py-12 border border-dashed border-slate-800 rounded-xl">
-                        <History className="h-12 w-12 mx-auto mb-4 text-slate-600 opacity-20" />
-                        <p className="text-slate-500">No activity logs match your criteria.</p>
-                    </div>
-                ) : (
-                    <div className="rounded-md border border-slate-800 overflow-hidden">
-                        <Table>
-                            <TableHeader className="bg-slate-900/50">
-                                <TableRow className="border-slate-800 hover:bg-transparent">
-                                    <TableHead
-                                        className="w-[180px] text-slate-400 cursor-pointer hover:text-white transition-colors select-none"
-                                        onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
-                                    >
-                                        <div className="flex items-center gap-2">
-                                            Timestamp
-                                            {sortOrder === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
-                                        </div>
-                                    </TableHead>
-                                    <TableHead className="w-[150px] text-slate-400">User</TableHead>
-                                    <TableHead className="w-[120px] text-slate-400">Action</TableHead>
-                                    <TableHead className="w-[150px] text-slate-400">Resource</TableHead>
-                                    <TableHead className="text-slate-400">Details</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {logs.map((log) => {
-                                    const resourceType = log.resource_type?.toLowerCase();
-                                    // Where the logged record lives (lib/resource-link); null for
-                                    // types with no page (user, stats_page, spray, import, ...).
-                                    const link = resourceLink(resourceType, log.resource_id, engagementId, 'logs');
-
-                                    // comment/thread logs resolve their thread on click (link is null above).
-                                    const isThreadLog = resourceType === 'comment' || resourceType === 'thread';
-                                    const clickable = !!link || (isThreadLog && !!log.resource_id);
-
-                                    return (
-                                        <TableRow
-                                            key={log.id}
-                                            className={cn(
-                                                "border-slate-800 transition-all duration-200",
-                                                clickable ? "cursor-pointer hover:bg-primary/5" : "hover:bg-slate-800/30"
-                                            )}
-                                            {...(clickable ? activate(() => {
-                                                if (link) window.location.assign(link);
-                                                else if (isThreadLog && log.resource_id) openThreadFromLog(log.resource_id, engagementId);
-                                            }) : {})}
+                <LoadSwap loading={isLoading}>
+                    {isLoading ? (
+                        <TableRowsSkeleton rows={expected.rows} rowHeight={expected.rowHeight ?? 80} emptyHeight={186}
+                            className={expected.rows > 0 ? 'border border-transparent' : undefined} label="Loading the activity log" />
+                    ) : loadFailed ? (
+                        <QueryError title="Couldn't load the activity log" error={loadError} onRetry={() => { void refetchList(); }} />
+                    ) : logs.length === 0 ? (
+                        <div className="text-center py-12 border border-dashed border-slate-800 rounded-xl">
+                            <History className="h-12 w-12 mx-auto mb-4 text-slate-600 opacity-20" />
+                            <p className="text-slate-500">No activity logs match your criteria.</p>
+                        </div>
+                    ) : (
+                        <div className="rounded-md border border-slate-800 overflow-hidden">
+                            <Table>
+                                <TableHeader className="bg-slate-900/50">
+                                    <TableRow className="border-slate-800 hover:bg-transparent">
+                                        <TableHead
+                                            className="w-[180px] text-slate-400 cursor-pointer hover:text-white transition-colors select-none"
+                                            onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
                                         >
-                                            <TableCell className="text-xs text-slate-500 font-mono whitespace-nowrap">
-                                                {formatDateTime(parseUTCDate(log.created_at))}
-                                                <div className="text-[10px] opacity-60">
-                                                    {formatDistanceToNow(parseUTCDate(log.created_at), { addSuffix: true })}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center gap-2">
-                                                    <UserAvatar
-                                                        user={userRefAvatar(log, 'actor')}
-                                                        userId={log.actor ?? undefined}
-                                                        username={userRefName(log, 'actor')}
-                                                        className="h-6 w-6"
-                                                    />
-                                                    <span className="text-sm text-slate-300">{userRefName(log, 'actor')}</span>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                <Badge variant="outline" className="text-[10px] uppercase font-bold bg-slate-800 border-none text-slate-400">
-                                                    {actionLabel(log.action)}
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center gap-2">
-                                                    <Badge
-                                                        variant="outline"
-                                                        className={`w-6 h-6 p-0 flex items-center justify-center rounded-md border-none ${resourceTypeColors[log.resource_type?.toLowerCase()] || 'bg-slate-800 text-slate-400'}`}
-                                                    >
-                                                        {getIcon(log.resource_type)}
+                                            <div className="flex items-center gap-2">
+                                                Timestamp
+                                                {sortOrder === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
+                                            </div>
+                                        </TableHead>
+                                        <TableHead className="w-[150px] text-slate-400">User</TableHead>
+                                        <TableHead className="w-[120px] text-slate-400">Action</TableHead>
+                                        <TableHead className="w-[150px] text-slate-400">Resource</TableHead>
+                                        <TableHead className="text-slate-400">Details</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody ref={bodyRef}>
+                                    {logs.map((log) => {
+                                        const resourceType = log.resource_type?.toLowerCase();
+                                        // Where the logged record lives (lib/resource-link); null for
+                                        // types with no page (user, stats_page, spray, import, ...).
+                                        const link = resourceLink(resourceType, log.resource_id, engagementId, 'logs');
+
+                                        // comment/thread logs resolve their thread on click (link is null above).
+                                        const isThreadLog = resourceType === 'comment' || resourceType === 'thread';
+                                        const clickable = !!link || (isThreadLog && !!log.resource_id);
+
+                                        return (
+                                            <TableRow
+                                                key={log.id}
+                                                className={cn(
+                                                    "border-slate-800 transition-all duration-200",
+                                                    clickable ? "cursor-pointer hover:bg-primary/5" : "hover:bg-slate-800/30"
+                                                )}
+                                                {...(clickable ? activate(() => {
+                                                    if (link) window.location.assign(link);
+                                                    else if (isThreadLog && log.resource_id) openThreadFromLog(log.resource_id, engagementId);
+                                                }) : {})}
+                                            >
+                                                <TableCell className="text-xs text-slate-500 font-mono whitespace-nowrap">
+                                                    {formatDateTime(parseUTCDate(log.created_at))}
+                                                    <div className="text-[10px] opacity-60">
+                                                        {formatDistanceToNow(parseUTCDate(log.created_at), { addSuffix: true })}
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <div className="flex items-center gap-2">
+                                                        <UserAvatar
+                                                            user={userRefAvatar(log, 'actor')}
+                                                            userId={log.actor ?? undefined}
+                                                            username={userRefName(log, 'actor')}
+                                                            className="h-6 w-6"
+                                                        />
+                                                        <span className="text-sm text-slate-300">{userRefName(log, 'actor')}</span>
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <Badge variant="outline" className="text-[10px] uppercase font-bold bg-slate-800 border-none text-slate-400">
+                                                        {actionLabel(log.action)}
                                                     </Badge>
-                                                    <span className="text-xs font-medium text-slate-300 truncate max-w-[120px]" title={log.resource_name ?? undefined}>
-                                                        {log.resource_name || 'Unknown'}
-                                                    </span>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="text-sm text-slate-400">
-                                                {log.details}
-                                            </TableCell>
-                                        </TableRow>
-                                    );
-                                })}
-                            </TableBody>
-                        </Table>
-                    </div>
-                )}
+                                                </TableCell>
+                                                <TableCell>
+                                                    <div className="flex items-center gap-2">
+                                                        <Badge
+                                                            variant="outline"
+                                                            className={`w-6 h-6 p-0 flex items-center justify-center rounded-md border-none ${resourceTypeColors[log.resource_type?.toLowerCase()] || 'bg-slate-800 text-slate-400'}`}
+                                                        >
+                                                            {getIcon(log.resource_type)}
+                                                        </Badge>
+                                                        <span className="text-xs font-medium text-slate-300 truncate max-w-[120px]" title={log.resource_name ?? undefined}>
+                                                            {log.resource_name || 'Unknown'}
+                                                        </span>
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="text-sm text-slate-400">
+                                                    {log.details}
+                                                </TableCell>
+                                            </TableRow>
+                                        );
+                                    })}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    )}
+                </LoadSwap>
 
                 <ListPagination
                     {...paging.pager}
-                    total={totalLogs}
+                    total={isLoading ? (expected.total ?? 0) : totalLogs}
                     isFetching={isFetching}
+                    placeholder={isLoading}
                     className="border-t border-slate-800/50"
                 />
             </CardContent>

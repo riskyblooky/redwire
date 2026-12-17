@@ -86,6 +86,8 @@ import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { QueryError } from '@/components/ui/query-error';
 import { Spinner } from '@/components/ui/spinner';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { LoadSwap } from '@/components/ui/load-swap';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 import { activate } from '@/lib/a11y';
 import { afterMenuClose } from '@/lib/after-menu-close';
@@ -583,6 +585,17 @@ export default function ClientsPage() {
         return filterNodes(tree);
     }, [tree, searchQuery, engagementFilter, typeFilter]);
 
+    // Rows on screen: each node, plus the children of expanded ones. The
+    // skeleton draws as many as the tree showed last time.
+    const visibleClientRows = useMemo(() => {
+        const rows = (nodes: Client[]): number =>
+            nodes.reduce((n, node) => n + 1 + (node.children?.length && expandedNodes.has(node.id) ? rows(node.children) : 0), 0);
+        return rows(filteredTree);
+    }, [filteredTree, expandedNodes]);
+    const expected = useExpectedRows('clients', {
+        fallback: 8, rendered: treeLoading || treeQuery.isError ? undefined : visibleClientRows,
+    });
+
     // Count every matching node across the tree (not just top level).
     const filteredClientCount = useMemo(() => {
         const count = (nodes: Client[]): number =>
@@ -748,57 +761,59 @@ export default function ClientsPage() {
                         </div>
                     </div>
                     <CardContent className="pt-0">
-                        {treeLoading ? (
-                            // The loaded list's box and row height, so the stats panel below stays put.
-                            <TableRowsSkeleton rows={8} header={false} rowClassName="h-12"
-                                className="space-y-0.5 max-h-[calc(100vh-460px)] min-h-[300px] overflow-hidden pr-1" label="Loading clients" />
-                        ) : treeQuery.isError ? (
-                            <QueryError title="Couldn't load clients" error={treeQuery.error} onRetry={() => { void treeQuery.refetch(); }} />
-                        ) : filteredTree.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center py-12 text-slate-500">
-                                <Building2 className="h-12 w-12 mb-3 opacity-20" />
-                                <p className="text-sm">
-                                    {searchQuery ? 'No clients match your search.' : 'No clients yet. Create your first client to get started.'}
-                                </p>
-                                {!searchQuery && canManage && (
-                                    <Button
-                                        onClick={() => openCreateDialog()}
-                                        variant="outline"
-                                        size="sm"
-                                        className="mt-4 border-slate-700 text-slate-300"
-                                    >
-                                        <Plus className="h-4 w-4 mr-2" />
-                                        Create Client
-                                    </Button>
-                                )}
-                            </div>
-                        ) : (
-                            <div className="space-y-0.5 max-h-[calc(100vh-460px)] min-h-[300px] overflow-y-auto pr-1">
-                                {filteredTree.map(node => (
-                                    <TreeNode
-                                        key={node.id}
-                                        node={node}
-                                        depth={0}
-                                        expandedNodes={expandedNodes}
-                                        toggleNode={toggleNode}
-                                        onEdit={openEditDialog}
-                                        onDelete={handleDeleteClient}
-                                        onView={setViewTarget}
-                                        onCreateChild={(parent) => openCreateDialog(parent.id)}
-                                        onSelect={setSelectedClient}
-                                        selectedId={selectedClient?.id ?? null}
-                                        clientTypes={clientTypes}
-                                        onDragStart={handleDragStart}
-                                        onDragOver={handleDragOver}
-                                        onDragLeave={handleDragLeave}
-                                        onDrop={handleDrop}
-                                        dragOverId={dragOverId}
-                                        dragPosition={dragPosition}
-                                        canManage={canManage}
-                                    />
-                                ))}
-                            </div>
-                        )}
+                        <LoadSwap loading={treeLoading}>
+                            {treeLoading ? (
+                                // The loaded list's box and row height, so the stats panel below stays put.
+                                <TableRowsSkeleton rows={expected.rows} header={false} rowHeight={48} gap={2} emptyHeight={canManage ? 224 : 176}
+                                    className={expected.rows > 0 ? 'max-h-[calc(100vh-460px)] min-h-[300px] overflow-hidden pr-1' : undefined} label="Loading clients" />
+                            ) : treeQuery.isError ? (
+                                <QueryError title="Couldn't load clients" error={treeQuery.error} onRetry={() => { void treeQuery.refetch(); }} />
+                            ) : filteredTree.length === 0 ? (
+                                <div className="flex flex-col items-center justify-center py-12 text-slate-500">
+                                    <Building2 className="h-12 w-12 mb-3 opacity-20" />
+                                    <p className="text-sm">
+                                        {searchQuery ? 'No clients match your search.' : 'No clients yet. Create your first client to get started.'}
+                                    </p>
+                                    {!searchQuery && canManage && (
+                                        <Button
+                                            onClick={() => openCreateDialog()}
+                                            variant="outline"
+                                            size="sm"
+                                            className="mt-4 border-slate-700 text-slate-300"
+                                        >
+                                            <Plus className="h-4 w-4 mr-2" />
+                                            Create Client
+                                        </Button>
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="space-y-0.5 max-h-[calc(100vh-460px)] min-h-[300px] overflow-y-auto pr-1">
+                                    {filteredTree.map(node => (
+                                        <TreeNode
+                                            key={node.id}
+                                            node={node}
+                                            depth={0}
+                                            expandedNodes={expandedNodes}
+                                            toggleNode={toggleNode}
+                                            onEdit={openEditDialog}
+                                            onDelete={handleDeleteClient}
+                                            onView={setViewTarget}
+                                            onCreateChild={(parent) => openCreateDialog(parent.id)}
+                                            onSelect={setSelectedClient}
+                                            selectedId={selectedClient?.id ?? null}
+                                            clientTypes={clientTypes}
+                                            onDragStart={handleDragStart}
+                                            onDragOver={handleDragOver}
+                                            onDragLeave={handleDragLeave}
+                                            onDrop={handleDrop}
+                                            dragOverId={dragOverId}
+                                            dragPosition={dragPosition}
+                                            canManage={canManage}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                        </LoadSwap>
                     </CardContent>
                 </Card>
 

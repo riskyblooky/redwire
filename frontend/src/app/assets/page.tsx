@@ -17,12 +17,14 @@
 
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { LoadSwap } from '@/components/ui/load-swap';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { QueryError } from '@/components/ui/query-error';
 import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { activate } from '@/lib/a11y';
 import { readPref, writePref } from '@/lib/prefs';
 import { useHasPermissionSomewhere } from '@/lib/hooks/use-engagements';
-import { useState, useEffect, useMemo, Suspense } from 'react';
+import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
@@ -192,6 +194,12 @@ function AssetsList() {
     };
 
     const sortedAssets = assets;
+    // No count before the first load: draw the rows (and pager) the list showed last time.
+    const bodyRef = useRef<HTMLTableSectionElement>(null);
+    const expected = useExpectedRows('assets', {
+        cap: paging.request.limit, fallback: 10,
+        rendered: isLoading || error ? undefined : sortedAssets.length, total, bodyRef,
+    });
 
     const handleView = (id: string) => {
         router.push(`/assets/${id}`);
@@ -299,74 +307,79 @@ function AssetsList() {
                         <CardDescription>View and manage your target assets</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        {isLoading ? (
-                            <TableRowsSkeleton rows={10} label="Loading assets" />
-                        ) : error ? (
-                            <QueryError title="Couldn't load assets" error={error} onRetry={() => { void refetch(); }} />
-                        ) : (
-                            <div className="rounded-md border border-slate-800">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow className="border-slate-800 hover:bg-slate-800/50">
-                                            <TableHead
-                                                className="text-slate-300 cursor-pointer hover:text-white transition-colors"
-                                                onClick={() => handleSort('name')}
-                                            >
-                                                <div className="flex items-center">
-                                                    Name <SortIcon field="name" />
-                                                </div>
-                                            </TableHead>
-                                            <TableHead
-                                                className="text-slate-300 cursor-pointer hover:text-white transition-colors"
-                                                onClick={() => handleSort('asset_type')}
-                                            >
-                                                <div className="flex items-center">
-                                                    Type <SortIcon field="asset_type" />
-                                                </div>
-                                            </TableHead>
-                                            <TableHead
-                                                className="text-slate-300 cursor-pointer hover:text-white transition-colors"
-                                                onClick={() => handleSort('identifier')}
-                                            >
-                                                <div className="flex items-center">
-                                                    Identifier <SortIcon field="identifier" />
-                                                </div>
-                                            </TableHead>
-                                            <TableHead className="text-slate-300">Engagement</TableHead>
-                                            <TableHead className="text-slate-300">Client</TableHead>
-                                            <TableHead className="text-slate-300">Discussions</TableHead>
-                                            <TableHead className="text-slate-300">Description</TableHead>
-                                            <CustomFieldListHeads entity="asset" />
-                                            <TableHead className="text-slate-300 text-right">Actions</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {sortedAssets.length === 0 ? (
-                                            <TableRow>
-                                                <TableCell colSpan={8} className="p-0">
-                                                    <EmptyState icon={Server} title={filtering ? 'No assets match your filters' : p.q ? 'No assets match your search' : 'No assets yet'} />
-                                                </TableCell>
+                        <LoadSwap loading={isLoading}>
+                            {isLoading ? (
+                                <div className="rounded-md border border-transparent">
+                                    <TableRowsSkeleton rows={expected.rows} rowHeight={expected.rowHeight ?? 69} emptyHeader emptyHeight={160} label="Loading assets" />
+                                    <ListPagination className="px-6" {...paging.pager} total={expected.total ?? 0} placeholder />
+                                </div>
+                            ) : error ? (
+                                <QueryError title="Couldn't load assets" error={error} onRetry={() => { void refetch(); }} />
+                            ) : (
+                                <div className="rounded-md border border-slate-800">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow className="border-slate-800 hover:bg-slate-800/50">
+                                                <TableHead
+                                                    className="text-slate-300 cursor-pointer hover:text-white transition-colors"
+                                                    onClick={() => handleSort('name')}
+                                                >
+                                                    <div className="flex items-center">
+                                                        Name <SortIcon field="name" />
+                                                    </div>
+                                                </TableHead>
+                                                <TableHead
+                                                    className="text-slate-300 cursor-pointer hover:text-white transition-colors"
+                                                    onClick={() => handleSort('asset_type')}
+                                                >
+                                                    <div className="flex items-center">
+                                                        Type <SortIcon field="asset_type" />
+                                                    </div>
+                                                </TableHead>
+                                                <TableHead
+                                                    className="text-slate-300 cursor-pointer hover:text-white transition-colors"
+                                                    onClick={() => handleSort('identifier')}
+                                                >
+                                                    <div className="flex items-center">
+                                                        Identifier <SortIcon field="identifier" />
+                                                    </div>
+                                                </TableHead>
+                                                <TableHead className="text-slate-300">Engagement</TableHead>
+                                                <TableHead className="text-slate-300">Client</TableHead>
+                                                <TableHead className="text-slate-300">Discussions</TableHead>
+                                                <TableHead className="text-slate-300">Description</TableHead>
+                                                <CustomFieldListHeads entity="asset" />
+                                                <TableHead className="text-slate-300 text-right">Actions</TableHead>
                                             </TableRow>
-                                        ) : (
-                                            sortedAssets.map((asset) => (
-                                                <AssetListRow
-                                                    key={asset.id}
-                                                    asset={asset}
-                                                    handleView={handleView}
-                                                    handleEdit={handleEdit}
-                                                    handleDelete={handleDelete}
-                                                    deleteAsset={deleteAsset}
-                                                />
-                                            ))
-                                        )}
-                                    </TableBody>
-                                </Table>
-                                <ListPagination
-                                    className="px-6"
-                                    {...paging.pager} total={total} isFetching={isFetching}
-                                />
-                            </div>
-                        )}
+                                        </TableHeader>
+                                        <TableBody ref={bodyRef}>
+                                            {sortedAssets.length === 0 ? (
+                                                <TableRow>
+                                                    <TableCell colSpan={8} className="p-0">
+                                                        <EmptyState icon={Server} title={filtering ? 'No assets match your filters' : p.q ? 'No assets match your search' : 'No assets yet'} />
+                                                    </TableCell>
+                                                </TableRow>
+                                            ) : (
+                                                sortedAssets.map((asset) => (
+                                                    <AssetListRow
+                                                        key={asset.id}
+                                                        asset={asset}
+                                                        handleView={handleView}
+                                                        handleEdit={handleEdit}
+                                                        handleDelete={handleDelete}
+                                                        deleteAsset={deleteAsset}
+                                                    />
+                                                ))
+                                            )}
+                                        </TableBody>
+                                    </Table>
+                                    <ListPagination
+                                        className="px-6"
+                                        {...paging.pager} total={total} isFetching={isFetching}
+                                    />
+                                </div>
+                            )}
+                        </LoadSwap>
                     </CardContent>
                 </Card>
             </PageShell>

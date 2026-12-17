@@ -20,6 +20,8 @@
 
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { LoadSwap } from '@/components/ui/load-swap';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { QueryError } from '@/components/ui/query-error';
 import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { activate } from '@/lib/a11y';
@@ -193,6 +195,14 @@ function TestCasesList() {
         return flattenTree(tree, expandedIds);
     }, [tree, expandedIds, flat, testcases]);
 
+    // No count before the first load: draw the rows (and pager) the list
+    // showed last time, per view (a tree page also holds its descendants).
+    const bodyRef = useRef<HTMLTableSectionElement>(null);
+    const expected = useExpectedRows(flat ? 'testcases:flat' : 'testcases:tree', {
+        cap: flat ? paging.request.limit : LIST_ROW_CAPS.testcases.max, fallback: 10,
+        rendered: isLoading || error ? undefined : displayRows.length, total, bodyRef,
+    });
+
     const toggleExpand = (id: string) => {
         setExpandedIds(prev => {
             const next = new Set(prev);
@@ -349,143 +359,149 @@ function TestCasesList() {
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="px-0 pt-0">
-                        {isLoading ? (
-                            <TableRowsSkeleton rows={10} label="Loading test cases" className="border-t border-slate-800 px-4 pt-2" />
-                        ) : error ? (
-                            <QueryError title="Couldn't load test cases" error={error} onRetry={() => { void refetch(); }} />
-                        ) : (
-                            <div className="border-t border-slate-800">
-                                <Table>
-                                    <TableHeader className="bg-slate-800/30">
-                                        <TableRow className="border-slate-800 hover:bg-transparent">
-                                            <TableHead className="text-slate-300 font-semibold pl-6">
-                                                Title
-                                            </TableHead>
-                                            <TableHead className="text-slate-300 font-semibold">
-                                                Category
-                                            </TableHead>
-                                            <TableHead className="text-slate-300 font-semibold">Engagement</TableHead>
-                                            <TableHead className="text-slate-300 font-semibold">Client</TableHead>
-                                            <TableHead className="text-slate-300 font-semibold">Discussions</TableHead>
-                                            <TableHead className="text-slate-300 font-semibold">
-                                                Status
-                                            </TableHead>
-                                            <TableHead className="text-slate-300 font-semibold">Result</TableHead>
-                                            <TableHead className="text-slate-300 font-semibold">Detection</TableHead>
-                                            <CustomFieldListHeads entity="testcase" />
-                                            <TableHead className="text-right text-slate-300 font-semibold pr-6">Actions</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {displayRows.length === 0 ? (
-                                            <TableRow>
-                                                <TableCell colSpan={9} className="p-0">
-                                                    <EmptyState icon={CheckSquare} title={filtering ? 'No test cases match your filters' : p.q ? 'No test cases match your search' : 'No test cases yet'} />
-                                                </TableCell>
+                        <LoadSwap loading={isLoading}>
+                            {isLoading ? (
+                                <div className="border-t border-slate-800">
+                                    <TableRowsSkeleton rows={expected.rows} rowHeight={expected.rowHeight ?? 65} emptyHeader emptyHeight={160}
+                                        className="px-4" label="Loading test cases" />
+                                    <ListPagination className="px-6" {...paging.pager} total={expected.total ?? 0} placeholder />
+                                </div>
+                            ) : error ? (
+                                <QueryError title="Couldn't load test cases" error={error} onRetry={() => { void refetch(); }} />
+                            ) : (
+                                <div className="border-t border-slate-800">
+                                    <Table>
+                                        <TableHeader className="bg-slate-800/30">
+                                            <TableRow className="border-slate-800 hover:bg-transparent">
+                                                <TableHead className="text-slate-300 font-semibold pl-6">
+                                                    Title
+                                                </TableHead>
+                                                <TableHead className="text-slate-300 font-semibold">
+                                                    Category
+                                                </TableHead>
+                                                <TableHead className="text-slate-300 font-semibold">Engagement</TableHead>
+                                                <TableHead className="text-slate-300 font-semibold">Client</TableHead>
+                                                <TableHead className="text-slate-300 font-semibold">Discussions</TableHead>
+                                                <TableHead className="text-slate-300 font-semibold">
+                                                    Status
+                                                </TableHead>
+                                                <TableHead className="text-slate-300 font-semibold">Result</TableHead>
+                                                <TableHead className="text-slate-300 font-semibold">Detection</TableHead>
+                                                <CustomFieldListHeads entity="testcase" />
+                                                <TableHead className="text-right text-slate-300 font-semibold pr-6">Actions</TableHead>
                                             </TableRow>
-                                        ) : (
-                                            displayRows.map((tc) => {
-                                                const hasChildren = tc.children.length > 0;
-                                                const isExpanded = expandedIds.has(tc.id);
-                                                const depthPadding = 24 + tc.depth * 28; // base 24px + 28px per level
+                                        </TableHeader>
+                                        <TableBody ref={bodyRef}>
+                                            {displayRows.length === 0 ? (
+                                                <TableRow>
+                                                    <TableCell colSpan={9} className="p-0">
+                                                        <EmptyState icon={CheckSquare} title={filtering ? 'No test cases match your filters' : p.q ? 'No test cases match your search' : 'No test cases yet'} />
+                                                    </TableCell>
+                                                </TableRow>
+                                            ) : (
+                                                displayRows.map((tc) => {
+                                                    const hasChildren = tc.children.length > 0;
+                                                    const isExpanded = expandedIds.has(tc.id);
+                                                    const depthPadding = 24 + tc.depth * 28; // base 24px + 28px per level
 
-                                                return (
-                                                    <TableRow
-                                                        key={tc.id}
-                                                        className="border-slate-800 hover:bg-slate-800/50 group cursor-pointer"
-                                                        {...activate(() => router.push(`/testcases/${tc.id}`))}
-                                                    >
-                                                        <TableCell
-                                                            className="font-medium text-white max-w-xs"
-                                                            style={{ paddingLeft: `${depthPadding}px` }}
+                                                    return (
+                                                        <TableRow
+                                                            key={tc.id}
+                                                            className="border-slate-800 hover:bg-slate-800/50 group cursor-pointer"
+                                                            {...activate(() => router.push(`/testcases/${tc.id}`))}
                                                         >
-                                                            <div className="flex items-center gap-2">
-                                                                {hasChildren ? (
-                                                                    <button
-                                                                        onClick={(e) => { e.stopPropagation(); toggleExpand(tc.id); }}
-                                                                        className="p-0.5 rounded hover:bg-slate-700/50 transition-colors shrink-0"
-                                                                    >
-                                                                        {isExpanded ? (
-                                                                            <ChevronDown className="h-4 w-4 text-slate-400" />
-                                                                        ) : (
-                                                                            <ChevronRight className="h-4 w-4 text-slate-400" />
-                                                                        )}
-                                                                    </button>
-                                                                ) : (
-                                                                    <span className="w-5 shrink-0">
-                                                                        {tc.depth > 0 && (
-                                                                            <CornerDownRight className="h-3.5 w-3.5 text-slate-600" />
-                                                                        )}
-                                                                    </span>
-                                                                )}
-                                                                <span className="truncate">{tc.title}</span>
-                                                            </div>
-                                                        </TableCell>
-                                                        <TableCell>
-                                                            {(() => { const Icon = testcaseCategoryIcon(tc.category); return (
-                                                                <Badge className="gap-1.5 border" style={typeBadgeStyle(categoryColor(tc.category))}>
-                                                                    <Icon className="h-3 w-3" />{tc.category}
-                                                                </Badge>
-                                                            ); })()}
-                                                        </TableCell>
-                                                        <TableCell className="text-sm max-w-[12rem]">
-                                                            <Link href={`/engagements/${tc.engagement_id}`} onClick={(e) => e.stopPropagation()}
-                                                                className="block truncate text-slate-300 hover:text-primary hover:underline underline-offset-4">
-                                                                {tc.engagement_name ?? '—'}
-                                                            </Link>
-                                                        </TableCell>
-                                                        <TableCell className="text-slate-400 text-sm max-w-[10rem] truncate">
-                                                            {tc.client_name || '—'}
-                                                        </TableCell>
-                                                        <TableCell>
-                                                            {tc.unresolved_thread_count && tc.unresolved_thread_count > 0 ? (
-                                                                <div className="flex items-center gap-2 text-amber-400">
-                                                                    <MessageSquare className="h-4 w-4" />
-                                                                    <span className="text-sm font-medium">{tc.unresolved_thread_count}</span>
+                                                            <TableCell
+                                                                className="font-medium text-white max-w-xs"
+                                                                style={{ paddingLeft: `${depthPadding}px` }}
+                                                            >
+                                                                <div className="flex items-center gap-2">
+                                                                    {hasChildren ? (
+                                                                        <button
+                                                                            onClick={(e) => { e.stopPropagation(); toggleExpand(tc.id); }}
+                                                                            className="p-0.5 rounded hover:bg-slate-700/50 transition-colors shrink-0"
+                                                                        >
+                                                                            {isExpanded ? (
+                                                                                <ChevronDown className="h-4 w-4 text-slate-400" />
+                                                                            ) : (
+                                                                                <ChevronRight className="h-4 w-4 text-slate-400" />
+                                                                            )}
+                                                                        </button>
+                                                                    ) : (
+                                                                        <span className="w-5 shrink-0">
+                                                                            {tc.depth > 0 && (
+                                                                                <CornerDownRight className="h-3.5 w-3.5 text-slate-600" />
+                                                                            )}
+                                                                        </span>
+                                                                    )}
+                                                                    <span className="truncate">{tc.title}</span>
                                                                 </div>
-                                                            ) : (
-                                                                <span className="text-slate-600 text-sm">—</span>
-                                                            )}
-                                                        </TableCell>
-                                                        <TableCell>
-                                                            {tc.is_executed ? (
-                                                                <Badge className="bg-green-500/10 text-green-400 border-green-500/20">Executed</Badge>
-                                                            ) : (
-                                                                <Badge variant="outline" className="text-slate-400">Pending</Badge>
-                                                            )}
-                                                        </TableCell>
-                                                        <TableCell>
-                                                            {tc.is_executed ? (
-                                                                tc.is_successful ? (
-                                                                    <Badge className="bg-green-500/10 text-green-400 border-green-500/20">Pass</Badge>
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                {(() => { const Icon = testcaseCategoryIcon(tc.category); return (
+                                                                    <Badge className="gap-1.5 border" style={typeBadgeStyle(categoryColor(tc.category))}>
+                                                                        <Icon className="h-3 w-3" />{tc.category}
+                                                                    </Badge>
+                                                                ); })()}
+                                                            </TableCell>
+                                                            <TableCell className="text-sm max-w-[12rem]">
+                                                                <Link href={`/engagements/${tc.engagement_id}`} onClick={(e) => e.stopPropagation()}
+                                                                    className="block truncate text-slate-300 hover:text-primary hover:underline underline-offset-4">
+                                                                    {tc.engagement_name ?? '—'}
+                                                                </Link>
+                                                            </TableCell>
+                                                            <TableCell className="text-slate-400 text-sm max-w-[10rem] truncate">
+                                                                {tc.client_name || '—'}
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                {tc.unresolved_thread_count && tc.unresolved_thread_count > 0 ? (
+                                                                    <div className="flex items-center gap-2 text-amber-400">
+                                                                        <MessageSquare className="h-4 w-4" />
+                                                                        <span className="text-sm font-medium">{tc.unresolved_thread_count}</span>
+                                                                    </div>
                                                                 ) : (
-                                                                    <Badge className="bg-red-500/10 text-red-400 border-red-500/20">Fail</Badge>
-                                                                )
-                                                            ) : '—'}
-                                                        </TableCell>
-                                                        <TableCell><DetectionResultBadge value={tc.detection_result} /></TableCell>
-                                                        <CustomFieldListCells entity="testcase" value={tc.custom_fields} />
-                                                        <TableCell className="text-right pr-6">
-                                                            <div className="flex justify-end gap-1">
-                                                                <TestCaseRowActions
-                                                                    tc={tc}
-                                                                    onDelete={() => handleDelete(tc.id)}
-                                                                    deleting={deleteTestCase.isPending}
-                                                                />
-                                                            </div>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                );
-                                            })
-                                        )}
-                                    </TableBody>
-                                </Table>
-                                <ListPagination
-                                    className="px-6"
-                                    {...paging.pager} total={total} isFetching={isFetching}
-                                />
-                            </div>
-                        )}
+                                                                    <span className="text-slate-600 text-sm">—</span>
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                {tc.is_executed ? (
+                                                                    <Badge className="bg-green-500/10 text-green-400 border-green-500/20">Executed</Badge>
+                                                                ) : (
+                                                                    <Badge variant="outline" className="text-slate-400">Pending</Badge>
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                {tc.is_executed ? (
+                                                                    tc.is_successful ? (
+                                                                        <Badge className="bg-green-500/10 text-green-400 border-green-500/20">Pass</Badge>
+                                                                    ) : (
+                                                                        <Badge className="bg-red-500/10 text-red-400 border-red-500/20">Fail</Badge>
+                                                                    )
+                                                                ) : '—'}
+                                                            </TableCell>
+                                                            <TableCell><DetectionResultBadge value={tc.detection_result} /></TableCell>
+                                                            <CustomFieldListCells entity="testcase" value={tc.custom_fields} />
+                                                            <TableCell className="text-right pr-6">
+                                                                <div className="flex justify-end gap-1">
+                                                                    <TestCaseRowActions
+                                                                        tc={tc}
+                                                                        onDelete={() => handleDelete(tc.id)}
+                                                                        deleting={deleteTestCase.isPending}
+                                                                    />
+                                                                </div>
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    );
+                                                })
+                                            )}
+                                        </TableBody>
+                                    </Table>
+                                    <ListPagination
+                                        className="px-6"
+                                        {...paging.pager} total={total} isFetching={isFetching}
+                                    />
+                                </div>
+                            )}
+                        </LoadSwap>
                     </CardContent>
                 </Card>
             </PageShell>

@@ -20,7 +20,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { QueryError } from '@/components/ui/query-error';
 import { readPref, writePref } from '@/lib/prefs';
 import { fetchAllPages } from '@/lib/fetch-all';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useColumnVisibility, ColumnDef } from '@/lib/hooks/use-column-visibility';
 import { CustomFieldListHeads, CustomFieldListCells, useCustomFieldListDefs, customFieldColumnDefs } from '@/components/custom-fields/custom-field-list-columns';
 import { ColumnToggle } from '@/components/ui/column-toggle';
@@ -82,6 +82,9 @@ import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 import { activate } from '@/lib/a11y';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { LoadSwap } from '@/components/ui/load-swap';
+import { useEngagementCounts } from '@/lib/hooks/use-engagements';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { afterMenuClose } from '@/lib/after-menu-close';
 
 // ── Constants ────────────────────────────────────────────────────────
@@ -512,6 +515,13 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
         ...paging.request,
     });
     const assets = page?.rows ?? [];
+    // The skeleton draws the rows that will arrive: the tab badge's count.
+    const { data: counts } = useEngagementCounts(engagementId);
+    const bodyRef = useRef<HTMLTableSectionElement>(null);
+    const expected = useExpectedRows('eng-assets', {
+        known: counts?.assets, skip: paging.request.skip, cap: paging.request.limit, fallback: 8,
+        rendered: isLoading || loadFailed ? undefined : assets.length, total: page?.total, bodyRef,
+    });
     const totalAssets = page?.total ?? 0;
     const { data: facets } = useAssetFacets(engagementId);
 
@@ -839,54 +849,56 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
             )}
 
             <CardContent>
-                {isLoading ? (
-                    <TableRowsSkeleton label="Loading assets" />
-                ) : loadFailed ? (
-                    <QueryError title="Couldn't load assets" error={loadError} onRetry={() => { void refetchList(); }} />
-                ) : assets.length === 0 ? (
-                    <EmptyState icon={Server} title={p.q || hasAssetFilters ? 'No assets match your search or filters' : 'No assets yet'} />
-                ) : (
-                    <div className="overflow-x-auto">
-                        <Table>
-                            <TableHeader>
-                                <TableRow className="border-slate-800 hover:bg-transparent">
-                                    <TableHead className="text-slate-400 w-[200px] cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('name')}>
-                                        <div className="flex items-center">Name <SortIcon field="name" currentField={sortField} order={sortOrder} /></div>
-                                    </TableHead>
-                                    {col('type') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('asset_type')}><div className="flex items-center">Type <SortIcon field="asset_type" currentField={sortField} order={sortOrder} /></div></TableHead>}
-                                    {col('status') && <TableHead className="text-slate-400">Status</TableHead>}
-                                    {col('discussions') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('unresolved_thread_count')}><div className="flex items-center">Discussions <SortIcon field="unresolved_thread_count" currentField={sortField} order={sortOrder} /></div></TableHead>}
-                                    {col('createdBy') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('created_by_username')}><div className="flex items-center">Created By <SortIcon field="created_by_username" currentField={sortField} order={sortOrder} /></div></TableHead>}
-                                    {col('created') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('created_at')}><div className="flex items-center">Created <SortIcon field="created_at" currentField={sortField} order={sortOrder} /></div></TableHead>}
-                                    {col('links') && <TableHead className="text-slate-400">Links</TableHead>}
-                                    <CustomFieldListHeads entity="asset" isVisible={col} sortField={sortField} sortOrder={sortOrder} onSort={handleSort} />
-                                    <TableHead className="text-slate-400 text-right">Actions</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {assets.map((asset) => (
-                                    <AssetRow
-                                        key={asset.id}
-                                        asset={asset}
-                                        engagementId={engagementId}
-                                        handleToggleAssetStatus={handleToggleAssetStatus}
-                                        onAddCleanup={onAddCleanup}
-                                        onAddVaultItem={onAddVaultItem}
-                                        onFilterByPort={setSearch}
-                                        noteItems={notesByAsset[asset.id] || []}
-                                        findingItems={(assetLinks?.finding[asset.id] || []).map((l) => ({ id: l.id, name: l.title }))}
-                                        testcaseItems={(assetLinks?.testcase[asset.id] || []).map((l) => ({ id: l.id, name: l.title }))}
-                                        onViewDetail={handleAssetClick}
-                                        col={col}
-                                    />
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
-                )}
+                <LoadSwap loading={isLoading}>
+                    {isLoading ? (
+                        <TableRowsSkeleton rows={expected.rows} rowHeight={expected.rowHeight ?? 73} emptyHeight={160} label="Loading assets" />
+                    ) : loadFailed ? (
+                        <QueryError title="Couldn't load assets" error={loadError} onRetry={() => { void refetchList(); }} />
+                    ) : assets.length === 0 ? (
+                        <EmptyState icon={Server} title={p.q || hasAssetFilters ? 'No assets match your search or filters' : 'No assets yet'} />
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow className="border-slate-800 hover:bg-transparent">
+                                        <TableHead className="text-slate-400 w-[200px] cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('name')}>
+                                            <div className="flex items-center">Name <SortIcon field="name" currentField={sortField} order={sortOrder} /></div>
+                                        </TableHead>
+                                        {col('type') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('asset_type')}><div className="flex items-center">Type <SortIcon field="asset_type" currentField={sortField} order={sortOrder} /></div></TableHead>}
+                                        {col('status') && <TableHead className="text-slate-400">Status</TableHead>}
+                                        {col('discussions') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('unresolved_thread_count')}><div className="flex items-center">Discussions <SortIcon field="unresolved_thread_count" currentField={sortField} order={sortOrder} /></div></TableHead>}
+                                        {col('createdBy') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('created_by_username')}><div className="flex items-center">Created By <SortIcon field="created_by_username" currentField={sortField} order={sortOrder} /></div></TableHead>}
+                                        {col('created') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('created_at')}><div className="flex items-center">Created <SortIcon field="created_at" currentField={sortField} order={sortOrder} /></div></TableHead>}
+                                        {col('links') && <TableHead className="text-slate-400">Links</TableHead>}
+                                        <CustomFieldListHeads entity="asset" isVisible={col} sortField={sortField} sortOrder={sortOrder} onSort={handleSort} />
+                                        <TableHead className="text-slate-400 text-right">Actions</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody ref={bodyRef}>
+                                    {assets.map((asset) => (
+                                        <AssetRow
+                                            key={asset.id}
+                                            asset={asset}
+                                            engagementId={engagementId}
+                                            handleToggleAssetStatus={handleToggleAssetStatus}
+                                            onAddCleanup={onAddCleanup}
+                                            onAddVaultItem={onAddVaultItem}
+                                            onFilterByPort={setSearch}
+                                            noteItems={notesByAsset[asset.id] || []}
+                                            findingItems={(assetLinks?.finding[asset.id] || []).map((l) => ({ id: l.id, name: l.title }))}
+                                            testcaseItems={(assetLinks?.testcase[asset.id] || []).map((l) => ({ id: l.id, name: l.title }))}
+                                            onViewDetail={handleAssetClick}
+                                            col={col}
+                                        />
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    )}
+                </LoadSwap>
 
                 <ListPagination
-                    {...paging.pager} total={totalAssets} isFetching={isFetching}
+                    {...paging.pager} total={isLoading ? (expected.total ?? 0) : totalAssets} isFetching={isFetching} placeholder={isLoading}
                 />
             </CardContent>
         </Card>

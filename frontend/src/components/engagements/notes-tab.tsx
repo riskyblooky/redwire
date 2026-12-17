@@ -54,7 +54,7 @@ const CollaborativeEditor = dynamic(() => import('@/components/ui/collaborative-
     loading: () => <Skeleton className="h-[300px] w-full" />,
 });
 import { useAuthStore } from '@/stores/auth-store';
-import { useEngagement } from '@/lib/hooks/use-engagements';
+import { useEngagement, useEngagementCounts } from '@/lib/hooks/use-engagements';
 import { useRecordVisit } from '@/lib/hooks/use-recents';
 import { PinButton } from '@/components/layout/pin-button';
 import { LinkNoteDialog } from '@/components/ui/link-note-dialog';
@@ -77,6 +77,7 @@ interface NotesTabProps {
 
 export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
     const { data: notes = [], isLoading, isError: loadFailed, error: loadError, refetch: refetchNotes } = useNotes(engagementId);
+    const noteCount = useEngagementCounts(engagementId).data?.notes;
     const createNote = useCreateNote();
     const updateNote = useUpdateNote();
     const deleteNote = useDeleteNote();
@@ -456,14 +457,19 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
     };
 
     if (isLoading) {
-        // The two panes at their real size: the note list and the editor.
+        // The two panes at their real size: the note list (the tab badge's
+        // count of rows; it scrolls inside the pane) and the editor.
         return (
             <div className="flex h-[calc(100vh-340px)] min-h-[300px] gap-4 overflow-hidden" role="status" aria-busy="true">
                 <span className="sr-only">Loading notes</span>
-                <div className="flex w-80 min-w-[280px] flex-col gap-2 rounded-xl border border-slate-800/60 bg-slate-950/40 p-3">
-                    <Skeleton className="h-6 w-28" />
-                    <Skeleton className="h-8" />
-                    {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-12" />)}
+                <div className="flex w-80 min-w-[280px] flex-col overflow-hidden rounded-xl border border-slate-800/60 bg-slate-950/40">
+                    <div className="space-y-2 border-b border-slate-800/60 p-3">
+                        <Skeleton className="h-6 w-28" />
+                        <Skeleton className="h-8" />
+                    </div>
+                    <div className="space-y-0.5 p-1.5">
+                        {Array.from({ length: Math.min(noteCount ?? 6, 12) }, (_, i) => <Skeleton key={i} className="h-14" />)}
+                    </div>
                 </div>
                 <div className="flex flex-1 flex-col gap-3 rounded-xl border border-slate-800/60 bg-slate-950/40 p-4">
                     <Skeleton className="h-8 w-64 max-w-full" />

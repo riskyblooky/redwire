@@ -18,7 +18,7 @@ import { QueryError } from '@/components/ui/query-error';
 import { EmptyState } from '@/components/ui/empty-state';
 import { readPref, writePref } from '@/lib/prefs';
 import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useColumnVisibility, ColumnDef } from '@/lib/hooks/use-column-visibility';
 import { CustomFieldListHeads, CustomFieldListCells, useCustomFieldListDefs, customFieldColumnDefs } from '@/components/custom-fields/custom-field-list-columns';
 import { ColumnToggle } from '@/components/ui/column-toggle';
@@ -93,6 +93,9 @@ import { activate } from '@/lib/a11y';
 import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { LoadSwap } from '@/components/ui/load-swap';
+import { useEngagementCounts } from '@/lib/hooks/use-engagements';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { afterMenuClose } from '@/lib/after-menu-close';
 
 // ── Constants ────────────────────────────────────────────────────────
@@ -455,6 +458,13 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
     const { data: facets } = useFindingFacets(engagementId);
     const rows = page?.rows ?? [];
     const total = page?.total ?? 0;
+    // The skeleton draws the rows that will arrive: the tab badge's count.
+    const { data: counts } = useEngagementCounts(engagementId);
+    const bodyRef = useRef<HTMLTableSectionElement>(null);
+    const expected = useExpectedRows('eng-findings', {
+        known: counts?.findings, skip: paging.request.skip, cap: paging.request.limit, fallback: 8,
+        rendered: isLoading || loadFailed ? undefined : rows.length, total, bodyRef,
+    });
     // Linked-notes tooltips come from the lightweight note-links endpoint —
     // no need to download every note body just to show which notes link here.
     const { data: noteLinks } = useEngagementNoteLinks(engagementId);
@@ -686,46 +696,48 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
             )}
 
             <CardContent>
-                {isLoading ? (
-                    <TableRowsSkeleton label="Loading findings" />
-                ) : loadFailed ? (
-                    <QueryError title="Couldn't load findings" error={loadError} onRetry={() => { void refetchList(); }} />
-                ) : total === 0 ? (
-                    <EmptyState icon={Bug} title={search || hasActiveFilters ? 'No findings match your search or filters' : 'No findings yet'} />
-                ) : (
-                    <Table>
-                        <TableHeader>
-                            <TableRow className="border-slate-800">
-                                <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('title')}><div className="flex items-center">Title <SortIcon field="title" currentField={sortField} order={sortOrder} /></div></TableHead>
-                                {col('severity') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('severity')}><div className="flex items-center">Severity <SortIcon field="severity" currentField={sortField} order={sortOrder} /></div></TableHead>}
-                                {col('status') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('status')}><div className="flex items-center">Status <SortIcon field="status" currentField={sortField} order={sortOrder} /></div></TableHead>}
-                                {col('discussions') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('unresolved_thread_count')}><div className="flex items-center">Discussions <SortIcon field="unresolved_thread_count" currentField={sortField} order={sortOrder} /></div></TableHead>}
-                                {col('createdBy') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('created_by_username')}><div className="flex items-center">Created By <SortIcon field="created_by_username" currentField={sortField} order={sortOrder} /></div></TableHead>}
-                                {col('created') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('created_at')}><div className="flex items-center">Created <SortIcon field="created_at" currentField={sortField} order={sortOrder} /></div></TableHead>}
-                                {col('tags') && <TableHead className="text-slate-400">Tags</TableHead>}
-                                {col('links') && <TableHead className="text-slate-400">Links</TableHead>}
-                                <CustomFieldListHeads entity="finding" isVisible={col} sortField={sortField} sortOrder={sortOrder} onSort={handleSort} />
-                                <TableHead className="text-right text-slate-400">Actions</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {rows.map((finding) => (
-                                <FindingRow
-                                    key={finding.id}
-                                    finding={finding}
-                                    engagementId={engagementId}
-                                    onAddVaultItem={onAddVaultItem}
-                                    onAddCleanup={onAddCleanup}
-                                    noteItems={notesByFinding[finding.id] || []}
-                                    col={col}
-                                    onViewDetail={handleFindingClick}
-                                />
-                            ))}
-                        </TableBody>
-                    </Table>
-                )}
+                <LoadSwap loading={isLoading}>
+                    {isLoading ? (
+                        <TableRowsSkeleton rows={expected.rows} rowHeight={expected.rowHeight ?? 73} emptyHeight={160} label="Loading findings" />
+                    ) : loadFailed ? (
+                        <QueryError title="Couldn't load findings" error={loadError} onRetry={() => { void refetchList(); }} />
+                    ) : total === 0 ? (
+                        <EmptyState icon={Bug} title={search || hasActiveFilters ? 'No findings match your search or filters' : 'No findings yet'} />
+                    ) : (
+                        <Table>
+                            <TableHeader>
+                                <TableRow className="border-slate-800">
+                                    <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('title')}><div className="flex items-center">Title <SortIcon field="title" currentField={sortField} order={sortOrder} /></div></TableHead>
+                                    {col('severity') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('severity')}><div className="flex items-center">Severity <SortIcon field="severity" currentField={sortField} order={sortOrder} /></div></TableHead>}
+                                    {col('status') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('status')}><div className="flex items-center">Status <SortIcon field="status" currentField={sortField} order={sortOrder} /></div></TableHead>}
+                                    {col('discussions') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('unresolved_thread_count')}><div className="flex items-center">Discussions <SortIcon field="unresolved_thread_count" currentField={sortField} order={sortOrder} /></div></TableHead>}
+                                    {col('createdBy') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('created_by_username')}><div className="flex items-center">Created By <SortIcon field="created_by_username" currentField={sortField} order={sortOrder} /></div></TableHead>}
+                                    {col('created') && <TableHead className="text-slate-400 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('created_at')}><div className="flex items-center">Created <SortIcon field="created_at" currentField={sortField} order={sortOrder} /></div></TableHead>}
+                                    {col('tags') && <TableHead className="text-slate-400">Tags</TableHead>}
+                                    {col('links') && <TableHead className="text-slate-400">Links</TableHead>}
+                                    <CustomFieldListHeads entity="finding" isVisible={col} sortField={sortField} sortOrder={sortOrder} onSort={handleSort} />
+                                    <TableHead className="text-right text-slate-400">Actions</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody ref={bodyRef}>
+                                {rows.map((finding) => (
+                                    <FindingRow
+                                        key={finding.id}
+                                        finding={finding}
+                                        engagementId={engagementId}
+                                        onAddVaultItem={onAddVaultItem}
+                                        onAddCleanup={onAddCleanup}
+                                        noteItems={notesByFinding[finding.id] || []}
+                                        col={col}
+                                        onViewDetail={handleFindingClick}
+                                    />
+                                ))}
+                            </TableBody>
+                        </Table>
+                    )}
+                </LoadSwap>
                 <ListPagination
-                    {...paging.pager} total={total} isFetching={isFetching}
+                    {...paging.pager} total={isLoading ? (expected.total ?? 0) : total} isFetching={isFetching} placeholder={isLoading}
                 />
             </CardContent>
         </Card>

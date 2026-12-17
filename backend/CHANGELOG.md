@@ -12,6 +12,11 @@ names, env vars, MCP tool names) goes in a `### Technical` sub-section, last
 in the release; the changelog parser (`backend/routers/changelog.py`) leaves
 it out of What's New and the `/changelog` page, so it lives only here.
 
+## [Unreleased]
+
+### Fixed
+- **Lists no longer jump when they finish loading.** While a list loads, its placeholder now has as many rows as will arrive, at the real row height, with room for the pager below: engagement tabs (findings, test cases, assets, evidence, cleanup, vault, notes) use the counts on their tab badges, and Findings, Test Cases, Assets, Engagements, Intelligence, Clients and the engagement activity log use how many rows they showed you last time. When the guess is still off, the list slides to its size instead of jumping (no animation if you prefer reduced motion).
+
 ## [2.5.0] — 2026-12-17
 
 ### Security

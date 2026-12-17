@@ -177,8 +177,17 @@ Other app wiring:
   saved back. Guard: `lib/__tests__/query-error-guard.test.ts` (justified exceptions in its `ALLOWED`).
 - **Skeletons, not spinners.** While a list or record loads, draw placeholders the size of the real
   content so nothing jumps: `TableRowsSkeleton`, `CardGridSkeleton`, `DetailHeaderSkeleton`, `DetailPageSkeleton` (a whole record page) in
-  `components/ui/skeletons.tsx` (built on `components/ui/skeleton.tsx`). Size `rows` /
-  `rowClassName` / `cardClassName` to the real rows; reserve height for late-arriving bars and counts.
+  `components/ui/skeletons.tsx` (built on `components/ui/skeleton.tsx`). Draw as many rows as will
+  arrive: `useExpectedRows` (`lib/hooks/use-expected-rows.ts`, rule in `lib/expected-rows.ts`) takes a
+  known count (engagement tabs read the tab badges, `useEngagementCounts`; 0 → no rows, just the empty
+  state's `emptyHeight`) or, for lists with no count before their first load, remembers the last
+  rendered count, total and average row height per user in a `redwire_rows_*` pref; capped at the page
+  size. Size the pieces in px to the measured real ones (`rowHeight` / `headerHeight` / `gap`,
+  `cardHeight`, container borders) so the skeleton block is as tall as the loaded list, and keep the
+  pager's place with `<ListPagination … total={expected.total ?? 0} placeholder />` while loading.
+  Wrap the skeleton/content switch in `<LoadSwap loading={…}>` (`components/ui/load-swap.tsx`): when the
+  guess is still off it slides the height (200ms, content fades in) on the loading → loaded swap only,
+  never under reduced motion. Reserve height for other late-arriving bars and counts too.
 - **Server-paged lists.** `useListParams` keeps filters / sort / page in the URL; `useListPaging`
   (`lib/hooks/use-list-paging.ts`) turns them into the request window (`paging.request` →
   `{skip, limit}`) and the pager props (`{...paging.pager}` → `<ListPagination>`), in the user's

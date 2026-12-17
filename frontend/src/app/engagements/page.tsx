@@ -78,6 +78,8 @@ import { ENGAGEMENT_PIPELINE, ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_LABELS, ENG
 const SHOW_PROPOSED_PREF = 'redwire_engagements_show_proposed';
 import { Spinner } from '@/components/ui/spinner';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { LoadSwap } from '@/components/ui/load-swap';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { activate } from '@/lib/a11y';
 import { formatDate } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
@@ -379,6 +381,12 @@ function EngagementsList() {
     // Server does search/filter/sort now — see useEngagementsPage. Anything
     // rendered from the list should reference `engagements` directly.
     const filteredEngagements = engagements;
+    // No count before the first load: draw the rows (and pagers) the list showed last time.
+    const bodyRef = useRef<HTMLTableSectionElement>(null);
+    const expected = useExpectedRows('engagements', {
+        cap: paging.request.limit, fallback: 8,
+        rendered: isLoading || error ? undefined : filteredEngagements.length, total: totalEngagements, bodyRef,
+    });
     const { data: markingProfiles = [] } = useMarkingProfiles();
     const markingProfilesById = new Map(markingProfiles.map((p) => [p.id, p]));
 
@@ -602,8 +610,10 @@ function EngagementsList() {
     // indicator stay in reach whether the user is at the top or bottom of a
     // long list. Both instances read the same state, so page/size changes
     // stay in sync.
-    const paginationBar = !isLoading && totalEngagements > 0 ? (
-        <ListPagination {...paging.pager} total={totalEngagements} isFetching={engagementsQuery.isFetching} />
+    // While loading: the bars' space for the remembered total (see `expected`).
+    const pagerTotal = isLoading ? (expected.total ?? 0) : totalEngagements;
+    const paginationBar = pagerTotal > 0 ? (
+        <ListPagination {...paging.pager} total={pagerTotal} isFetching={engagementsQuery.isFetching} placeholder={isLoading} />
     ) : null;
 
     return (
@@ -790,90 +800,91 @@ function EngagementsList() {
                     <CardContent className="pt-6">
                         {/* Infinite mode: only the footer below (it loads as it scrolls into view). */}
                         {paginationBar && !paging.infinite && <div className="pb-3">{paginationBar}</div>}
-                        {/* The top pager's height while loading, so it can't push the list down when it lands. */}
-                        {isLoading && !paging.infinite && <div className="pb-3" aria-hidden><div className="h-11" /></div>}
 
-                        {isLoading ? (
-                            <TableRowsSkeleton rows={8} rowClassName="h-16" label="Loading engagements" />
-                        ) : error ? (
-                            <QueryError title="Couldn't load engagements" error={error} onRetry={() => { void engagementsQuery.refetch(); }} />
-                        ) : (
-                            <div className="rounded-md border border-slate-800">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow className="border-slate-800 hover:bg-transparent">
-                                            <TableHead
-                                                className="text-slate-300 cursor-pointer hover:text-white transition-colors"
-                                                onClick={() => handleSort('name')}
-                                            >
-                                                <div className="flex items-center">
-                                                    Name <SortIcon field="name" />
-                                                </div>
-                                            </TableHead>
-                                            <TableHead
-                                                className="text-slate-300 cursor-pointer hover:text-white transition-colors"
-                                                onClick={() => handleSort('engagement_type')}
-                                            >
-                                                <div className="flex items-center">
-                                                    Type <SortIcon field="engagement_type" />
-                                                </div>
-                                            </TableHead>
-                                            <TableHead
-                                                className="text-slate-300 cursor-pointer hover:text-white transition-colors"
-                                                onClick={() => handleSort('status')}
-                                            >
-                                                <div className="flex items-center">
-                                                    Status <SortIcon field="status" />
-                                                </div>
-                                            </TableHead>
-                                            <TableHead className="text-slate-300">Marking</TableHead>
-                                            <TableHead
-                                                className="text-slate-300 cursor-pointer hover:text-white transition-colors"
-                                                onClick={() => handleSort('start_date')}
-                                            >
-                                                <div className="flex items-center">
-                                                    Start Date <SortIcon field="start_date" />
-                                                </div>
-                                            </TableHead>
-                                            <TableHead
-                                                className="text-slate-300 cursor-pointer hover:text-white transition-colors"
-                                                onClick={() => handleSort('end_date')}
-                                            >
-                                                <div className="flex items-center">
-                                                    End Date <SortIcon field="end_date" />
-                                                </div>
-                                            </TableHead>
-                                            <CustomFieldListHeads entity="engagement" />
-                                            <TableHead className="text-slate-300 text-right">Actions</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {filteredEngagements.length === 0 ? (
-                                            <TableRow>
-                                                <TableCell colSpan={7} className="p-0">
-                                                    <EmptyState icon={Briefcase} title={hasActiveFilters ? 'No engagements match your filters' : 'No engagements yet'} />
-                                                </TableCell>
+                        <LoadSwap loading={isLoading}>
+                            {isLoading ? (
+                                <TableRowsSkeleton rows={expected.rows} rowHeight={expected.rowHeight ?? 73} emptyHeader emptyHeight={160}
+                                    className="border border-transparent" label="Loading engagements" />
+                            ) : error ? (
+                                <QueryError title="Couldn't load engagements" error={error} onRetry={() => { void engagementsQuery.refetch(); }} />
+                            ) : (
+                                <div className="rounded-md border border-slate-800">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow className="border-slate-800 hover:bg-transparent">
+                                                <TableHead
+                                                    className="text-slate-300 cursor-pointer hover:text-white transition-colors"
+                                                    onClick={() => handleSort('name')}
+                                                >
+                                                    <div className="flex items-center">
+                                                        Name <SortIcon field="name" />
+                                                    </div>
+                                                </TableHead>
+                                                <TableHead
+                                                    className="text-slate-300 cursor-pointer hover:text-white transition-colors"
+                                                    onClick={() => handleSort('engagement_type')}
+                                                >
+                                                    <div className="flex items-center">
+                                                        Type <SortIcon field="engagement_type" />
+                                                    </div>
+                                                </TableHead>
+                                                <TableHead
+                                                    className="text-slate-300 cursor-pointer hover:text-white transition-colors"
+                                                    onClick={() => handleSort('status')}
+                                                >
+                                                    <div className="flex items-center">
+                                                        Status <SortIcon field="status" />
+                                                    </div>
+                                                </TableHead>
+                                                <TableHead className="text-slate-300">Marking</TableHead>
+                                                <TableHead
+                                                    className="text-slate-300 cursor-pointer hover:text-white transition-colors"
+                                                    onClick={() => handleSort('start_date')}
+                                                >
+                                                    <div className="flex items-center">
+                                                        Start Date <SortIcon field="start_date" />
+                                                    </div>
+                                                </TableHead>
+                                                <TableHead
+                                                    className="text-slate-300 cursor-pointer hover:text-white transition-colors"
+                                                    onClick={() => handleSort('end_date')}
+                                                >
+                                                    <div className="flex items-center">
+                                                        End Date <SortIcon field="end_date" />
+                                                    </div>
+                                                </TableHead>
+                                                <CustomFieldListHeads entity="engagement" />
+                                                <TableHead className="text-slate-300 text-right">Actions</TableHead>
                                             </TableRow>
-                                        ) : (
-                                            filteredEngagements.map((engagement) => (
-                                                <EngagementRow
-                                                    key={engagement.id}
-                                                    engagement={engagement}
-                                                    handleView={handleView}
-                                                    handleEdit={handleEdit}
-                                                    handleDelete={handleDelete}
-                                                    handleExport={handleExport}
-                                                    isDeleting={deleteEngagement.isPending}
-                                                    isExporting={isExporting}
-                                                    typeLabels={typeLabels}
-                                                    markingProfile={engagement.marking_profile_id ? markingProfilesById.get(engagement.marking_profile_id) : undefined}
-                                                />
-                                            ))
-                                        )}
-                                    </TableBody>
-                                </Table>
-                            </div>
-                        )}
+                                        </TableHeader>
+                                        <TableBody ref={bodyRef}>
+                                            {filteredEngagements.length === 0 ? (
+                                                <TableRow>
+                                                    <TableCell colSpan={7} className="p-0">
+                                                        <EmptyState icon={Briefcase} title={hasActiveFilters ? 'No engagements match your filters' : 'No engagements yet'} />
+                                                    </TableCell>
+                                                </TableRow>
+                                            ) : (
+                                                filteredEngagements.map((engagement) => (
+                                                    <EngagementRow
+                                                        key={engagement.id}
+                                                        engagement={engagement}
+                                                        handleView={handleView}
+                                                        handleEdit={handleEdit}
+                                                        handleDelete={handleDelete}
+                                                        handleExport={handleExport}
+                                                        isDeleting={deleteEngagement.isPending}
+                                                        isExporting={isExporting}
+                                                        typeLabels={typeLabels}
+                                                        markingProfile={engagement.marking_profile_id ? markingProfilesById.get(engagement.marking_profile_id) : undefined}
+                                                    />
+                                                ))
+                                            )}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            )}
+                        </LoadSwap>
 
                         {paginationBar && <div className="pt-4 border-t border-slate-800">{paginationBar}</div>}
                     </CardContent>

@@ -83,13 +83,15 @@ import { LinkEntityDialog, LinkedIdMap, LinkResourceType } from '@/components/ui
 import { ChainLinksDialog } from '@/components/engagements/chain-links-section';
 import { GitBranch } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEngagement } from '@/lib/hooks/use-engagements';
+import { useEngagement, useEngagementCounts } from '@/lib/hooks/use-engagements';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { useRecordVisit } from '@/lib/hooks/use-recents';
 import { PinButton, PinMenuItem } from '@/components/layout/pin-button';
 import { copyText } from '@/lib/clipboard';
 import { downloadBlob } from '@/lib/download';
 import { Spinner } from '@/components/ui/spinner';
 import { CardGridSkeleton, TableRowsSkeleton } from '@/components/ui/skeletons';
+import { LoadSwap } from '@/components/ui/load-swap';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
@@ -732,6 +734,11 @@ export function VaultTab({ engagementId }: VaultTabProps) {
     });
     const items = useMemo(() => vaultPage?.rows ?? [], [vaultPage]);
     const vaultTotal = vaultPage?.total ?? 0;
+    // The skeleton draws the items that will arrive: the tab badge's count.
+    const { data: counts } = useEngagementCounts(engagementId);
+    const expected = useExpectedRows(null, {
+        known: counts?.vault, skip: paging.request.skip, cap: paging.request.limit, fallback: 6,
+    });
     const { data: vaultFacets } = useVaultFacets(engagementId);
     const createItem = useCreateVaultItem(engagementId);
     const updateItem = useUpdateVaultItem(engagementId);
@@ -1399,72 +1406,74 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                 ) : null)}
 
                 {/* Content List */}
-                {isLoading ? (
-                    // The chosen view's shape, so the warning below stays put.
-                    viewMode === 'tile'
-                        ? <CardGridSkeleton cardClassName="h-72" label="Loading vault items" />
-                        : <TableRowsSkeleton label="Loading vault items" />
-                ) : loadFailed ? (
-                    <QueryError title="Couldn't load vault items" error={loadError} onRetry={() => { void refetchList(); }} />
-                ) : processedItems.length === 0 ? (
-                    <EmptyState icon={Shield}
-                        title={!vaultFacets?.total ? 'No vault items yet' : 'No vault items match your search or filters'}
-                        description={!vaultFacets?.total ? 'Start storing sensitive items for the team.' : undefined} />
-                ) : viewMode === 'tile' ? (
-                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                        {processedItems.map((item) => (
-                            <VaultItemCard
-                                key={item.id}
-                                item={{ ...item, _noteCount: noteCountByVaultItem[item.id] || 0 }}
-                                engagementId={engagementId}
-                                getItemIcon={getItemIcon}
-                                handleDeleteItem={handleDeleteItem}
-                                togglePassword={togglePassword}
-                                copyToClipboard={copyToClipboard}
-                                revealedItems={revealedItems}
-                                revealAndGet={revealAndGet}
-                                copiedId={copiedId}
-                                handleSecureDownload={handleSecureDownload}
-                                onEdit={handleEditItem}
-                                onLink={handleOpenLinkDialog}
-                                engagementName={engagement?.name}
-                            />
-                        ))}
-                    </div>
-                ) : (
-                    <div className="space-y-1.5">
-                        {/* Table header */}
-                        <div className="flex items-center gap-3 px-4 py-1.5 text-[10px] uppercase tracking-wider text-slate-600 font-bold">
-                            <span className="w-48 flex-shrink-0">Name</span>
-                            <span className="w-24 flex-shrink-0">Type</span>
-                            <span className="flex-[2] min-w-0">Content / Username</span>
-                            <span className="flex-[2] min-w-0">Password</span>
-                            <span className="w-28 flex-shrink-0">Links</span>
-                            <span className="w-40 flex-shrink-0">Created</span>
-                            <span className="w-8 flex-shrink-0"></span>
+                <LoadSwap loading={isLoading}>
+                    {isLoading ? (
+                        // The chosen view's shape, so the warning below stays put.
+                        viewMode === 'tile'
+                            ? <CardGridSkeleton count={expected.rows} cardHeight={262} emptyHeight={180} label="Loading vault items" />
+                            : <TableRowsSkeleton rows={expected.rows} headerHeight={27} rowHeight={50} gap={6} emptyHeight={180} label="Loading vault items" />
+                    ) : loadFailed ? (
+                        <QueryError title="Couldn't load vault items" error={loadError} onRetry={() => { void refetchList(); }} />
+                    ) : processedItems.length === 0 ? (
+                        <EmptyState icon={Shield}
+                            title={!vaultFacets?.total ? 'No vault items yet' : 'No vault items match your search or filters'}
+                            description={!vaultFacets?.total ? 'Start storing sensitive items for the team.' : undefined} />
+                    ) : viewMode === 'tile' ? (
+                        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                            {processedItems.map((item) => (
+                                <VaultItemCard
+                                    key={item.id}
+                                    item={{ ...item, _noteCount: noteCountByVaultItem[item.id] || 0 }}
+                                    engagementId={engagementId}
+                                    getItemIcon={getItemIcon}
+                                    handleDeleteItem={handleDeleteItem}
+                                    togglePassword={togglePassword}
+                                    copyToClipboard={copyToClipboard}
+                                    revealedItems={revealedItems}
+                                    revealAndGet={revealAndGet}
+                                    copiedId={copiedId}
+                                    handleSecureDownload={handleSecureDownload}
+                                    onEdit={handleEditItem}
+                                    onLink={handleOpenLinkDialog}
+                                    engagementName={engagement?.name}
+                                />
+                            ))}
                         </div>
-                        {processedItems.map((item) => (
-                            <VaultItemRow
-                                key={item.id}
-                                item={{ ...item, _noteCount: noteCountByVaultItem[item.id] || 0 }}
-                                engagementId={engagementId}
-                                getItemIcon={getItemIcon}
-                                handleDeleteItem={handleDeleteItem}
-                                togglePassword={togglePassword}
-                                copyToClipboard={copyToClipboard}
-                                revealedItems={revealedItems}
-                                revealAndGet={revealAndGet}
-                                copiedId={copiedId}
-                                handleSecureDownload={handleSecureDownload}
-                                onEdit={handleEditItem}
-                                onLink={handleOpenLinkDialog}
-                                engagementName={engagement?.name}
-                            />
-                        ))}
-                    </div>
-                )}
+                    ) : (
+                        <div className="space-y-1.5">
+                            {/* Table header */}
+                            <div className="flex items-center gap-3 px-4 py-1.5 text-[10px] uppercase tracking-wider text-slate-600 font-bold">
+                                <span className="w-48 flex-shrink-0">Name</span>
+                                <span className="w-24 flex-shrink-0">Type</span>
+                                <span className="flex-[2] min-w-0">Content / Username</span>
+                                <span className="flex-[2] min-w-0">Password</span>
+                                <span className="w-28 flex-shrink-0">Links</span>
+                                <span className="w-40 flex-shrink-0">Created</span>
+                                <span className="w-8 flex-shrink-0"></span>
+                            </div>
+                            {processedItems.map((item) => (
+                                <VaultItemRow
+                                    key={item.id}
+                                    item={{ ...item, _noteCount: noteCountByVaultItem[item.id] || 0 }}
+                                    engagementId={engagementId}
+                                    getItemIcon={getItemIcon}
+                                    handleDeleteItem={handleDeleteItem}
+                                    togglePassword={togglePassword}
+                                    copyToClipboard={copyToClipboard}
+                                    revealedItems={revealedItems}
+                                    revealAndGet={revealAndGet}
+                                    copiedId={copiedId}
+                                    handleSecureDownload={handleSecureDownload}
+                                    onEdit={handleEditItem}
+                                    onLink={handleOpenLinkDialog}
+                                    engagementName={engagement?.name}
+                                />
+                            ))}
+                        </div>
+                    )}
+                </LoadSwap>
                 <ListPagination
-                    {...paging.pager} total={vaultTotal} isFetching={vaultFetching}
+                    {...paging.pager} total={isLoading ? (expected.total ?? 0) : vaultTotal} isFetching={vaultFetching} placeholder={isLoading}
                 />
 
                 <div className="bg-amber-500/5 border border-amber-500/20 rounded-2xl p-4 flex gap-4">

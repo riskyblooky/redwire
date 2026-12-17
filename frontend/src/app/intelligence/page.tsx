@@ -84,6 +84,8 @@ import { pluralize, timeAgo, formatBytes } from '@/lib/utils';
 import { Spinner } from '@/components/ui/spinner';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { LoadSwap } from '@/components/ui/load-swap';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { QueryError } from '@/components/ui/query-error';
 import { activate } from '@/lib/a11y';
 
@@ -154,6 +156,12 @@ function Intelligence() {
     const { data: itemsData, isLoading: itemsLoading, isFetching: itemsFetching } = itemsQuery;
     const items = itemsData?.items ?? [];
     const totalItems = itemsData?.total ?? 0;
+    // No count before the first load: draw the cards (and pager) this state
+    // filter showed last time.
+    const expected = useExpectedRows(`intel:${statusFilter}`, {
+        cap: paging.request.limit, fallback: 6,
+        rendered: itemsLoading || itemsQuery.isError ? undefined : items.length, total: totalItems,
+    });
     const feedsQuery = useIntelFeeds();
     const { data: feeds = [], isLoading: feedsLoading } = feedsQuery;
     const refreshFeeds = useRefreshFeeds();
@@ -412,7 +420,7 @@ function Intelligence() {
                         {/* Bulk review bar. While the items load, a placeholder of
                             the same height holds its place so the list doesn't
                             jump down when it appears. */}
-                        {canEdit && itemsLoading && <Skeleton className="h-[46px]" />}
+                        {canEdit && itemsLoading && expected.rows > 0 && <Skeleton className="h-[34px]" />}
                         {canEdit && !itemsLoading && items.length > 0 && (
                             <div className="flex items-center gap-2 flex-wrap rounded-lg border border-slate-800 bg-slate-900/40 px-3 py-2">
                                 <Checkbox
@@ -456,52 +464,55 @@ function Intelligence() {
                         )}
 
                         {/* Items Grid */}
-                        {itemsLoading ? (
-                            <TableRowsSkeleton rows={6} header={false} rowClassName="h-[108px] rounded-xl" className="space-y-3" label="Loading intel items" />
-                        ) : itemsQuery.isError ? (
-                            <QueryError title="Couldn't load intel items" error={itemsQuery.error} onRetry={() => { void itemsQuery.refetch(); }} />
-                        ) : items.length === 0 ? (
-                            <Card className="border-slate-800 bg-slate-900/30">
-                                <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-                                    <Radar className="h-12 w-12 text-slate-700 mb-3" />
-                                    {statusFilter === 'NEW' && !p.q && !typeFilter && !severityFilter && !feedFilter ? (<>
-                                        <p className="text-slate-400 font-medium">Nothing new to review</p>
-                                        <p className="text-slate-500 text-sm mt-1">New feed items land here. Switch the state filter to see reviewed or dismissed items.</p>
-                                    </>) : (<>
-                                        <p className="text-slate-400 font-medium">No intel items match</p>
-                                        <p className="text-slate-500 text-sm mt-1">Change the filters, click &ldquo;Refresh Feeds&rdquo; to fetch from configured sources, or create one manually.</p>
-                                    </>)}
-                                </CardContent>
-                            </Card>
-                        ) : (
-                            <div className="grid gap-3">
-                                {items.map(item => (
-                                    <IntelCard
-                                        key={item.id}
-                                        item={item}
-                                        onView={() => setDetailItem(item.id)}
-                                        onDelete={async () => {
-                                            const ok = await confirm({
-                                                title: 'Delete Intel Item',
-                                                description: `Are you sure you want to delete "${item.title}"? This will also remove all attachments and linked entities.`,
-                                                confirmLabel: 'Delete',
-                                                variant: 'destructive',
-                                            });
-                                            if (!ok) return;
-                                            await deleteItem.mutateAsync(item.id);
-                                            toast.success('Intel item deleted');
-                                        }}
-                                        canDelete={canDelete}
-                                        selectable={canEdit}
-                                        selected={selected.has(item.id)}
-                                        onToggleSelected={() => toggleSelected(item.id)}
-                                    />
-                                ))}
-                            </div>
-                        )}
+                        <LoadSwap loading={itemsLoading}>
+                            {itemsLoading ? (
+                                <TableRowsSkeleton rows={expected.rows} header={false} rowHeight={114.5} gap={12} emptyHeight={238}
+                                    rowClassName="rounded-xl" label="Loading intel items" />
+                            ) : itemsQuery.isError ? (
+                                <QueryError title="Couldn't load intel items" error={itemsQuery.error} onRetry={() => { void itemsQuery.refetch(); }} />
+                            ) : items.length === 0 ? (
+                                <Card className="border-slate-800 bg-slate-900/30">
+                                    <CardContent className="flex flex-col items-center justify-center py-16 text-center">
+                                        <Radar className="h-12 w-12 text-slate-700 mb-3" />
+                                        {statusFilter === 'NEW' && !p.q && !typeFilter && !severityFilter && !feedFilter ? (<>
+                                            <p className="text-slate-400 font-medium">Nothing new to review</p>
+                                            <p className="text-slate-500 text-sm mt-1">New feed items land here. Switch the state filter to see reviewed or dismissed items.</p>
+                                        </>) : (<>
+                                            <p className="text-slate-400 font-medium">No intel items match</p>
+                                            <p className="text-slate-500 text-sm mt-1">Change the filters, click &ldquo;Refresh Feeds&rdquo; to fetch from configured sources, or create one manually.</p>
+                                        </>)}
+                                    </CardContent>
+                                </Card>
+                            ) : (
+                                <div className="grid gap-3">
+                                    {items.map(item => (
+                                        <IntelCard
+                                            key={item.id}
+                                            item={item}
+                                            onView={() => setDetailItem(item.id)}
+                                            onDelete={async () => {
+                                                const ok = await confirm({
+                                                    title: 'Delete Intel Item',
+                                                    description: `Are you sure you want to delete "${item.title}"? This will also remove all attachments and linked entities.`,
+                                                    confirmLabel: 'Delete',
+                                                    variant: 'destructive',
+                                                });
+                                                if (!ok) return;
+                                                await deleteItem.mutateAsync(item.id);
+                                                toast.success('Intel item deleted');
+                                            }}
+                                            canDelete={canDelete}
+                                            selectable={canEdit}
+                                            selected={selected.has(item.id)}
+                                            onToggleSelected={() => toggleSelected(item.id)}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                        </LoadSwap>
 
                         <ListPagination
-                            {...paging.pager} total={totalItems} isFetching={itemsFetching}
+                            {...paging.pager} total={itemsLoading ? (expected.total ?? 0) : totalItems} isFetching={itemsFetching} placeholder={itemsLoading}
                         />
                     </div>
                 )}

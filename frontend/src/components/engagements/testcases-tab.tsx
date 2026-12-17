@@ -94,6 +94,9 @@ import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 import { activate } from '@/lib/a11y';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { LoadSwap } from '@/components/ui/load-swap';
+import { useEngagementCounts } from '@/lib/hooks/use-engagements';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { afterMenuClose } from '@/lib/after-menu-close';
 
 // ── Constants ────────────────────────────────────────────────────────
@@ -586,6 +589,19 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
 
     const visibleTestCases = displayTestCases;
 
+    // The skeleton draws the rows that will arrive: the tab badge's count. The
+    // tree shows fewer when branches are collapsed, which only the last render
+    // of this engagement's tree knows.
+    const { data: counts } = useEngagementCounts(engagementId);
+    const bodyRef = useRef<HTMLTableSectionElement>(null);
+    const expected = useExpectedRows(isTreeView ? `eng-testcases-tree:${engagementId}` : 'eng-testcases', {
+        known: counts?.testcases, skip: paging.request.skip, fallback: 8,
+        // A tree page is its top-level rows plus all their descendants.
+        cap: isTreeView ? LIST_ROW_CAPS.testcases.max : paging.request.limit,
+        knownIsExact: !isTreeView,
+        rendered: isLoading || loadFailed ? undefined : visibleTestCases.length, total, bodyRef,
+    });
+
     // DnD
     const tcDndSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
     const [activeDragId, setActiveDragId] = useState<string | null>(null);
@@ -845,48 +861,53 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
             )}
 
             <CardContent>
-                {isLoading ? (
-                    <TableRowsSkeleton label="Loading test cases" />
-                ) : loadFailed ? (
-                    <QueryError title="Couldn't load test cases" error={loadError} onRetry={() => { void refetchList(); }} />
-                ) : displayTestCases.length === 0 ? (
-                    <EmptyState icon={CheckSquare} title={search || hasActiveFilters ? 'No test cases match your search or filters' : 'No test cases yet'} />
-                ) : (
-                    <DndContext sensors={tcDndSensors} collisionDetection={closestCenter} onDragStart={handleTcDragStart} onDragEnd={handleTcDragEnd}>
-                        {isTreeView && activeDragId && <RootDropZone />}
-                        <SortableContext items={visibleTestCases.map(tc => tc.id)} strategy={verticalListSortingStrategy}>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow className="border-slate-800">
-                                        <TableHead className="text-slate-300 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('title')}><span className="flex items-center">Title <SortIcon field="title" currentField={sortField} order={sortOrder} /></span></TableHead>
-                                        {col('category') && <TableHead className="text-slate-300 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('category')}><span className="flex items-center">Category <SortIcon field="category" currentField={sortField} order={sortOrder} /></span></TableHead>}
-                                        {col('status') && <TableHead className="text-slate-400 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('is_executed')}><span className="flex items-center">Status <SortIcon field="is_executed" currentField={sortField} order={sortOrder} /></span></TableHead>}
-                                        {col('result') && <TableHead className="text-slate-400 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('result')}><span className="flex items-center">Result <SortIcon field="result" currentField={sortField} order={sortOrder} /></span></TableHead>}
-                                        {col('detection') && <TableHead className="text-slate-400 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('detection_result')}><span className="flex items-center">Detection <SortIcon field="detection_result" currentField={sortField} order={sortOrder} /></span></TableHead>}
-                                        {col('discussions') && <TableHead className="text-slate-400 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('unresolved_thread_count')}><span className="flex items-center">Discussions <SortIcon field="unresolved_thread_count" currentField={sortField} order={sortOrder} /></span></TableHead>}
-                                        {col('createdBy') && <TableHead className="text-slate-400 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('created_by_username')}><span className="flex items-center">Created By <SortIcon field="created_by_username" currentField={sortField} order={sortOrder} /></span></TableHead>}
-                                        {col('created') && <TableHead className="text-slate-400 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('created_at')}><span className="flex items-center">Created <SortIcon field="created_at" currentField={sortField} order={sortOrder} /></span></TableHead>}
-                                        {col('tags') && <TableHead className="text-slate-400">Tags</TableHead>}
-                                        {col('links') && <TableHead className="text-slate-400">Links</TableHead>}
-                                        <CustomFieldListHeads entity="testcase" isVisible={col} sortField={sortField} sortOrder={sortOrder} onSort={handleSort} />
-                                        <TableHead className="text-slate-400 text-right">Actions</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {visibleTestCases.map(tc => (
-                                        <TestCaseRow key={tc.id} testcase={tc} engagementId={engagementId} depth={isTreeView ? tc.depth : 0} hasChildren={isTreeView && tc.children.length > 0} isExpanded={tcExpandedIds.has(tc.id)} onToggleExpand={toggleTcExpand} onAddVaultItem={onAddVaultItem} onAddCleanup={onAddCleanup} onMove={handleOpenMove} onApplyRunbookHere={canCreateTestCase ? handleApplyRunbookHere : undefined} noteItems={notesByTestCase[tc.id] || []} isDraggable={isTreeView} col={col} onViewDetail={handleTestcaseClick} />
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </SortableContext>
-                        <ListPagination
-                            {...paging.pager} total={total} isFetching={isFetching}
-                        />
-                        <DragOverlay>
-                            {activeDragId ? (<div className="bg-slate-800 border border-primary/50 rounded-lg px-4 py-2 shadow-xl shadow-primary/20 text-sm text-white font-medium">{testcases.find(tc => tc.id === activeDragId)?.title || 'Test Case'}</div>) : null}
-                        </DragOverlay>
-                    </DndContext>
-                )}
+                <LoadSwap loading={isLoading}>
+                    {isLoading ? (
+                        <>
+                            <TableRowsSkeleton rows={expected.rows} rowHeight={expected.rowHeight ?? 73} emptyHeight={160} label="Loading test cases" />
+                            <ListPagination {...paging.pager} total={expected.total ?? 0} placeholder />
+                        </>
+                    ) : loadFailed ? (
+                        <QueryError title="Couldn't load test cases" error={loadError} onRetry={() => { void refetchList(); }} />
+                    ) : displayTestCases.length === 0 ? (
+                        <EmptyState icon={CheckSquare} title={search || hasActiveFilters ? 'No test cases match your search or filters' : 'No test cases yet'} />
+                    ) : (
+                        <DndContext sensors={tcDndSensors} collisionDetection={closestCenter} onDragStart={handleTcDragStart} onDragEnd={handleTcDragEnd}>
+                            {isTreeView && activeDragId && <RootDropZone />}
+                            <SortableContext items={visibleTestCases.map(tc => tc.id)} strategy={verticalListSortingStrategy}>
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow className="border-slate-800">
+                                            <TableHead className="text-slate-300 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('title')}><span className="flex items-center">Title <SortIcon field="title" currentField={sortField} order={sortOrder} /></span></TableHead>
+                                            {col('category') && <TableHead className="text-slate-300 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('category')}><span className="flex items-center">Category <SortIcon field="category" currentField={sortField} order={sortOrder} /></span></TableHead>}
+                                            {col('status') && <TableHead className="text-slate-400 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('is_executed')}><span className="flex items-center">Status <SortIcon field="is_executed" currentField={sortField} order={sortOrder} /></span></TableHead>}
+                                            {col('result') && <TableHead className="text-slate-400 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('result')}><span className="flex items-center">Result <SortIcon field="result" currentField={sortField} order={sortOrder} /></span></TableHead>}
+                                            {col('detection') && <TableHead className="text-slate-400 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('detection_result')}><span className="flex items-center">Detection <SortIcon field="detection_result" currentField={sortField} order={sortOrder} /></span></TableHead>}
+                                            {col('discussions') && <TableHead className="text-slate-400 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('unresolved_thread_count')}><span className="flex items-center">Discussions <SortIcon field="unresolved_thread_count" currentField={sortField} order={sortOrder} /></span></TableHead>}
+                                            {col('createdBy') && <TableHead className="text-slate-400 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('created_by_username')}><span className="flex items-center">Created By <SortIcon field="created_by_username" currentField={sortField} order={sortOrder} /></span></TableHead>}
+                                            {col('created') && <TableHead className="text-slate-400 cursor-pointer select-none hover:text-white transition-colors" onClick={() => handleSort('created_at')}><span className="flex items-center">Created <SortIcon field="created_at" currentField={sortField} order={sortOrder} /></span></TableHead>}
+                                            {col('tags') && <TableHead className="text-slate-400">Tags</TableHead>}
+                                            {col('links') && <TableHead className="text-slate-400">Links</TableHead>}
+                                            <CustomFieldListHeads entity="testcase" isVisible={col} sortField={sortField} sortOrder={sortOrder} onSort={handleSort} />
+                                            <TableHead className="text-slate-400 text-right">Actions</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody ref={bodyRef}>
+                                        {visibleTestCases.map(tc => (
+                                            <TestCaseRow key={tc.id} testcase={tc} engagementId={engagementId} depth={isTreeView ? tc.depth : 0} hasChildren={isTreeView && tc.children.length > 0} isExpanded={tcExpandedIds.has(tc.id)} onToggleExpand={toggleTcExpand} onAddVaultItem={onAddVaultItem} onAddCleanup={onAddCleanup} onMove={handleOpenMove} onApplyRunbookHere={canCreateTestCase ? handleApplyRunbookHere : undefined} noteItems={notesByTestCase[tc.id] || []} isDraggable={isTreeView} col={col} onViewDetail={handleTestcaseClick} />
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </SortableContext>
+                            <ListPagination
+                                {...paging.pager} total={total} isFetching={isFetching}
+                            />
+                            <DragOverlay>
+                                {activeDragId ? (<div className="bg-slate-800 border border-primary/50 rounded-lg px-4 py-2 shadow-xl shadow-primary/20 text-sm text-white font-medium">{testcases.find(tc => tc.id === activeDragId)?.title || 'Test Case'}</div>) : null}
+                            </DragOverlay>
+                        </DndContext>
+                    )}
+                </LoadSwap>
             </CardContent>
         </Card>
 
