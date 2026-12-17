@@ -33,8 +33,6 @@ import { ENGAGEMENT_STATUSES } from './engagement-status';
 
 export type ListResource = 'findings' | 'testcases' | 'assets' | 'engagements';
 
-export const LIST_RESOURCES: readonly ListResource[] = ['findings', 'testcases', 'assets', 'engagements'];
-
 export const LIST_LABELS: Record<ListResource, string> = {
     findings: 'Findings',
     testcases: 'Test Cases',

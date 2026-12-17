@@ -148,7 +148,7 @@ export function ApiTokenManagement() {
                             <Label className="text-slate-200">User *</Label>
                             <Select value={selectedUser} onValueChange={setSelectedUser}>
                                 <SelectTrigger className="bg-slate-800 border-slate-600 text-white">
-                                    <SelectValue placeholder="Select a user..." />
+                                    <SelectValue placeholder="Select a user…" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {users.map((u) => (
@@ -203,7 +203,7 @@ export function ApiTokenManagement() {
                                 Cancel
                             </Button>
                             <Button size="sm" onClick={handleCreate} disabled={creating || !newName.trim() || !selectedUser}>
-                                {creating ? 'Creating...' : 'Create Service Token'}
+                                {creating ? 'Creating…' : 'Create Service Token'}
                             </Button>
                         </div>
                     </div>
@@ -211,7 +211,7 @@ export function ApiTokenManagement() {
 
                 {/* Token table */}
                 {loading ? (
-                    <p className="text-slate-500 text-sm">Loading tokens...</p>
+                    <p className="text-slate-500 text-sm">Loading tokens…</p>
                 ) : tokens.length === 0 ? (
                     <p className="text-slate-500 text-sm">No API tokens have been created.</p>
                 ) : (

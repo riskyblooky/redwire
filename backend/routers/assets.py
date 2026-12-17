@@ -853,8 +853,8 @@ async def get_asset_seen_before(
     if not asset:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found")
     await require_engagement_perm(current_user, asset.engagement_id, Permission.ASSET_VIEW, db, action="view assets")
-    key, items = await seen_before(db, current_user, asset)
-    return AssetSeenBefore(match_key=key, items=items)
+    key, items, total = await seen_before(db, current_user, asset)
+    return AssetSeenBefore(match_key=key, items=items, total=total)
 
 
 async def _require_asset_type(raw: str, db: AsyncSession) -> str:

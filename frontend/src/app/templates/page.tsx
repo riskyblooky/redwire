@@ -216,7 +216,7 @@ const FT_LIBRARY: LibraryConfig<FindingTemplate> = {
     title: 'Finding Templates', description: 'Pre-defined finding descriptions to speed up report writing',
     icon: FileText, noun: 'template', kind: 'Finding template',
     emptyText: 'No finding templates yet', newLabel: 'New Template',
-    searchPlaceholder: 'Search title, category, description...',
+    searchPlaceholder: 'Search title, category, description…',
     nameKey: 'title', nameLabel: 'Title', name: t => t.title,
     groupKey: 'category', groupLabel: 'Category', groupValue: t => t.category, groupAll: 'all',
     usePaged: q => useFindingTemplatesPaged({ ...pageParams(q), category: q.group }),
@@ -230,7 +230,7 @@ const TC_LIBRARY: LibraryConfig<TestCaseTemplate> = {
     title: 'Test Case Templates', description: 'Reusable test case templates for common security checks',
     icon: ClipboardList, noun: 'template', kind: 'Test case template',
     emptyText: 'No test case templates yet', newLabel: 'New Template',
-    searchPlaceholder: 'Search title, category, description...',
+    searchPlaceholder: 'Search title, category, description…',
     nameKey: 'title', nameLabel: 'Title', name: t => t.title,
     groupKey: 'category', groupLabel: 'Category', groupValue: t => t.category, groupAll: 'all',
     usePaged: q => useTestCaseTemplatesPaged({ ...pageParams(q), category: q.group }),
@@ -244,7 +244,7 @@ const RB_LIBRARY: LibraryConfig<Runbook> = {
     title: 'Runbooks', description: 'Hierarchical test case template trees for common workflows',
     icon: GitBranch, noun: 'runbook', kind: 'Runbook',
     emptyText: 'No runbooks yet', newLabel: 'New Runbook',
-    searchPlaceholder: 'Search name, description, type...',
+    searchPlaceholder: 'Search name, description, type…',
     nameKey: 'name', nameLabel: 'Name', name: r => r.name,
     groupKey: 'runbook_type', groupLabel: 'Type', groupValue: r => r.runbook_type, groupAll: '',
     rowIcon: <GitBranch className="h-4 w-4 text-primary shrink-0" />,
@@ -658,14 +658,16 @@ function Templates() {
                                                                         >
                                                                             <Copy className="h-4 w-4" />
                                                                         </Button>
-                                                                        <Button aria-label="Delete"
-                                                                            variant="ghost"
-                                                                            size="icon"
-                                                                            className="h-8 w-8 text-slate-400 hover:text-red-500"
-                                                                            onClick={e => { e.stopPropagation(); handleDeleteRT(theme); }}
-                                                                        >
-                                                                            <Trash2 className="h-4 w-4" />
-                                                                        </Button>
+                                                                        {!theme.is_system && (
+                                                                            <Button aria-label="Delete"
+                                                                                variant="ghost"
+                                                                                size="icon"
+                                                                                className="h-8 w-8 text-slate-400 hover:text-red-500"
+                                                                                onClick={e => { e.stopPropagation(); handleDeleteRT(theme); }}
+                                                                            >
+                                                                                <Trash2 className="h-4 w-4" />
+                                                                            </Button>
+                                                                        )}
                                                                     </>
                                                                 )}
                                                             </div>

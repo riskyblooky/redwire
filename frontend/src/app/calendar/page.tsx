@@ -3,8 +3,8 @@
  *
  * Monthly calendar showing engagement timelines, custom ops events, and
  * out-of-office (OOO) blocks. Features:
- *  - Grid calendar with days colour-coded by event type (purple =
- *    engagement, blue = ops event, red = OOO).
+ *  - Grid calendar with days colour-coded by event type (engagements by
+ *    their phase, lib/engagement-phase; blue = ops event, red = OOO).
  *  - Management metric strip: active engagements, team utilisation %
  *    (with progress bar), available operators, and "ending soon" alerts.
  *  - "My Calendar" toggle to filter events to the current user only.
@@ -388,7 +388,7 @@ export default function CalendarPage() {
                                 className="w-[200px] justify-between border-slate-800 bg-slate-900 text-slate-300 hover:text-white"
                             >
                                 <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
-                                Find Engagement...
+                                Find Engagement…
                             </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-[300px] p-0 bg-slate-900 border-slate-800">
@@ -817,10 +817,13 @@ export default function CalendarPage() {
                         <Card className="border-slate-800 bg-slate-900/50">
                             <CardContent className="p-4 space-y-2">
                                 <h4 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Legend</h4>
-                                <div className="flex items-center gap-3 text-xs text-slate-400">
-                                    <div className="w-3 h-3 rounded-full bg-purple-500 shadow-[0_0_8px_rgba(168,85,247,0.5)]" />
-                                    <span>Engagements</span>
-                                </div>
+                                {/* Engagement tiles take their current phase's colour. */}
+                                {Object.entries(ENGAGEMENT_PHASE).map(([key, phase]) => (
+                                    <div key={key} className="flex items-center gap-3 text-xs text-slate-400">
+                                        <div className={`w-3 h-3 rounded-full ${phase.bg}`} />
+                                        <span>Engagement: {phase.label}</span>
+                                    </div>
+                                ))}
                                 <div className="flex items-center gap-3 text-xs text-slate-400">
                                     <div className="w-3 h-3 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]" />
                                     <span>Ops Events</span>

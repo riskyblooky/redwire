@@ -218,7 +218,7 @@ export function TeamManagementDialog({ engagement, open, onOpenChange }: TeamMan
                         {updateEngagement.isPending ? (
                             <>
                                 <Spinner className="mr-2" />
-                                Saving Unit...
+                                Saving Unit…
                             </>
                         ) : (
                             'Deploy Team'

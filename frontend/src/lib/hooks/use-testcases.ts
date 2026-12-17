@@ -70,7 +70,7 @@ export interface TestCaseCreate {
     classification_suffix?: string | null;
     tag_ids?: string[];
     attack_technique_ids?: string[];
-    /** The template the form was filled from (create only): recorded as source_template_id. */
+    /** The template the form was filled from (or applied on the edit page): recorded as source_template_id. */
     template_id?: string;
 }
 

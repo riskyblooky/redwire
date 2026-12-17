@@ -1087,7 +1087,7 @@ export default function TiptapEditor({ value, onChange, placeholder, disabled, m
                 transformCopiedText: true,
             }),
             Placeholder.configure({
-                placeholder: placeholder || 'Start typing...',
+                placeholder: placeholder || 'Start typing…',
             }),
             Link.extend({ inclusive: false }).configure({
                 openOnClick: false,
@@ -1290,6 +1290,8 @@ export default function TiptapEditor({ value, onChange, placeholder, disabled, m
         if (value !== currentMarkdown) {
             editor.commands.setContent(value);
         }
+        // collabPath is fixed per editor; re-running on it would overwrite the doc with a stale `value`.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [value, editor]);
 
     // Keep editorRef in sync
@@ -1339,7 +1341,6 @@ export default function TiptapEditor({ value, onChange, placeholder, disabled, m
     // Recompute comment highlights when the thread list or active id changes.
     useEffect(() => {
         if (editor && commentsEnabledRef.current) rebuildCommentHighlights(editor);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [editor, commentThreads, activeCommentId]);
 
     // Corner resize: drag the whole editor taller/shorter.

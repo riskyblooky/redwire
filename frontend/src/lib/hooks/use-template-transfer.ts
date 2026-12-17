@@ -72,12 +72,17 @@ const FILE_NAME: Record<TransferType, string> = {
     runbook: 'redwire-runbooks.json',
 };
 
-/** Fetch the export and save it as a .json file. Returns how many rows it holds. */
-export async function exportTemplates(body: TemplateExportRequest): Promise<number> {
+/**
+ * Fetch the export and save it as a .json file. Returns how many rows it
+ * holds and what the server changed to keep the file importable (duplicate
+ * names numbered, ...), which is shown rather than saved in the file.
+ */
+export async function exportTemplates(body: TemplateExportRequest): Promise<{ count: number; warnings: string[] }> {
     const { data } = await api.post('/template-transfer/export', body);
-    downloadText(JSON.stringify(data, null, 2), FILE_NAME[body.type], 'application/json');
+    const { export_warnings: warnings = [], ...document } = data as Record<string, unknown> & { export_warnings?: string[] };
+    downloadText(JSON.stringify(document, null, 2), FILE_NAME[body.type], 'application/json');
     const key = body.type === 'finding' ? 'finding_templates' : body.type === 'testcase' ? 'testcase_templates' : 'runbooks';
-    return (data[key] as unknown[]).length;
+    return { count: (document[key] as unknown[]).length, warnings };
 }
 
 export function usePreviewTemplateImport() {

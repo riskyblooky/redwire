@@ -115,10 +115,10 @@ export function AiPromptSettings({ canManage }: { canManage: boolean }) {
         <Card className="border-slate-800 bg-slate-900/50">
             <CardHeader>
                 <CardTitle className="text-white text-base flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-violet-400" />
+                    <FileText className="h-4 w-4 text-primary" />
                     Prompts
                     {customCount > 0 && (
-                        <Badge variant="outline" className="ml-1 border-violet-500/40 text-violet-300 text-[10px]">
+                        <Badge variant="outline" className="ml-1 border-primary/40 text-primary text-[10px]">
                             {customCount} customised
                         </Badge>
                     )}
@@ -150,13 +150,13 @@ export function AiPromptSettings({ canManage }: { canManage: boolean }) {
                                             className={cn(
                                                 'flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-xs transition-colors',
                                                 p.key === selected.key
-                                                    ? 'bg-violet-500/15 text-violet-200'
+                                                    ? 'bg-primary/15 text-primary'
                                                     : 'text-slate-300 hover:bg-accent hover:text-slate-100',
                                             )}
                                         >
                                             <span className="truncate">{p.label}</span>
                                             {p.override !== null && (
-                                                <span className="shrink-0 rounded bg-violet-500/20 px-1.5 text-[10px] text-violet-300">custom</span>
+                                                <span className="shrink-0 rounded bg-primary/20 px-1.5 text-[10px] text-primary">custom</span>
                                             )}
                                         </button>
                                     ))}
@@ -171,7 +171,7 @@ export function AiPromptSettings({ canManage }: { canManage: boolean }) {
                                     <h3 className="text-sm font-semibold text-slate-100">{selected.group} / {selected.label}</h3>
                                     <code className="rounded bg-slate-800/60 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">{selected.key}</code>
                                     {selected.override !== null
-                                        ? <Badge variant="outline" className="border-violet-500/40 text-violet-300 text-[10px]">Custom</Badge>
+                                        ? <Badge variant="outline" className="border-primary/40 text-primary text-[10px]">Custom</Badge>
                                         : <Badge variant="outline" className="border-slate-700 text-slate-400 text-[10px]">Default</Badge>}
                                 </div>
                                 <p className="mt-1 text-xs text-muted-foreground">{selected.description}</p>
@@ -240,12 +240,12 @@ export function AiPromptSettings({ canManage }: { canManage: boolean }) {
                             {/* Placeholders */}
                             <div className="rounded-md border border-slate-800 bg-slate-950/30 p-3">
                                 <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-slate-300">
-                                    <Braces className="h-3.5 w-3.5 text-violet-400" /> Placeholders
+                                    <Braces className="h-3.5 w-3.5 text-primary" /> Placeholders
                                 </div>
                                 <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-[11px] sm:grid-cols-[auto_minmax(0,1fr)]">
                                     {data?.placeholders.map(ph => (
                                         <div key={ph.name} className="contents">
-                                            <dt><code className="font-mono text-violet-300">{`{${ph.name}}`}</code></dt>
+                                            <dt><code className="font-mono text-primary">{`{${ph.name}}`}</code></dt>
                                             <dd className="text-slate-400">{ph.description}</dd>
                                         </div>
                                     ))}

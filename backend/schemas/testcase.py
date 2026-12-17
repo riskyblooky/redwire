@@ -59,6 +59,8 @@ class TestCaseUpdate(BaseModel):
     tag_ids: Optional[list[IdStr]] = Field(None, max_length=ID_LIST)
     attack_technique_ids: Optional[list[IdStr]] = Field(None, max_length=ID_LIST)
     custom_fields: Optional[dict] = None
+    # A template applied on the edit page: re-links source_template_id to it.
+    template_id: Optional[str] = Field(None, max_length=UUID_FIELD)
 
 class LinkedFindingResponse(BaseModel):
     id: str

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
+import { filenameFromDisposition } from '../download';
 
 export type ReportFormat = 'pdf' | 'markdown' | 'html' | 'docx' | 'json_zip' | 'json_layout_zip';
 
@@ -23,6 +24,8 @@ export interface GenerateReportResult {
     filename: string;
     mimeType: string;
     markingWarnings?: number;
+    /** Something about the report the reader should know (e.g. a Word template that prints no markings). */
+    reportWarning?: string;
 }
 
 /**
@@ -36,25 +39,22 @@ export function useGenerateReport() {
                 responseType: 'blob',
             });
 
-            // Extract filename from Content-Disposition header
-            const contentDisposition = String(response.headers['content-disposition'] ?? '');
-            let filename = 'report.pdf';
-            if (contentDisposition) {
-                const filenameMatch = contentDisposition.match(/filename="?([^"]+)"?/i);
-                if (filenameMatch && filenameMatch.length === 2) filename = filenameMatch[1];
-            }
+            // The server's filename (its UTF-8 form when the name isn't ASCII).
+            const filename = filenameFromDisposition(String(response.headers['content-disposition'] ?? ''), 'report.pdf');
 
             // Determine mime type
             const mimeType = String(response.headers['content-type'] ?? 'application/octet-stream');
 
             const warnHeader = response.headers['x-marking-warnings'];
             const markingWarnings = warnHeader ? parseInt(String(warnHeader), 10) || 0 : 0;
+            const reportWarning = response.headers['x-report-warning'] ? String(response.headers['x-report-warning']) : undefined;
 
             return {
                 blob: new Blob([response.data]),
                 filename,
                 mimeType,
                 markingWarnings,
+                reportWarning,
             };
         },
     });

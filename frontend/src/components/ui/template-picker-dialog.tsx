@@ -86,20 +86,21 @@ export function TemplatePickerDialog({
     const isLoading = query.isLoading;
 
     // Fetch the next page as the sentinel scrolls near the bottom of the list.
+    const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
     useEffect(() => {
         const el = sentinelRef.current;
-        if (!el || !query.hasNextPage) return;
+        if (!el || !hasNextPage) return;
         const obs = new IntersectionObserver(
             (entries) => {
-                if (entries[0].isIntersecting && query.hasNextPage && !query.isFetchingNextPage) {
-                    query.fetchNextPage();
+                if (entries[0].isIntersecting && hasNextPage && !isFetchingNextPage) {
+                    fetchNextPage();
                 }
             },
             { root: scrollRef.current, rootMargin: '200px' },
         );
         obs.observe(el);
         return () => obs.disconnect();
-    }, [query.hasNextPage, query.isFetchingNextPage, query.fetchNextPage, items.length]);
+    }, [hasNextPage, isFetchingNextPage, fetchNextPage, items.length]);
 
     // Jump back to the top when the result set changes.
     useEffect(() => {
@@ -245,7 +246,7 @@ export function TemplatePickerDialog({
                     {isLoading ? (
                         <div className="flex flex-col items-center justify-center py-16">
                             <Spinner size="lg" className="text-indigo-400 mb-2" />
-                            <p className="text-slate-500 text-sm">Loading templates...</p>
+                            <p className="text-slate-500 text-sm">Loading templates…</p>
                         </div>
                     ) : query.isError && items.length === 0 ? (
                         <QueryError title="Couldn't load templates" error={query.error} onRetry={() => { void query.refetch(); }} />

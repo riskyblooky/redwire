@@ -31,6 +31,7 @@
  */
 'use client';
 
+import { userRoleLabel } from '@/lib/user-role';
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
 import { Suspense, useState, useRef, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -196,6 +197,8 @@ function ProfilePageInner() {
             }
         }, 500);
         return () => { clearTimeout(timer); setWordlistChecking(false); };
+        // checkPassword is a new mutation object every render; only the typed password should re-arm the check.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [passwordData.new_password]);
 
     const handleProfileSubmit = async (e: React.FormEvent) => {
@@ -420,7 +423,7 @@ function ProfilePageInner() {
                                     <h2 className="mt-4 text-xl font-bold text-white">{user?.full_name}</h2>
                                     <p className="text-slate-500 text-sm">@{user?.username}</p>
                                     <div className="mt-2 text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 uppercase font-bold tracking-wider">
-                                        {user?.role}
+                                        {userRoleLabel(user?.role)}
                                     </div>
                                 </CardContent>
                             </Card>

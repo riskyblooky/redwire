@@ -122,7 +122,7 @@ export function IntelEditDialog({ item, onClose }: { item: IntelItem; onClose: (
                     <div className="flex justify-end gap-2 pt-2">
                         <Button type="button" variant="outline" onClick={onClose} className="border-slate-700 hover:bg-accent">Cancel</Button>
                         <Button type="submit" disabled={update.isPending}>
-                            {update.isPending ? <><Spinner className="mr-2" /> Saving...</> : 'Save'}
+                            {update.isPending ? <><Spinner className="mr-2" /> Saving…</> : 'Save'}
                         </Button>
                     </div>
                 </form>

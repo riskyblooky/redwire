@@ -86,14 +86,14 @@ export function LinkNoteDialog({
     const { data: vaultItems = [] } = useVaultItems(engagementId);
     const { data: cleanupArtifacts = [] } = useCleanupArtifacts(engagementId);
     const { data: intelData } = useIntelItems({ limit: 200, q: pickerSearch || undefined });
-    const intelItems = intelData?.items ?? [];
+    const intelItems = useMemo(() => intelData?.items ?? [], [intelData?.items]);
     const { data: linkedIntelItems = [] } = useIntelByEntity('note', note.id);
     const linkIntel = useLinkIntel();
     const unlinkIntel = useUnlinkIntel();
 
     // Infra hooks
     const { data: infraData } = useInfraItems({ limit: 200, q: pickerSearch || undefined });
-    const infraItems = infraData?.items ?? [];
+    const infraItems = useMemo(() => infraData?.items ?? [], [infraData?.items]);
     const { data: linkedInfraItems = [] } = useInfraByEntity('note', note.id);
     const linkInfra = useLinkInfra();
     const unlinkInfra = useUnlinkInfra();
@@ -362,7 +362,7 @@ export function LinkNoteDialog({
                     <div className="flex gap-2">
                         <Button variant="outline" className="border-slate-700 text-slate-400 hover:text-white" onClick={() => handleOpenChange(false)}>Cancel</Button>
                         <Button className="bg-primary hover:bg-primary/90 text-white" onClick={handleApply} disabled={isApplying}>
-                            {isApplying ? <><Spinner className="mr-1" /> Applying...</> : 'Apply All'}
+                            {isApplying ? <><Spinner className="mr-1" /> Applying…</> : 'Apply All'}
                         </Button>
                     </div>
                 </DialogFooter>

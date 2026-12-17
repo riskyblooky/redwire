@@ -70,7 +70,6 @@ export function AuthImage({ src, alt, className, style, ...rest }: AuthImageProp
 
     // Plain <img> for non-auth URLs (data:, https://, /uploads, etc.)
     if (!shouldAuthFetch(src)) {
-        // eslint-disable-next-line @next/next/no-img-element
         return <img src={src} alt={alt} className={className} style={style} {...rest} />;
     }
 
@@ -95,6 +94,5 @@ export function AuthImage({ src, alt, className, style, ...rest }: AuthImageProp
         );
     }
 
-    // eslint-disable-next-line @next/next/no-img-element
     return <img src={blobUrl} alt={alt} className={className} style={style} {...rest} />;
 }

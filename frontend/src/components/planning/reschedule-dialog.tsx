@@ -52,7 +52,7 @@ function RescheduleForm({ engagementName, range, onSave, onCancel }: {
             </DialogHeader>
             <div className="grid grid-cols-2 gap-4 py-4">
                 <div className="space-y-2">
-                    <Label htmlFor="reschedule-start">Start</Label>
+                    <Label htmlFor="reschedule-start">Start *</Label>
                     <Input id="reschedule-start" type="date" value={start} required
                         onChange={e => setStart(e.target.value)} className="bg-secondary border-border text-sm" />
                 </div>

@@ -170,12 +170,71 @@ def test_audit_actions_are_verb_resource():
     assert not bad, bad
 
 
+#: create_activity_log sites whose resource_type the scan can't resolve to
+#: strings, and what covers them below.
+_PASSTHROUGH_TYPES = {
+    ("chain_links.py", "body.source_type"): "CHAIN_NODE_TYPES",
+    ("chain_links.py", "source.type"): "CHAIN_NODE_TYPES",
+    ("audit_links.py", "subject_type"): "log_link_change's subject type (scanned at its call sites)",
+    ("collab_fields.py", "resource_type"): "COLLAB_FIELDS",
+}
+
+
+def _resource_type_strings(tree, value, fn) -> tuple[set, list]:
+    """The strings a create_activity_log ``resource_type=`` argument can
+    take: a literal or ResourceType member; a module constant; a local
+    variable (string literals in its assignments); a subscript ``x["k"]``
+    (the module's dict literals' "k" values); a parameter (its default,
+    plus what the enclosing function's callers pass by keyword, returned
+    as a wrapper to resolve). Unresolvable: empty set."""
+    from models.discussion import ResourceType
+
+    def strings(node):
+        return {n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+
+    if isinstance(value, ast.Constant) and isinstance(value.value, str):
+        return {value.value}, []
+    if isinstance(value, ast.Attribute) and isinstance(value.value, ast.Name) and value.value.id == "ResourceType":
+        return {ResourceType[value.attr].value}, []
+    if isinstance(value, ast.Subscript) and isinstance(value.slice, ast.Constant):
+        key = value.slice.value
+        pairs = [(k.value if isinstance(k, ast.Constant) else None, v) for d in ast.walk(tree)
+                 if isinstance(d, ast.Dict) for k, v in zip(d.keys, d.values)]
+        pairs += [(kw.arg, kw.value) for c in ast.walk(tree)
+                  if isinstance(c, ast.Call) and getattr(c.func, "id", None) == "dict" for kw in c.keywords]
+        return {v.value for k, v in pairs
+                if k == key and isinstance(v, ast.Constant) and isinstance(v.value, str)}, []
+    if not isinstance(value, ast.Name):
+        return set(), []
+    name = value.id
+    for stmt in tree.body:  # module constant
+        if (isinstance(stmt, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in stmt.targets)
+                and isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str)):
+            return {stmt.value.value}, []
+    if fn is None:
+        return set(), []
+    local = set()
+    for a in ast.walk(fn):
+        if isinstance(a, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in a.targets):
+            local |= strings(a.value)
+    if local:
+        return local, []
+    params = fn.args.args + fn.args.kwonlyargs
+    defaults = dict(zip([p.arg for p in fn.args.args][::-1], fn.args.defaults[::-1]))
+    defaults.update({p.arg: d for p, d in zip(fn.args.kwonlyargs, fn.args.kw_defaults) if d is not None})
+    if any(p.arg == name for p in params):
+        found = {defaults[name].value} if isinstance(defaults.get(name), ast.Constant) else set()
+        return found, [(fn.name, name)]
+    return set(), []
+
+
 def test_activity_resource_types_are_catalogued():
     """Every resource_type an activity-log call site writes is in
     models.discussion.ACTIVITY_RESOURCE_TYPES (the feed's type filter, view
     permissions and deep links key on it, so a new string must be added
-    there on purpose). Covers literal ``resource_type=`` on
-    create_activity_log, the subject type passed to log_link_change, and the
+    there on purpose). Covers ``resource_type=`` on create_activity_log
+    (literals, constants, locals, ``k["resource_type"]`` lookups into the
+    module's dicts, parameters through wrappers such as intel's ``_log``), the subject type passed to log_link_change, and the
     types the chain-link and live-field loggers pass through."""
     import pathlib
     from models.chain_link import CHAIN_NODE_TYPES
@@ -183,23 +242,49 @@ def test_activity_resource_types_are_catalogued():
     from utils.collab_fields import COLLAB_FIELDS
     root = pathlib.Path(__file__).resolve().parent.parent
     seen: dict[str, str] = {}
+    unresolved = []
     for path in [*root.glob("routers/*.py"), *root.glob("utils/**/*.py"), *root.glob("auth/*.py"),
                  *root.glob("plugins/**/*.py"), *root.glob("*.py")]:
-        for node in ast.walk(ast.parse(path.read_text())):
+        tree = ast.parse(path.read_text())
+        # node → its innermost enclosing function (a nested def starts later,
+        # so it overwrites its parent's entry)
+        enclosing = {}
+        for fn in sorted((f for f in ast.walk(tree) if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))),
+                         key=lambda f: f.lineno):
+            for n in ast.walk(fn):
+                if n is not fn:
+                    enclosing[id(n)] = fn
+        wrappers = []
+        for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
                 continue
             name = getattr(node.func, "id", getattr(node.func, "attr", None))
-            value = None
             if name == "create_activity_log":
                 value = next((k.value for k in node.keywords if k.arg == "resource_type"), None)
+                if value is None:
+                    continue
+                found, wrap = _resource_type_strings(tree, value, enclosing.get(id(node)))
+                wrappers += wrap
+                if not found and not wrap:
+                    unresolved.append((path.name, ast.unparse(value), node.lineno))
+                for t in found:
+                    seen.setdefault(t, f"{path.name}:{node.lineno}")
             elif name == "log_link_change" and len(node.args) >= 4:
                 value = node.args[3]
-            if isinstance(value, ast.Constant) and isinstance(value.value, str):
-                seen.setdefault(value.value, f"{path.name}:{node.lineno}")
-            elif (isinstance(value, ast.Attribute) and isinstance(value.value, ast.Name)
-                  and value.value.id == "ResourceType"):
-                seen.setdefault(ResourceType[value.attr].value, f"{path.name}:{node.lineno}")
+                if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                    seen.setdefault(value.value, f"{path.name}:{node.lineno}")
+                elif (isinstance(value, ast.Attribute) and isinstance(value.value, ast.Name)
+                      and value.value.id == "ResourceType"):
+                    seen.setdefault(ResourceType[value.attr].value, f"{path.name}:{node.lineno}")
+        for fname, param in wrappers:  # what each wrapper's callers pass
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", None)) == fname:
+                    for k in node.keywords:
+                        if k.arg == param and isinstance(k.value, ast.Constant) and isinstance(k.value.value, str):
+                            seen.setdefault(k.value.value, f"{path.name}:{node.lineno}")
     assert len(seen) > 10  # the scan is finding call sites
+    stray = [u for u in unresolved if (u[0], u[1]) not in _PASSTHROUGH_TYPES]
+    assert not stray, f"resource_type the scan can't resolve; make it resolvable or list it in _PASSTHROUGH_TYPES: {stray}"
     # Chain edges are logged on the source item under its chain type.
     for t in CHAIN_NODE_TYPES:
         seen.setdefault(t, "CHAIN_NODE_TYPES")

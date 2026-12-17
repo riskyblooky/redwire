@@ -515,6 +515,8 @@ export function useYjsRoom({ path, editorRef, seed, onRequestSave, autosave }: U
         return () => {
             // 0. Send any unsaved field text while the socket is still open
             //    (close() delivers queued frames before the close handshake).
+            //    Reads the ref at cleanup on purpose: the latest flush wins.
+            // eslint-disable-next-line react-hooks/exhaustive-deps
             flushSaveRef.current();
             window.removeEventListener('pagehide', onPageHide);
             isCleaningUp = true;
@@ -535,7 +537,7 @@ export function useYjsRoom({ path, editorRef, seed, onRequestSave, autosave }: U
             current = null;
             setSocket(null);
         };
-    }, [socketUrl, userId, ydoc, awareness, userColor, editorRef, seedRef, onRequestSaveRef, flushSaveRef]);
+    }, [socketUrl, userId, ydoc, awareness, userColor, editorRef, seedRef, onRequestSaveRef, flushSaveRef, contentSourceRef]);
 
     // A renamed user updates their cursor label in place, without rejoining.
     useEffect(() => {

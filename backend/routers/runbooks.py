@@ -673,6 +673,12 @@ async def apply_runbook_to_engagement(
         children = items_by_parent.get(current.id, [])
         queue.extend(children)
 
+    # Each test case records its template's revision (the one current when
+    # the item was frozen, for a frozen copy): looked up for all at once.
+    revision_at = await template_revisions.revision_numbers(db, "testcase", [
+        (item.template_id, item.frozen_at if _uses_frozen(runbook, item) else None)
+        for item in ordered_items if item.template is not None])
+
     for item in ordered_items:
         template = item.template
         frozen = _uses_frozen(runbook, item)
@@ -711,9 +717,8 @@ async def apply_runbook_to_engagement(
             # The template and its revision the content came from (the one
             # current when the item was frozen, for a frozen copy).
             source_template_id=item.template_id if template is not None else None,
-            source_template_revision=await template_revisions.current_revision_number(
-                db, "testcase", item.template_id if template is not None else None,
-                at=item.frozen_at if frozen else None),
+            source_template_revision=revision_at.get(
+                (item.template_id, item.frozen_at if frozen else None)) if template is not None else None,
             created_by=current_user.id,
         )
         db.add(testcase)
@@ -747,10 +752,13 @@ async def apply_runbook_to_engagement(
             .bindparams(id=runbook.id)
         )
         from collections import Counter
-        for tid, n in Counter(used_template_ids).items():
+        counts = Counter(t for t in used_template_ids if t)
+        if counts:
+            # One statement for every template (not one per template).
             await db.execute(
-                text("UPDATE testcase_templates SET usage_count = usage_count + :n WHERE id = :id")
-                .bindparams(n=n, id=tid)
+                text("UPDATE testcase_templates AS t SET usage_count = t.usage_count + u.n "
+                     "FROM unnest(CAST(:ids AS text[]), CAST(:ns AS integer[])) AS u(id, n) WHERE t.id = u.id")
+                .bindparams(ids=list(counts), ns=list(counts.values()))
             )
 
     await db.commit()

@@ -61,6 +61,8 @@ function UsageSettingsCard() {
     const purge = usePurgeUsageData();
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const [retention, setRetention] = useState('730');
+    // Re-seed only when the saved retention changes, not on every refetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     useEffect(() => { if (data) setRetention(String(data.retention_days)); }, [data?.retention_days]);
 
     const save = async (body: { enabled?: boolean; retention_days?: number }) => {

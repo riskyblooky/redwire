@@ -59,7 +59,7 @@ export function ScoringCalculatorModal({
         }
     }, [open, modelId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const metrics = model?.metrics ?? [];
+    const metrics = useMemo(() => model?.metrics ?? [], [model?.metrics]);
     const isComplete = useMemo(
         () => metrics.length > 0 && metrics.every((m) => inputs[m.id] !== undefined && inputs[m.id] !== ''),
         [metrics, inputs],

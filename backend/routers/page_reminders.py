@@ -21,6 +21,7 @@ from schemas.page_reminders import (
 )
 from utils import page_reminders as R
 from utils.collaboration import create_activity_log
+from utils.partial_update import sent_fields
 
 router = APIRouter(prefix="/page-reminders", tags=["page-reminders"])
 
@@ -70,7 +71,8 @@ async def update_page_reminder_settings(
     for key, upd in payload.reminders.items():
         slot = current[key]
         label = f"{R.SLOTS[key][1].rstrip('s').lower()} {R.SLOTS[key][0]}"
-        fields = upd.model_dump(exclude_unset=True, exclude_none=True)
+        # Every field of a slot has a value (a cleared text is ""), so null is a 400.
+        fields = sent_fields(upd, required=("enabled", "title", "text", "tone"))
         changed = [f for f, v in fields.items() if slot[f] != v]
         if not changed:
             continue

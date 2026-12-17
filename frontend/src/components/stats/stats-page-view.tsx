@@ -26,6 +26,7 @@ import type { DashboardWidgetDef, LayoutItem } from '@/lib/hooks/use-dashboard-w
 import type { Layout } from 'react-grid-layout';
 import { useSaveStatsPageLayout, type StatsPage } from '@/lib/hooks/use-stats-pages';
 import { Spinner } from '@/components/ui/spinner';
+import { afterMenuClose } from '@/lib/after-menu-close';
 
 const DashboardGrid = dynamic(() => import('@/components/dashboard/dashboard-grid'), { ssr: false });
 
@@ -44,7 +45,7 @@ export default function StatsPageView({ page, widgets, canManage, onRename, onDe
     const [editLayout, setEditLayout] = useState<LayoutItem[]>([]);
     const [pickerOpen, setPickerOpen] = useState(false);
 
-    const currentLayout = isEditing ? editLayout : (page.layout || []);
+    const currentLayout = useMemo(() => (isEditing ? editLayout : (page.layout || [])), [isEditing, editLayout, page.layout]);
     const rglLayout = useMemo(() => layoutToRGL(currentLayout, widgets), [currentLayout, widgets]);
     const widgetMap = useMemo(() => new Map(widgets.map(w => [w.id, w])), [widgets]);
 
@@ -123,13 +124,13 @@ export default function StatsPageView({ page, widgets, canManage, onRename, onDe
                         <DropdownMenuContent className="bg-slate-900 border-slate-800 text-white" align="end">
                             <DropdownMenuItem
                                 className="text-slate-300 focus:bg-slate-800/50 focus:text-white"
-                                onClick={onRename}>
+                                onClick={() => afterMenuClose(onRename)}>
                                 <Pencil className="h-3.5 w-3.5 mr-2" /> Rename page
                             </DropdownMenuItem>
                             {!page.is_system && (
                                 <DropdownMenuItem
                                     className="text-red-400 focus:bg-red-500/10 focus:text-red-400"
-                                    onClick={onDelete}>
+                                    onClick={() => afterMenuClose(onDelete)}>
                                     <Trash2 className="h-3.5 w-3.5 mr-2" /> Delete page
                                 </DropdownMenuItem>
                             )}

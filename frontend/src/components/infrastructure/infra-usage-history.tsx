@@ -33,8 +33,8 @@ import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useConfigurableTypes } from '@/lib/hooks/use-configurable-types';
 import { useEngagements } from '@/lib/hooks/use-engagements';
-import { useInfraItems } from '@/lib/hooks/use-infra';
-import { useInfraDomains } from '@/lib/hooks/use-infra-domains';
+import { useAllInfraItems } from '@/lib/hooks/use-infra';
+import { useAllInfraDomains } from '@/lib/hooks/use-infra-domains';
 import {
     assignmentWarnings, useCreateInfraAssignment, useDeleteInfraAssignment, useEndInfraAssignment, useInfraHistory,
     type InfraAssignment, type InfraAssignmentTarget, type InfraAssignmentWarning,
@@ -77,7 +77,7 @@ export function AssignmentRow({ a, show, canEdit }: {
     };
     const remove = async () => {
         const ok = await confirm({
-            title: 'Delete assignment',
+            title: 'Delete Assignment',
             description: 'Remove this entry from the usage history? Use End instead to keep the record.',
             confirmLabel: 'Delete', variant: 'destructive',
         });
@@ -189,8 +189,8 @@ export function AssignInfraDialog({ open, onOpenChange, target, targetName, enga
     const { data: infraTypes = [] } = useConfigurableTypes('infra');
     const { data: engagements = [] } = useEngagements();
     const pickTarget = !target;
-    const { data: serverPage } = useInfraItems({ limit: 200 }, open && pickTarget);
-    const { data: domainPage } = useInfraDomains({ limit: 200, sort_by: 'name' }, open && pickTarget);
+    const { data: servers = [] } = useAllInfraItems(open && pickTarget);
+    const { data: domains = [] } = useAllInfraDomains(open && pickTarget);
 
     const [kind, setKind] = useState<'server' | 'domain'>('server');
     const [targetId, setTargetId] = useState('');
@@ -225,8 +225,8 @@ export function AssignInfraDialog({ open, onOpenChange, target, targetName, enga
     };
 
     const options = kind === 'server'
-        ? (serverPage?.items ?? []).map(s => ({ id: s.id, label: `${s.name} · ${s.infra_type}` }))
-        : (domainPage?.items ?? []).map(d => ({ id: d.id, label: `${d.name} · ${d.status}` }));
+        ? servers.map(s => ({ id: s.id, label: `${s.name} · ${s.infra_type}` }))
+        : domains.map(d => ({ id: d.id, label: `${d.name} · ${d.status}` }));
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>

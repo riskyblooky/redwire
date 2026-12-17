@@ -31,6 +31,7 @@ import { LIST_LABELS, sameQuery, savedViewQuery, type ListResource } from '@/lib
 import {
     savedViewHref, useCreateSavedView, useDeleteSavedView, useSavedViews, useUpdateSavedView, type SavedView,
 } from '@/lib/hooks/use-saved-views';
+import { afterMenuClose } from '@/lib/after-menu-close';
 
 const NAME_MAX = 100;
 
@@ -96,7 +97,7 @@ export function SavedViewsBar({ resource, explicit }: {
     };
 
     const del = async (view: SavedView) => {
-        const ok = await confirm({ title: 'Delete view', description: `Delete the saved view "${view.name}"? The list itself is not affected.` });
+        const ok = await confirm({ title: 'Delete View', description: `Delete the saved view "${view.name}"? The list itself is not affected.` });
         if (ok !== true) return;
         try {
             await remove.mutateAsync(view.id);
@@ -153,21 +154,21 @@ export function SavedViewsBar({ resource, explicit }: {
                                 <DropdownMenuItem onSelect={() => { void setPin(v, !v.pinned); }}>
                                     {v.pinned ? <><PinOff className="h-3.5 w-3.5 mr-2" />Unpin</> : <><Pin className="h-3.5 w-3.5 mr-2" />Pin above the filters</>}
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onSelect={() => openRename(v)}>
+                                <DropdownMenuItem onSelect={() => afterMenuClose(() => openRename(v))}>
                                     <Pencil className="h-3.5 w-3.5 mr-2" />Rename…
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onSelect={() => { void replaceFilters(v); }} disabled={sameQuery(v.query, current)}>
                                     <RefreshCw className="h-3.5 w-3.5 mr-2" />Use current filters
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem onSelect={() => { void del(v); }} className="text-destructive focus:text-destructive">
+                                <DropdownMenuItem onSelect={() => afterMenuClose(() => { void del(v); })} className="text-destructive focus:text-destructive">
                                     <Trash2 className="h-3.5 w-3.5 mr-2" />Delete
                                 </DropdownMenuItem>
                             </DropdownMenuSubContent>
                         </DropdownMenuSub>
                     ))}
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={openCreate}>
+                    <DropdownMenuItem onSelect={() => afterMenuClose(openCreate)}>
                         <BookmarkPlus className="h-3.5 w-3.5 mr-2" />Save current view…
                     </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -192,7 +193,7 @@ export function SavedViewsBar({ resource, explicit }: {
                         </DialogHeader>
                         <div className="space-y-4 py-4">
                             <div className="space-y-2">
-                                <Label htmlFor="saved-view-name">Name</Label>
+                                <Label htmlFor="saved-view-name">Name *</Label>
                                 <Input id="saved-view-name" value={name} maxLength={NAME_MAX} autoFocus required
                                     onChange={(e) => setName(e.target.value)} placeholder="e.g. Open criticals for Acme" />
                             </div>

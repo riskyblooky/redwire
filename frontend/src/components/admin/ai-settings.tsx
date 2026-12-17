@@ -112,6 +112,8 @@ export function AiSettingsManagement() {
                 setApiKey(settings.ai_api_key || '');
             }
         }
+        // Seed from the server only when settings load; a typed key must not re-trigger it.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [settings]);
 
     const handleSaveCompaction = async () => {
@@ -200,7 +202,7 @@ export function AiSettingsManagement() {
         return (
             <Card className="border-slate-800 bg-slate-900/50">
                 <CardContent className="p-8">
-                    <p className="text-slate-400 text-center">Loading AI settings...</p>
+                    <p className="text-slate-400 text-center">Loading AI settings…</p>
                 </CardContent>
             </Card>
         );
@@ -470,7 +472,7 @@ export function AiSettingsManagement() {
                             {availableModels.length > 0 ? (
                                 <Select value={model} onValueChange={(v) => { setModel(v); markApiChanged(); }} disabled={!canManage}>
                                     <SelectTrigger className="bg-slate-950 border-slate-700 text-white flex-1">
-                                        <SelectValue placeholder="Select a model..." />
+                                        <SelectValue placeholder="Select a model…" />
                                     </SelectTrigger>
                                     <SelectContent className="bg-slate-950 border-slate-800 max-h-[300px]">
                                         {availableModels.map((m) => (

@@ -210,7 +210,7 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
             router.push(href);
             setOpen(false);
         },
-        [router],
+        [router, setOpen],
     );
 
     const newFinding = useCallback(() => {
@@ -230,7 +230,7 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
         } else {
             setOpen(true);
         }
-    }, [go, engagementId]);
+    }, [go, engagementId, setOpen]);
 
     // Two-letter sequences. Only fire when palette is closed — otherwise
     // typing "n" while searching in the palette would be captured.

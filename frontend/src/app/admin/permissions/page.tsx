@@ -19,7 +19,7 @@ export default function PermissionsPage() {
 
     return (
         <div className="flex h-full items-center justify-center p-8">
-            <p className="text-slate-400">Redirecting to admin console...</p>
+            <p className="text-slate-400">Redirecting to admin console…</p>
         </div>
     );
 }

@@ -167,7 +167,7 @@ export default function SSOCallbackPage() {
                                        disabled:opacity-50 disabled:cursor-not-allowed
                                        transition-colors"
                         >
-                            {verifying ? 'Verifying...' : 'Verify'}
+                            {verifying ? 'Verifying…' : 'Verify'}
                         </button>
                     </form>
 
@@ -201,7 +201,7 @@ export default function SSOCallbackPage() {
         <div className="min-h-screen flex items-center justify-center bg-slate-950">
             <div className="text-center">
                 <Spinner size="xl" className="mx-auto mb-4 text-primary" />
-                <p className="text-slate-400 text-sm">Completing sign-in...</p>
+                <p className="text-slate-400 text-sm">Completing sign-in…</p>
             </div>
         </div>
     );

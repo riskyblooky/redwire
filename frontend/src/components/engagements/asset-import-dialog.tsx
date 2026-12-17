@@ -282,7 +282,7 @@ export function AssetImportDialog({ open, onOpenChange, engagementId }: AssetImp
                                     {importAssets.isPending ? (
                                         <>
                                             <Spinner className="mr-2" />
-                                            Importing...
+                                            Importing…
                                         </>
                                     ) : (
                                         <>

@@ -25,11 +25,17 @@ CHANGELOG_PATH = Path(__file__).resolve().parent.parent / "CHANGELOG.md"
 
 # "## [1.1.0] — 2026-08-12"  (accepts -, – or — as the separator)
 _HEADING_RE = re.compile(r"^##\s*\[([^\]]+)\]\s*[-–—]\s*(.+?)\s*$")
+# A release's "### Technical" sub-section is for developers (endpoints,
+# migration ids, column names): kept in CHANGELOG.md, left out of what the
+# What's New popup and the /changelog page show. It runs to the next heading.
+_TECHNICAL_RE = re.compile(r"^###\s+Technical\b", re.IGNORECASE)
+_SUBHEADING_RE = re.compile(r"^#{1,3}\s")
 
 
 def _parse_changelog() -> list[dict]:
     """Parse CHANGELOG.md into [{version, date, body}] in file order (newest
-    first, as authored). Body is the markdown between this heading and the next."""
+    first, as authored). Body is the markdown between this heading and the
+    next, minus any ``### Technical`` sub-section (developer-only detail)."""
     try:
         text = CHANGELOG_PATH.read_text(encoding="utf-8")
     except OSError:
@@ -37,6 +43,7 @@ def _parse_changelog() -> list[dict]:
 
     entries: list[dict] = []
     current: dict | None = None
+    technical = False
     for line in text.splitlines():
         m = _HEADING_RE.match(line)
         if m:
@@ -44,8 +51,15 @@ def _parse_changelog() -> list[dict]:
                 current["body"] = current["body"].strip()
                 entries.append(current)
             current = {"version": m.group(1).strip(), "date": m.group(2).strip(), "body": ""}
+            technical = False
         elif current is not None:
-            current["body"] += line + "\n"
+            if _TECHNICAL_RE.match(line):
+                technical = True
+                continue
+            if technical and _SUBHEADING_RE.match(line):
+                technical = False
+            if not technical:
+                current["body"] += line + "\n"
     if current is not None:
         current["body"] = current["body"].strip()
         entries.append(current)

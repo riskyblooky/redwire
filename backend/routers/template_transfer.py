@@ -50,11 +50,13 @@ from models.runbook import Runbook, RunbookItem
 from models.template_status import TemplateStatus
 from models.testcase_template import TestCaseTemplate
 from models.user import User
+from schemas._field_limits import TITLE
 from schemas.template_transfer import (
-    EXPORT_KIND, FORMAT_VERSION, MAX_RUNBOOK_DEPTH, MAX_TRANSFER_RUNBOOKS, MAX_TRANSFER_TEMPLATES,
-    ImportPreviewItemResponse, RunbookItemTransfer, TemplateExportRequest, TemplateExportResponse,
+    EXPORT_KIND, FORMAT_VERSION, MAX_EXPORT_WARNINGS, MAX_RUNBOOK_DEPTH, MAX_TRANSFER_RUNBOOK_NODES,
+    MAX_TRANSFER_RUNBOOKS, MAX_TRANSFER_TEMPLATES,
+    FindingTemplateTransfer, RunbookTransfer, TemplateExportRequest, TemplateExportResponse,
     TemplateImportApply, TemplateImportPreviewResponse, TemplateImportResultResponse,
-    TemplateTransferDocument, normalize_name,
+    TemplateTransferDocument, TestCaseTemplateTransfer, normalize_name,
 )
 from utils import listing, template_revisions
 from utils.collaboration import create_activity_log
@@ -109,10 +111,54 @@ def _json_depth(value) -> int:
     return deepest
 
 
-async def _read_body(request: Request, model):
-    """The request body as ``model``: capped in bytes and nesting depth
-    before it reaches the validator (a 422 lists what's wrong, like any
-    other body)."""
+#: document array → (item model, name key, label)
+_ARRAYS = {
+    "finding_templates": (FindingTemplateTransfer, "title", "finding template", MAX_TRANSFER_TEMPLATES),
+    "testcase_templates": (TestCaseTemplateTransfer, "title", "test case template", MAX_TRANSFER_TEMPLATES),
+    "runbooks": (RunbookTransfer, "name", "runbook", MAX_TRANSFER_RUNBOOKS),
+}
+
+
+def _screen_entries(doc) -> list[str]:
+    """Drop the entries of a document that can't be imported, so one bad
+    entry doesn't refuse the whole file: an entry failing its own
+    validation (a missing or over-long field, an unknown key, a runbook
+    nested too deep) or repeating an earlier entry's name. Each is reported
+    in the returned warnings, and the preview shows them before anything is
+    written. The envelope (kind, version, type, array sizes, total runbook
+    steps) is still all-or-nothing. Mutates ``doc`` in place."""
+    warnings: list[str] = []
+    if not isinstance(doc, dict):
+        return warnings
+    for key, (model, name_key, label, cap) in _ARRAYS.items():
+        entries = doc.get(key)
+        if not isinstance(entries, list) or len(entries) > cap:
+            continue  # the validator refuses it as a whole
+        kept, seen = [], set()
+        for i, entry in enumerate(entries):
+            raw_name = entry.get(name_key) if isinstance(entry, dict) else None
+            shown = raw_name.strip()[:120] if isinstance(raw_name, str) and raw_name.strip() else f"#{i + 1}"
+            try:
+                model.model_validate(entry)
+            except ValidationError as e:
+                err = e.errors(include_url=False, include_context=False)[0]
+                where = ".".join(str(p) for p in err.get("loc", ()) if p != "__root__")
+                warnings.append(f"Skipped {label} '{shown}': {(where + ': ') if where else ''}{err.get('msg', 'invalid')}")
+                continue
+            k = normalize_name(raw_name)
+            if k in seen:
+                warnings.append(f"Skipped {label} '{shown}': the file already has one with that name.")
+                continue
+            seen.add(k)
+            kept.append(entry)
+        doc[key] = kept
+    return warnings
+
+
+async def _read_body(request: Request, model) -> tuple:
+    """The request body as ``model``, and the warnings about entries left
+    out (see _screen_entries): capped in bytes and nesting depth before it
+    reaches the validator (a 422 lists what's wrong, like any other body)."""
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > TEMPLATE_IMPORT_MAX_BYTES:
         raise HTTPException(status_code=413, detail=f"Import file is too large (max {TEMPLATE_IMPORT_MAX_BYTES // (1024 * 1024)} MB).")
@@ -127,8 +173,12 @@ async def _read_body(request: Request, model):
         raise HTTPException(status_code=400, detail="The import file is not valid JSON.")
     if _json_depth(data) > _MAX_JSON_DEPTH:
         raise HTTPException(status_code=400, detail="The import file is nested too deeply.")
+    if isinstance(data, dict):
+        warnings = _screen_entries(data.get("document") if model is TemplateImportApply else data)
+    else:
+        warnings = []
     try:
-        return model.model_validate(data)
+        return model.model_validate(data), warnings
     except ValidationError as e:
         raise RequestValidationError(e.errors(include_url=False, include_context=False))
 
@@ -323,26 +373,68 @@ def _fields(row, fields, tag_names: Optional[dict] = None) -> dict:
     return out
 
 
-async def _to_columns(db, lib: str, d: dict, row, warnings: list) -> dict:
+async def _to_columns(db, lib: str, d: dict, row, warnings: list, tags: Optional[dict] = None) -> dict:
     """A document item as column values. Finding templates: tag names map
     to this instance's finding tags (unknown ones are dropped, with a
-    warning) and score inputs are evaluated server-side, as on a save."""
+    warning) and score inputs are evaluated server-side, as on a save.
+    ``tags``: the finding tag map (_finding_tags), read once per import."""
     data = {f: d[f] for f in _LIBS[lib][3] if f != "default_tags"}
     if lib != "finding":
         return data
     names = d.get("default_tags") or []
     if names:
-        by_name = {n.strip().lower(): i for i, n in (await _finding_tags(db)).items()}
+        by_name = {n.strip().lower(): i for i, n in (tags if tags is not None else await _finding_tags(db)).items()}
         data["default_tag_ids"] = list(dict.fromkeys(by_name[n.strip().lower()] for n in names if n.strip().lower() in by_name))
         unknown = [n for n in names if n.strip().lower() not in by_name]
         if unknown:
             warnings.append(f"'{d['title']}': unknown finding tags left out: {', '.join(unknown[:10])}")
     else:
         data["default_tag_ids"] = []
-    if data.get("default_score_inputs") or data["default_tag_ids"]:
+    if data.get("default_score_inputs"):
+        # The tag ids came from the tag map above (existing finding tags), so
+        # only the scoring half of the save path's normalisation runs.
         from routers.templates import _normalize_defaults
+        tag_ids = data.pop("default_tag_ids")
         await _normalize_defaults(data, row, db)
+        data["default_tag_ids"] = tag_ids
     return data
+
+
+def _unique_name(name: str, used: set, what: str, warnings: list) -> str:
+    """``name``, or ``name (2)``, ``(3)``... when another exported row
+    already has it: names are the import's match key and must be unique in
+    a document (two library rows may share a title)."""
+    if normalize_name(name) and normalize_name(name) not in used:
+        used.add(normalize_name(name))
+        return name  # as stored: a case / spacing difference shows in the import's diff
+    base = (name or "").strip() or "Untitled"
+    cand, n = base, 2
+    while normalize_name(cand) in used:
+        suffix = f" ({n})"
+        cand = base[:TITLE - len(suffix)] + suffix
+        n += 1
+    used.add(normalize_name(cand))
+    if cand != base:
+        warnings.append(f"Two {what}s are named '{base}'; one is exported as '{cand}' (on import it doesn't "
+                        "match a row named like the original).")
+    return cand
+
+
+def _portable_testcase(d: dict, warnings: list) -> dict:
+    """A test case template's content as the import accepts it: the import
+    (and the editor) need a category, so an empty one exports as General."""
+    if not (d.get("category") or "").strip():
+        warnings.append(f"Test case template '{d['title']}' has no category; it is exported as 'General'.")
+        d["category"] = "General"
+    return d
+
+
+def _ordered(rows, name_attr: str):
+    """Export order: by name, and among rows sharing a name the one an
+    import would match first (published, draft, submitted, archived) keeps
+    the plain name."""
+    return sorted(rows, key=lambda r: (normalize_name(getattr(r, name_attr)), _PRECEDENCE.get(r.status, 9),
+                                       r.created_at or datetime.min, r.id))
 
 
 @router.post("/export", response_model=TemplateExportResponse)
@@ -355,22 +447,38 @@ async def export_templates(
     portable JSON document: the selected ``ids``, or else the library's
     current filtered list (``q`` / ``category`` / ``runbook_type`` /
     ``status`` / ``mine``). Only rows the caller can read are included; a
-    runbook export carries the test case templates its items use."""
+    runbook export carries the test case templates its items use.
+
+    The file always imports: rows sharing a name are exported as
+    ``name (2)``..., a test case without a category as ``General``, and
+    runbook steps nested deeper than the format allows move up to its
+    deepest level. Each such change is listed in ``export_warnings`` (the
+    key is left out when there are none; an import ignores it)."""
     lib = body.type
     rows = (await db.execute(
         (await _export_query(lib, body, current_user, db)).options(
             *( [selectinload(Runbook.items).selectinload(RunbookItem.template)] if lib == "runbook" else []))
     )).scalars().all()
+    rows = _ordered(rows, _LIBS[lib][1])
+    warnings: list[str] = []
     doc = {"kind": EXPORT_KIND, "version": FORMAT_VERSION, "type": lib, "exported_at": datetime.utcnow(),
            "finding_templates": [], "testcase_templates": [], "runbooks": []}
 
     if lib == "finding":
         _check_count(len(rows), MAX_TRANSFER_TEMPLATES, "finding templates")
         tags = await _finding_tags(db)
-        doc["finding_templates"] = [_fields(r, _LIBS["finding"][3], tags) for r in rows]
+        used: set = set()
+        for r in rows:
+            d = _fields(r, _LIBS["finding"][3], tags)
+            d["title"] = _unique_name(d["title"], used, "finding template", warnings)
+            doc["finding_templates"].append(d)
     elif lib == "testcase":
         _check_count(len(rows), MAX_TRANSFER_TEMPLATES, "test case templates")
-        doc["testcase_templates"] = [_fields(r, TESTCASE_FIELDS) for r in rows]
+        used = set()
+        for r in rows:
+            d = _fields(r, TESTCASE_FIELDS)
+            d["title"] = _unique_name(d["title"], used, "test case template", warnings)
+            doc["testcase_templates"].append(_portable_testcase(d, warnings))
     else:
         _check_count(len(rows), MAX_TRANSFER_RUNBOOKS, "runbooks")
         tc_review = await has_global_permission_or_auditor(current_user, Permission.MANAGE_TESTCASE_TEMPLATES, db)
@@ -380,43 +488,83 @@ async def export_templates(
                     or t.created_by == current_user.id
                     or (t.status == TemplateStatus.SUBMITTED and tc_review))
 
-        testcases: dict[str, dict] = {}
+        # Keyed by the template (or, for an approved copy, the template and
+        # the copy's content), never by title: two templates sharing a
+        # title are two entries, the second exported as "title (2)".
+        testcases: dict = {}
+        tc_used: set = set()
+        rb_used: set = set()
+        nodes_total = 0
         for rb in rows:
             children: dict = {}
             for it in rb.items:
                 children.setdefault(it.parent_id, []).append(it)
+            rb_name = _unique_name(rb.name, rb_used, "runbook", warnings)
+            flattened = False
 
-            def node_def(it) -> Optional[dict]:
+            def node_def(it) -> Optional[tuple]:
                 t = it.template
                 if t is not None and readable(t):
-                    return _fields(t, TESTCASE_FIELDS)
+                    return ("template", t.id), _fields(t, TESTCASE_FIELDS)
                 if rb.status == TemplateStatus.PUBLISHED and it.frozen_at is not None and it.frozen_title:
                     # The approved copy is what this runbook applies, and
                     # anyone who can read the runbook can apply it.
-                    return {"title": it.frozen_title, "category": it.frozen_category or "General",
-                            "description": it.frozen_description or "", "steps": it.frozen_steps,
-                            "expected_result": it.frozen_expected_result, "attack_technique_ids": []}
+                    d = {"title": it.frozen_title, "category": it.frozen_category or "General",
+                         "description": it.frozen_description or "", "steps": it.frozen_steps,
+                         "expected_result": it.frozen_expected_result, "attack_technique_ids": []}
+                    return ("frozen", it.template_id, json.dumps(d, sort_keys=True, default=str)), d
                 return None
 
-            def build(parent_id) -> list[dict]:
+            def title_for(key, d) -> str:
+                if key not in testcases:
+                    d = dict(d)
+                    d["title"] = _unique_name(d["title"], tc_used, "test case template", warnings)
+                    testcases[key] = _portable_testcase(d, warnings)
+                return testcases[key]["title"]
+
+            def build(parent_id, depth) -> list[dict]:
+                nonlocal flattened
                 out = []
                 for it in sorted(children.get(parent_id, []), key=lambda x: x.sort_order):
-                    d = node_def(it)
-                    if d is None:
+                    found = node_def(it)
+                    if found is None:
                         # Unreadable and not frozen: leave the step out, keep its children.
-                        out += build(it.id)
+                        out += build(it.id, depth)
                         continue
-                    testcases.setdefault(normalize_name(d["title"]), d)
-                    out.append({"template_title": d["title"], "sort_order": len(out), "children": build(it.id)})
+                    node = {"template_title": title_for(*found), "sort_order": 0, "children": []}
+                    out.append(node)
+                    if depth < MAX_RUNBOOK_DEPTH:
+                        node["children"] = build(it.id, depth + 1)
+                    else:
+                        # The format's deepest level: what nests below it
+                        # follows as siblings, in order.
+                        below = build(it.id, depth)
+                        if below:
+                            flattened = True
+                        out += below
                 for i, n in enumerate(out):
                     n["sort_order"] = i
                 return out
 
-            doc["runbooks"].append({"name": rb.name, "description": rb.description,
-                                    "runbook_type": rb.runbook_type, "items": build(None)})
+            items = build(None, 1)
+            if flattened:
+                warnings.append(f"Runbook '{rb_name}' nests steps more than {MAX_RUNBOOK_DEPTH} levels deep; "
+                                f"the deeper steps are exported at level {MAX_RUNBOOK_DEPTH}.")
+            nodes_total += sum(1 for _ in _walk_dicts(items))
+            doc["runbooks"].append({"name": rb_name, "description": rb.description,
+                                    "runbook_type": rb.runbook_type, "items": items})
         _check_count(len(testcases), MAX_TRANSFER_TEMPLATES, "test case templates")
+        _check_count(nodes_total, MAX_TRANSFER_RUNBOOK_NODES, "runbook steps")
         doc["testcase_templates"] = list(testcases.values())
+    if warnings:
+        doc["export_warnings"] = warnings[:MAX_EXPORT_WARNINGS]
     return doc
+
+
+def _walk_dicts(nodes):
+    for n in nodes:
+        yield n
+        yield from _walk_dicts(n["children"])
 
 
 # ── Import: preview ───────────────────────────────────────────────────────
@@ -518,15 +666,15 @@ async def preview_import(
     ``conflict`` (same name, different content: the caller keeps or replaces
     it) or, for a runbook's test cases, ``exists`` (reused). Names match
     case-insensitively among the rows the caller can read. Writes nothing."""
-    doc: TemplateTransferDocument = await _read_body(request, TemplateTransferDocument)
-    result = {"type": doc.type, "can_publish": await _can_publish_doc(doc, current_user, db)}
+    doc, skipped = await _read_body(request, TemplateTransferDocument)
+    result = {"type": doc.type, "can_publish": await _can_publish_doc(doc, current_user, db), "warnings": skipped}
     if doc.type == "finding":
         result["items"] = await _classify_templates(db, "finding", [t.model_dump() for t in doc.finding_templates], current_user)
     elif doc.type == "testcase":
         result["items"] = await _classify_templates(db, "testcase", [t.model_dump() for t in doc.testcase_templates], current_user)
     else:
         plan = await _runbook_plan(db, doc, current_user)
-        result.update(runbooks=plan["runbooks"], testcases=plan["testcases"], warnings=plan["warnings"])
+        result.update(runbooks=plan["runbooks"], testcases=plan["testcases"], warnings=skipped + plan["warnings"])
     return result
 
 
@@ -567,16 +715,17 @@ async def _apply_templates(db, lib: str, defs: list[dict], decisions: dict, user
     classified = await _classify_templates(db, lib, defs, user)
     _check_replace_allowed(classified, decisions)
     existing = await _existing_by_name(db, lib, [d[name_attr] for d in defs], user)
+    tags = await _finding_tags(db) if lib == "finding" else None
     for d, c in zip(defs, classified):
         if c["action"] == "new":
-            row = _new_row(lib, await _to_columns(db, lib, d, None, warnings), user, publish)
+            row = _new_row(lib, await _to_columns(db, lib, d, None, warnings, tags), user, publish)
             db.add(row)
             counts["created"] += 1
             if publish:
                 await _record_revision(db, lib, row, user, "published")
         elif c["action"] == "conflict" and decisions.get(c["name"]) == "replace":
             row = existing[normalize_name(d[name_attr])][0]
-            for f, v in (await _to_columns(db, lib, d, row, warnings)).items():
+            for f, v in (await _to_columns(db, lib, d, row, warnings, tags)).items():
                 setattr(row, f, v)
             row.updated_by = user.id
             counts["updated"] += 1
@@ -695,7 +844,7 @@ async def apply_import(
     keep_existing), identical items are skipped. A runbook's steps link to
     existing test case templates by title, create the ones the file carries,
     and skip any that are in neither. Anything failing rolls it all back."""
-    body: TemplateImportApply = await _read_body(request, TemplateImportApply)
+    body, skipped = await _read_body(request, TemplateImportApply)
     doc = body.document
     if body.publish:
         for lib in _libs_written(doc):
@@ -703,7 +852,7 @@ async def apply_import(
                 raise permission_denied(_LIBS[lib][2], f"publish imported {lib} templates (review is required for that library)")
     decisions = _decisions(body)
     counts = {"created": 0, "updated": 0, "skipped": 0, "testcases_created": 0, "testcases_reused": 0, "items_skipped": 0}
-    warnings: list[str] = []
+    warnings: list[str] = list(skipped)
     try:
         if doc.type == "finding":
             await _apply_templates(db, "finding", [t.model_dump() for t in doc.finding_templates], decisions,

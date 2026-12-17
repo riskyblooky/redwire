@@ -24,7 +24,7 @@ import { ArrowLeft, BookOpen, FileQuestion, Link2, Search, Shield, X } from 'luc
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { QueryError, queryErrorDetail } from '@/components/ui/query-error';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import { PageLoader, Spinner } from '@/components/ui/spinner';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { activeAnchor, helpHref, highlightParts, matchHeadingAnchors, tocEntries } from '@/lib/help';
@@ -66,7 +66,7 @@ function SearchResults({ query, hits, loading, error, onRetry, onOpen }: {
     return (
         <div className="space-y-1">
             <p className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
-                {hits.length} section{hits.length === 1 ? '' : 's'} match
+                {hits.length} {pluralize(hits.length, 'section')} match
                 {loading && <Spinner size="sm" />}
             </p>
             <ul className="divide-y divide-slate-800">

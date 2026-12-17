@@ -129,7 +129,7 @@ export function MermaidDiagram({ chart, className }: MermaidDiagramProps) {
         <div
             ref={containerRef}
             className={cn('mermaid-diagram my-2 flex justify-center overflow-x-auto', className)}
-            // eslint-disable-next-line react/no-danger -- mermaid strict-mode output, see file header
+            // mermaid strict-mode output, see file header
             dangerouslySetInnerHTML={{ __html: svg }}
         />
     );

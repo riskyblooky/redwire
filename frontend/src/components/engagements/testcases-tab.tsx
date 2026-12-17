@@ -94,6 +94,7 @@ import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 import { activate } from '@/lib/a11y';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { afterMenuClose } from '@/lib/after-menu-close';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -330,8 +331,8 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
                         <DropdownMenuContent className="bg-slate-900 border-slate-800 text-white" align="end">
                             {canAddSub && <DropdownMenuItem className="text-emerald-400 focus:bg-emerald-500/10 focus:text-emerald-400" {...track('testcase.create')} onClick={(e) => { e.stopPropagation(); router.push(`/testcases/new?parentId=${testcase.id}&engagementId=${engagementId}`); }}><Plus className="h-4 w-4 mr-2" />Add Sub-Test Case</DropdownMenuItem>}
 
-                            {canEdit && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); setLinkDialogOpen(true); }}><Link2 className="h-4 w-4 mr-2" />Link…</DropdownMenuItem>}
-                            <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); setChainDialogOpen(true); }}><GitBranch className="h-4 w-4 mr-2" />Attack Chain</DropdownMenuItem>
+                            {canEdit && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); afterMenuClose(() => setLinkDialogOpen(true)); }}><Link2 className="h-4 w-4 mr-2" />Link…</DropdownMenuItem>}
+                            <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); afterMenuClose(() => setChainDialogOpen(true)); }}><GitBranch className="h-4 w-4 mr-2" />Attack Chain</DropdownMenuItem>
 
                             {(quick.finding || quick.vault || quick.cleanup || quick.attachment) && (
                             <DropdownMenuSub>
@@ -341,19 +342,19 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
                                 <DropdownMenuPortal>
                                     <DropdownMenuSubContent className="bg-slate-900 border-slate-800 text-white">
                                         {quick.finding && <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" {...track('finding.create')} onClick={(e) => { e.stopPropagation(); router.push(`/findings/new?engagementId=${engagementId}&testCaseId=${testcase.id}&tab=testcases`); }}><Bug className="h-4 w-4 mr-2" />Finding</DropdownMenuItem>}
-                                        {quick.cleanup && <DropdownMenuItem className="text-lime-400 focus:bg-lime-500/10 focus:text-lime-400" {...track('cleanup.create')} onClick={(e) => { e.stopPropagation(); onAddCleanup({ type: 'testcase', id: testcase.id, name: testcase.title }); }}><Sparkles className="h-4 w-4 mr-2" />Cleanup Artifact</DropdownMenuItem>}
-                                        {quick.vault && <DropdownMenuItem className="text-amber-400 focus:bg-amber-500/10 focus:text-amber-400" {...track('vault.create')} onClick={(e) => { e.stopPropagation(); onAddVaultItem({ type: 'testcase', id: testcase.id, name: testcase.title }); }}><Lock className="h-4 w-4 mr-2" />Vault Item</DropdownMenuItem>}
-                                        {quick.attachment && <DropdownMenuItem className="text-pink-400 focus:bg-pink-500/10 focus:text-pink-400" onClick={(e) => { e.stopPropagation(); setEvidenceDialogOpen(true); }}><Paperclip className="h-4 w-4 mr-2" />Evidence</DropdownMenuItem>}
+                                        {quick.cleanup && <DropdownMenuItem className="text-lime-400 focus:bg-lime-500/10 focus:text-lime-400" {...track('cleanup.create')} onClick={(e) => { e.stopPropagation(); afterMenuClose(() => onAddCleanup({ type: 'testcase', id: testcase.id, name: testcase.title })); }}><Sparkles className="h-4 w-4 mr-2" />Cleanup Artifact</DropdownMenuItem>}
+                                        {quick.vault && <DropdownMenuItem className="text-amber-400 focus:bg-amber-500/10 focus:text-amber-400" {...track('vault.create')} onClick={(e) => { e.stopPropagation(); afterMenuClose(() => onAddVaultItem({ type: 'testcase', id: testcase.id, name: testcase.title })); }}><Lock className="h-4 w-4 mr-2" />Vault Item</DropdownMenuItem>}
+                                        {quick.attachment && <DropdownMenuItem className="text-pink-400 focus:bg-pink-500/10 focus:text-pink-400" onClick={(e) => { e.stopPropagation(); afterMenuClose(() => setEvidenceDialogOpen(true)); }}><Paperclip className="h-4 w-4 mr-2" />Evidence</DropdownMenuItem>}
                                     </DropdownMenuSubContent>
                                 </DropdownMenuPortal>
                             </DropdownMenuSub>
                             )}
 
                             <DropdownMenuSeparator className="bg-slate-800" />
-                            {canEdit && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); onMove?.({ id: testcase.id, title: testcase.title, parent_id: testcase.parent_id }); }}><FolderTree className="h-4 w-4 mr-2" />Move in Tree</DropdownMenuItem>}
-                            {onApplyRunbookHere && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); onApplyRunbookHere({ id: testcase.id }); }}><GitBranch className="h-4 w-4 mr-2" />Apply Runbook Here…</DropdownMenuItem>}
+                            {canEdit && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); afterMenuClose(() => onMove?.({ id: testcase.id, title: testcase.title, parent_id: testcase.parent_id })); }}><FolderTree className="h-4 w-4 mr-2" />Move in Tree</DropdownMenuItem>}
+                            {onApplyRunbookHere && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); afterMenuClose(() => onApplyRunbookHere({ id: testcase.id })); }}><GitBranch className="h-4 w-4 mr-2" />Apply Runbook Here…</DropdownMenuItem>}
                             {canEdit && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); router.push(`/testcases/${testcase.id}/edit?engagementId=${engagementId}&tab=testcases`); }}><Pencil className="h-4 w-4 mr-2" />Edit</DropdownMenuItem>}
-                            {canDelete && <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={handleDelete}><Trash2 className="h-4 w-4 mr-2" />Delete</DropdownMenuItem>}
+                            {canDelete && <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={(e) => { e.stopPropagation(); afterMenuClose(() => void handleDelete(e)); }}><Trash2 className="h-4 w-4 mr-2" />Delete</DropdownMenuItem>}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </TableCell>
@@ -827,7 +828,7 @@ export function TestCasesTab({ engagementId, onAddVaultItem, onAddCleanup }: Tes
                         {/* Created By */}
                         <div className="flex flex-col gap-1.5">
                             <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">Created By</span>
-                            <input type="text" placeholder="username..." value={filters.createdBy} onChange={e => setFilters(p => ({ ...p, createdBy: e.target.value }))} className="h-7 text-xs bg-slate-800/50 border border-slate-700 rounded px-2 text-white placeholder:text-slate-600 focus:outline-none focus:border-primary w-32" />
+                            <input type="text" placeholder="username…" value={filters.createdBy} onChange={e => setFilters(p => ({ ...p, createdBy: e.target.value }))} className="h-7 text-xs bg-slate-800/50 border border-slate-700 rounded px-2 text-white placeholder:text-slate-600 focus:outline-none focus:border-primary w-32" />
                         </div>
                         {/* Date After */}
                         <div className="flex flex-col gap-1.5">

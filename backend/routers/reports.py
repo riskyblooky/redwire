@@ -485,6 +485,16 @@ async def _do_generate_report(
                 logger.exception("Word template %s: file missing from the object store", tpl_row.id)
                 raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                                     detail="The Word template's file is missing from storage")
+        # A marking profile applies but the template prints no marking field:
+        # the report comes out unmarked, so say so (X-Report-Warning).
+        report_warning_headers = {}
+        if marking_profile and (marking_profile.levels or []):
+            from utils.reports.word.validate import template_has_marking_fields
+            if not await asyncio.to_thread(template_has_marking_fields, template_bytes):
+                which = f"The Word template '{tpl_row.name}'" if tpl_row else "The Word template"
+                report_warning_headers["X-Report-Warning"] = (
+                    f"{which} prints no classification markings (no marking.* or .mark field), so this "
+                    "report is unmarked although a marking profile applies.").encode("ascii", "replace").decode()
         client_row = None
         if engagement.client_id:
             client_row = (await db.execute(select(Client).where(Client.id == engagement.client_id))).scalar_one_or_none()
@@ -509,7 +519,8 @@ async def _do_generate_report(
             content=docx_content,
             media_type=DOCX_MIME,
             headers={"Content-Disposition": content_disposition_attachment(filename),
-                     "X-Report-SHA256": _sha(docx_content), **marking_warning_headers}
+                     "X-Report-SHA256": _sha(docx_content), **marking_warning_headers,
+                     **report_warning_headers}
         )
 
     elif config.report_format in (ReportFormat.JSON_ZIP, ReportFormat.JSON_LAYOUT_ZIP):

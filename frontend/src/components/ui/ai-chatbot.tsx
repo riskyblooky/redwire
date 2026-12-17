@@ -718,7 +718,7 @@ export function AiChatbot() {
                                 value={input}
                                 onChange={(e) => setInput(e.target.value)}
                                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
-                                placeholder="Ask anything..."
+                                placeholder="Ask anything…"
                                 disabled={streaming}
                                 className="flex-1 bg-slate-800/60 border border-slate-700/50 rounded-xl px-3.5 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-primary/50 transition-colors disabled:opacity-50"
                             />

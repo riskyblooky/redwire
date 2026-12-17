@@ -28,6 +28,7 @@ from schemas.finding_status import (
 from utils import status_roles as R
 from utils.collaboration import create_activity_log
 from utils.partial_update import sent_fields
+from utils.timeutil import utcnow
 
 router = APIRouter(prefix="/finding-statuses", tags=["finding-statuses"])
 
@@ -210,6 +211,23 @@ async def update_finding_status(
         removed = sorted(set(row.roles or []) - set(data["roles"]))
         changes.append("roles" + (f" +{', +'.join(added)}" if added else "") + (f" -{', -'.join(removed)}" if removed else ""))
         row.roles = data["roles"]
+        # Its findings' closed_at follows the role, as a status change would
+        # (trends and MTTR read closed_at): gaining 'resolved' closes them
+        # when they entered this status; losing it reopens them.
+        if "resolved" in added:
+            closed = await db.execute(
+                update(Finding).where(Finding.status == status_key, Finding.closed_at.is_(None))
+                .values(closed_at=func.coalesce(Finding.status_changed_at, Finding.updated_at,
+                                                Finding.created_at, utcnow()))
+                .execution_options(synchronize_session=False))
+            if closed.rowcount:
+                changes.append(f"closed {closed.rowcount} finding(s)")
+        elif "resolved" in removed:
+            reopened = await db.execute(
+                update(Finding).where(Finding.status == status_key, Finding.closed_at.is_not(None))
+                .values(closed_at=None).execution_options(synchronize_session=False))
+            if reopened.rowcount:
+                changes.append(f"reopened {reopened.rowcount} finding(s)")
         for r in rows:
             if r.key in moved:
                 changes.append(f"{', '.join(sorted(set(r.roles or []) - set(moved[r.key])))} moved from {r.key}")

@@ -74,3 +74,34 @@ export function DetailHeaderSkeleton({ className, label = 'Loading' }: { classNa
         </Busy>
     );
 }
+
+/**
+ * A whole record page (finding / test case / asset): back button and header,
+ * then the main column of section cards beside the right-hand details pane
+ * (or its slim expand tab when `rightCollapsed`). Same grid as the pages.
+ */
+export function DetailPageSkeleton({ rightCollapsed = false, label = 'Loading' }: { rightCollapsed?: boolean; label?: string }) {
+    return (
+        <div className="p-6 space-y-6">
+            <div className="flex items-center gap-4">
+                <Skeleton className="h-10 w-10 shrink-0 border-transparent bg-transparent" />
+                <DetailHeaderSkeleton className="flex-1" label={label} />
+            </div>
+            <div className={cn('grid gap-6', rightCollapsed ? 'lg:grid-cols-[1fr_auto]' : 'lg:grid-cols-4')}>
+                <div className={cn('space-y-6', !rightCollapsed && 'lg:col-span-3')}>
+                    <Skeleton className="h-48 rounded-xl" />
+                    <Skeleton className="h-72 rounded-xl" />
+                    <Skeleton className="h-40 rounded-xl" />
+                </div>
+                {rightCollapsed ? (
+                    <Skeleton className="hidden h-28 w-8 lg:block" />
+                ) : (
+                    <div className="space-y-6">
+                        <Skeleton className="h-64 rounded-xl" />
+                        <Skeleton className="h-40 rounded-xl" />
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}

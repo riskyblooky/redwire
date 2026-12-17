@@ -19,6 +19,7 @@
 'use client';
 
 import { EmptyState } from '@/components/ui/empty-state';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
 import { QueryError } from '@/components/ui/query-error';
 import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { activate } from '@/lib/a11y';
@@ -68,7 +69,6 @@ import { useHasPermissionSomewhere } from '@/lib/hooks/use-engagements';
 import { toast } from 'sonner';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
-import { Spinner } from '@/components/ui/spinner';
 import { track } from '@/lib/usage-features';
 import { useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { testcaseCategoryIcon, typeBadgeStyle } from '@/lib/type-style';
@@ -350,9 +350,7 @@ function TestCasesList() {
                     </CardHeader>
                     <CardContent className="px-0 pt-0">
                         {isLoading ? (
-                            <div className="flex items-center justify-center py-10">
-                                <Spinner size="xl" className="text-primary" />
-                            </div>
+                            <TableRowsSkeleton rows={10} label="Loading test cases" className="border-t border-slate-800 px-4 pt-2" />
                         ) : error ? (
                             <QueryError title="Couldn't load test cases" error={error} onRetry={() => { void refetch(); }} />
                         ) : (

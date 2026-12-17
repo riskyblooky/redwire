@@ -40,7 +40,7 @@ export function AccountsTab({ canManage }: { canManage: boolean }) {
     const revokeToken = useRevokeApiToken();
     const { confirm, ConfirmDialog } = useConfirmDialog();
 
-    const users = data?.users ?? [];
+    const users = useMemo(() => data?.users ?? [], [data?.users]);
     const counts = useMemo(() => ({
         privileged: users.filter((u) => u.privileged && u.is_active).length,
         no_mfa: users.filter((u) => u.is_active && !u.mfa && u.auth_provider !== 'saml').length,

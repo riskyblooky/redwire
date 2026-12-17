@@ -47,7 +47,7 @@ import { TemplateNotesPanel } from '@/components/templates/template-notes-panel'
 import { CustomFieldsDisplay } from '@/components/custom-fields/custom-fields-display';
 import { ChainLinksSection } from '@/components/engagements/chain-links-section';
 import { AttackGraph } from '@/components/engagements/attack-graph';
-import { Spinner } from '@/components/ui/spinner';
+import { DetailPageSkeleton } from '@/components/ui/skeletons';
 
 export default function FindingDetailPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = useParams(params);
@@ -80,9 +80,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
     if (isLoading) {
         return (
             <DashboardLayout>
-                <div className="flex items-center justify-center min-h-[400px]">
-                    <Spinner size="xl" className="text-red-500" />
-                </div>
+                <DetailPageSkeleton rightCollapsed={rightCollapsed} label="Loading the finding" />
             </DashboardLayout>
         );
     }

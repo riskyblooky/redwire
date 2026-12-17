@@ -181,6 +181,85 @@ async def test_runbook_export_embeds_testcases_and_drops_unreadable_steps(client
     assert "Bob secret step" not in json.dumps(doc)
 
 
+async def test_export_always_imports(client, db_session, make_user, authenticate_as):
+    """Rows sharing a title are numbered (the published one keeps the plain
+    name), an empty test case category exports as General, each change is
+    listed in export_warnings, and the file previews and imports whole."""
+    alice = await _user(make_user, db_session)
+    draft = _row(FindingTemplate, alice, TemplateStatus.DRAFT, title="Same")
+    pub = _row(FindingTemplate, alice, title="same ")
+    db_session.add_all([draft, pub])
+    await db_session.flush()
+    authenticate_as(alice)
+    doc = (await client.post("/template-transfer/export", json={"type": "finding", "ids": [draft.id, pub.id]})).json()
+    titles = [t["title"] for t in doc["finding_templates"]]
+    assert titles == ["same ", "Same (2)"]
+    assert len(doc["export_warnings"]) == 1 and "Same (2)" in doc["export_warnings"][0]
+    p = await client.post("/template-transfer/import/preview", json=doc)
+    assert p.status_code == 200 and p.json()["warnings"] == [], p.text
+    assert [i["action"] for i in p.json()["items"]] == ["identical", "new"]
+
+    tc = _row(TestCaseTemplate, alice, title="No cat", category="")
+    db_session.add(tc)
+    await db_session.flush()
+    doc = (await client.post("/template-transfer/export", json={"type": "testcase", "ids": [tc.id]})).json()
+    assert doc["testcase_templates"][0]["category"] == "General" and "General" in doc["export_warnings"][0]
+    assert (await client.post("/template-transfer/import/preview", json=doc)).status_code == 200
+
+    # Without anything to report the key is left out (older readers refuse unknown keys).
+    doc = (await client.post("/template-transfer/export", json={"type": "finding", "ids": [pub.id]})).json()
+    assert "export_warnings" not in doc
+
+
+async def test_runbook_export_keys_testcases_by_template_not_title(client, db_session, make_user, authenticate_as):
+    """Two different test case templates titled alike both travel (D8),
+    and steps nested deeper than the format allows are moved up (D7)."""
+    from schemas.template_transfer import MAX_RUNBOOK_DEPTH
+    alice = await _user(make_user, db_session)
+    a = _row(TestCaseTemplate, alice, title="Scan", steps="nmap -sS")
+    b = _row(TestCaseTemplate, alice, title="scan", steps="masscan")
+    rb = Runbook(id=str(uuid.uuid4()), name="Twins", status=TemplateStatus.DRAFT, created_by=alice.id)
+    deep_rb = Runbook(id=str(uuid.uuid4()), name="Deep", status=TemplateStatus.DRAFT, created_by=alice.id)
+    db_session.add_all([a, b, rb, deep_rb])
+    await db_session.flush()
+    db_session.add_all([
+        RunbookItem(id=str(uuid.uuid4()), runbook_id=rb.id, template_id=a.id, sort_order=0),
+        RunbookItem(id=str(uuid.uuid4()), runbook_id=rb.id, template_id=b.id, sort_order=1),
+    ])
+    parent = None
+    for _ in range(MAX_RUNBOOK_DEPTH + 3):
+        it = RunbookItem(id=str(uuid.uuid4()), runbook_id=deep_rb.id, template_id=a.id, parent_id=parent, sort_order=0)
+        db_session.add(it)
+        await db_session.flush()
+        parent = it.id
+    authenticate_as(alice)
+
+    doc = (await client.post("/template-transfer/export", json={"type": "runbook", "ids": [rb.id, deep_rb.id]})).json()
+    by_title = {t["title"]: t for t in doc["testcase_templates"]}
+    assert sorted(by_title) == ["Scan", "scan (2)"] or sorted(by_title) == ["Scan (2)", "scan"]
+    assert {t["steps"] for t in by_title.values()} == {"nmap -sS", "masscan"}
+    twins = next(r for r in doc["runbooks"] if r["name"] == "Twins")
+    assert [n["template_title"] for n in twins["items"]] == [
+        next(t for t, d in by_title.items() if d["steps"] == "nmap -sS"),
+        next(t for t, d in by_title.items() if d["steps"] == "masscan")]
+    deep = next(r for r in doc["runbooks"] if r["name"] == "Deep")
+
+    def depth_and_count(nodes, d=1):
+        if not nodes:
+            return d - 1, 0
+        deepest, count = d, 0
+        for n in nodes:
+            dd, c = depth_and_count(n["children"], d + 1)
+            deepest, count = max(deepest, dd), count + 1 + c
+        return deepest, count
+    assert depth_and_count(deep["items"]) == (MAX_RUNBOOK_DEPTH, MAX_RUNBOOK_DEPTH + 3)
+    assert any("Deep" in w and "levels deep" in w for w in doc["export_warnings"])
+
+    p = await client.post("/template-transfer/import/preview", json=doc)
+    assert p.status_code == 200, p.text
+    assert p.json()["warnings"] == [] and len(p.json()["runbooks"]) == 2
+
+
 # ── Preview ───────────────────────────────────────────────────────────────
 
 async def test_preview_classifies_new_identical_conflict(client, db_session, make_user, authenticate_as):
@@ -309,15 +388,12 @@ async def test_runbook_publish_needs_both_libraries(client, db_session, make_use
 @pytest.mark.parametrize("mutate", [
     lambda d: d.update(kind="something-else"),
     lambda d: d.update(version=2),
-    lambda d: d["finding_templates"][0].update(id="00000000-0000-0000-0000-000000000000"),
-    lambda d: d["finding_templates"][0].update(status="PUBLISHED"),
-    lambda d: d["finding_templates"][0].update(title="x" * 501),
-    lambda d: d["finding_templates"][0].update(description="x" * 70000),
     lambda d: d.update(testcase_templates=[_tc("wrong type")]),
-    lambda d: d.update(finding_templates=[_ft("dup"), _ft("DUP ")]),
     lambda d: d.update(finding_templates=[_ft(f"t{i}") for i in range(1001)]),
+    lambda d: d.update(surprise=True),
 ])
 async def test_invalid_documents_are_refused(mutate, client, db_session, make_user, authenticate_as):
+    """The envelope is all-or-nothing."""
     authenticate_as(await _user(make_user, db_session))
     doc = _doc("finding", finding_templates=[_ft("ok")])
     mutate(doc)
@@ -325,12 +401,46 @@ async def test_invalid_documents_are_refused(mutate, client, db_session, make_us
     assert r.status_code == 422, r.text
 
 
-async def test_testcase_category_is_required(client, db_session, make_user, authenticate_as):
+@pytest.mark.parametrize("mutate, why", [
+    (lambda e: e.update(id="00000000-0000-0000-0000-000000000000"), "id"),
+    (lambda e: e.update(status="PUBLISHED"), "status"),
+    (lambda e: e.update(title="x" * 501), "title"),
+    (lambda e: e.update(description="x" * 70000), "description"),
+])
+async def test_a_bad_entry_is_skipped_and_reported(mutate, why, client, db_session, make_user, authenticate_as):
+    """One bad entry no longer refuses the whole file: it is left out, the
+    preview and the import say which and why, and the rest imports."""
+    authenticate_as(await _user(make_user, db_session))
+    bad = _ft("Bad one")
+    mutate(bad)
+    doc = _doc("finding", finding_templates=[_ft("Good one"), bad])
+    r = await client.post("/template-transfer/import/preview", json=doc)
+    assert r.status_code == 200, r.text
+    p = r.json()
+    assert [i["name"] for i in p["items"]] == ["Good one"]
+    assert len(p["warnings"]) == 1 and why in p["warnings"][0]
+    r = await client.post("/template-transfer/import", json={"document": doc})
+    assert r.status_code == 200, r.text
+    assert r.json()["created"] == 1 and len(r.json()["warnings"]) == 1
+
+
+async def test_a_repeated_name_is_skipped_and_reported(client, db_session, make_user, authenticate_as):
+    authenticate_as(await _user(make_user, db_session))
+    doc = _doc("finding", finding_templates=[_ft("dup"), _ft("DUP ", impact="other")])
+    p = (await client.post("/template-transfer/import/preview", json=doc)).json()
+    assert [i["name"] for i in p["items"]] == ["dup"]
+    assert "already has one with that name" in p["warnings"][0]
+
+
+async def test_testcase_without_category_is_skipped(client, db_session, make_user, authenticate_as):
     authenticate_as(await _user(make_user, db_session))
     tc = _tc("No category")
     del tc["category"]
-    r = await client.post("/template-transfer/import/preview", json=_doc("testcase", testcase_templates=[tc]))
-    assert r.status_code == 422
+    r = await client.post("/template-transfer/import/preview",
+                          json=_doc("testcase", testcase_templates=[tc, _tc("Has one")]))
+    assert r.status_code == 200
+    assert [i["name"] for i in r.json()["items"]] == ["Has one"]
+    assert "No category" in r.json()["warnings"][0] and "category" in r.json()["warnings"][0]
 
 
 async def test_runbook_tree_caps(client, db_session, make_user, authenticate_as):
@@ -339,15 +449,19 @@ async def test_runbook_tree_caps(client, db_session, make_user, authenticate_as)
     authenticate_as(await _user(make_user, db_session))
     wide = _doc("runbook", runbooks=[{"name": "Wide", "items": [
         {"template_title": "s", "children": [{"template_title": "s"} for _ in range(MAX_RUNBOOK_ITEMS)]}]}])
-    assert (await client.post("/template-transfer/import/preview", json=wide)).status_code == 422
+    r = await client.post("/template-transfer/import/preview", json=wide)
+    assert r.status_code == 200 and r.json()["runbooks"] == [] and "Wide" in r.json()["warnings"][0]
 
     def nest(n):
         node = {"template_title": "s"}
         for _ in range(n - 1):
             node = {"template_title": "s", "children": [node]}
         return node
+    # Too deep: that runbook is skipped (and said so), the file still reads.
     deep = _doc("runbook", runbooks=[{"name": "Deep", "items": [nest(MAX_RUNBOOK_DEPTH + 1)]}])
-    assert (await client.post("/template-transfer/import/preview", json=deep)).status_code == 422
+    r = await client.post("/template-transfer/import/preview", json=deep)
+    assert r.status_code == 200 and r.json()["runbooks"] == []
+    assert "Deep" in r.json()["warnings"][0] and "levels deep" in r.json()["warnings"][0]
     ok = _doc("runbook", runbooks=[{"name": "Deep", "items": [nest(MAX_RUNBOOK_DEPTH)]}])
     assert (await client.post("/template-transfer/import/preview", json=ok)).status_code == 200
     # Pathological nesting is refused before the validator sees it.
@@ -518,4 +632,37 @@ async def test_score_inputs_are_validated_by_the_scoring_model(client, db_sessio
     assert r.status_code == 400 and "scoring model" in r.json()["detail"]
     await db_session.refresh(u)
     nested = _doc("finding", finding_templates=[_ft("Nested", default_score_inputs={"AV": {"x": 1}})])
-    assert (await client.post("/template-transfer/import/preview", json=nested)).status_code == 422
+    r = await client.post("/template-transfer/import/preview", json=nested)
+    assert r.status_code == 200 and r.json()["items"] == [] and "default_score_inputs" in r.json()["warnings"][0]
+
+
+async def test_import_reads_the_tag_vocabulary_once(client, db_session, make_user, authenticate_as):
+    """Mapping default tag names used to read the finding tags once per
+    template (N+1)."""
+    from sqlalchemy import event
+    from models.finding import Tag
+    db_session.add(Tag(id=str(uuid.uuid4()), name=f"web-{uuid.uuid4().hex[:6]}", entity_type="finding"))
+    await db_session.flush()
+    tag = (await db_session.execute(select(Tag.name).where(Tag.entity_type == "finding"))).scalars().first()
+    u = await _user(make_user, db_session)
+    await db_session.commit()
+    authenticate_as(u)
+    engine = db_session.bind.sync_engine
+
+    async def tag_reads(n):
+        doc = _doc("finding", finding_templates=[_ft(f"tags-{uuid.uuid4().hex[:6]}", default_tags=[tag])
+                                                 for _ in range(n)])
+        seen = []
+
+        def on(conn, cursor, statement, *a):
+            if "FROM tags" in statement:
+                seen.append(statement)
+        event.listen(engine, "before_cursor_execute", on)
+        try:
+            r = await client.post("/template-transfer/import", json={"document": doc})
+        finally:
+            event.remove(engine, "before_cursor_execute", on)
+        assert r.status_code == 200 and r.json()["created"] == n, r.text
+        return len(seen)
+
+    assert await tag_reads(2) == await tag_reads(8)

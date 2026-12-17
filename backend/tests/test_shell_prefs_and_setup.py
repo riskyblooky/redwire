@@ -333,12 +333,19 @@ async def test_checklist_derives_from_data(client, db_session, make_user, authen
     assert all(s["href"].startswith("/") for s in data["steps"])
 
     monkeypatch.setenv("FRONTEND_URL", "https://redwire.example.com")
-    for k, v in (("smtp_enabled", "true"), ("smtp_host", "mail.example.com")):
+    async def setting(k, v):
         existing = await db_session.get(AuthSetting, k)
         if existing:
             existing.value = v
         else:
             db_session.add(AuthSetting(key=k, value=v))
+        await db_session.flush()
+    for k, v in (("smtp_enabled", "true"), ("smtp_host", "mail.example.com"), ("smtp_from_email", "")):
+        await setting(k, v)
+    # On with a host but no sender address: the mailer sends nothing, so not done.
+    smtp_step = {s["id"]: s for s in (await client.get("/admin/setup-checklist")).json()["steps"]}["smtp"]
+    assert smtp_step["done"] is False and "sender address" in smtp_step["detail"]
+    await setting("smtp_from_email", "redwire@example.com")
     db_session.add(Client(id=str(uuid.uuid4()), name=f"C-{uuid.uuid4().hex[:6]}", created_by=admin.id))
     await _make_engagement(db_session, created_by=admin.id)
     await make_user(role="operator")

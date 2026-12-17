@@ -367,7 +367,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
                                     id="description"
                                     value={formData.description}
                                     onChange={(val, m) => handleChange('description', val, m)}
-                                    placeholder="Brief description of the asset..."
+                                    placeholder="Brief description of the asset…"
                                     minHeight="100px"
                                 />
                             </div>
@@ -382,7 +382,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
                                     id="notes"
                                     value={formData.notes}
                                     onChange={(val, m) => handleChange('notes', val, m)}
-                                    placeholder="Any internal notes about this asset..."
+                                    placeholder="Any internal notes about this asset…"
                                     minHeight="100px"
                                 />
                             </div>

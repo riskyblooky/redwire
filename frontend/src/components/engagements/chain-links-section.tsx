@@ -70,8 +70,8 @@ export function ChainLinksSection({
     const [noteEdit, setNoteEdit] = useState<ChainNeighbor | null>(null);
     const [promoting, setPromoting] = useState<string | null>(null); // `${type}:${id}` in flight
 
-    const upstream = data?.upstream ?? [];
-    const downstream = data?.downstream ?? [];
+    const upstream = useMemo(() => data?.upstream ?? [], [data?.upstream]);
+    const downstream = useMemo(() => data?.downstream ?? [], [data?.downstream]);
     const candidates = data?.candidates ?? [];
 
     const handlePromote = async (node: ChainNodeRef, direction: 'cause' | 'effect') => {

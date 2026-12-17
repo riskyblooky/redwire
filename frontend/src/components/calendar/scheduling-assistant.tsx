@@ -520,7 +520,7 @@ export function SchedulingAssistant({
                                                     <span className="text-slate-500 shrink-0">({selectedEng.client_name})</span>
                                                 </span>
                                             ) : (
-                                                <span className="text-slate-400">Select engagement...</span>
+                                                <span className="text-slate-400">Select engagement…</span>
                                             )}
                                             <ChevronsUpDown className="h-3 w-3 shrink-0 opacity-50 ml-1" />
                                         </Button>
@@ -796,7 +796,7 @@ export function SchedulingAssistant({
                                                 <SelectTrigger className="h-7 bg-slate-800/80 border-slate-700 text-[11px] text-white w-[130px]">
                                                     <div className="flex items-center gap-1">
                                                         <Shield className="h-3 w-3 text-slate-500" />
-                                                        <SelectValue placeholder="Role..." />
+                                                        <SelectValue placeholder="Role…" />
                                                     </div>
                                                 </SelectTrigger>
                                                 <SelectContent className="bg-slate-800 border-slate-700">

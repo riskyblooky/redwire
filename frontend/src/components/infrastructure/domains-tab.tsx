@@ -44,7 +44,7 @@ import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
-import { useInfraItems, type CostPeriod } from '@/lib/hooks/use-infra';
+import { useAllInfraItems, type CostPeriod } from '@/lib/hooks/use-infra';
 import {
     useCreateInfraDomain, useDeleteInfraDomain, useDnsCheckDomain, useInfraDomain, useInfraDomains,
     useInfraSettings, useUpdateInfraDomain,
@@ -210,8 +210,7 @@ function DomainFormDialog({ editing, onClose }: { editing: InfraDomain | null; o
     const create = useCreateInfraDomain();
     const update = useUpdateInfraDomain();
     const { data: settings } = useInfraSettings();
-    const { data: serverPage } = useInfraItems({ limit: 200 });
-    const servers = serverPage?.items ?? [];
+    const { data: servers = [] } = useAllInfraItems();
     const set = <K extends keyof DomainForm>(k: K, v: DomainForm[K]) => setForm(f => ({ ...f, [k]: v }));
 
     const submit = async (e: React.FormEvent) => {
@@ -561,7 +560,7 @@ export function DomainsTab({
 
     const remove = async (d: InfraDomain) => {
         const ok = await confirm({
-            title: 'Delete domain',
+            title: 'Delete Domain',
             description: `Delete "${d.name}"? Its server links and usage history go with it.`,
             confirmLabel: 'Delete', variant: 'destructive',
         });

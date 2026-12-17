@@ -154,7 +154,9 @@ export function RuleRunsDialog({
     triggers: TriggerType[];
     onClose: () => void;
 }) {
-    const { data, isLoading, isError } = useAutomationRuns(rule.id);
+    // Every kept run (backend models/automation.py RUN_HISTORY_PER_RULE): the
+    // dialog says up to 200 are kept, so it lists them all, not the first 50.
+    const { data, isLoading, isError } = useAutomationRuns(rule.id, 200);
     const runs = data?.items || [];
     const triggerLabel = (t: string) => (t === 'manual' ? 'Run now' : triggers.find(x => x.value === t)?.label || t);
 
@@ -168,7 +170,7 @@ export function RuleRunsDialog({
                     </DialogTitle>
                 </DialogHeader>
                 <p className="text-xs text-muted-foreground -mt-2">
-                    {data ? <>{data.total} {pluralize(data.total, 'run')} recorded (the newest 200 are kept). </> : null}
+                    {data ? <>{data.total} {pluralize(data.total, 'run')} recorded (the newest 200 are kept){runs.length < data.total ? <>; showing the newest {runs.length}</> : null}. </> : null}
                     Dry runs aren&apos;t recorded.
                 </p>
 

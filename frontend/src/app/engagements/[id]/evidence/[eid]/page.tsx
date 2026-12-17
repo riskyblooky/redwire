@@ -538,7 +538,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                             value={description}
                                             onChange={(e) => setDescription(e.target.value)}
                                             className="min-h-[100px] bg-slate-950 border-slate-700 text-sm text-slate-200 resize-none focus-visible:ring-primary"
-                                            placeholder="Add a description..."
+                                            placeholder="Add a description…"
                                         />
                                     ) : (
                                         <div className="p-3 rounded-lg bg-slate-800/50 border border-slate-700/50 text-sm text-slate-200">
@@ -649,7 +649,7 @@ export default function EvidenceDetailPage({ params }: { params: Promise<{ id: s
                                         {exifOpen && (isLoadingExif ? (
                                             <div className="flex items-center gap-2 text-slate-500 text-sm">
                                                 <Spinner size="xs" />
-                                                Loading EXIF...
+                                                Loading EXIF…
                                             </div>
                                         ) : exifFailed ? (
                                             <QueryError compact title="Couldn't read the EXIF data" error={exifError} onRetry={() => { void refetchExif(); }} />

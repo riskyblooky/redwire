@@ -340,7 +340,7 @@ export default function TestCaseTemplateEditPage() {
                                 value={description}
                                 onChange={setDescription}
                                 {...variables.editorProps('description')}
-                                placeholder="What this test case verifies..."
+                                placeholder="What this test case verifies…"
                                 minHeight="200px"
                                 fieldContext={{ resourceType: 'testcase template', fieldName: 'Description', draft: draftTarget('description', 'Description') }}
                             />
@@ -355,7 +355,7 @@ export default function TestCaseTemplateEditPage() {
                                 value={steps}
                                 onChange={setSteps}
                                 {...variables.editorProps('steps')}
-                                placeholder="Step-by-step test procedure..."
+                                placeholder="Step-by-step test procedure…"
                                 minHeight="200px"
                                 fieldContext={{ resourceType: 'testcase template', fieldName: 'Steps', draft: draftTarget('steps', 'Steps') }}
                             />
@@ -370,7 +370,7 @@ export default function TestCaseTemplateEditPage() {
                                 value={expectedResult}
                                 onChange={setExpectedResult}
                                 {...variables.editorProps('expected_result')}
-                                placeholder="What should happen if the test passes..."
+                                placeholder="What should happen if the test passes…"
                                 minHeight="150px"
                                 fieldContext={{ resourceType: 'testcase template', fieldName: 'Expected Result', draft: draftTarget('expected_result', 'Expected result') }}
                             />

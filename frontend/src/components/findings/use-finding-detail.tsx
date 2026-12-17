@@ -302,7 +302,7 @@ export function useFindingDetail(id: string, { engagementId, onDeleted }: Option
                             Not Now
                         </Button>
                         <Button type="submit" className="bg-green-600 hover:bg-green-500 text-white" onClick={() => markRemediated.mutate({ findingId: id, status: remediationTarget! })} disabled={markRemediated.isPending}>
-                            {markRemediated.isPending ? (<><Spinner className="mr-2" /> Updating...</>) : `Mark as ${remediationLabel}`}
+                            {markRemediated.isPending ? (<><Spinner className="mr-2" /> Updating…</>) : `Mark as ${remediationLabel}`}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -325,7 +325,7 @@ export function useFindingDetail(id: string, { engagementId, onDeleted }: Option
                             Cancel
                         </Button>
                         <Button type="submit" className="bg-green-600 hover:bg-green-500 text-white" onClick={() => markAllAssetsAndRemediate.mutate({ findingId: id, status: remediationTarget!, assetIds: findingAssets(finding).filter((a) => !a.remediated).map((a) => a.id) })} disabled={markAllAssetsAndRemediate.isPending}>
-                            {markAllAssetsAndRemediate.isPending ? (<><Spinner className="mr-2" /> Remediating...</>) : 'Mark All & Remediate'}
+                            {markAllAssetsAndRemediate.isPending ? (<><Spinner className="mr-2" /> Remediating…</>) : 'Mark All & Remediate'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

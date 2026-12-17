@@ -81,6 +81,7 @@ import { TableRowsSkeleton } from '@/components/ui/skeletons';
 import { activate } from '@/lib/a11y';
 import { formatDate } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
+import { afterMenuClose } from '@/lib/after-menu-close';
 
 
 
@@ -186,14 +187,14 @@ const EngagementRow = ({ engagement, handleView, handleEdit, handleDelete, handl
                             View
                         </DropdownMenuItem>
                         {canEdit && (
-                            <DropdownMenuItem onClick={() => handleEdit(engagement.id)}>
+                            <DropdownMenuItem onClick={() => afterMenuClose(() => handleEdit(engagement.id))}>
                                 <Pencil className="h-4 w-4 mr-2" />
                                 Edit
                             </DropdownMenuItem>
                         )}
                         {canExport && (
                             <DropdownMenuItem
-                                onClick={() => handleExport(engagement.id, engagement.name)}
+                                onClick={() => afterMenuClose(() => handleExport(engagement.id, engagement.name))}
                                 {...track('engagement.export')}
                                 disabled={isExporting === engagement.id}
                             >
@@ -209,7 +210,7 @@ const EngagementRow = ({ engagement, handleView, handleEdit, handleDelete, handl
                             <>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem
-                                    onClick={() => handleDelete(engagement.id)}
+                                    onClick={() => afterMenuClose(() => handleDelete(engagement.id))}
                                     className="text-red-400 focus:text-red-400"
                                     disabled={isDeleting}
                                 >
@@ -708,12 +709,12 @@ function EngagementsList() {
                                             className={cn(
                                                 'h-8 px-3 rounded-md border text-xs font-medium flex items-center gap-1.5 transition-colors',
                                                 showMine
-                                                    ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/20'
+                                                    ? 'bg-primary/15 border-primary/40 text-primary hover:bg-primary/20'
                                                     : 'bg-slate-800/50 border-slate-700 text-slate-400 hover:text-white',
                                             )}
                                             title="Show only engagements I'm assigned to"
                                         >
-                                            <span className={cn('h-1.5 w-1.5 rounded-full', showMine ? 'bg-indigo-400' : 'bg-slate-500')} />
+                                            <span className={cn('h-1.5 w-1.5 rounded-full', showMine ? 'bg-primary' : 'bg-slate-500')} />
                                             My Engagements
                                         </button>
                                     )}
@@ -1017,7 +1018,7 @@ function EngagementsList() {
                                 className="bg-primary hover:bg-primary/90 text-white"
                             >
                                 {isImporting ? (
-                                    <><Spinner className="mr-2" /> Importing...</>
+                                    <><Spinner className="mr-2" /> Importing…</>
                                 ) : (
                                     <><Upload className="h-4 w-4 mr-2" /> Import Engagement</>
                                 )}

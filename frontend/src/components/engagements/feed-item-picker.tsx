@@ -49,7 +49,7 @@ export function FeedItemPicker({ engagementId, selected, onChange }: FeedItemPic
         { key: 'testcase', label: 'Test Cases', icon: CheckSquare, color: 'text-emerald-400', items: testcases.map((t) => ({ id: t.id, label: t.title })) },
         { key: 'asset', label: 'Assets', icon: Server, color: 'text-blue-400', items: assets.map((a) => ({ id: a.id, label: a.name })) },
         { key: 'note', label: 'Notes', icon: StickyNote, color: 'text-teal-400', items: notes.map((n) => ({ id: n.id, label: n.title })) },
-    ].filter((g) => show[g.key as keyof typeof show]), [findings, testcases, assets, notes, show.finding, show.testcase, show.asset, show.note]);
+    ].filter((g) => ({ finding: show.finding, testcase: show.testcase, asset: show.asset, note: show.note })[g.key as keyof typeof show]), [findings, testcases, assets, notes, show.finding, show.testcase, show.asset, show.note]);
 
     const selectedSet = new Set(selected);
 

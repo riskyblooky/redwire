@@ -206,15 +206,28 @@ def _expiry_kinds():
     return {
         "domain": dict(
             model=InfraDomain, label="Domain", expired=InfraDomainStatus.EXPIRED.value,
+            burned=InfraDomainStatus.BURNED.value,
             done=[InfraDomainStatus.EXPIRED.value, InfraDomainStatus.RETIRED.value],
             event="domain_expiring", resource_type="infra_domain", link=domain_link,
         ),
         "server": dict(
             model=InfraItem, label="Server", expired=InfraStatus.EXPIRED.value,
+            burned=InfraStatus.BURNED.value,
             done=[InfraStatus.EXPIRED.value, InfraStatus.DECOMMISSIONED.value],
             event="server_expiring", resource_type="infra_item", link=server_link,
         ),
     }
+
+
+def reopen_on_renewal(obj, updates: dict, expired: str, live: str, today: Optional[date] = None) -> None:
+    """Renewing an item the daily job marked Expired (its expiry date moved
+    past today) puts it back to ``live``: the job skips Expired items, so
+    otherwise the new date would never get its notices. A status sent with
+    the change wins. Changes ``updates`` in place, before it is applied."""
+    new = updates.get("expires_on")
+    today = today or datetime.utcnow().date()
+    if new is not None and new > today and getattr(obj, "status", None) == expired and "status" not in updates:
+        updates["status"] = live
 
 
 async def _run_expiry_check(db: AsyncSession, kind: str, today: Optional[date]) -> list[dict]:
@@ -247,7 +260,11 @@ async def _run_expiry_check(db: AsyncSession, kind: str, today: Optional[date]) 
         days_left = (d.expires_on - today).days
         marked_expired = False
         if due == EXPIRED_NOTICE:
-            if not d.auto_renew:
+            if d.status == k["burned"]:
+                # Burned says more than Expired (don't reuse it): it stays Burned.
+                title = f"{label} {d.name} has expired"
+                message = f"{d.name} expired on {d.expires_on.isoformat()}; it stays marked Burned."
+            elif not d.auto_renew:
                 d.status = k["expired"]
                 marked_expired = True
                 title = f"{label} {d.name} has expired"

@@ -82,6 +82,7 @@ import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 import { activate } from '@/lib/a11y';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { afterMenuClose } from '@/lib/after-menu-close';
 
 // ── Constants ────────────────────────────────────────────────────────
 /** "IP Address" / "ip_address" → IP_ADDRESS: stored types are the configured
@@ -355,7 +356,7 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                         </DropdownMenuTrigger>
                         <DropdownMenuContent className="bg-slate-900 border-slate-800 text-white" align="end">
                             {canEdit && (
-                            <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); setLinkDialogOpen(true); }}>
+                            <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); afterMenuClose(() => setLinkDialogOpen(true)); }}>
                                 <Link2 className="h-4 w-4 mr-2" />Link…
                             </DropdownMenuItem>
                             )}
@@ -368,12 +369,12 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                                 <DropdownMenuPortal>
                                     <DropdownMenuSubContent className="bg-slate-900 border-slate-800 text-white">
                                         {onAddVaultItem && quick.vault && (
-                                            <DropdownMenuItem className="text-amber-400 focus:bg-amber-500/10 focus:text-amber-400" {...track('vault.create')} onClick={(e) => { e.stopPropagation(); onAddVaultItem({ type: 'asset', id: asset.id, name: asset.name }); }}>
+                                            <DropdownMenuItem className="text-amber-400 focus:bg-amber-500/10 focus:text-amber-400" {...track('vault.create')} onClick={(e) => { e.stopPropagation(); afterMenuClose(() => onAddVaultItem({ type: 'asset', id: asset.id, name: asset.name })); }}>
                                                 <Lock className="h-4 w-4 mr-2" />Vault Item
                                             </DropdownMenuItem>
                                         )}
                                         {quick.cleanup && (
-                                        <DropdownMenuItem className="text-lime-400 focus:bg-lime-500/10 focus:text-lime-400" {...track('cleanup.create')} onClick={(e) => { e.stopPropagation(); onAddCleanup({ type: 'asset', id: asset.id, name: asset.name }); }}>
+                                        <DropdownMenuItem className="text-lime-400 focus:bg-lime-500/10 focus:text-lime-400" {...track('cleanup.create')} onClick={(e) => { e.stopPropagation(); afterMenuClose(() => onAddCleanup({ type: 'asset', id: asset.id, name: asset.name })); }}>
                                             <Sparkles className="h-4 w-4 mr-2" />Cleanup Artifact
                                         </DropdownMenuItem>
                                         )}
@@ -389,11 +390,13 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                                 </DropdownMenuItem>
                             )}
                             {canDelete && (
-                                <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={async (e) => {
+                                <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={(e) => {
                                     e.stopPropagation();
-                                    const confirmed = await confirm({ title: 'Delete Asset', description: 'Are you sure you want to delete this asset? This action cannot be undone.' });
-                                    if (!confirmed) return;
-                                    try { await deleteAsset.mutateAsync(asset.id); toast.success('Asset deleted'); } catch (error) { console.error('Failed to delete asset:', error); toast.error(getErrorMessage(error, 'Failed to delete asset')); }
+                                    afterMenuClose(async () => {
+                                        const confirmed = await confirm({ title: 'Delete Asset', description: 'Are you sure you want to delete this asset? This action cannot be undone.' });
+                                        if (!confirmed) return;
+                                        try { await deleteAsset.mutateAsync(asset.id); toast.success('Asset deleted'); } catch (error) { console.error('Failed to delete asset:', error); toast.error(getErrorMessage(error, 'Failed to delete asset')); }
+                                    });
                                 }}>
                                     <Trash2 className="h-4 w-4 mr-2" />Delete
                                 </DropdownMenuItem>
@@ -699,7 +702,7 @@ export function AssetsTab({ engagementId, onAddCleanup, onAddVaultItem }: Assets
                             disabled={Object.values(exportColumns).filter(Boolean).length === 0 || isExporting}
                             className="bg-primary hover:bg-primary/90"
                         >
-                            {isExporting ? <><Spinner className="mr-2" />Exporting...</> : <><Download className="h-4 w-4 mr-2" />Export</>}
+                            {isExporting ? <><Spinner className="mr-2" />Exporting…</> : <><Download className="h-4 w-4 mr-2" />Export</>}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

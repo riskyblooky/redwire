@@ -37,8 +37,10 @@ _MACRO_NAMES = re.compile(r'(?:^|/)(?:vbaProject\.bin|vbaData\.xml|vbaProjectSig
 # part from every "<Relationship" with no closing '>': a few hundred bytes
 # of upload held a worker for seconds.
 _REL_START = re.compile(rb'<Relationship\b', re.I)
-_REL_EXTERNAL = re.compile(rb'\bTargetMode\s*=\s*"External"', re.I)
-_ATTR = {name: re.compile(rb'\b' + name + rb'="') for name in (b'Type', b'Target')}
+# XML allows either quote around an attribute value (Word writes ", other
+# tools may write ').
+_REL_EXTERNAL = re.compile(rb'\bTargetMode\s*=\s*(["\'])External\1', re.I)
+_ATTR = {name: re.compile(rb'\b' + name + rb'\s*=\s*(["\'])') for name in (b'Type', b'Target')}
 
 
 def _external_relationships(rels: bytes):
@@ -66,11 +68,11 @@ def _external_relationships(rels: bytes):
 
 
 def _attr(tag: bytes, name: bytes) -> Optional[bytes]:
-    """The first ``name="..."`` value in one tag, or None."""
+    """The first ``name="..."`` (or ``name='...'``) value in one tag, or None."""
     m = _ATTR[name].search(tag)
     if not m:
         return None
-    close = tag.find(b'"', m.end())
+    close = tag.find(m.group(1), m.end())
     return tag[m.end():close] if close != -1 else None
 
 
@@ -160,6 +162,39 @@ def check_package(data: bytes, filename: Optional[str], max_bytes: int) -> list[
                 warnings.append(f'External reference ({kind}): {tgt}. Word may try to reach it when the '
                                 'report is opened; remove it from the template if that is not intended.')
     return warnings[:10]
+
+
+# A marking field in the text of a part, once its XML tags are stripped
+# (Word splits a {{ ... }} across runs): marking.banner, f.mark, s.mark_level...
+_MARKING_FIELD = re.compile(rb'\bmarking\.|\.mark(?:_level)?\b')
+_TAG = re.compile(rb'<[^<>]*>')  # stops at the next '<': linear
+_TEXT_PARTS = re.compile(r'^word/(?:document|header\d*|footer\d*)\.xml$')
+
+
+def _has_marking_fields(zf: zipfile.ZipFile, names) -> bool:
+    for n in names:
+        if not _TEXT_PARTS.match(n):
+            continue
+        try:
+            text = _TAG.sub(b'', zf.read(n))
+        except (zipfile.BadZipFile, KeyError, OSError, RuntimeError):
+            continue
+        if _MARKING_FIELD.search(text):
+            return True
+    return False
+
+
+def template_has_marking_fields(data: bytes) -> bool:
+    """Whether a .docx template prints any marking field (the built-in
+    starter when ``data`` is empty). Blocking: call from a worker thread."""
+    if not data:
+        from utils.reports.word.generator import starter_template_bytes
+        data = starter_template_bytes()
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(data))
+        return _has_marking_fields(zf, zf.namelist())
+    except (zipfile.BadZipFile, ValueError, OSError):
+        return True  # not ours to judge here; the render reports it
 
 
 def sample_images() -> dict:

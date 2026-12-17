@@ -680,7 +680,7 @@ export default function RunbookEditorPage() {
                                     <Textarea
                                         value={description}
                                         onChange={e => setDescription(e.target.value)}
-                                        placeholder="Describe what this runbook covers..."
+                                        placeholder="Describe what this runbook covers…"
                                         className="mt-1.5 bg-slate-800/50 border-slate-700 min-h-[80px]"
                                     />
                                 </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { pluralize } from '@/lib/utils';
 import { usePlugins, usePluginSettings, useTogglePlugin, useSavePluginSettings, usePluginHealth, type Plugin, type PluginHealth, type PluginHealthEntry } from '@/lib/hooks/use-plugins';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
@@ -339,7 +340,7 @@ function RuntimeHealth({ health }: { health: PluginHealthEntry }) {
                     <dt className="sr-only">Routes</dt>
                     <Globe className={`h-3 w-3 ${routes.registered ? 'text-emerald-400' : 'text-slate-500'}`} />
                     <dd className={routes.registered ? 'text-slate-300' : 'text-slate-500'}>
-                        {routes.registered ? `${routes.count} route${routes.count === 1 ? '' : 's'} registered` : 'Routes not registered'}
+                        {routes.registered ? `${routes.count} ${pluralize(routes.count, 'route')} registered` : 'Routes not registered'}
                     </dd>
                 </div>
             )}
@@ -348,7 +349,7 @@ function RuntimeHealth({ health }: { health: PluginHealthEntry }) {
                     <dt className="sr-only">Event handlers</dt>
                     <Zap className={`h-3 w-3 ${ev.count ? 'text-emerald-400' : 'text-slate-500'}`} />
                     <dd className={ev.count ? 'text-slate-300' : 'text-slate-500'} title={ev.events.join(', ') || undefined}>
-                        {ev.count ? `${ev.count} event handler${ev.count === 1 ? '' : 's'}${ev.events.length ? ` (${ev.events.join(', ')})` : ''}` : 'No event handlers registered'}
+                        {ev.count ? `${ev.count} event ${pluralize(ev.count, 'handler')}${ev.events.length ? ` (${ev.events.join(', ')})` : ''}` : 'No event handlers registered'}
                     </dd>
                 </div>
             )}

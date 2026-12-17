@@ -45,6 +45,7 @@ from schemas.page import Page
 from utils import listing
 from utils import infra_lifecycle as L
 from utils.collaboration import compute_changes_dict, create_activity_log
+from utils.partial_update import sent_fields
 
 router = APIRouter(prefix="/infra", tags=["infrastructure"])
 
@@ -247,10 +248,12 @@ async def update_domain(
     re-arms the expiry notices."""
     await require_global_permission(Permission.INFRA_EDIT, current_user, db)
     d = await _load_domain(db, domain_id)
-    updates = data.model_dump(exclude_unset=True, exclude={"server_ids"})
+    updates = sent_fields(data, required=("name", "status", "auto_renew"))
+    updates.pop("server_ids", None)
     if "name" in updates and updates["name"] != d.name and await _name_taken(db, updates["name"], d.id):
         raise HTTPException(status_code=409, detail=f"Domain {updates['name']} already exists")
     apply_lifecycle_rules(d, updates)
+    L.reopen_on_renewal(d, updates, InfraDomainStatus.EXPIRED.value, InfraDomainStatus.AVAILABLE.value)
     changes = compute_changes_dict(d, updates)
     if "expires_on" in changes:
         d.last_expiry_notice_days = None
@@ -698,7 +701,7 @@ async def bulk_infra_action(
     if data.action == "set_status":
         new_status = data.status.strip().upper().replace(" ", "_")
         if new_status not in statuses:
-            raise HTTPException(status_code=422,
+            raise HTTPException(status_code=400,
                                 detail=f"status must be one of {', '.join(statuses)} for a {data.kind}")
     elif data.action == "burn":
         new_status = _BURNED

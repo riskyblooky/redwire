@@ -141,12 +141,14 @@ async def remediation_queue(db: AsyncSession, user) -> list[dict]:
 
 # ── Seen before ─────────────────────────────────────────────────────────
 
-async def seen_before(db: AsyncSession, user, asset) -> tuple[str, list[dict]]:
+async def seen_before(db: AsyncSession, user, asset) -> tuple[str, list[dict], int]:
     """The other engagements with an asset of the same identifier, matched on
     ``utils.asset_identity.identifier_key`` (trimmed, lowercased: the import
     duplicate check and the per-engagement unique index use the same form).
     Only engagements where the caller holds engagement_view and asset_view;
-    the finding count additionally needs finding_view there (else None)."""
+    the finding count additionally needs finding_view there (else None).
+    Returns the key, the newest SEEN_BEFORE_MAX rows and how many match in
+    all (so a cut-off list says so)."""
     from models.asset import Asset
     from models.associations import FindingAsset
     from models.engagement import Engagement
@@ -155,11 +157,12 @@ async def seen_before(db: AsyncSession, user, asset) -> tuple[str, list[dict]]:
 
     key = identifier_key(asset.identifier)
     if not key:
-        return key, []
+        return key, [], 0
     q = (
         select(Asset.id, Asset.name, Asset.identifier, Asset.is_pwned,
                Engagement.id.label("engagement_id"), Engagement.name.label("engagement_name"),
-               Engagement.client_name, Engagement.status, Engagement.start_date, Engagement.end_date)
+               Engagement.client_name, Engagement.status, Engagement.start_date, Engagement.end_date,
+               func.count().over().label("total"))
         .join(Engagement, Engagement.id == Asset.engagement_id)
         # The same expression as uq_assets_engagement_identifier_ci.
         .where(func.lower(func.btrim(Asset.identifier)) == key,
@@ -197,7 +200,7 @@ async def seen_before(db: AsyncSession, user, asset) -> tuple[str, list[dict]]:
         "start_date": r.start_date,
         "end_date": r.end_date,
         "finding_count": counts.get(r.id, 0) if r.engagement_id in findings_ok else None,
-    } for r in rows]
+    } for r in rows], (rows[0].total if rows else 0)
 
 
 # ── My queue ────────────────────────────────────────────────────────────

@@ -235,3 +235,22 @@ async def test_stats_client_filter_and_grouping(client, db_session, make_user, a
     assert by_id[child.id]["client"] == child.name and by_id[child.id]["total_findings"] == 2
     legacy = [r for r in rows if r["client"] == "Legacy Name Co"]
     assert len(legacy) == 1 and legacy[0]["client_id"] is None and legacy[0]["engagement_count"] == 1
+
+
+async def test_client_avg_mttr_matches_the_analytics(client, db_session, make_user, authenticate_as):
+    """The client "Avg MTTR" (stats) averages the same findings as the
+    analytics' MTTR beside it: fixed ones only. E2 also holds an accepted
+    risk (resolved, not fixed), which no MTTR counts; the old weighting by
+    resolved count gave (35*2 + 2*2) / 4 = 18.5 instead of 24."""
+    authenticate_as(await make_user(role="admin"))
+    parent, _child, (_e1, e2, _e3), _ = await _seed(db_session)
+    db_session.add(Finding(id=str(uuid.uuid4()), engagement_id=e2.id, title="Quick fix", description="d",
+                           severity=Severity.HIGH, status="CLOSED", created_at=datetime(2025, 3, 10),
+                           closed_at=datetime(2025, 3, 12), status_changed_at=datetime(2025, 3, 12)))
+    await db_session.flush()
+    stats = (await client.get(f"/clients/{parent.id}/stats")).json()
+    rem = (await client.get(f"/clients/{parent.id}/analytics")).json()["remediation"]
+    assert rem["mttr_days"] == 24.0  # (10 + 60 + 2) / 3
+    assert round(stats["mttr_days"], 2) == rem["mttr_days"]
+    per_eng = {e["id"]: e for e in (await client.get(f"/clients/{parent.id}/engagements")).json()}
+    assert round(per_eng[e2.id]["mttr_days"], 2) == 2.0

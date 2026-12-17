@@ -212,7 +212,7 @@ export default function EmailSettings() {
                         className="w-full bg-primary hover:bg-primary/90 text-white"
                     >
                         {saving ? (
-                            <><Spinner className="mr-2" /> Saving...</>
+                            <><Spinner className="mr-2" /> Saving…</>
                         ) : (
                             <><CheckCircle2 className="h-4 w-4 mr-2" /> Save Email Settings</>
                         )}

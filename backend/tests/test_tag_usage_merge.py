@@ -214,8 +214,8 @@ async def test_merge_refusals(client, db_session, make_user, authenticate_as):
     await db_session.commit()
     authenticate_as(await make_user(role="admin"))
     url = f"/tags/{finding_tag.id}/merge"
-    assert (await client.post(url, json={"into_tag_id": finding_tag.id})).status_code == 422
-    assert (await client.post(url, json={"into_tag_id": engagement_tag.id})).status_code == 422
+    assert (await client.post(url, json={"into_tag_id": finding_tag.id})).status_code == 400
+    assert (await client.post(url, json={"into_tag_id": engagement_tag.id})).status_code == 400
     assert (await client.post(url, json={"into_tag_id": str(uuid.uuid4())})).status_code == 404
     assert (await client.post(f"/tags/{uuid.uuid4()}/merge",
                               json={"into_tag_id": finding_tag.id})).status_code == 404

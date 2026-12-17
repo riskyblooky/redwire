@@ -78,7 +78,10 @@ export default function DashboardPage() {
     const [pickerOpen, setPickerOpen] = useState(false);
 
     // Use layout from server, or editing copy
-    const currentLayout = isEditing ? editLayout : (layoutData?.layout || []);
+    const currentLayout = useMemo(
+        () => (isEditing ? editLayout : (layoutData?.layout || [])),
+        [isEditing, editLayout, layoutData?.layout],
+    );
 
     // Convert to RGL format
     const rglLayout = useMemo(

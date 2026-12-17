@@ -542,7 +542,8 @@ export default function RemediationPage() {
                                             </SelectContent>
                                         </Select>
                                     )}
-                                    <Button aria-label="Move up"
+                                    <Button aria-label={sortOrder === 'asc' ? 'Sort descending' : 'Sort ascending'}
+                                        title={sortOrder === 'asc' ? 'Ascending (click for descending)' : 'Descending (click for ascending)'}
                                         variant="outline"
                                         size="icon"
                                         className="border-slate-800 bg-slate-950/50 text-slate-400 hover:text-white h-10 w-10 shrink-0"
@@ -855,7 +856,7 @@ export default function RemediationPage() {
                             disabled={updateFindingStatus.isPending}
                         >
                             {updateFindingStatus.isPending ? (
-                                <><Spinner className="mr-2" /> Updating...</>
+                                <><Spinner className="mr-2" /> Updating…</>
                             ) : (
                                 `Mark as ${remediationLabel}`
                             )}

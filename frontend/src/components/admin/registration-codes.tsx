@@ -144,7 +144,7 @@ export function RegistrationCodeManagement() {
                                     id="label"
                                     value={newLabel}
                                     onChange={(e) => setNewLabel(e.target.value)}
-                                    placeholder="e.g. Client onboarding, Beta testers..."
+                                    placeholder="e.g. Client onboarding, Beta testers…"
                                     className="col-span-3 bg-slate-800 border-slate-700"
                                 />
                             </div>

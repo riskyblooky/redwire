@@ -384,7 +384,7 @@ export function WordTemplatesTab() {
 
     const remove = async (t: ReportDocxTemplate) => {
         const yes = await confirm({
-            title: 'Delete Word template',
+            title: 'Delete Word Template',
             description: `Delete “${t.name}” and its file? Reports already generated are not affected.`,
             confirmLabel: 'Delete',
         });

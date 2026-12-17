@@ -276,7 +276,7 @@ export function MoveTestCaseDialog({
                     {isMoving ? (
                         <div className="flex flex-col items-center justify-center py-12">
                             <Spinner size="lg" className="mb-2 text-primary" />
-                            <p className="text-slate-500 text-sm">Moving test case...</p>
+                            <p className="text-slate-500 text-sm">Moving test case…</p>
                         </div>
                     ) : filteredFlat ? (
                         // Search results — flat list

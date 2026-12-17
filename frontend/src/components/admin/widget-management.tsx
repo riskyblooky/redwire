@@ -476,7 +476,7 @@ export function WidgetManagement() {
         return (
             <Card className="border-slate-800 bg-slate-900/50">
                 <CardContent className="p-8">
-                    <p className="text-slate-400 text-center">Loading widgets...</p>
+                    <p className="text-slate-400 text-center">Loading widgets…</p>
                 </CardContent>
             </Card>
         );
@@ -1053,7 +1053,7 @@ export function WidgetManagement() {
                                             className="h-7 text-xs gap-1.5">
                                             <Play className="h-3 w-3" />
                                             {queryPreview.isPending || queryPreviewMulti.isPending
-                                                ? 'Running...'
+                                                ? 'Running…'
                                                 : (isCompositeType(form.widget_type) && form.queries.length > 1
                                                     ? `Run ${form.queries.length} queries`
                                                     : 'Run Query')}

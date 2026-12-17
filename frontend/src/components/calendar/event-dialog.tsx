@@ -200,7 +200,7 @@ export function EventDialog({ open, onOpenChange, mode, canCreateEvents, userNam
                             </div>
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="cal-event-title">Title</Label>
+                            <Label htmlFor="cal-event-title">Title *</Label>
                             <Input
                                 id="cal-event-title"
                                 value={form.title}
@@ -217,7 +217,7 @@ export function EventDialog({ open, onOpenChange, mode, canCreateEvents, userNam
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
-                                <Label htmlFor="cal-event-start">{form.allDay ? 'First day' : 'Start'}</Label>
+                                <Label htmlFor="cal-event-start">{form.allDay ? 'First day *' : 'Start *'}</Label>
                                 <Input
                                     id="cal-event-start"
                                     type={form.allDay ? 'date' : 'datetime-local'}
@@ -228,7 +228,7 @@ export function EventDialog({ open, onOpenChange, mode, canCreateEvents, userNam
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="cal-event-end">{form.allDay ? 'Last day' : 'End'}</Label>
+                                <Label htmlFor="cal-event-end">{form.allDay ? 'Last day *' : 'End *'}</Label>
                                 <Input
                                     id="cal-event-end"
                                     type={form.allDay ? 'date' : 'datetime-local'}
@@ -257,7 +257,7 @@ export function EventDialog({ open, onOpenChange, mode, canCreateEvents, userNam
                                     id="cal-event-description"
                                     value={form.description}
                                     onChange={e => setForm({ ...form, description: e.target.value })}
-                                    placeholder="Notes..."
+                                    placeholder="Notes…"
                                     className="bg-slate-800 border-slate-700"
                                 />
                             </div>

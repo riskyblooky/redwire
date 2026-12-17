@@ -9,6 +9,7 @@
 
 'use client';
 
+import { Skeleton } from '@/components/ui/skeleton';
 import { QueryError } from '@/components/ui/query-error';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -211,7 +212,7 @@ export function AttackTab({ engagementId, source = 'finding' }: AttackTabProps) 
             const msg = apiErrorMessage(err, 'Failed to get AI suggestions');
             toast.error(msg);
         }
-    }, [aiSuggest]);
+    }, [aiSuggest, source, includeMapped, itemNounPlural]);
 
     // Apply a single AI suggestion
     const handleApplySuggestion = useCallback(async (entityId: string, techniqueIds: string[]) => {
@@ -233,9 +234,22 @@ export function AttackTab({ engagementId, source = 'finding' }: AttackTabProps) 
     }, [updateFinding, updateTestCase, isTestcaseSource, itemNoun]);
 
     if (isLoading) {
+        // Stats bar, toolbar and the matrix, at their real size.
         return (
-            <div className="flex h-64 items-center justify-center">
-                <Spinner size="xl" className="text-primary" />
+            <div className="space-y-6" role="status" aria-busy="true">
+                <span className="sr-only">Loading ATT&amp;CK coverage</span>
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                    {Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-20 rounded-xl" />)}
+                </div>
+                <div className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Skeleton className="h-9 w-56" />
+                        <Skeleton className="h-9 w-64" />
+                        <Skeleton className="ml-auto h-9 w-40" />
+                    </div>
+                    <Skeleton className="h-8 w-40" />
+                </div>
+                <Skeleton className="h-[calc(100vh-420px)] min-h-[320px]" />
             </div>
         );
     }

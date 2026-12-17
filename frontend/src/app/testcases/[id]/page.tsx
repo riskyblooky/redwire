@@ -39,7 +39,7 @@ import { ChainLinksSection } from '@/components/engagements/chain-links-section'
 import { AttackGraph } from '@/components/engagements/attack-graph';
 import { AnchoredCommentsProvider } from '@/components/discussions/anchored-comments-context';
 import { useTypeColor } from '@/lib/hooks/use-configurable-types';
-import { Spinner } from '@/components/ui/spinner';
+import { DetailPageSkeleton } from '@/components/ui/skeletons';
 import { TYPE_FALLBACK_HEX } from '@/lib/type-style';
 import { useTestCaseDetail } from '@/components/testcases/use-testcase-detail';
 import {
@@ -86,9 +86,7 @@ export default function TestCaseDetailPage({ params }: { params: Promise<{ id: s
     if (isLoading) {
         return (
             <DashboardLayout>
-                <div className="flex items-center justify-center min-h-[400px]">
-                    <Spinner size="xl" className="text-primary" />
-                </div>
+                <DetailPageSkeleton rightCollapsed={rightCollapsed} label="Loading the test case" />
             </DashboardLayout>
         );
     }

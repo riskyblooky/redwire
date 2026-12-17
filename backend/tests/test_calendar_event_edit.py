@@ -40,7 +40,16 @@ async def test_edit_every_field_round_trips(client, db_session, make_user, authe
     assert r.status_code == 200 and r.json()["location"] is None
     assert (await client.put(f"/calendar/events/{eid}", json={"title": None})).status_code == 400
     # End before start is refused, also when only one end moves.
-    assert (await client.put(f"/calendar/events/{eid}", json={"end_time": "2026-12-01T00:00:00"})).status_code == 422
+    assert (await client.put(f"/calendar/events/{eid}", json={"end_time": "2026-12-01T00:00:00"})).status_code == 400
+    # A time sent with an offset keeps its clock reading (wall-clock times
+    # have no zone); it used to 500 comparing with the stored naive time.
+    r = await client.put(f"/calendar/events/{eid}", json={"end_time": "2026-12-02T16:00:00+02:00"})
+    assert r.status_code == 200, r.text
+    assert r.json()["end_time"] == "2026-12-02T16:00:00"
+    r = await client.post("/calendar/events", json={**EVENT, "start_time": "2026-12-03T09:00:00Z",
+                                                    "end_time": "2026-12-03T10:00:00Z"})
+    assert r.status_code == 201, r.text
+    assert r.json()["start_time"] == "2026-12-03T09:00:00"
 
 
 async def test_all_day_and_location_round_trip(client, db_session, make_user, authenticate_as):

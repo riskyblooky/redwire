@@ -92,6 +92,7 @@ import { submitOnEnter } from '@/lib/submit-on-enter';
 import { formatTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 import { activate } from '@/lib/a11y';
+import { QueryError } from '@/components/ui/query-error';
 
 const TiptapEditor = dynamic(() => import('@/components/ui/tiptap-editor'), { ssr: false });
 const AttackGraph = dynamic(
@@ -132,11 +133,11 @@ function InsertZone({ at, onAdd, disabled }: {
     if (disabled) return <div className="h-3" />;
     return (
         <div className="group relative h-6">
-            <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-px bg-indigo-500/0 group-hover:bg-indigo-500/40 transition-colors" />
+            <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-px bg-primary/0 group-hover:bg-primary/40 transition-colors" />
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <button aria-label="Add a section here"
-                        className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-5 rounded-full bg-slate-800 border border-slate-700 text-slate-400 opacity-0 group-hover:opacity-100 hover:bg-indigo-500/20 hover:text-indigo-300 hover:border-indigo-500/40 flex items-center justify-center transition-all"
+                        className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-5 rounded-full bg-slate-800 border border-slate-700 text-slate-400 opacity-0 group-hover:opacity-100 hover:bg-primary/20 hover:text-primary hover:border-primary/40 flex items-center justify-center transition-all"
                         title="Add a section here"
                     >
                         <Plus className="h-3 w-3" />
@@ -248,7 +249,7 @@ function SortableSectionCard({
             className={cn(
                 'flex items-center gap-2 p-3 rounded-lg border transition-all cursor-pointer group',
                 isSelected
-                    ? 'border-indigo-500/50 bg-indigo-500/10 shadow-lg shadow-indigo-500/5'
+                    ? 'border-primary/50 bg-primary/10 shadow-lg shadow-primary/5'
                     : 'border-slate-800 bg-slate-900/40 hover:border-slate-700 hover:bg-slate-800/40',
             )}
             onClick={onClick}
@@ -314,7 +315,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     const [isSaving, setIsSaving] = useState(false);
 
     // ── Report layouts CRUD ──
-    const { data: layouts = [], isLoading: layoutsLoading, isError: layoutsFailed, refetch: refetchLayouts } = useReportLayouts(engagementId);
+    const { data: layouts = [], isLoading: layoutsLoading, isError: layoutsFailed, error: layoutsError, refetch: refetchLayouts } = useReportLayouts(engagementId);
     const createLayout = useCreateReportLayout();
     const updateLayout = useUpdateReportLayout();
     const deleteLayout = useDeleteReportLayout();
@@ -590,7 +591,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
             field="content"
             fieldContext={sectionFieldContext(section)}
             minHeight="250px"
-            placeholder="Write your section content here..."
+            placeholder="Write your section content here…"
             focusThreadId={focusSectionId === section.id ? targetThreadId : null}
         />
     ) : (
@@ -598,7 +599,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
             <TiptapEditor
                 value={section.content}
                 onChange={val => updateSectionContent(idx, val)}
-                placeholder="Write your section content here..."
+                placeholder="Write your section content here…"
                 minHeight="250px"
                 disabled={!canGenerateReport}
                 engagementId={engagementId}
@@ -723,7 +724,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                             <Checkbox
                                                 checked={isItemSelected(item.id)}
                                                 onCheckedChange={() => toggleItem(item.id)}
-                                                className="border-slate-600 data-[state=checked]:bg-primary data-[state=checked]:border-indigo-600"
+                                                className="border-slate-600 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                                             />
                                             <div className="flex-1 min-w-0">
                                                 <p className="text-xs font-medium text-white truncate">{item.title}</p>
@@ -920,6 +921,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                     description: 'Marking profile enforcement is set to WARN. Mark them explicitly to silence this.',
                 });
             }
+            if (result.reportWarning) toast.warning(result.reportWarning);
 
             // Store result and open preview
             setPreviewResult(result);
@@ -1007,12 +1009,12 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
             <TabsContent value="report" className="mt-0 space-y-6">
             {/* ─── Report Builder ─── */}
             <Card className="border-slate-800 bg-slate-900/40 backdrop-blur-md overflow-hidden relative">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/5 rounded-full blur-3xl -mr-32 -mt-32" />
+                <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl -mr-32 -mt-32" />
                 <CardHeader>
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-lg bg-indigo-500/10 border border-indigo-500/20">
-                                <LayoutTemplate className="h-5 w-5 text-indigo-400" />
+                            <div className="p-2 rounded-lg bg-primary/10 border border-primary/20">
+                                <LayoutTemplate className="h-5 w-5 text-primary" />
                             </div>
                             <div>
                                 <CardTitle className="text-xl font-bold text-white">Report Builder</CardTitle>
@@ -1028,21 +1030,26 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                     {/* Layout Selector Row */}
                     <div className="flex items-center gap-3 flex-wrap">
                         <div className="flex-1 min-w-[200px]">
+                            {layoutsFailed ? (
+                                <QueryError compact className="items-start py-0 text-left" title="Couldn't load the layouts"
+                                    error={layoutsError} onRetry={() => { void refetchLayouts(); }} />
+                            ) : (
                             <Select
                                 value={selectedLayoutId || ''}
                                 onValueChange={(v) => loadLayout(v)}
                             >
                                 <SelectTrigger className="bg-slate-950/50 border-slate-800 text-white h-10">
-                                    <SelectValue placeholder={layoutsLoading ? 'Loading...' : layoutsFailed ? "Couldn't load the layouts" : 'Select a layout'} />
+                                    <SelectValue placeholder={layoutsLoading ? 'Loading…' : 'Select a layout'} />
                                 </SelectTrigger>
                                 <SelectContent className="bg-slate-900 border-slate-800 text-white">
                                     {layouts.map(l => (
-                                        <SelectItem key={l.id} value={l.id} className="focus:bg-indigo-500/20 focus:text-indigo-400">
+                                        <SelectItem key={l.id} value={l.id} className="focus:bg-primary/20 focus:text-primary">
                                             {l.name}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
+                            )}
                         </div>
                         <Button
                             variant="outline"
@@ -1279,7 +1286,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                                                         <Checkbox
                                                                             checked={isItemSelected(item.id)}
                                                                             onCheckedChange={() => toggleItem(item.id)}
-                                                                            className="border-slate-600 data-[state=checked]:bg-primary data-[state=checked]:border-indigo-600"
+                                                                            className="border-slate-600 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                                                                         />
                                                                         <div className="flex-1 min-w-0">
                                                                             <p className="text-xs font-medium text-white truncate">{item.title}</p>
@@ -1441,11 +1448,11 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
             {/* ─── Report Generation (existing) ─── */}
             <div className="grid gap-6 md:grid-cols-3">
                 <Card className="md:col-span-2 border-slate-800 bg-slate-900/40 backdrop-blur-md overflow-hidden relative">
-                    <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/5 rounded-full blur-3xl -mr-32 -mt-32" />
+                    <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl -mr-32 -mt-32" />
                     <CardHeader>
                         <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-lg bg-indigo-500/10 border border-indigo-500/20">
-                                <FileText className="h-5 w-5 text-indigo-400" />
+                            <div className="p-2 rounded-lg bg-primary/10 border border-primary/20">
+                                <FileText className="h-5 w-5 text-primary" />
                             </div>
                             <div>
                                 <CardTitle className="text-xl font-bold text-white">Generate Report</CardTitle>
@@ -1461,14 +1468,14 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                     <SelectValue placeholder="Select format" />
                                 </SelectTrigger>
                                 <SelectContent className="bg-slate-900 border-slate-800 text-white">
-                                    <SelectItem value="pdf" className="focus:bg-indigo-500/20 focus:text-indigo-400">PDF Document (.pdf)</SelectItem>
-                                    <SelectItem value="markdown" className="focus:bg-indigo-500/20 focus:text-indigo-400">Markdown File (.md)</SelectItem>
-                                    <SelectItem value="html" className="focus:bg-indigo-500/20 focus:text-indigo-400">HTML Document (.html)</SelectItem>
-                                    <SelectItem value="docx" className="focus:bg-indigo-500/20 focus:text-indigo-400">Word Document (.docx)</SelectItem>
-                                    <SelectItem value="json_zip" className="focus:bg-indigo-500/20 focus:text-indigo-400">
+                                    <SelectItem value="pdf" className="focus:bg-primary/20 focus:text-primary">PDF Document (.pdf)</SelectItem>
+                                    <SelectItem value="markdown" className="focus:bg-primary/20 focus:text-primary">Markdown File (.md)</SelectItem>
+                                    <SelectItem value="html" className="focus:bg-primary/20 focus:text-primary">HTML Document (.html)</SelectItem>
+                                    <SelectItem value="docx" className="focus:bg-primary/20 focus:text-primary">Word Document (.docx)</SelectItem>
+                                    <SelectItem value="json_zip" className="focus:bg-primary/20 focus:text-primary">
                                         JSON Export (.zip)
                                     </SelectItem>
-                                    <SelectItem value="json_layout_zip" className="focus:bg-indigo-500/20 focus:text-indigo-400">
+                                    <SelectItem value="json_layout_zip" className="focus:bg-primary/20 focus:text-primary">
                                         JSON Export with Layout (.zip)
                                     </SelectItem>
                                 </SelectContent>
@@ -1487,23 +1494,23 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                         {format === 'docx' && (
                             <div className="space-y-2">
                                 <label className="text-sm font-medium text-slate-300 flex items-center gap-1.5">
-                                    <FileType2 className="h-3.5 w-3.5 text-indigo-400" /> Word Template
+                                    <FileType2 className="h-3.5 w-3.5 text-primary" /> Word Template
                                 </label>
                                 <Select value={docxTemplateId} onValueChange={setDocxChoice}>
                                     <SelectTrigger className="bg-slate-950/50 border-slate-800 text-white h-11">
                                         <SelectValue placeholder="Default template" />
                                     </SelectTrigger>
                                     <SelectContent className="bg-slate-900 border-slate-800 text-white">
-                                        <SelectItem value={DOCX_DEFAULT} className="focus:bg-indigo-500/20 focus:text-indigo-400">
+                                        <SelectItem value={DOCX_DEFAULT} className="focus:bg-primary/20 focus:text-primary">
                                             {docxTemplates.find(t => t.is_default)
                                                 ? `Default (${docxTemplates.find(t => t.is_default)?.name})`
                                                 : 'Default (built-in starter)'}
                                         </SelectItem>
                                         {docxTemplates.map(t => (
-                                            <SelectItem key={t.id} value={t.id} className="focus:bg-indigo-500/20 focus:text-indigo-400">
+                                            <SelectItem key={t.id} value={t.id} className="focus:bg-primary/20 focus:text-primary">
                                                 <span className="flex items-center gap-2">
                                                     {t.name}
-                                                    {t.client_linked && <span className="text-[10px] text-indigo-300">{t.client_name ?? 'client'}</span>}
+                                                    {t.client_linked && <span className="text-[10px] text-primary">{t.client_name ?? 'client'}</span>}
                                                     {t.validation_status === 'warning' && <AlertTriangle className="h-3 w-3 text-amber-400" aria-label="Has validation warnings" />}
                                                 </span>
                                             </SelectItem>
@@ -1526,12 +1533,12 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                             onChange={e => setIncludeEvidence(e.target.checked)}
                                             className="peer sr-only"
                                         />
-                                        <div className="w-9 h-5 rounded-full bg-slate-700 peer-checked:bg-indigo-600 transition-colors" />
+                                        <div className="w-9 h-5 rounded-full bg-slate-700 peer-checked:bg-primary transition-colors" />
                                         <div className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow-sm peer-checked:translate-x-4 transition-transform" />
                                     </div>
                                     <div>
                                         <span className="text-sm font-medium text-slate-300 group-hover:text-white transition-colors flex items-center gap-1.5">
-                                            <Package className="h-3.5 w-3.5 text-indigo-400" />
+                                            <Package className="h-3.5 w-3.5 text-primary" />
                                             Include Evidence Files
                                         </span>
                                         <p className="text-xs text-slate-500">Bundle evidence files marked for report inclusion</p>
@@ -1542,16 +1549,16 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
 
                         <div className="space-y-2">
                             <label className="text-sm font-medium text-slate-300 flex items-center gap-1.5">
-                                <Palette className="h-3.5 w-3.5 text-indigo-400" /> Report Theme
+                                <Palette className="h-3.5 w-3.5 text-primary" /> Report Theme
                             </label>
                             <Select value={selectedThemeId || '_none'} onValueChange={(v) => setSelectedThemeId(v === '_none' ? null : v)}>
                                 <SelectTrigger className="bg-slate-950/50 border-slate-800 text-white h-11">
                                     <SelectValue placeholder="No theme (defaults)" />
                                 </SelectTrigger>
                                 <SelectContent className="bg-slate-900 border-slate-800 text-white">
-                                    <SelectItem value="_none" className="focus:bg-indigo-500/20 focus:text-indigo-400">No theme (defaults)</SelectItem>
+                                    <SelectItem value="_none" className="focus:bg-primary/20 focus:text-primary">No theme (defaults)</SelectItem>
                                     {themes.map(t => (
-                                        <SelectItem key={t.id} value={t.id} className="focus:bg-indigo-500/20 focus:text-indigo-400">
+                                        <SelectItem key={t.id} value={t.id} className="focus:bg-primary/20 focus:text-primary">
                                             <span className="flex items-center gap-2">
                                                 <span className="inline-block w-3 h-3 rounded-full border border-slate-700" style={{ backgroundColor: t.primary_color }} />
                                                 {t.name}
@@ -1620,7 +1627,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                 )}
                             >
                                 {isGenerating ? (
-                                    <><Spinner className="mr-2" /> Generating...</>
+                                    <><Spinner className="mr-2" /> Generating…</>
                                 ) : (
                                     <><Eye className="h-4 w-4 mr-2" /> Generate &amp; Preview</>
                                 )}
@@ -1662,7 +1669,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                 <DialogContent className="max-w-lg">
                     <DialogHeader>
                         <DialogTitle className="text-white flex items-center gap-2">
-                            <Import className="h-5 w-5 text-indigo-400" /> Import from Template
+                            <Import className="h-5 w-5 text-primary" /> Import from Template
                         </DialogTitle>
                         <DialogDescription className="text-slate-400">
                             Select a report layout template to import as a new layout for this engagement.
@@ -1698,7 +1705,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                 <DialogContent onKeyDown={submitOnEnter(handleSaveAsTemplate, !templateName.trim() || saveAsTemplate.isPending)} className="max-w-md">
                     <DialogHeader>
                         <DialogTitle className="text-white flex items-center gap-2">
-                            <Upload className="h-5 w-5 text-indigo-400" /> Save as Template
+                            <Upload className="h-5 w-5 text-primary" /> Save as Template
                         </DialogTitle>
                         <DialogDescription className="text-slate-400">
                             Save this layout as a reusable template for other engagements.
@@ -1781,7 +1788,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                 <DialogContent className="max-w-5xl max-h-[90vh] flex flex-col">
                     <DialogHeader>
                         <DialogTitle className="text-white flex items-center gap-2">
-                            <Eye className="h-5 w-5 text-indigo-400" /> Report Preview
+                            <Eye className="h-5 w-5 text-primary" /> Report Preview
                         </DialogTitle>
                         <DialogDescription asChild>
                             <div className="text-sm text-slate-400 flex items-center gap-3">

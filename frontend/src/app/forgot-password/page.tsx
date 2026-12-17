@@ -111,7 +111,7 @@ export default function ForgotPasswordPage() {
 
                     {optionsLoading ? (
                         <div className="px-6 pb-6 pt-4 text-center">
-                            <p className="text-[11px] font-mono text-white/30">Checking...</p>
+                            <p className="text-[11px] font-mono text-white/30">Checking…</p>
                         </div>
                     ) : unavailable ? (
                         <div className="px-6 pb-6 pt-2 space-y-4">
@@ -163,7 +163,7 @@ export default function ForgotPasswordPage() {
                                 <div className="absolute inset-0 bg-gradient-to-r from-red-700 via-red-500 to-red-700 hover:from-red-600 hover:to-red-600 transition-colors" />
                                 <div className="absolute inset-0 rounded-lg border border-white/10" />
                                 <span className="relative z-10 flex items-center justify-center gap-2">
-                                    {isLoading ? 'Transmitting...' : 'Send Reset Link'}
+                                    {isLoading ? 'Transmitting…' : 'Send Reset Link'}
                                 </span>
                             </button>
 
@@ -177,7 +177,7 @@ export default function ForgotPasswordPage() {
                     )}
 
                     <StatusLine
-                        text={unavailable ? 'Reset unavailable' : successMsg ? 'Email dispatched' : isLoading ? 'Contacting server...' : 'Awaiting input'}
+                        text={unavailable ? 'Reset unavailable' : successMsg ? 'Email dispatched' : isLoading ? 'Contacting server…' : 'Awaiting input'}
                         variant={unavailable ? 'error' : successMsg ? 'success' : isLoading ? 'active' : 'idle'}
                     />
                 </div>

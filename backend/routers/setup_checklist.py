@@ -78,9 +78,14 @@ async def build_checklist(db: AsyncSession, user: User) -> dict:
         c = posture.get(cid) or {}
         return ok if c.get("status") == "pass" else (c.get("detail") or "Not checked.")
 
+    # What the mailer itself needs before it sends (utils/email_service):
+    # on, a host and a sender address.
     smtp = {s.key: (s.value or "") for s in (await db.execute(
-        select(AuthSetting).where(AuthSetting.key.in_(("smtp_enabled", "smtp_host"))))).scalars()}
-    smtp_on = smtp.get("smtp_enabled", "").lower() == "true" and bool(smtp.get("smtp_host", "").strip())
+        select(AuthSetting).where(AuthSetting.key.in_(("smtp_enabled", "smtp_host", "smtp_from_email"))))).scalars()}
+    smtp_enabled = smtp.get("smtp_enabled", "").lower() == "true"
+    smtp_on = smtp_enabled and bool(smtp.get("smtp_host", "").strip()) and bool(smtp.get("smtp_from_email", "").strip())
+    smtp_missing = [label for key, label in (("smtp_host", "a server"), ("smtp_from_email", "a sender address"))
+                    if not smtp.get(key, "").strip()]
 
     site_ok, site_url = _site_url_configured()
     active_users = (await db.execute(select(func.count()).select_from(User).where(User.is_active.is_(True)))).scalar_one()
@@ -109,7 +114,9 @@ async def build_checklist(db: AsyncSession, user: User) -> dict:
               detail("tls_cert", "Trusted certificate, not close to expiry."), "/help?doc=admin#tls-and-certificates"),
         _step("smtp", "Configure outgoing e-mail (SMTP)", smtp_on,
               "SMTP is on: password resets and notification e-mails are sent." if smtp_on
-              else "Without SMTP there are no password-reset or notification e-mails.", "/admin?tab=email"),
+              else (f"SMTP is on but has no {' or '.join(smtp_missing)}, so no e-mail is sent."
+                    if smtp_enabled else "Without SMTP there are no password-reset or notification e-mails."),
+              "/admin?tab=email"),
         _step("invite_team", "Add your team", active_users > 1,
               f"{active_users} active accounts." if active_users > 1 else "You're the only account.", "/admin?tab=users"),
         _step("first_client", "Create your first client", clients > 0,

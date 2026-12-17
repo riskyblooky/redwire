@@ -16,6 +16,7 @@
 'use client';
 
 import { EmptyState } from '@/components/ui/empty-state';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
 import { QueryError } from '@/components/ui/query-error';
 import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { activate } from '@/lib/a11y';
@@ -142,7 +143,6 @@ const FindingRow = ({ finding, router, severityColors, getSeverityIcon, handleDe
 import { toast } from 'sonner';
 import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { ScoreModelPolicyBadge } from '@/components/findings/score-model-policy-badge';
-import { Spinner } from '@/components/ui/spinner';
 import { formatDate } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 
@@ -380,9 +380,7 @@ function FindingsList() {
                     </CardHeader>
                     <CardContent className="px-0">
                         {isLoading ? (
-                            <div className="flex items-center justify-center py-20">
-                                <Spinner size="xl" className="text-primary" />
-                            </div>
+                            <TableRowsSkeleton rows={10} label="Loading findings" className="border-t border-slate-800 px-4 pt-2" />
                         ) : error ? (
                             <QueryError title="Couldn't load findings" error={error} onRetry={() => { void refetch(); }} />
                         ) : (

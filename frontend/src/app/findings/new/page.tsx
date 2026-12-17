@@ -454,7 +454,7 @@ export default function NewFindingPage() {
                             className="bg-slate-900/50 border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white"
                         >
                             <BookOpen className="h-4 w-4 mr-2" />
-                            Use Template...
+                            Use Template…
                         </Button>
                         <TemplatePickerDialog
                             open={templateOpen}
@@ -524,7 +524,7 @@ export default function NewFindingPage() {
                                                     <Input
                                                         value={formData.title}
                                                         onChange={(e) => handleChange('title', e.target.value)}
-                                                        placeholder="Vulnerability title..."
+                                                        placeholder="Vulnerability title…"
                                                         required
                                                         className="bg-slate-950/50 border-slate-800 text-white h-11 focus:ring-red-500/30"
                                                     />
@@ -533,7 +533,7 @@ export default function NewFindingPage() {
                                                     <Label className="text-slate-300 font-medium tracking-wide uppercase text-[10px]">Category</Label>
                                                     <Select value={categorySelect.value} onValueChange={(value) => handleChange('category', value)}>
                                                         <SelectTrigger className="bg-slate-950/50 border-slate-800 text-white h-11">
-                                                            <SelectValue placeholder="Select category..." />
+                                                            <SelectValue placeholder="Select category…" />
                                                         </SelectTrigger>
                                                         <SelectContent className="bg-slate-900 border-slate-800 text-white">
                                                             {categorySelect.options.map((name) => (
@@ -551,7 +551,7 @@ export default function NewFindingPage() {
                                                 <MarkdownEditor
                                                     value={formData.description}
                                                     onChange={(val) => handleChange('description', val)}
-                                                    placeholder="Detailed description of the vulnerability..."
+                                                    placeholder="Detailed description of the vulnerability…"
                                                     minHeight="400px"
                                                     fieldContext={{ resourceType: 'finding', fieldName: 'Description', entityContext: buildFindingContext(formData), draft: { resourceType: 'finding', field: 'description', recordContext: buildFindingDraftContext(formData, 'description') } }} engagementId={formData.engagement_id}
                                                 />
@@ -562,7 +562,7 @@ export default function NewFindingPage() {
                                                 <MarkdownEditor
                                                     value={formData.impact}
                                                     onChange={(val) => handleChange('impact', val)}
-                                                    placeholder="Business or technical impact..."
+                                                    placeholder="Business or technical impact…"
                                                     minHeight="300px"
                                                     fieldContext={{ resourceType: 'finding', fieldName: 'Impact', entityContext: buildFindingContext(formData), draft: { resourceType: 'finding', field: 'impact', recordContext: buildFindingDraftContext(formData, 'impact') } }} engagementId={formData.engagement_id}
                                                 />
@@ -579,7 +579,7 @@ export default function NewFindingPage() {
                                                 <MarkdownEditor
                                                     value={formData.steps_to_reproduce}
                                                     onChange={(val) => handleChange('steps_to_reproduce', val)}
-                                                    placeholder="1. Navigate to...&#10;2. Input payload...&#10;3. Observe response..."
+                                                    placeholder="1. Navigate to...&#10;2. Input payload...&#10;3. Observe response…"
                                                     minHeight="300px"
                                                     fieldContext={{ resourceType: 'finding', fieldName: 'Steps to Reproduce', entityContext: buildFindingContext(formData), draft: { resourceType: 'finding', field: 'steps_to_reproduce', recordContext: buildFindingDraftContext(formData, 'steps_to_reproduce') } }} engagementId={formData.engagement_id}
                                                 />
@@ -590,7 +590,7 @@ export default function NewFindingPage() {
                                                 <MarkdownEditor
                                                     value={formData.technical_details}
                                                     onChange={(val) => handleChange('technical_details', val)}
-                                                    placeholder="Detailed proof-of-concept, payload examples, or code snippets..."
+                                                    placeholder="Detailed proof-of-concept, payload examples, or code snippets…"
                                                     minHeight="300px"
                                                     fieldContext={{ resourceType: 'finding', fieldName: 'Technical Details', entityContext: buildFindingContext(formData), draft: { resourceType: 'finding', field: 'technical_details', recordContext: buildFindingDraftContext(formData, 'technical_details') } }} engagementId={formData.engagement_id}
                                                 />
@@ -607,7 +607,7 @@ export default function NewFindingPage() {
                                                 <MarkdownEditor
                                                     value={formData.mitigations}
                                                     onChange={(val) => handleChange('mitigations', val)}
-                                                    placeholder="Recommended fix or patching steps..."
+                                                    placeholder="Recommended fix or patching steps…"
                                                     minHeight="250px"
                                                     fieldContext={{ resourceType: 'finding', fieldName: 'Mitigations', entityContext: buildFindingContext(formData), draft: { resourceType: 'finding', field: 'mitigations', recordContext: buildFindingDraftContext(formData, 'mitigations') } }} engagementId={formData.engagement_id}
                                                 />
@@ -617,7 +617,7 @@ export default function NewFindingPage() {
                                                 <MarkdownEditor
                                                     value={formData.references}
                                                     onChange={(val) => handleChange('references', val)}
-                                                    placeholder="CVE links, blog posts, advisories..."
+                                                    placeholder="CVE links, blog posts, advisories…"
                                                     minHeight="200px"
                                                     fieldContext={{ resourceType: 'finding', fieldName: 'References', entityContext: buildFindingContext(formData), draft: { resourceType: 'finding', field: 'references', recordContext: buildFindingDraftContext(formData, 'references') } }} engagementId={formData.engagement_id}
                                                 />
@@ -636,7 +636,7 @@ export default function NewFindingPage() {
                                             {isLoadingAssets ? (
                                                 <div className="flex flex-col items-center justify-center py-12">
                                                     <Spinner size="xl" className="text-primary mb-2" />
-                                                    <p className="text-slate-500 text-sm">Loading engagement assets...</p>
+                                                    <p className="text-slate-500 text-sm">Loading engagement assets…</p>
                                                 </div>
                                             ) : assets.length === 0 ? (
                                                 <div className="text-center py-12 border border-dashed border-slate-800 rounded-xl">
@@ -827,7 +827,7 @@ export default function NewFindingPage() {
                                     <Input
                                         value={formData.cvss_vector}
                                         onChange={(e) => handleChange('cvss_vector', e.target.value)}
-                                        placeholder="CVSS:3.1/AV:N/AC:L..."
+                                        placeholder="CVSS:3.1/AV:N/AC:L…"
                                         className="bg-slate-950/50 border-slate-800 text-white font-mono text-[10px] h-9 focus:ring-amber-500/30"
                                     />
                                 </div>
@@ -854,7 +854,7 @@ export default function NewFindingPage() {
                                         disabled={!!engagementIdParam}
                                     >
                                         <SelectTrigger className="bg-slate-950/50 border-slate-800 text-white text-xs h-11">
-                                            <SelectValue placeholder="Engagement..." />
+                                            <SelectValue placeholder="Engagement…" />
                                         </SelectTrigger>
                                         <SelectContent className="bg-slate-900 border-slate-800 text-white">
                                             {isLoadingEngagements ? <PageLoader size="lg" className="p-4" /> :

@@ -176,7 +176,18 @@ async def test_seen_before_matches_normalised_identifier_and_hides_engagements(
     assert rows[older.id]["finding_count"] is None  # no finding_view there
     # Nothing about the hidden engagement anywhere in the body.
     assert hidden.id not in r.text and "Secret Co" not in r.text and "SB-hidden" not in r.text
-    assert set(body) == {"match_key", "items"}
+    assert set(body) == {"match_key", "items", "total"}
+    assert body["total"] == 2  # counted among visible engagements only
+
+    # A list cut at SEEN_BEFORE_MAX says how many match in all.
+    from utils import work_queue
+    work_queue_max = work_queue.SEEN_BEFORE_MAX
+    work_queue.SEEN_BEFORE_MAX = 1
+    try:
+        body = (await client.get(f"/assets/{a.id}/seen-before")).json()
+    finally:
+        work_queue.SEEN_BEFORE_MAX = work_queue_max
+    assert len(body["items"]) == 1 and body["total"] == 2
 
     # From the old engagement's copy, the current one shows up the same way.
     r = await client.get(f"/assets/{a_old.id}/seen-before")

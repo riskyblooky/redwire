@@ -285,7 +285,7 @@ export default function LoginPage() {
         e.preventDefault();
         setError('');
         setIsLoading(true);
-        setStatusText('Establishing connection...');
+        setStatusText('Establishing connection…');
 
         try {
             await login(username, password);
@@ -307,7 +307,7 @@ export default function LoginPage() {
         e.preventDefault();
         setError('');
         setIsLoading(true);
-        setStatusText('Verifying token...');
+        setStatusText('Verifying token…');
 
         try {
             await verifyTotp(totpCode);
@@ -455,7 +455,7 @@ export default function LoginPage() {
                                 </div>
                                 <div className="space-y-2">
                                     <GlowButton type="submit" disabled={isLoading || totpCode.replace(/[-\s]/g, '').length < 6}>
-                                        {isLoading ? 'Verifying...' : 'Verify'}
+                                        {isLoading ? 'Verifying…' : 'Verify'}
                                     </GlowButton>
                                     <GlowButton type="button" variant="ghost" onClick={handleBack}>
                                         <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back
@@ -492,7 +492,7 @@ export default function LoginPage() {
                                 <div className="pt-1 space-y-3">
                                     <GlowButton type="submit" disabled={isLoading}>
                                         <Zap className="w-3.5 h-3.5" />
-                                        {isLoading ? 'Connecting...' : 'Connect'}
+                                        {isLoading ? 'Connecting…' : 'Connect'}
                                     </GlowButton>
 
                                     {providers?.saml && providers.saml_login_url && (

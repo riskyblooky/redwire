@@ -22,7 +22,7 @@ import { useRemediationQueue, type RemediationQueueRow } from '@/lib/hooks/use-r
 import { ENGAGEMENT_STATUSES, ENGAGEMENT_STATUS_BADGE, ENGAGEMENT_STATUS_BADGE_FALLBACK, ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
 import { SEVERITY_BADGE } from '@/lib/severity';
 import { activate } from '@/lib/a11y';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 
 type SortKey = 'engagement' | 'client' | 'status' | 'remediation' | 'critical' | 'high' | 'cleanup' | 'age';
 
@@ -123,7 +123,7 @@ export function RemediationQueueTable({ onSelect }: { onSelect: (engagementId: s
                         />
                     </div>
                     <p className="text-xs text-muted-foreground">
-                        {rows.length === total ? `${total} engagement${total === 1 ? '' : 's'}` : `${rows.length} of ${total}`}
+                        {rows.length === total ? `${total} ${pluralize(total, 'engagement')}` : `${rows.length} of ${total}`}
                         {' '}· pick one to manage its findings and cleanup
                     </p>
                 </div>

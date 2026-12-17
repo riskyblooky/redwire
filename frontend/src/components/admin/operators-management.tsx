@@ -58,6 +58,7 @@ import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialo
 import { ListPagination } from '@/components/ui/list-pagination';
 import { Spinner } from '@/components/ui/spinner';
 import { QueryError } from '@/components/ui/query-error';
+import { afterMenuClose } from '@/lib/after-menu-close';
 
 // Platform-role badge styling. Covers every UserRole so the users table shows
 // the real role (Operator / Team Lead / …) instead of a generic "User".
@@ -174,12 +175,12 @@ export function OperatorsManagement() {
         const n = ids.length;
         const accounts = `${n} ${pluralize(n, 'account')}`;
         if (action === 'disable' && !(await confirm({
-            title: 'Disable accounts',
+            title: 'Disable Accounts',
             description: `Disable ${accounts}? They are signed out everywhere and can't sign in until re-enabled. Your own account and the last admin are skipped.`,
             confirmLabel: 'Disable', variant: 'destructive',
         }))) return;
         if (action === 'revoke_sessions' && !(await confirm({
-            title: 'Sign out everywhere',
+            title: 'Sign Out Everywhere',
             description: `End every session of ${accounts}? API tokens are not affected. Your own account is skipped.`,
             confirmLabel: 'Sign out', variant: 'warning',
         }))) return;
@@ -459,11 +460,11 @@ export function OperatorsManagement() {
                                     </Select>
                                     <Button size="sm" variant="outline" className="h-8 gap-1.5 border-slate-700" disabled={!bulkGroup || bulk.isPending}
                                         onClick={() => runBulk('add_group', bulkGroup)}>
-                                        <UserPlus className="h-3.5 w-3.5 text-indigo-400" /> Add to group
+                                        <UserPlus className="h-3.5 w-3.5 text-primary" /> Add to group
                                     </Button>
                                     <Button size="sm" variant="outline" className="h-8 gap-1.5 border-slate-700" disabled={!bulkGroup || bulk.isPending}
                                         onClick={() => runBulk('remove_group', bulkGroup)}>
-                                        <UserMinus className="h-3.5 w-3.5 text-indigo-400" /> Remove from group
+                                        <UserMinus className="h-3.5 w-3.5 text-primary" /> Remove from group
                                     </Button>
                                     <span className="mx-1 h-4 w-px bg-slate-700" />
                                     <Button size="sm" variant="outline" className="h-8 gap-1.5 border-slate-700" disabled={bulk.isPending}
@@ -564,7 +565,7 @@ export function OperatorsManagement() {
                 <DialogContent className="bg-slate-950 border-slate-800 sm:max-w-[425px]">
                     <DialogHeader>
                         <DialogTitle className="text-white flex items-center gap-2">
-                            <Settings className="h-5 w-5 text-indigo-400" />
+                            <Settings className="h-5 w-5 text-primary" />
                             Edit User: {selectedUser?.username}
                         </DialogTitle>
                         <DialogDescription className="text-slate-400">
@@ -616,7 +617,7 @@ export function OperatorsManagement() {
                                             <Label htmlFor={`group-${group.id}`} className="text-sm text-slate-300 cursor-pointer flex items-center gap-2">
                                                 {group.name}
                                                 {group.is_default && (
-                                                    <Badge variant="outline" className="text-[9px] py-0 px-1 border-indigo-500/30 text-indigo-400">Default</Badge>
+                                                    <Badge variant="outline" className="text-[9px] py-0 px-1 border-primary/30 text-primary">Default</Badge>
                                                 )}
                                                 {group.is_system && (
                                                     <Badge variant="outline" className="text-[9px] py-0 px-1 border-amber-500/30 text-amber-400">System</Badge>
@@ -683,7 +684,7 @@ export function OperatorsManagement() {
                 <DialogContent className="bg-slate-950 border-slate-800 sm:max-w-[440px]">
                     <DialogHeader>
                         <DialogTitle className="text-white flex items-center gap-2">
-                            <Users className="h-5 w-5 text-indigo-400" />
+                            <Users className="h-5 w-5 text-primary" />
                             Create Local User
                         </DialogTitle>
                         <DialogDescription className="text-slate-400">
@@ -822,7 +823,7 @@ function OperatorRow({
             <TableCell>
                 <div className="flex flex-wrap gap-1 max-w-[200px]">
                     {user.groups?.map((g) => (
-                        <Badge key={g.id} variant="secondary" className="text-[10px] bg-indigo-500/10 text-indigo-400 border-indigo-500/20">
+                        <Badge key={g.id} variant="secondary" className="text-[10px] bg-primary/10 text-primary border-primary/20">
                             {g.name}
                         </Badge>
                     ))}
@@ -909,23 +910,23 @@ function OperatorRow({
                         <DropdownMenuContent align="end" className="bg-slate-950 border-slate-800">
                             <DropdownMenuLabel className="text-slate-400 text-xs">{user.username}</DropdownMenuLabel>
                             <DropdownMenuSeparator className="bg-slate-800" />
-                            <DropdownMenuItem onClick={onEdit} className="gap-2 cursor-pointer">
-                                <Pencil className="h-3.5 w-3.5 text-indigo-400" />
+                            <DropdownMenuItem onClick={() => afterMenuClose(onEdit)} className="gap-2 cursor-pointer">
+                                <Pencil className="h-3.5 w-3.5 text-primary" />
                                 Edit Groups
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={onResetPassword} className="gap-2 cursor-pointer">
+                            <DropdownMenuItem onClick={() => afterMenuClose(onResetPassword)} className="gap-2 cursor-pointer">
                                 <Key className="h-3.5 w-3.5 text-amber-400" />
                                 Reset Password
                             </DropdownMenuItem>
                             <DropdownMenuSeparator className="bg-slate-800" />
-                            <DropdownMenuItem onClick={onToggleStatus} disabled={isSelf} className="gap-2 cursor-pointer">
+                            <DropdownMenuItem onClick={() => afterMenuClose(onToggleStatus)} disabled={isSelf} className="gap-2 cursor-pointer">
                                 {user.is_active ? (
                                     <><UserMinus className="h-3.5 w-3.5 text-amber-400" /> Disable Account</>
                                 ) : (
                                     <><UserCheck className="h-3.5 w-3.5 text-green-400" /> Enable Account</>
                                 )}
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={onDelete} disabled={isSelf} className="gap-2 cursor-pointer text-red-400 focus:text-red-300">
+                            <DropdownMenuItem onClick={() => afterMenuClose(onDelete)} disabled={isSelf} className="gap-2 cursor-pointer text-red-400 focus:text-red-300">
                                 <Trash2 className="h-3.5 w-3.5" />
                                 Delete User
                             </DropdownMenuItem>

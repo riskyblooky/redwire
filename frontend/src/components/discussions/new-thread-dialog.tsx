@@ -99,7 +99,7 @@ export default function NewThreadDialog({ engagementId, resourceType, resourceId
                             {...track('discussion.comment')}
                             className="bg-primary hover:bg-primary/90"
                         >
-                            {createThread.isPending ? 'Creating...' : 'Create Thread'}
+                            {createThread.isPending ? 'Creating…' : 'Create Thread'}
                         </Button>
                     </DialogFooter>
                 </form>

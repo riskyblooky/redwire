@@ -257,7 +257,7 @@ export default function NewEngagementPage() {
                         <Button size="sm" onClick={() => handleSubmit()} disabled={isCreating}
                             className="bg-primary hover:bg-primary/90 text-white gap-2">
                             {isCreating
-                                ? <><Spinner /> Creating...</>
+                                ? <><Spinner /> Creating…</>
                                 : <><Save className="h-4 w-4" /> Create Engagement</>}
                         </Button>
                     </div>

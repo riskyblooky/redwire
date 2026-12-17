@@ -512,7 +512,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
                             className="bg-slate-900/50 border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white"
                         >
                             <BookOpen className="h-4 w-4 mr-2" />
-                            Overwrite with...
+                            Overwrite with…
                         </Button>
                     </div>
                 </div>
@@ -577,7 +577,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
                                                     <Label className="text-slate-300 uppercase text-[10px]">Category</Label>
                                                     <Select key={`${finding?.id}-${formData.category}`} value={categorySelect.value} onValueChange={(value) => handleChange('category', value)}>
                                                         <SelectTrigger className="bg-slate-950/50 border-slate-800 text-white h-11">
-                                                            <SelectValue placeholder="Select category..." />
+                                                            <SelectValue placeholder="Select category…" />
                                                         </SelectTrigger>
                                                         <SelectContent className="bg-slate-900 border-slate-800 text-white">
                                                             {categorySelect.options.map((name) => (
@@ -850,7 +850,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
                                         onChange={(e) => handleChange('cvss_score', e.target.value)}
                                         className="bg-slate-950/50 border-slate-800 text-white h-11 text-center font-bold font-mono text-lg"
                                     />
-                                    <Input value={formData.cvss_vector} onChange={(e) => handleChange('cvss_vector', e.target.value)} placeholder="CVSS:3.1/AV:N/AC:L..." className="bg-slate-950/50 border-slate-800 text-[10px] font-mono h-9" />
+                                    <Input value={formData.cvss_vector} onChange={(e) => handleChange('cvss_vector', e.target.value)} placeholder="CVSS:3.1/AV:N/AC:L…" className="bg-slate-950/50 border-slate-800 text-[10px] font-mono h-9" />
                                 </div>
 
                                 <ScoringCalculatorModal

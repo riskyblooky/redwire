@@ -100,8 +100,9 @@ export function SubscribeDialog() {
         }
         if (regenerate) {
             const ok = await confirm({
-                title: 'Regenerate subscribe link',
+                title: 'Regenerate Subscribe Link',
                 description: 'The current link stops working at once. Calendars subscribed with it need the new one.',
+                confirmLabel: 'Regenerate', variant: 'warning',
             });
             if (!ok) return;
         }
@@ -115,8 +116,9 @@ export function SubscribeDialog() {
 
     const revoke = async () => {
         const ok = await confirm({
-            title: 'Revoke subscribe link',
+            title: 'Revoke Subscribe Link',
             description: 'Subscribed calendars stop updating. You can create a new link later.',
+            confirmLabel: 'Revoke',
         });
         if (!ok) return;
         try {

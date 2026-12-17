@@ -138,6 +138,28 @@ async def test_delete_in_use_needs_a_target(client, db_session, make_user, authe
     assert "WITHDRAWN" not in keys
 
 
+async def test_resolved_role_sets_and_clears_closed_at(client, db_session, make_user, authenticate_as):
+    """Giving a status 'resolved' closes its findings (as of when they
+    entered it), so trends and MTTR count them; removing it reopens them."""
+    from datetime import datetime
+    await _admin(make_user, authenticate_as)
+    key = (await client.post("/finding-statuses", json={"label": "Risk accepted"})).json()["key"]
+    eng = await _make_engagement(db_session)
+    f = await _make_finding(db_session, eng)
+    entered = datetime(2026, 11, 1, 9, 30)
+    fid = f.id
+    from sqlalchemy import update
+    await db_session.execute(update(Finding).where(Finding.id == fid)
+                             .values(status=key, status_changed_at=entered, closed_at=None))
+    await db_session.flush()
+    r = await client.put(f"/finding-statuses/{key}", json={"roles": ["resolved"]})
+    assert r.status_code == 200, r.text
+    assert (await db_session.execute(select(Finding.closed_at).where(Finding.id == fid))).scalar_one() == entered
+    r = await client.put(f"/finding-statuses/{key}", json={"roles": []})
+    assert r.status_code == 200, r.text
+    assert (await db_session.execute(select(Finding.closed_at).where(Finding.id == fid))).scalar_one() is None
+
+
 # ── Behaviour follows the roles ──
 
 async def test_unknown_status_is_refused_on_update(client, db_session, make_user, authenticate_as):

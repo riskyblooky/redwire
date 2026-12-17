@@ -92,6 +92,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
 import { track } from '@/lib/usage-features';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { afterMenuClose } from '@/lib/after-menu-close';
 
 interface CleanupTabProps {
     engagementId: string;
@@ -409,7 +410,9 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
 
                 {/* Table */}
                 {isLoading ? (
-                    <TableRowsSkeleton label="Loading cleanup artifacts" />
+                    // Most engagements have a handful of artifacts; 4 rows is
+                    // closer to the typical list than the 8-row default.
+                    <TableRowsSkeleton rows={4} label="Loading cleanup artifacts" />
                 ) : loadFailed ? (
                     <QueryError title="Couldn't load cleanup artifacts" error={loadError} onRetry={() => { void refetch(); }} />
                 ) : filtered.length === 0 ? (
@@ -611,7 +614,7 @@ function ArtifactForm({ form, setForm, engagementId }: { form: typeof defaultFor
                 <Textarea
                     value={form.description}
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
-                    placeholder="Details of what was left behind and why..."
+                    placeholder="Details of what was left behind and why…"
                     className="bg-slate-950/50 border-slate-800 h-20"
                 />
             </div>
@@ -620,7 +623,7 @@ function ArtifactForm({ form, setForm, engagementId }: { form: typeof defaultFor
                 <Textarea
                     value={form.cleanup_notes}
                     onChange={(e) => setForm({ ...form, cleanup_notes: e.target.value })}
-                    placeholder="Steps to clean up or steps already taken..."
+                    placeholder="Steps to clean up or steps already taken…"
                     className="bg-slate-950/50 border-slate-800 h-20"
                 />
             </div>
@@ -780,17 +783,17 @@ function ArtifactRow({
                     </DropdownMenuTrigger>
                     <DropdownMenuContent className="bg-slate-900 border-slate-800 text-white" align="end">
                         {canEditCleanup && (
-                            <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); onEdit(artifact); }}>
+                            <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); afterMenuClose(() => onEdit(artifact)); }}>
                                 <Pencil className="h-4 w-4 mr-2" />
                                 Edit
                             </DropdownMenuItem>
                         )}
-                        <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); onLink(artifact); }}>
+                        <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); afterMenuClose(() => onLink(artifact)); }}>
                             <Link2 className="h-4 w-4 mr-2" />
                             Link Items
                         </DropdownMenuItem>
                         {canDeleteCleanup && (
-                            <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={(e) => { e.stopPropagation(); onDelete(artifact.id); }}>
+                            <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={(e) => { e.stopPropagation(); afterMenuClose(() => onDelete(artifact.id)); }}>
                                 <Trash2 className="h-4 w-4 mr-2" />
                                 Delete
                             </DropdownMenuItem>

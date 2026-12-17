@@ -307,6 +307,11 @@ def test_external_references_are_warnings():
             b'attachedTemplate" Target="file:///\\\\share\\t.dotm" TargetMode="External"/></Relationships>')
     warnings = check_package(_with({"word/_rels/settings.xml.rels": rels}), "t.docx", 10**7)
     assert warnings and "attachedTemplate" in warnings[0]
+    # Single-quoted attributes are as valid XML and used to slip past the scan.
+    single = (b"<?xml version='1.0'?><Relationships><Relationship Id='rId9' Type='x/attachedTemplate' "
+              b"Target='file:///share/t.dotm' TargetMode = 'External'/></Relationships>")
+    warnings = check_package(_with({"word/_rels/settings.xml.rels": single}), "t.docx", 10**7)
+    assert len(warnings) == 1 and "file:///share/t.dotm" in warnings[0] and "attachedTemplate" in warnings[0]
 
 
 def test_syntax_error_is_rejected_runtime_error_is_a_warning():
@@ -492,6 +497,41 @@ async def test_generate_docx_with_and_without_template(client, db_session, make_
                                files=_files(_template("{{ findings[5].title }}")))
     r = await client.post("/reports/generate", json={**body, "docx_template_id": broken.json()["id"]})
     assert r.status_code == 400 and "Broken" in r.json()["detail"]
+
+
+async def test_unmarked_template_under_a_marking_profile_warns(client, db_session, make_user, authenticate_as,
+                                                                mem_storage):
+    """A marking profile applies but the Word template prints no marking
+    field: the report is unmarked, and the response says so."""
+    from models.marking_profile import MarkingProfile, MarkingScheme
+    from models.report_layout import ReportLayout, ReportSection
+    from tests.factories import _make_engagement
+    from tests.report_factories import _LEVELS
+    from utils.reports.word.validate import template_has_marking_fields
+    assert template_has_marking_fields(b"")  # the starter prints them
+    assert not template_has_marking_fields(_template("{{ engagement.name }}"))
+    assert template_has_marking_fields(_template("{{ marking.banner }}"))
+    assert template_has_marking_fields(_template("{%p for f in findings %}", "{{ f.mark }} x", "{%p endfor %}"))
+
+    admin = await make_user(role="admin")
+    profile = MarkingProfile(id=str(uuid.uuid4()), name="IC", scheme=MarkingScheme.IC_DOD, levels=_LEVELS)
+    db_session.add(profile)
+    eng = await _make_engagement(db_session, marking_profile_id=profile.id, default_classification_level="C")
+    layout = ReportLayout(id=str(uuid.uuid4()), engagement_id=eng.id, name="L")
+    db_session.add(layout)
+    await db_session.flush()
+    db_session.add(ReportSection(report_layout_id=layout.id, section_type=SectionType.FINDINGS, title="F"))
+    await db_session.flush()
+    authenticate_as(admin)
+    body = {"engagement_id": eng.id, "layout_id": layout.id, "report_format": "docx"}
+    r = await client.post("/reports/generate", json=body)  # the starter: marked, no warning
+    assert r.status_code == 200, r.text
+    assert "x-report-warning" not in r.headers
+    tid = (await client.post("/report-docx-templates", data={"name": "Plain"},
+                             files=_files(_template("{{ engagement.name }}")))).json()["id"]
+    r = await client.post("/reports/generate", json={**body, "docx_template_id": tid})
+    assert r.status_code == 200, r.text
+    assert "unmarked" in r.headers["x-report-warning"] and "Plain" in r.headers["x-report-warning"]
 
 
 async def test_save_docx_report_to_engagement(client, db_session, make_user, authenticate_as, mem_storage):

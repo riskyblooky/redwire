@@ -470,7 +470,7 @@ export default function ReportLayoutTemplateEditPage() {
                                 imageScope="library"
                                                 value={selectedSection.content}
                                                 onChange={val => updateSectionContent(selectedSectionIdx!, val)}
-                                                placeholder="Write your section content here..."
+                                                placeholder="Write your section content here…"
                                                 minHeight="350px"
                                                 fieldContext={{
                                                     resourceType: 'report layout template section',

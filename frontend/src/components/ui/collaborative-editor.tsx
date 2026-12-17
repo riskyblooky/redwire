@@ -28,7 +28,7 @@ const ignore = () => {};
 export default function CollaborativeEditor({
     noteId,
     disabled = false,
-    placeholder = 'Start writing your notes...',
+    placeholder = 'Start writing your notes…',
     className,
     engagementId,
     initialPreview,

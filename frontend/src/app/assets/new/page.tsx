@@ -135,7 +135,7 @@ export default function NewAssetPage() {
                                     disabled={!!engagementIdParam}
                                 >
                                     <SelectTrigger id="engagement_id" className="bg-slate-800/50 border-slate-700 text-white">
-                                        <SelectValue placeholder="Select an engagement..." />
+                                        <SelectValue placeholder="Select an engagement…" />
                                     </SelectTrigger>
                                     <SelectContent className="bg-slate-900 border-slate-800 text-white">
                                         {isLoadingEngagements ? (
@@ -214,7 +214,7 @@ export default function NewAssetPage() {
                                     id="description"
                                     value={formData.description}
                                     onChange={(val) => handleChange('description', val)}
-                                    placeholder="Brief description of the asset..."
+                                    placeholder="Brief description of the asset…"
                                     minHeight="150px"
                                 />
                             </div>
@@ -228,7 +228,7 @@ export default function NewAssetPage() {
                                     id="notes"
                                     value={formData.notes}
                                     onChange={(val) => handleChange('notes', val)}
-                                    placeholder="Any internal notes about this asset..."
+                                    placeholder="Any internal notes about this asset…"
                                     minHeight="150px"
                                 />
                             </div>
@@ -278,7 +278,7 @@ export default function NewAssetPage() {
                                     {createAsset.isPending ? (
                                         <>
                                             <Spinner className="mr-2" />
-                                            Creating...
+                                            Creating…
                                         </>
                                     ) : (
                                         <>

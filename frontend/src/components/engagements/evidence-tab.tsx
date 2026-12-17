@@ -86,6 +86,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { activate } from '@/lib/a11y';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { afterMenuClose } from '@/lib/after-menu-close';
 
 interface EvidenceTabProps {
     engagementId: string;
@@ -254,7 +255,7 @@ const EvidenceRow = ({ item, engagementId, router, getFileIcon, handleToggleRepo
                         {canEdit && (
                             <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => {
                                 e.stopPropagation();
-                                onLink?.(item);
+                                afterMenuClose(() => onLink?.(item));
                             }}>
                                 <Link2 className="h-4 w-4 mr-2" />
                                 Link to…
@@ -263,7 +264,7 @@ const EvidenceRow = ({ item, engagementId, router, getFileIcon, handleToggleRepo
                         {canDelete && (
                             <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={(e) => {
                                 e.stopPropagation();
-                                handleDelete(item);
+                                afterMenuClose(() => handleDelete(item));
                             }}>
                                 <Trash2 className="h-4 w-4 mr-2" />
                                 Delete
@@ -516,7 +517,7 @@ export function EvidenceTab({ engagementId }: EvidenceTabProps) {
                             <Label htmlFor="description">Description</Label>
                             <Textarea
                                 id="description"
-                                placeholder="Describe this evidence..."
+                                placeholder="Describe this evidence…"
                                 value={description}
                                 onChange={(e) => setDescription(e.target.value)}
                                 className="bg-slate-900 border-slate-700 text-white"
@@ -537,7 +538,7 @@ export function EvidenceTab({ engagementId }: EvidenceTabProps) {
                             {uploadEvidence.isPending ? (
                                 <>
                                     <Spinner className="mr-2" />
-                                    Uploading...
+                                    Uploading…
                                 </>
                             ) : (
                                 'Upload'

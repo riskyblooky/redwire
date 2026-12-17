@@ -36,7 +36,7 @@ import { buildAssetContext } from '@/lib/ai-entity-context';
 import { copyText } from '@/lib/clipboard';
 import { activate } from '@/lib/a11y';
 import { SEVERITY_BADGE } from '@/lib/severity';
-import { cn, parseDateOnly } from '@/lib/utils';
+import { cn, parseDateOnly, pluralize } from '@/lib/utils';
 import { formatDate } from '@/lib/dates';
 import { ENGAGEMENT_STATUS_LABELS } from '@/lib/engagement-status';
 import type { Asset, AssetPort } from '@/lib/types';
@@ -623,6 +623,7 @@ export function AssetSeenBefore({ asset, onNavigate }: {
         );
     }
     return (
+        <>
         <ul className="space-y-2">
             {items.map(r => (
                 <li key={r.asset_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 rounded-lg border border-border bg-secondary/30">
@@ -646,7 +647,7 @@ export function AssetSeenBefore({ asset, onNavigate }: {
                     {r.finding_count !== null && (
                         <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums"
                             title="Findings on this asset in that engagement">
-                            <Bug className="h-3 w-3" aria-hidden /> {r.finding_count} finding{r.finding_count === 1 ? '' : 's'}
+                            <Bug className="h-3 w-3" aria-hidden /> {r.finding_count} {pluralize(r.finding_count, 'finding')}
                         </span>
                     )}
                     <Link href={`/assets/${r.asset_id}?engagementId=${r.engagement_id}`} onClick={onNavigate}
@@ -656,6 +657,12 @@ export function AssetSeenBefore({ asset, onNavigate }: {
                 </li>
             ))}
         </ul>
+        {(q.data?.total ?? 0) > items.length && (
+            <p className="mt-2 text-xs text-muted-foreground">
+                Showing the {items.length} most recent of {q.data?.total} engagements; older ones aren&apos;t listed.
+            </p>
+        )}
+        </>
     );
 }
 

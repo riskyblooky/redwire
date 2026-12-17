@@ -18,7 +18,6 @@
 import { toSkipLimit } from './list-params';
 
 export type PagingMode = 'pages' | 'infinite';
-export const PAGING_MODES: readonly PagingMode[] = ['pages', 'infinite'];
 
 /** The backend's default per-request cap, MAX_LIST_LIMIT (as lib/fetch-all's
  *  MAX_PAGE_SIZE). A list whose endpoint caps lower passes its own ``maxRows``. */

@@ -39,7 +39,7 @@ import { TOOLTIP_STYLE } from '@/components/dashboard/chart-style';
 import { SEVERITY_BADGE, SEVERITY_HEX } from '@/lib/severity';
 import { CountLink } from '@/components/ui/count-link';
 import { formatDate } from '@/lib/dates';
-import { parseDateOnly } from '@/lib/utils';
+import { parseDateOnly, pluralize } from '@/lib/utils';
 import type { AnalyticsRange, ClientAnalytics, RecurringFinding } from '@/lib/hooks/use-clients';
 
 const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const;
@@ -105,7 +105,7 @@ export function RemediationSummary({ data, openHref }: { data: ClientAnalytics; 
                                 key={sev}
                                 variant="outline"
                                 className={`text-[11px] font-normal ${SEVERITY_BADGE[sev]}`}
-                                title={m?.count ? `Average over ${m.count} fixed finding${m.count === 1 ? '' : 's'}` : 'No fixed findings'}
+                                title={m?.count ? `Average over ${m.count} fixed ${pluralize(m.count, 'finding')}` : 'No fixed findings'}
                             >
                                 {sev} · {fmtDays(m?.mttr_days)}
                             </Badge>

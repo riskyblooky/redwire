@@ -143,6 +143,24 @@ async def current_revision_number(db: AsyncSession, kind: str, template_id: Opti
     return (await db.execute(q)).scalar_one_or_none()
 
 
+async def revision_numbers(db: AsyncSession, kind: str, wanted) -> dict:
+    """current_revision_number for many ``(template_id, at)`` pairs in one
+    query: {(template_id, at): revision or None}."""
+    wanted = list(dict.fromkeys(w for w in wanted if w[0]))
+    ids = list({tid for tid, _ in wanted})
+    rows = (await db.execute(
+        select(TemplateRevision.template_id, TemplateRevision.revision, TemplateRevision.created_at).where(
+            TemplateRevision.template_type == kind, TemplateRevision.template_id.in_(ids)))).all() if ids else []
+    by_id: dict = {}
+    for tid, rev, created in rows:
+        by_id.setdefault(tid, []).append((rev, created))
+    out = {}
+    for tid, at in wanted:
+        revs = [r for r, c in by_id.get(tid, []) if at is None or (c is not None and c <= at)]
+        out[(tid, at)] = max(revs) if revs else None
+    return out
+
+
 async def record_revision(db: AsyncSession, kind: str, obj: Any, user_id: Optional[str],
                           event: str) -> Optional[TemplateRevision]:
     """Snapshot a published template as its next revision, unless its content

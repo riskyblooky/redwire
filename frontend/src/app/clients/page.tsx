@@ -88,6 +88,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 import { activate } from '@/lib/a11y';
+import { afterMenuClose } from '@/lib/after-menu-close';
 
 // ============ Client Tree Node Component ============
 
@@ -217,21 +218,21 @@ function TreeNode({ node, depth, expandedNodes, toggleNode, onEdit, onDelete, on
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-40">
-                        <DropdownMenuItem onClick={() => onView(node)}>
+                        <DropdownMenuItem onClick={() => afterMenuClose(() => onView(node))}>
                             <Eye className="h-4 w-4 mr-2" />
                             View Details
                         </DropdownMenuItem>
                         {canManage && <>
-                        <DropdownMenuItem onClick={() => onEdit(node)}>
+                        <DropdownMenuItem onClick={() => afterMenuClose(() => onEdit(node))}>
                             <Pencil className="h-4 w-4 mr-2" />
                             Edit
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => onCreateChild(node)}>
+                        <DropdownMenuItem onClick={() => afterMenuClose(() => onCreateChild(node))}>
                             <FolderPlus className="h-4 w-4 mr-2" />
                             New Sub-client
                         </DropdownMenuItem>
                         <DropdownMenuItem
-                            onClick={() => onDelete(node)}
+                            onClick={() => afterMenuClose(() => onDelete(node))}
                             className="text-red-400 focus:text-red-400"
                         >
                             <Trash2 className="h-4 w-4 mr-2" />
@@ -915,7 +916,7 @@ export default function ClientsPage() {
                             <Textarea
                                 value={formData.description}
                                 onChange={e => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                                placeholder="Brief description of the client..."
+                                placeholder="Brief description of the client…"
                                 className="bg-slate-800/50 border-slate-700 text-white min-h-[80px]"
                             />
                         </div>
@@ -951,7 +952,7 @@ export default function ClientsPage() {
                             <Textarea
                                 value={formData.notes}
                                 onChange={e => setFormData(prev => ({ ...prev, notes: e.target.value }))}
-                                placeholder="Internal notes about this client..."
+                                placeholder="Internal notes about this client…"
                                 className="bg-slate-800/50 border-slate-700 text-white min-h-[60px]"
                             />
                         </div>
@@ -976,7 +977,7 @@ export default function ClientsPage() {
                             className="bg-primary hover:bg-primary/90 text-white"
                         >
                             {(createClient.isPending || updateClient.isPending) ? (
-                                <><Spinner className="mr-2" /> Saving...</>
+                                <><Spinner className="mr-2" /> Saving…</>
                             ) : (
                                 editingClient ? 'Save Changes' : 'Create Client'
                             )}

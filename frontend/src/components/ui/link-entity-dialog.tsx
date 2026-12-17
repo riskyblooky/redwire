@@ -173,7 +173,7 @@ function LinkEntityDialogBody({
     const { data: vaultItems = [] } = useVaultItems(engagementId, shown('vault_items'));
     const { data: cleanupArtifacts = [] } = useCleanupArtifacts(engagementId, shown('cleanup_artifacts'));
     const { data: intelData } = useIntelItems({ limit: 200, q: pickerSearch || undefined }, shown('intel'));
-    const intelItems = intelData?.items ?? [];
+    const intelItems = useMemo(() => intelData?.items ?? [], [intelData?.items]);
     // intel/infra hooks only support 'finding' | 'testcase' | 'note'.
     // For other entity types (asset/vault/cleanup) intel+infra are excluded
     // anyway via EXCLUDED_TABS, so we pass a compat-default to satisfy the
@@ -189,13 +189,13 @@ function LinkEntityDialogBody({
     const intelLinksId = shown('intel') ? intelInfraId : '';
     const infraLinksId = shown('infra') ? intelInfraId : '';
     const intelLinksQ = useIntelByEntity(intelInfraCompat, intelLinksId);
-    const linkedIntelItems = intelLinksQ.data ?? [];
+    const linkedIntelItems = useMemo(() => intelLinksQ.data ?? [], [intelLinksQ.data]);
     const linkIntel = useLinkIntel();
     const unlinkIntel = useUnlinkIntel();
     const { data: infraData } = useInfraItems({ limit: 200, q: pickerSearch || undefined }, shown('infra'));
-    const infraItems = infraData?.items ?? [];
+    const infraItems = useMemo(() => infraData?.items ?? [], [infraData?.items]);
     const infraLinksQ = useInfraByEntity(intelInfraCompat, infraLinksId);
-    const linkedInfraItems = infraLinksQ.data ?? [];
+    const linkedInfraItems = useMemo(() => infraLinksQ.data ?? [], [infraLinksQ.data]);
     // The intel/infra link lists load after the dialog opens. Until each has
     // settled, its baseline is unknown: seeding the selection from the empty
     // placeholder and applying would unlink every existing link. A failed
@@ -466,8 +466,8 @@ function LinkEntityDialogBody({
                     <div className="flex gap-2">
                         <Button variant="outline" className="border-slate-700 text-slate-400 hover:text-white" onClick={() => handleOpenChange(false)}>Cancel</Button>
                         <Button className="bg-primary hover:bg-primary/90 text-white" onClick={handleApply} disabled={isApplying || !linksReady}>
-                            {isApplying ? <><Spinner className="mr-1" /> Applying...</>
-                                : !linksReady ? <><Spinner className="mr-1" /> Loading links...</> : 'Apply All'}
+                            {isApplying ? <><Spinner className="mr-1" /> Applying…</>
+                                : !linksReady ? <><Spinner className="mr-1" /> Loading links…</> : 'Apply All'}
                         </Button>
                     </div>
                 </DialogFooter>

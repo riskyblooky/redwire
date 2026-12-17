@@ -48,6 +48,8 @@ import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialo
 import { apiErrorMessage } from '@/lib/api';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDate } from '@/lib/dates';
+import { Skeleton } from '@/components/ui/skeleton';
+import { CardGridSkeleton, TableRowsSkeleton } from '@/components/ui/skeletons';
 import { QueryError } from '@/components/ui/query-error';
 
 interface SprayTrackerProps {
@@ -237,9 +239,8 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                 {campaignsFailed ? (
                     <QueryError title="Couldn't load the spray campaigns" error={campaignsError} onRetry={() => { void refetchCampaigns(); }} />
                 ) : isLoading ? (
-                    <div className="flex items-center justify-center py-20">
-                        <Spinner size="xl" className="text-slate-500" />
-                    </div>
+                    <CardGridSkeleton count={6} label="Loading spray campaigns"
+                        className="grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3" cardClassName="h-36" />
                 ) : campaigns.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-20 text-center">
                         <div className="p-4 rounded-2xl bg-slate-800/50 border border-slate-700 mb-4">
@@ -383,7 +384,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                                 {importSpray.isPending ? (
                                     <div className="flex flex-col items-center gap-3">
                                         <Spinner size="xl" className="text-primary" />
-                                        <p className="text-sm text-slate-300">Parsing log file...</p>
+                                        <p className="text-sm text-slate-300">Parsing log file…</p>
                                     </div>
                                 ) : (
                                     <div className="flex flex-col items-center gap-3">
@@ -540,7 +541,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                                         value={importNotes}
                                         onChange={(e) => setImportNotes(e.target.value)}
                                         className="bg-slate-900 border-slate-700 text-white min-h-[80px]"
-                                        placeholder="e.g. Sprayed after hours to avoid lockout policy..."
+                                        placeholder="e.g. Sprayed after hours to avoid lockout policy…"
                                     />
                                 </div>
                             </div>
@@ -571,7 +572,7 @@ export function SprayTracker({ engagementId }: SprayTrackerProps) {
                                     disabled={commitSpray.isPending || !importName.trim()}
                                 >
                                     {commitSpray.isPending ? (
-                                        <><Spinner className="mr-2" /> Saving...</>
+                                        <><Spinner className="mr-2" /> Saving…</>
                                     ) : (
                                         <><CheckCircle className="h-4 w-4 mr-2" /> Import Campaign</>
                                     )}
@@ -627,9 +628,17 @@ function CampaignDetail({
     }
 
     if (isLoading || !campaign) {
+        // Header, the five stat cards and the results table.
         return (
-            <div className="flex items-center justify-center py-20">
-                <Spinner size="xl" className="text-slate-500" />
+            <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                    <Skeleton className="h-10 w-72 max-w-full" />
+                    <Skeleton className="h-8 w-28" />
+                </div>
+                <div className="grid grid-cols-5 gap-2">
+                    {Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-16" />)}
+                </div>
+                <TableRowsSkeleton rows={8} rowClassName="h-10" label="Loading the campaign" />
             </div>
         );
     }
@@ -679,7 +688,7 @@ function CampaignDetail({
                             disabled={isVaulting}
                         >
                             {isVaulting ? (
-                                <><Spinner size="xs" className="mr-1" /> Vaulting...</>
+                                <><Spinner size="xs" className="mr-1" /> Vaulting…</>
                             ) : (
                                 <><KeyRound className="h-3 w-3 mr-1" /> Vault {unvaultedHits} {pluralize(unvaultedHits, 'Hit')}</>
                             )}

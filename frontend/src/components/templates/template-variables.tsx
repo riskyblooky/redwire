@@ -24,7 +24,7 @@ import {
     type TemplateTextFields, type TemplateVariablesResolution,
 } from '@/lib/hooks/use-template-variables';
 import { apiErrorMessage } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 
 type FieldKey = keyof TemplateTextFields;
 
@@ -237,7 +237,7 @@ export function TemplateVariablesBar({ fields, onInsert }: {
                 <p className="flex items-start gap-1.5 text-xs text-red-400" data-testid="template-variables-unknown">
                     <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                     <span>
-                        Unknown variable{unknown.length > 1 ? 's' : ''}, left as written when the template is used:{' '}
+                        Unknown {pluralize(unknown.length, 'variable')}, left as written when the template is used:{' '}
                         {unknown.map((n, i) => (
                             <Fragment key={n}>{i > 0 && ', '}<mark className="rounded bg-red-500/15 px-0.5 font-mono text-red-400">{`{{ ${n} }}`}</mark></Fragment>
                         ))}

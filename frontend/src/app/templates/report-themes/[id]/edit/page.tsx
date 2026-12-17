@@ -50,6 +50,7 @@ import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useSnapshotDirty } from '@/lib/hooks/use-snapshot-dirty';
 import { Spinner } from '@/components/ui/spinner';
 import { QueryError } from '@/components/ui/query-error';
+import { useAuthStore } from '@/stores/auth-store';
 
 // Professional coordinated palettes for the theme editor preset dropdown.
 // Each sets: primary/accent, secondary (dark bars), heading text, body text,
@@ -115,6 +116,9 @@ export default function ReportThemeEditPage() {
     const { data: existing, isLoading, isError: loadFailed, error: loadError, refetch: refetchRecord } = useReportTheme(isNew ? null : themeId);
     const createMutation = useCreateReportTheme();
     const updateMutation = useUpdateReportTheme();
+    // Making a theme the platform default is for administrators only (the
+    // API refuses anyone else); others see the flag but don't send it.
+    const canSetDefault = !!useAuthStore((s) => s.user)?.holds_every_global_permission;
 
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -264,7 +268,7 @@ export default function ReportThemeEditPage() {
         header_text: headerText,
         footer_text: footerText,
         page_size: pageSize,
-        is_default: isDefault,
+        ...(canSetDefault ? { is_default: isDefault } : {}),
         severity_critical_color: sevCritical,
         severity_high_color: sevHigh,
         severity_medium_color: sevMedium,
@@ -412,8 +416,9 @@ export default function ReportThemeEditPage() {
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-3">
-                                    <Switch checked={isDefault} onCheckedChange={setIsDefault} />
-                                    <Label className="text-slate-300">Set as default theme</Label>
+                                    <Switch id="theme-default" checked={isDefault} onCheckedChange={setIsDefault} disabled={!canSetDefault} />
+                                    <Label htmlFor="theme-default" className="text-slate-300">Set as default theme</Label>
+                                    {!canSetDefault && <span className="text-xs text-slate-500">Only administrators can change the default theme.</span>}
                                 </div>
                             </CardContent>
                         </Card>

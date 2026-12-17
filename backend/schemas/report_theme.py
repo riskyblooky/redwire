@@ -157,6 +157,8 @@ class ReportThemeResponse(BaseModel):
     show_finding_severity_bar: Optional[bool] = None
     show_section_title_background: Optional[bool] = None
     is_default: bool
+    #: The built-in fallback theme: it can't be deleted.
+    is_system: bool = False
     created_at: Instant
     updated_at: Instant
     created_by: Optional[str] = None

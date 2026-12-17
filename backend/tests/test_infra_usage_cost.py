@@ -314,7 +314,7 @@ async def test_bulk_status_burn_and_end(client, db_session, make_user, authentic
     assert w["busy"].status == "ACTIVE"
     # A domain status isn't a server status; the batch is capped.
     assert (await client.post("/infra/bulk", json={"kind": "server", "action": "set_status",
-                                                   "status": "RETIRED", "ids": ids})).status_code == 422
+                                                   "status": "RETIRED", "ids": ids})).status_code == 400
     assert (await client.post("/infra/bulk", json={"kind": "server", "action": "set_status",
                                                    "ids": ids})).status_code == 422
     assert (await client.post("/infra/bulk", json={"kind": "server", "action": "burn",

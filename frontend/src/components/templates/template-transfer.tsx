@@ -24,6 +24,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Switch } from '@/components/ui/switch';
 import { TemplateStatusBadge } from '@/components/templates/template-status-badge';
+// One label map for template fields, shared with the history and drift views.
+import { fieldLabel } from '@/components/templates/template-history-dialog';
 import { getErrorMessage } from '@/lib/api';
 import { computeLineDiff } from '@/lib/line-diff';
 import {
@@ -40,14 +42,6 @@ const NOUN: Record<TransferType, [string, string]> = {
 };
 const plural = (n: number, t: TransferType) => `${n} ${NOUN[t][n === 1 ? 0 : 1]}`;
 
-const FIELD_LABEL: Record<string, string> = {
-    title: 'Title', name: 'Name', category: 'Category', description: 'Description', impact: 'Impact',
-    mitigations: 'Mitigations', references: 'References', attack_technique_ids: 'ATT&CK techniques',
-    steps: 'Steps', expected_result: 'Expected result', runbook_type: 'Type', items: 'Steps (tree)',
-    default_severity: 'Default severity', default_cvss_score: 'Default CVSS score',
-    default_cvss_vector: 'Default CVSS vector', default_score_model: 'Scoring model',
-    default_score_inputs: 'Scoring inputs', default_tags: 'Default tags',
-};
 
 const outlineButton = 'border-slate-700 bg-slate-800/50 text-slate-300 hover:bg-slate-800 hover:text-white gap-2';
 
@@ -66,8 +60,10 @@ export function TemplateTransferControls({ type, selectedIds, filters, onExporte
     const runExport = async (body: TemplateExportRequest) => {
         setExporting(true);
         try {
-            const n = await exportTemplates(body);
-            toast.success(`Exported ${plural(n, type)}`);
+            const { count, warnings } = await exportTemplates(body);
+            toast.success(`Exported ${plural(count, type)}`);
+            warnings.slice(0, 3).forEach(w => toast.warning(w));
+            if (warnings.length > 3) toast.warning(`${warnings.length - 3} more changes were made so the file imports.`);
             onExported?.();
         } catch (err) {
             toast.error(getErrorMessage(err, 'Export failed'));
@@ -142,7 +138,7 @@ function FieldDiff({ field, old: oldV, new: newV }: { field: string; old?: strin
     const lines = computeLineDiff(oldV ?? '', newV ?? '');
     return (
         <div className="space-y-1">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{FIELD_LABEL[field] ?? field}</div>
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{fieldLabel(field)}</div>
             <div className="max-h-48 overflow-auto rounded-md border border-slate-800 bg-slate-950/60 p-2 font-mono text-[11px] leading-relaxed">
                 {lines.map((l, i) => (
                     <div key={i} className={cn('whitespace-pre-wrap px-1',
@@ -238,7 +234,7 @@ function ImportReviewDialog({ type, document, preview, onClose }: {
                                             aria-expanded={open} onClick={() => setExpanded(open ? null : c.name)}>
                                             {c.name}
                                             <span className="ml-2 text-xs text-slate-500">
-                                                {Object.keys(c.diff).map(f => FIELD_LABEL[f] ?? f).join(', ')} differ
+                                                {Object.keys(c.diff).map(f => fieldLabel(f)).join(', ')} differ
                                             </span>
                                         </button>
                                         {c.existing_status && <TemplateStatusBadge status={c.existing_status} />}

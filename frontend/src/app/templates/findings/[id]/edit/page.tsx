@@ -348,7 +348,7 @@ export default function FindingTemplateEditPage() {
                                 value={description}
                                 onChange={setDescription}
                                 {...variables.editorProps('description')}
-                                placeholder="Detailed description of the finding..."
+                                placeholder="Detailed description of the finding…"
                                 minHeight="200px"
                                 fieldContext={{ resourceType: 'finding template', fieldName: 'Description', draft: draftTarget('description', 'Description') }}
                             />
@@ -363,7 +363,7 @@ export default function FindingTemplateEditPage() {
                                 value={impact}
                                 onChange={setImpact}
                                 {...variables.editorProps('impact')}
-                                placeholder="Business/technical impact..."
+                                placeholder="Business/technical impact…"
                                 minHeight="150px"
                                 fieldContext={{ resourceType: 'finding template', fieldName: 'Impact', draft: draftTarget('impact', 'Impact') }}
                             />
@@ -378,7 +378,7 @@ export default function FindingTemplateEditPage() {
                                 value={mitigations}
                                 onChange={setMitigations}
                                 {...variables.editorProps('mitigations')}
-                                placeholder="Recommended remediation steps..."
+                                placeholder="Recommended remediation steps…"
                                 minHeight="150px"
                                 fieldContext={{ resourceType: 'finding template', fieldName: 'Mitigations', draft: draftTarget('mitigations', 'Mitigations') }}
                             />

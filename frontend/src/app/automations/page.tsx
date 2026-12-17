@@ -419,7 +419,7 @@ function ConditionValueInput({
         return (
             <Select value={value} onValueChange={onChange}>
                 <SelectTrigger className="flex-1 bg-slate-800 border-slate-700 text-white text-xs h-8">
-                    <SelectValue placeholder="Select..." />
+                    <SelectValue placeholder="Select…" />
                 </SelectTrigger>
                 <SelectContent>
                     {options.map(opt => (
@@ -434,7 +434,7 @@ function ConditionValueInput({
         <Input
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder="Value..."
+            placeholder="Value…"
             className="flex-1 bg-slate-800 border-slate-700 text-white text-xs h-8"
         />
     );
@@ -535,7 +535,8 @@ function RuleEditor({
         if (!name.trim()) { toast.error('Give your rule a name'); return; }
         if (!triggerType) { toast.error('Select a trigger'); return; }
         if (actions.length === 0) { toast.error('Add at least one action'); return; }
-        const days = Number(triggerDays);
+        // Number('') is 0: a blank field must not save as "0 days".
+        const days = triggerDays.trim() === '' ? NaN : Number(triggerDays);
         if (takesDays && (!Number.isInteger(days) || days < 0 || days > 365)) {
             toast.error('Days must be a whole number from 0 to 365'); return;
         }
@@ -797,7 +798,7 @@ function RuleEditor({
                                             <div>
                                                 <Label className="text-slate-400 text-xs">Message</Label>
                                                 <Input value={action.message || ''} onChange={(e) => updateAction(i, { message: e.target.value })}
-                                                    placeholder="Custom notification message..."
+                                                    placeholder="Custom notification message…"
                                                     className="bg-slate-800 border-slate-700 text-white text-xs h-8 mt-1" />
                                             </div>
                                         </>
@@ -823,7 +824,7 @@ function RuleEditor({
                                             <div>
                                                 <Label className="text-slate-400 text-xs">Message</Label>
                                                 <Input value={action.message || ''} onChange={(e) => updateAction(i, { message: e.target.value })}
-                                                    placeholder="Custom notification message..."
+                                                    placeholder="Custom notification message…"
                                                     className="bg-slate-800 border-slate-700 text-white text-xs h-8 mt-1" />
                                             </div>
                                         </>
@@ -1083,7 +1084,7 @@ export default function AutomationsPage() {
                 {rulesQuery.isError ? (
                     <QueryError title="Couldn't load the rules" error={rulesQuery.error} onRetry={() => { void rulesQuery.refetch(); }} />
                 ) : isLoading ? (
-                    <div className="text-center py-20 text-slate-500">Loading rules...</div>
+                    <div className="text-center py-20 text-slate-500">Loading rules…</div>
                 ) : (rules || []).length === 0 ? (
                     <NoRulesYet onCreateClick={canCreate ? handleCreate : undefined} />
                 ) : filteredRules.length === 0 ? (

@@ -31,7 +31,7 @@ RedWire centralizes the operational side of an engagement: who is doing what, wh
 - **Credential vault** — Per-engagement vault with at-rest encryption for captured credentials and secrets.
 - **Cleanup artifacts** — Track everything dropped on target systems so it can be removed before reporting.
 - **Runbooks** — Operator-facing checklists and procedures with tree-structured items and templates.
-- **Reporting** — PDF and Markdown report generation with customisable layouts, themes, inline images, tables, and rich-text content.
+- **Reporting** — PDF, HTML, Markdown and Word (from uploaded `.docx` templates) reports, plus JSON exports, with customisable layouts, themes, inline images, tables, and rich-text content.
 - **Collaboration** — Real-time presence, version history, soft-locks while another user is editing, and a full audit log for create/update/delete operations.
 - **Automations** — Trigger actions on finding and test case state changes with tag-based conditions.
 - **MCP server** — Exposes RedWire as MCP tools for the in-app chatbot, and for external LLM clients (Claude Desktop) where an admin routes it — not exposed by default in production (see the Admin Guide, *External MCP clients*).
@@ -48,7 +48,7 @@ RedWire centralizes the operational side of an engagement: who is doing what, wh
 **Backend**
 - Python FastAPI (async), SQLAlchemy 2.x, Alembic
 - PostgreSQL 15, Redis, SeaweedFS (S3-compatible)
-- ReportLab for PDF generation
+- ReportLab for PDF reports, docxtpl / python-docx for Word reports
 
 **Infrastructure**
 - Docker and Docker Compose

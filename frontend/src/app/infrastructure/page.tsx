@@ -1012,7 +1012,7 @@ function InfraDetailDialog({ itemId, onClose }: { itemId: string; onClose: () =>
                                                             }
                                                         }}>
                                                             <SelectTrigger className="h-8 text-xs bg-slate-900 border-slate-700 text-white">
-                                                                <SelectValue placeholder="Grant access to..." />
+                                                                <SelectValue placeholder="Grant access to…" />
                                                             </SelectTrigger>
                                                             <SelectContent>
                                                                 {grantableUsers.map((u) => (
@@ -1221,7 +1221,7 @@ function Infrastructure() {
     const removeItem = async (item: InfraItem) => {
         const ok = await confirm({
             title: 'Delete Infrastructure Item',
-            description: `Are you sure you want to delete "${item.name}"? This will also remove all linked entities.`,
+            description: `Are you sure you want to delete "${item.name}"? Its stored credentials and files and its assignment history are deleted with it; linked engagements, assets and domains are only unlinked.`,
             confirmLabel: 'Delete',
             variant: 'destructive',
         });
@@ -1537,7 +1537,7 @@ function Infrastructure() {
                                     value={form.provider}
                                     onChange={e => setForm({ ...form, provider: e.target.value })}
                                     className="bg-slate-800/50 border-slate-700 text-white"
-                                    placeholder="AWS, Azure, DO..."
+                                    placeholder="AWS, Azure, DO…"
                                 />
                             </div>
                             <div className="space-y-2">
@@ -1566,7 +1566,7 @@ function Infrastructure() {
                                     value={form.point_of_presence}
                                     onChange={e => setForm({ ...form, point_of_presence: e.target.value })}
                                     className="bg-slate-800/50 border-slate-700 text-white"
-                                    placeholder="NYC, London datacenter..."
+                                    placeholder="NYC, London datacenter…"
                                 />
                             </div>
                         </div>
@@ -1605,13 +1605,13 @@ function Infrastructure() {
                                 value={form.notes}
                                 onChange={e => setForm({ ...form, notes: e.target.value })}
                                 className="bg-slate-800/50 border-slate-700 text-white min-h-[80px]"
-                                placeholder="Additional details, purpose, configuration..."
+                                placeholder="Additional details, purpose, configuration…"
                             />
                         </div>
                         <div className="flex justify-end gap-2 pt-2">
                             <Button type="button" variant="outline" onClick={closeDialog} className="border-slate-700 text-slate-300 hover:bg-slate-800">Cancel</Button>
                             <Button type="submit" disabled={createItem.isPending || updateItem.isPending} className="bg-primary hover:bg-primary/90 text-white">
-                                {(createItem.isPending || updateItem.isPending) ? <><Spinner className="mr-2" /> {editingId ? 'Saving...' : 'Creating...'}</> : (editingId ? 'Save Changes' : 'Create')}
+                                {(createItem.isPending || updateItem.isPending) ? <><Spinner className="mr-2" /> {editingId ? 'Saving…' : 'Creating…'}</> : (editingId ? 'Save Changes' : 'Create')}
                             </Button>
                         </div>
                     </form>

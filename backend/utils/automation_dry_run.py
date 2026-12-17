@@ -7,8 +7,8 @@ scope and that the caller may view:
   (status-change and derived triggers come from the update action they are
   derived from), newest first. An engagement row is shown only when the
   caller may view that row's resource type there (the activity feed's
-  rule); a row with no engagement only for infrastructure domains, to
-  ``infra_view`` holders.
+  rule); a row with no engagement only for infrastructure (domains and
+  servers), to ``infra_view`` holders.
 - time-based triggers: the occurrences that qualify today
   (utils.automation_schedule.due_occurrences) on engagements the caller can
   view, whether or not they already fired.
@@ -63,7 +63,8 @@ class _Visibility:
         from auth.permissions import has_global_permission
         from models.permission import Permission
         if not engagement_id:
-            if resource_type != "infra_domain":
+            # Infrastructure (domains and servers) is global: infra_view.
+            if resource_type not in ("infra_domain", "infra_item"):
                 return False
             if self._infra is None:
                 self._infra = await has_global_permission(self.user, Permission.INFRA_VIEW, self.db)
@@ -207,6 +208,10 @@ async def _current_fields(db: AsyncSession, resource_type: str, resource_id: str
         from models.infra_domain import InfraDomain
         d = await db.get(InfraDomain, resource_id)
         return {"status": _value(d.status)} if d else {}
+    if resource_type == "infra_item":
+        from models.infra_item import InfraItem
+        i = await db.get(InfraItem, resource_id)
+        return {"status": _value(i.status)} if i else {}
     return {}
 
 

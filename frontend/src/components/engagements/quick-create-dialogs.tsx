@@ -137,7 +137,7 @@ export function QuickCreateVaultDialog({ engagementId, target, open, onOpenChang
                             <Textarea
                                 value={item.note}
                                 onChange={(e) => setItem(p => ({ ...p, note: e.target.value }))}
-                                placeholder={item.item_type === 'KEY' ? 'Paste API key or token...' : 'Enter secure note...'}
+                                placeholder={item.item_type === 'KEY' ? 'Paste API key or token…' : 'Enter secure note…'}
                                 className="bg-slate-950 border-slate-700 text-white font-mono text-xs"
                                 rows={3}
                             />
@@ -148,7 +148,7 @@ export function QuickCreateVaultDialog({ engagementId, target, open, onOpenChang
                         <Textarea
                             value={item.description}
                             onChange={(e) => setItem(p => ({ ...p, description: e.target.value }))}
-                            placeholder="Brief description..."
+                            placeholder="Brief description…"
                             className="bg-slate-950 border-slate-700 text-white text-xs"
                             rows={2}
                         />
@@ -163,7 +163,7 @@ export function QuickCreateVaultDialog({ engagementId, target, open, onOpenChang
                         className="bg-amber-600 hover:bg-amber-500 text-white"
                     >
                         {isCreating ? (
-                            <><Spinner className="mr-2" /> Creating...</>
+                            <><Spinner className="mr-2" /> Creating…</>
                         ) : (
                             <><Lock className="h-4 w-4 mr-2" /> Create & Link</>
                         )}
@@ -269,7 +269,7 @@ export function QuickCreateCleanupDialog({ engagementId, target, open, onOpenCha
                     <div>
                         <label className="text-xs font-medium text-slate-400 block mb-1.5">Description</label>
                         <Textarea
-                            placeholder="Brief description of the artifact..."
+                            placeholder="Brief description of the artifact…"
                             value={item.description}
                             onChange={(e) => setItem({ ...item, description: e.target.value })}
                             className="bg-slate-800/50 border-slate-700 text-white h-20 resize-none"

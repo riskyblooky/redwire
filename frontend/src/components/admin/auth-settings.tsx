@@ -356,14 +356,14 @@ export function AuthSettingsManagement() {
                             disabled={saving}
                             className="px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
                         >
-                            {saving ? 'Saving...' : 'Save LDAP Settings'}
+                            {saving ? 'Saving…' : 'Save LDAP Settings'}
                         </button>
                         <button
                             onClick={testLdapConnection}
                             disabled={testingLdap}
                             className="px-4 py-2 bg-secondary hover:bg-secondary/80 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
                         >
-                            {testingLdap ? 'Testing...' : 'Test Connection'}
+                            {testingLdap ? 'Testing…' : 'Test Connection'}
                         </button>
                         <button
                             onClick={openTestLogin}
@@ -640,7 +640,7 @@ export function AuthSettingsManagement() {
                             disabled={saving}
                             className="px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
                         >
-                            {saving ? 'Saving...' : 'Save SAML Settings'}
+                            {saving ? 'Saving…' : 'Save SAML Settings'}
                         </button>}
                         <a
                             href={`${API}/auth/saml/metadata`}
@@ -723,7 +723,7 @@ export function AuthSettingsManagement() {
                             disabled={savingSplash}
                             className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
                         >
-                            {savingSplash ? 'Saving...' : 'Save Banner Settings'}
+                            {savingSplash ? 'Saving…' : 'Save Banner Settings'}
                         </button>}
                     </div>
                 </div>

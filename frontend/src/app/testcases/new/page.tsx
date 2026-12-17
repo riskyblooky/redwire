@@ -249,7 +249,7 @@ export default function NewTestCasePage() {
                         className="bg-slate-900/50 border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white"
                     >
                         <BookOpen className="h-4 w-4 mr-2" />
-                        Use Template...
+                        Use Template…
                     </Button>
                     <TemplatePickerDialog
                         open={templateOpen}
@@ -279,7 +279,7 @@ export default function NewTestCasePage() {
                                         disabled={!!engagementIdParam}
                                     >
                                         <SelectTrigger id="engagement_id" className="bg-slate-800/50 border-slate-700 text-white">
-                                            <SelectValue placeholder="Select an engagement..." />
+                                            <SelectValue placeholder="Select an engagement…" />
                                         </SelectTrigger>
                                         <SelectContent className="bg-slate-900 border-slate-800 text-white">
                                             {isLoadingEngagements ? (
@@ -322,7 +322,7 @@ export default function NewTestCasePage() {
                                     <MarkdownEditor
                                         value={formData.description}
                                         onChange={(val) => handleChange('description', val)}
-                                        placeholder="Goal of this test case..."
+                                        placeholder="Goal of this test case…"
                                         minHeight="250px"
                                         fieldContext={{ resourceType: 'testcase', fieldName: 'Description', entityContext: buildTestcaseContext(formData), draft: { resourceType: 'testcase', field: 'description', recordContext: buildTestcaseDraftContext(formData, 'description') } }} engagementId={formData.engagement_id}
                                     />
@@ -333,7 +333,7 @@ export default function NewTestCasePage() {
                                     <MarkdownEditor
                                         value={formData.steps}
                                         onChange={(val) => handleChange('steps', val)}
-                                        placeholder="1. Navigate to /login\n2. Enter ' OR 1=1 -- in the username field..."
+                                        placeholder="1. Navigate to /login\n2. Enter ' OR 1=1 -- in the username field…"
                                         minHeight="350px"
                                         fieldContext={{ resourceType: 'testcase', fieldName: 'Execution Steps', entityContext: buildTestcaseContext(formData), draft: { resourceType: 'testcase', field: 'steps', recordContext: buildTestcaseDraftContext(formData, 'steps') } }} engagementId={formData.engagement_id}
                                     />
@@ -344,7 +344,7 @@ export default function NewTestCasePage() {
                                     <MarkdownEditor
                                         value={formData.expected_result}
                                         onChange={(val) => handleChange('expected_result', val)}
-                                        placeholder="The application should reject the input..."
+                                        placeholder="The application should reject the input…"
                                         minHeight="200px"
                                         fieldContext={{ resourceType: 'testcase', fieldName: 'Expected Result', entityContext: buildTestcaseContext(formData), draft: { resourceType: 'testcase', field: 'expected_result', recordContext: buildTestcaseDraftContext(formData, 'expected_result') } }} engagementId={formData.engagement_id}
                                     />

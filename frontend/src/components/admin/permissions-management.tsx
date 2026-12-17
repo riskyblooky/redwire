@@ -161,16 +161,16 @@ export function PermissionsManagement() {
                                 </DialogHeader>
                                 <form onSubmit={handleCreateGroup} className="space-y-4">
                                     <div>
-                                        <Label>Group Name</Label>
+                                        <Label>Group Name *</Label>
                                         <Input name="name" placeholder="e.g., Administrators" required />
                                     </div>
                                     <div>
                                         <Label>Description</Label>
-                                        <Textarea name="description" placeholder="Describe this group's purpose..." />
+                                        <Textarea name="description" placeholder="Describe this group's purpose…" />
                                     </div>
                                     <DialogFooter>
                                         <Button type="submit" disabled={createGroup.isPending}>
-                                            {createGroup.isPending ? 'Creating...' : 'Create Group'}
+                                            {createGroup.isPending ? 'Creating…' : 'Create Group'}
                                         </Button>
                                     </DialogFooter>
                                 </form>
@@ -182,7 +182,7 @@ export function PermissionsManagement() {
                     {!canManageGroups && <ReadOnlyNotice permission="manage_groups" />}
 
                     {groupsFailed && <QueryError title="Couldn't load the groups" error={groupsError} onRetry={() => { void refetchGroups(); }} />}
-                    {groupsLoading && <p className="text-slate-400">Loading groups...</p>}
+                    {groupsLoading && <p className="text-slate-400">Loading groups…</p>}
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         {groups?.map((group) => (
@@ -268,16 +268,16 @@ export function PermissionsManagement() {
                                 </DialogHeader>
                                 <form onSubmit={handleCreateRole} className="space-y-4">
                                     <div>
-                                        <Label>Role Name</Label>
+                                        <Label>Role Name *</Label>
                                         <Input name="name" placeholder="e.g., Engagement Lead" required />
                                     </div>
                                     <div>
                                         <Label>Description</Label>
-                                        <Textarea name="description" placeholder="Describe this role's purpose..." />
+                                        <Textarea name="description" placeholder="Describe this role's purpose…" />
                                     </div>
                                     <DialogFooter>
                                         <Button type="submit" disabled={createRole.isPending}>
-                                            {createRole.isPending ? 'Creating...' : 'Create Role'}
+                                            {createRole.isPending ? 'Creating…' : 'Create Role'}
                                         </Button>
                                     </DialogFooter>
                                 </form>
@@ -289,7 +289,7 @@ export function PermissionsManagement() {
                     {!canManageRoles && <ReadOnlyNotice permission="manage_engagement_roles" />}
 
                     {rolesFailed && <QueryError title="Couldn't load the engagement roles" error={rolesError} onRetry={() => { void refetchRoles(); }} />}
-                    {rolesLoading && <p className="text-slate-400">Loading roles...</p>}
+                    {rolesLoading && <p className="text-slate-400">Loading roles…</p>}
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         {roles?.map((role) => (

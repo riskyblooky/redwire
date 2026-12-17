@@ -29,6 +29,7 @@ from utils import listing
 from schemas.calendar import (
     AssignSuggestion, FeedEvent, FeedTokenCreated, FeedTokenStatus, FeedTokenUpdate, TeamMemberAvailability,
 )
+from utils.partial_update import sent_fields
 
 router = APIRouter(prefix="/calendar", tags=["calendar"])
 
@@ -37,12 +38,15 @@ def _normalised_times(start: datetime, end: datetime, all_day: bool) -> tuple[da
     """An all-day event covers whole days: start at 00:00 of its first day,
     end at 23:59:59 of its last (inclusive, so the overlap queries and the
     month / week grids treat it like any other span). End before start is
-    refused."""
+    refused. Event times are wall-clock (as entered, no zone): a time sent
+    with an offset keeps its clock reading and drops the offset, so it can
+    be compared with the stored (naive) one instead of failing."""
+    start, end = start.replace(tzinfo=None), end.replace(tzinfo=None)
     if all_day:
         start = datetime.combine(start.date(), time.min)
         end = datetime.combine(end.date(), time(23, 59, 59))
     if end < start:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        raise HTTPException(status_code=400,
                             detail="The end must be on or after the start.")
     return start, end
 
@@ -151,11 +155,9 @@ async def update_calendar_event(
         has_perm = await has_global_permission(current_user, Permission.CALENDAR_EDIT, db)
         if not has_perm:
             raise permission_denied(Permission.CALENDAR_EDIT, "modify calendar events")
-    update_data = event_data.model_dump(exclude_unset=True, exclude={"event_type"})
     # Null clears an optional field; on a required one it is a 400.
-    for field in ("title", "start_time", "end_time", "is_all_day"):
-        if field in update_data and update_data[field] is None:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"'{field}' can't be empty.")
+    update_data = sent_fields(event_data, required=("title", "start_time", "end_time", "is_all_day"))
+    update_data.pop("event_type", None)
     all_day = update_data.get("is_all_day", bool(event.is_all_day))
     update_data["start_time"], update_data["end_time"] = _normalised_times(
         update_data.get("start_time", event.start_time), update_data.get("end_time", event.end_time), all_day)

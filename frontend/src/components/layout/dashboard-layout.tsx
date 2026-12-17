@@ -1,5 +1,6 @@
 'use client';
 
+import { userRoleLabel } from '@/lib/user-role';
 import { readPref, writePref, readJsonPref, writeJsonPref } from '@/lib/prefs';
 import { ReactNode, createContext, useContext, useRef, useCallback, useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -370,7 +371,7 @@ function DashboardShell({ children }: DashboardLayoutProps) {
                             <img src="/redwire.png" alt="RedWire" className="h-8" />
                         </div>
                     )}
-                    <Button aria-label="Previous"
+                    <Button aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
                         variant="ghost"
                         size="icon"
                         onClick={() => setCollapsed(!collapsed)}
@@ -428,8 +429,8 @@ function DashboardShell({ children }: DashboardLayoutProps) {
                                         <span className="text-sm font-medium text-white">
                                             {user?.full_name || user?.username || 'User'}
                                         </span>
-                                        <span className="text-xs text-slate-400 capitalize">
-                                            {user?.role || 'operator'}
+                                        <span className="text-xs text-slate-400">
+                                            {userRoleLabel(user?.role || 'operator')}
                                         </span>
                                     </div>
                                 )}
@@ -667,7 +668,7 @@ function DashboardShell({ children }: DashboardLayoutProps) {
 
                             <form onSubmit={handleForceChangePassword} className="space-y-4">
                                 <div className="space-y-2">
-                                    <Label className="text-slate-300 text-sm">Current Password</Label>
+                                    <Label className="text-slate-300 text-sm">Current Password *</Label>
                                     <div className="relative">
                                         <Input
                                             type={fpShowCurrent ? 'text' : 'password'}
@@ -684,7 +685,7 @@ function DashboardShell({ children }: DashboardLayoutProps) {
                                 </div>
 
                                 <div className="space-y-2">
-                                    <Label className="text-slate-300 text-sm">New Password</Label>
+                                    <Label className="text-slate-300 text-sm">New Password *</Label>
                                     <div className="relative">
                                         <Input
                                             type={fpShowNew ? 'text' : 'password'}
@@ -702,7 +703,7 @@ function DashboardShell({ children }: DashboardLayoutProps) {
                                 </div>
 
                                 <div className="space-y-2">
-                                    <Label className="text-slate-300 text-sm">Confirm New Password</Label>
+                                    <Label className="text-slate-300 text-sm">Confirm New Password *</Label>
                                     <Input
                                         type="password"
                                         value={fpConfirmPassword}
@@ -725,7 +726,7 @@ function DashboardShell({ children }: DashboardLayoutProps) {
                                     className="w-full bg-amber-600 hover:bg-amber-700 text-white"
                                 >
                                     {fpLoading ? (
-                                        <><Spinner className="mr-2" /> Changing Password...</>
+                                        <><Spinner className="mr-2" /> Changing Password…</>
                                     ) : (
                                         'Change Password'
                                     )}

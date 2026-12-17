@@ -41,7 +41,7 @@ import {
     RefreshCw, ChevronDown, Search, Terminal, Copy, Clock, History,
     type LucideIcon,
 } from 'lucide-react';
-import { cn, parseUTCDate, formatBytes } from '@/lib/utils';
+import { cn, parseUTCDate, formatBytes, pluralize } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
@@ -560,7 +560,7 @@ export default function ImportsPage() {
                                         onChange={(e) => setSelectedEngagement(e.target.value)}
                                         className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                                     >
-                                        <option value="">Select an engagement...</option>
+                                        <option value="">Select an engagement…</option>
                                         {engagements.map((eng) => (
                                             <option key={eng.id} value={eng.id}>{eng.name}</option>
                                         ))}
@@ -601,7 +601,7 @@ export default function ImportsPage() {
                                         <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center">
                                             <Spinner size="xl" className="text-primary" />
                                         </div>
-                                        <p className="text-slate-300 font-medium">Parsing file...</p>
+                                        <p className="text-slate-300 font-medium">Parsing file…</p>
                                     </>
                                 ) : (
                                     <>
@@ -1047,7 +1047,7 @@ export default function ImportsPage() {
                                             disabled={previewMutation.isPending}
                                             className="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs text-white focus:border-primary focus:outline-none"
                                         >
-                                            <option value="">Change...</option>
+                                            <option value="">Change…</option>
                                             {engagements.map((eng) => (
                                                 <option key={eng.id} value={eng.id}>{eng.name}</option>
                                             ))}
@@ -1080,7 +1080,7 @@ export default function ImportsPage() {
                                     className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20"
                                 >
                                     {commitMutation.isPending ? (
-                                        <><Spinner className="mr-1.5" /> Importing...</>
+                                        <><Spinner className="mr-1.5" /> Importing…</>
                                     ) : (
                                         <><Upload className="h-4 w-4 mr-1.5" /> Import {selectedAssets.size + selectedFindings.size} Items</>
                                     )}
@@ -1183,7 +1183,7 @@ function toggled(prev: Set<number>, i: number): Set<number> {
 }
 
 function plural(n: number, word: string): string {
-    return `${n} ${word}${n === 1 ? '' : 's'}`;
+    return `${n} ${pluralize(n, word)}`;
 }
 
 /** What importing a duplicate row does, in place of a bare "DUP". */

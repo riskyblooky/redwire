@@ -446,7 +446,19 @@ async def update_testcase(
                              Permission.TESTCASE_EDIT, Permission.TESTCASE_EDIT_ANY, db, action="modify this test case")
     
     # Update fields
-    update_data = testcase_update.model_dump(exclude_unset=True, exclude={"tag_ids", "attack_technique_ids"})
+    update_data = testcase_update.model_dump(exclude_unset=True,
+                                             exclude={"tag_ids", "attack_technique_ids", "template_id"})
+
+    # A template applied on the edit page re-links the test case to it, as
+    # the create form's template_id does (the same visibility rule, so the
+    # id can't probe for drafts).
+    relinked_template = None
+    if testcase_update.template_id:
+        from routers.testcase_templates import _get_visible_template
+        try:
+            relinked_template = await _get_visible_template(testcase_update.template_id, db, current_user)
+        except HTTPException:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Test case template not found")
 
     # GHSA-73v7-5vx4-gfwm: never let the update body re-parent a test case to
     # another engagement (cross-engagement injection / move-by-mass-assign).
@@ -493,6 +505,10 @@ async def update_testcase(
         ]
     
     db_testcase.updated_by = current_user.id
+    if relinked_template is not None:
+        from utils.template_revisions import current_revision_number
+        db_testcase.source_template_id = relinked_template.id
+        db_testcase.source_template_revision = await current_revision_number(db, "testcase", relinked_template.id)
     
     # Validate parent_id if being updated
     if 'parent_id' in update_data:

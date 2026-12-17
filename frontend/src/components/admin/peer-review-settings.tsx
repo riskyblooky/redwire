@@ -29,6 +29,8 @@ export function PeerReviewSettings() {
             setRequired(data.required);
             setMinApprovals(data.min_approvals);
         }
+        // Re-seed only when the saved values change, not on every refetch of the same data.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [data?.required, data?.min_approvals]);
 
     const clamped = Math.max(1, Math.min(20, minApprovals || 1));

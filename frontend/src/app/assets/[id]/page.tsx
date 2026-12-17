@@ -36,6 +36,7 @@ import {
 } from '@/components/assets/asset-detail-sections';
 import { useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { Spinner } from '@/components/ui/spinner';
+import { DetailPageSkeleton } from '@/components/ui/skeletons';
 import { TYPE_FALLBACK_HEX } from '@/lib/type-style';
 import { PinButton } from '@/components/layout/pin-button';
 import { useRecordVisit } from '@/lib/hooks/use-recents';
@@ -65,9 +66,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
     if (isLoading) {
         return (
             <DashboardLayout>
-                <div className="flex items-center justify-center min-h-[400px]">
-                    <Spinner size="xl" className="text-primary" />
-                </div>
+                <DetailPageSkeleton label="Loading the asset" />
             </DashboardLayout>
         );
     }

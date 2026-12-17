@@ -22,7 +22,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { formatDateTime } from '@/lib/dates';
 import { listFilterHref } from '@/lib/list-filters';
 import { SEVERITY_BADGE } from '@/lib/severity';
-import { cn, parseUTCDate } from '@/lib/utils';
+import { cn, parseUTCDate, pluralize } from '@/lib/utils';
 import { usePermission } from '@/lib/hooks/use-permissions';
 import {
     useImportRecords, useUndoImport, type ImportRecord, type ImportUndoResponse,
@@ -115,7 +115,7 @@ export function ImportProvenance({ scanImportId, engagementId, undoneAt, default
 
     const handleUndo = async () => {
         const counts = records.data
-            ? ` ${removable} of ${list.length} remaining record${list.length === 1 ? '' : 's'} will be removed; the rest are kept.`
+            ? ` ${removable} of ${list.length} remaining ${pluralize(list.length, 'record')} will be removed; the rest are kept.`
             : '';
         const ok = await confirm({
             title: 'Undo this import?',

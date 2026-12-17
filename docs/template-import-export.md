@@ -47,8 +47,18 @@ Deviations from the design:
   import). Existing ones are reused only when the caller may link them (as the
   runbook editor allows: published, own, or `runbook_edit`). New ones are
   created only for the runbooks actually written; a test case in the file that
-  no runbook uses is skipped with a warning. Duplicate titles in one export
-  collapse to the first definition.
+  no runbook uses is skipped with a warning. Test cases are keyed by template
+  (not title) on export, so two templates sharing a title both travel.
+- **Export always imports:** rows sharing a name are exported as `name (2)`,
+  `(3)`... (the one an import would match first keeps the plain name), an empty
+  test case category as `General`, and steps nested deeper than 16 levels
+  move up to level 16. Each change is listed in `export_warnings` (left out
+  when empty; the UI shows them as toasts and doesn't save them in the file).
+- **One bad entry doesn't refuse the file:** an entry failing its own
+  validation (missing / over-long field, unknown key, runbook too wide or too
+  deep) or repeating an earlier entry's name is left out and named in the
+  preview's and the result's `warnings`. The envelope (kind, version, type,
+  array sizes, total steps) is still all-or-nothing (422).
 - **Dangling steps** are skipped and their children move up to the skipped
   step's parent (rather than dropping the subtree).
 - **Published runbooks** (published on import, or a replaced published one)
@@ -63,7 +73,7 @@ Deviations from the design:
 - **Untrusted input:** the body is read with a byte cap
   (`TEMPLATE_IMPORT_MAX_BYTES`, 16 MB) and a raw nesting-depth check before
   validation; unknown keys are refused (`extra="forbid"`, so no ids or
-  statuses can be smuggled in); every string is capped; 1000 templates per
+  statuses can be smuggled in; on an entry, that entry is skipped); every string is capped; 1000 templates per
   array, 500 runbooks, 500 steps and 16 levels per runbook, 5000 steps in all.
 - **Audit:** one `imported_templates` activity-log entry (resource type
   `template`) per import, after the commit, with the counts.

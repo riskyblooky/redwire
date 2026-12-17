@@ -1,6 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { serializeListQuery } from '@/lib/fetch-page';
+import { fetchAllPages } from '@/lib/fetch-all';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { useGlobalPermission } from './use-permissions';
 import type { CostPeriod, InfraUsage } from './use-infra';
 
@@ -135,6 +137,18 @@ export function useInfraDomains(params: {
             });
             return data;
         },
+    });
+}
+
+/** Every domain, by name, page by page (pickers: one page stopped at the
+ *  endpoint's cap, so domains past it couldn't be picked). */
+export function useAllInfraDomains(enabled: boolean = true) {
+    const canView = useGlobalPermission('infra_view');
+    return useQuery({
+        enabled: enabled && canView,
+        queryKey: ['infra-domains', 'all'],
+        staleTime: 30_000,
+        queryFn: () => fetchAllPages<InfraDomain>('/infra/domains', { sort_by: 'name' }, LIST_ROW_CAPS.infraDomains.max),
     });
 }
 

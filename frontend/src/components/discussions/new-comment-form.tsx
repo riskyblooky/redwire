@@ -48,7 +48,7 @@ export default function NewCommentForm({ threadId, engagementId, onSuccess }: Ne
                 <MarkdownEditor
                     value={content}
                     onChange={(val) => setContent(val)}
-                    placeholder="Write a comment..."
+                    placeholder="Write a comment…"
                     minHeight="150px"
                     engagementId={engagementId}
                 />
@@ -63,7 +63,7 @@ export default function NewCommentForm({ threadId, engagementId, onSuccess }: Ne
                     className="bg-primary hover:bg-primary/90"
                 >
                     {createComment.isPending ? (
-                        'Posting...'
+                        'Posting…'
                     ) : (
                         <>
                             <Send className="h-4 w-4 mr-2" />

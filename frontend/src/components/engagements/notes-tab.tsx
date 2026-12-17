@@ -456,9 +456,19 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
     };
 
     if (isLoading) {
+        // The two panes at their real size: the note list and the editor.
         return (
-            <div className="flex items-center justify-center py-20">
-                <Spinner size="xl" className="text-teal-500" />
+            <div className="flex h-[calc(100vh-340px)] min-h-[300px] gap-4 overflow-hidden" role="status" aria-busy="true">
+                <span className="sr-only">Loading notes</span>
+                <div className="flex w-80 min-w-[280px] flex-col gap-2 rounded-xl border border-slate-800/60 bg-slate-950/40 p-3">
+                    <Skeleton className="h-6 w-28" />
+                    <Skeleton className="h-8" />
+                    {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-12" />)}
+                </div>
+                <div className="flex flex-1 flex-col gap-3 rounded-xl border border-slate-800/60 bg-slate-950/40 p-4">
+                    <Skeleton className="h-8 w-64 max-w-full" />
+                    <Skeleton className="flex-1" />
+                </div>
             </div>
         );
     }
@@ -630,7 +640,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                                 <Input
                                     value={newTitle}
                                     onChange={(e) => setNewTitle(e.target.value)}
-                                    placeholder={creatingParentId ? 'Sub-note title...' : 'Note title...'}
+                                    placeholder={creatingParentId ? 'Sub-note title…' : 'Note title…'}
                                     className="h-7 text-xs bg-slate-900/50 border-slate-700 focus:border-teal-500"
                                     autoFocus
                                     onKeyDown={(e) => {
@@ -658,7 +668,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                             <Input
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search notes..."
+                                placeholder="Search notes…"
                                 className="h-7 text-xs pl-7 bg-slate-900/50 border-slate-700"
                             />
                         </div>
@@ -719,7 +729,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                                     onChange={(e) => handleTitleChange(e.target.value)}
                                     onBlur={flushTitle}
                                     className="h-8 text-lg font-semibold bg-transparent border-none px-0 focus-visible:ring-0 text-white placeholder:text-slate-600"
-                                    placeholder="Untitled note..."
+                                    placeholder="Untitled note…"
                                     disabled={!canEditNote}
                                 />
                             </div>
@@ -741,7 +751,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                                 {isTitleSaving && (
                                     <span className="flex items-center gap-1 text-xs text-slate-500">
                                         <Spinner size="xs" />
-                                        Saving title...
+                                        Saving title…
                                     </span>
                                 )}
                                 {canDeleteNote && (
@@ -833,14 +843,14 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                             {editorPaused ? (
                                 <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
                                     <Spinner size="sm" />
-                                    Restoring version...
+                                    Restoring version…
                                 </div>
                             ) : (
                                 <CollaborativeEditor
                                     key={`${selectedNote.id}:${editorEpoch}`}
                                     noteId={selectedNote.id}
                                     engagementId={engagementId}
-                                    placeholder="Start writing your notes..."
+                                    placeholder="Start writing your notes…"
                                     disabled={!canEditNote}
                                     initialPreview={selectedNote.content}
                                 />

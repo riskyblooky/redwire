@@ -33,6 +33,8 @@ MAX_TRANSFER_RUNBOOKS = MAX_LIST_LIMIT
 MAX_TRANSFER_RUNBOOK_NODES = 10 * MAX_RUNBOOK_ITEMS
 #: Deepest runbook item nesting accepted (the editor builds a few levels).
 MAX_RUNBOOK_DEPTH = 16
+#: Notes an export lists about what it changed to stay importable.
+MAX_EXPORT_WARNINGS = 200
 
 TransferType = Literal["finding", "testcase", "runbook"]
 Decision = Literal["keep_existing", "replace"]
@@ -141,6 +143,9 @@ class TemplateTransferDocument(_Strict):
     finding_templates: list[FindingTemplateTransfer] = Field([], max_length=MAX_TRANSFER_TEMPLATES)
     testcase_templates: list[TestCaseTemplateTransfer] = Field([], max_length=MAX_TRANSFER_TEMPLATES)
     runbooks: list[RunbookTransfer] = Field([], max_length=MAX_TRANSFER_RUNBOOKS)
+    #: What the export changed to keep the file importable (read by people,
+    #: ignored by the import).
+    export_warnings: list[Annotated[str, Field(max_length=DESCRIPTION)]] = Field([], max_length=MAX_EXPORT_WARNINGS)
 
     @model_validator(mode="after")
     def _consistent(self):
@@ -247,6 +252,17 @@ class TemplateExportResponse(ResponseModel):
     finding_templates: list[FindingTemplateExportResponse] = []
     testcase_templates: list[TestCaseTemplateExportResponse] = []
     runbooks: list[RunbookExportResponse] = []
+    #: What was changed so the file imports (duplicate names numbered, an
+    #: empty test case category as General, over-deep runbook steps moved
+    #: up). Left out when empty, so an older reader still takes the file.
+    export_warnings: list[str] = []
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_warnings(self, handler):
+        out = handler(self)
+        if isinstance(out, dict) and not out.get("export_warnings"):
+            out.pop("export_warnings", None)
+        return out
 
 
 class FieldDiffResponse(ResponseModel):

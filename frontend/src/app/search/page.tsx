@@ -533,7 +533,7 @@ function SearchInput({ value, onChange, onSubmit, isLoading }: {
             >
                 <TokenizedLine query={value} />
                 {/* invisible spacer to prevent layout shift */}
-                {!value && <span className="text-slate-600">Search...</span>}
+                {!value && <span className="text-slate-600">Search…</span>}
             </div>
 
             {/* Real textarea (transparent text so overlay shows through) */}

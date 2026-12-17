@@ -93,6 +93,7 @@ import { activate } from '@/lib/a11y';
 import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { afterMenuClose } from '@/lib/after-menu-close';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -277,11 +278,11 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
                         </DropdownMenuTrigger>
                         <DropdownMenuContent className="bg-slate-900 border-slate-800 text-white" align="end">
                             {canEdit && (
-                            <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); setLinkDialogOpen(true); }}>
+                            <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); afterMenuClose(() => setLinkDialogOpen(true)); }}>
                                 <Link2 className="h-4 w-4 mr-2" />Link…
                             </DropdownMenuItem>
                             )}
-                            <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); setChainDialogOpen(true); }}>
+                            <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); afterMenuClose(() => setChainDialogOpen(true)); }}>
                                 <GitBranch className="h-4 w-4 mr-2" />Attack Chain
                             </DropdownMenuItem>
 
@@ -293,17 +294,17 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
                                 <DropdownMenuPortal>
                                     <DropdownMenuSubContent className="bg-slate-900 border-slate-800 text-white">
                                         {quick.vault && (
-                                        <DropdownMenuItem className="text-amber-400 focus:bg-amber-500/10 focus:text-amber-400" {...track('vault.create')} onClick={(e) => { e.stopPropagation(); onAddVaultItem({ type: 'finding', id: finding.id, name: finding.title }); }}>
+                                        <DropdownMenuItem className="text-amber-400 focus:bg-amber-500/10 focus:text-amber-400" {...track('vault.create')} onClick={(e) => { e.stopPropagation(); afterMenuClose(() => onAddVaultItem({ type: 'finding', id: finding.id, name: finding.title })); }}>
                                             <Lock className="h-4 w-4 mr-2" />Vault Item
                                         </DropdownMenuItem>
                                         )}
                                         {quick.cleanup && (
-                                        <DropdownMenuItem className="text-lime-400 focus:bg-lime-500/10 focus:text-lime-400" {...track('cleanup.create')} onClick={(e) => { e.stopPropagation(); onAddCleanup({ type: 'finding', id: finding.id, name: finding.title }); }}>
+                                        <DropdownMenuItem className="text-lime-400 focus:bg-lime-500/10 focus:text-lime-400" {...track('cleanup.create')} onClick={(e) => { e.stopPropagation(); afterMenuClose(() => onAddCleanup({ type: 'finding', id: finding.id, name: finding.title })); }}>
                                             <Sparkles className="h-4 w-4 mr-2" />Cleanup Artifact
                                         </DropdownMenuItem>
                                         )}
                                         {quick.attachment && (
-                                        <DropdownMenuItem className="text-pink-400 focus:bg-pink-500/10 focus:text-pink-400" onClick={(e) => { e.stopPropagation(); setEvidenceDialogOpen(true); }}>
+                                        <DropdownMenuItem className="text-pink-400 focus:bg-pink-500/10 focus:text-pink-400" onClick={(e) => { e.stopPropagation(); afterMenuClose(() => setEvidenceDialogOpen(true)); }}>
                                             <Paperclip className="h-4 w-4 mr-2" />Attachment
                                         </DropdownMenuItem>
                                         )}
@@ -320,7 +321,7 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
                                 </DropdownMenuItem>
                             )}
                             {canDelete && (
-                                <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={handleDelete}>
+                                <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={(e) => { e.stopPropagation(); afterMenuClose(() => void handleDelete(e)); }}>
                                     <Trash2 className="h-4 w-4 mr-2" />
                                     Delete
                                 </DropdownMenuItem>
@@ -659,7 +660,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
                             <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">Created By</span>
                             <input
                                 type="text"
-                                placeholder="username..."
+                                placeholder="username…"
                                 value={filters.createdBy}
                                 onChange={e => setFilters(p => ({ ...p, createdBy: e.target.value }))}
                                 className="h-7 text-xs bg-slate-800/50 border border-slate-700 rounded px-2 text-white placeholder:text-slate-600 focus:outline-none focus:border-primary w-32"

@@ -23,7 +23,10 @@ export interface AssetSeenBeforeRow {
 export interface AssetSeenBefore {
     /** The trimmed, lowercased identifier every engagement was matched on. */
     match_key: string;
+    /** The newest matches (at most backend utils/work_queue.py SEEN_BEFORE_MAX). */
     items: AssetSeenBeforeRow[];
+    /** Matching engagements in all: more than items.length when the list was cut. */
+    total: number;
 }
 
 /** Other engagements (that the viewer can see) with an asset of the same

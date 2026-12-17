@@ -131,10 +131,10 @@ export function PresenceIndicator({ users, maxDisplay = 5 }: PresenceIndicatorPr
                             >
                                 <div className="flex flex-col gap-0.5">
                                     <p className="text-xs font-semibold flex items-center justify-between gap-2">
-                                        <span className="truncate max-w-[100px]">{user.full_name || user.username || 'Identifying...'}</span>
+                                        <span className="truncate max-w-[100px]">{user.full_name || user.username || 'Identifying…'}</span>
                                         {user.id === currentUser?.id && <span className="text-[9px] bg-indigo-500/20 text-indigo-400 px-1 rounded font-bold uppercase tracking-tighter">You</span>}
                                     </p>
-                                    <p className="text-[10px] text-slate-500 capitalize">{user.role || 'connecting...'}</p>
+                                    <p className="text-[10px] text-slate-500 capitalize">{user.role || 'connecting…'}</p>
                                 </div>
                             </TooltipContent>
                         </Tooltip>

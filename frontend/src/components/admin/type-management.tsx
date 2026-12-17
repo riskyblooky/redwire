@@ -222,7 +222,7 @@ function TypeManagerSection({ title, description, types, isLoading, error, onRet
                             className="bg-primary hover:bg-primary/90"
                         >
                             {isSaving ? (
-                                <><Spinner size="sm" className="mr-1.5" /> Saving...</>
+                                <><Spinner size="sm" className="mr-1.5" /> Saving…</>
                             ) : (
                                 editingType ? 'Save' : 'Add Type'
                             )}

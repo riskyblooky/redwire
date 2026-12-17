@@ -16,6 +16,7 @@
 'use client';
 
 import { EmptyState } from '@/components/ui/empty-state';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
 import { QueryError } from '@/components/ui/query-error';
 import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { activate } from '@/lib/a11y';
@@ -57,7 +58,6 @@ import { toast } from 'sonner';
 import { useCanEdit, useCanDelete } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
-import { Spinner } from '@/components/ui/spinner';
 import { typeBadgeStyle } from '@/lib/type-style';
 import { useTypeColor } from '@/lib/hooks/use-configurable-types';
 import Link from 'next/link';
@@ -300,9 +300,7 @@ function AssetsList() {
                     </CardHeader>
                     <CardContent>
                         {isLoading ? (
-                            <div className="flex items-center justify-center py-10">
-                                <Spinner size="xl" className="text-primary" />
-                            </div>
+                            <TableRowsSkeleton rows={10} label="Loading assets" />
                         ) : error ? (
                             <QueryError title="Couldn't load assets" error={error} onRetry={() => { void refetch(); }} />
                         ) : (

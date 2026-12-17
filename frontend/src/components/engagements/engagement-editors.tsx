@@ -172,13 +172,13 @@ export function EngagementDetailsFields<V extends EngagementDetailsValue>({
             <SectionDivider label="Overview" />
             <div className="space-y-2">
                 <Label htmlFor="description" className="text-slate-200 text-sm">Description</Label>
-                {markdown('description', 'Description', 'Brief description of the engagement...', '130px')}
+                {markdown('description', 'Description', 'Brief description of the engagement…', '130px')}
             </div>
 
             <SectionDivider label="Scope" />
             <div className="space-y-1.5">
                 <p className="text-xs text-slate-500">Systems, networks, and applications included in this engagement</p>
-                {markdown('scope', 'Scope', 'Define what is in scope (IP ranges, domains, apps, exclusions)...', '220px')}
+                {markdown('scope', 'Scope', 'Define what is in scope (IP ranges, domains, apps, exclusions)…', '220px')}
             </div>
 
             <SectionDivider label="Objectives" />
@@ -350,7 +350,7 @@ export function PhaseTimelineEditor({ engagement, dates, onChange, onGenerate, g
                         <p className="text-sm text-slate-500 italic">No phases configured yet.</p>
                         <Button onClick={onGenerate} disabled={generating} size="sm"
                             className="gap-2 mt-1">
-                            {generating ? <><Spinner /> Generating...</> : <><Plus className="h-4 w-4" /> Generate Phases</>}
+                            {generating ? <><Spinner /> Generating…</> : <><Plus className="h-4 w-4" /> Generate Phases</>}
                         </Button>
                     </div>
                 )}

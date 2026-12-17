@@ -454,7 +454,7 @@ function SkillsAdminPanel() {
                 <CardContent className="pt-4">
                     <div className="flex items-center gap-3">
                         <Input
-                            placeholder="New category name..."
+                            placeholder="New category name…"
                             value={newCatName}
                             onChange={(e) => setNewCatName(e.target.value)}
                             className="bg-slate-800 border-slate-700 text-white flex-1"
@@ -563,7 +563,7 @@ function SkillsAdminPanel() {
                         {newSkillCatId === cat.id ? (
                             <div className="flex items-center gap-2 pt-2">
                                 <Input
-                                    placeholder="New skill name..."
+                                    placeholder="New skill name…"
                                     value={newSkillName}
                                     onChange={(e) => setNewSkillName(e.target.value)}
                                     className="bg-slate-800 border-slate-700 text-white h-8 text-sm flex-1"

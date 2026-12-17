@@ -307,7 +307,7 @@ export function ClientDetailModal({
                                 <div className="flex gap-2">
                                     <Select value={selectedUserId} onValueChange={setSelectedUserId}>
                                         <SelectTrigger className="flex-1 bg-slate-800/50 border-slate-700 text-white h-9 text-sm">
-                                            <SelectValue placeholder="Select a user to grant access..." />
+                                            <SelectValue placeholder="Select a user to grant access…" />
                                         </SelectTrigger>
                                         <SelectContent>
                                             {availableUsers.map(u => (

@@ -1,6 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { serializeListQuery } from '@/lib/fetch-page';
+import { fetchAllPages } from '@/lib/fetch-all';
+import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { useGlobalPermission } from './use-permissions';
 
 // ── Types ───────────────────────────────────────────────────────
@@ -159,6 +161,18 @@ export function useInfraItems(params: {
             });
             return data;
         },
+    });
+}
+
+/** Every server, by name, page by page (pickers: one page stopped at the
+ *  endpoint's cap, so servers past it couldn't be picked). */
+export function useAllInfraItems(enabled: boolean = true) {
+    const canView = useGlobalPermission('infra_view');
+    return useQuery({
+        enabled: enabled && canView,
+        queryKey: ['infra-items', 'all'],
+        staleTime: 30_000,
+        queryFn: () => fetchAllPages<InfraItem>('/infra/items', { sort_by: 'name' }, LIST_ROW_CAPS.infraServers.max),
     });
 }
 

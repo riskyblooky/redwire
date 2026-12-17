@@ -119,12 +119,13 @@ services:
       - ./backend:/app
       - nginx_logs:/var/log/redwire-nginx
       # Read-only, for the guard tests that compare the backend with docs/,
-      # scripts/ and the frontend source (they skip without them, which let
+      # scripts/, .env.example and the frontend source (they skip without them, which let
       # docs/ADMIN_GUIDE.md drift with CI the only one noticing).
       - ./docs:/docs:ro
       - ./scripts:/scripts:ro
       - ./frontend/src:/frontend/src:ro
       - ./frontend/package.json:/frontend/package.json:ro
+      - ./.env.example:/.env.example:ro
     # --forwarded-allow-ips: trust X-Forwarded-* / X-Real-IP only from
     # private docker bridge subnets (where nginx lives), not '*' which
     # let any TCP peer claim to be the proxy. GHSA-xg53-8wgq-w9cw.

@@ -54,6 +54,7 @@ from utils import storage_tx
 from schemas.user_ref import user_ref
 
 from schemas.infra_vault import VaultAccessCheck
+from utils.partial_update import sent_fields
 
 router = APIRouter(prefix="/infra", tags=["infrastructure"])
 
@@ -329,13 +330,18 @@ async def update_infra_item(
 
     from utils.infra_lifecycle import resolve_infra_type
     from utils.collaboration import compute_changes_dict, create_activity_log
-    updates = data.model_dump(exclude_unset=True)
+    updates = sent_fields(data, required=("name", "infra_type", "status"))
     if "infra_type" in updates:
-        updates["infra_type"] = await resolve_infra_type(updates["infra_type"], db)
-    for required in ("name", "infra_type", "status"):
-        if required in updates and updates[required] is None:
-            raise HTTPException(status_code=400, detail=f"{required} can't be cleared")
+        from utils.asset_types import type_key
+        if updates["infra_type"] and item.infra_type and type_key(updates["infra_type"]) == type_key(item.infra_type):
+            # Unchanged: kept as stored, so an item whose type was removed
+            # from the configured list still saves.
+            updates["infra_type"] = item.infra_type
+        else:
+            updates["infra_type"] = await resolve_infra_type(updates["infra_type"], db)
     apply_lifecycle_rules(item, updates)
+    from utils.infra_lifecycle import reopen_on_renewal
+    reopen_on_renewal(item, updates, InfraStatus.EXPIRED.value, InfraStatus.ACTIVE.value)
     changes = compute_changes_dict(item, updates)
     if "expires_on" in changes:
         item.last_expiry_notice_days = None  # re-arm the expiry notices
@@ -895,7 +901,7 @@ async def update_infra_vault_item(
     if not vi:
         raise HTTPException(status_code=404, detail="Vault item not found")
 
-    updates = data.model_dump(exclude_unset=True)
+    updates = sent_fields(data, required=("name", "item_type"))
     # EncryptedText encrypts each bound value on commit; subsequent
     # refresh decrypts on read.
     for field, value in updates.items():

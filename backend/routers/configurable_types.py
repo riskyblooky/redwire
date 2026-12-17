@@ -75,6 +75,7 @@ async def create_type(
     await _require_write(category, current_user, db)
 
     await _check_similar_name(db, category, data.name)
+    _check_name_length(category, data.name)
 
     # Get max sort_order for this category
     max_result = await db.execute(
@@ -129,6 +130,9 @@ async def update_type(
     updates = data.model_dump(exclude_unset=True)
     if updates.get("name"):
         await _check_similar_name(db, category, updates["name"], exclude_id=ct.id)
+        _check_name_length(category, updates["name"])
+        if updates["name"] != ct.name:
+            await _carry_rename(db, category, ct.name, updates["name"])
     for key, value in updates.items():
         setattr(ct, key, value)
 
@@ -193,6 +197,32 @@ async def _check_similar_name(db: AsyncSession, category: str, name: str, exclud
         raise HTTPException(status_code=409, detail=f"'{name}' is the same type as the existing '{clash}' in '{category}'")
 
 
+# Categories whose records store the type's name in a short column.
+_NAME_COLUMN_LENGTH = {"infra": 20}
+
+
+def _check_name_length(category: str, name: str) -> None:
+    cap = _NAME_COLUMN_LENGTH.get(category)
+    if cap and len(name) > cap:
+        raise HTTPException(status_code=400, detail=f"A {category} type name can be at most {cap} characters")
+
+
+async def _carry_rename(db: AsyncSession, category: str, old: str, new: str) -> None:
+    """Infrastructure records hold their type by name and are checked
+    against the configured types on every save, so a rename moves them
+    along (servers' type, domain / server assignments' purpose); otherwise
+    they couldn't be saved until re-typed. Committed with the rename."""
+    if category != "infra":
+        return
+    from sqlalchemy import update
+    from models.infra_domain import InfraAssignment
+    from models.infra_item import InfraItem
+    await db.execute(update(InfraItem).where(InfraItem.infra_type == old).values(infra_type=new)
+                     .execution_options(synchronize_session=False))
+    await db.execute(update(InfraAssignment).where(InfraAssignment.purpose == old).values(purpose=new)
+                     .execution_options(synchronize_session=False))
+
+
 async def _check_usage(db: AsyncSession, category: str, ct: ConfigurableType) -> str | None:
     """Check if a type is in use by any entity. Returns an error message or None."""
     name = ct.name
@@ -232,6 +262,11 @@ async def _check_usage(db: AsyncSession, category: str, ct: ConfigurableType) ->
         result = await db.execute(select(CleanupArtifact).where(CleanupArtifact.artifact_type == name).limit(1))
         if result.scalar_one_or_none():
             return "cleanup items are using this type"
+    elif category == "infra":
+        from models.infra_item import InfraItem
+        result = await db.execute(select(InfraItem.id).where(InfraItem.infra_type == name).limit(1))
+        if result.scalar_one_or_none():
+            return "infrastructure items are using this type; re-type them first"
     elif category == "runbook":
         from models.runbook import Runbook
         result = await db.execute(select(Runbook).where(Runbook.runbook_type == name).limit(1))

@@ -82,6 +82,8 @@ import { type ParamSpec } from '@/lib/list-params';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { pluralize, timeAgo, formatBytes } from '@/lib/utils';
 import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
 import { QueryError } from '@/components/ui/query-error';
 import { activate } from '@/lib/a11y';
 
@@ -407,8 +409,11 @@ function Intelligence() {
                             </Select>
                         </div>
 
-                        {/* Bulk review bar */}
-                        {canEdit && items.length > 0 && (
+                        {/* Bulk review bar. While the items load, a placeholder of
+                            the same height holds its place so the list doesn't
+                            jump down when it appears. */}
+                        {canEdit && itemsLoading && <Skeleton className="h-[46px]" />}
+                        {canEdit && !itemsLoading && items.length > 0 && (
                             <div className="flex items-center gap-2 flex-wrap rounded-lg border border-slate-800 bg-slate-900/40 px-3 py-2">
                                 <Checkbox
                                     checked={allOnPageSelected}
@@ -452,9 +457,7 @@ function Intelligence() {
 
                         {/* Items Grid */}
                         {itemsLoading ? (
-                            <div className="flex items-center justify-center py-20">
-                                <Spinner size="xl" className="text-primary" />
-                            </div>
+                            <TableRowsSkeleton rows={6} header={false} rowClassName="h-[108px] rounded-xl" className="space-y-3" label="Loading intel items" />
                         ) : itemsQuery.isError ? (
                             <QueryError title="Couldn't load intel items" error={itemsQuery.error} onRetry={() => { void itemsQuery.refetch(); }} />
                         ) : items.length === 0 ? (
@@ -515,9 +518,7 @@ function Intelligence() {
                         )}
 
                         {feedsLoading ? (
-                            <div className="flex items-center justify-center py-20">
-                                <Spinner size="xl" className="text-primary" />
-                            </div>
+                            <TableRowsSkeleton rows={3} header={false} rowClassName="h-[88px] rounded-xl" className="space-y-3" label="Loading feed sources" />
                         ) : feedsQuery.isError ? (
                             <QueryError title="Couldn't load feed sources" error={feedsQuery.error} onRetry={() => { void feedsQuery.refetch(); }} />
                         ) : (
@@ -570,7 +571,7 @@ function Intelligence() {
                                 onChange={e => setNewItem({ ...newItem, title: e.target.value })}
                                 required
                                 className="bg-slate-800/50 border-slate-700 text-white"
-                                placeholder="e.g. CVE-2024-1234: Critical RCE in..."
+                                placeholder="e.g. CVE-2024-1234: Critical RCE in…"
                             />
                         </div>
                         <div className="grid grid-cols-2 gap-3">
@@ -627,7 +628,7 @@ function Intelligence() {
                                 imageScope="library"
                                 value={newItem.content}
                                 onChange={(val) => setNewItem({ ...newItem, content: val })}
-                                placeholder="Description, impact, notes..."
+                                placeholder="Description, impact, notes…"
                                 minHeight="150px"
                                 className="bg-slate-800/50 border-slate-700"
                             />
@@ -637,7 +638,7 @@ function Intelligence() {
                             <div className="flex items-center gap-2">
                                 <label className="flex items-center gap-2 px-3 py-2 rounded-md border border-dashed border-slate-700 bg-slate-800/30 hover:bg-slate-800/50 cursor-pointer transition-colors text-sm text-slate-400 flex-1">
                                     <Paperclip className="h-4 w-4" />
-                                    {pendingFiles.length > 0 ? `${pendingFiles.length} ${pluralize(pendingFiles.length, 'file')} selected` : 'Choose files...'}
+                                    {pendingFiles.length > 0 ? `${pendingFiles.length} ${pluralize(pendingFiles.length, 'file')} selected` : 'Choose files…'}
                                     <input
                                         type="file"
                                         multiple
@@ -664,7 +665,7 @@ function Intelligence() {
                         <div className="flex justify-end gap-2 pt-2">
                             <Button type="button" variant="outline" onClick={() => setCreateDialogOpen(false)} className="border-slate-700 text-slate-300 hover:bg-slate-800">Cancel</Button>
                             <Button type="submit" disabled={createItem.isPending} className="bg-primary hover:bg-primary/90 text-white">
-                                {createItem.isPending ? <><Spinner className="mr-2" /> Creating...</> : 'Create'}
+                                {createItem.isPending ? <><Spinner className="mr-2" /> Creating…</> : 'Create'}
                             </Button>
                         </div>
                     </form>
@@ -729,7 +730,7 @@ function Intelligence() {
                             <Button type="button" variant="outline" onClick={() => setAddFeedOpen(false)} className="border-slate-700 text-slate-300 hover:bg-slate-800">Cancel</Button>
                             <Button type="submit" disabled={createFeed.isPending || updateFeed.isPending} className="bg-primary hover:bg-primary/90 text-white">
                                 {createFeed.isPending || updateFeed.isPending
-                                    ? <><Spinner className="mr-2" /> Saving...</>
+                                    ? <><Spinner className="mr-2" /> Saving…</>
                                     : editingFeed ? 'Save' : 'Add Feed'}
                             </Button>
                         </div>

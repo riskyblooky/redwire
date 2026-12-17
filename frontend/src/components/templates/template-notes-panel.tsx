@@ -86,7 +86,7 @@ export function InternalNotesCard({ value, onChange, noun }: {
                     imageScope="library"
                     value={value}
                     onChange={onChange}
-                    placeholder="e.g. Capture the full request and response; confirm on a second host before reporting..."
+                    placeholder="e.g. Capture the full request and response; confirm on a second host before reporting…"
                     minHeight="120px"
                 />
             </CardContent>

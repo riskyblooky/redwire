@@ -23,6 +23,8 @@ export interface ReportTheme {
     footer_text?: string;
     page_size: string;
     is_default: boolean;
+    /** The built-in fallback theme: it can't be deleted. */
+    is_system?: boolean;
     // Deepened appearance controls (nullable; generator falls back to defaults)
     severity_critical_color?: string | null;
     severity_high_color?: string | null;

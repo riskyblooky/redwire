@@ -210,7 +210,7 @@ export function ApiTokensCard() {
                                 disabled={creating || !newName.trim() || (isLocal && !newPassword) || (isLocal && totpEnabled && newTotpCode.length !== 6)}
                                 className="bg-primary hover:bg-primary/90"
                             >
-                                {creating ? 'Creating...' : 'Create Token'}
+                                {creating ? 'Creating…' : 'Create Token'}
                             </Button>
                         </div>
                     </div>
@@ -218,7 +218,7 @@ export function ApiTokensCard() {
 
                 {/* Token list */}
                 {loading ? (
-                    <p className="text-slate-500 text-sm">Loading tokens...</p>
+                    <p className="text-slate-500 text-sm">Loading tokens…</p>
                 ) : tokens.length === 0 ? (
                     <p className="text-slate-500 text-sm">No API tokens yet.</p>
                 ) : (() => {

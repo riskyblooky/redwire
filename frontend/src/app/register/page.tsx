@@ -251,7 +251,7 @@ export default function RegisterPage() {
             return;
         }
         setIsLoading(true);
-        setStatusText('Validating registration code...');
+        setStatusText('Validating registration code…');
 
         try {
             await api.post('/auth/register', {
@@ -315,7 +315,7 @@ export default function RegisterPage() {
 
                     {optionsLoading ? (
                         <div className="px-6 pt-4 pb-4 text-center">
-                            <p className="text-[11px] font-mono text-white/30">Checking...</p>
+                            <p className="text-[11px] font-mono text-white/30">Checking…</p>
                         </div>
                     ) : closed ? (
                         <div className="px-6 pt-3 pb-4 space-y-4">
@@ -417,7 +417,7 @@ export default function RegisterPage() {
                         <div className="pt-1">
                             <GlowButton type="submit" disabled={isLoading || !rulesMet}>
                                 <Zap className="w-3.5 h-3.5" />
-                                {isLoading ? 'Processing...' : 'Register Operator'}
+                                {isLoading ? 'Processing…' : 'Register Operator'}
                             </GlowButton>
                         </div>
 

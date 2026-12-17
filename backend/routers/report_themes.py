@@ -97,7 +97,6 @@ async def update_report_theme(
     """Update a report theme. Admin/Team Lead only."""
     await require_global_permission(Permission.MANAGE_REPORT_THEMES, current_user, db, "manage report themes")
     update_data = data.model_dump(exclude_unset=True)
-    _check_default_flag_permission(current_user, bool(update_data.get("is_default")))
 
     result = await db.execute(
         select(ReportTheme).where(ReportTheme.id == theme_id)
@@ -105,6 +104,9 @@ async def update_report_theme(
     theme = result.scalar_one_or_none()
     if not theme:
         raise HTTPException(status_code=404, detail="Report theme not found")
+    # Only making a theme the default is gated: re-sending the flag it
+    # already has (the editor sends the whole form) is no change.
+    _check_default_flag_permission(current_user, bool(update_data.get("is_default")) and not theme.is_default)
 
     # If marking as default, unset other defaults
     if update_data.get("is_default"):

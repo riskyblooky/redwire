@@ -122,6 +122,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { track } from '@/lib/usage-features';
 import { ENGAGEMENT_PHASE } from '@/lib/engagement-phase';
 import { QueryError } from '@/components/ui/query-error';
+import { Skeleton } from '@/components/ui/skeleton';
+import { afterMenuClose } from '@/lib/after-menu-close';
 
 
 // Status-to-phase index mapping for on-time/late calculation
@@ -208,10 +210,10 @@ export default function PlanningPage() {
     }, [selectedEngagement]);
 
     // Data hooks
-    const { data: proposedEngagements = [] } = useProposedEngagements();
+    const { data: proposedEngagements = [], isLoading: proposedLoading, isError: proposedFailed } = useProposedEngagements();
     const { data: engagementTypes = [] } = useEngagementTypes();
     const { data: clients = [] } = useClients();
-    const { data: focusFit = [] } = useFocusFit();
+    const { data: focusFit = [], isLoading: focusFitLoading, isError: focusFitFailed } = useFocusFit();
     // The permission the focus-fit endpoint uses to return every user's matches.
     const isManageRole = useGlobalPermission('view_all_skill_profiles');
 
@@ -815,21 +817,24 @@ export default function PlanningPage() {
                     </div>
                 </>} />
 
-                {/* Metrics */}
+                {/* Metrics. A count whose query is loading shows a placeholder,
+                    one whose query failed shows "—" (never a misleading 0). */}
                 <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
                     {[
-                        { label: 'Proposed', value: metrics.proposed, sub: 'pending approval', icon: Sparkles, iconBg: 'bg-teal-500/10', iconColor: 'text-teal-400', clickable: false },
-                        { label: 'Upcoming', value: metrics.upcoming, sub: 'being scoped', icon: CalendarDays, iconBg: 'bg-amber-500/10', iconColor: 'text-amber-400', clickable: false },
-                        { label: 'Active', value: metrics.active, sub: 'planning to reporting', icon: Target, iconBg: 'bg-purple-500/10', iconColor: 'text-purple-400', clickable: false },
-                        { label: 'Behind Schedule', value: metrics.late, sub: 'need attention', icon: AlertTriangle, iconBg: metrics.late > 0 ? 'bg-red-500/10' : 'bg-slate-800', iconColor: metrics.late > 0 ? 'text-red-400' : 'text-slate-500', clickable: false },
+                        { label: 'Proposed', value: metrics.proposed, loading: proposedLoading, failed: proposedFailed, sub: 'pending approval', icon: Sparkles, iconBg: 'bg-teal-500/10', iconColor: 'text-teal-400', clickable: false },
+                        { label: 'Upcoming', value: metrics.upcoming, loading: isLoading, failed: engagementsFailed, sub: 'being scoped', icon: CalendarDays, iconBg: 'bg-amber-500/10', iconColor: 'text-amber-400', clickable: false },
+                        { label: 'Active', value: metrics.active, loading: isLoading, failed: engagementsFailed, sub: 'planning to reporting', icon: Target, iconBg: 'bg-purple-500/10', iconColor: 'text-purple-400', clickable: false },
+                        { label: 'Behind Schedule', value: metrics.late, loading: isLoading, failed: engagementsFailed, sub: 'need attention', icon: AlertTriangle, iconBg: metrics.late > 0 ? 'bg-red-500/10' : 'bg-slate-800', iconColor: metrics.late > 0 ? 'text-red-400' : 'text-slate-500', clickable: false },
                         {
                             label: 'Growth Fit',
                             value: growthFitCount,
+                            loading: focusFitLoading || isLoading,
+                            failed: focusFitFailed || engagementsFailed,
                             sub: isManageRole ? 'matches across team' : 'matches your focus',
                             icon: Target,
                             iconBg: growthFitCount > 0 ? 'bg-fuchsia-500/10' : 'bg-slate-800',
                             iconColor: growthFitCount > 0 ? 'text-fuchsia-400' : 'text-slate-500',
-                            clickable: growthFitCount > 0,
+                            clickable: growthFitCount > 0 && !focusFitFailed && !engagementsFailed,
                             active: growthFitOnly,
                         },
                     ].map(m => {
@@ -847,9 +852,15 @@ export default function PlanningPage() {
                                 <div className="flex items-center justify-between">
                                     <div>
                                         <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">{m.label}</p>
-                                        <p className={cn("text-2xl font-black mt-1", m.label === 'Behind Schedule' && m.value > 0 ? 'text-red-400' : 'text-white')}>{m.value}</p>
-                                        <p className="text-[10px] text-slate-600 mt-0.5">
-                                            {m.active ? 'click to clear filter' : m.sub}
+                                        {m.loading ? (
+                                            <Skeleton className="h-8 w-10 mt-1" />
+                                        ) : m.failed ? (
+                                            <p className="text-2xl font-black mt-1 text-slate-500" title="Couldn't load this count">—</p>
+                                        ) : (
+                                            <p className={cn("text-2xl font-black mt-1", m.label === 'Behind Schedule' && m.value > 0 ? 'text-red-400' : 'text-white')}>{m.value}</p>
+                                        )}
+                                        <p className={cn("text-[10px] mt-0.5", m.failed && !m.loading ? 'text-red-400/80' : 'text-slate-600')}>
+                                            {m.failed && !m.loading ? "couldn't load" : m.active ? 'click to clear filter' : m.sub}
                                         </p>
                                     </div>
                                     <div className={cn("h-10 w-10 rounded-lg flex items-center justify-center", m.iconBg)}>
@@ -1388,7 +1399,7 @@ export default function PlanningPage() {
                                                                     <Pencil className="h-4 w-4 mr-2" /> Edit
                                                                 </DropdownMenuItem>
                                                                 <DropdownMenuSeparator />
-                                                                <DropdownMenuItem onClick={() => handleDelete(selectedEngagement.id)} className="text-red-400 focus:text-red-400">
+                                                                <DropdownMenuItem onClick={() => afterMenuClose(() => handleDelete(selectedEngagement.id))} className="text-red-400 focus:text-red-400">
                                                                     <Trash2 className="h-4 w-4 mr-2" /> Delete
                                                                 </DropdownMenuItem>
                                                             </DropdownMenuContent>
@@ -1458,7 +1469,7 @@ export default function PlanningPage() {
                                                 const c = clients.find((c) => c.id === val);
                                                 setNewEngagement({ ...newEngagement, client_id: val, client_name: c?.name || '' });
                                             }}>
-                                            <SelectTrigger className="bg-slate-800 border-slate-700"><SelectValue placeholder="Select client..." /></SelectTrigger>
+                                            <SelectTrigger className="bg-slate-800 border-slate-700"><SelectValue placeholder="Select client…" /></SelectTrigger>
                                             <SelectContent className="bg-slate-800 border-slate-700">
                                                 {clients.map((c) => (
                                                     <SelectItem key={c.id} value={c.id} className="text-white">{c.name}</SelectItem>
@@ -1470,7 +1481,7 @@ export default function PlanningPage() {
                                         <Label>Type</Label>
                                         <Select value={newEngagement.engagement_type}
                                             onValueChange={(val) => setNewEngagement({ ...newEngagement, engagement_type: val })}>
-                                            <SelectTrigger className="bg-slate-800 border-slate-700"><SelectValue placeholder="Select type..." /></SelectTrigger>
+                                            <SelectTrigger className="bg-slate-800 border-slate-700"><SelectValue placeholder="Select type…" /></SelectTrigger>
                                             <SelectContent className="bg-slate-800 border-slate-700">
                                                 {engagementTypes.map((t) => (
                                                     <SelectItem key={t.name} value={t.name} className="text-white">{t.description || t.name}</SelectItem>
@@ -1497,14 +1508,14 @@ export default function PlanningPage() {
                                     <Label>Description</Label>
                                     <Input value={newEngagement.description}
                                         onChange={e => setNewEngagement({ ...newEngagement, description: e.target.value })}
-                                        placeholder="Brief scope or notes..." className="bg-slate-800 border-slate-700" />
+                                        placeholder="Brief scope or notes…" className="bg-slate-800 border-slate-700" />
                                 </div>
                             </div>
                             <DialogFooter>
                                 <Button type="button" variant="outline" onClick={() => setCreateDialogOpen(false)} className="border-slate-700">Cancel</Button>
                                 <Button type="submit" className="bg-primary hover:bg-primary/90" disabled={createEngagement.isPending}>
                                     {createEngagement.isPending
-                                        ? <><Spinner className="mr-2" /> Creating...</>
+                                        ? <><Spinner className="mr-2" /> Creating…</>
                                         : <><Sparkles className="h-4 w-4 mr-2" /> Create Proposal</>}
                                 </Button>
                             </DialogFooter>

@@ -5,7 +5,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
 import type { ListEnvelope } from '@/lib/fetch-page';
 import type { TemplateStatus } from '../types';
-import { fetchAllPages } from '../fetch-all';
 
 export interface FindingTemplate {
     id: string;
@@ -88,17 +87,6 @@ export function useFindingTemplatesPaged(params: TemplatePageParams = {}) {
         },
         placeholderData: (prev) => prev, // keep current page visible while the next loads
         staleTime: 30_000,
-    });
-}
-
-export function useFindingTemplates(category?: string) {
-    return useQuery({
-        queryKey: ['finding-templates', category],
-        queryFn: async () => {
-            // Every page: the template picker stopped at the default 100.
-            return fetchAllPages<FindingTemplate>('/finding-templates', category ? { category } : {});
-        },
-        staleTime: 60_000,
     });
 }
 

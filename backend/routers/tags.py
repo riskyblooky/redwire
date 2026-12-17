@@ -273,7 +273,7 @@ async def merge_tag(
     if not await has_global_permission(current_user, Permission.MANAGE_TAGS, db):
         raise permission_denied(Permission.MANAGE_TAGS, "merge tags")
     if body.into_tag_id == tag_id:
-        raise HTTPException(status_code=422, detail="A tag can't be merged into itself")
+        raise HTTPException(status_code=400, detail="A tag can't be merged into itself")
 
     from models.associations import EngagementTag, FindingTag, TestCaseTag
 
@@ -288,7 +288,7 @@ async def merge_tag(
         raise HTTPException(status_code=404, detail="Target tag not found")
     if source.entity_type != target.entity_type:
         raise HTTPException(
-            status_code=422,
+            status_code=400,
             detail=f"'{source.name}' is a {source.entity_type} tag and '{target.name}' a "
                    f"{target.entity_type} tag; only tags of the same kind can be merged",
         )

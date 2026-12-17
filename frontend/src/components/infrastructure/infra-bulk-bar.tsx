@@ -63,7 +63,7 @@ export function InfraBulkBar({ kind, selected, statuses, onClear }: {
     const setStatus = async (status: string) => {
         const label = statuses.find(s => s.value === status)?.label ?? status;
         if (!await confirm({
-            title: `Set status to ${label}`,
+            title: `Set Status to ${label}`,
             description: `Set ${count} ${pluralize(count, noun)} to ${label}?`,
             confirmLabel: 'Set status',
         })) return;
@@ -72,7 +72,7 @@ export function InfraBulkBar({ kind, selected, statuses, onClear }: {
 
     const endAssignments = async () => {
         if (!await confirm({
-            title: 'End assignments',
+            title: 'End Assignments',
             description: `End the current engagement assignments of ${count} ${pluralize(count, noun)} today? `
                 + 'Assignments on engagements you can\'t view are left alone.',
             confirmLabel: 'End assignments',

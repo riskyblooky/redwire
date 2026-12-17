@@ -93,6 +93,7 @@ import { CardGridSkeleton, TableRowsSkeleton } from '@/components/ui/skeletons';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
+import { afterMenuClose } from '@/lib/after-menu-close';
 
 interface VaultTabProps {
     engagementId: string;
@@ -220,23 +221,23 @@ const VaultItemCard = ({
                         </DropdownMenuTrigger>
                         <DropdownMenuContent className="bg-slate-900 border-slate-800 text-white">
                             {canEditVault && (
-                                <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={() => onEdit(item)}>
+                                <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={() => afterMenuClose(() => onEdit(item))}>
                                     <Plus className="h-4 w-4 mr-2" />
                                     Edit Details
                                 </DropdownMenuItem>
                             )}
-                            <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={() => onLink(item)}>
+                            <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={() => afterMenuClose(() => onLink(item))}>
                                 <Link2 className="h-4 w-4 mr-2" />
                                 Link Resources
                             </DropdownMenuItem>
-                            <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={() => setChainOpen(true)}>
+                            <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={() => afterMenuClose(() => setChainOpen(true))}>
                                 <GitBranch className="h-4 w-4 mr-2" />
                                 Attack Chain
                             </DropdownMenuItem>
                             <PinMenuItem kind="vault_item" id={item.id} label={item.name} engagementId={engagementId} engagementName={engagementName}
                                 className="text-slate-300 focus:bg-slate-800/50 focus:text-white" />
                             {canDeleteVault && (
-                                <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={() => handleDeleteItem(item.id)}>
+                                <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={() => afterMenuClose(() => handleDeleteItem(item.id))}>
                                     <Trash2 className="h-4 w-4 mr-2" />
                                     Delete Permanent
                                 </DropdownMenuItem>
@@ -653,14 +654,14 @@ const VaultItemRow = ({
                     </DropdownMenuTrigger>
                     <DropdownMenuContent className="bg-slate-900 border-slate-800 text-white">
                         {canEditVault && (
-                            <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={() => onEdit(item)}>
+                            <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={() => afterMenuClose(() => onEdit(item))}>
                                 <Plus className="h-4 w-4 mr-2" /> Edit Details
                             </DropdownMenuItem>
                         )}
-                        <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={() => onLink(item)}>
+                        <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={() => afterMenuClose(() => onLink(item))}>
                             <Link2 className="h-4 w-4 mr-2" /> Link Resources
                         </DropdownMenuItem>
-                        <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={() => setChainOpen(true)}>
+                        <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={() => afterMenuClose(() => setChainOpen(true))}>
                             <GitBranch className="h-4 w-4 mr-2" /> Attack Chain
                         </DropdownMenuItem>
                         <PinMenuItem kind="vault_item" id={item.id} label={item.name} engagementId={engagementId} engagementName={engagementName}
@@ -681,7 +682,7 @@ const VaultItemRow = ({
                             </DropdownMenuItem>
                         )}
                         {canDeleteVault && (
-                            <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={() => handleDeleteItem(item.id)}>
+                            <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={() => afterMenuClose(() => handleDeleteItem(item.id))}>
                                 <Trash2 className="h-4 w-4 mr-2" /> Delete
                             </DropdownMenuItem>
                         )}
@@ -1160,7 +1161,7 @@ export function VaultTab({ engagementId }: VaultTabProps) {
                         <div className="space-y-4 py-4">
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <Label>Item Name</Label>
+                                    <Label>Item Name *</Label>
                                     <Input
                                         value={newItem.name}
                                         onChange={(e) => setNewItem({ ...newItem, name: e.target.value })}

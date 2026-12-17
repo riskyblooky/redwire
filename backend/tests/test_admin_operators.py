@@ -168,7 +168,7 @@ async def test_bulk_group_add_and_remove(client, db_session, make_user, authenti
     evs = await _events(db_session, "user_updated")
     assert len(evs) == 3 and all(e.details["via"] == "bulk" and "groups" in e.details["changes"] for e in evs)
 
-    assert (await _bulk(client, "add_group", [a.id])).status_code == 422
+    assert (await _bulk(client, "add_group", [a.id])).status_code == 400
     assert (await _bulk(client, "add_group", [a.id], group_id=str(uuid.uuid4()))).status_code == 404
 
 

@@ -256,11 +256,17 @@ async def _engagement(ctx: DraftContext, rid: str, db, user) -> None:
 async def _findings_summary(ctx: DraftContext, engagement_id: str, db) -> None:
     from models.finding import Finding
     from utils.reports.content import SEVERITY_ORDER, _severity_rank
+    from utils.status_roles import finding_statuses
+    # As the report: findings in an 'excluded' status (Withdrawn) are left out.
+    excluded = list((await finding_statuses(db)).excluded)
+    scope = [Finding.engagement_id == engagement_id]
+    if excluded:
+        scope.append(Finding.status.not_in(excluded))
     by_sev = dict((await db.execute(
-        select(Finding.severity, func.count()).where(Finding.engagement_id == engagement_id)
+        select(Finding.severity, func.count()).where(*scope)
         .group_by(Finding.severity))).all())
     by_status = dict((await db.execute(
-        select(Finding.status, func.count()).where(Finding.engagement_id == engagement_id)
+        select(Finding.status, func.count()).where(*scope)
         .group_by(Finding.status))).all())
     total = sum(by_sev.values())
     counts = {_v(k): n for k, n in by_sev.items()}
@@ -271,7 +277,7 @@ async def _findings_summary(ctx: DraftContext, engagement_id: str, db) -> None:
         return
     rows = (await db.execute(
         select(Finding.title, Finding.severity, Finding.cvss_score, Finding.description)
-        .where(Finding.engagement_id == engagement_id))).all()
+        .where(*scope))).all()
     rows.sort(key=lambda r: (_severity_rank(r.severity), r.cvss_score or 0), reverse=True)
     top = [f"- [{_v(r.severity)}] {_one_line(r.title, 200)}: {_one_line(r.description, 200)}"
            for r in rows[:TOP_FINDINGS]]

@@ -101,6 +101,8 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
     );
     const hasConcurrentEditor = otherEditors.length > 0;
     const [templateOpen, setTemplateOpen] = useState(false);
+    // The template applied here: the save re-links the test case to it.
+    const [appliedTemplateId, setAppliedTemplateId] = useState<string | undefined>(undefined);
     const [isDirty, setIsDirty] = useState(false);
 
     const getBackPath = () => returnEngagementId
@@ -199,6 +201,7 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
                     ? template.attack_technique_ids
                     : prev.attack_technique_ids,
             }));
+            setAppliedTemplateId(template.id);
             setIsDirty(true);
         }
     };
@@ -231,6 +234,7 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
                 ...formData,
                 classification_level: formData.classification_level || null,
                 classification_suffix: formData.classification_suffix || null,
+                template_id: appliedTemplateId,
             });
             setIsDirty(false);
             await Promise.all(Object.values(surfaceRefs.current).map((h) => h?.refreshAnchors()));
@@ -300,7 +304,7 @@ export default function EditTestCasePage({ params }: { params: Promise<{ id: str
                             className="bg-slate-900/50 border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white"
                         >
                             <BookOpen className="h-4 w-4 mr-2" />
-                            Override with Template...
+                            Override with Template…
                         </Button>
                     </div>
                 </div>

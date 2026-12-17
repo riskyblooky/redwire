@@ -61,6 +61,9 @@ class AssetSeenBefore(ResponseModel):
     #: The comparison form every engagement was matched on.
     match_key: str
     items: List[AssetSeenBeforeRow]
+    #: Matching engagements in all; more than ``items`` when the list was cut
+    #: to the newest (utils.work_queue.SEEN_BEFORE_MAX).
+    total: int = 0
 
 
 # ── My queue ────────────────────────────────────────────────────────────

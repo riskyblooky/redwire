@@ -140,7 +140,7 @@ export default function ResetPasswordPage() {
                             <div className="space-y-6">
                                 <div className="px-3 py-4 bg-green-500/10 border border-green-500/20 rounded-lg text-center">
                                     <p className="text-sm font-mono text-green-400 leading-relaxed mb-2">{successMsg}</p>
-                                    <p className="text-xs font-mono text-white/40">Redirecting to login...</p>
+                                    <p className="text-xs font-mono text-white/40">Redirecting to login…</p>
                                 </div>
                                 <Link
                                     href="/login"
@@ -189,7 +189,7 @@ export default function ResetPasswordPage() {
                                     <div className="absolute inset-0 bg-gradient-to-r from-red-700 via-red-500 to-red-700 hover:from-red-600 hover:to-red-600 transition-colors" />
                                     <div className="absolute inset-0 rounded-lg border border-white/10" />
                                     <span className="relative z-10 flex items-center justify-center gap-2">
-                                        {isLoading ? 'Processing...' : 'Reset Password'}
+                                        {isLoading ? 'Processing…' : 'Reset Password'}
                                     </span>
                                 </button>
                                 
@@ -202,7 +202,7 @@ export default function ResetPasswordPage() {
                         )}
                     </div>
 
-                    <StatusLine text={successMsg ? 'Password established' : isLoading ? 'Updating...' : errorMsg ? 'Action required' : 'Awaiting input'} variant={successMsg ? 'success' : isLoading ? 'active' : errorMsg ? 'error' : 'idle'} />
+                    <StatusLine text={successMsg ? 'Password established' : isLoading ? 'Updating…' : errorMsg ? 'Action required' : 'Awaiting input'} variant={successMsg ? 'success' : isLoading ? 'active' : errorMsg ? 'error' : 'idle'} />
                 </div>
             </div>
         </div>

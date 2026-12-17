@@ -597,6 +597,21 @@ async def _resolve_client_scope(client_id: str, include_descendants: bool, db: A
     return await get_descendant_client_ids(db, {client_id})
 
 
+def _mttr_population(eng_ids, statuses) -> list:
+    """The findings MTTR averages over, here and in the client analytics
+    (utils/client_analytics.remediation): fixed, with a close time."""
+    from models.finding import Finding
+    return [Finding.engagement_id.in_(eng_ids), Finding.status.in_(list(statuses.fixed)),
+            Finding.closed_at.isnot(None), Finding.created_at.isnot(None)]
+
+
+def _mttr_days_avg():
+    """Mean days from created to closed (a close before the create counts
+    as 0, as in the analytics)."""
+    from models.finding import Finding
+    return func.avg(func.greatest(func.extract("epoch", Finding.closed_at - Finding.created_at), 0) / 86400.0)
+
+
 async def _build_engagement_summaries(client_ids: set[str], db: AsyncSession, *,
                                       engagement_ids: Optional[list[str]] = None) -> List[EngagementSummary]:
     """Aggregate per-engagement metrics for the given clients (or, with
@@ -660,17 +675,8 @@ async def _build_engagement_summaries(client_ids: set[str], db: AsyncSession, *,
 
     # Second query: average MTTR (in days) per engagement, over fixed findings
     mttr_rows = await db.execute(
-        select(
-            Finding.engagement_id,
-            func.avg(
-                func.extract("epoch", Finding.closed_at - Finding.created_at) / 86400.0
-            ),
-        )
-        .where(
-            Finding.engagement_id.in_(eng_ids),
-            Finding.status.in_(list(statuses.fixed)),
-            Finding.closed_at.isnot(None),
-        )
+        select(Finding.engagement_id, _mttr_days_avg())
+        .where(*_mttr_population(eng_ids, statuses))
         .group_by(Finding.engagement_id)
     )
     mttr_by_eng = {eid: (float(avg) if avg is not None else None) for eid, avg in mttr_rows.all()}
@@ -731,14 +737,15 @@ async def get_client_stats(
         closed_total += s.closed_findings
         finding_total += s.finding_count
 
-    # Aggregate MTTR weighted by closed-finding count per engagement
-    weighted_total = 0.0
-    weight = 0
-    for s in summaries:
-        if s.mttr_days is not None and s.closed_findings > 0:
-            weighted_total += s.mttr_days * s.closed_findings
-            weight += s.closed_findings
-    overall_mttr = (weighted_total / weight) if weight else None
+    # Client MTTR: the mean over every fixed finding in scope, the same
+    # population and definition as each engagement's MTTR and as the
+    # analytics' overall and per-severity MTTR. (Weighting engagement
+    # means by their resolved count, as before, also counted findings
+    # closed without a fix, e.g. accepted risk, which no MTTR includes.)
+    statuses = await status_roles.finding_statuses(db)
+    overall = (await db.execute(
+        select(_mttr_days_avg()).where(*_mttr_population([s.id for s in summaries], statuses)))).scalar()
+    overall_mttr = float(overall) if overall is not None else None
 
     start_dates = [s.start_date for s in summaries if s.start_date]
     return ClientStatsResponse(

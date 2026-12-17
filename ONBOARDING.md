@@ -16,7 +16,7 @@ a single developer for internal/production use. It manages the full lifecycle of
 offensive-security engagements:
 
 engagements → assets/infra → findings (CVSS-scored) → evidence → credential vault
-→ cleanup artifacts → runbooks → test cases → reporting (PDF/Markdown/HTML/JSON) → team
+→ cleanup artifacts → runbooks → test cases → reporting (PDF/HTML/Markdown/Word/JSON) → team
 collaboration, with an MCP server and a plugin system layered on top.
 
 Companion docs at repo root:
@@ -164,6 +164,41 @@ Other app wiring:
   `src/lib/severity.ts` (Critical=red-500, High=orange-500, Medium=yellow-500, Low=blue-400, Info=slate-400).
 - Route gating is via `has_session` cookie in `middleware.ts` + the `use-navigation-guard` hook.
 
+### Page building blocks (use these; Vitest guards check several of them)
+
+- **App shell.** `AppShellHost` (`components/layout/dashboard-layout.tsx`) is mounted once in
+  `providers.tsx` and stays up across navigations (sidebar state, reminders, nav permissions).
+  Pages still wrap themselves in `<DashboardLayout>`, which is a pass-through under the host — keep
+  doing that, and don't add per-page shell state.
+- **Loading and failure.** A screen that reads a query's `isLoading` must also handle `isError`:
+  `if (q.isLoading) return <Skeleton…/>; if (q.isError) return <QueryError error={q.error}
+  onRetry={() => q.refetch()} />;` (`components/ui/query-error.tsx`; `compact` inside cards/widgets;
+  no Retry on 403/404). Never let a failed load render as an empty list or a blank form that can be
+  saved back. Guard: `lib/__tests__/query-error-guard.test.ts` (justified exceptions in its `ALLOWED`).
+- **Skeletons, not spinners.** While a list or record loads, draw placeholders the size of the real
+  content so nothing jumps: `TableRowsSkeleton`, `CardGridSkeleton`, `DetailHeaderSkeleton`, `DetailPageSkeleton` (a whole record page) in
+  `components/ui/skeletons.tsx` (built on `components/ui/skeleton.tsx`). Size `rows` /
+  `rowClassName` / `cardClassName` to the real rows; reserve height for late-arriving bars and counts.
+- **Server-paged lists.** `useListParams` keeps filters / sort / page in the URL; `useListPaging`
+  (`lib/hooks/use-list-paging.ts`) turns them into the request window (`paging.request` →
+  `{skip, limit}`) and the pager props (`{...paging.pager}` → `<ListPagination>`), in the user's
+  pages / infinite-scroll mode. Always pass `maxRows: LIST_ROW_CAPS.<list>.max`
+  (`lib/list-row-caps.ts`, one entry per list naming its routes): it must not exceed the endpoint's
+  `limit` cap. Guards: `lib/__tests__/list-row-caps.test.ts` and `backend/tests/test_list_row_caps.py`.
+  Where a list is capped some other way (a picker, a "first N"), say so in the UI — no silent cut-offs.
+- **Saved views.** Global lists (findings, test cases, assets, engagements) render
+  `<SavedViewsBar resource="…" explicit={{ sort, dir }} />` (`components/lists/saved-views-bar.tsx`,
+  hooks in `lib/hooks/use-saved-views.ts`). A view is the list's URL query; pass in `explicit` any
+  state the URL omits because it equals the browser default, or the view won't keep it.
+- **Page reminders.** `<PageReminder slot="page.findings" />` (`components/page-reminder.tsx`) draws
+  the admin-set banner for that slot, or nothing. Slots are declared in `backend/utils/page_reminders.py`
+  (`SLOTS`: `page.*` and `engagement.<tab>`); the shell loads them all before showing the page.
+- **Menus that open dialogs.** A `DropdownMenuItem` / `ContextMenuItem` whose handler opens a Dialog,
+  AlertDialog or confirm must defer it until the menu has closed:
+  `onSelect={() => afterMenuClose(() => setOpen(true))}` (`lib/after-menu-close.ts`). Opened
+  synchronously, Radix leaves `pointer-events: none` on `<body>` after the dialog closes and the page
+  stops taking clicks. `RowActionsMenu` already defers its actions. Guarded by a Vitest test.
+
 ---
 
 ## 8. Feature areas → where the code lives
@@ -283,7 +318,7 @@ Auto-loaded by topic; also invocable explicitly. Start here for any task:
 | `git-workflow` | commits, branching, deploy zip |
 | `prod-build` | prod compose, deploy script, SSL, backup/restore |
 | `troubleshooting` | runtime errors, build/startup failures, object-store/vault/Nginx symptoms |
-| `testing` | the backend pytest suite (~1,470 tests) and how to add to it |
+| `testing` | the backend pytest suite (~2,800 tests), the frontend Vitest suite (~700) and how to add to them |
 
 ---
 
@@ -297,5 +332,7 @@ Auto-loaded by topic; also invocable explicitly. Start here for any task:
 - **`.claude/` is gitignored** — skills and this repo's agent config are *not* shared via git
   (this file, `ONBOARDING.md`, lives at root precisely so it is).
 - **The backend suite lives in `backend/tests/`** and runs against the dev stack's Postgres
-  (see the `testing` skill). The frontend has no unit tests; CI typechecks and lints it.
+  (see the `testing` skill). The frontend has a Vitest suite (~700 tests in
+  `frontend/src/**/__tests__/`), many of them static guards that scan the source (QueryError
+  handling, list row caps, menu → dialog deferral); CI typechecks, lints and runs it.
 ```

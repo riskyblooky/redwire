@@ -253,7 +253,7 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
                     <button
                         type="button"
                         onClick={() => { setAiOpen(true); setTimeout(() => aiInputRef.current?.focus(), 100); }}
-                        className="flex-1 min-w-0 flex items-center gap-2 px-3 py-2 text-xs text-slate-500 hover:text-violet-400 hover:bg-slate-900/50 transition-colors"
+                        className="flex-1 min-w-0 flex items-center gap-2 px-3 py-2 text-xs text-slate-500 hover:text-primary hover:bg-slate-900/50 transition-colors"
                     >
                         <Sparkles className="h-3.5 w-3.5" />
                         <span className="truncate">Ask AI for help with this {fieldContext?.fieldName?.toLowerCase() || 'field'}...</span>
@@ -263,7 +263,7 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
             ) : (
                 <div className="bg-slate-950/60 backdrop-blur-sm flex flex-col flex-1 min-h-0">
                     <div className="flex items-center justify-between px-3 py-1.5 border-b border-slate-800/60">
-                        <span className="text-[11px] font-semibold text-violet-400 flex items-center gap-1.5">
+                        <span className="text-[11px] font-semibold text-primary flex items-center gap-1.5">
                             <Sparkles className="h-3 w-3" /> AI Assistant
                             {aiStatus?.model && <span className="text-slate-600 font-normal">· {aiStatus.model}</span>}
                         </span>
@@ -307,7 +307,7 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
                             <div key={i} className={cn(
                                 "text-xs rounded-lg px-3 py-2 max-w-[90%]",
                                 msg.role === 'user'
-                                    ? 'bg-violet-500/10 text-violet-200 border border-violet-500/20 ml-auto'
+                                    ? 'bg-primary/10 text-primary border border-primary/20 ml-auto'
                                     : 'bg-slate-800/60 text-slate-300 border border-slate-700/40'
                             )}>
                                 {msg.content ? (
@@ -319,7 +319,7 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
                                         {aiToolActivity ? (
                                             <><Database className="h-3 w-3 text-cyan-400" /><span className="text-cyan-300">{aiToolActivity}</span></>
                                         ) : (
-                                            <><Sparkles className="h-3 w-3 text-violet-400" /><span>Thinking</span></>
+                                            <><Sparkles className="h-3 w-3 text-primary" /><span>Thinking</span></>
                                         )}
                                         <AiThinkingDots />
                                     </div>
@@ -330,7 +330,7 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
                                     <button
                                         type="button"
                                         onClick={() => handleInsertAiResponse(msg.content, msg.replaceRange)}
-                                        className="flex items-center gap-1 mt-1.5 text-[10px] text-violet-400 hover:text-violet-300 transition-colors"
+                                        className="flex items-center gap-1 mt-1.5 text-[10px] text-primary hover:text-primary/80 transition-colors"
                                     >
                                         <ClipboardPaste className="h-3 w-3" /> {msg.replaceRange ? 'Replace selection' : 'Insert into editor'}
                                     </button>
@@ -341,13 +341,13 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
 
                     {aiSelection && (
                         <div className="flex items-center gap-1.5 px-3 pt-2 pb-0.5">
-                            <span className="inline-flex items-center gap-1.5 rounded-md border border-violet-500/30 bg-violet-500/10 px-2 py-1 text-[10px] text-violet-300">
+                            <span className="inline-flex items-center gap-1.5 rounded-md border border-primary/30 bg-primary/10 px-2 py-1 text-[10px] text-primary">
                                 <TextSelect className="h-3 w-3" />
                                 Working on selection ({aiSelection.text.length} chars)
                                 <button aria-label="Use the whole field instead"
                                     type="button"
                                     onClick={() => setAiSelection(null)}
-                                    className="ml-0.5 text-violet-400/70 hover:text-violet-200"
+                                    className="ml-0.5 text-primary/70 hover:text-primary"
                                     title="Use the whole field instead"
                                 >
                                     <X className="h-3 w-3" />
@@ -365,14 +365,14 @@ export function AiAssistantPanel({ editor, fieldContext, maxHeight }: AiAssistan
                             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleAiSend(); } }}
                             placeholder={`Ask about ${fieldContext?.fieldName?.toLowerCase() || 'this field'}...`}
                             disabled={aiStreaming}
-                            className="flex-1 bg-slate-900/60 border border-slate-700/50 rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-violet-500/50 transition-colors disabled:opacity-50"
+                            className="flex-1 bg-slate-900/60 border border-slate-700/50 rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-primary/50 transition-colors disabled:opacity-50"
                         />
                         <button
                             type="button"
                             aria-label="Send"
                             onClick={handleAiSend}
                             disabled={aiStreaming || !aiInput.trim()}
-                            className="p-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white disabled:opacity-30 disabled:hover:bg-violet-600 transition-colors"
+                            className="p-1.5 rounded-lg bg-primary hover:bg-primary/90 text-white disabled:opacity-30 disabled:hover:bg-primary transition-colors"
                         >
                             {aiStreaming ? <Spinner size="sm" /> : <Send className="h-3.5 w-3.5" />}
                         </button>

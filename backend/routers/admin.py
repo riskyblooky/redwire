@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from utils import listing
 from schemas.page import Page
 from utils.security_events import record_security_event
+from utils.uploads import content_disposition_attachment
 from sqlalchemy.ext.asyncio import AsyncSession
 import sqlalchemy as sa
 from sqlalchemy import func, select
@@ -192,7 +193,7 @@ async def export_users(
         )])
     stamp = datetime.utcnow().strftime("%Y%m%d")
     return Response(content=buf.getvalue(), media_type="text/csv; charset=utf-8",
-                    headers={"Content-Disposition": f'attachment; filename="operators-{stamp}.csv"'})
+                    headers={"Content-Disposition": content_disposition_attachment(f"operators-{stamp}.csv")})
 
 
 @router.post("/users/bulk", response_model=AdminUserBulkResult)
@@ -226,7 +227,7 @@ async def bulk_user_action(
     group = None
     if action in ("add_group", "remove_group"):
         if not body.group_id:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="group_id is required")
+            raise HTTPException(status_code=400, detail="group_id is required")
         group = await db.get(Group, body.group_id)
         if group is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Group not found")

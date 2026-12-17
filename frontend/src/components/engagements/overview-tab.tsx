@@ -15,6 +15,8 @@
  */
 'use client';
 
+import { Skeleton } from '@/components/ui/skeleton';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
 import { QueryError } from '@/components/ui/query-error';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -122,6 +124,7 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
     const noTestCaseAccess = !!counts && counts.testcases === undefined;
     // A failed counts request must not read as "0 critical findings".
     const countsFailed = countsQuery.isError;
+    const countsLoading = countsQuery.isLoading;
 
     return (
         <>
@@ -178,7 +181,9 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                         <CardDescription className="flex items-center gap-2"><AlertCircle className="h-3 w-3 text-red-500" />Critical Findings</CardDescription>
                     </CardHeader>
                     <CardContent>
+                        {countsLoading ? <Skeleton className="h-9 w-12" /> : (
                         <div className="text-3xl font-bold text-white">{noFindingAccess || countsFailed ? '—' : findingStats.critical}</div>
+                        )}
                         <p className="text-xs text-slate-500 mt-1">{countsFailed ? "Couldn't load" : noFindingAccess ? 'No access to findings' : 'Requires immediate attention'}</p>
                     </CardContent>
                 </Card>
@@ -225,7 +230,10 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                         <CardDescription className="flex items-center gap-2"><CheckSquare className="h-3 w-3 text-blue-500" />Test Progress</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        {noTestCaseAccess || countsFailed ? (<>
+                        {countsLoading ? (<>
+                            <Skeleton className="h-9 w-16" />
+                            <Skeleton className="h-1 mt-3 rounded-full" />
+                        </>) : noTestCaseAccess || countsFailed ? (<>
                             <div className="text-3xl font-bold text-white">—</div>
                             <p className="text-xs text-slate-500 mt-1">{countsFailed ? "Couldn't load" : 'No access to test cases'}</p>
                         </>) : (<>
@@ -487,6 +495,8 @@ export function OverviewTab({ engagement, engagementId, onTabChange, onEdit, onD
                                 {activityQuery.isError ? (
                                     <QueryError compact title="Couldn't load recent activity" error={activityQuery.error}
                                         onRetry={() => { void activityQuery.refetch(); }} />
+                                ) : activityQuery.isLoading ? (
+                                    <TableRowsSkeleton rows={4} header={false} rowClassName="h-[60px]" label="Loading recent activity" />
                                 ) : activities.length > 0 ? activities.map((activity: ActivityLog) => {
                                     const type = activity.resource_type?.toLowerCase();
                                     const Icon = resourceTypeIcons[type] || HistoryIcon;

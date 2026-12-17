@@ -296,7 +296,7 @@ export function VersionHistoryPanel({ entityType, entityId, currentData, liveEdi
                                         → Current
                                     </span>
                                 </span>
-                            ) : 'Loading...'}
+                            ) : 'Loading…'}
                         </DialogTitle>
                         {selectedVersion && (
                             <div className="flex items-center gap-3 text-xs text-slate-400 mt-1">

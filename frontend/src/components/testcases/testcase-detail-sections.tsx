@@ -17,7 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { MarkdownEditor, MarkdownPreview } from '@/components/ui/markdown-editor';
+import { MarkdownEditor } from '@/components/ui/markdown-editor';
 import { InlineMarkdownField } from '@/components/ui/inline/inline-markdown-field';
 import { InlineComboboxField, type InlineComboboxOption } from '@/components/ui/inline/inline-combobox-field';
 import { InlineTagsField } from '@/components/ui/inline/inline-tags-field';
@@ -292,7 +292,7 @@ export function TestCaseExecutionResult({ testcase, canEdit, execution, compact 
                         engagementId={testcase.engagement_id}
                         value={execution.actualResult}
                         onChange={execution.setActualResult}
-                        placeholder={compact ? 'Describe what happened during testing…' : 'Describe exactly what happened during testing. Paste screenshots directly here...'}
+                        placeholder={compact ? 'Describe what happened during testing…' : 'Describe exactly what happened during testing. Paste screenshots directly here…'}
                         minHeight={compact ? '220px' : '400px'}
                     />
                 ) : (

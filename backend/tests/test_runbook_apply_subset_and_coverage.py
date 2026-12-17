@@ -204,3 +204,48 @@ async def test_template_attack_coverage_counts_only_visible_templates(
     body = (await client.get("/template-library/attack-coverage")).json()
     assert [t["title"] for t in body["techniques"]["T1110"]["testcase_templates"]] == ["their submission"]
     assert "T1003" not in body["techniques"] and "T1566" not in body["techniques"]
+
+
+async def test_apply_runs_a_bounded_number_of_statements(client, db_session, make_user, authenticate_as):
+    """Applying a runbook used to look up each step's template revision and
+    bump each template's usage count one statement at a time (N+1)."""
+    from sqlalchemy import event
+    from models.template_revision import TemplateRevision
+    admin = await make_user(role="admin")
+    engine = db_session.bind.sync_engine
+
+    async def statements_for(n):
+        rb = Runbook(id=str(uuid.uuid4()), name=f"rb-{uuid.uuid4().hex[:6]}", status=TemplateStatus.PUBLISHED,
+                     created_by=admin.id)
+        db_session.add(rb)
+        for i in range(n):
+            t = TestCaseTemplate(id=str(uuid.uuid4()), title=f"T{i}", category="Recon", description="d",
+                                 status=TemplateStatus.PUBLISHED, created_by=admin.id)
+            db_session.add(t)
+            await db_session.flush()
+            db_session.add(TemplateRevision(template_type="testcase", template_id=t.id, revision=1, event="published",
+                                            snapshot={}, changed_fields=[]))
+            db_session.add(RunbookItem(id=str(uuid.uuid4()), runbook_id=rb.id, template_id=t.id, sort_order=i))
+        eng = await _make_engagement(db_session)
+        await db_session.commit()
+        authenticate_as(admin)
+        seen = []
+
+        def on(conn, cursor, statement, *a):
+            if not statement.lstrip().upper().startswith(("SAVEPOINT", "RELEASE", "ROLLBACK")):
+                seen.append(statement)
+        event.listen(engine, "before_cursor_execute", on)
+        try:
+            r = await client.post(f"/runbooks/{rb.id}/apply/{eng.id}")
+        finally:
+            event.remove(engine, "before_cursor_execute", on)
+        assert r.status_code == 204, r.text
+        made = (await db_session.execute(select(TestCase).where(TestCase.engagement_id == eng.id))).scalars().all()
+        assert len(made) == n and all(tc.source_template_revision == 1 for tc in made)
+        usage = (await db_session.execute(select(TestCaseTemplate.usage_count).where(
+            TestCaseTemplate.title == "T0", TestCaseTemplate.id.in_([tc.source_template_id for tc in made]))
+        )).scalars().all()
+        assert usage == [1]
+        return len([s for s in seen if "template_revisions" in s or "usage_count" in s])
+
+    assert await statements_for(3) == await statements_for(12)
