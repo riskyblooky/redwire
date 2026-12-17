@@ -12,7 +12,7 @@ names, env vars, MCP tool names) goes in a `### Technical` sub-section, last
 in the release; the changelog parser (`backend/routers/changelog.py`) leaves
 it out of What's New and the `/changelog` page, so it lives only here.
 
-## [Unreleased]
+## [2.5.0] — 2026-12-17
 
 ### Security
 - **Automation run log no longer names records you can't open.** A rule you can see may fire on an engagement you can't (only custom groups holding `automation_view` were affected). The run history now withholds the record's name and id unless you may view that record type on its engagement, the same rule as the dry run; infrastructure runs need `infra_view`. Searching the runs no longer matches a hidden record's name.
