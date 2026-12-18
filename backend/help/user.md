@@ -425,6 +425,35 @@ Output honours the evidence you flagged include-in-report, classification /
 portion marking, and the report **theme** + **layout** you pick — all of which
 come from **Templates** (below).
 
+### The current report
+
+**Save to Engagement** in the report preview keeps the file with the engagement
+(in Evidence) and records how it was made: format, layout, theme, Word template,
+who generated it and when. The newest saved report is the engagement's
+**current report**; to keep one current while you save newer drafts, **Pin** it
+(only one is pinned at a time; pinning another unpins it). Tick **Pin as current**
+in the preview to pin while saving.
+
+The current report is shown in a card at the top of the Reporting tab, with
+**Preview**, **Download**, **Pin / Unpin**, a short **label** ("Draft v2",
+"Final delivered"), **Regenerate with same settings** (fills the generator with
+that report's format, layout, theme, Word template and picked items; press
+*Generate & Preview* to build it) and **Open in Evidence**. Older reports are
+under **Previous reports**, with the same actions. The engagement header shows a
+small *Report: name · date* chip (a pin when pinned) that opens the card.
+
+A report made elsewhere (another tool, or the delivered copy) can be added with
+**Upload report**, with an optional label and where it was produced, or by
+**Mark as report** on an engagement file in the Evidence tab. Report files carry
+a **Report** badge in Evidence, and the **Reports** button there lists only them.
+Deleting a report's file in Evidence removes it from the reports; if it was the
+pinned one, the newest report becomes current.
+
+Saved and uploaded reports are left out of later reports (they are saved with
+*include in report* off), so a JSON export doesn't bundle the previous report.
+Seeing reports needs `evidence_view`; pinning, labelling, uploading and marking
+need `report_generate` (uploading and saving also `evidence_create`).
+
 The engagement also has a visual <span class="rw-icon rw-icon-Share2 text-primary"></span>
 **attack graph** — a node-and-edge map of its assets, test cases, findings,
 cleanup, and infrastructure, wired together by your links and the cause → effect
@@ -447,6 +476,9 @@ flowchart LR
     class F1,F2 fnd
     class V vlt
 ```
+
+Use the graph's fullscreen button to give it the whole screen; **Esc** (or the
+button again) brings it back.
 
 ## <span class="rw-icon rw-icon-BarChart3 text-primary"></span> Clients & analytics
 
@@ -541,6 +573,12 @@ library's manage permission) see a **to review** count on the tab, and can
 **Approve & publish** or **Reject** with feedback right in the preview. A rejected
 draft shows the **Reviewer feedback** in its editor. The preview shows who wrote
 a template and who published it.
+
+**Editing at the same time.** Template, runbook, report layout and report theme
+editors don't merge changes: if someone else has the same one open for editing,
+a banner names them ("… is also editing this — changes may overwrite each
+other") and whoever saves last wins, so agree who goes first. A test case's
+**Execution Result** warns the same way while you record it.
 
 **Building a runbook.** In the runbook editor, click a template in the palette
 to add it. Click a node's title in the tree to select it: the palette then adds

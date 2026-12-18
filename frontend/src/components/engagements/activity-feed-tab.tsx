@@ -1,7 +1,7 @@
 'use client';
 
 import { QueryError } from '@/components/ui/query-error';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import {
     Search, Filter, ArrowUp, ArrowDown, User as UserIcon,
@@ -32,6 +32,8 @@ import { LIST_ROW_CAPS } from '@/lib/list-row-caps';
 import { resourceLink } from '@/lib/resource-link';
 import { formatDateTime } from '@/lib/dates';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { LoadSwap } from '@/components/ui/load-swap';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 
 type FeedChange = ActivityFeedChange;
 type FeedItem = ActivityFeedItem;
@@ -208,6 +210,11 @@ function FeedCard({ item, engagementId }: { item: FeedItem; engagementId: string
     );
 }
 
+// Measured heights (px): a one-line feed card plus its share of the 8px gap,
+// and the empty state.
+const FEED_CARD_H = 74;
+const FEED_EMPTY_H = 186;
+
 export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
     const [search, setSearch] = useState('');
     const debouncedSearch = useDebounce(search, 500);
@@ -247,6 +254,13 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
 
     const items = data?.items ?? [];
     const total = data?.total ?? 0;
+    // Skeleton: as many cards as the feed showed last time, at their average
+    // height then (cards with diffs or posts are taller).
+    const feedRef = useRef<HTMLDivElement>(null);
+    const expected = useExpectedRows('activity_feed', {
+        cap: paging.request.limit, fallback: 6,
+        rendered: isLoading || loadFailed ? undefined : items.length, total: data?.total, bodyRef: feedRef,
+    });
 
     const hasFilters = !!debouncedSearch || types.length > 0 || itemIds.length > 0 || actionCategories.length > 0 ||
         userIds.length > 0 || !!dateFrom || !!dateTo || includeAll;
@@ -337,8 +351,10 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
                 </div>
 
                 {/* Feed */}
+                <LoadSwap loading={isLoading}>
                 {isLoading ? (
-                    <TableRowsSkeleton rows={6} header={false} rowClassName="h-20 rounded-xl" label="Loading the activity feed" />
+                    <TableRowsSkeleton rows={expected.rows} header={false} rowHeight={expected.rowHeight ?? FEED_CARD_H}
+                        rowClassName="rounded-lg" emptyHeight={FEED_EMPTY_H} label="Loading the activity feed" />
                 ) : loadFailed ? (
                     <QueryError title="Couldn't load the activity feed" error={loadError} onRetry={() => { void refetchList(); }} />
                 ) : items.length === 0 ? (
@@ -347,17 +363,22 @@ export function ActivityFeedTab({ engagementId }: { engagementId: string }) {
                         <p className="text-slate-500">No activity matches your criteria.</p>
                     </div>
                 ) : (
-                    <div className="space-y-2">
+                    <div ref={feedRef} className="space-y-2">
                         {items.map((item) => <FeedCard key={item.id} item={item} engagementId={engagementId} />)}
                     </div>
                 )}
 
-                <ListPagination
-                    {...paging.pager}
-                    total={total}
-                    isFetching={isFetching}
-                    className="border-t border-slate-800/50"
-                />
+                {isLoading ? (
+                    <ListPagination {...paging.pager} total={expected.total ?? 0} placeholder className="border-t border-slate-800/50" />
+                ) : (
+                    <ListPagination
+                        {...paging.pager}
+                        total={total}
+                        isFetching={isFetching}
+                        className="border-t border-slate-800/50"
+                    />
+                )}
+                </LoadSwap>
             </CardContent>
         </Card>
     );

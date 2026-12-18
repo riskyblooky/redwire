@@ -23,6 +23,7 @@ from schemas.finding import (
 )
 from schemas.template_workflow import TemplateRejectRequest, TemplateApproveRequest
 from utils.template_workflow import (
+    library_item_visible,
     enforce_approve_workflow, notify_author, notify_curators, review_required, visible_statuses_clause,
 )
 from auth.dependencies import get_current_user
@@ -126,11 +127,7 @@ async def _get_visible_template(
     if not template:
         raise HTTPException(status_code=404, detail="Template not found")
 
-    if template.status in (TemplateStatus.PUBLISHED, TemplateStatus.ARCHIVED):
-        return template
-    if template.created_by == current_user.id:
-        return template
-    if template.status == TemplateStatus.SUBMITTED and await has_global_permission_or_auditor(current_user, Permission.MANAGE_FINDING_TEMPLATES, db):
+    if await library_item_visible(template, current_user, Permission.MANAGE_FINDING_TEMPLATES, db):
         return template
     raise HTTPException(status_code=404, detail="Template not found")
 

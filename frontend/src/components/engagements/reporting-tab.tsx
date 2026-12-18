@@ -93,6 +93,9 @@ import { formatTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 import { activate } from '@/lib/a11y';
 import { QueryError } from '@/components/ui/query-error';
+import { EngagementReportsPanel } from '@/components/engagements/engagement-reports';
+import type { EngagementReport } from '@/lib/hooks/use-engagement-reports';
+import type { ReportConfiguration } from '@/lib/hooks/use-reports';
 
 const TiptapEditor = dynamic(() => import('@/components/ui/tiptap-editor'), { ssr: false });
 const AttackGraph = dynamic(
@@ -313,6 +316,13 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     const [previewResult, setPreviewResult] = useState<GenerateReportResult | null>(null);
     const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
+    // The request the previewed report was made with, saved with it so it
+    // can be regenerated with the same settings.
+    const [previewConfig, setPreviewConfig] = useState<ReportConfiguration | null>(null);
+    const [pinOnSave, setPinOnSave] = useState(false);
+    // This preview is already saved (a second click would save a duplicate).
+    const [savedPreview, setSavedPreview] = useState(false);
+    const generatorRef = useRef<HTMLDivElement>(null);
 
     // ── Report layouts CRUD ──
     const { data: layouts = [], isLoading: layoutsLoading, isError: layoutsFailed, error: layoutsError, refetch: refetchLayouts } = useReportLayouts(engagementId);
@@ -901,7 +911,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
         }
         setIsGenerating(true);
         try {
-            const result = await generateReport.mutateAsync({
+            const config: ReportConfiguration = {
                 engagement_id: engagementId,
                 layout_id: selectedLayoutId,
                 report_format: format,
@@ -913,7 +923,10 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                 testcase_ids: selectedTestcaseIds ? Array.from(selectedTestcaseIds) : undefined,
                 cleanup_ids: selectedCleanupIds ? Array.from(selectedCleanupIds) : undefined,
                 docx_template_id: format === 'docx' && docxTemplateId !== DOCX_DEFAULT ? docxTemplateId : undefined,
-            });
+            };
+            const result = await generateReport.mutateAsync(config);
+            setPreviewConfig(config);
+            setSavedPreview(false);
             setLastGenerated(formatTime(new Date()));
 
             if (result.markingWarnings && result.markingWarnings > 0) {
@@ -965,30 +978,61 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                 blob: previewResult.blob,
                 filename: previewResult.filename,
                 engagementId,
+                settings: previewConfig ?? undefined,
+                pin: pinOnSave,
             });
-            toast.success('Report saved to engagement evidence', {
-                action: {
-                    label: 'View Evidence',
-                    onClick: () => {
-                        window.location.hash = '';
-                        const params = new URLSearchParams(window.location.search);
-                        params.set('tab', 'evidence');
-                        window.history.replaceState(null, '', `${window.location.pathname}?${params}`);
-                        window.location.reload();
-                    },
-                },
+            toast.success(pinOnSave ? 'Report saved and pinned as the current report' : 'Report saved to the engagement', {
+                description: 'It is listed with this engagement’s reports above and stored in Evidence.',
             });
+            setPinOnSave(false);
+            setSavedPreview(true);
         } catch (err) {
-            toast.error('Failed to save report to engagement');
+            toast.error(getErrorMessage(err, 'Failed to save report to engagement'));
         } finally {
             setIsSaving(false);
         }
+    };
+
+    // "Regenerate with the same settings": fill the generator (and the item
+    // pickers) from a saved report's request, then bring the generator into view.
+    const handleRegenerate = async (r: EngagementReport) => {
+        const st = r.settings;
+        if (!st) return;
+        const layoutGone = !layouts.some(l => l.id === st.layout_id);
+        if (!layoutGone && st.layout_id !== selectedLayoutId) {
+            if (isDirty) {
+                const discard = await confirm({
+                    title: 'Switch layout?',
+                    description: 'This report was made from another layout. Switching discards your unsaved changes to the open layout.',
+                    confirmLabel: 'Switch layout',
+                    variant: 'destructive',
+                });
+                if (!discard) return;
+            }
+            loadLayout(st.layout_id);
+        }
+        setFormat(st.report_format);
+        setSelectedThemeId(st.theme_id ?? null);
+        setSelectedMarkingProfileId(st.marking_profile_id ?? null);
+        setDocxChoice(st.docx_template_id ?? DOCX_DEFAULT);
+        if (st.include_evidence !== undefined && st.include_evidence !== null) setIncludeEvidence(st.include_evidence);
+        setSelectedFindingIds(st.finding_ids ? new Set(st.finding_ids) : null);
+        setSelectedTestcaseIds(st.testcase_ids ? new Set(st.testcase_ids) : null);
+        setSelectedCleanupIds(st.cleanup_ids ? new Set(st.cleanup_ids) : null);
+        // After the menu has closed (it returns focus to its trigger) and the
+        // layout has rendered.
+        setTimeout(() => generatorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400);
+        if (layoutGone) toast.warning('The layout this report used no longer exists: pick one, the other settings are filled in.');
+        else toast.success('Generator filled with the report’s settings', { description: 'Check them and press Generate & Preview.' });
     };
 
     const handleClosePreview = () => {
         setPreviewOpen(false);
         cleanupPreview();
         setPreviewResult(null);
+        setPreviewConfig(null);
+        setPinOnSave(false);
+        setSavedPreview(false);
     };
 
     const selectedSection = selectedSectionIdx !== null ? sections[selectedSectionIdx] : null;
@@ -1007,6 +1051,18 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
             </TabsContent>
 
             <TabsContent value="report" className="mt-0 space-y-6">
+            {/* ─── Current report + previous reports ─── */}
+            <EngagementReportsPanel
+                engagementId={engagementId}
+                canEdit={canGenerateReport}
+                onRegenerate={canGenerateReport ? handleRegenerate : undefined}
+                onSelectLayout={(id) => {
+                    if (id === selectedLayoutId) return;
+                    if (isDirty) { toast.warning('Save or discard your layout changes first'); return; }
+                    loadLayout(id);
+                }}
+            />
+
             {/* ─── Report Builder ─── */}
             <Card className="border-slate-800 bg-slate-900/40 backdrop-blur-md overflow-hidden relative">
                 <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl -mr-32 -mt-32" />
@@ -1446,7 +1502,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
             </Card>
 
             {/* ─── Report Generation (existing) ─── */}
-            <div className="grid gap-6 md:grid-cols-3">
+            <div ref={generatorRef} className="grid gap-6 md:grid-cols-3 scroll-mt-24">
                 <Card className="md:col-span-2 border-slate-800 bg-slate-900/40 backdrop-blur-md overflow-hidden relative">
                     <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl -mr-32 -mt-32" />
                     <CardHeader>
@@ -1889,19 +1945,27 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                         >
                             <X className="h-4 w-4 mr-1.5" /> Close
                         </Button>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                            {canGenerateReport && !savedPreview && (
+                                <label className="flex items-center gap-2 text-xs text-slate-400 mr-1" title="Make it the engagement's current report even when newer ones are saved">
+                                    <Switch checked={pinOnSave} onCheckedChange={setPinOnSave} />
+                                    Pin as current
+                                </label>
+                            )}
                             <Button
                                 variant="outline"
                                 onClick={handleSaveToEngagement}
-                                disabled={isSaving}
+                                disabled={isSaving || savedPreview}
                                 className="border-slate-700 text-slate-300 hover:bg-slate-800 gap-1.5"
                             >
                                 {isSaving ? (
                                     <Spinner />
+                                ) : savedPreview ? (
+                                    <CheckCircle className="h-4 w-4 text-emerald-500" />
                                 ) : (
                                     <Paperclip className="h-4 w-4" />
                                 )}
-                                Save to Engagement
+                                {savedPreview ? 'Saved' : 'Save to Engagement'}
                             </Button>
                             <Button type="submit"
                                 onClick={handlePreviewDownload}

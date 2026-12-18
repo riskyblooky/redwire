@@ -108,12 +108,12 @@ const FindingRow = ({ finding, router, severityColors, getSeverityIcon, handleDe
             </TableCell>
             <TableCell className="text-sm max-w-[12rem]">
                 <Link href={`/engagements/${finding.engagement_id}`} onClick={(e) => e.stopPropagation()}
-                    className="block truncate text-slate-300 hover:text-primary hover:underline underline-offset-4">
-                    {finding.engagement_name ?? '—'}
+                    className="block min-w-0 text-slate-300 hover:text-primary hover:underline underline-offset-4">
+                    <TruncatedText text={finding.engagement_name ?? '—'} detail={finding.engagement_name ? recordDetail('Engagement', finding.client_name) : undefined} />
                 </Link>
             </TableCell>
-            <TableCell className="text-slate-400 text-sm max-w-[10rem] truncate">
-                {finding.client_name || '—'}
+            <TableCell className="text-slate-400 text-sm max-w-[10rem]">
+                <TruncatedText text={finding.client_name || '—'} />
             </TableCell>
             <TableCell>
                 {finding.unresolved_thread_count && finding.unresolved_thread_count > 0 ? (
@@ -147,6 +147,7 @@ import { SEVERITY_BADGE as severityColors } from '@/lib/severity';
 import { ScoreModelPolicyBadge } from '@/components/findings/score-model-policy-badge';
 import { formatDate } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
+import { TruncatedText, recordDetail } from '@/components/ui/record-label';
 
 
 

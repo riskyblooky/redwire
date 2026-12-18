@@ -61,6 +61,7 @@ REGISTRATION_CODE = 50  # registration_codes.code
 PAGE_SIZE_NAME = 10     # report_themes.page_size ("letter", "a4")
 REPORT_REFERENCE = 120  # report_themes.report_reference
 REPORT_VERSION = 40     # report_themes.report_version
+REPORT_LABEL = 100      # engagement_reports.label ("Draft v2", "Final delivered")
 
 # Network / web shapes -----------------------------------------------------------
 URL = 2048              # standard URL ceiling

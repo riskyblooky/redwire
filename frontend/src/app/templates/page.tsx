@@ -29,7 +29,7 @@
 'use client';
 
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
-import { Suspense, useState, useMemo } from 'react';
+import { Suspense, useState, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useListParams } from '@/lib/hooks/use-list-params';
 import { type ParamSpec } from '@/lib/list-params';
@@ -134,7 +134,9 @@ import { TemplateAttackCoverage } from '@/components/templates/template-attack-c
 import { Radar as RadarIcon } from 'lucide-react';
 import { useReportDocxTemplates } from '@/lib/hooks/use-report-docx-templates';
 import { useMarkingProfiles } from '@/lib/hooks/use-marking-profiles';
-import { PageLoader } from '@/components/ui/spinner';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { LoadSwap } from '@/components/ui/load-swap';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { TemplateStatusBadge } from '@/components/templates/template-status-badge';
 import { LibraryTab, libraryListSpec, type LibraryConfig, type LibraryQuery } from '@/components/templates/library-tab';
 import { PreviewReviewPanel, ReviewerFeedbackBanner, TemplateAuthorship } from '@/components/templates/template-review';
@@ -260,6 +262,13 @@ const RB_LIBRARY: LibraryConfig<Runbook> = {
 
 // useSearchParams (the lists' URL state) needs a Suspense boundary for the
 // production build's prerender.
+// Measured heights (px) of the report layout / theme tables, for their
+// skeletons: a row, a theme row (name + description), the header, the empty state.
+const SMALL_TABLE_ROW_H = 65;
+const THEME_ROW_H = 69;
+const SMALL_TABLE_HEAD_H = 48;
+const SMALL_TABLE_EMPTY_H = 124;
+
 export default function TemplatesPage() {
     return <Suspense fallback={null}><Templates /></Suspense>;
 }
@@ -350,6 +359,16 @@ function Templates() {
         t.name.toLowerCase().includes(rtSearch.toLowerCase()) ||
         (t.description || '').toLowerCase().includes(rtSearch.toLowerCase())
     ).sort(relevanceComparator(rtSearch, [t => t.name, t => t.description || ''], (a, b) => a.name.localeCompare(b.name)));
+
+    // Skeleton rows for the two unpaged tables: what they showed last time.
+    const rltBodyRef = useRef<HTMLTableSectionElement>(null);
+    const rltExpected = useExpectedRows('templates_report_layouts', {
+        fallback: 4, rendered: rltLoading || rltFailed ? undefined : filteredRLT.length, bodyRef: rltBodyRef,
+    });
+    const rtBodyRef = useRef<HTMLTableSectionElement>(null);
+    const rtExpected = useExpectedRows('templates_report_themes', {
+        fallback: 4, rendered: rtLoading || rtFailed ? undefined : filteredRT.length, bodyRef: rtBodyRef,
+    });
 
     const handleDeleteRLT = async (template: ReportLayoutTemplate) => {
         const confirmed = await confirm({
@@ -494,10 +513,14 @@ function Templates() {
                                 </div>
                             </CardHeader>
                             <CardContent>
+                                <LoadSwap loading={rltLoading}>
                                 {rltFailed ? (
                                     <QueryError title="Couldn't load the report layouts" error={rltError} onRetry={() => { void refetchRlt(); }} />
                                 ) : rltLoading ? (
-                                    <PageLoader size="lg" />
+                                    <div className={cn(rltExpected.rows > 0 && 'rounded-lg border border-transparent')}>
+                                        <TableRowsSkeleton rows={rltExpected.rows} rowHeight={rltExpected.rowHeight ?? SMALL_TABLE_ROW_H}
+                                            headerHeight={SMALL_TABLE_HEAD_H} emptyHeight={SMALL_TABLE_EMPTY_H} label="Loading report layouts" />
+                                    </div>
                                 ) : filteredRLT.length === 0 ? (
                                     <div className="text-center py-12">
                                         <LayoutTemplate className="h-10 w-10 text-slate-700 mx-auto mb-3" />
@@ -514,7 +537,7 @@ function Templates() {
                                                     <TableHead className="text-right text-slate-400">Actions</TableHead>
                                                 </TableRow>
                                             </TableHeader>
-                                            <TableBody>
+                                            <TableBody ref={rltBodyRef}>
                                                 {filteredRLT.map(template => (
                                                     <TableRow
                                                         key={template.id}
@@ -556,6 +579,7 @@ function Templates() {
                                         </Table>
                                     </div>
                                 )}
+                                </LoadSwap>
                             </CardContent>
                         </Card>
                     </TabsContent>
@@ -592,10 +616,14 @@ function Templates() {
                                 </div>
                             </CardHeader>
                             <CardContent>
+                                <LoadSwap loading={rtLoading}>
                                 {rtFailed ? (
                                     <QueryError title="Couldn't load the report themes" error={rtError} onRetry={() => { void refetchRt(); }} />
                                 ) : rtLoading ? (
-                                    <PageLoader size="lg" />
+                                    <div className={cn(rtExpected.rows > 0 && 'rounded-lg border border-transparent')}>
+                                        <TableRowsSkeleton rows={rtExpected.rows} rowHeight={rtExpected.rowHeight ?? THEME_ROW_H}
+                                            headerHeight={SMALL_TABLE_HEAD_H} emptyHeight={SMALL_TABLE_EMPTY_H} label="Loading report themes" />
+                                    </div>
                                 ) : filteredRT.length === 0 ? (
                                     <div className="text-center py-12">
                                         <Palette className="h-10 w-10 text-slate-700 mx-auto mb-3" />
@@ -613,7 +641,7 @@ function Templates() {
                                                     <TableHead className="text-right text-slate-400">Actions</TableHead>
                                                 </TableRow>
                                             </TableHeader>
-                                            <TableBody>
+                                            <TableBody ref={rtBodyRef}>
                                                 {filteredRT.map(theme => (
                                                     <TableRow
                                                         key={theme.id}
@@ -678,6 +706,7 @@ function Templates() {
                                         </Table>
                                     </div>
                                 )}
+                                </LoadSwap>
                             </CardContent>
                         </Card>
                     </TabsContent>

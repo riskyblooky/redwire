@@ -10,7 +10,7 @@
  * (GET /report-docx-templates/variables).
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
     AlertTriangle, CheckCircle2, Copy, Download, FileText, FileUp, Pencil, RefreshCw, Search, Star, StarOff,
@@ -26,6 +26,9 @@ import {
     useValidateDocxTemplate, type DocxTemplateVariable, type ReportDocxTemplate,
 } from '@/lib/hooks/use-report-docx-templates';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { LoadSwap } from '@/components/ui/load-swap';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -358,6 +361,11 @@ export function DocxVariableReference() {
     );
 }
 
+// Measured heights (px) of the loaded Word templates table, for its skeleton.
+const WORD_ROW_H = 70.5;
+const WORD_HEAD_H = 48;
+const WORD_EMPTY_H = 124;
+
 export function WordTemplatesTab() {
     const canManage = useGlobalPermission('manage_report_layout_templates');
     const { data: templates = [], isLoading, isError, error, refetch } = useReportDocxTemplates();
@@ -377,6 +385,12 @@ export function WordTemplatesTab() {
         return templates.filter((t) => [t.name, t.description, t.client_name, t.original_filename]
             .some((s) => (s ?? '').toLowerCase().includes(needle)));
     }, [templates, search]);
+
+    // Skeleton rows: what the list showed last time.
+    const bodyRef = useRef<HTMLTableSectionElement>(null);
+    const expected = useExpectedRows('templates_word', {
+        fallback: 2, rendered: isLoading || isError ? undefined : filtered.length, bodyRef,
+    });
 
     const run = async (fn: () => Promise<unknown>, ok: string, fail: string) => {
         try { await fn(); toast.success(ok); } catch (e) { toast.error(apiErrorMessage(e, fail)); }
@@ -432,9 +446,15 @@ export function WordTemplatesTab() {
                     </div>
                 </CardHeader>
                 <CardContent>
+                    <LoadSwap loading={isLoading}>
                     {isError ? (
                         <QueryError title="Couldn't load the Word templates" error={error} onRetry={() => { void refetch(); }} />
-                    ) : isLoading ? <PageLoader size="lg" /> : filtered.length === 0 ? (
+                    ) : isLoading ? (
+                        <div className={cn(expected.rows > 0 && 'rounded-lg border border-transparent')}>
+                            <TableRowsSkeleton rows={expected.rows} rowHeight={expected.rowHeight ?? WORD_ROW_H} headerHeight={WORD_HEAD_H}
+                                emptyHeight={WORD_EMPTY_H} label="Loading Word templates" />
+                        </div>
+                    ) : filtered.length === 0 ? (
                         <div className="text-center py-12">
                             <FileText className="h-10 w-10 text-slate-700 mx-auto mb-3" />
                             <p className="text-slate-500">
@@ -457,7 +477,7 @@ export function WordTemplatesTab() {
                                         <TableHead className="text-right text-slate-400">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
-                                <TableBody>
+                                <TableBody ref={bodyRef}>
                                     {filtered.map((t) => (
                                         <TableRow key={t.id} className="border-slate-800 hover:bg-slate-800/50">
                                             <TableCell>
@@ -498,6 +518,7 @@ export function WordTemplatesTab() {
                             </Table>
                         </div>
                     )}
+                    </LoadSwap>
                 </CardContent>
             </Card>
 

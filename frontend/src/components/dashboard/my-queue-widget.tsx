@@ -28,6 +28,7 @@ import { useLiveInvalidate } from '@/lib/hooks/use-collaboration';
 import { formatDate } from '@/lib/dates';
 import { SEVERITY_BADGE } from '@/lib/severity';
 import { cn, parseDateOnly, timeAgo } from '@/lib/utils';
+import { TruncatedText } from '@/components/ui/record-label';
 
 export interface MyQueueWidgetProps {
     /** Tighter spacing and no group descriptions, for a small dashboard tile. */
@@ -59,7 +60,7 @@ function dueLabel(wallClock: string): string {
 function ItemRow({ item, compact, meta }: { item: MyQueueItem; compact?: boolean; meta: ReactNode }) {
     const body = (
         <>
-            <p className="text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors">{item.title}</p>
+            <TruncatedText as="p" text={item.title} detail={item.subtitle ?? undefined} className="text-sm font-medium text-foreground group-hover:text-primary transition-colors" />
             <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-muted-foreground min-w-0">{meta}</div>
         </>
     );

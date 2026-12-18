@@ -50,6 +50,8 @@ import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useSnapshotDirty } from '@/lib/hooks/use-snapshot-dirty';
 import { Spinner } from '@/components/ui/spinner';
 import { QueryError } from '@/components/ui/query-error';
+import { EditLockBanner } from '@/components/collaboration/edit-lock-banner';
+import { useEditPresence } from '@/lib/hooks/use-collaboration';
 import { useAuthStore } from '@/stores/auth-store';
 
 // Professional coordinated palettes for the theme editor preset dropdown.
@@ -328,6 +330,9 @@ export default function ReportThemeEditPage() {
         }
     };
 
+    // Others with this theme open in the editor (presence only; not co-edited).
+    const otherEditors = useEditPresence('report_theme', isNew ? undefined : themeId, { enabled: !!existing });
+
     // A failed load must not fall through to an empty form (Save would
     // overwrite the template with it).
     if (!isNew && loadFailed) {
@@ -386,6 +391,7 @@ export default function ReportThemeEditPage() {
                 </div>
             </div>
             <div className="p-6 max-w-5xl mx-auto w-full space-y-6">
+                <EditLockBanner otherEditors={otherEditors} className="" />
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     {/* Left column — Main settings */}
                     <div className="lg:col-span-2 space-y-6">

@@ -16,6 +16,7 @@ describe('lib/resource-link', () => {
             report_section: ['s1', '/engagements/e1?tab=reporting&sectionId=s1'],
             evidence: ['x1', '/engagements/e1/evidence/x1'],
             report_layout: ['l1', '/engagements/e1?tab=reporting'],
+            engagement_report: ['r1', '/engagements/e1?tab=reporting'],
         };
         for (const [rt, [rid, want]] of Object.entries(cases)) {
             expect(resourceLink(rt, rid, 'e1'), rt).toBe(want);

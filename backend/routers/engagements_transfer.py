@@ -757,6 +757,14 @@ async def export_engagement(
     for e in evidence_list:
         _collect_user_ids(e, "created_by", "updated_by")
 
+    # ── reports (the record behind a report file; rides with its evidence) ──
+    from models.engagement_report import EngagementReport
+    er_res = await db.execute(select(EngagementReport).where(EngagementReport.engagement_id == engagement_id))
+    engagement_reports = er_res.scalars().all()
+    data["engagement_reports"] = [_row_dict(r, _cols(EngagementReport)) for r in engagement_reports]
+    for r in engagement_reports:
+        _collect_user_ids(r, "created_by", "updated_by")
+
     # ── threads & comments ───────────────────────────────────────────
     from models.discussion import Thread, Comment
     th_res = await db.execute(
@@ -2252,6 +2260,58 @@ async def import_engagement(
                     title=sec.get("title") if isinstance(sec.get("title"), str) else "",
                 ))
             await db.flush()
+
+        # ── 16. Engagement reports (after evidence and report layouts) ──
+        from models.engagement_report import EngagementReport, ReportSource
+        from models.report_theme import ReportTheme
+        from models.report_docx_template import ReportDocxTemplate
+        from models.marking_profile import MarkingProfile
+        pinned_taken = False
+        for er in rows("engagement_reports"):
+            evidence_id = remap(er.get("evidence_id"))
+            if not evidence_id:  # its file wasn't imported (skipped above)
+                continue
+            try:
+                source = ReportSource(er.get("source"))
+            except ValueError:
+                source = ReportSource.UPLOADED
+            # Layouts came with the archive (remapped); themes and Word
+            # templates are instance-level: kept only when they exist here.
+            theme_id = await local_id(ReportTheme, er.get("theme_id"))
+            docx_id = await local_id(ReportDocxTemplate, er.get("docx_template_id"))
+            settings = er.get("settings") if isinstance(er.get("settings"), dict) else None
+            if settings is not None:
+                settings = dict(settings)
+                settings["layout_id"] = remap(settings.get("layout_id"))
+                settings["theme_id"] = await local_id(ReportTheme, settings.get("theme_id"))
+                settings["docx_template_id"] = await local_id(ReportDocxTemplate, settings.get("docx_template_id"))
+                settings["marking_profile_id"] = await local_id(MarkingProfile, settings.get("marking_profile_id"))
+                for key in ("finding_ids", "testcase_ids", "cleanup_ids"):
+                    ids = settings.get(key)
+                    if isinstance(ids, list):
+                        settings[key] = [n for n in (remap(x) for x in ids if isinstance(x, str)) if n]
+                    elif ids is not None:
+                        settings[key] = None
+            # One pinned per engagement, whatever the archive says.
+            pinned = bool(er.get("is_pinned")) and not pinned_taken
+            pinned_taken = pinned_taken or pinned
+            db.add(EngagementReport(
+                id=new_id(er.get("id")) or str(uuid.uuid4()),
+                engagement_id=eng_new_id,
+                evidence_id=evidence_id,
+                **plain(EngagementReport, er, handled={
+                    "source", "format", "layout_id", "theme_id", "docx_template_id", "settings", "is_pinned"}),
+                source=source,
+                format=(er.get("format") if isinstance(er.get("format"), str) and er.get("format") else "other")[:20],
+                layout_id=remap(er.get("layout_id")),
+                theme_id=theme_id,
+                docx_template_id=docx_id,
+                settings=settings,
+                is_pinned=pinned,
+                created_by=resolve_user(er.get("created_by")),
+                updated_by=resolve_user(er.get("updated_by")),
+            ))
+        await db.flush()
 
         # ── Log import activity ──────────────────────────────────────
         # GHSA-vwgf-r8qp-8gwr: include the archive's manifest root

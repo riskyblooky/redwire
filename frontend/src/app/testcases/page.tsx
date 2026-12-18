@@ -75,6 +75,7 @@ import { track } from '@/lib/usage-features';
 import { useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { testcaseCategoryIcon, typeBadgeStyle } from '@/lib/type-style';
 import { pluralize } from '@/lib/utils';
+import { TruncatedText, recordDetail } from '@/components/ui/record-label';
 
 const PAGE_SPEC = {
     q: { kind: 'string' },
@@ -433,7 +434,7 @@ function TestCasesList() {
                                                                             )}
                                                                         </span>
                                                                     )}
-                                                                    <span className="truncate">{tc.title}</span>
+                                                                    <TruncatedText text={tc.title} />
                                                                 </div>
                                                             </TableCell>
                                                             <TableCell>
@@ -445,12 +446,12 @@ function TestCasesList() {
                                                             </TableCell>
                                                             <TableCell className="text-sm max-w-[12rem]">
                                                                 <Link href={`/engagements/${tc.engagement_id}`} onClick={(e) => e.stopPropagation()}
-                                                                    className="block truncate text-slate-300 hover:text-primary hover:underline underline-offset-4">
-                                                                    {tc.engagement_name ?? '—'}
+                                                                    className="block min-w-0 text-slate-300 hover:text-primary hover:underline underline-offset-4">
+                                                                    <TruncatedText text={tc.engagement_name ?? '—'} detail={tc.engagement_name ? recordDetail('Engagement', tc.client_name) : undefined} />
                                                                 </Link>
                                                             </TableCell>
-                                                            <TableCell className="text-slate-400 text-sm max-w-[10rem] truncate">
-                                                                {tc.client_name || '—'}
+                                                            <TableCell className="text-slate-400 text-sm max-w-[10rem]">
+                                                                <TruncatedText text={tc.client_name || '—'} />
                                                             </TableCell>
                                                             <TableCell>
                                                                 {tc.unresolved_thread_count && tc.unresolved_thread_count > 0 ? (

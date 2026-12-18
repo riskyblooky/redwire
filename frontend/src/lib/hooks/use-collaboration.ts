@@ -82,8 +82,16 @@ export interface CursorPosition {
     y: number;
 }
 
+/** Channels the presence socket serves (routers/websocket.py). The library
+ *  types (templates, runbooks, report layouts / themes) carry presence only. */
+export type PresenceResourceType =
+    | 'finding' | 'engagement' | 'report' | 'testcase' | 'asset' | 'evidence' | 'dashboard' | 'user' | 'note'
+    | LibraryPresenceType;
+export type LibraryPresenceType =
+    | 'finding_template' | 'testcase_template' | 'runbook' | 'report_layout_template' | 'report_theme';
+
 interface UseCollaborationOptions {
-    resourceType: 'finding' | 'engagement' | 'report' | 'testcase' | 'asset' | 'evidence' | 'dashboard' | 'user' | 'note';
+    resourceType: PresenceResourceType;
     resourceId: string;
     enabled?: boolean;
     onMessage?: (data: LiveMessage) => void;
@@ -309,6 +317,28 @@ export function useCollaboration({ resourceType, resourceId, enabled = true, onM
     };
 }
 
+
+/** The users in `activeUsers` editing (presence mode 'edit'), not counting
+ *  the current user's own other tabs. */
+export function otherEditorsOf(activeUsers: PresenceUser[], currentUserId: string | undefined): PresenceUser[] {
+    return activeUsers.filter(u => u.mode === 'edit' && u.id !== currentUserId);
+}
+
+/**
+ * Edit presence for a page without live co-editing (template / runbook /
+ * layout / theme editors, a test case's result while it's being recorded):
+ * joins the record's channel tagged 'edit' while `editing`, and returns the
+ * other users editing it — for `<EditLockBanner>`.
+ */
+export function useEditPresence(resourceType: PresenceResourceType, resourceId: string | undefined,
+    { enabled = true, editing = true }: { enabled?: boolean; editing?: boolean } = {}) {
+    const currentUserId = useAuthStore(s => s.user?.id);
+    const { activeUsers } = useCollaboration({
+        resourceType, resourceId: resourceId ?? '', enabled: enabled && !!resourceId,
+        mode: editing ? 'edit' : 'view',
+    });
+    return otherEditorsOf(activeUsers, currentUserId);
+}
 
 /**
  * onMessage handler for a record's presence channel (useCollaboration on

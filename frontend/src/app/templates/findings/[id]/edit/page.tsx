@@ -61,6 +61,8 @@ import { typeSelectOptions } from '@/lib/type-style';
 import { TemplateVariablesBar, useVariableInsertion } from '@/components/templates/template-variables';
 import { InternalNotesCard } from '@/components/templates/template-notes-panel';
 import { QueryError } from '@/components/ui/query-error';
+import { EditLockBanner } from '@/components/collaboration/edit-lock-banner';
+import { useEditPresence } from '@/lib/hooks/use-collaboration';
 
 export default function FindingTemplateEditPage() {
     const params = useParams();
@@ -218,6 +220,9 @@ export default function FindingTemplateEditPage() {
         }
     };
 
+    // Others with this template open in the editor (presence only; not co-edited).
+    const otherEditors = useEditPresence('finding_template', templateId, { enabled: !!template && allowedToEdit });
+
     // A failed load must not fall through to an empty form (Save would
     // overwrite the template with it).
     if (!isNew && loadFailed) {
@@ -302,6 +307,7 @@ export default function FindingTemplateEditPage() {
             </div>
 
             <div className="p-6 space-y-6 w-full max-w-5xl mx-auto flex-1">
+                <EditLockBanner otherEditors={otherEditors} className="" />
                 <ReviewerFeedbackBanner status={template?.status} note={template?.review_note} />
                 <TemplateVariablesBar
                     fields={{ title, description, impact, mitigations, references }}

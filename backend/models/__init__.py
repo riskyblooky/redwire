@@ -27,6 +27,7 @@ from models.report_layout import ReportLayout, ReportSection, SectionType
 from models.report_layout_template import ReportLayoutTemplate, ReportLayoutTemplateSection
 from models.report_theme import ReportTheme
 from models.report_docx_template import ReportDocxTemplate
+from models.engagement_report import EngagementReport, ReportSource
 from models.marking_profile import MarkingProfile, MarkingScheme, MarkingEnforcement
 from models.client import Client
 from models.cleanup_artifact import CleanupArtifact, CleanupArtifactStatus
@@ -109,6 +110,8 @@ __all__ = [
     "ReportLayoutTemplateSection",
     "ReportTheme",
     "ReportDocxTemplate",
+    "EngagementReport",
+    "ReportSource",
     "MarkingProfile",
     "MarkingScheme",
     "MarkingEnforcement",

@@ -37,9 +37,22 @@ export function useExpectedRows(key: string | null, { known, skip, cap, fallback
         const t = count(total);
         if (t !== null) next.total = t;
         const body = bodyRef?.current;
-        const h = rows > 0 && body ? height(body.getBoundingClientRect().height / rows) : null;
-        if (h !== null) next.rowHeight = h;
-        writeJsonPref(prefKey, next);
+        const save = () => {
+            const h = rows > 0 && body ? height(body.getBoundingClientRect().height / rows) : null;
+            if (h !== null) next.rowHeight = h;
+            writeJsonPref(prefKey, next);
+        };
+        save();
+        // Rows can grow after their first paint (rendered markdown, images):
+        // keep the remembered height current while the list is shown.
+        if (!body || rows === 0 || typeof ResizeObserver === 'undefined') return;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const ro = new ResizeObserver(() => {
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(save, 500);
+        });
+        ro.observe(body);
+        return () => { ro.disconnect(); if (timer) clearTimeout(timer); };
     }, [prefKey, rendered, total, bodyRef]);
 
     return {

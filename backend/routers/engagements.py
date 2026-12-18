@@ -1197,13 +1197,15 @@ async def get_engagement_evidence(
     engagement_id: str,
     response: Response,
     page: listing.ListParams = Depends(listing.list_params()),
+    reports_only: bool = Query(False, description="Only the files that are reports (an EngagementReport)."),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Evidence of an engagement (attached to it, or to one of its findings
     or test cases), newest first; every item unless ``limit`` is given. The
     total matching is in ``X-Total-Count``. ``q`` searches file name and
-    description. Sort by ``created_at``, ``original_filename``,
+    description; ``reports_only`` keeps the report files (``report_id``
+    names a file's report record). Sort by ``created_at``, ``original_filename``,
     ``file_size``, ``mime_type``, ``created_by_username``, ``context``
     (finding-attached last) or ``unresolved_thread_count``."""
     # Authorization logic same as get_engagement
@@ -1219,7 +1221,8 @@ async def get_engagement_evidence(
     # Fetch evidence: directly linked OR linked to any finding in this engagement
     from models.finding import Finding
     from models.testcase import TestCase
-    
+    from models.engagement_report import EngagementReport
+
     # Subquery to count unresolved threads for evidence
     unresolved_subquery = (
         select(Thread.resource_id, func.count(Thread.id).label("count"))
@@ -1241,9 +1244,11 @@ async def get_engagement_evidence(
             User.full_name,
             User.profile_photo,
             Finding.title.label("finding_title"),
-            TestCase.title.label("testcase_title")
+            TestCase.title.label("testcase_title"),
+            EngagementReport.id.label("report_id"),
         )
         .outerjoin(unresolved_subquery, Evidence.id == unresolved_subquery.c.resource_id)
+        .outerjoin(EngagementReport, EngagementReport.evidence_id == Evidence.id)
         .outerjoin(User, Evidence.created_by == User.id)
         .outerjoin(Finding, Evidence.finding_id == Finding.id)
         .outerjoin(TestCase, Evidence.testcase_id == TestCase.id)
@@ -1255,6 +1260,8 @@ async def get_engagement_evidence(
     ]
     if page.q:
         filters.append(listing.search_clause(page.q, [Evidence.original_filename, Evidence.description]))
+    if reports_only:
+        filters.append(Evidence.id.in_(select(EngagementReport.evidence_id)))
     unresolved = func.coalesce(unresolved_subquery.c.count, 0)
     sortable = {
         "created_at": Evidence.created_at,
@@ -1274,7 +1281,8 @@ async def get_engagement_evidence(
     
     # Combine evidence with count, username, and linked item titles
     results = []
-    for evidence, count, username, full_name, profile_photo, finding_title, testcase_title in rows:
+    for evidence, count, username, full_name, profile_photo, finding_title, testcase_title, report_id in rows:
+        evidence.report_id = report_id
         evidence.unresolved_thread_count = count
         evidence.created_by_username = username
         evidence.created_by_full_name = full_name

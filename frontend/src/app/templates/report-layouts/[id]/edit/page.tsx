@@ -71,6 +71,8 @@ import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useSnapshotDirty } from '@/lib/hooks/use-snapshot-dirty';
 import { Spinner } from '@/components/ui/spinner';
 import { QueryError } from '@/components/ui/query-error';
+import { EditLockBanner } from '@/components/collaboration/edit-lock-banner';
+import { useEditPresence } from '@/lib/hooks/use-collaboration';
 
 const TiptapEditor = dynamic(() => import('@/components/ui/tiptap-editor'), { ssr: false });
 
@@ -293,6 +295,9 @@ export default function ReportLayoutTemplateEditPage() {
     const selectedSection = selectedSectionIdx !== null ? sections[selectedSectionIdx] : null;
     const isPending = createTemplate.isPending || updateTemplate.isPending;
 
+    // Others with this layout open in the editor (presence only; not co-edited).
+    const otherEditors = useEditPresence('report_layout_template', isNew ? undefined : templateId, { enabled: !!existingTemplate });
+
     // A failed load must not fall through to an empty form (Save would
     // overwrite the template with it).
     if (!isNew && loadFailed) {
@@ -363,6 +368,7 @@ export default function ReportLayoutTemplateEditPage() {
                 </div>
             </div>
             <div className="p-6 max-w-7xl mx-auto w-full space-y-6">
+                <EditLockBanner otherEditors={otherEditors} className="" />
                 {/* Name & Description */}
                 <Card className="border-slate-800 bg-slate-900/40">
                     <CardContent className="p-5 space-y-4">

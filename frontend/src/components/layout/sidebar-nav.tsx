@@ -25,6 +25,7 @@ import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
+import { RecordLines, RecordTooltipBody } from '@/components/ui/record-label';
 import { cn } from '@/lib/utils';
 import { useCollapsedSections, usePins } from '@/lib/hooks/use-ui-preferences';
 import { useChangelogDot } from '@/lib/hooks/use-changelog';
@@ -156,14 +157,7 @@ function NavRow({
             <Icon className={cn('shrink-0', small ? 'h-4 w-4' : 'h-5 w-5')} />
             {expanded && (
                 <>
-                    {sub ? (
-                        <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                            <span className="truncate">{label}</span>
-                            <span className={cn('truncate text-[11px] font-normal', active ? 'text-white/70' : 'text-slate-500')}>{sub}</span>
-                        </span>
-                    ) : (
-                        <span className="flex-1 truncate">{label}</span>
-                    )}
+                    <RecordLines title={label} sub={sub} active={active} />
                     {badge && <Badge variant="secondary" className="ml-auto">{badge}</Badge>}
                     {dot && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden />}
                 </>
@@ -174,15 +168,9 @@ function NavRow({
         </Link>
     );
     const withTip = !expanded || alwaysTooltip;
-    const extra = hint || dot || sub;
     const tip = (
         <TooltipContent side="right" sideOffset={8} className="max-w-xs">
-            <div className="break-words">{label}</div>
-            {extra && (
-                <div className="mt-0.5 break-words text-xs text-slate-400">
-                    {[hint ?? (sub ? undefined : dot), sub].filter(Boolean).join(' · ')}
-                </div>
-            )}
+            <RecordTooltipBody title={label} kind={hint ?? (sub ? undefined : dot)} context={sub} />
         </TooltipContent>
     );
     return (

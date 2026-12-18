@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/command';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { RecordTooltipBody, TruncatedText, recordDetail } from '@/components/ui/record-label';
 import { Briefcase, Check, ChevronsUpDown, Globe } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ENGAGEMENT_ACTIVE } from '@/lib/engagement-status';
@@ -145,10 +146,7 @@ export default function EngagementSelector() {
                 </TooltipTrigger>
                 {selected && !open && (
                     <TooltipContent side="bottom" align="start" sideOffset={6} className="max-w-xs">
-                        <div className="break-words">{selected.name}</div>
-                        <div className="mt-0.5 break-words text-xs text-slate-400">
-                            {['Engagement', selected.client_name].filter(Boolean).join(' · ')}
-                        </div>
+                        <RecordTooltipBody title={selected.name} kind="Engagement" context={selected.client_name} />
                     </TooltipContent>
                 )}
             </Tooltip>
@@ -204,11 +202,14 @@ export default function EngagementSelector() {
                                                 )}
                                             />
                                             <Briefcase className="h-3 w-3 text-primary mr-1.5" />
-                                            <span className="truncate flex-1">{eng.name}</span>
+                                            <TruncatedText
+                                                text={eng.name}
+                                                detail={recordDetail('Engagement', eng.client_name)}
+                                                className="flex-1"
+                                                side="right"
+                                            />
                                             {eng.client_name && (
-                                                <span className="text-[10px] text-slate-500 ml-2 truncate">
-                                                    {eng.client_name}
-                                                </span>
+                                                <TruncatedText text={eng.client_name} className="ml-2 text-[10px] text-slate-500" side="right" />
                                             )}
                                         </CommandItem>
                                     ))}

@@ -38,6 +38,7 @@ import { PageLoader } from '@/components/ui/spinner';
 import { QueryError } from '@/components/ui/query-error';
 import { formatDateTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
+import { TruncatedText } from '@/components/ui/record-label';
 
 const EVENT_ICON: Record<string, string> = {
     engagement_assigned: '👥',
@@ -237,9 +238,7 @@ function NotificationsList() {
                                 <button type="button" onClick={() => openNotif(n)} className="min-w-0 flex-1 text-left">
                                     <div className="flex items-center gap-2">
                                         {!n.is_read && <span className="h-2 w-2 shrink-0 rounded-full bg-blue-400" />}
-                                        <span className={cn('truncate text-sm', n.is_read ? 'font-medium text-slate-300' : 'font-semibold text-white')}>
-                                            {n.title}
-                                        </span>
+                                        <TruncatedText text={n.title} className={cn('text-sm', n.is_read ? 'font-medium text-slate-300' : 'font-semibold text-white')} />
                                         {n.link && <ExternalLink className="h-3 w-3 shrink-0 text-slate-500" />}
                                     </div>
                                     {n.message && <p className="mt-0.5 line-clamp-2 text-xs text-slate-400">{n.message}</p>}

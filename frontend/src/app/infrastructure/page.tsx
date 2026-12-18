@@ -30,7 +30,7 @@
  */
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { PageShell, PageHeader } from '@/components/layout/page-shell';
@@ -252,6 +252,9 @@ import { usePasswordBreachWarning } from '@/lib/hooks/use-wordlist';
 import { downloadBlob } from '@/lib/download';
 import { Spinner } from '@/components/ui/spinner';
 import { QueryError } from '@/components/ui/query-error';
+import { InfraListSkeleton } from '@/components/infrastructure/infra-list-skeleton';
+import { LoadSwap } from '@/components/ui/load-swap';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 
 // Bloom filter password warning component
 function PasswordWarning({ password }: { password: string }) {
@@ -1128,6 +1131,13 @@ function Infrastructure() {
     const { data, isLoading, isFetching } = itemsQuery;
     const items = data?.items || [];
     const totalItems = data?.total || 0;
+    // Skeleton rows: what this list (in this view) showed last time.
+    const tableBodyRef = useRef<HTMLTableSectionElement>(null);
+    const expected = useExpectedRows(`infra_servers_${p.view}`, {
+        cap: paging.request.limit, fallback: 6,
+        rendered: !onServers || isLoading || itemsQuery.isError ? undefined : items.length, total: data?.total,
+        bodyRef: p.view === 'table' ? tableBodyRef : undefined,
+    });
     const { data: infraSettings } = useInfraSettings();
     const currency = infraSettings?.currency;
 
@@ -1335,10 +1345,9 @@ function Infrastructure() {
 
                 <SplitView detail={detailItem && <InfraDetailDialog key={detailItem} itemId={detailItem} onClose={() => setDetailItem(null)} />}>
                 {/* Items Grid */}
+                <LoadSwap loading={isLoading}>
                 {isLoading ? (
-                    <div className="flex items-center justify-center py-20">
-                        <Spinner size="xl" className="text-primary" />
-                    </div>
+                    <InfraListSkeleton view={p.view} rows={expected.rows} rowHeight={expected.rowHeight} label="Loading infrastructure" />
                 ) : itemsQuery.isError ? (
                     <QueryError title="Couldn't load infrastructure" error={itemsQuery.error} onRetry={() => { void itemsQuery.refetch(); }} />
                 ) : items.length === 0 ? (
@@ -1370,7 +1379,7 @@ function Infrastructure() {
                                     <TableHead className="w-16" />
                                 </TableRow>
                             </TableHeader>
-                            <TableBody>
+                            <TableBody ref={tableBodyRef}>
                                 {items.map(item => {
                                     const st = getStatusConfig(item.status);
                                     return (
@@ -1444,9 +1453,10 @@ function Infrastructure() {
                     </div>
                 )}
 
-                <ListPagination
-                    {...paging.pager} total={totalItems} isFetching={isFetching}
-                />
+                {isLoading
+                    ? <ListPagination {...paging.pager} total={expected.total ?? 0} placeholder />
+                    : <ListPagination {...paging.pager} total={totalItems} isFetching={isFetching} />}
+                </LoadSwap>
                 </SplitView>
                 </TabsContent>
                 </Tabs>

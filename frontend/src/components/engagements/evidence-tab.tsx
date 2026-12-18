@@ -47,7 +47,8 @@ import {
     ArrowDown,
     Bug,
     CheckSquare,
-    Link2
+    Link2,
+    FileBarChart,
 } from 'lucide-react';
 import { useEngagementEvidencePage, useUploadEvidence, useUpdateEvidence, useDeleteEvidence } from '@/lib/hooks/use-evidence';
 import type { Evidence } from '@/lib/types';
@@ -90,6 +91,7 @@ import { LoadSwap } from '@/components/ui/load-swap';
 import { useEngagementCounts } from '@/lib/hooks/use-engagements';
 import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { afterMenuClose } from '@/lib/after-menu-close';
+import { useMarkEvidenceAsReport } from '@/lib/hooks/use-engagement-reports';
 
 interface EvidenceTabProps {
     engagementId: string;
@@ -114,10 +116,12 @@ interface EvidenceRowProps {
     handleToggleReportStatus: (item: Evidence) => void;
     handleDelete: (item: Evidence) => void;
     onLink?: (item: Evidence) => void;
+    /** Mark this engagement file as a report (report_generate); undefined hides it. */
+    onMarkReport?: (item: Evidence) => void;
     col?: (key: string) => boolean;
 }
 
-const EvidenceRow = ({ item, engagementId, router, getFileIcon, handleToggleReportStatus, handleDelete, onLink, col = () => true }: EvidenceRowProps) => {
+const EvidenceRow = ({ item, engagementId, router, getFileIcon, handleToggleReportStatus, handleDelete, onLink, onMarkReport, col = () => true }: EvidenceRowProps) => {
     const canEdit = useCanEdit(engagementId, 'evidence', item.created_by);
     const canDelete = useCanDelete(engagementId, 'evidence', item.created_by);
 
@@ -133,8 +137,18 @@ const EvidenceRow = ({ item, engagementId, router, getFileIcon, handleToggleRepo
                         {getFileIcon(item.mime_type)}
                     </div>
                     <div className="flex flex-col">
-                        <span className="font-medium text-slate-200 truncate max-w-[200px]">
-                            {item.original_filename}
+                        <span className="flex items-center gap-1.5">
+                            {/* Narrower beside the badge, so the column keeps its width. */}
+                            <span className={cn('font-medium text-slate-200 truncate', item.report_id ? 'max-w-[136px]' : 'max-w-[200px]')}
+                                title={item.original_filename}>
+                                {item.original_filename}
+                            </span>
+                            {item.report_id && (
+                                <Badge variant="outline" className="shrink-0 gap-1 px-1.5 py-0 h-4 text-[9px] bg-cyan-500/10 text-cyan-400 border-cyan-500/20"
+                                    title="A report of this engagement (Reporting tab)">
+                                    <FileBarChart className="h-2.5 w-2.5" /> Report
+                                </Badge>
+                            )}
                         </span>
                         {item.description && (
                             <span className="text-xs text-slate-500 italic truncate max-w-[200px]">
@@ -264,6 +278,15 @@ const EvidenceRow = ({ item, engagementId, router, getFileIcon, handleToggleRepo
                                 Link to…
                             </DropdownMenuItem>
                         )}
+                        {onMarkReport && !item.report_id && !item.finding_id && !item.testcase_id && (
+                            <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => {
+                                e.stopPropagation();
+                                afterMenuClose(() => onMarkReport(item));
+                            }}>
+                                <FileBarChart className="h-4 w-4 mr-2" />
+                                Mark as report
+                            </DropdownMenuItem>
+                        )}
                         {canDelete && (
                             <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={(e) => {
                                 e.stopPropagation();
@@ -288,6 +311,8 @@ function evidenceListSpec() {
         dir: { kind: 'enum', values: ['asc', 'desc'], default: readPref('redwire_sort_attachments_order') === 'asc' ? 'asc' : 'desc' },
         page: { kind: 'int', default: 1, min: 1 },
         size: { kind: 'int', default: 50, min: 1, max: 500 },
+        // Show only the files that are reports.
+        kind: { kind: 'enum', values: ['all', 'reports'], default: 'all' },
     } satisfies ParamSpec;
 }
 
@@ -301,6 +326,7 @@ export function EvidenceTab({ engagementId }: EvidenceTabProps) {
     const paging = useListPaging({ maxRows: LIST_ROW_CAPS.evidence.max, page: ep.page, size: ep.size, setPage: (n) => setEp({ page: n }), setSize: (n) => setEp({ size: n }), resetKey: ep });
     const { data: evPage, isLoading, isFetching: evFetching, isError: loadFailed, error: loadError, refetch: refetchList } = useEngagementEvidencePage(engagementId, {
         q: ep.q || undefined, sort_by: ep.sort, sort_order: ep.dir as 'asc' | 'desc', ...paging.request,
+        reports_only: ep.kind === 'reports' || undefined,
     });
     // The unfiltered count, for "N of M" and the empty state.
     const { data: evAll } = useEngagementEvidencePage(engagementId, { skip: 0, limit: 1 });
@@ -317,12 +343,28 @@ export function EvidenceTab({ engagementId }: EvidenceTabProps) {
     const updateEvidence = useUpdateEvidence();
     const deleteEvidence = useDeleteEvidence();
     const { confirm, ConfirmDialog } = useConfirmDialog();
+    const handleMarkReport = async (item: Evidence) => {
+        const ok = await confirm({
+            title: 'Mark as report',
+            description: `Record “${item.original_filename}” as a report of this engagement? It is listed on the Reporting tab (current when it is the newest, or once pinned) and stays in Evidence.`,
+            confirmLabel: 'Mark as report',
+        });
+        if (!ok) return;
+        try {
+            await markReport.mutateAsync({ evidence_id: item.id });
+            toast.success('Marked as a report', { description: 'Pin it on the Reporting tab to keep it current.' });
+        } catch (err) {
+            toast.error(getErrorMessage(err, 'Failed to mark the file as a report'));
+        }
+    };
 
     const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false);
     const [linkingItem, setLinkingItem] = useState<Evidence | null>(null);
 
     // Permission guards
     const canCreateEvidence = usePermission(engagementId, 'evidence_create');
+    const canMarkReport = usePermission(engagementId, 'report_generate');
+    const markReport = useMarkEvidenceAsReport(engagementId);
     // A dashboard quick action links here with ?create=1.
     useCreateParam(canCreateEvidence, () => setIsUploadDialogOpen(true));
 
@@ -418,6 +460,13 @@ export function EvidenceTab({ engagementId }: EvidenceTabProps) {
                         <Search className="absolute left-2 top-2.5 h-4 w-4 text-slate-400" />
                         <Input placeholder="Search evidence…" className="pl-8 bg-slate-900/50 border-slate-700 text-xs h-9" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
                     </div>
+                    <Button size="sm" variant="outline" aria-pressed={ep.kind === 'reports'}
+                        onClick={() => setEp({ kind: ep.kind === 'reports' ? 'all' : 'reports' })}
+                        title="Show only report files"
+                        className={cn('h-9 gap-1.5 text-xs border-slate-700',
+                            ep.kind === 'reports' ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30 hover:bg-cyan-500/20' : 'text-slate-400 hover:text-white')}>
+                        <FileBarChart className="h-3.5 w-3.5" /> Reports
+                    </Button>
                     {!isLoading && <ResultCount count={evTotal} total={evAll?.total} noun="evidence" className="mr-1" />}
                     <ColumnToggle columns={EVIDENCE_COLUMNS} visible={visibleCols} onToggle={toggleCol} />
                     {canCreateEvidence && (
@@ -439,7 +488,9 @@ export function EvidenceTab({ engagementId }: EvidenceTabProps) {
                     ) : loadFailed ? (
                         <QueryError title="Couldn't load evidence" error={loadError} onRetry={() => { void refetchList(); }} />
                     ) : evidence.length === 0 ? (
-                        <EmptyState icon={FileIcon} title={ep.q ? 'No evidence match your search' : 'No evidence yet'} />
+                        <EmptyState icon={FileIcon} title={ep.kind === 'reports'
+                            ? (ep.q ? 'No reports match your search' : 'No report files yet')
+                            : ep.q ? 'No evidence match your search' : 'No evidence yet'} />
                     ) : (
                         <div className="overflow-x-auto">
                             <Table>
@@ -468,6 +519,7 @@ export function EvidenceTab({ engagementId }: EvidenceTabProps) {
                                             handleToggleReportStatus={handleToggleReportStatus}
                                             handleDelete={handleDelete}
                                             onLink={setLinkingItem}
+                                            onMarkReport={canMarkReport ? handleMarkReport : undefined}
                                             col={col}
                                         />
                                     ))}

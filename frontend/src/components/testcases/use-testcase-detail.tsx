@@ -32,7 +32,8 @@ import { useEngagementNoteLinks } from '@/lib/hooks/use-notes';
 import { useIntelByEntity } from '@/lib/hooks/use-intel';
 import { useInfraByEntity } from '@/lib/hooks/use-infra';
 import { useCanEdit, useCanDelete, usePermission } from '@/lib/hooks/use-permissions';
-import { useCollaboration, useRecordUpdatedRefresh, useLiveInvalidate } from '@/lib/hooks/use-collaboration';
+import { useAuthStore } from '@/stores/auth-store';
+import { useCollaboration, useRecordUpdatedRefresh, useLiveInvalidate, otherEditorsOf, type PresenceUser } from '@/lib/hooks/use-collaboration';
 import {
     useLinkTestCaseToFinding, useUnlinkTestCaseFromFinding,
     useLinkTestCaseToAsset, useUnlinkTestCaseFromAsset,
@@ -74,6 +75,9 @@ export interface TestCaseExecution {
     actualResult: string;
     setActualResult: (v: string) => void;
     isRecording: boolean;
+    /** Other users editing this test case (recording a result or on its edit
+     *  page) — the banner shown while recording. */
+    otherEditors: PresenceUser[];
     /** First recording ("Record Execution Result"): keeps the draft as is. */
     beginRecording: () => void;
     /** "Update Result": seeds the draft with the saved actual result. */
@@ -118,13 +122,19 @@ export function useTestCaseDetail(id: string, { engagementId, open, onDeleted }:
 
     // Live presence + content refresh when a teammate edits this test case
     // (the sheet only while it's open).
+    // While a result is being recorded the channel is tagged 'edit', so the
+    // recorder and anyone on the edit page see each other's banner.
+    const [isRecording, setIsRecording] = useState(false);
     const onRecordUpdated = useRecordUpdatedRefresh(['testcases', id]);
     const { activeUsers } = useCollaboration({
         resourceType: 'testcase',
         resourceId: id,
         onMessage: onRecordUpdated,
         enabled: !!testcase && (open ?? true),
+        mode: isRecording ? 'edit' : 'view',
     });
+    const currentUserId = useAuthStore(s => s.user?.id);
+    const otherEditors = otherEditorsOf(activeUsers, currentUserId);
     useLiveInvalidate({
         types: ['testcase'],
         id,
@@ -134,7 +144,6 @@ export function useTestCaseDetail(id: string, { engagementId, open, onDeleted }:
 
     const [linkDialogOpen, setLinkDialogOpen] = useState(false);
     const [actualResult, setActualResult] = useState('');
-    const [isRecording, setIsRecording] = useState(false);
 
     const saveField: SaveTestCaseField = async (patch) => {
         if (!testcase) return;
@@ -165,6 +174,7 @@ export function useTestCaseDetail(id: string, { engagementId, open, onDeleted }:
         actualResult,
         setActualResult,
         isRecording,
+        otherEditors,
         beginRecording: () => setIsRecording(true),
         beginUpdate: () => {
             setActualResult(testcase?.actual_result || '');

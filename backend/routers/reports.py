@@ -88,6 +88,13 @@ from utils.storage import storage_service
 from utils.uploads import store_upload, content_disposition_attachment, read_upload_capped, sanitize_original_filename, MAX_EVIDENCE_BYTES, REPORT_EXPORT_MAX_EVIDENCE_BYTES
 
 from schemas.report import ReportSigningKey, SavedReport
+from schemas._field_limits import REPORT_LABEL
+from sqlalchemy.exc import IntegrityError
+from typing import Optional
+
+# The generate request saved with a report (finding / test case id lists
+# included), as JSON text.
+REPORT_SETTINGS_MAX_CHARS = 256 * 1024
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -828,14 +835,25 @@ async def save_report_to_engagement(
     file: UploadFile = File(...),
     engagement_id: str = Form(...),
     filename: str = Form(...),
+    settings: Optional[str] = Form(None, max_length=REPORT_SETTINGS_MAX_CHARS),
+    label: Optional[str] = Form(None, max_length=REPORT_LABEL),
+    pin: bool = Form(False),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Save a generated report as engagement evidence.
+    """Save a generated report to the engagement.
 
     Accepts the report blob, uploads it to storage, and creates an Evidence
-    record linked to the engagement (standalone — no finding).  The saved
-    report will appear in the engagement's Evidence tab.
+    record linked to the engagement (standalone — no finding) plus its
+    report record (``EngagementReport``, source GENERATED). ``settings`` is
+    the generate request as JSON (the ``/reports/generate`` body): it
+    records the format, layout, theme and Word template used, for
+    "regenerate with the same settings". Without it (an older client) the
+    format comes from the file name. ``pin`` makes it the current report.
+
+    The file is saved with ``include_in_report`` false: engagement-level
+    evidence marked for the report is bundled into the JSON exports'
+    attachments, and a report shouldn't ship inside the next one.
     """
     from models.evidence import Evidence
 
@@ -865,6 +883,8 @@ async def save_report_to_engagement(
     file_size = len(content)
     filename = sanitize_original_filename(filename, "report")
 
+    report_fields = await _generated_report_fields(db, engagement_id, settings, filename)
+
     # 4. Upload to the object store
     # GHSA-h77m-pjqc-5cm3 follow-up: server-derived MIME, not the client's
     # Content-Type header (store_upload). Stored on the object and on the
@@ -887,11 +907,28 @@ async def save_report_to_engagement(
         file_size=file_size,
         mime_type=stored.content_type,
         description=f"Generated report: {filename}",
-        include_in_report=True,
+        include_in_report=False,
         created_by=current_user.id,
     )
     db.add(new_evidence)
-    await db.commit()
+    await db.flush()
+    from models.engagement_report import EngagementReport, ReportSource
+    from utils.engagement_reports import set_pinned
+    report = EngagementReport(
+        engagement_id=engagement_id, evidence_id=new_evidence.id, source=ReportSource.GENERATED,
+        label=(label or "").strip() or None, created_by=current_user.id, updated_by=current_user.id,
+        **report_fields,
+    )
+    db.add(report)
+    await db.flush()
+    if pin:
+        await set_pinned(db, report, True)
+    try:
+        await db.commit()
+    except IntegrityError:  # another report pinned at the same moment
+        await db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="Another report was pinned at the same time; reload and try again.")
     await db.refresh(new_evidence)
 
     # 6. Log activity
@@ -902,15 +939,71 @@ async def save_report_to_engagement(
         engagement_id=engagement_id,
         user_id=current_user.id,
         action="saved_report",
-        resource_type="evidence",
-        resource_id=new_evidence.id,
-        resource_name=filename,
-        details=f"Saved generated report as evidence: {filename}",
+        resource_type="engagement_report",
+        resource_id=report.id,
+        resource_name=report.label or filename,
+        details=f"Saved generated {report.format} report: {filename}"
+                + (f" (layout {report.layout_name})" if report.layout_name else "")
+                + (" and pinned it" if pin else ""),
     )
 
     return {
         "id": new_evidence.id,
+        "report_id": report.id,
         "filename": filename,
         "file_size": file_size,
         "message": "Report saved to engagement evidence",
     }
+
+
+async def _generated_report_fields(db: AsyncSession, engagement_id: str, settings: Optional[str],
+                                   filename: str) -> dict:
+    """The EngagementReport columns for a saved report: format, layout /
+    theme / Word template (ids + name snapshots, resolved as generation
+    resolves them) and the settings. 422 on settings that don't parse."""
+    from models.report_docx_template import ReportDocxTemplate
+    from utils.engagement_reports import format_from_filename
+    if not settings:
+        return {"format": format_from_filename(filename)}
+    try:
+        raw = json.loads(settings)
+        if not isinstance(raw, dict):
+            raise ValueError("not an object")
+        raw["engagement_id"] = engagement_id
+        config = ReportConfiguration.model_validate(raw)
+    except (ValueError, TypeError) as exc:  # ValidationError is a ValueError
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            detail=f"settings is not a report configuration: {str(exc)[:300]}")
+    out = {
+        "format": config.report_format.value,
+        "settings": config.model_dump(mode="json", exclude={"engagement_id"}),
+    }
+    layout = (await db.execute(select(ReportLayout).where(
+        ReportLayout.id == config.layout_id, ReportLayout.engagement_id == engagement_id,
+    ))).scalar_one_or_none()
+    if layout:
+        out.update(layout_id=layout.id, layout_name=layout.name)
+    # Theme as generation picks it: the one asked for, else the default, else the system theme.
+    theme = None
+    if config.theme_id:
+        theme = (await db.execute(select(ReportTheme).where(ReportTheme.id == config.theme_id))).scalar_one_or_none()
+    if not theme:
+        theme = (await db.execute(select(ReportTheme).where(ReportTheme.is_default == True))).scalar_one_or_none()  # noqa: E712
+    if not theme:
+        theme = (await db.execute(select(ReportTheme).where(ReportTheme.is_system == True)  # noqa: E712
+                                  .order_by(ReportTheme.id).limit(1))).scalar_one_or_none()
+    if theme:
+        out.update(theme_id=theme.id, theme_name=theme.name)
+    if config.report_format == ReportFormat.DOCX:
+        tpl = None
+        if config.docx_template_id:
+            tpl = (await db.execute(select(ReportDocxTemplate).where(
+                ReportDocxTemplate.id == config.docx_template_id))).scalar_one_or_none()
+        else:
+            tpl = (await db.execute(select(ReportDocxTemplate).where(
+                ReportDocxTemplate.is_default.is_(True)))).scalar_one_or_none()
+        if tpl:
+            out.update(docx_template_id=tpl.id, docx_template_name=tpl.name)
+        else:
+            out.update(docx_template_name="Built-in starter")
+    return out

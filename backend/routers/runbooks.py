@@ -24,6 +24,7 @@ from models.testcase import TestCase
 from schemas.runbook import RunbookCreate, RunbookUpdate, RunbookResponse
 from schemas.template_workflow import TemplateRejectRequest, TemplateApproveRequest
 from utils.template_workflow import (
+    library_item_visible,
     enforce_approve_workflow, notify_author, notify_curators, review_required, visible_statuses_clause,
 )
 from auth.dependencies import get_current_user
@@ -120,13 +121,7 @@ async def _load_runbook(runbook_id: str, db: AsyncSession) -> Runbook | None:
 
 
 async def _is_visible(runbook: Runbook, current_user: User, db: AsyncSession) -> bool:
-    if runbook.status in (TemplateStatus.PUBLISHED, TemplateStatus.ARCHIVED):
-        return True
-    if runbook.created_by == current_user.id:
-        return True
-    if runbook.status == TemplateStatus.SUBMITTED and await has_global_permission_or_auditor(current_user, Permission.RUNBOOK_EDIT, db):
-        return True
-    return False
+    return await library_item_visible(runbook, current_user, Permission.RUNBOOK_EDIT, db)
 
 
 async def _ensure_template_visible(

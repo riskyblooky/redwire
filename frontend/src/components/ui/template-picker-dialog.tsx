@@ -31,6 +31,7 @@ import { TemplateStatusBadge } from '@/components/templates/template-status-badg
 import { TemplateNotesCallout } from '@/components/templates/template-notes-panel';
 import { track } from '@/lib/usage-features';
 import { useTemplatePicker, useRecordTemplateUse, type PickerTemplate } from '@/lib/hooks/use-template-picker';
+import { TruncatedText } from '@/components/ui/record-label';
 
 export type { PickerTemplate };
 export type { TemplateStatus as PickerTemplateStatus } from '@/lib/types';
@@ -274,7 +275,7 @@ export function TemplatePickerDialog({
                                         <div className="flex items-start justify-between gap-3">
                                             <div className="min-w-0 flex-1">
                                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                                    <h4 className="text-sm font-semibold text-slate-200 group-hover:text-white truncate">{t.title}</h4>
+                                                    <TruncatedText as="h4" text={t.title} className="text-sm font-semibold text-slate-200 group-hover:text-white" />
                                                     {t.status && t.status !== 'PUBLISHED' && (
                                                         <TemplateStatusBadge status={t.status} className="text-[9px] h-4 px-1.5 shrink-0" />
                                                     )}
@@ -359,7 +360,7 @@ export function TemplatePickerDialog({
                         <DialogHeader>
                             <DialogTitle className="flex items-center gap-2 text-base">
                                 <FileText className="h-5 w-5 text-indigo-400 shrink-0" />
-                                <span className="min-w-0 truncate">{previewing.title}</span>
+                                <TruncatedText text={previewing.title} side="bottom" />
                                 {previewing.status && previewing.status !== 'PUBLISHED' && (
                                     <TemplateStatusBadge status={previewing.status} className="text-[9px] h-4 px-1.5 shrink-0" />
                                 )}

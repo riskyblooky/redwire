@@ -210,11 +210,45 @@ _PRESENCE_MODELS = {
 }
 
 
+# Global library items, edited on their own pages: their channel carries only
+# "who else has this open in an editor". The model, and the reviewer
+# permission its GET reads drafts / submissions with (None = every signed-in
+# user may read every row, as that GET allows).
+_LIBRARY_PRESENCE_MODELS = {
+    "finding_template": ("models.finding_template", "FindingTemplate", Permission.MANAGE_FINDING_TEMPLATES),
+    "testcase_template": ("models.testcase_template", "TestCaseTemplate", Permission.MANAGE_TESTCASE_TEMPLATES),
+    "runbook": ("models.runbook", "Runbook", Permission.RUNBOOK_EDIT),
+    "report_layout_template": ("models.report_layout_template", "ReportLayoutTemplate", None),
+    "report_theme": ("models.report_theme", "ReportTheme", None),
+}
+
+
+async def _library_item_visible(user_row: User, resource_type: str, resource_id: str,
+                                db: AsyncSession) -> bool:
+    """The presence socket's read gate for a library item: the same as the
+    item's GET (utils.template_workflow.library_item_visible)."""
+    module, name, review_perm = _LIBRARY_PRESENCE_MODELS[resource_type]
+    model = getattr(importlib.import_module(module), name)
+    item = (await db.execute(select(model).where(model.id == resource_id))).scalar_one_or_none()
+    if item is None:
+        return False
+    if review_perm is None:
+        return True
+    from utils.template_workflow import library_item_visible
+    return await library_item_visible(item, user_row, review_perm, db)
+
+
 async def _resolve_presence_resource(resource_type: str, resource_id: str,
                                      db: AsyncSession) -> tuple[bool, Optional[str]]:
     """``(exists, owning engagement_id)`` for a presence-socket resource.
-    ``dashboard`` is a virtual global resource (broadcast-only) and ``user``
-    a user's own notification channel; neither is engagement-scoped."""
+    ``dashboard`` is a virtual global resource (broadcast-only), ``user``
+    a user's own notification channel and the library types global; none
+    is engagement-scoped."""
+    if resource_type in _LIBRARY_PRESENCE_MODELS:
+        module, name, _ = _LIBRARY_PRESENCE_MODELS[resource_type]
+        model = getattr(importlib.import_module(module), name)
+        found = (await db.execute(select(model.id).where(model.id == resource_id))).first()
+        return found is not None, None
     if resource_type == "dashboard":
         return resource_id == "global", None
     if resource_type == "user":
@@ -246,27 +280,32 @@ def _content_saved_replier(websocket: WebSocket, save):
     return _on_save
 
 
-async def _presence_still_allowed(user_id: str, engagement_id: Optional[str]) -> bool:
+async def _presence_still_allowed(user_id: str, engagement_id: Optional[str],
+                                  library: Optional[Tuple[str, str]] = None) -> bool:
     """Whether an open presence socket's user may still have it: active, no
-    forced password change pending, and (engagement-scoped) still able to
-    view the engagement. Uses a fresh session, like the live-edit recheck."""
+    forced password change pending, (engagement-scoped) still able to view
+    the engagement and (``library`` = ``(type, id)``) still able to read the
+    library item. Uses a fresh session, like the live-edit recheck."""
     async with _database.AsyncSessionLocal() as rdb:
         live = await _live_user(rdb, user_id)
         if live is None:
             return False
+        if library is not None:
+            return await _library_item_visible(live, library[0], library[1], rdb)
         if engagement_id is None:
             return True
         return await _engagement_view_allowed(live, engagement_id, rdb)
 
 
-async def _presence_recheck_loop(websocket: WebSocket, user_id: str, engagement_id: Optional[str]) -> None:
+async def _presence_recheck_loop(websocket: WebSocket, user_id: str, engagement_id: Optional[str],
+                                 library: Optional[Tuple[str, str]] = None) -> None:
     """Every ``_ACCESS_RECHECK_S``, close the socket (1008) once its user may
     no longer have it. A transient DB error keeps the socket (fail open for
     a receive-only channel; the next tick retries)."""
     while True:
         await asyncio.sleep(_ACCESS_RECHECK_S or 1)
         try:
-            if await _presence_still_allowed(user_id, engagement_id):
+            if await _presence_still_allowed(user_id, engagement_id, library):
                 continue
         except Exception as e:  # noqa: BLE001
             logger.warning("presence access recheck failed for %s: %s", user_id, e)
@@ -320,6 +359,13 @@ async def websocket_endpoint(
             await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
             return
 
+        # 2b'. Library items (templates, runbooks, layouts, themes): only a
+        # user who can read the item joins its channel — its GET's gate.
+        library = (resource_type, resource_id) if resource_type in _LIBRARY_PRESENCE_MODELS else None
+        if library is not None and not await _library_item_visible(user_row, resource_type, resource_id, db):
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
+
         # 2c. Engagement-scoped resources: require ENGAGEMENT_VIEW on the owning
         # engagement. (dashboard:global admits any signed-in user; its
         # engagement events are filtered per recipient at broadcast time,
@@ -355,7 +401,7 @@ async def websocket_endpoint(
     # Access is re-checked while the socket is open, as the live-edit sockets
     # do: a deactivated user, or one removed from the engagement, otherwise
     # kept receiving its events until they closed the tab.
-    recheck_task = asyncio.create_task(_presence_recheck_loop(websocket, user_id, engagement_id))
+    recheck_task = asyncio.create_task(_presence_recheck_loop(websocket, user_id, engagement_id, library))
 
     # GHSA-c96m-c63f-3f2c: route cleanup through `finally` so the slot is
     # released on every exit path — clean disconnect, malformed frame,

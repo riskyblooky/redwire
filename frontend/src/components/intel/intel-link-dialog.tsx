@@ -27,6 +27,7 @@ import { apiErrorMessage } from '@/lib/api';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { QueryError } from '@/components/ui/query-error';
+import { TruncatedText } from '@/components/ui/record-label';
 
 type Target = 'finding' | 'testcase' | 'note';
 
@@ -129,7 +130,7 @@ export function IntelLinkDialog({ itemId, linked, onClose }: Props) {
                             const isLinked = linked[target].includes(r.id);
                             return (
                                 <div key={r.id} className="flex items-center justify-between gap-2 px-3 py-2">
-                                    <span className="text-sm text-slate-200 truncate min-w-0" title={r.title}>{r.title}</span>
+                                    <TruncatedText text={r.title} className="text-sm text-slate-200" />
                                     {isLinked ? (
                                         <span className="text-xs text-muted-foreground shrink-0">Linked</span>
                                     ) : (

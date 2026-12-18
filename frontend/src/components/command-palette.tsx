@@ -58,6 +58,7 @@ import { LIST_LABELS } from '@/lib/list-filters';
 import { searchCategoryMeta } from '@/lib/search-categories';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { Spinner } from '@/components/ui/spinner';
+import { TruncatedText, recordDetail } from '@/components/ui/record-label';
 import { useAuthStore } from '@/stores/auth-store';
 import { ADMIN_SURFACE_PERMISSIONS, ADMIN_TAB_ORDER, ADMIN_TAB_LABELS, adminTabHref, canSeeAdminTab } from '@/lib/admin-tabs';
 import { useGlobalPermissions } from '@/lib/hooks/use-permissions';
@@ -329,7 +330,7 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
                                     onSelect={() => go(savedViewHref(v))}
                                 >
                                     <Bookmark />
-                                    <span className="flex-1 truncate">{v.name}</span>
+                                    <TruncatedText text={v.name} className="flex-1" side="right" />
                                     <span className="text-xs text-slate-500 ml-2 shrink-0">{LIST_LABELS[v.resource]}</span>
                                 </CommandItem>
                             ))}
@@ -350,9 +351,9 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
                                     onSelect={() => go(`/engagements/${eng.id}`)}
                                 >
                                     <Briefcase />
-                                    <span className="flex-1">{eng.name}</span>
+                                    <TruncatedText text={eng.name} detail={recordDetail('Engagement', eng.client)} className="flex-1" side="right" />
                                     {eng.client && (
-                                        <span className="text-xs text-slate-500 ml-2">{eng.client}</span>
+                                        <TruncatedText text={eng.client} className="ml-2 max-w-[40%] text-xs text-slate-500" side="right" />
                                     )}
                                     <ArrowRight className="text-slate-600" />
                                 </CommandItem>
@@ -442,7 +443,12 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
                                         onSelect={() => go(hit.url)}
                                     >
                                         <Icon className={meta.color} />
-                                        <span className="flex-1 truncate">{hit.title}</span>
+                                        <TruncatedText
+                                            text={hit.title}
+                                            detail={recordDetail(meta.singularLabel, hit.engagement_name)}
+                                            className="flex-1"
+                                            side="right"
+                                        />
                                         <span className="text-xs text-slate-500 ml-2 shrink-0">{meta.singularLabel}</span>
                                     </CommandItem>
                                 );

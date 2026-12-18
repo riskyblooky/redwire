@@ -62,6 +62,7 @@ import { TeamManagementDialog } from '@/components/engagements/team-management-d
 import { EvidenceTab } from '@/components/engagements/evidence-tab';
 import { ActivityTab } from '@/components/engagements/activity-tab';
 import { ReportingTab } from '@/components/engagements/reporting-tab';
+import { CurrentReportChip, CURRENT_REPORT_ANCHOR } from '@/components/engagements/engagement-reports';
 import { EngagementMarkingBanner } from '@/components/marking/engagement-marking-banner';
 import { VaultTab } from '@/components/engagements/vault-tab';
 import { NotesTab } from '@/components/engagements/notes-tab';
@@ -266,6 +267,17 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                                 <EngagementStatusControl engagement={engagement} canEdit={canEditEngagement} />
                                 <Separator orientation="vertical" className="h-4 bg-slate-800" />
                                 <span className="text-sm text-slate-400">{engagement.client_name}</span>
+                                {/* The current report (pinned, else newest); only when
+                                    one exists. Centred on the title line it was squeezed
+                                    out by the meta tabs even at 1440px, so it sits here,
+                                    hidden below md. */}
+                                <CurrentReportChip
+                                    engagementId={engagement.id}
+                                    href={showTab('reporting')
+                                        ? `/engagements/${engagement.id}?tab=reporting#${CURRENT_REPORT_ANCHOR}`
+                                        : `/engagements/${engagement.id}?tab=evidence`}
+                                    className="hidden md:inline-flex ml-1 max-w-[24rem]"
+                                />
                             </div>
                         </div>
                     </div>

@@ -37,6 +37,7 @@ import { useFindingStatuses } from '@/lib/hooks/use-finding-statuses';
 import { ENGAGEMENT_STATUSES } from '@/lib/engagement-status';
 import { pluralize } from '@/lib/utils';
 import { QueryError } from '@/components/ui/query-error';
+import { TruncatedText, recordDetail } from '@/components/ui/record-label';
 
 
 /** The category keywords the backend understands ("intel:" scopes to intel). */
@@ -207,9 +208,14 @@ function ResultItem({ item, category, terms, onPreview }: {
         <div className="flex items-center px-4 py-3 hover:bg-slate-800/60 transition-colors rounded-lg group">
             <button onClick={onPreview} className="flex-1 min-w-0 text-left cursor-pointer">
                 <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium text-white truncate group-hover:text-primary/80 transition-colors">
+                    <TruncatedText
+                        as="p"
+                        text={item.title}
+                        detail={recordDetail(searchCategoryMeta(category).singularLabel, item.engagement_name)}
+                        className="text-sm font-medium text-white group-hover:text-primary/80 transition-colors"
+                    >
                         <HighlightedText text={item.title} terms={terms} />
-                    </p>
+                    </TruncatedText>
                     {(item.match_count ?? 0) > 0 && (
                         <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/20">
                             {item.match_count} {pluralize(item.match_count ?? 0, 'field')}

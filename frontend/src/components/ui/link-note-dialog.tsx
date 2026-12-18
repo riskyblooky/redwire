@@ -27,6 +27,7 @@ import type { Note } from '@/lib/hooks/use-notes';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api';
 import { Spinner } from '@/components/ui/spinner';
+import { TruncatedText } from '@/components/ui/record-label';
 
 type ResourceType = 'findings' | 'testcases' | 'assets' | 'vault_items' | 'cleanup_artifacts' | 'intel' | 'infra';
 
@@ -334,12 +335,7 @@ export function LinkNoteDialog({
                                         {isSelected && <CheckCircle className="h-3 w-3 text-white" />}
                                     </div>
                                     <ActiveIcon className={cn("h-3.5 w-3.5 shrink-0", activeTabConfig.color)} />
-                                    <span className={cn(
-                                        "text-sm truncate flex-1",
-                                        isSelected ? "text-white" : "text-slate-300"
-                                    )}>
-                                        {item.label}
-                                    </span>
+                                    <TruncatedText text={item.label} className={cn("text-sm flex-1", isSelected ? "text-white" : "text-slate-300")} />
                                     {item.sub && (
                                         <Badge variant="secondary" className={cn(
                                             "text-[10px] h-4 px-1.5 shrink-0",

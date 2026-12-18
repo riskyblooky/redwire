@@ -62,7 +62,8 @@ export function useGenerateReport() {
 
 
 /**
- * Save a generated report as an engagement attachment.
+ * Save a generated report to the engagement: an Evidence file plus its
+ * report record (Reporting tab's current / previous reports).
  */
 export function useSaveReportToEngagement() {
     const queryClient = useQueryClient();
@@ -72,18 +73,29 @@ export function useSaveReportToEngagement() {
             blob,
             filename,
             engagementId,
+            settings,
+            label,
+            pin,
         }: {
             blob: Blob;
             filename: string;
             engagementId: string;
+            /** The generate request it was made with: recorded on the report for "regenerate". */
+            settings?: ReportConfiguration;
+            label?: string;
+            pin?: boolean;
         }) => {
             const formData = new FormData();
             formData.append('file', blob, filename);
             formData.append('engagement_id', engagementId);
             formData.append('filename', filename);
+            if (settings) formData.append('settings', JSON.stringify(settings));
+            if (label) formData.append('label', label);
+            if (pin) formData.append('pin', 'true');
 
             const { data } = await api.post<{
                 id: string;
+                report_id: string | null;
                 filename: string;
                 file_size: number;
                 message: string;
@@ -96,6 +108,7 @@ export function useSaveReportToEngagement() {
             // Invalidate attachments / evidence queries so the saved report shows up
             queryClient.invalidateQueries({ queryKey: ['evidence', 'engagement', variables.engagementId] });
             queryClient.invalidateQueries({ queryKey: ['engagements', variables.engagementId, 'counts'] });
+            queryClient.invalidateQueries({ queryKey: ['engagement-reports', variables.engagementId] });
         },
     });
 }

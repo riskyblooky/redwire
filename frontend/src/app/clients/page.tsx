@@ -91,6 +91,7 @@ import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { submitOnEnter } from '@/lib/submit-on-enter';
 import { activate } from '@/lib/a11y';
 import { afterMenuClose } from '@/lib/after-menu-close';
+import { TruncatedText } from '@/components/ui/record-label';
 
 // ============ Client Tree Node Component ============
 
@@ -171,7 +172,7 @@ function TreeNode({ node, depth, expandedNodes, toggleNode, onEdit, onDelete, on
                     {...activate(() => onSelect(node))}
                 >
                     <Building2 className="h-4 w-4 text-slate-400 shrink-0" />
-                    <span className="text-sm font-medium text-white truncate hover:text-primary transition-colors">{node.name}</span>
+                    <TruncatedText text={node.name} className="text-sm font-medium text-white hover:text-primary transition-colors" />
                     {clientType && (
                         <Badge
                             variant="outline"

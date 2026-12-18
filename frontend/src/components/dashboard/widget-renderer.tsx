@@ -49,6 +49,7 @@ import { formatDayMonth } from '@/lib/dates';
 import { listFilterHref } from '@/lib/list-filters';
 import { ChartSliceLinks, CountLink, sliceProps, useCanLinkCounts, useCountedStatuses } from '@/components/ui/count-link';
 import { MyQueueWidget } from './my-queue-widget';
+import { TruncatedText, recordDetail } from '@/components/ui/record-label';
 
 // Selects the backend scoping model for custom_query widget data. The
 // dashboard leaves the default ('dashboard' → assignment-scoped); a shared
@@ -634,7 +635,7 @@ function ListWidget({ widget, stats, statsState, isEditing, onRemove }: {
                                 <div key={e.id} {...activate(() => router.push(`/engagements/${e.id}`))}
                                     className="flex items-center gap-2.5 p-2.5 rounded-lg hover:bg-slate-800/40 cursor-pointer transition-all group border border-transparent hover:border-slate-700/50">
                                     <div className="flex-1 min-w-0">
-                                        <span className="text-sm font-semibold text-white group-hover:text-blue-400 transition-colors truncate block">{e.name}</span>
+                                        <TruncatedText text={e.name} detail={recordDetail('Engagement', e.client_name)} className="text-sm font-semibold text-white group-hover:text-blue-400 transition-colors" />
                                         <span className="text-[10px] text-slate-500">
                                             {e.client_name} ·{' '}
                                             <CountLink stopPropagation
@@ -668,7 +669,7 @@ function ListWidget({ widget, stats, statsState, isEditing, onRemove }: {
                                 <div key={f.id} {...activate(() => router.push(f.engagement_id ? `/findings/${f.id}?engagementId=${f.engagement_id}` : `/findings/${f.id}`))}
                                     className="flex items-start gap-2 p-2.5 rounded-lg hover:bg-red-500/5 cursor-pointer transition-all group border border-transparent hover:border-red-500/10">
                                     <div className="flex-1 min-w-0">
-                                        <p className="text-sm font-semibold text-white group-hover:text-red-400 transition-colors line-clamp-1">{f.title}</p>
+                                        <TruncatedText as="p" text={f.title ?? ''} detail={recordDetail('Finding', f.engagement_name)} className="text-sm font-semibold text-white group-hover:text-red-400 transition-colors" />
                                         <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-500">
                                             <Badge variant="outline" className={`text-[9px] px-1.5 h-4 border font-bold ${sevColor}`}>
                                                 {f.severity}
@@ -702,7 +703,7 @@ function ListWidget({ widget, stats, statsState, isEditing, onRemove }: {
                                     </div>
                                 </div>
                                 <div className="flex-1 min-w-0">
-                                    <p className={`text-sm font-semibold truncate ${e.name ? 'text-white group-hover:text-blue-400 transition-colors' : 'text-slate-500 italic'}`}>{e.name ?? 'Engagement'}</p>
+                                    <TruncatedText as="p" text={e.name ?? 'Engagement'} detail={e.name ? recordDetail('Engagement', e.client_name) : undefined} className={`text-sm font-semibold ${e.name ? 'text-white group-hover:text-blue-400 transition-colors' : 'text-slate-500 italic'}`} />
                                     <p className="text-[10px] text-slate-500 truncate">{e.client_name}</p>
                                 </div>
                             </div>

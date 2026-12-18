@@ -17,7 +17,7 @@
  *    holds infra_edit.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
     Globe, Plus, Search, Trash2, Pencil, Server, Flame, RefreshCw, CheckCircle2, XCircle, Clock, ListPlus,
@@ -34,6 +34,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { QueryError } from '@/components/ui/query-error';
+import { InfraListSkeleton } from '@/components/infrastructure/infra-list-skeleton';
+import { LoadSwap } from '@/components/ui/load-swap';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { SplitView, DetailShell, DetailHeader, DetailTitle } from '@/components/ui/split-detail';
 import { CollapsibleSection } from '@/components/ui/collapsible-section';
@@ -536,6 +539,13 @@ export function DomainsTab({
     const { data, isLoading, isFetching } = domainsQuery;
     const domains = data?.items ?? [];
     const total = data?.total ?? 0;
+    // Skeleton rows: what this list (in this view) showed last time.
+    const tableBodyRef = useRef<HTMLTableSectionElement>(null);
+    const expected = useExpectedRows(`infra_domains_${view}`, {
+        cap: paging.request.limit, fallback: 6,
+        rendered: isLoading || domainsQuery.isError ? undefined : domains.length, total: data?.total,
+        bodyRef: view === 'table' ? tableBodyRef : undefined,
+    });
     const { data: settings } = useInfraSettings();
     const currency = settings?.currency;
     const canCreate = useGlobalPermission('infra_create');
@@ -615,8 +625,9 @@ export function DomainsTab({
             )}
 
             <SplitView detail={detailId && <DomainDetailDialog key={detailId} domainId={detailId} onClose={() => setDetailId(null)} />}>
+            <LoadSwap loading={isLoading}>
             {isLoading ? (
-                <div className="flex items-center justify-center py-20"><Spinner size="xl" className="text-primary" /></div>
+                <InfraListSkeleton view={view} rows={expected.rows} rowHeight={expected.rowHeight} label="Loading domains" />
             ) : domainsQuery.isError ? (
                 <QueryError title="Couldn't load domains" error={domainsQuery.error} onRetry={() => { void domainsQuery.refetch(); }} />
             ) : domains.length === 0 ? (
@@ -646,7 +657,7 @@ export function DomainsTab({
                                 <TableHead className="w-16" />
                             </TableRow>
                         </TableHeader>
-                        <TableBody>
+                        <TableBody ref={tableBodyRef}>
                             {domains.map(d => (
                                 <TableRow key={d.id} className={cn('border-slate-800 cursor-pointer text-xs', detailId === d.id && 'bg-primary/10 hover:bg-primary/10')}
                                     aria-current={detailId === d.id || undefined} {...activate(() => setDetailId(d.id))}>
@@ -699,7 +710,10 @@ export function DomainsTab({
                 </div>
             )}
 
-            <ListPagination {...paging.pager} total={total} isFetching={isFetching} />
+            {isLoading
+                ? <ListPagination {...paging.pager} total={expected.total ?? 0} placeholder />
+                : <ListPagination {...paging.pager} total={total} isFetching={isFetching} />}
+            </LoadSwap>
             </SplitView>
 
             {formOpen && <DomainFormDialog editing={editing} onClose={() => { setFormOpen(false); setEditing(null); }} />}

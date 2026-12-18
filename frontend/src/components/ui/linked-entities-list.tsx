@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { MiniPager, usePagedRows } from '@/components/ui/mini-pager';
 
 import type { LinkedEntity } from '@/lib/types';
+import { TruncatedText } from '@/components/ui/record-label';
 export type { LinkedEntity };
 
 interface LinkedEntitiesListProps {
@@ -84,9 +85,7 @@ export function LinkedEntitiesList({
                                     <Badge className="text-[10px] py-0 bg-slate-800 text-slate-400 border-slate-700 capitalize shrink-0">
                                         {entity.type}
                                     </Badge>
-                                    <span className="text-sm text-slate-300 truncate" title={entity.title}>
-                                        {entity.title}
-                                    </span>
+                                    <TruncatedText text={entity.title} className="text-sm text-slate-300" />
                                 </div>
                                 {onUnlink && (
                                     <Button aria-label="Unlink"

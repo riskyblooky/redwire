@@ -24,6 +24,8 @@ export interface EvidencePageParams {
     sort_order?: 'asc' | 'desc';
     skip: number;
     limit: number;
+    /** Only the files that are reports. */
+    reports_only?: boolean;
 }
 
 /** One page of an engagement's evidence and the total matching. Under

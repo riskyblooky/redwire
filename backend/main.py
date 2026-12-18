@@ -22,7 +22,7 @@ from database import Base, engine
 import utils.storage_tx  # noqa: F401  registers the session events that keep storage in step
 
 # Import routers
-from routers import auth, engagements, engagements_transfer, findings, users, assets, testcases, calendar, analytics, reports, admin, websocket, stats, templates, discussions, evidence, vault, testcase_templates, permissions, notes, tags, runbooks, report_layouts, report_layout_templates, report_docx_templates, report_themes, marking_profiles, clients, cleanup_artifacts, auth_settings, api_tokens, configurable_types, search, attack_graph, chain_links, wordlist, notifications, automations, ai, intel, infra, skills, dashboard_widgets, stats_pages, custom_fields, changelog, upload_limits, scoring, finding_statuses, detection_results, template_workflow, page_reminders, template_coverage, template_transfer, infra_domains, plugins as plugins_router
+from routers import auth, engagements, engagements_transfer, findings, users, assets, testcases, calendar, analytics, reports, admin, websocket, stats, templates, discussions, evidence, vault, testcase_templates, permissions, notes, tags, runbooks, report_layouts, report_layout_templates, report_docx_templates, engagement_reports, report_themes, marking_profiles, clients, cleanup_artifacts, auth_settings, api_tokens, configurable_types, search, attack_graph, chain_links, wordlist, notifications, automations, ai, intel, infra, skills, dashboard_widgets, stats_pages, custom_fields, changelog, upload_limits, scoring, finding_statuses, detection_results, template_workflow, page_reminders, template_coverage, template_transfer, infra_domains, plugins as plugins_router
 from routers import imports as imports_router
 from routers import template_history as template_history_router
 from routers import template_variables as template_variables_router
@@ -79,6 +79,7 @@ openapi_tags = [
     {"name": "report-layouts", "description": "Per-engagement report section layouts and ordering"},
     {"name": "report-layout-templates", "description": "Reusable report layout templates"},
     {"name": "report-docx-templates", "description": "Customer Word (.docx) report templates (docxtpl / Jinja), their variable reference and the starter template"},
+    {"name": "engagement-reports", "description": "An engagement's saved and uploaded reports: the current (pinned) report, labels, marking an evidence file as a report"},
     {"name": "report-themes", "description": "Report visual themes and branding customization"},
     {"name": "marking-profiles", "description": "Classification / portion-marking policies (TLP, IC/DoD, custom)"},
 
@@ -616,6 +617,7 @@ app.include_router(chain_links.router)
 app.include_router(report_layouts.router)
 app.include_router(report_layout_templates.router)
 app.include_router(report_docx_templates.router)
+app.include_router(engagement_reports.router)
 app.include_router(report_themes.router)
 app.include_router(marking_profiles.router)
 app.include_router(clients.router)

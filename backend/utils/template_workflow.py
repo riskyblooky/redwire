@@ -180,3 +180,19 @@ def visible_statuses_clause(model, user_id: str, can_review: bool, status_filter
     if status_filter != TemplateStatus.ARCHIVED:
         clause = and_(clause, model.status != TemplateStatus.ARCHIVED)
     return clause
+
+
+async def library_item_visible(item, user: User, review_permission, db) -> bool:
+    """Whether ``user`` may read one library item (finding / test case
+    template, runbook) — the GET gate, also used by the presence socket:
+    published and archived items are public, a draft is its creator's, a
+    submission its creator's and the reviewers' (``review_permission``
+    holders and the auditor)."""
+    if item.status in (TemplateStatus.PUBLISHED, TemplateStatus.ARCHIVED):
+        return True
+    if item.created_by == user.id:
+        return True
+    if item.status == TemplateStatus.SUBMITTED:
+        from auth.permissions import has_global_permission_or_auditor
+        return await has_global_permission_or_auditor(user, review_permission, db)
+    return False

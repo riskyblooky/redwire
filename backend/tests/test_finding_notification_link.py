@@ -41,6 +41,7 @@ def test_comment_and_automation_links_agree():
         ("report_section", "s1"): "/engagements/e1?tab=reporting&sectionId=s1",
         ("evidence", "x1"): "/engagements/e1/evidence/x1",
         ("report_layout", "l1"): "/engagements/e1?tab=reporting",
+        ("engagement_report", "r1"): "/engagements/e1?tab=reporting",
     }
     for (rt, rid), want in cases.items():
         assert _build_resource_link({"resource_type": rt, "resource_id": rid, "engagement_id": "e1"}) == want, rt

@@ -30,7 +30,7 @@ def resource_link(resource_type: Optional[str], resource_id: Optional[str],
             return f"/engagements/{eid}?tab=cleanup"
         if rt == "evidence":  # its detail page when the item is known
             return f"/engagements/{eid}/evidence/{rid}" if rid else f"/engagements/{eid}?tab=evidence"
-        if rt == "report_layout":
+        if rt in ("report_layout", "engagement_report"):
             return f"/engagements/{eid}?tab=reporting"
         if rt == "report_section":
             return f"/engagements/{eid}?tab=reporting" + (f"&sectionId={rid}" if rid else "")

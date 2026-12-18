@@ -65,6 +65,8 @@ import { applyDraftText } from '@/lib/ai-draft';
 import { AccessDenied } from '@/components/ui/access-denied';
 import { RunbookTemplatePalette } from '@/components/templates/runbook-template-palette';
 import { QueryError } from '@/components/ui/query-error';
+import { EditLockBanner } from '@/components/collaboration/edit-lock-banner';
+import { useEditPresence } from '@/lib/hooks/use-collaboration';
 
 // ─── Types ────────────────────────────────────────────────────────
 interface TreeNode {
@@ -531,6 +533,9 @@ export default function RunbookEditorPage() {
         return nodes.reduce((sum, n) => sum + 1 + countItems(n.children), 0);
     };
 
+    // Others with this runbook open in the editor (presence only; not co-edited).
+    const otherEditors = useEditPresence('runbook', isNew ? undefined : runbookId, { enabled: !!existingRunbook && allowedToEdit });
+
     // A failed load must not fall through to an empty form (Save would
     // overwrite the template with it).
     if (!isNew && loadFailed) {
@@ -618,6 +623,7 @@ export default function RunbookEditorPage() {
             </div>
 
             <div className="p-6 max-w-7xl mx-auto space-y-6 w-full flex-1">
+                <EditLockBanner otherEditors={otherEditors} className="" />
                 <ReviewerFeedbackBanner status={existingRunbook?.status} note={existingRunbook?.review_note} />
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     {/* Left: Runbook details + tree */}

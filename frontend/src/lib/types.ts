@@ -208,6 +208,8 @@ export interface Evidence {
     finding_title?: string;
     testcase_title?: string;
     finding_status?: string;
+    /** Its report record when the file is a report (engagement evidence list). */
+    report_id?: string | null;
 }
 
 // Test Case types

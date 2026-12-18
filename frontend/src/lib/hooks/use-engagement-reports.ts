@@ -1,0 +1,139 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import api from '../api';
+import type { ListEnvelope } from '../fetch-page';
+import type { ReportConfiguration } from './use-reports';
+import { useLiveInvalidate } from './use-collaboration';
+
+/** A report saved to (or uploaded on) an engagement: the record behind a
+ *  report file in Evidence (backend models/engagement_report.py). */
+export interface EngagementReport {
+    id: string;
+    engagement_id: string;
+    /** The file: an engagement Evidence row. */
+    evidence_id: string;
+    source: 'GENERATED' | 'UPLOADED';
+    /** pdf / html / markdown / docx / json_zip / json_layout_zip, or an outside file's extension. */
+    format: string;
+    layout_id: string | null;
+    layout_name: string | null;
+    theme_id: string | null;
+    theme_name: string | null;
+    docx_template_id: string | null;
+    docx_template_name: string | null;
+    /** The generate request it was made with (no engagement_id), for "regenerate". */
+    settings: Omit<ReportConfiguration, 'engagement_id'> | null;
+    label: string | null;
+    produced_in: string | null;
+    is_pinned: boolean;
+    /** The engagement's current report: the pinned one, else the newest. */
+    is_current: boolean;
+    generated_by: string | null;
+    generated_by_username?: string | null;
+    generated_by_full_name?: string | null;
+    generated_by_profile_photo?: string | null;
+    generated_at: string;
+    updated_at: string;
+    filename: string;
+    file_size: number;
+    mime_type: string | null;
+}
+
+const KEY = 'engagement-reports';
+
+/** Every report of the engagement, current first (then newest first).
+ *  Refreshes live when a report or an evidence file changes. */
+export function useEngagementReports(engagementId: string, enabled = true) {
+    const query = useQuery({
+        queryKey: [KEY, engagementId],
+        queryFn: async () => {
+            const { data } = await api.get<ListEnvelope<EngagementReport>>(`/engagements/${engagementId}/reports`);
+            return data.items;
+        },
+        enabled: !!engagementId && enabled,
+        staleTime: 30_000,
+    });
+    useLiveInvalidate({ types: ['engagement_report', 'evidence'], keys: [[KEY, engagementId]], enabled: !!engagementId && enabled });
+    return query;
+}
+
+/** The engagement's current report, or null when it has none. */
+export function currentReport(reports: EngagementReport[] | undefined): EngagementReport | null {
+    return reports?.find(r => r.is_current) ?? null;
+}
+
+/** A report's display name: its label, else its file name. */
+export function reportName(r: Pick<EngagementReport, 'label' | 'filename'>): string {
+    return r.label || r.filename;
+}
+
+const FORMAT_LABELS: Record<string, string> = {
+    pdf: 'PDF', html: 'HTML', markdown: 'Markdown', docx: 'Word', json_zip: 'JSON ZIP',
+    json_layout_zip: 'JSON+Layout ZIP', zip: 'ZIP', doc: 'Word', txt: 'Text',
+};
+
+export function reportFormatLabel(format: string): string {
+    return FORMAT_LABELS[format] ?? format.toUpperCase();
+}
+
+function useInvalidate(engagementId: string) {
+    const qc = useQueryClient();
+    return () => {
+        qc.invalidateQueries({ queryKey: [KEY, engagementId] });
+        qc.invalidateQueries({ queryKey: ['evidence', 'engagement', engagementId] });
+        qc.invalidateQueries({ queryKey: ['engagements', engagementId, 'counts'] });
+    };
+}
+
+export function usePinEngagementReport(engagementId: string) {
+    const invalidate = useInvalidate(engagementId);
+    return useMutation({
+        mutationFn: async ({ reportId, pinned }: { reportId: string; pinned: boolean }) => {
+            const { data } = await api.post<EngagementReport>(
+                `/engagements/${engagementId}/reports/${reportId}/${pinned ? 'pin' : 'unpin'}`);
+            return data;
+        },
+        onSuccess: invalidate,
+    });
+}
+
+export function useUpdateEngagementReport(engagementId: string) {
+    const invalidate = useInvalidate(engagementId);
+    return useMutation({
+        mutationFn: async ({ reportId, ...body }: { reportId: string; label?: string | null; produced_in?: string | null }) => {
+            const { data } = await api.put<EngagementReport>(`/engagements/${engagementId}/reports/${reportId}`, body);
+            return data;
+        },
+        onSuccess: invalidate,
+    });
+}
+
+/** Upload a report produced outside RedWire (stored as engagement evidence). */
+export function useUploadEngagementReport(engagementId: string) {
+    const invalidate = useInvalidate(engagementId);
+    return useMutation({
+        mutationFn: async ({ file, label, producedIn, pin }: { file: File; label?: string; producedIn?: string; pin?: boolean }) => {
+            const form = new FormData();
+            form.append('file', file);
+            if (label) form.append('label', label);
+            if (producedIn) form.append('produced_in', producedIn);
+            form.append('pin', pin ? 'true' : 'false');
+            const { data } = await api.post<EngagementReport>(`/engagements/${engagementId}/reports/upload`, form, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+            });
+            return data;
+        },
+        onSuccess: invalidate,
+    });
+}
+
+/** Record an existing engagement Evidence file as a report. */
+export function useMarkEvidenceAsReport(engagementId: string) {
+    const invalidate = useInvalidate(engagementId);
+    return useMutation({
+        mutationFn: async (body: { evidence_id: string; label?: string; produced_in?: string; pin?: boolean }) => {
+            const { data } = await api.post<EngagementReport>(`/engagements/${engagementId}/reports/mark`, body);
+            return data;
+        },
+        onSuccess: invalidate,
+    });
+}

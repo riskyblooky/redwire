@@ -35,7 +35,8 @@ class ReportConfiguration(BaseModel):
 
 class SavedReport(ResponseModel):
     """The generated report, stored as an engagement attachment (evidence)."""
-    id: str
+    id: str                          # the Evidence row
+    report_id: Optional[str] = None  # its EngagementReport record
     filename: str
     file_size: int
     message: str

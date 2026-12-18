@@ -1,0 +1,56 @@
+"""A report produced for an engagement: the record behind a report file.
+
+The file itself stays an ``Evidence`` row (chain of custody, downloads,
+marking); this row says it is a report and how it was made: format,
+layout / theme / Word template (ids while they exist, names as a snapshot
+so a deleted template still shows what was used), the generator settings
+for "regenerate with the same settings", who made it and when.
+
+One report per engagement may be pinned (the partial unique index). The
+engagement's *current* report is the pinned one, else the newest.
+Deleting the Evidence file deletes this row (FK cascade); nothing else is
+pinned in its place.
+"""
+import enum
+import uuid
+
+from sqlalchemy import JSON, Boolean, Column, Enum as SAEnum, ForeignKey, Index, String, text
+
+from database import AuditMixin, Base
+
+
+class ReportSource(str, enum.Enum):
+    GENERATED = "GENERATED"  # saved from the Reporting tab's generator
+    UPLOADED = "UPLOADED"    # produced elsewhere: uploaded, or an Evidence file marked as a report
+
+
+class EngagementReport(Base, AuditMixin):
+    __tablename__ = "engagement_reports"
+    __table_args__ = (
+        # At most one pinned report per engagement.
+        Index("uq_engagement_reports_one_pinned", "engagement_id", unique=True,
+              postgresql_where=text("is_pinned")),
+    )
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    engagement_id = Column(String, ForeignKey("engagements.id", ondelete="CASCADE"), nullable=False, index=True)
+    # One report record per file.
+    evidence_id = Column(String, ForeignKey("evidence.id", ondelete="CASCADE"), nullable=False, unique=True)
+    source = Column(SAEnum(ReportSource, name="reportsource"), nullable=False)
+    # pdf / html / markdown / docx / json_zip / json_layout_zip (ReportFormat
+    # values), or for an outside report whatever its extension says.
+    format = Column(String(20), nullable=False)
+
+    layout_id = Column(String, ForeignKey("report_layouts.id", ondelete="SET NULL"), nullable=True)
+    layout_name = Column(String(500), nullable=True)
+    theme_id = Column(String, ForeignKey("report_themes.id", ondelete="SET NULL"), nullable=True)
+    theme_name = Column(String(255), nullable=True)
+    docx_template_id = Column(String, ForeignKey("report_docx_templates.id", ondelete="SET NULL"), nullable=True)
+    docx_template_name = Column(String(255), nullable=True)
+    # The generator request (format, layout, theme, marking profile, picked
+    # findings / test cases / cleanup, Word template), for regenerating.
+    settings = Column(JSON, nullable=True)
+
+    label = Column(String(100), nullable=True)        # "Draft v2", "Final delivered"
+    produced_in = Column(String(255), nullable=True)  # uploaded only: the system it came from
+    is_pinned = Column(Boolean, nullable=False, default=False, server_default="false")

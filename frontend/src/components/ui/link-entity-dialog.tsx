@@ -37,6 +37,7 @@ import { diffLinkSelection } from '@/lib/link-diff';
 import { useEngagementAccess, useGlobalPermissionsQuery } from '@/lib/hooks/use-permissions';
 import { useAuthStore } from '@/stores/auth-store';
 import { Spinner } from '@/components/ui/spinner';
+import { TruncatedText } from '@/components/ui/record-label';
 
 export type EntityType = 'finding' | 'testcase' | 'asset' | 'vault_item' | 'cleanup_artifact';
 export type LinkResourceType = 'findings' | 'testcases' | 'assets' | 'vault_items' | 'cleanup_artifacts' | 'intel' | 'infra';
@@ -441,9 +442,7 @@ function LinkEntityDialogBody({
                                         {isSelected && <CheckCircle className="h-3 w-3 text-white" />}
                                     </div>
                                     <ActiveIcon className={cn("h-3.5 w-3.5 shrink-0", activeTabConfig.color)} />
-                                    <span className={cn("text-sm truncate flex-1", isSelected ? "text-white" : "text-slate-300")}>
-                                        {item.label}
-                                    </span>
+                                    <TruncatedText text={item.label} className={cn("text-sm flex-1", isSelected ? "text-white" : "text-slate-300")} />
                                     {item.sub && (
                                         <Badge variant="secondary" className={cn(
                                             "text-[10px] h-4 px-1.5 shrink-0",

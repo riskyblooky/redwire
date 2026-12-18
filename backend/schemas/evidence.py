@@ -52,6 +52,8 @@ class EvidenceResponse(read_fields(EvidenceBase), UserRef("created_by")):
     # Parent finding's status, so the UI can warn before an edit that the
     # chain-of-custody lock (VERIFIED → immutable) will reject.
     finding_status: Optional[str] = None
+    # Its EngagementReport record when the file is a report (engagement evidence list).
+    report_id: Optional[str] = None
 
     # Who, by name (filled in by utils.user_refs for any route returning this).
     updated_by_username: Optional[str] = None

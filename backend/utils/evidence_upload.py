@@ -26,9 +26,11 @@ async def store_evidence(
     include_in_report: bool,
     finding_id: Optional[str] = None,
     testcase_id: Optional[str] = None,
+    commit: bool = True,
 ) -> Evidence:
-    """Store ``file`` as evidence and commit the row. Returns it with the
-    uploader's name filled in for the response."""
+    """Store ``file`` as evidence and commit the row (``commit=False``:
+    flush it, for a caller adding more rows in the same transaction).
+    Returns it with the uploader's name filled in for the response."""
     content = await read_upload_capped(
         file, MAX_EVIDENCE_BYTES,
         detail=f"Evidence upload exceeds the {MAX_EVIDENCE_BYTES}-byte size limit.",
@@ -58,6 +60,9 @@ async def store_evidence(
         created_by=uploader.id,
     )
     db.add(evidence)
+    if not commit:
+        await db.flush()
+        return evidence
     await db.commit()
     await db.refresh(evidence)
     evidence.created_by_username = uploader.username

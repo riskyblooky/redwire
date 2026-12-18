@@ -10,7 +10,7 @@
  * List state lives in the URL under the library's prefix (ft_, tc_, rb_).
  */
 
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
@@ -26,7 +26,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Spinner } from '@/components/ui/spinner';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { LoadSwap } from '@/components/ui/load-swap';
+import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
@@ -150,6 +152,12 @@ function useLibraryList<S extends ReturnType<typeof libraryListSpec>>(prefix: st
 
 const iconButton = 'h-8 w-8 text-slate-400';
 
+// Measured heights (px) of the loaded table, for its skeleton: a row, the
+// header row, and the empty state (no rows).
+const LIB_ROW_H = 65;
+const LIB_HEAD_H = 48;
+const LIB_EMPTY_H = 208;
+
 export function LibraryTab<T extends LibraryItem>({
     config: c, spec, canManage, canDelete, groupOptions, groupColor, onView,
 }: {
@@ -195,6 +203,12 @@ export function LibraryTab<T extends LibraryItem>({
         page: paging.infinite ? 1 : p.page, pageSize: paging.request.limit, unused: unusedOnly, stale: staleOnly,
     });
     const items = paged.data?.items ?? [];
+    // Skeleton rows: the count / total / row height this list showed last time.
+    const bodyRef = useRef<HTMLTableSectionElement>(null);
+    const expected = useExpectedRows(`templates_${c.library}`, {
+        cap: paging.request.limit, fallback: 10,
+        rendered: paged.isLoading || paged.isError ? undefined : items.length, total: paged.data?.total, bodyRef,
+    });
     // Rows ticked for "Export selected" (kept across pages and filters).
     const [selected, setSelected] = useState<Set<string>>(() => new Set());
     const toggleSelected = (ids: string[], on: boolean) => setSelected(prev => {
@@ -426,11 +440,14 @@ export function LibraryTab<T extends LibraryItem>({
                 )}
             </CardHeader>
             <CardContent>
+                <LoadSwap loading={paged.isLoading}>
                 {paged.isError ? (
                     <QueryError title={`Couldn't load the ${c.noun}s`} error={paged.error} onRetry={() => { void paged.refetch(); }} />
                 ) : paged.isLoading ? (
-                    <div className="flex items-center justify-center py-16">
-                        <Spinner size="xl" className="text-primary" />
+                    // The loaded table's border, header and row heights (measured), so the pager stays put.
+                    <div className={cn(expected.rows > 0 && 'rounded-lg border border-transparent')}>
+                        <TableRowsSkeleton rows={expected.rows} rowHeight={expected.rowHeight ?? LIB_ROW_H} headerHeight={LIB_HEAD_H}
+                            emptyHeight={LIB_EMPTY_H} label={`Loading ${c.noun}s`} />
                     </div>
                 ) : items.length === 0 ? (
                     <div className="text-center py-16 text-slate-500">
@@ -471,7 +488,7 @@ export function LibraryTab<T extends LibraryItem>({
                                     <TableHead className="text-slate-400 w-44 text-right">Actions</TableHead>
                                 </TableRow>
                             </TableHeader>
-                            <TableBody>
+                            <TableBody ref={bodyRef}>
                                 {items.map(item => {
                                     const isOwner = item.created_by === user?.id;
                                     const isDraft = item.status === 'DRAFT';
@@ -561,7 +578,10 @@ export function LibraryTab<T extends LibraryItem>({
                         </Table>
                     </div>
                 )}
-                <ListPagination {...paging.pager} total={paged.data?.total ?? 0} isFetching={paged.isFetching} />
+                {paged.isLoading
+                    ? <ListPagination {...paging.pager} total={expected.total ?? 0} placeholder />
+                    : <ListPagination {...paging.pager} total={paged.data?.total ?? 0} isFetching={paged.isFetching} />}
+                </LoadSwap>
             </CardContent>
 
             <Dialog open={!!rejecting} onOpenChange={open => { if (!open) closeReject(); }}>

@@ -199,6 +199,14 @@ Other app wiring:
   `<SavedViewsBar resource="…" explicit={{ sort, dir }} />` (`components/lists/saved-views-bar.tsx`,
   hooks in `lib/hooks/use-saved-views.ts`). A view is the list's URL query; pass in `explicit` any
   state the URL omits because it equals the browser default, or the view won't keep it.
+- **Truncated record names.** A record name that can be cut off gets its full text on hover, the
+  sidebar pinned-item way (`components/ui/record-label.tsx`). `<TruncatedText text="…" detail="Finding ·
+  Meridian" />` is one truncated line whose tooltip opens only when the text is actually cut off
+  (measured on hover / focus; `as="p"`, children for highlighted text). `<RecordLabel title sub kind
+  context href icon alwaysTooltip />` is the two-line form (title + muted engagement / context line,
+  tooltip "<full title>" over "<kind> · <context>") for rows that show a record and its engagement;
+  `RecordLines` / `RecordTooltipBody` are its pieces for rows that own their trigger (the sidebar's
+  `NavRow`). Build the detail line with `recordDetail(kind, context)`. Neither changes a row's height.
 - **Page reminders.** `<PageReminder slot="page.findings" />` (`components/page-reminder.tsx`) draws
   the admin-set banner for that slot, or nothing. Slots are declared in `backend/utils/page_reminders.py`
   (`SLOTS`: `page.*` and `engagement.<tab>`); the shell loads them all before showing the page.
@@ -207,6 +215,13 @@ Other app wiring:
   `onSelect={() => afterMenuClose(() => setOpen(true))}` (`lib/after-menu-close.ts`). Opened
   synchronously, Radix leaves `pointer-events: none` on `<body>` after the dialog closes and the page
   stops taking clicks. `RowActionsMenu` already defers its actions. Guarded by a Vitest test.
+- **Esc out of a full-screen view.** `useEscToExit(active, onExit)` (`lib/hooks/use-esc-to-exit.ts`,
+  logic in `lib/esc-stack.ts`): the innermost active view exits first; Radix layers, open
+  listboxes / menus / dialogs and text fields keep their own Esc. Used by the attack graph.
+- **"Also editing" warning.** An editor that doesn't co-edit live calls `useEditPresence(type, id)`
+  (`lib/hooks/use-collaboration.ts`) and renders `<EditLockBanner otherEditors={…} />`. Library types
+  (templates, runbooks, report layouts / themes) are presence-only channels in `routers/websocket.py`
+  (`_LIBRARY_PRESENCE_MODELS`, joined only by users who can read the item).
 
 ---
 

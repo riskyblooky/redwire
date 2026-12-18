@@ -15,6 +15,7 @@ import { Search, Bug, CheckSquare, CheckCircle, Link2 } from 'lucide-react';
 import { useFindings } from '@/lib/hooks/use-findings';
 import { useTestCases } from '@/lib/hooks/use-testcases';
 import { Spinner } from '@/components/ui/spinner';
+import { TruncatedText } from '@/components/ui/record-label';
 
 type LinkKind = 'finding' | 'testcase';
 export interface EvidenceLinkSelection {
@@ -175,9 +176,7 @@ export function EvidenceLinkDialog({ open, onOpenChange, engagementId, evidence,
                                         {isSelected && <CheckCircle className="h-3 w-3 text-white" />}
                                     </div>
                                     <ActiveIcon className={cn("h-3.5 w-3.5 shrink-0", activeCfg.color)} />
-                                    <span className={cn("text-sm truncate flex-1", isSelected ? "text-white" : "text-slate-300")}>
-                                        {item.label}
-                                    </span>
+                                    <TruncatedText text={item.label} className={cn("text-sm flex-1", isSelected ? "text-white" : "text-slate-300")} />
                                     {item.sub && (
                                         <span className="text-[10px] text-slate-500 shrink-0 uppercase tracking-wide">{item.sub}</span>
                                     )}

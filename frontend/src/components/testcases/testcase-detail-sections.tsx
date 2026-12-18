@@ -31,6 +31,7 @@ import { MetaCreator, MetaDate, MetaRow } from '@/components/engagements/detail-
 import { CleanupDetailModal } from '@/components/engagements/cleanup-detail-modal';
 import { IntelDetailDialog } from '@/components/intel/intel-detail-dialog';
 import DiscussionSection from '@/components/discussions/discussion-section';
+import { EditLockBanner } from '@/components/collaboration/edit-lock-banner';
 import { useTags } from '@/lib/hooks/use-findings';
 import type { TestCase } from '@/lib/hooks/use-testcases';
 import type { Evidence } from '@/lib/types';
@@ -285,6 +286,7 @@ export function TestCaseExecutionResult({ testcase, canEdit, execution, compact 
     const btn = compact ? 'h-9 text-xs' : 'h-12';
     return (
         <div className={compact ? 'space-y-3' : 'space-y-6'}>
+            {isRecording && <EditLockBanner otherEditors={execution.otherEditors} className={compact ? 'text-xs' : undefined} />}
             <div className="space-y-3">
                 <Label className={cn('text-slate-300', compact ? 'text-xs' : 'text-base')}>Actual Result / Evidence</Label>
                 {isRecording ? (

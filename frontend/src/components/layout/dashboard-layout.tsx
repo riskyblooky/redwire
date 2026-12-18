@@ -55,6 +55,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { track } from '@/lib/usage-features';
+import { TruncatedText } from '@/components/ui/record-label';
 
 interface NavItem {
     title: string;
@@ -579,12 +580,12 @@ function DashboardShell({ children }: DashboardLayoutProps) {
                                                     )}
                                                     <span className="text-lg shrink-0">{getEventIcon(notif.event_type)}</span>
                                                     <div className="flex-1 min-w-0">
-                                                        <p className={cn(
-                                                            "text-sm truncate",
-                                                            notif.is_read ? "text-slate-400" : "text-white font-medium"
-                                                        )}>
-                                                            {notif.title}
-                                                        </p>
+                                                        <TruncatedText
+                                                            as="p"
+                                                            text={notif.title}
+                                                            side="left"
+                                                            className={cn("text-sm", notif.is_read ? "text-slate-400" : "text-white font-medium")}
+                                                        />
                                                         {notif.message && (
                                                             <p className="text-xs text-slate-500 truncate mt-0.5">
                                                                 {notif.message}

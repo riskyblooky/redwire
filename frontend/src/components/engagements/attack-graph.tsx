@@ -36,6 +36,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { useCollaboration, type LiveMessage } from '@/lib/hooks/use-collaboration';
+import { useEscToExit } from '@/lib/hooks/use-esc-to-exit';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { severityHex } from '@/lib/severity';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -585,6 +586,11 @@ function AttackGraphInner({ graphData, engagementId, focusEntity, canEdit = true
     const [isSaving, setIsSaving] = useState(false);
     const [showAddAttacker, setShowAddAttacker] = useState(false);
     const [showConnectDialog, setShowConnectDialog] = useState<string | null>(null); // attacker entityId
+    // Esc closes the add / connect attacker overlay (before leaving fullscreen).
+    useEscToExit(showAddAttacker || !!showConnectDialog, () => {
+        setShowAddAttacker(false);
+        setShowConnectDialog(null);
+    });
     const [attackerName, setAttackerName] = useState('Threat Actor');
     const [attackerPoP, setAttackerPoP] = useState('External');
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
@@ -1193,7 +1199,7 @@ ${edgeCells.join('\n')}
                             variant="outline"
                             className="h-7 w-7 border-slate-700 bg-slate-900/90 text-slate-300 hover:bg-slate-800 backdrop-blur-xl"
                             onClick={onToggleFullscreen}
-                            title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                            title={isFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen'}
                         >
                             {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
                         </Button>
@@ -1304,6 +1310,7 @@ export function AttackGraph({ engagementId, focusEntity, canEdit: canEditProp = 
     const { data: layouts = [], refetch: refetchLayouts } = useGraphLayouts(engagementId);
 
     const [isFullscreen, setIsFullscreen] = useState(false);
+    useEscToExit(isFullscreen, () => setIsFullscreen(false));
     const allPositionsRef = useRef<Record<string, { x: number; y: number }>>({});
 
     // Listen for real-time layout pin/unpin events from other users

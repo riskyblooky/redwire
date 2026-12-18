@@ -64,6 +64,7 @@ import { typeBadgeStyle } from '@/lib/type-style';
 import { useTypeColor } from '@/lib/hooks/use-configurable-types';
 import Link from 'next/link';
 import { track } from '@/lib/usage-features';
+import { TruncatedText, recordDetail } from '@/components/ui/record-label';
 
 
 
@@ -98,12 +99,12 @@ function AssetListRow({ asset, handleView, handleEdit, handleDelete, deleteAsset
             </TableCell>
             <TableCell className="text-sm max-w-[12rem]">
                 <Link href={`/engagements/${asset.engagement_id}`} onClick={(e) => e.stopPropagation()}
-                    className="block truncate text-slate-300 hover:text-primary hover:underline underline-offset-4">
-                    {asset.engagement_name ?? '—'}
+                    className="block min-w-0 text-slate-300 hover:text-primary hover:underline underline-offset-4">
+                    <TruncatedText text={asset.engagement_name ?? '—'} detail={asset.engagement_name ? recordDetail('Engagement', asset.client_name) : undefined} />
                 </Link>
             </TableCell>
-            <TableCell className="text-slate-400 text-sm max-w-[10rem] truncate">
-                {asset.client_name || '—'}
+            <TableCell className="text-slate-400 text-sm max-w-[10rem]">
+                <TruncatedText text={asset.client_name || '—'} />
             </TableCell>
             <TableCell>
                 {asset.unresolved_thread_count && asset.unresolved_thread_count > 0 ? (
