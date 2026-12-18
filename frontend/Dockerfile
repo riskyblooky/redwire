@@ -8,7 +8,11 @@
 # runtime mount transparently shadows the COPY'd copy, so live
 # plugin edits show up on the next ``next dev`` restart without
 # rebuilding the image.
-FROM node:24.22.3-alpine AS base
+FROM node:26.15.1-alpine AS base
+# Node 25+ ships an experimental server-side Web Storage (localStorage) that
+# only logs a warning without --localstorage-file; the app never uses it on
+# the server, so turn it off (as on Node 24).
+ENV NODE_OPTIONS="--no-webstorage"
 
 # Development stage
 FROM base AS development
@@ -61,7 +65,7 @@ ARG NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 
 # Cap Node.js heap to 2GB to prevent OOM on memory-constrained VPS (4GB RAM)
-ENV NODE_OPTIONS="--max-old-space-size=2048"
+ENV NODE_OPTIONS="--max-old-space-size=2048 --no-webstorage"
 RUN npm run build
 
 # Production stage
