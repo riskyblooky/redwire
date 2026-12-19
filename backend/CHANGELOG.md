@@ -12,7 +12,7 @@ names, env vars, MCP tool names) goes in a `### Technical` sub-section, last
 in the release; the changelog parser (`backend/routers/changelog.py`) leaves
 it out of What's New and the `/changelog` page, so it lives only here.
 
-## [Unreleased]
+## [2.6.0] — 2026-12-19
 
 ### Added
 - **Pin records to the sidebar from any list.** The ⋮ menu on each row of the Engagements, Findings, Test Cases and Assets lists, and of the engagement Findings, Test Cases, Assets, Evidence and Cleanup tabs, now has **Pin to sidebar** / **Unpin from sidebar** (the Vault tab already had it); notes get a pin on hover in the note list. Cleanup artifacts can be pinned too, from the row menu or their details: the pin opens the Cleanup tab with that artifact's details shown.
