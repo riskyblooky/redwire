@@ -2,7 +2,8 @@
 
 Pins are links the user put at the top of their sidebar: a nav page
 (``kind="nav"``, ``key`` = its path) or a record (engagement, finding,
-test case, note, vault item, asset, evidence; ``key`` = its id), in the
+test case, note, vault item, asset, evidence, cleanup artifact; ``key`` =
+its id), in the
 order the user arranged them. The label (and, for a record inside an
 engagement, ``engagement_name``) is a snapshot taken when pinned and
 refreshed when the record's page loads; the link is a same-origin path,
@@ -21,7 +22,8 @@ from schemas.base import ResponseModel, Timestamp
 
 MAX_PINS = 20
 PIN_HREF = 300
-PinKind = Literal["nav", "engagement", "finding", "testcase", "note", "vault_item", "asset", "evidence"]
+# Record kinds match frontend lib/sidebar.ts RECORD_KINDS (test_shell_prefs_and_setup checks).
+PinKind = Literal["nav", "engagement", "finding", "testcase", "note", "vault_item", "asset", "evidence", "cleanup"]
 # Sidebar sections a user can collapse (frontend lib/sidebar.ts SIDEBAR_SECTIONS).
 SidebarSection = Literal["pinned", "work", "knowledge", "operations", "admin", "plugins", "recent"]
 SIDEBAR_SECTIONS: tuple[str, ...] = SidebarSection.__args__

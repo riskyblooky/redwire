@@ -325,6 +325,11 @@ function DashboardShell({ children }: DashboardLayoutProps) {
 
     // Fetch plugin nav items
     const { data: pluginNavItems = [] } = usePluginNavItems();
+    // The pages "Pin this page" can pin: what the sidebar lists.
+    const paletteNavPages = [
+        ...filteredNavItems.map(i => ({ href: i.href, title: i.title })),
+        ...pluginNavItems.map(p => ({ href: p.path, title: p.label })),
+    ];
 
     const getUserInitials = () => {
         if (!user) return 'U';
@@ -353,7 +358,7 @@ function DashboardShell({ children }: DashboardLayoutProps) {
                 components/command-palette.tsx for the action list and
                 two-key hotkey sequences (N F, G E, etc.). Mounted here
                 so it exists on every authenticated route. */}
-            <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+            <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} navPages={paletteNavPages} />
             {/* One-time post-update "What's New" popup (once per user per release). */}
             <WhatsNewModal />
             {/* Sidebar */}

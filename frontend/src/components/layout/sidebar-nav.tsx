@@ -30,7 +30,7 @@ import { cn } from '@/lib/utils';
 import { useCollapsedSections, usePins } from '@/lib/hooks/use-ui-preferences';
 import { useChangelogDot } from '@/lib/hooks/use-changelog';
 import {
-    RECENTS_EVENT, SECTION_TITLES, clipEngagementName, forgetRecent, groupNav, isPinActive, isSectionId, readRecents,
+    RECENTS_EVENT, SECTION_TITLES, clipEngagementName, forgetRecent, groupNav, isPinActive, isSectionId, navPin, readRecents,
     visibleRecents, type PinnedItem, type RecentItem, type RecordKind, type SidebarSectionId,
 } from '@/lib/sidebar';
 
@@ -50,6 +50,7 @@ const RECORD_ICONS: Record<RecordKind, LucideIcon> = {
     vault_item: Lock,
     asset: Server,
     evidence: Paperclip,
+    cleanup: Sparkles,
 };
 
 const RECORD_NOUN: Record<RecordKind, string> = {
@@ -60,6 +61,7 @@ const RECORD_NOUN: Record<RecordKind, string> = {
     vault_item: 'Vault item',
     asset: 'Asset',
     evidence: 'Evidence',
+    cleanup: 'Cleanup artifact',
 };
 
 function isActivePath(pathname: string | null, href: string): boolean {
@@ -399,7 +401,7 @@ export function SidebarNav({ items, sections, pluginItems, pathname, expanded, u
     const recent = visibleRecents(recents, pins);
     const shownPlugins = pluginItems.filter(p => !pinnedPages.has(p.path));
 
-    const pinNav = (href: string, title: string): PinnedItem => ({ kind: 'nav', key: href, label: title, href });
+    const pinNav = navPin;
 
     // Folding only applies to the full-width sidebar; collapsed, every icon shows.
     const folded = (id: string) => expanded && isSectionId(id) && sectionState.isCollapsed(id);

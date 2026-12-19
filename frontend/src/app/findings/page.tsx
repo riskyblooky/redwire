@@ -137,7 +137,7 @@ const FindingRow = ({ finding, router, severityColors, getSeverityIcon, handleDe
                     { label: 'Open', icon: Eye, onSelect: () => router.push(`/findings/${finding.id}`) },
                     { label: 'Edit', icon: Pencil, onSelect: () => router.push(`/findings/${finding.id}/edit`), hidden: !canEdit },
                     { label: 'Delete', icon: Trash2, onSelect: () => handleDelete(finding.id), destructive: true, hidden: !canDelete, disabled: isDeleting },
-                ]} />
+                ]} pin={{ kind: 'finding', id: finding.id, label: finding.title, engagementId: finding.engagement_id, engagementName: finding.engagement_name ?? null }} />
             </TableCell>
         </TableRow>
     );

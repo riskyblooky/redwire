@@ -98,6 +98,7 @@ import { LoadSwap } from '@/components/ui/load-swap';
 import { useEngagementCounts } from '@/lib/hooks/use-engagements';
 import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { afterMenuClose } from '@/lib/after-menu-close';
+import { PinMenuItem } from '@/components/layout/pin-button';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -336,6 +337,7 @@ const TestCaseRow = ({ testcase, engagementId, depth = 0, hasChildren = false, i
 
                             {canEdit && <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); afterMenuClose(() => setLinkDialogOpen(true)); }}><Link2 className="h-4 w-4 mr-2" />Link…</DropdownMenuItem>}
                             <DropdownMenuItem className="text-slate-300 focus:bg-slate-800/50 focus:text-white" onClick={(e) => { e.stopPropagation(); afterMenuClose(() => setChainDialogOpen(true)); }}><GitBranch className="h-4 w-4 mr-2" />Attack Chain</DropdownMenuItem>
+                            <PinMenuItem kind="testcase" id={testcase.id} label={testcase.title} engagementId={engagementId} className="text-slate-300 focus:bg-slate-800/50 focus:text-white" />
 
                             {(quick.finding || quick.vault || quick.cleanup || quick.attachment) && (
                             <DropdownMenuSub>

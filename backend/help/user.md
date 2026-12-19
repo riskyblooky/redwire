@@ -54,17 +54,26 @@ account. Collapse the whole sidebar with the arrow at the top; collapsed, every
 icon shows and hovering one gives its name.
 
 - **Pinned.** Hover a page and click its pin, or click the pin next to a
-  record's title (engagement, finding, test case, asset, evidence, a note in
-  the Notes tab), or use **Pin to sidebar** in a vault item's ⋮ menu, to keep it
-  at the top of the sidebar (up to 20). A pinned record shows its engagement on
-  a second line; hover it for the full title. Pins are saved to your account,
-  so they follow you to other browsers.
+  record's title (engagement, finding, test case, asset, evidence, a cleanup
+  artifact's details, a note in the Notes tab or the note list), or use **Pin
+  to sidebar** in a row's ⋮ menu (the Engagements, Findings, Test Cases and
+  Assets lists, and the engagement Findings, Test Cases, Assets, Evidence,
+  Vault and Cleanup tabs), to keep it at the top of the sidebar (up to 20). A
+  pinned record shows its engagement on a second line; hover it for the full
+  title. Pins are saved to your account, so they follow you to other browsers.
+  - **From the keyboard:** **Alt+Shift+P** pins the page you're on (the record
+    it shows, or else the sidebar page), and pressing it again unpins it. It
+    does nothing while you're typing, or while a dialog is open over the page
+    (a record's own detail panel is fine). The Ctrl / Cmd-K palette has the
+    same command, and **Alt+Enter** there pins a search result or an
+    engagement without opening it.
   - **Reorder** by dragging a pin, or from its grip menu (**Move up** /
     **Move down**), or press **Alt+↑** / **Alt+↓** on a focused pin.
   - **Unpin** with the unpin icon on hover, from the grip menu, or by clicking
     the pin on the record again.
   - A pinned vault item opens the engagement's Vault tab with that item shown
-    on top.
+    on top; a pinned cleanup artifact opens the Cleanup tab with its details
+    open.
 - **Recent.** The last records you opened in this browser. It's kept in the
   browser only and cleared when you sign out; the × removes an entry.
 
@@ -908,6 +917,12 @@ you can see.
   actions, plus vim-style key sequences (e.g. `g e` → engagements, `n f` → new
   finding).
   Your pinned saved views are listed under **Saved views**.
+  **This page** pins or unpins the page you're on to the sidebar (its record,
+  or else the sidebar page); **Alt+Shift+P** does the same without opening the
+  palette. On a search result or a **Jump to engagement** row, **Alt+Enter**
+  pins or unpins that record (engagement, finding, test case, asset, note,
+  vault item, evidence or cleanup artifact) and keeps the palette open; a
+  filled pin marks the ones already pinned.
 - **Help** — search box on the Help page searches every guide you can read and
   jumps to the matching section; each guide has a table of contents, and the
   **?** button in the top bar opens the section about the page you're on.

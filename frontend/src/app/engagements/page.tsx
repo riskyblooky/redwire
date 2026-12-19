@@ -84,6 +84,7 @@ import { activate } from '@/lib/a11y';
 import { formatDate } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
 import { afterMenuClose } from '@/lib/after-menu-close';
+import { PinMenuItem } from '@/components/layout/pin-button';
 
 
 
@@ -208,6 +209,7 @@ const EngagementRow = ({ engagement, handleView, handleEdit, handleDelete, handl
                                 Export
                             </DropdownMenuItem>
                         )}
+                        <PinMenuItem kind="engagement" id={engagement.id} label={engagement.name} />
                         {canDelete && (
                             <>
                                 <DropdownMenuSeparator />

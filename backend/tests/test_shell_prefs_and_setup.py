@@ -66,7 +66,7 @@ async def test_preferences_are_per_user(client, make_user, authenticate_as):
     {"pins": [{**PIN, "href": "javascript:alert(1)"}]},
     {"pins": [{**PIN, "href": "/x\"><script>"}]},
     {"pins": [{**PIN, "kind": "vault"}]},
-    {"pins": [{**PIN, "kind": "cleanup"}]},
+    {"pins": [{**PIN, "kind": "report"}]},
     {"pins": [{**NOTE_PIN, "engagement_name": "x" * 256}]},
     {"pins": [{**NOTE_PIN, "engagement_name": ""}]},
     {"pins": [{**NOTE_PIN, "engagement_name": 5}]},
@@ -115,6 +115,8 @@ async def test_record_pins_engagement_name_and_order(client, make_user, authenti
         {"kind": "asset", "key": "a1", "label": "dc01", "href": "/assets/a1", "engagement_name": "x" * 255},
         {"kind": "evidence", "key": "ev1", "label": "shot.png", "href": "/engagements/e1/evidence/ev1",
          "engagement_name": "Acme external"},
+        {"kind": "cleanup", "key": "c1", "label": "Implant on dc01",
+         "href": "/engagements/e1?tab=cleanup&cleanupId=c1", "engagement_name": "Acme external"},
         {"kind": "finding", "key": "f1", "label": "SQLi", "href": "/findings/f1"},  # no engagement line: fine
         PIN,
     ]
@@ -281,6 +283,32 @@ async def test_malformed_stored_paging_and_quick_actions(client, db_session, mak
     u.ui_preferences = {"dashboard_quick_actions": "finding"}
     await db_session.flush()
     assert (await client.get("/users/me/preferences")).json()["dashboard_quick_actions"] == ["finding", "asset"]
+
+
+async def test_cleanup_pin_through_ops(client, make_user, authenticate_as):
+    """A cleanup artifact pins (and unpins) through the ops endpoint like the other records."""
+    authenticate_as(await make_user(role="operator"))
+    item = {"kind": "cleanup", "key": "c1", "label": "Implant on dc01",
+            "href": "/engagements/e1?tab=cleanup&cleanupId=c1", "engagement_name": "Acme"}
+    r = await client.post("/users/me/preferences/ops", json={"ops": [{"op": "pin_add", "item": item}]})
+    assert r.status_code == 200, r.text
+    assert r.json()["pins"] == out(item)
+    r = await client.post("/users/me/preferences/ops", json={"ops": [{"op": "pin_remove", "kind": "cleanup", "key": "c1"}]})
+    assert r.json()["pins"] == []
+
+
+def test_pin_kinds_match_frontend():
+    """The server's pin kinds are nav plus the frontend's RECORD_KINDS, in order."""
+    import pathlib
+    import re as _re
+
+    from schemas.ui_preferences import PinKind
+    src = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "sidebar.ts"
+    if not src.exists():
+        pytest.skip("frontend source not mounted")
+    block = _re.search(r"RECORD_KINDS = \[([^\]]*)\]", src.read_text())
+    assert block, "RECORD_KINDS not found in sidebar.ts"
+    assert ("nav", *_re.findall(r"'([a-z_]+)'", block.group(1))) == PinKind.__args__
 
 
 def test_quick_action_ids_match_frontend():

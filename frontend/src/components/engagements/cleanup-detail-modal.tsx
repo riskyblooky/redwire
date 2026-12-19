@@ -17,6 +17,9 @@ import { cleanupStatusStyle, cleanupArtifactType } from '@/lib/cleanup-status';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDateTime } from '@/lib/dates';
 import { QueryError } from '@/components/ui/query-error';
+import { PinButton } from '@/components/layout/pin-button';
+import { useEngagement } from '@/lib/hooks/use-engagements';
+import { useRecordVisit } from '@/lib/hooks/use-recents';
 
 
 
@@ -35,6 +38,11 @@ export function CleanupDetailModal({ artifact: partialArtifact, open, onOpenChan
 
     // Use the fetched full artifact if available, otherwise fall back to what was passed in
     const artifact = fetchedArtifact || partialArtifact as CleanupArtifact;
+    // The pin's link and second line, and the sidebar's Recent list.
+    const engagementId = open ? artifact?.engagement_id : undefined;
+    const { data: engagement } = useEngagement(engagementId || '');
+    useRecordVisit('cleanup', open ? fetchedArtifact?.id : undefined, fetchedArtifact?.title,
+        { engagementId, engagementName: engagement?.name });
 
     if (!partialArtifact) return null;
 
@@ -45,14 +53,22 @@ export function CleanupDetailModal({ artifact: partialArtifact, open, onOpenChan
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-[600px] max-h-[85vh] overflow-y-auto">
+            <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-[600px] max-h-[85vh] overflow-y-auto"
+                // Focus the dialog itself, not the header's pin button (its tooltip would pop on open).
+                onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus(); }}>
                 <DialogHeader>
-                    <DialogTitle className="flex items-center gap-3 text-lg">
-                        <div className={cn("p-2 rounded-lg border", typeConfig.bg, typeConfig.border)}>
-                            <TypeIcon className={cn("h-4 w-4", typeConfig.color)} />
-                        </div>
-                        {artifact?.title}
-                    </DialogTitle>
+                    <div className="flex items-center gap-2 pr-6">
+                        <DialogTitle className="flex min-w-0 flex-1 items-center gap-3 text-lg">
+                            <div className={cn("p-2 rounded-lg border", typeConfig.bg, typeConfig.border)}>
+                                <TypeIcon className={cn("h-4 w-4", typeConfig.color)} />
+                            </div>
+                            {artifact?.title}
+                        </DialogTitle>
+                        {artifact?.id && artifact.title && (
+                            <PinButton kind="cleanup" id={artifact.id} label={artifact.title}
+                                engagementId={artifact.engagement_id} engagementName={engagement?.name} className="shrink-0" />
+                        )}
+                    </div>
                 </DialogHeader>
 
                 {isError ? (

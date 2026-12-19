@@ -704,6 +704,7 @@ export function NotesTab({ engagementId, initialNoteId }: NotesTabProps) {
                                 onDelete={handleDelete}
                                 onCreateSubNote={handleStartCreateSubNote}
                                 engagementId={engagementId}
+                                engagementName={engagement?.name}
                                 formatDate={formatDate}
                                 canCreate={canCreate}
                             />
@@ -928,6 +929,7 @@ function NoteTreeNode({
     onDelete,
     onCreateSubNote,
     engagementId,
+    engagementName,
     formatDate,
     canCreate,
 }: {
@@ -940,6 +942,7 @@ function NoteTreeNode({
     onDelete: (id: string, title: string) => void;
     onCreateSubNote: (parentId: string) => void;
     engagementId: string;
+    engagementName?: string;
     formatDate: (d: string) => string;
     canCreate: boolean;
 }) {
@@ -1027,7 +1030,10 @@ function NoteTreeNode({
                             </div>
                         </div>
                     </div>
-                    <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                        <PinButton kind="note" id={node.id} label={node.title || 'Untitled note'} register={false}
+                            engagementId={engagementId} engagementName={engagementName}
+                            className="h-5 w-5 rounded p-0.5" iconClassName="h-3 w-3" />
                         {canCreate && (
                             <button aria-label="Add sub-note"
                                 onClick={(e) => { e.stopPropagation(); onCreateSubNote(node.id); }}
@@ -1065,6 +1071,7 @@ function NoteTreeNode({
                             onDelete={onDelete}
                             onCreateSubNote={onCreateSubNote}
                             engagementId={engagementId}
+                            engagementName={engagementName}
                             formatDate={formatDate}
                             canCreate={canCreate}
                         />

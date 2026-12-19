@@ -17,7 +17,14 @@
  *  - **Admin**: each admin tab the user can see (/admin?tab=<tab>).
  *  - **Search results**: once something is typed, the top global-search
  *    hits per kind (the same /search API and permissions as the search
- *    page), plus a row that opens the full results.
+ *    page), plus a row that opens the full results. Alt+Enter pins (or
+ *    unpins) the highlighted record hit, or a Jump to engagement row,
+ *    without opening it; the palette stays open and pinned rows show a
+ *    filled pin.
+ *  - **This page**: pin / unpin the page shown — its record (the latest
+ *    mounted PinButton, lib/current-record.ts: a detail page, sheet or
+ *    modal) or else its nav page. Alt+Shift+P does the same from anywhere,
+ *    except while typing or behind a dialog that isn't the record's own.
  *
  * Vim-style two-key sequences work when the palette is CLOSED:
  *   N F  — new finding
@@ -51,6 +58,12 @@ import {
     CommandShortcut,
 } from '@/components/ui/command';
 import { defaultFilter } from 'cmdk';
+import { toast } from 'sonner';
+import { usePins } from '@/lib/hooks/use-ui-preferences';
+import { MAX_PINS, navPageFor, navPin, recordPin, searchHitPin, type PinnedItem } from '@/lib/sidebar';
+import {
+    PIN_HOTKEY_LABEL, currentRecordAnchor, isPinHotkey, pinHotkeyBlocked, useCurrentRecord,
+} from '@/lib/current-record';
 import { useEngagements } from '@/lib/hooks/use-engagements';
 import { useGlobalSearch } from '@/lib/hooks/use-search';
 import { savedViewHref, useSavedViews } from '@/lib/hooks/use-saved-views';
@@ -78,6 +91,8 @@ import {
     ArrowRight,
     Search,
     Bookmark,
+    Pin,
+    PinOff,
 } from 'lucide-react';
 
 /** cmdk value prefix of the "see all results" row (query last, so it ranks below the hits). */
@@ -91,6 +106,9 @@ function paletteFilter(value: string, search: string, keywords?: string[]): numb
     if (value.startsWith(SEARCH_HIT)) return 0.5;
     return defaultFilter(value, search, keywords);
 }
+
+/** cmdk value of a Jump to engagement row. */
+const engagementValue = (eng: { name: string; client: string }) => `${eng.name} ${eng.client}`;
 
 /** Sniff the current engagement id from /engagements/[id]/* URLs. */
 function useCurrentEngagementId(): string | null {
@@ -163,7 +181,12 @@ function useKeySequences(onSequence: (combo: string) => boolean) {
     }, [onSequence, clear]);
 }
 
-export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolean; onOpenChange?: (o: boolean) => void } = {}) {
+/** A nav page the user can see (the sidebar's list), for "Pin this page". */
+export interface PaletteNavPage { href: string; title: string }
+
+export function CommandPalette({ open: openProp, onOpenChange, navPages = [] }: {
+    open?: boolean; onOpenChange?: (o: boolean) => void; navPages?: PaletteNavPage[];
+} = {}) {
     const [internalOpen, setInternalOpen] = useState(false);
     const isControlled = openProp !== undefined;
     const open = isControlled ? (openProp as boolean) : internalOpen;
@@ -233,6 +256,52 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
         }
     }, [go, engagementId, setOpen]);
 
+    // ── Pinning ─────────────────────────────────────────────────────────
+    const pathname = usePathname();
+    const { isPinned: pinIsOn, toggle: togglePinRaw, loaded: pinsLoaded, pins } = usePins();
+    const currentRecord = useCurrentRecord();
+    // What "Pin this page" pins: the record shown, else the nav page.
+    const pageTarget = useMemo<PinnedItem | null>(() => {
+        if (currentRecord) {
+            return recordPin(currentRecord.kind, currentRecord.id, currentRecord.label, {
+                engagementId: currentRecord.engagementId, engagementName: currentRecord.engagementName,
+            });
+        }
+        const page = navPageFor(pathname, navPages);
+        return page ? navPin(page.href, page.title) : null;
+    }, [currentRecord, pathname, navPages]);
+    const pageTargetPinned = !!pageTarget && pinIsOn(pageTarget);
+    /** Toggle a pin and say what happened (the sidebar may be collapsed or
+     *  the palette in the way); a full list gets usePins' own error. */
+    const togglePin = useCallback((item: PinnedItem) => {
+        if (!pinsLoaded) return;
+        const was = pinIsOn(item);
+        togglePinRaw(item);
+        if (!was && pins.length >= MAX_PINS) return;
+        toast.success(was ? `Unpinned “${item.label}”` : `Pinned “${item.label}” to the sidebar`);
+    }, [pinsLoaded, pinIsOn, togglePinRaw, pins.length]);
+    const pageTargetRef = useRef(pageTarget);
+    pageTargetRef.current = pageTarget;
+    const togglePinRef = useRef(togglePin);
+    togglePinRef.current = togglePin;
+
+    // Alt+Shift+P: pin / unpin the page shown. Quiet while typing, and behind
+    // a dialog unless that dialog shows the record (a detail sheet / modal).
+    // The palette handles it itself while open (it's a dialog too).
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (!isPinHotkey(e) || e.repeat || openRef.current) return;
+            const dialogs = document.querySelectorAll('[role="dialog"], [role="alertdialog"]');
+            if (pinHotkeyBlocked(e.target as Element | null, dialogs, currentRecordAnchor())) return;
+            const target = pageTargetRef.current;
+            if (!target) return;
+            e.preventDefault();
+            togglePinRef.current(target);
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, []);
+
     // Two-letter sequences. Only fire when palette is closed — otherwise
     // typing "n" while searching in the palette would be captured.
     useKeySequences((combo) => {
@@ -272,6 +341,21 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
     const queryRef = useRef(query);
     queryRef.current = query;
     const topHit = searchHits[0] ? `${SEARCH_HIT}${searchHits[0].category} ${searchHits[0].id}` : '';
+    const onPaletteKeyDown = (e: React.KeyboardEvent) => {
+        // Alt+Enter: pin / unpin the highlighted record (a search hit or an
+        // engagement under Jump to engagement); the palette stays open.
+        if (e.key === 'Enter' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+            e.preventDefault();
+            const pin = itemPins.get(selected);
+            if (pin) togglePin(pin);
+            else if (selected.startsWith(SEARCH_HIT)) toast.info("This kind of result can't be pinned");
+            return;
+        }
+        if (isPinHotkey(e.nativeEvent) && pageTarget) {
+            e.preventDefault();
+            togglePin(pageTarget);
+        }
+    };
     useEffect(() => {
         // Weak (fuzzy-only) command matches give way too; a hit scores 0.5.
         if (topHit) setSelected((cur) => (!cur || paletteFilter(cur, queryRef.current) < 0.5 ? topHit : cur));
@@ -286,12 +370,24 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
         })),
         [engagements],
     );
+    // Pinnable rows by cmdk value, for Alt+Enter: search hits and engagements.
+    const itemPins = useMemo(() => {
+        const m = new Map<string, PinnedItem>();
+        for (const eng of engagementItems) m.set(engagementValue(eng), recordPin('engagement', eng.id, eng.name));
+        for (const hit of searchHits) {
+            const pin = searchHitPin(hit);
+            if (pin) m.set(`${SEARCH_HIT}${hit.category} ${hit.id}`, pin);
+        }
+        return m;
+    }, [engagementItems, searchHits]);
+    const selectedPin = itemPins.get(selected);
 
     return (
-        <CommandDialog open={open} onOpenChange={setOpen} commandProps={{ value: selected, onValueChange: setSelected, filter: paletteFilter }}>
+        <CommandDialog open={open} onOpenChange={setOpen} commandProps={{ value: selected, onValueChange: setSelected, filter: paletteFilter, onKeyDown: onPaletteKeyDown }}>
             <CommandInput placeholder="Type a command or search…" value={query} onValueChange={setQuery} />
             <CommandList>
                 <CommandEmpty>{searching ? 'Searching…' : 'No results.'}</CommandEmpty>
+
 
                 <CommandGroup heading="Create">
                     <CommandItem onSelect={newFinding}>
@@ -320,6 +416,29 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
 
                 <CommandSeparator />
 
+                {pageTarget && (
+                    <>
+                        <CommandGroup heading="This page">
+                            <CommandItem
+                                // Stable across pin / unpin, so the highlight stays put.
+                                value={`this page pin unpin sidebar ${pageTarget.label}`}
+                                keywords={['pin', 'unpin', 'sidebar', 'bookmark']}
+                                disabled={!pinsLoaded}
+                                onSelect={() => { togglePin(pageTarget); setOpen(false); }}
+                            >
+                                {pageTargetPinned ? <PinOff /> : <Pin />}
+                                <TruncatedText
+                                    text={pageTargetPinned ? `Unpin “${pageTarget.label}” from sidebar` : `Pin “${pageTarget.label}” to sidebar`}
+                                    className="flex-1"
+                                    side="right"
+                                />
+                                <CommandShortcut>{PIN_HOTKEY_LABEL}</CommandShortcut>
+                            </CommandItem>
+                        </CommandGroup>
+                        <CommandSeparator />
+                    </>
+                )}
+
                 {pinnedViews.length > 0 && (
                     <>
                         <CommandGroup heading="Saved views">
@@ -347,11 +466,12 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
                                     key={eng.id}
                                     // Include the client name in the value so cmdk's built-in
                                     // fuzzy matcher can filter on "novatech" or "acme" too.
-                                    value={`${eng.name} ${eng.client}`}
+                                    value={engagementValue(eng)}
                                     onSelect={() => go(`/engagements/${eng.id}`)}
                                 >
                                     <Briefcase />
                                     <TruncatedText text={eng.name} detail={recordDetail('Engagement', eng.client)} className="flex-1" side="right" />
+                                    {pinIsOn({ kind: 'engagement', key: eng.id }) && <Pin aria-label="Pinned" className="ml-2 h-3.5! w-3.5! shrink-0 fill-current text-primary" />}
                                     {eng.client && (
                                         <TruncatedText text={eng.client} className="ml-2 max-w-[40%] text-xs text-slate-500" side="right" />
                                     )}
@@ -436,10 +556,13 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
                             {searchHits.map((hit) => {
                                 const meta = searchCategoryMeta(hit.category);
                                 const Icon = meta.icon;
+                                const hitValue = `${SEARCH_HIT}${hit.category} ${hit.id}`;
+                                const hitPin = itemPins.get(hitValue);
+                                const hitPinned = !!hitPin && pinIsOn(hitPin);
                                 return (
                                     <CommandItem
                                         key={`${hit.category}:${hit.id}`}
-                                        value={`${SEARCH_HIT}${hit.category} ${hit.id}`}
+                                        value={hitValue}
                                         onSelect={() => go(hit.url)}
                                     >
                                         <Icon className={meta.color} />
@@ -449,6 +572,7 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
                                             className="flex-1"
                                             side="right"
                                         />
+                                        {hitPinned && <Pin aria-label="Pinned" className="ml-2 h-3.5! w-3.5! shrink-0 fill-current text-primary" />}
                                         <span className="text-xs text-slate-500 ml-2 shrink-0">{meta.singularLabel}</span>
                                     </CommandItem>
                                 );
@@ -465,6 +589,12 @@ export function CommandPalette({ open: openProp, onOpenChange }: { open?: boolea
                     </>
                 )}
             </CommandList>
+            {/* Key hints: Alt+Enter shows on a row it can pin. */}
+            <div className="flex items-center justify-end gap-3 border-t border-border px-3 py-1.5 text-[11px] text-muted-foreground">
+                <span><kbd className="font-mono">Enter</kbd> open</span>
+                {selectedPin && <span><kbd className="font-mono">Alt+Enter</kbd> {pinIsOn(selectedPin) ? 'unpin from' : 'pin to'} sidebar</span>}
+                {pageTarget && <span><kbd className="font-mono">{PIN_HOTKEY_LABEL}</kbd> {pageTargetPinned ? 'unpin' : 'pin'} this page</span>}
+            </div>
         </CommandDialog>
     );
 }

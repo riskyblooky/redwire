@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     MAX_PINS, MAX_RECENTS, NAV_SECTIONS, SECTION_TITLES, SIDEBAR_SECTIONS, addRecent, canLinkRecord, clipEngagementName,
-    clipLabel, forgetRecent, groupNav, isPinActive, isPinned, movePin, readRecents, recordHref, recordPin, recordRecent,
-    relabelPin, togglePin, toggleSection, visibleRecents,
+    clipLabel, forgetRecent, groupNav, isPinActive, isPinned, movePin, navPageFor, navPin, readRecents, recordHref, recordPin,
+    recordRecent, relabelPin, searchHitPin, togglePin, toggleSection, visibleRecents,
     type PinnedItem, type RecentItem,
 } from '@/lib/sidebar';
 
@@ -64,6 +64,8 @@ describe('record kinds', () => {
         expect(recordHref('note', 'n1', 'e1')).toBe('/engagements/e1?tab=notes&noteId=n1');
         expect(recordHref('vault_item', 'v1', 'e1')).toBe('/engagements/e1?tab=vault&vaultItemId=v1');
         expect(recordHref('evidence', 'x/y', 'e1')).toBe('/engagements/e1/evidence/x%2Fy');
+        expect(recordHref('cleanup', 'c1', 'e1')).toBe('/engagements/e1?tab=cleanup&cleanupId=c1');
+        expect(canLinkRecord('cleanup', 'c1', undefined)).toBe(false);
         expect(canLinkRecord('note', 'n1', undefined)).toBe(false);
         expect(canLinkRecord('asset', 'a1', undefined)).toBe(true);
         expect(canLinkRecord('asset', undefined, 'e1')).toBe(false);
@@ -211,5 +213,52 @@ describe('recents store', () => {
 
     it('encodes ids in hrefs', () => {
         expect(recordHref('testcase', 'a/b')).toBe('/testcases/a%2Fb');
+    });
+});
+
+describe('cleanup pins', () => {
+    it('link through the engagement and carry its name', () => {
+        expect(recordPin('cleanup', 'c1', 'Implant on dc01', { engagementId: 'e1', engagementName: 'Acme' })).toEqual({
+            kind: 'cleanup', key: 'c1', label: 'Implant on dc01',
+            href: '/engagements/e1?tab=cleanup&cleanupId=c1', engagement_name: 'Acme',
+        });
+    });
+
+    it('are active on their engagement page with the artifact open', () => {
+        const p = recordPin('cleanup', 'c1', 'x', { engagementId: 'e1' });
+        expect(isPinActive(p, '/engagements/e1', new URLSearchParams('tab=cleanup&cleanupId=c1&c_page=2'))).toBe(true);
+        expect(isPinActive(p, '/engagements/e1', new URLSearchParams('tab=cleanup'))).toBe(false);
+    });
+});
+
+describe('nav page for a path', () => {
+    const pages = [{ href: '/admin', title: 'Admin' }, { href: '/engagements', title: 'Engagements' }, { href: '/admin/x', title: 'X' }];
+    it('matches the page or a sub-page, longest first', () => {
+        expect(navPageFor('/admin', pages)?.title).toBe('Admin');
+        expect(navPageFor('/admin/x/y', pages)?.title).toBe('X');
+        expect(navPageFor('/engagements/new', pages)?.title).toBe('Engagements');
+        expect(navPageFor('/administrator', pages)).toBeNull();
+        expect(navPageFor(null, pages)).toBeNull();
+    });
+    it('builds a nav pin keyed by its path', () => {
+        expect(navPin('/calendar', 'Calendar')).toEqual({ kind: 'nav', key: '/calendar', label: 'Calendar', href: '/calendar' });
+    });
+});
+
+describe('search hit pins', () => {
+    const hit = (category: string, url: string, engagement_name?: string) => ({ category, id: 'r1', title: 'Thing', url, engagement_name });
+    it('pins record kinds, reading a scoped kind\'s engagement off its link', () => {
+        expect(searchHitPin(hit('findings', '/findings/r1?engagementId=e1', 'Acme'))).toEqual(
+            { kind: 'finding', key: 'r1', label: 'Thing', href: '/findings/r1', engagement_name: 'Acme' });
+        expect(searchHitPin(hit('cleanup', '/engagements/e1?tab=cleanup', 'Acme'))?.href).toBe('/engagements/e1?tab=cleanup&cleanupId=r1');
+        expect(searchHitPin(hit('vault', '/engagements/e1?tab=vault'))?.href).toBe('/engagements/e1?tab=vault&vaultItemId=r1');
+        expect(searchHitPin(hit('evidence', '/engagements/e%2F1/evidence/r1'))?.href).toBe('/engagements/e%2F1/evidence/r1');
+        expect(searchHitPin(hit('engagements', '/engagements/r1', 'Acme'))).toEqual(
+            { kind: 'engagement', key: 'r1', label: 'Thing', href: '/engagements/r1' });
+    });
+    it('returns null for kinds that are not records, or a scoped hit without its engagement', () => {
+        expect(searchHitPin(hit('intel', '/intelligence?q=x'))).toBeNull();
+        expect(searchHitPin(hit('comments', '/findings/f1#c1'))).toBeNull();
+        expect(searchHitPin(hit('notes', '/notes/r1'))).toBeNull();
     });
 });

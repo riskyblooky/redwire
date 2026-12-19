@@ -10,12 +10,12 @@
 import { readJsonPref, writeJsonPref } from '@/lib/prefs';
 
 /** Pinnable kinds; the server validates the same list (schemas/ui_preferences.py PinKind). */
-export const RECORD_KINDS = ['engagement', 'finding', 'testcase', 'note', 'vault_item', 'asset', 'evidence'] as const;
+export const RECORD_KINDS = ['engagement', 'finding', 'testcase', 'note', 'vault_item', 'asset', 'evidence', 'cleanup'] as const;
 export type RecordKind = typeof RECORD_KINDS[number];
 export type PinKind = 'nav' | RecordKind;
 
 /** Kinds whose link goes through their engagement's page (no route of their own). */
-const ENGAGEMENT_SCOPED: ReadonlySet<RecordKind> = new Set(['note', 'vault_item', 'evidence']);
+const ENGAGEMENT_SCOPED: ReadonlySet<RecordKind> = new Set(['note', 'vault_item', 'evidence', 'cleanup']);
 
 export interface PinnedItem {
     kind: PinKind;
@@ -37,8 +37,9 @@ export interface RecentItem {
     engagement_name?: string;
 }
 
-/** Where a record lives; the engagement is needed for notes, vault items and
- *  evidence (their links go through it) and names the pin's second line. */
+/** Where a record lives; the engagement is needed for notes, vault items,
+ *  evidence and cleanup artifacts (their links go through it) and names the
+ *  pin's second line. */
 export interface RecordContext {
     engagementId?: string | null;
     engagementName?: string | null;
@@ -194,7 +195,7 @@ export function groupNav<T extends { href: string; section: string }>(
 }
 
 /** Href for a record (its detail page, or its view on the engagement page).
- *  Notes, vault items and evidence need ``engagementId``. */
+ *  Notes, vault items, evidence and cleanup artifacts need ``engagementId``. */
 export function recordHref(kind: RecordKind, id: string, engagementId?: string | null): string {
     const i = encodeURIComponent(id);
     const e = encodeURIComponent(engagementId || '');
@@ -206,12 +207,48 @@ export function recordHref(kind: RecordKind, id: string, engagementId?: string |
         case 'note': return `/engagements/${e}?tab=notes&noteId=${i}`;
         case 'vault_item': return `/engagements/${e}?tab=vault&vaultItemId=${i}`;
         case 'evidence': return `/engagements/${e}/evidence/${i}`;
+        case 'cleanup': return `/engagements/${e}?tab=cleanup&cleanupId=${i}`;
     }
 }
 
 /** Whether a record can be linked: engagement-scoped kinds need their engagement. */
 export function canLinkRecord(kind: RecordKind, id: string | undefined, engagementId?: string | null): boolean {
     return !!id && (!ENGAGEMENT_SCOPED.has(kind) || !!engagementId);
+}
+
+/** The pin for a nav page (``key`` is its path). */
+export function navPin(href: string, title: string): PinnedItem {
+    return { kind: 'nav', key: href, label: clipLabel(title), href };
+}
+
+/** The nav page ``pathname`` is on (itself or a sub-page; the longest match),
+ *  among the pages the user can see. */
+export function navPageFor<T extends { href: string }>(pathname: string | null, pages: readonly T[]): T | null {
+    if (!pathname) return null;
+    let best: T | null = null;
+    for (const p of pages) {
+        if ((pathname === p.href || pathname.startsWith(p.href + '/')) && (!best || p.href.length > best.href.length)) best = p;
+    }
+    return best;
+}
+
+/** Global-search result kinds (lib/search-categories.ts) that are pinnable records. */
+const SEARCH_CATEGORY_KINDS: Record<string, RecordKind> = {
+    engagements: 'engagement', findings: 'finding', testcases: 'testcase', assets: 'asset',
+    notes: 'note', vault: 'vault_item', evidence: 'evidence', cleanup: 'cleanup',
+};
+
+/** The pin for a global-search hit, or null when its kind isn't pinnable. Hits
+ *  carry no engagement id: engagement-scoped kinds read it off the hit's link
+ *  (``/engagements/<id>…``). */
+export function searchHitPin(hit: { category: string; id: string; title: string; url: string; engagement_name?: string | null }): PinnedItem | null {
+    const kind = SEARCH_CATEGORY_KINDS[hit.category];
+    if (!kind) return null;
+    const m = /^\/engagements\/([^/?#]+)/.exec(hit.url || '');
+    let engagementId: string | null = null;
+    try { engagementId = m ? decodeURIComponent(m[1]) : null; } catch { engagementId = null; }
+    if (!canLinkRecord(kind, hit.id, engagementId)) return null;
+    return recordPin(kind, hit.id, hit.title, { engagementId, engagementName: hit.engagement_name });
 }
 
 // ── Per-browser recents store ──────────────────────────────────────────────

@@ -91,6 +91,7 @@ import { LoadSwap } from '@/components/ui/load-swap';
 import { useEngagementCounts } from '@/lib/hooks/use-engagements';
 import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { afterMenuClose } from '@/lib/after-menu-close';
+import { PinMenuItem } from '@/components/layout/pin-button';
 import { useMarkEvidenceAsReport } from '@/lib/hooks/use-engagement-reports';
 
 interface EvidenceTabProps {
@@ -287,6 +288,7 @@ const EvidenceRow = ({ item, engagementId, router, getFileIcon, handleToggleRepo
                                 Mark as report
                             </DropdownMenuItem>
                         )}
+                        <PinMenuItem kind="evidence" id={item.id} label={item.original_filename} engagementId={engagementId} className="text-slate-300 focus:bg-slate-800/50 focus:text-white" />
                         {canDelete && (
                             <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={(e) => {
                                 e.stopPropagation();

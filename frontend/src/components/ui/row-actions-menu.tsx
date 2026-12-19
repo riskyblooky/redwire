@@ -4,6 +4,8 @@
  * The ⋮ menu at the end of a list row (engagement tabs, global lists): one
  * look everywhere. Clicks inside never reach the row, whose own click opens
  * the record. Items with `hidden` are left out; no visible items, no menu.
+ * `pin` adds "Pin to sidebar" / "Unpin from sidebar" for the row's record,
+ * above the destructive group.
  */
 
 import type { LucideIcon } from 'lucide-react';
@@ -12,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { PinMenuItem, type PinRecordProps } from '@/components/layout/pin-button';
 import { cn } from '@/lib/utils';
 
 export interface RowAction {
@@ -23,9 +26,9 @@ export interface RowAction {
     disabled?: boolean;
 }
 
-export function RowActionsMenu({ actions, label = 'More actions' }: { actions: RowAction[]; label?: string }) {
+export function RowActionsMenu({ actions, label = 'More actions', pin }: { actions: RowAction[]; label?: string; pin?: PinRecordProps }) {
     const visible = actions.filter((a) => !a.hidden);
-    if (visible.length === 0) return null;
+    if (visible.length === 0 && !pin) return null;
     const plain = visible.filter((a) => !a.destructive);
     const destructive = visible.filter((a) => a.destructive);
     const item = (a: RowAction) => {
@@ -61,7 +64,8 @@ export function RowActionsMenu({ actions, label = 'More actions' }: { actions: R
             <DropdownMenuContent className="bg-slate-900 border-slate-800 text-white" align="end"
                 onClick={(e) => e.stopPropagation()}>
                 {plain.map(item)}
-                {plain.length > 0 && destructive.length > 0 && <DropdownMenuSeparator className="bg-slate-800" />}
+                {pin && <PinMenuItem {...pin} className="text-slate-300 focus:bg-slate-800/50 focus:text-white" />}
+                {(plain.length > 0 || pin) && destructive.length > 0 && <DropdownMenuSeparator className="bg-slate-800" />}
                 {destructive.map(item)}
             </DropdownMenuContent>
         </DropdownMenu>

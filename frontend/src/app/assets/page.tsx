@@ -125,7 +125,7 @@ function AssetListRow({ asset, handleView, handleEdit, handleDelete, deleteAsset
                     { label: 'Open', icon: Eye, onSelect: () => handleView(asset.id) },
                     { label: 'Edit', icon: Pencil, onSelect: () => handleEdit(asset.id), hidden: !canEdit },
                     { label: 'Delete', icon: Trash2, onSelect: () => handleDelete(asset.id), destructive: true, hidden: !canDelete, disabled: deleteAsset.isPending },
-                ]} />
+                ]} pin={{ kind: 'asset', id: asset.id, label: asset.name || asset.identifier || 'Asset', engagementId: asset.engagement_id, engagementName: asset.engagement_name ?? null }} />
             </TableCell>
         </TableRow>
     );

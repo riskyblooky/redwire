@@ -86,6 +86,7 @@ import { LoadSwap } from '@/components/ui/load-swap';
 import { useEngagementCounts } from '@/lib/hooks/use-engagements';
 import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { afterMenuClose } from '@/lib/after-menu-close';
+import { PinMenuItem } from '@/components/layout/pin-button';
 
 // ── Constants ────────────────────────────────────────────────────────
 /** "IP Address" / "ip_address" → IP_ADDRESS: stored types are the configured
@@ -363,6 +364,7 @@ const AssetRow = ({ asset, engagementId, handleToggleAssetStatus, onAddCleanup, 
                                 <Link2 className="h-4 w-4 mr-2" />Link…
                             </DropdownMenuItem>
                             )}
+                            <PinMenuItem kind="asset" id={asset.id} label={asset.name || asset.identifier || 'Asset'} engagementId={engagementId} className="text-slate-300 focus:bg-slate-800/50 focus:text-white" />
 
                             {((quick.vault && onAddVaultItem) || quick.cleanup) && (
                             <DropdownMenuSub>

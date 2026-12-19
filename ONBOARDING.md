@@ -215,6 +215,12 @@ Other app wiring:
   `onSelect={() => afterMenuClose(() => setOpen(true))}` (`lib/after-menu-close.ts`). Opened
   synchronously, Radix leaves `pointer-events: none` on `<body>` after the dialog closes and the page
   stops taking clicks. `RowActionsMenu` already defers its actions. Guarded by a Vitest test.
+- **Sidebar pins.** `RowActionsMenu pin={{ kind, id, label, engagementId, engagementName }}` adds
+  "Pin to sidebar" to a row menu; a hand-built menu uses `<PinMenuItem …>` and a record header
+  `<PinButton …>` (`components/layout/pin-button.tsx`). Kinds are `RECORD_KINDS` in `lib/sidebar.ts`
+  (the server's `PinKind` must match). A mounted `PinButton` also names the page's record for the
+  palette's "Pin this page" and Alt+Shift+P (`lib/current-record.ts`); one on a list row passes
+  `register={false}`.
 - **Esc out of a full-screen view.** `useEscToExit(active, onExit)` (`lib/hooks/use-esc-to-exit.ts`,
   logic in `lib/esc-stack.ts`): the innermost active view exits first; Radix layers, open
   listboxes / menus / dialogs and text fields keep their own Esc. Used by the attack graph.

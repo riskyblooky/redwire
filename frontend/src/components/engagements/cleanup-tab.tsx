@@ -4,7 +4,9 @@ import { QueryError } from '@/components/ui/query-error';
 import { EmptyState } from '@/components/ui/empty-state';
 import { readPref, writePref } from '@/lib/prefs';
 import { useState, useMemo, useEffect, useRef } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
+    useCleanupArtifact,
     useCleanupArtifactsPage,
     useCleanupFacets,
     useCreateCleanupArtifact,
@@ -96,6 +98,7 @@ import { LoadSwap } from '@/components/ui/load-swap';
 import { useEngagementCounts } from '@/lib/hooks/use-engagements';
 import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { afterMenuClose } from '@/lib/after-menu-close';
+import { PinMenuItem } from '@/components/layout/pin-button';
 
 interface CleanupTabProps {
     engagementId: string;
@@ -318,6 +321,34 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
     const handleViewArtifact = (artifact: CleanupArtifact) => {
         setViewArtifact(artifact);
         setIsViewOpen(true);
+    };
+
+    // ?cleanupId=: one artifact opened from a link (a sidebar pin or recent):
+    // its detail opens whatever page / filter the list is on, and closing it
+    // drops the parameter.
+    const searchParams = useSearchParams();
+    const router = useRouter();
+    const pathname = usePathname();
+    const focusId = searchParams?.get('cleanupId') || null;
+    const { data: focusFetched, isError: focusFailed } = useCleanupArtifact(focusId || undefined);
+    const dropFocusParam = () => {
+        const p = new URLSearchParams(searchParams?.toString() || '');
+        p.delete('cleanupId');
+        router.replace(`${pathname}?${p.toString()}`, { scroll: false });
+    };
+    useEffect(() => {
+        if (!focusId) return;
+        if (focusFetched && focusFetched.id === focusId && focusFetched.engagement_id === engagementId) {
+            setViewArtifact(focusFetched);
+            setIsViewOpen(true);
+        } else if (focusFailed || (focusFetched && focusFetched.engagement_id !== engagementId)) {
+            toast.error("That cleanup artifact isn't available");
+            dropFocusParam();
+        }
+    }, [focusId, focusFetched, focusFailed, engagementId]); // eslint-disable-line react-hooks/exhaustive-deps
+    const setViewOpen = (open: boolean) => {
+        setIsViewOpen(open);
+        if (!open && focusId) dropFocusParam();
     };
 
     // ============================================================
@@ -557,7 +588,7 @@ export function CleanupTab({ engagementId }: CleanupTabProps) {
             <CleanupDetailModal
                 artifact={viewArtifact}
                 open={isViewOpen}
-                onOpenChange={setIsViewOpen}
+                onOpenChange={setViewOpen}
             />
         </>
     );
@@ -804,6 +835,7 @@ function ArtifactRow({
                             <Link2 className="h-4 w-4 mr-2" />
                             Link Items
                         </DropdownMenuItem>
+                        <PinMenuItem kind="cleanup" id={artifact.id} label={artifact.title} engagementId={engagementId} className="text-slate-300 focus:bg-slate-800/50 focus:text-white" />
                         {canDeleteCleanup && (
                             <DropdownMenuItem className="text-red-400 focus:bg-red-500/10 focus:text-red-400" onClick={(e) => { e.stopPropagation(); afterMenuClose(() => onDelete(artifact.id)); }}>
                                 <Trash2 className="h-4 w-4 mr-2" />

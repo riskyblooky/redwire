@@ -89,7 +89,7 @@ const PAGE_SPEC = {
 /** A row's Add Sub-Test Case / Edit / Delete, each shown only with the
  *  permission its endpoint checks on the row's engagement (the owner rule
  *  for edit and delete). Rows come from many engagements. */
-function TestCaseRowActions({ tc, onDelete, deleting }: { tc: Pick<TestCase, 'id' | 'engagement_id' | 'created_by'>; onDelete: () => void; deleting: boolean }) {
+function TestCaseRowActions({ tc, onDelete, deleting }: { tc: Pick<TestCase, 'id' | 'title' | 'engagement_id' | 'engagement_name' | 'created_by'>; onDelete: () => void; deleting: boolean }) {
     const router = useRouter();
     const canCreate = usePermission(tc.engagement_id, 'testcase_create');
     const canEdit = useCanEdit(tc.engagement_id, 'testcase', tc.created_by);
@@ -100,7 +100,7 @@ function TestCaseRowActions({ tc, onDelete, deleting }: { tc: Pick<TestCase, 'id
             { label: 'Add sub-test case', icon: Plus, onSelect: () => router.push(`/testcases/new?parentId=${tc.id}&engagementId=${tc.engagement_id}`), hidden: !canCreate },
             { label: 'Edit', icon: Pencil, onSelect: () => router.push(`/testcases/${tc.id}/edit`), hidden: !canEdit },
             { label: 'Delete', icon: Trash2, onSelect: onDelete, destructive: true, hidden: !canDelete, disabled: deleting },
-        ]} />
+        ]} pin={{ kind: 'testcase', id: tc.id, label: tc.title, engagementId: tc.engagement_id, engagementName: tc.engagement_name ?? null }} />
     );
 }
 

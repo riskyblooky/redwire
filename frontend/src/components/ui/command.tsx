@@ -24,8 +24,9 @@ const Command = React.forwardRef<
 Command.displayName = CommandPrimitive.displayName
 
 const CommandDialog = ({ children, commandProps, ...props }: DialogProps & {
-  /** Passed to the cmdk root, e.g. a controlled selection (value / onValueChange). */
-  commandProps?: Pick<React.ComponentPropsWithoutRef<typeof CommandPrimitive>, "value" | "onValueChange" | "filter">
+  /** Passed to the cmdk root, e.g. a controlled selection (value / onValueChange)
+   *  or a key handler (preventDefault skips cmdk's own handling of that key). */
+  commandProps?: Pick<React.ComponentPropsWithoutRef<typeof CommandPrimitive>, "value" | "onValueChange" | "filter" | "onKeyDown">
 }) => {
   return (
     <Dialog {...props}>
