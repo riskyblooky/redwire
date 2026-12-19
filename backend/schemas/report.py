@@ -84,3 +84,12 @@ class ReportPreflight(ResponseModel):
     excluded_by_selection: int
     excluded_by_layout: int
     warnings: List[PreflightWarning]
+    # Finding numbers: whether this engagement has issued a report (so some
+    # numbers are permanent); of the included findings, how many have a
+    # permanent number and how many get a new provisional one (from
+    # numbers_new_first to numbers_new_last, e.g. F09 to F11).
+    numbers_fixed: bool = False
+    numbers_permanent: int = 0
+    numbers_new: int = 0
+    numbers_new_first: Optional[str] = None
+    numbers_new_last: Optional[str] = None

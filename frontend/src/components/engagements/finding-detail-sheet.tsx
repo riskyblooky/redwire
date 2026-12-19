@@ -11,6 +11,7 @@
 import { useRouter } from 'next/navigation';
 import { PinButton } from '@/components/layout/pin-button';
 import { SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { ReportNumberBadge } from '@/components/findings/report-number-badge';
 import { DetailSheetShell, LinkedNoteRows } from '@/components/engagements/detail-sheet-parts';
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 import { Button } from '@/components/ui/button';
@@ -72,6 +73,7 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                                         <VisuallyHidden><SheetTitle>{finding.title}</SheetTitle></VisuallyHidden>
                                         <FindingTitleField finding={finding} {...fieldProps} className="text-xl font-bold text-white tracking-tight leading-tight" />
                                         <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                                            <ReportNumberBadge finding={finding} />
                                             <FindingSeverityField finding={finding} {...fieldProps} compact />
                                             <FindingStatusSelect value={finding.status} onChange={d.handleStatusChange} disabled={!canEdit} size="sm" />
                                             <FindingCategoryField finding={finding} {...fieldProps} />

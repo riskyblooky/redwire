@@ -442,9 +442,11 @@ a Findings section. A test case lists only the findings that are in the report.
 
 **What the client reads:**
 
-- Findings are numbered most severe first, then by score (highest first,
-  unscored last), then oldest first, so F03 is the same finding every time you
-  generate the report.
+- Findings are listed most severe first, then by score (highest first,
+  unscored last), then oldest first. Until a report is issued they are
+  numbered in that order, so F03 is the same finding every time you generate
+  the report; once one is issued its numbers are permanent (see
+  [Issuing a report](#issuing-a-report-and-permanent-finding-numbers)).
 - A finding the team is still working on (**Draft**, **In Review**, or any
   status an admin gives the *initial* or *outstanding* role) shows as
   **Open**; any other status shows its own name (Confirmed, Fix Pending
@@ -456,7 +458,10 @@ a Findings section. A test case lists only the findings that are in the report.
 
 **Pre-flight Check.** Beside *Generate Report*, it shows how many findings the
 report will include, by status, and what's left out (Withdrawn, not selected,
-or no Findings section in the layout). It warns about template placeholder
+or no Findings section in the layout). Once a report has been issued it also
+says how many included findings have permanent numbers and which numbers new
+ones will get ("3 findings have permanent numbers; 1 new finding will get
+F04"). It warns about template placeholder
 text left in a text section, Critical and High findings with no evidence in the
 report, and findings with no description or remediation; click a warning to
 open the finding or the section. It checks the saved layout. Generating a
@@ -490,8 +495,39 @@ pinned one, the newest report becomes current.
 
 Saved and uploaded reports are left out of later reports (they are saved with
 *include in report* off), so a JSON export doesn't bundle the previous report.
-Seeing reports needs `evidence_view`; pinning, labelling, uploading and marking
-need `report_generate` (uploading and saving also `evidence_create`).
+Seeing reports needs `evidence_view`; pinning, labelling, uploading, marking and
+issuing need `report_generate` (uploading and saving also `evidence_create`).
+
+### Issuing a report and permanent finding numbers
+
+When a report goes to the client, press **Issue** on it (on the current-report
+card, or *Issue…* in a previous report's menu). You can set its label
+("Final v1.0") and, by default, it is pinned as the current report (untick
+**Pin as the current report** to leave the pin where it is). An issued report
+carries an **Issued** badge with who issued it and when. Issuing can't be
+undone.
+
+Issuing a **generated** report makes the finding numbers it printed
+**permanent**: F03 in the issued copy stays F03 in every later report, retest
+and email, whatever is added, rescored or removed. On the finding page, its
+side panel and the engagement's Findings list, a numbered finding shows a small
+**F03** badge; hover it to see which issued report fixed it and when.
+
+- A finding added later (or not in the issued report) gets a provisional number
+  after the highest one ever given out, F09, F10…, in severity order. The next
+  issued report that holds it makes that number permanent too.
+- Findings are still **listed** most severe first, so numbers can read out of
+  order: a new Critical can appear as F09 above F01.
+- Numbers are never reused. Deleting or withdrawing a finding leaves a gap.
+- If another report was issued after this one was saved and gave out the same
+  new number, the finding gets the next free number instead.
+
+An **uploaded** report wasn't made by RedWire, so issuing it only records that
+it went out; finding numbers don't change. A report saved before this feature
+didn't record its numbers: issuing it works them out from its saved settings
+and today's findings.
+
+Engagement export and import keep the permanent numbers and issued reports.
 
 The engagement also has a visual <span class="rw-icon rw-icon-Share2 text-primary"></span>
 **attack graph** — a node-and-edge map of its assets, test cases, findings,

@@ -13,7 +13,12 @@ decision about *content* from it:
 - order: findings most-severe first, then by score (highest first, unscored
   last), then oldest first, then id, so a finding's F-number is the same
   every time the report is generated; test cases as a parent → child tree;
-- display ids (``F01``, ``T1``) and hierarchical test-case numbers (``1.2``);
+- display ids (``F01``, ``T1``) and hierarchical test-case numbers (``1.2``).
+  A finding's number is its position in that order until a report holding
+  it is issued, which fixes it for good (``Finding.report_number``); fixed
+  numbers are kept, and findings without one get provisional numbers after
+  the engagement's highest (``finding_numbers``). The listing order stays
+  the severity order, so fixed numbers may read out of sequence;
 - which fields a finding / test case / cleanup item shows, under which label;
 - statuses (test case attack succeeded / blocked / executed / not executed,
   the client-facing finding status label and its group), score presentation, report-visible custom fields, linked assets and
@@ -131,6 +136,43 @@ def finding_sort_key(f):
             score is None, -(float(score) if score is not None else 0.0),
             created is None, created.isoformat() if created is not None else '',
             str(getattr(f, 'id', '') or ''))
+
+
+def finding_numbers(ordered, last_number=None) -> dict:
+    """{finding id: report number} for findings already in report order.
+
+    A finding with a permanent number (``report_number``, fixed when a
+    report holding it was issued) keeps it; the rest get provisional numbers
+    after the engagement's highest ever given out (``last_number``,
+    ``Engagement.last_report_number``), in order. Nothing fixed yet: 1, 2,
+    3 ... by position, as before numbers could be fixed."""
+    fixed = [n for n in (getattr(f, 'report_number', None) for f in ordered) if n is not None]
+    nxt = max([last_number or 0, *fixed])
+    out = {}
+    for f in ordered:
+        n = getattr(f, 'report_number', None)
+        if n is None:
+            nxt += 1
+            n = nxt
+        out[f.id] = n
+    return out
+
+
+def ref_width(numbers) -> int:
+    """Digits a report's finding numbers are padded to: enough for the
+    largest, at least 2 (F01 ... F99, then F001 ...)."""
+    return max(2, len(str(max(numbers, default=0))))
+
+
+def finding_ref(number: int, width: int = 2) -> str:
+    return f'F{number:0{width}d}'
+
+
+def finding_refs(ordered, last_number=None) -> dict:
+    """{finding id: "F03"} for findings already in report order."""
+    nums = finding_numbers(ordered, last_number)
+    width = ref_width(nums.values())
+    return {fid: finding_ref(n, width) for fid, n in nums.items()}
 
 
 # Template placeholder text that must not reach a client. The seeded layout
@@ -483,8 +525,10 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
     # Findings in a stable order (finding_sort_key), so F-numbers don't move
     # between two generations of the same report.
     ordered = sorted(findings or [], key=finding_sort_key)
+    # Numbers: permanent ones kept, the rest provisional after the highest.
+    refs = finding_refs(ordered, getattr(engagement, 'last_report_number', None))
     f_items: list[FindingItem] = []
-    for i, f in enumerate(ordered, 1):
+    for f in ordered:
         fmark = mk.of(f)
         evidence = []
         for e in (getattr(f, 'evidence', None) or []):
@@ -497,7 +541,7 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
                 description=getattr(e, 'description', None) or '',
                 filename=getattr(e, 'original_filename', None) or '', mark=emark))
         f_items.append(FindingItem(
-            src=f, id=f.id, ref=f'F{i:02d}', title=f.title or 'Untitled',
+            src=f, id=f.id, ref=refs[f.id], title=f.title or 'Untitled',
             severity=_v(f.severity).upper(), status=_v(getattr(f, 'status', None)),
             status_group=finding_status_group(getattr(f, 'status', None), finding_statuses),
             status_label=finding_status_label(getattr(f, 'status', None), finding_statuses),

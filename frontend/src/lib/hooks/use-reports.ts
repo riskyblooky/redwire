@@ -138,6 +138,14 @@ export interface ReportPreflight {
     excluded_by_selection: number;
     excluded_by_layout: number;
     warnings: PreflightWarning[];
+    /** The engagement has issued a report, so some finding numbers are permanent. */
+    numbers_fixed?: boolean;
+    /** Included findings with a permanent number. */
+    numbers_permanent?: number;
+    /** Included findings that get a new (provisional) number, numbers_new_first…numbers_new_last. */
+    numbers_new?: number;
+    numbers_new_first?: string | null;
+    numbers_new_last?: string | null;
 }
 
 const PREFLIGHT_KEY = 'report-preflight';

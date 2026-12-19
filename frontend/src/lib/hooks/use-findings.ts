@@ -46,6 +46,12 @@ export interface Finding {
     source_template_id?: string | null;
     /** The template's revision when this was made from it. */
     source_template_revision?: number | null;
+    /** Permanent report number (3 = F03), fixed when a report holding the
+     *  finding was issued; null until then. */
+    report_number?: number | null;
+    report_number_frozen_at?: string | null;
+    /** The issued report's name when the number was fixed. */
+    report_number_frozen_in?: string | null;
     evidence?: Evidence[];
     asset_ids: string[];
     /** Linked assets (schemas/finding.py FindingLinkedAssetResponse): the asset plus its selected ports. */

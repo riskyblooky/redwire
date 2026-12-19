@@ -85,6 +85,9 @@ def to_response(report: EngagementReport, evidence: Evidence, current_id: Option
         "filename": evidence.original_filename,
         "file_size": evidence.file_size,
         "mime_type": evidence.mime_type,
+        "finding_count": len(report.finding_numbers) if isinstance(report.finding_numbers, dict) else None,
+        "issued_at": report.issued_at,
+        "issued_by": report.issued_by,
     }
 
 

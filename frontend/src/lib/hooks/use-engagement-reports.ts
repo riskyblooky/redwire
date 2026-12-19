@@ -36,6 +36,26 @@ export interface EngagementReport {
     filename: string;
     file_size: number;
     mime_type: string | null;
+    /** Findings it printed (a generated report saved with its numbers). */
+    finding_count?: number | null;
+    /** Issued: sent to the client. Permanent; a generated report's finding
+     *  numbers became fixed when it was issued. */
+    issued_at?: string | null;
+    issued_by?: string | null;
+    issued_by_username?: string | null;
+    issued_by_full_name?: string | null;
+    issued_by_profile_photo?: string | null;
+}
+
+/** POST …/reports/{id}/issue: the issued report and what happened to the numbers. */
+export interface EngagementReportIssued {
+    report: EngagementReport;
+    /** Numbers made permanent by this issue. */
+    numbers_fixed: number;
+    /** Of those, ones another issue had given out since: they got the next free number. */
+    numbers_moved: number;
+    /** Findings it printed that already had a permanent number. */
+    numbers_kept: number;
 }
 
 const KEY = 'engagement-reports';
@@ -135,5 +155,22 @@ export function useMarkEvidenceAsReport(engagementId: string) {
             return data;
         },
         onSuccess: invalidate,
+    });
+}
+
+/** Issue a report (permanent): a generated report's finding numbers become
+ *  fixed. Findings change too (their report_number), so they refresh. */
+export function useIssueEngagementReport(engagementId: string) {
+    const invalidate = useInvalidate(engagementId);
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ reportId, ...body }: { reportId: string; label?: string | null; pin: boolean }) => {
+            const { data } = await api.post<EngagementReportIssued>(`/engagements/${engagementId}/reports/${reportId}/issue`, body);
+            return data;
+        },
+        onSuccess: () => {
+            invalidate();
+            qc.invalidateQueries({ queryKey: ['findings'] });
+        },
     });
 }

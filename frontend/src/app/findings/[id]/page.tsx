@@ -39,6 +39,7 @@ import Link from 'next/link';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { cn } from '@/lib/utils';
 import { SEVERITY_SOLID } from '@/lib/severity';
+import { ReportNumberBadge } from '@/components/findings/report-number-badge';
 import { useRightPaneCollapsed, RightPaneCollapseButton, RightPaneExpandTab } from '@/components/ui/right-pane-collapse';
 import { AnchoredCommentsProvider } from '@/components/discussions/anchored-comments-context';
 import { VersionHistoryPanel } from '@/components/ui/version-history-panel';
@@ -109,6 +110,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                                 <PinButton kind="finding" id={finding.id} label={finding.title} engagementId={finding.engagement_id} engagementName={engagement?.name} />
                             </h1>
                             <div className="flex items-center gap-2 mt-1">
+                                <ReportNumberBadge finding={finding} />
                                 <FindingSeverityField finding={finding} {...fieldProps} />
                                 <Badge variant="outline" className="px-2 py-0.5" style={statuses.badgeStyle(finding.status)}>{statuses.label(finding.status)}</Badge>
                                 <FindingCategoryField finding={finding} {...fieldProps} />

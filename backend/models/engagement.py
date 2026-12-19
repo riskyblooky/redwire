@@ -41,6 +41,10 @@ class Engagement(Base, AuditMixin):
     default_classification_level = Column(String(20), nullable=True)
     default_classification_suffix = Column(String(120), nullable=True)
     ceiling_classification_level = Column(String(20), nullable=True)
+    # Highest permanent finding report number ever given out here (issuing a
+    # report fixes them; Finding.report_number). Kept so a deleted finding's
+    # number is never handed out again. Null until the first issue.
+    last_report_number = Column(Integer, nullable=True)
 
     # Admin-defined custom field values, keyed by CustomFieldDefinition.field_key.
     custom_fields = Column(JSON, nullable=True, default=dict)

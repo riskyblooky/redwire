@@ -4,7 +4,7 @@ one is current, and how each was made.
 The file is an Evidence row; ``EngagementReport`` records that it is a
 report (models/engagement_report.py). Reading needs the permission that
 shows the engagement's evidence (``evidence_view``); pinning, labelling,
-uploading and marking need ``report_generate`` (uploading also
+uploading, marking and issuing need ``report_generate`` (uploading also
 ``evidence_create``, as saving a generated report does).
 """
 from typing import Optional
@@ -23,7 +23,10 @@ from models.evidence import Evidence
 from models.permission import Permission
 from models.user import User
 from schemas._field_limits import NAME, REPORT_LABEL
-from schemas.engagement_report import EngagementReportMark, EngagementReportResponse, EngagementReportUpdate
+from schemas.engagement_report import (
+    EngagementReportIssue, EngagementReportIssued, EngagementReportMark, EngagementReportResponse,
+    EngagementReportUpdate,
+)
 from schemas.page import Page
 from utils import listing
 from utils.partial_update import sent_fields
@@ -290,3 +293,56 @@ async def unpin_engagement_report(
 ):
     """Unpin it: the current report is then the newest."""
     return await _pin(engagement_id, report_id, False, db, current_user)
+
+
+@router.post("/{engagement_id}/reports/{report_id}/issue", response_model=EngagementReportIssued)
+async def issue_engagement_report(
+    engagement_id: str,
+    report_id: str,
+    payload: EngagementReportIssue,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Record that this report went to the client. Permanent: there is no
+    un-issue, and issuing twice is a 409.
+
+    A generated report's finding numbers become permanent: each finding it
+    printed keeps that number in every later report (a finding already
+    numbered keeps its number; one whose printed number another issue gave
+    out since gets the next free one). An uploaded report wasn't made here,
+    so it is only recorded as issued. ``label`` (sent) renames the report;
+    ``pin`` (default true) makes it the current report."""
+    from utils.report_issue import issue_report
+    await require_engagement_perm(current_user, engagement_id, Permission.REPORT_GENERATE, db,
+                                  action="issue reports")
+    report = await _report_or_404(db, engagement_id, report_id)
+    if report.issued_at is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This report has already been issued")
+    evidence = (await db.execute(select(Evidence).where(Evidence.id == report.evidence_id))).scalar_one()
+    if "label" in sent_fields(payload):
+        report.label = _clean(payload.label)
+    result = await issue_report(db, report, current_user.id, evidence.original_filename)
+    if payload.pin and not report.is_pinned:
+        await set_pinned(db, report, True)
+    report.updated_by = current_user.id
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="Another report was pinned or issued at the same time; reload and try again.")
+    await db.refresh(report)
+    if report.source == ReportSource.GENERATED:
+        what = (f"{result.fixed} finding number{'s' if result.fixed != 1 else ''} made permanent"
+                + (f" ({result.moved} given the next free number)" if result.moved else "")
+                + (f", {result.kept} already permanent" if result.kept else "")
+                + (" (numbers worked out from its saved settings)" if result.recomputed else ""))
+    else:
+        what = "uploaded report: finding numbers unchanged"
+    await create_activity_log(
+        db, engagement_id=engagement_id, user_id=current_user.id, action="issued_report",
+        resource_type=_RT, resource_id=report.id, resource_name=_report_name(report, evidence),
+        details=f"Issued {evidence.original_filename}; {what}" + (" and pinned it" if payload.pin else ""),
+    )
+    return {"report": await report_response(db, report), "numbers_fixed": result.fixed,
+            "numbers_moved": result.moved, "numbers_kept": result.kept}

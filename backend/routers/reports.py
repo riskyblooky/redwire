@@ -147,10 +147,11 @@ async def report_preflight(
     findings included and left out (by status), and cheap content checks
     (placeholder text, Critical / High findings with no evidence, findings
     with no description or remediation). Uses the same rules as /generate."""
-    from utils.reports.content import finding_sort_key, has_placeholder, _v
+    from utils.reports.content import finding_numbers, finding_ref, finding_sort_key, has_placeholder, ref_width, _v
     from utils.status_roles import finding_statuses as _load_statuses
 
-    if not (await db.execute(select(Engagement.id).where(Engagement.id == body.engagement_id))).scalar_one_or_none():
+    engagement = (await db.execute(select(Engagement).where(Engagement.id == body.engagement_id))).scalar_one_or_none()
+    if not engagement:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Engagement not found")
     await require_engagement_perm(current_user, body.engagement_id, Permission.REPORT_GENERATE, db,
                                   action="generate reports")
@@ -200,8 +201,13 @@ async def report_preflight(
             warnings.append(PreflightWarning(
                 kind="placeholder", section_id=s.id,
                 message=f"“{s.title or 'Untitled section'}” still has template placeholder text."))
-    for i, f in enumerate(included, 1):
-        ref, title = f"F{i:02d}", f.title or "Untitled"
+    # The numbers the report will print (permanent ones kept; the rest
+    # provisional after the engagement's highest), as content.py numbers them.
+    numbers = finding_numbers(included, engagement.last_report_number)
+    width = ref_width(numbers.values())
+    new_numbers = sorted(numbers[f.id] for f in included if f.report_number is None)
+    for f in included:
+        ref, title = finding_ref(numbers[f.id], width), f.title or "Untitled"
         sev = _v(f.severity).upper()
         if sev in ("CRITICAL", "HIGH") and not any(e.include_in_report for e in (f.evidence or [])):
             warnings.append(PreflightWarning(
@@ -217,7 +223,11 @@ async def report_preflight(
     return ReportPreflight(
         has_findings_section=has_findings, included=len(included),
         included_by_status=_counts(included_counts), excluded_by_status=_counts(excluded_counts),
-        excluded_by_selection=by_selection, excluded_by_layout=by_layout, warnings=warnings)
+        excluded_by_selection=by_selection, excluded_by_layout=by_layout, warnings=warnings,
+        numbers_fixed=engagement.last_report_number is not None,
+        numbers_permanent=len(included) - len(new_numbers), numbers_new=len(new_numbers),
+        numbers_new_first=finding_ref(new_numbers[0], width) if new_numbers else None,
+        numbers_new_last=finding_ref(new_numbers[-1], width) if new_numbers else None)
 
 
 @router.post("/generate", response_class=Response, responses={200: {"content": {
@@ -679,6 +689,8 @@ async def _do_generate_report(
                     "portion_mark": mark_engine.portion_mark(level, suffix) or None}
 
         finding_cls = {f.id: _cls(f) for f in findings}
+        from utils.reports.content import finding_refs
+        json_refs = finding_refs(findings, engagement.last_report_number)
 
         # Build structured export data
         export_data = {
@@ -700,6 +712,9 @@ async def _do_generate_report(
             "findings": [
                 {
                     "id": f.id,
+                    # The report number (F03): permanent once a report holding
+                    # it was issued, else provisional (content.finding_refs).
+                    "ref": json_refs[f.id],
                     "title": f.title,
                     "severity": f.severity.value if f.severity else None,
                     "status": f.status or None,
@@ -1001,7 +1016,7 @@ async def save_report_to_engagement(
     file_size = len(content)
     filename = sanitize_original_filename(filename, "report")
 
-    report_fields = await _generated_report_fields(db, engagement_id, settings, filename)
+    report_fields = await _generated_report_fields(db, engagement, settings, filename)
 
     # 4. Upload to the object store
     # GHSA-h77m-pjqc-5cm3 follow-up: server-derived MIME, not the client's
@@ -1074,11 +1089,14 @@ async def save_report_to_engagement(
     }
 
 
-async def _generated_report_fields(db: AsyncSession, engagement_id: str, settings: Optional[str],
+async def _generated_report_fields(db: AsyncSession, engagement: Engagement, settings: Optional[str],
                                    filename: str) -> dict:
     """The EngagementReport columns for a saved report: format, layout /
     theme / Word template (ids + name snapshots, resolved as generation
-    resolves them) and the settings. 422 on settings that don't parse."""
+    resolves them), the settings, and the finding numbers the report
+    printed (worked out again from the settings, as generation does), which
+    issuing it makes permanent. 422 on settings that don't parse."""
+    engagement_id = engagement.id
     from models.report_docx_template import ReportDocxTemplate
     from utils.engagement_reports import format_from_filename
     if not settings:
@@ -1092,9 +1110,11 @@ async def _generated_report_fields(db: AsyncSession, engagement_id: str, setting
     except (ValueError, TypeError) as exc:  # ValidationError is a ValueError
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                             detail=f"settings is not a report configuration: {str(exc)[:300]}")
+    from utils.report_issue import report_finding_numbers
     out = {
         "format": config.report_format.value,
         "settings": config.model_dump(mode="json", exclude={"engagement_id"}),
+        "finding_numbers": await report_finding_numbers(db, engagement, config),
     }
     layout = (await db.execute(select(ReportLayout).where(
         ReportLayout.id == config.layout_id, ReportLayout.engagement_id == engagement_id,

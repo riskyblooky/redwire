@@ -55,6 +55,7 @@ EXPLICIT_MODEL = {
     "TemplateRejectRequest": "FindingTemplate",  # review_note is Text on all three template tables
     "UsageEvent": "UsageDaily",
     "EngagementReportMark": "EngagementReport",
+    "EngagementReportIssue": "EngagementReport",
 }
 
 # Request schemas that don't write a row of their own (or write JSON / key-value

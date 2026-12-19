@@ -98,6 +98,7 @@ import { useEngagementCounts } from '@/lib/hooks/use-engagements';
 import { useExpectedRows } from '@/lib/hooks/use-expected-rows';
 import { afterMenuClose } from '@/lib/after-menu-close';
 import { PinMenuItem } from '@/components/layout/pin-button';
+import { ReportNumberBadge } from '@/components/findings/report-number-badge';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -204,6 +205,7 @@ const FindingRow = ({ finding, engagementId, onAddVaultItem, onAddCleanup, noteI
             >
                 <TableCell className="font-medium text-white">
                     <div className="flex items-center gap-2 min-w-0">
+                        <ReportNumberBadge finding={finding} className="shrink-0" />
                         <span className="block truncate max-w-[200px] md:max-w-[300px] lg:max-w-[420px] xl:max-w-[560px] 2xl:max-w-[760px]" title={finding.title}>{finding.title}</span>
                         <ScoreModelPolicyBadge finding={finding} className="shrink-0" />
                     </div>

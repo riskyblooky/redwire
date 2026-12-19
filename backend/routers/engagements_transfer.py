@@ -1796,6 +1796,7 @@ async def import_engagement(
 
         from utils.record_lifecycle import fill_missing_close_times, stamp_testcase_execution
         finding_author: dict[str, str] = {}
+        report_numbers_taken: set[int] = set()
         for f in rows("findings"):
             fid = new_id(f["id"])
             finding_author[fid] = resolve_user(f.get("created_by"))
@@ -1813,7 +1814,20 @@ async def import_engagement(
             # The archive's close times round-trip; an older archive (or a
             # status that didn't map) gets them from the status.
             fill_missing_close_times(finding, statuses)
+            # Permanent report numbers round-trip (the engagement is new, so
+            # nothing clashes) as long as the archive's are sound: positive
+            # and unique; any other is dropped rather than failing the import.
+            n = finding.report_number
+            if n is not None and (n <= 0 or n in report_numbers_taken):
+                finding.report_number = finding.report_number_frozen_at = finding.report_number_frozen_in = None
+            elif n is not None:
+                report_numbers_taken.add(n)
             db.add(finding)
+        # Never below a number the findings hold, so none is handed out twice.
+        if report_numbers_taken:
+            new_eng.last_report_number = max([new_eng.last_report_number or 0, *report_numbers_taken])
+        elif new_eng.last_report_number is not None and new_eng.last_report_number <= 0:
+            new_eng.last_report_number = None
         await db.flush()
 
         # ── 5. TestCases (parent hierarchy) ──────────────────────────
@@ -2292,6 +2306,15 @@ async def import_engagement(
                         settings[key] = [n for n in (remap(x) for x in ids if isinstance(x, str)) if n]
                     elif ids is not None:
                         settings[key] = None
+            # The numbers it printed, keyed by finding: remapped, and only
+            # findings this import made.
+            numbers = er.get("finding_numbers")
+            if isinstance(numbers, dict):
+                numbers = {remap(k): v for k, v in numbers.items()
+                           if isinstance(k, str) and remap(k)
+                           and isinstance(v, int) and not isinstance(v, bool) and v > 0}
+            else:
+                numbers = None
             # One pinned per engagement, whatever the archive says.
             pinned = bool(er.get("is_pinned")) and not pinned_taken
             pinned_taken = pinned_taken or pinned
@@ -2300,7 +2323,8 @@ async def import_engagement(
                 engagement_id=eng_new_id,
                 evidence_id=evidence_id,
                 **plain(EngagementReport, er, handled={
-                    "source", "format", "layout_id", "theme_id", "docx_template_id", "settings", "is_pinned"}),
+                    "source", "format", "layout_id", "theme_id", "docx_template_id", "settings", "is_pinned",
+                    "finding_numbers"}),
                 source=source,
                 format=(er.get("format") if isinstance(er.get("format"), str) and er.get("format") else "other")[:20],
                 layout_id=remap(er.get("layout_id")),
@@ -2308,6 +2332,8 @@ async def import_engagement(
                 docx_template_id=docx_id,
                 settings=settings,
                 is_pinned=pinned,
+                finding_numbers=numbers,
+                issued_by=resolve_user(er.get("issued_by")) if er.get("issued_at") else None,
                 created_by=resolve_user(er.get("created_by")),
                 updated_by=resolve_user(er.get("updated_by")),
             ))

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, DateTime, Text, Enum as SQLEnum, ForeignKey, Float, Integer, JSON, UniqueConstraint
+from sqlalchemy import Column, String, DateTime, Text, Enum as SQLEnum, ForeignKey, Float, Integer, JSON, UniqueConstraint, Index, text
 from sqlalchemy.orm import relationship, backref
 from database import Base, AuditMixin
 from datetime import datetime
@@ -45,6 +45,11 @@ class Tag(Base):
 
 class Finding(Base, AuditMixin):
     __tablename__ = "findings"
+    __table_args__ = (
+        # A permanent report number is unique within its engagement.
+        Index("uq_findings_engagement_report_number", "engagement_id", "report_number", unique=True,
+              postgresql_where=text("report_number IS NOT NULL")),
+    )
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     engagement_id = Column(String, ForeignKey("engagements.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -104,6 +109,16 @@ class Finding(Base, AuditMixin):
     # doesn't change it.
     import_id = Column(String, ForeignKey("scan_imports.id", ondelete="SET NULL", name="fk_findings_import_id"),
                        nullable=True, index=True)
+    # Permanent report number (F03 = 3), fixed when a report holding this
+    # finding was first issued (utils/report_issue.py); null until then.
+    # Never reused: a deleted finding's number stays a gap
+    # (Engagement.last_report_number is the high-water mark). Set only by
+    # issuing and by engagement import; no request schema takes it.
+    report_number = Column(Integer, nullable=True)
+    report_number_frozen_at = Column(DateTime, nullable=True)
+    # The issued report's name when the number was fixed (label, else file
+    # name): a snapshot, so it survives the report being renamed or deleted.
+    report_number_frozen_in = Column(String(255), nullable=True)
 
     # Relationships
     engagement = relationship("Engagement", back_populates="findings")

@@ -150,6 +150,11 @@ class FindingListItemResponse(read_fields(FindingBase, exclude=FINDING_LIST_OMIT
     closed_at: Optional[Instant] = None
     source_template_id: Optional[str] = None
     source_template_revision: Optional[int] = None
+    # Permanent report number (3 = F03), fixed when a report holding the
+    # finding was issued (when, and that report's name then); null before.
+    report_number: Optional[int] = None
+    report_number_frozen_at: Optional[Instant] = None
+    report_number_frozen_in: Optional[str] = None
     updated_by: Optional[str] = None
     evidence: list[EvidenceResponse] = []
     assets: list[FindingLinkedAssetResponse] = []

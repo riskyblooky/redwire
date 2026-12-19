@@ -15,8 +15,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
-    Archive, ChevronDown, Download, Eye, FileBarChart, FileText, FileType2, FolderOpen, Pencil, Pin, PinOff,
-    RefreshCw, Upload, X,
+    Archive, BadgeCheck, ChevronDown, Download, Eye, FileBarChart, FileText, FileType2, FolderOpen, Pencil, Pin, PinOff,
+    RefreshCw, Send, Upload, X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -39,13 +39,13 @@ import { submitOnEnter } from '@/lib/submit-on-enter';
 import { useUploadLimits } from '@/lib/hooks/use-upload-limits';
 import { useEngagementViewGate, useGlobalPermission } from '@/lib/hooks/use-permissions';
 import {
-    currentReport, reportFormatLabel, reportName, useEngagementReports, usePinEngagementReport,
-    useUpdateEngagementReport, useUploadEngagementReport, type EngagementReport,
+    currentReport, reportFormatLabel, reportName, useEngagementReports, useIssueEngagementReport,
+    usePinEngagementReport, useUpdateEngagementReport, useUploadEngagementReport, type EngagementReport,
 } from '@/lib/hooks/use-engagement-reports';
 import { getEvidenceDownloadUrl } from '@/lib/evidence-download';
 import { downloadBlob } from '@/lib/download';
 import { formatDate, formatDateTime } from '@/lib/dates';
-import { cn, formatBytes } from '@/lib/utils';
+import { cn, formatBytes, pluralize } from '@/lib/utils';
 
 /** The Reporting tab's anchor for the current-report card (the header chip links here). */
 export const CURRENT_REPORT_ANCHOR = 'current-report';
@@ -70,6 +70,20 @@ function PinnedBadge() {
     return (
         <Badge variant="outline" className="text-[10px] h-5 px-1.5 gap-1 border-primary/40 text-primary">
             <Pin className="h-3 w-3" /> Pinned
+        </Badge>
+    );
+}
+
+function issuedTitle(r: EngagementReport): string {
+    const who = r.issued_by_full_name || r.issued_by_username;
+    return `Issued${who ? ` by ${who}` : ''}${r.issued_at ? ` on ${formatDateTime(r.issued_at)}` : ''}`;
+}
+
+/** Issued: the report went to the client (permanent). */
+function IssuedBadge({ r }: { r: EngagementReport }) {
+    return (
+        <Badge variant="outline" className="text-[10px] h-5 px-1.5 gap-1 border-emerald-500/40 text-emerald-400" title={issuedTitle(r)}>
+            <BadgeCheck className="h-3 w-3" /> Issued
         </Badge>
     );
 }
@@ -106,6 +120,7 @@ interface ReportActions {
     onPreview: (r: EngagementReport) => void;
     onEditLabel: (r: EngagementReport) => void;
     onPin: (r: EngagementReport, pinned: boolean) => void;
+    onIssue: (r: EngagementReport) => void;
     onRegenerate?: (r: EngagementReport) => void;
     evidenceHref: (r: EngagementReport) => string;
 }
@@ -190,6 +205,7 @@ function CurrentReportCard({ r, actions, onSelectLayout, onUpload }: {
                             <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Current report</span>
                             <FormatBadge format={r.format} />
                             {r.is_pinned && <PinnedBadge />}
+                            {r.issued_at && <IssuedBadge r={r} />}
                             {r.source === 'UPLOADED' && <Badge variant="outline" className="text-[10px] h-5 px-1.5 border-slate-700 text-slate-400">Uploaded</Badge>}
                         </div>
                         <p className="text-lg font-semibold text-white truncate" title={reportName(r)}>{reportName(r)}</p>
@@ -204,6 +220,7 @@ function CurrentReportCard({ r, actions, onSelectLayout, onUpload }: {
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
                     <ByLine r={r} />
                     <span className="text-xs text-slate-500">{formatBytes(r.file_size)}</span>
+                    {r.issued_at && <span className="text-xs text-emerald-400/80">{issuedTitle(r)}</span>}
                 </div>
                 <MadeWith r={r} onSelectLayout={onSelectLayout} />
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/50">
@@ -213,6 +230,13 @@ function CurrentReportCard({ r, actions, onSelectLayout, onUpload }: {
                     <Button size="sm" variant="outline" className="border-slate-700 text-slate-300 hover:bg-slate-800 gap-1.5" onClick={() => void downloadReport(r)}>
                         <Download className="h-3.5 w-3.5" /> Download
                     </Button>
+                    {actions.canEdit && !r.issued_at && (
+                        <Button size="sm" variant="outline" className="border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 gap-1.5"
+                            onClick={() => actions.onIssue(r)}
+                            title={r.source === 'GENERATED' ? 'Record that this report went to the client; its finding numbers become permanent' : 'Record that this report went to the client'}>
+                            <Send className="h-3.5 w-3.5" /> Issue
+                        </Button>
+                    )}
                     {actions.canEdit && (
                         <Button size="sm" variant="outline" className="border-slate-700 text-slate-300 hover:bg-slate-800 gap-1.5"
                             onClick={() => actions.onPin(r, !r.is_pinned)}
@@ -263,6 +287,7 @@ function PreviousReports({ reports, actions }: { reports: EngagementReport[]; ac
                                         title={reportName(r)} onClick={() => actions.onPreview(r)}>{reportName(r)}</button>
                                     <FormatBadge format={r.format} />
                                     {r.is_pinned && <PinnedBadge />}
+                                    {r.issued_at && <IssuedBadge r={r} />}
                                 </div>
                                 <p className="text-[11px] text-slate-500 truncate">
                                     {r.source === 'UPLOADED' ? 'Uploaded' : 'Generated'} by{' '}
@@ -274,6 +299,7 @@ function PreviousReports({ reports, actions }: { reports: EngagementReport[]; ac
                             <RowActionsMenu label="Report actions" actions={[
                                 { label: 'Preview', icon: Eye, onSelect: () => actions.onPreview(r) },
                                 { label: 'Download', icon: Download, onSelect: () => void downloadReport(r) },
+                                { label: 'Issue…', icon: Send, onSelect: () => actions.onIssue(r), hidden: !actions.canEdit || !!r.issued_at },
                                 { label: r.is_pinned ? 'Unpin' : 'Pin as current', icon: r.is_pinned ? PinOff : Pin,
                                   onSelect: () => actions.onPin(r, !r.is_pinned), hidden: !actions.canEdit },
                                 { label: r.label ? 'Edit label' : 'Add label', icon: Pencil, onSelect: () => actions.onEditLabel(r), hidden: !actions.canEdit },
@@ -303,6 +329,7 @@ export function EngagementReportsPanel({ engagementId, canEdit, onRegenerate, on
     const pin = usePinEngagementReport(engagementId);
     const [previewing, setPreviewing] = useState<EngagementReport | null>(null);
     const [labelling, setLabelling] = useState<EngagementReport | null>(null);
+    const [issuing, setIssuing] = useState<EngagementReport | null>(null);
     const [uploadOpen, setUploadOpen] = useState(false);
     // Opened from the engagement header's report chip (…#current-report):
     // the card exists only once the reports load, so scroll then.
@@ -324,6 +351,7 @@ export function EngagementReportsPanel({ engagementId, canEdit, onRegenerate, on
                 toast.error(getErrorMessage(err, pinned ? 'Failed to pin the report' : 'Failed to unpin the report'));
             }
         },
+        onIssue: setIssuing,
         onRegenerate,
         evidenceHref: (r) => `/engagements/${engagementId}/evidence/${r.evidence_id}?source=evidence`,
     };
@@ -366,6 +394,7 @@ export function EngagementReportsPanel({ engagementId, canEdit, onRegenerate, on
 
             <ReportPreviewDialog report={previewing} onClose={() => setPreviewing(null)} />
             <ReportLabelDialog engagementId={engagementId} report={labelling} onClose={() => setLabelling(null)} />
+            <IssueReportDialog engagementId={engagementId} report={issuing} onClose={() => setIssuing(null)} />
             <UploadReportDialog engagementId={engagementId} open={uploadOpen} onOpenChange={setUploadOpen} hasPinned={!!reports?.some(r => r.is_pinned)} />
         </div>
     );
@@ -491,6 +520,82 @@ function ReportLabelDialog({ engagementId, report, onClose }: { engagementId: st
                     <Button variant="ghost" onClick={onClose}>Cancel</Button>
                     <Button type="submit" onClick={save} disabled={update.isPending} className="bg-primary hover:bg-primary/90">
                         {update.isPending && <Spinner className="mr-2" />} Save
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+/** Issue a report: permanent. For a generated report the finding numbers it
+ *  printed become fixed (backend utils/report_issue.py); an uploaded one is
+ *  only recorded as issued, since RedWire can't know what it numbered. */
+function IssueReportDialog({ engagementId, report, onClose }: { engagementId: string; report: EngagementReport | null; onClose: () => void }) {
+    const issue = useIssueEngagementReport(engagementId);
+    const [label, setLabel] = useState('');
+    const [pin, setPin] = useState(true);
+    useEffect(() => { setLabel(report?.label ?? ''); setPin(true); }, [report]);
+    const generated = report?.source === 'GENERATED';
+    const count = report?.finding_count;
+    const submit = async () => {
+        if (!report) return;
+        try {
+            const res = await issue.mutateAsync({ reportId: report.id, label: label.trim() || null, pin });
+            const parts = [`Issued “${reportName(res.report)}”`];
+            if (generated) {
+                parts.push(res.numbers_fixed > 0
+                    ? `${res.numbers_fixed} finding ${pluralize(res.numbers_fixed, 'number')} ${res.numbers_fixed === 1 ? 'is' : 'are'} now permanent`
+                    : 'no new finding numbers to fix');
+                if (res.numbers_moved > 0) parts.push(`${res.numbers_moved} got the next free number (another issued report had taken theirs)`);
+            }
+            toast.success(parts.join('; '));
+            onClose();
+        } catch (err) {
+            toast.error(getErrorMessage(err, 'Failed to issue the report'));
+        }
+    };
+    return (
+        <Dialog open={!!report} onOpenChange={(o) => { if (!o) onClose(); }}>
+            <DialogContent className="max-w-lg" onKeyDown={submitOnEnter(submit, issue.isPending)}>
+                <DialogHeader>
+                    <DialogTitle className="text-white flex items-center gap-2"><Send className="h-5 w-5 text-emerald-400" /> Issue report</DialogTitle>
+                    <DialogDescription asChild>
+                        <div className="space-y-2 text-slate-400">
+                            <p>Record that <span className="text-slate-200">{report ? reportName(report) : 'this report'}</span> went to the client. This can&apos;t be undone.</p>
+                            {generated ? (
+                                <>
+                                    <p>
+                                        The finding numbers it printed{count != null ? <> ({count} {pluralize(count, 'finding')})</> : null} become <span className="text-slate-200">permanent</span>:
+                                        every later report keeps them, new findings get the next free numbers, and a deleted finding&apos;s number is never reused.
+                                        Findings are still listed most severe first, so numbers can read out of order.
+                                    </p>
+                                    {count == null && (
+                                        <p className="text-amber-400/90">
+                                            This report was saved before RedWire recorded its numbers. They&apos;ll be worked out from its saved settings and today&apos;s findings, which may differ from what it printed.
+                                        </p>
+                                    )}
+                                </>
+                            ) : (
+                                <p>It wasn&apos;t generated here, so it is only recorded as issued: finding numbers don&apos;t change.</p>
+                            )}
+                        </div>
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-2">
+                    <div className="space-y-1.5">
+                        <Label htmlFor="issue-label" className="text-slate-300">Label</Label>
+                        <Input id="issue-label" value={label} maxLength={100} onChange={e => setLabel(e.target.value)}
+                            placeholder="e.g. Final v1.0" className="bg-slate-950/50 border-slate-800 text-white" autoFocus />
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                        <Label htmlFor="issue-pin" className="text-slate-300">Pin as the current report</Label>
+                        <Switch id="issue-pin" checked={pin} onCheckedChange={setPin} />
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button variant="ghost" onClick={onClose}>Cancel</Button>
+                    <Button type="submit" onClick={submit} disabled={issue.isPending} className="bg-emerald-600 hover:bg-emerald-600/90 text-white">
+                        {issue.isPending && <Spinner className="mr-2" />} Issue report
                     </Button>
                 </DialogFooter>
             </DialogContent>

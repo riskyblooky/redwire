@@ -10,11 +10,14 @@ One report per engagement may be pinned (the partial unique index). The
 engagement's *current* report is the pinned one, else the newest.
 Deleting the Evidence file deletes this row (FK cascade); nothing else is
 pinned in its place.
+
+Issuing a report records that it went to the client and fixes the finding
+numbers it printed (``finding_numbers``) on the findings for good.
 """
 import enum
 import uuid
 
-from sqlalchemy import JSON, Boolean, Column, Enum as SAEnum, ForeignKey, Index, String, text
+from sqlalchemy import JSON, Boolean, Column, DateTime, Enum as SAEnum, ForeignKey, Index, String, text
 
 from database import AuditMixin, Base
 
@@ -54,3 +57,14 @@ class EngagementReport(Base, AuditMixin):
     label = Column(String(100), nullable=True)        # "Draft v2", "Final delivered"
     produced_in = Column(String(255), nullable=True)  # uploaded only: the system it came from
     is_pinned = Column(Boolean, nullable=False, default=False, server_default="false")
+
+    # The finding numbers this report printed, {finding_id: number} (F03 =
+    # 3), worked out when a generated report is saved; issuing it fixes
+    # them on the findings (utils/report_issue.py). Null for uploaded
+    # reports and for reports saved before numbers were recorded.
+    finding_numbers = Column(JSON, nullable=True)
+    # Issued: sent to the client. Permanent (there is no un-issue). Issuing
+    # a generated report fixes its findings' numbers; an uploaded one is
+    # only recorded as issued.
+    issued_at = Column(DateTime, nullable=True)
+    issued_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)

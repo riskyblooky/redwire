@@ -2063,6 +2063,16 @@ function PreflightCard({ data, loading, failed, isDirty, engagementId, onOpenSec
                                 </ul>
                             )}
                         </div>
+                        {data.numbers_fixed && data.included > 0 && (
+                            <p className="text-slate-400" title="A finding keeps the number from the first issued report that held it. Findings are still listed most severe first, so numbers can read out of order.">
+                                <span className="font-semibold text-slate-200">{data.numbers_permanent ?? 0}</span> {pluralize(data.numbers_permanent ?? 0, 'finding')} {(data.numbers_permanent ?? 0) === 1 ? 'has a' : 'have'} permanent {pluralize(data.numbers_permanent ?? 0, 'number')}
+                                {(data.numbers_new ?? 0) > 0 && (<>
+                                    ; <span className="font-semibold text-slate-200">{data.numbers_new}</span> new {pluralize(data.numbers_new ?? 0, 'finding')} will get{' '}
+                                    <span className="font-mono text-slate-200">{data.numbers_new_first}{data.numbers_new_last !== data.numbers_new_first ? `–${data.numbers_new_last}` : ''}</span>
+                                </>)}
+                                .
+                            </p>
+                        )}
                         {!data.has_findings_section && (
                             <p className="text-amber-400/80">This layout has no Findings section, so the report holds no findings, risk overview or attack graph.</p>
                         )}

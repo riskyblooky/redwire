@@ -23,7 +23,16 @@ class EngagementReportMark(BaseModel):
     pin: bool = False
 
 
-class EngagementReportResponse(ResponseModel, UserRef("generated_by")):
+class EngagementReportIssue(BaseModel):
+    """POST /engagements/{id}/reports/{report_id}/issue: record that this
+    report went to the client. Issuing a generated report fixes the finding
+    numbers it printed for good. ``label`` (sent) replaces the report's
+    label, e.g. "Final v1.0"; ``pin`` makes it the current report."""
+    label: Optional[str] = Field(None, max_length=REPORT_LABEL)
+    pin: bool = True
+
+
+class EngagementReportResponse(ResponseModel, UserRef("generated_by"), UserRef("issued_by")):
     id: str
     engagement_id: str
     evidence_id: str
@@ -47,3 +56,19 @@ class EngagementReportResponse(ResponseModel, UserRef("generated_by")):
     filename: str
     file_size: int
     mime_type: Optional[str] = None
+    # Findings it printed (generated reports saved with their numbers).
+    finding_count: Optional[int] = None
+    # Issued: sent to the client (permanent).
+    issued_at: Optional[Instant] = None
+
+
+class EngagementReportIssued(ResponseModel):
+    """The issued report, and what issuing did to the finding numbers."""
+    report: EngagementReportResponse
+    # Findings whose number became permanent with this issue.
+    numbers_fixed: int = 0
+    # Of those, findings that couldn't keep the number this report printed
+    # (another report issued since gave it out) and got the next free one.
+    numbers_moved: int = 0
+    # Findings the report printed that already had a permanent number.
+    numbers_kept: int = 0
