@@ -434,6 +434,36 @@ Output honours the evidence you flagged include-in-report, classification /
 portion marking, and the report **theme** + **layout** you pick — all of which
 come from **Templates** (below).
 
+**The layout decides what the client gets.** Findings, test cases and cleanup
+items are in a report only when its layout has a section for them: a layout
+with only text sections (a cover letter, say) carries no finding, asset or
+attack graph in any format. The PDF's risk overview and attack graph come with
+a Findings section. A test case lists only the findings that are in the report.
+
+**What the client reads:**
+
+- Findings are numbered most severe first, then by score (highest first,
+  unscored last), then oldest first, so F03 is the same finding every time you
+  generate the report.
+- A finding the team is still working on (**Draft**, **In Review**, or any
+  status an admin gives the *initial* or *outstanding* role) shows as
+  **Open**; any other status shows its own name (Confirmed, Fix Pending
+  Retest, Risk Accepted…). Withdrawn findings are never in a report.
+- A test case's result reads **Attack succeeded** (red: the client's control
+  didn't stop it), **Attack blocked** (green), **Executed · no verdict** or
+  **Not executed**. In the app the same results are still *Passed* and
+  *Failed*.
+
+**Pre-flight Check.** Beside *Generate Report*, it shows how many findings the
+report will include, by status, and what's left out (Withdrawn, not selected,
+or no Findings section in the layout). It warns about template placeholder
+text left in a text section, Critical and High findings with no evidence in the
+report, and findings with no description or remediation; click a warning to
+open the finding or the section. It checks the saved layout. Generating a
+report with placeholder text still in it also shows a warning. Placeholder text
+is anything written as `[PLACEHOLDER: …]`, which the built-in layout template
+uses for its guidance.
+
 ### The current report
 
 **Save to Engagement** in the report preview keeps the file with the engagement
@@ -727,8 +757,9 @@ headers, footers, logos, page layout and styles all come from the template.
 
 **Getting started:** on **Templates → Word Templates**, click **Starter
 template** to download a working example (cover, table of contents,
-classification header, text sections, severity summary, findings with evidence,
-test case and cleanup tables). Change it in Word, then **Upload Template**.
+classification header, then the layout's sections in the layout's order: text
+sections, a severity summary with the findings and their evidence, and the test
+case and cleanup tables). Change it in Word, then **Upload Template**.
 Every upload is checked and test-rendered with sample data: a template whose
 tags don't parse is refused with the line it failed on; one that parses but
 trips on the sample data (a misspelt variable, say) is kept with a **Warnings**
@@ -770,19 +801,24 @@ test case templates (see *Variables in templates* under Templates).
   `client.contact_name`.
 - `sections` — the report layout's sections in order: `kind` (`TEXT`,
   `FINDINGS`, `TESTCASES`, `CLEANUP_ARTIFACTS`), `title`, `content` (rich),
-  `mark`, `heading_mark`, `page_break_before`. An executive summary is usually
-  `{%p for s in sections if s.kind == 'TEXT' %}`.
-- `findings` — most severe first: `ref` (F01), `title`, `severity`,
-  `severity_label`, `severity_color`, `status_label`, `score.text`, `category`,
+  `mark`, `heading_mark`, `page_break_before`. Loop over them with
+  `{%p for s in sections %}` and `{%p if s.kind == 'TEXT' %}` … `{%p elif
+  s.kind == 'FINDINGS' %}` … to follow the layout's order, as the starter does.
+- `findings` — most severe first, then highest score, then oldest: `ref` (F01),
+  `title`, `severity`, `severity_label`, `severity_color`, `status_label` (as
+  the client reads it: *Open* while in work), `internal_status_label` (*Draft*…),
+  `score.text`, `category`,
   `asset_names`, `custom_fields` (`label`, `value`), `evidence`, `mark`, and the
   rich fields `description`, `impact`, `steps_to_reproduce`,
   `technical_details`, `mitigations`, `references`.
-- `testcases` — as a tree: `number` (1.2), `depth`, `title`, `status_label`,
+- `testcases` — as a tree: `number` (1.2), `depth`, `title`, `status_label`
+  (*Attack succeeded*, *Attack blocked*…),
   `detection`, `finding_refs`, rich `description`, `steps`, … `cleanup` —
   `title`, `type`, `status`, `location`, `finding_refs`.
 - `counts` — for summary tables: `findings`, `severity` (`counts.severity['HIGH']`),
   `severity_rows` (one row per severity with `label`, `count`, `color`),
-  `status_rows`, `testcases.passed` …, `cleanup`.
+  `status_rows`, `testcases.passed` (attacks that succeeded), `testcases.failed`
+  (blocked) …, `cleanup`.
 
 What's in the lists follows the report builder: the findings, test cases and
 cleanup items you selected, and only the kinds the layout has a section for (a

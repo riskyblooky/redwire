@@ -130,8 +130,10 @@ def test_payload_carries_levels_for_the_at_or_below_view():
     f.id = "uuid-a"
     annex = _section(SectionType.TEXT, "Annex", level="S")
     annex.content = "Crown jewels."
+    b = _finding("B")
+    b.id = "uuid-b"     # same severity as A: id breaks the tie, A first
     data = _payload(_gen([_section(SectionType.FINDINGS, "F"), annex],
-                         [f, _finding("B")], profile=_profile(levels=levels)).generate())
+                         [f, b], profile=_profile(levels=levels)).generate())
     mk = data["marking"]
     assert [lv[0] for lv in mk["levels"]] == ["U", "C", "S", "TS"] and mk["levels"][2][1:] == ["SECRET", 2, "#C8102E", "#FFFFFF"]
     assert mk["floor"] == "C"

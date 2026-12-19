@@ -6,11 +6,17 @@ findings, test cases, cleanup items) plus the marking profile into one
 ``utils/reports/`` (``pdf/``, ``markdown_report.py``, ``html_report.py``) each keep their own layout code but take every
 decision about *content* from it:
 
-- order: findings most-severe first, test cases as a parent → child tree;
+- what is in it at all: the layout decides. A kind of record the layout has
+  no section for (findings, test cases, cleanup) is left out entirely, so it
+  can't reach the risk overview, the attack graph, counts, the banner or a
+  test case's "discovered findings";
+- order: findings most-severe first, then by score (highest first, unscored
+  last), then oldest first, then id, so a finding's F-number is the same
+  every time the report is generated; test cases as a parent → child tree;
 - display ids (``F01``, ``T1``) and hierarchical test-case numbers (``1.2``);
 - which fields a finding / test case / cleanup item shows, under which label;
-- statuses (test case pass / fail / executed / not executed, finding status
-  group), score presentation, report-visible custom fields, linked assets and
+- statuses (test case attack succeeded / blocked / executed / not executed,
+  the client-facing finding status label and its group), score presentation, report-visible custom fields, linked assets and
   findings, included evidence;
 - portion marking: each portion's effective mark (explicit → engagement
   default → ceiling clamp; evidence inherits its finding), structural-heading
@@ -28,6 +34,7 @@ relationships the report uses already loaded (see ``routers/reports.py``).
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Optional
@@ -112,6 +119,37 @@ def _score_label(findings) -> str:
     return labels.pop() if len(labels) == 1 else 'Score'
 
 
+def finding_sort_key(f):
+    """The report's finding order: most severe first, then the highest score
+    (unscored last), then the oldest, then id. Every part is stored on the
+    finding, so the same findings always get the same F-numbers. A
+    categorical model's ``cvss_score`` is its nominal sort key, which is what
+    it is for."""
+    score = getattr(f, 'cvss_score', None)
+    created = getattr(f, 'created_at', None)
+    return (-_severity_rank(f.severity),
+            score is None, -(float(score) if score is not None else 0.0),
+            created is None, created.isoformat() if created is not None else '',
+            str(getattr(f, 'id', '') or ''))
+
+
+# Template placeholder text that must not reach a client. The seeded layout
+# marks its guidance "[PLACEHOLDER: ...]"; the older seed's sentences (still
+# in layouts imported from it) are recognised by their wording.
+_PLACEHOLDER_RE = re.compile(
+    r'\\?\[\s*placeholder\b'                      # [PLACEHOLDER: ...] (the editor may escape the "[")
+    r'|replace this placeholder'
+    r'|list in-scope assets and any explicit exclusions'
+    r'|briefly outline the testing methodology, tools,? and frameworks used'
+    r'|summari[sz]e remediation priorities, recommended next steps',
+    re.IGNORECASE)
+
+
+def has_placeholder(text) -> bool:
+    """Whether markdown still holds template placeholder text."""
+    return bool(text) and bool(_PLACEHOLDER_RE.search(' '.join(str(text).split())))
+
+
 # Finding status → the report's status group (open / progress / remediated /
 # accepted), as configured per status (utils/status_roles).
 def finding_status_group(status, statuses=None) -> str:
@@ -119,13 +157,30 @@ def finding_status_group(status, statuses=None) -> str:
     return (statuses or DEFAULT_FINDING_STATUSES).report_group(status)
 
 
-# Test-case status: key → display label.
+def finding_status_label(status, statuses=None) -> str:
+    """What the client reads as a finding's status (see
+    ``FindingStatuses.report_label``): "Open" while the team is still working
+    on it, else the configured label."""
+    from utils.status_roles import DEFAULT_FINDING_STATUSES
+    return (statuses or DEFAULT_FINDING_STATUSES).report_label(status)
+
+
+# Test-case status: key → display label. The stored verdict is whether the
+# attack worked (is_successful), which "Pass" / "Fail" made clients read
+# backwards ("Pass" in green looked like their defence passed).
 TESTCASE_STATUS_LABELS = {
-    'pass': 'Pass',
-    'fail': 'Fail',
-    'exec': 'Executed',
-    'none': 'Not Executed',
+    'pass': 'Attack succeeded',
+    'fail': 'Attack blocked',
+    'exec': 'Executed · no verdict',
+    'none': 'Not executed',
 }
+
+
+def testcase_summary_line(summary: dict) -> str:
+    """'4 test cases · 3 executed · 2 attacks succeeded · 1 blocked'."""
+    total, ok = summary['total'], summary['passed']
+    return (f'{total} test case{"s" if total != 1 else ""} · {summary["executed"]} executed · '
+            f'{ok} attack{"s" if ok != 1 else ""} succeeded · {summary["failed"]} blocked')
 
 
 def testcase_status(tc) -> str:
@@ -205,8 +260,9 @@ class FindingItem:
     ref: str                  # F01
     title: str
     severity: str             # CRITICAL ... INFO
-    status: str               # raw status value
-    status_group: str         # open | progress | remediated
+    status: str               # raw status value (the status key)
+    status_group: str         # open | progress | remediated | accepted
+    status_label: str         # what the client reads: "Open" while in work, else the configured label
     score: dict               # _score_info()
     category: str
     assets: list[AssetRef]
@@ -218,7 +274,7 @@ class FindingItem:
 
 @dataclass
 class LinkedFinding:
-    ref: Optional[str]        # None when the finding isn't in this report
+    ref: Optional[str]        # always set: only findings in this report are linked
     title: str
     severity: str
 
@@ -324,6 +380,11 @@ class ReportDocument:
                 best, best_rank = m, r
         return best
 
+    def includes(self, kind: str) -> bool:
+        """Whether the layout has a section of this kind (TEXT, FINDINGS,
+        TESTCASES, CLEANUP_ARTIFACTS)."""
+        return any(s.kind == kind for s in self.sections)
+
     def finding(self, finding_id) -> Optional[FindingItem]:
         return self._findings_by_id.get(finding_id)
 
@@ -408,8 +469,20 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
     mk = _Marker(engine)
     structural = mk.structural()
 
-    # Findings, most severe first (stable for equal severity).
-    ordered = sorted(findings or [], key=lambda f: _severity_rank(f.severity), reverse=True)
+    # The layout decides what the client receives: a kind of record it has no
+    # section for contributes nothing (not to the overview, the attack graph,
+    # counts, the banner, or a test case's linked findings).
+    kinds = {_v(s.section_type).upper() for s in (sections or [])}
+    if 'FINDINGS' not in kinds:
+        findings = []
+    if 'TESTCASES' not in kinds:
+        testcases = []
+    if 'CLEANUP_ARTIFACTS' not in kinds:
+        cleanup_artifacts = []
+
+    # Findings in a stable order (finding_sort_key), so F-numbers don't move
+    # between two generations of the same report.
+    ordered = sorted(findings or [], key=finding_sort_key)
     f_items: list[FindingItem] = []
     for i, f in enumerate(ordered, 1):
         fmark = mk.of(f)
@@ -427,6 +500,7 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
             src=f, id=f.id, ref=f'F{i:02d}', title=f.title or 'Untitled',
             severity=_v(f.severity).upper(), status=_v(getattr(f, 'status', None)),
             status_group=finding_status_group(getattr(f, 'status', None), finding_statuses),
+            status_label=finding_status_label(getattr(f, 'status', None), finding_statuses),
             score=_score_info(f), category=_v(getattr(f, 'category', None)) if getattr(f, 'category', None) else '',
             assets=[AssetRef(a.name, _title_case(getattr(a, 'asset_type', None)) or 'Asset')
                     for a in (getattr(f, 'assets', None) or [])],
@@ -465,8 +539,10 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
             category=_v(t.category) if t.category else '', status=testcase_status(t),
             fields=_fields(t, _TESTCASE_FIELDS),
             assets=[a.name for a in (getattr(t, 'assets', None) or [])],
-            findings=[LinkedFinding(f_ref.get(x.id), x.title or 'Untitled', _v(x.severity).upper())
-                      for x in (getattr(t, 'findings', None) or [])],
+            # Only findings this report includes: a test case must not carry
+            # the title of a finding the layout or the selection left out.
+            findings=[LinkedFinding(f_ref[x.id], x.title or 'Untitled', _v(x.severity).upper())
+                      for x in (getattr(t, 'findings', None) or []) if x.id in f_ref],
             mark=mk.of(t),
             detection=dr.label(getattr(t, 'detection_result', None) or DETECTION_DEFAULT_KEY),
             detection_outcome=dr.outcome(getattr(t, 'detection_result', None) or DETECTION_DEFAULT_KEY)))

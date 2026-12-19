@@ -391,8 +391,8 @@ _DEFAULT_LAYOUT_SECTIONS = [
         "section_type": "text",
         "title": "Executive Summary",
         "content": (
-            "_Replace this placeholder with a high-level overview of the engagement, "
-            "key findings, and overall risk posture suitable for a non-technical audience._\n\n"
+            "**[PLACEHOLDER: replace this with a high-level overview of the engagement, "
+            "key findings, and overall risk posture suitable for a non-technical audience.]**\n\n"
             "- Engagement objective\n- Scope at a glance\n- Top risk themes\n- Overall posture rating"
         ),
         "sort_order": 0,
@@ -401,9 +401,9 @@ _DEFAULT_LAYOUT_SECTIONS = [
         "section_type": "text",
         "title": "Scope & Methodology",
         "content": (
-            "## Scope\n_List in-scope assets and any explicit exclusions._\n\n"
-            "## Methodology\n_Briefly outline the testing methodology, tools, and frameworks used "
-            "(e.g. PTES, OWASP WSTG, MITRE ATT&CK)._"
+            "## Scope\n**[PLACEHOLDER: list in-scope assets and any explicit exclusions.]**\n\n"
+            "## Methodology\n**[PLACEHOLDER: briefly outline the testing methodology, tools, and frameworks used "
+            "(e.g. PTES, OWASP WSTG, MITRE ATT&CK).]**"
         ),
         "sort_order": 1,
     },
@@ -429,8 +429,8 @@ _DEFAULT_LAYOUT_SECTIONS = [
         "section_type": "text",
         "title": "Conclusion",
         "content": (
-            "_Summarise remediation priorities, recommended next steps, and any follow-up "
-            "engagements (retests, focused reviews) the team should consider._"
+            "**[PLACEHOLDER: summarise remediation priorities, recommended next steps, and any follow-up "
+            "engagements (retests, focused reviews) the team should consider.]**"
         ),
         "sort_order": 5,
     },

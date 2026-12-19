@@ -8,7 +8,7 @@ from models.report_layout import ReportSection
 from models.report_theme import ReportTheme
 from models.testcase import TestCase
 from typing import List, Optional
-from utils.reports.content import SEVERITY_ORDER, build_report_document
+from utils.reports.content import SEVERITY_ORDER, build_report_document, testcase_summary_line
 from utils.reports.common import _DEFAULTS
 from utils.timeutil import utcnow
 
@@ -166,6 +166,7 @@ class MarkdownReportGenerator:
         for f in doc.findings:
             md += f'### {f.ref}: {self._p(f.mark)}{_t(f.title)}\n\n'
             md += f'- **Severity:** {f.severity}\n'
+            md += f'- **Status:** {_t(f.status_label)}\n'
             md += f'- **Affected Asset(s):** {", ".join(_t(a.name) for a in f.assets) or "N/A"}\n'
             if f.score['text']:
                 md += f'- **{f.score["label"]}:** {f.score["text"]}\n'
@@ -191,10 +192,8 @@ class MarkdownReportGenerator:
         mcol = self._mark_column()
         s = doc.testcase_summary
         det = doc.shows_detection
-        md += (f'{s["total"]} test case{"s" if s["total"] != 1 else ""} · {s["executed"]} executed · '
-               f'{s["passed"]} passed · {s["failed"]} failed'
-               + (f' · {doc.detection_summary}' if det else '') + '\n\n')
-        md += ('| Mark ' if mcol else '') + '| # | Title | Category | Status |' + (' Detection |' if det else '') + '\n'
+        md += (testcase_summary_line(s) + (f' · {doc.detection_summary}' if det else '') + '\n\n')
+        md += ('| Mark ' if mcol else '') + '| # | Title | Category | Result |' + (' Detection |' if det else '') + '\n'
         md += ('|------' if mcol else '') + '|---|-------|----------|--------|' + ('-----------|' if det else '') + '\n'
         for t in doc.testcases:
             md += ((f'| {_md_cell(t.mark.token)} ' if mcol else '')
@@ -204,7 +203,7 @@ class MarkdownReportGenerator:
 
         for t in doc.testcases:
             md += f'### {t.number} {self._p(t.mark)}{_t(t.title)}\n\n'
-            md += f'- **Status:** {t.status_label}\n'
+            md += f'- **Result:** {t.status_label}\n'
             if det:
                 md += f'- **Detection:** {_t(t.detection)}\n'
             if t.category:

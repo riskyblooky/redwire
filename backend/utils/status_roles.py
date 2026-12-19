@@ -199,6 +199,18 @@ class FindingStatuses:
         k = _key(key)
         return self._label.get(k) or (k or "")
 
+    def report_label(self, key) -> str:
+        """The status as a report shows it to the client. A status the team is
+        still working in (the initial status, or any 'outstanding' one: Draft,
+        In Review by default) reads "Open": its internal label ("Draft") made
+        clients think the report itself was unfinished. Every other status
+        shows its configured label (Confirmed, Fix Pending Retest, Risk
+        Accepted...). An unknown or empty status reads "Open" too."""
+        k = _key(key)
+        if not k or k not in self._label or self.has_role(k, "initial") or self.has_role(k, "outstanding"):
+            return "Open"
+        return self.label(k)
+
     def report_group(self, key) -> str:
         """open / progress / remediated / accepted; unknown reads as open."""
         return self._group.get(_key(key), "open")

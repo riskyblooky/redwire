@@ -2,9 +2,10 @@
 from reportlab.lib import colors
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch
-from reportlab.platypus import PageBreak, Paragraph, Spacer, Table, TableStyle
+from reportlab.platypus import PageBreak, Spacer, Table, TableStyle
 from utils.reports.content import _score_info, _score_label, _v
 from utils.reports.common import _SEV_ORDER, _escape_xml, _t
+from utils.reports.pdf.fonts import Paragraph
 from utils.reports.pdf.text import _bold_font
 
 
@@ -15,7 +16,7 @@ class OverviewMixin:
 
     def _severity_summary_table(self, severity_counts: dict) -> Table:
         """Horizontal mini-bar chart as a styled table."""
-        font   = _t(self.theme, 'font_family')
+        font   = self._theme_font()
         font_b = _bold_font(font)
         max_count = max((severity_counts.get(s, 0) for s in _SEV_ORDER), default=1) or 1
         bar_max_w = 180  # points
@@ -85,8 +86,8 @@ class OverviewMixin:
             start -= ext
         d.add(Circle(cx, cy, r * 0.60, fillColor=colors.white, strokeColor=None))
         d.add(String(cx, cy + 1, str(total), textAnchor='middle', fontSize=18,
-                     fontName='Helvetica-Bold', fillColor=colors.HexColor(_t(self.theme, 'body_text_color'))))
-        d.add(String(cx, cy - 12, 'FINDINGS', textAnchor='middle', fontSize=6,
+                     fontName=_bold_font(self._theme_font()), fillColor=colors.HexColor(_t(self.theme, 'body_text_color'))))
+        d.add(String(cx, cy - 12, 'FINDINGS', textAnchor='middle', fontSize=6, fontName=self._theme_font(),
                      fillColor=colors.HexColor(_t(self.theme, 'muted_text_color'))))
         return d
 
@@ -97,7 +98,7 @@ class OverviewMixin:
         for label, value, hexc in pairs:
             num = Paragraph(str(value), ParagraphStyle(
                 name=f'_mn_{label}', parent=self.styles['Normal'], fontSize=17,
-                fontName='Helvetica-Bold', textColor=colors.HexColor(hexc), leading=18))
+                fontName=_bold_font(self._theme_font()), textColor=colors.HexColor(hexc), leading=18))
             lbl = Paragraph(label, ParagraphStyle(
                 name=f'_ml_{label}', parent=self.styles['Normal'], fontSize=7.5,
                 textColor=colors.HexColor(muted), leading=9))
@@ -119,9 +120,12 @@ class OverviewMixin:
                                ('VALIGN', (0, 0), (-1, -1), 'TOP')]))
         return t
 
-    def _exposure_chart(self, asset_rows, width=460, row_h=22):
+    def _exposure_chart(self, asset_rows, width=None, row_h=22):
         """asset_rows: (name, {sev:count}, total) → horizontal stacked bars."""
         from reportlab.graphics.shapes import Drawing, Rect, String
+        from utils.reports.pdf.fonts import label_strings
+        width = width or self._content_width()
+        font = self._theme_font()
         rows = sorted(asset_rows, key=lambda x: -x[2])[:6]
         if not rows:
             return None
@@ -134,7 +138,8 @@ class OverviewMixin:
         for i, (name, sevs, total) in enumerate(rows):
             y = h - (i + 1) * row_h + 6
             nm = name if len(name) <= 30 else name[:29] + '…'
-            d.add(String(0, y + 1, nm, fontSize=8, fillColor=colors.HexColor(body)))
+            for st in label_strings(0, y + 1, nm, font, 8, fillColor=colors.HexColor(body)):
+                d.add(st)
             x = label_w
             for sev in _SEV_ORDER:
                 c = sevs.get(sev, 0)
@@ -144,7 +149,7 @@ class OverviewMixin:
                 d.add(Rect(x, y - 1, w, 9, fillColor=colors.HexColor(self._sev_hex(sev)),
                            strokeColor=colors.white, strokeWidth=0.6))
                 x += w
-            d.add(String(x + 5, y + 1, str(total), fontSize=8, fontName='Helvetica-Bold',
+            d.add(String(x + 5, y + 1, str(total), fontSize=8, fontName=_bold_font(font),
                          fillColor=colors.HexColor(muted)))
         return d
 
@@ -158,7 +163,7 @@ class OverviewMixin:
                 f'<font color="{self._sev_hex(sev)}">●</font> <b>{c}</b> {sev.capitalize()}',
                 ParagraphStyle(name=f'_lg_{sev}', parent=self.styles['Normal'], fontSize=8.5,
                                textColor=colors.HexColor(body), leading=11)))
-        t = Table([cells], colWidths=[1.3 * inch] * len(_SEV_ORDER))
+        t = Table([cells], colWidths=self._cols(*[1.3 * inch] * len(_SEV_ORDER)))
         t.setStyle(TableStyle([
             ('TOPPADDING', (0, 0), (-1, -1), 7), ('BOTTOMPADDING', (0, 0), (-1, -1), 7),
             ('LEFTPADDING', (0, 0), (-1, -1), 0), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
@@ -186,7 +191,7 @@ class OverviewMixin:
         elements.append(Spacer(1, 14))
 
         rating_p = Paragraph(rating, ParagraphStyle(name='_rating', parent=self.styles['Normal'],
-            fontSize=26, fontName='Helvetica-Bold', textColor=colors.HexColor(self._sev_hex(rating)), leading=27))
+            fontSize=26, fontName=_bold_font(self._theme_font()), textColor=colors.HexColor(self._sev_hex(rating)), leading=27))
         score_line = (f'{_escape_xml(_score_label(numeric))} up to <b>{score:.1f}</b>'
                       if numeric else f'{len(self.findings)} findings rated')
         score_p = Paragraph(score_line, ParagraphStyle(name='_rscore',
@@ -212,7 +217,7 @@ class OverviewMixin:
         ])
 
         top = Table([[risk_cell, self._severity_donut(counts, total), tiles]],
-                    colWidths=[2.1 * inch, 1.5 * inch, 2.9 * inch])
+                    colWidths=self._cols(2.1 * inch, 1.5 * inch, 2.9 * inch))
         top.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
                                  ('LEFTPADDING', (0, 0), (-1, -1), 4), ('RIGHTPADDING', (0, 0), (-1, -1), 4),
                                  ('ALIGN', (1, 0), (1, 0), 'CENTER')]))
@@ -225,6 +230,6 @@ class OverviewMixin:
         chart = self._exposure_chart(arows)
         if chart is not None:
             elements.append(Paragraph('EXPOSURE BY ASSET', ParagraphStyle(name='_exl', parent=self.styles['Label'],
-                fontSize=8, fontName='Helvetica-Bold', textColor=colors.HexColor(muted), spaceAfter=8)))
+                fontSize=8, fontName=_bold_font(self._theme_font()), textColor=colors.HexColor(muted), spaceAfter=8)))
             elements.append(chart)
         elements.append(PageBreak())

@@ -4,9 +4,10 @@
 The starter is what Word reports use when no template is chosen and no
 default is set, and what "Download starter template" hands out as a base to
 customise. It shows every construct the authoring guide describes: a cover,
-a table-of-contents field, a classification header and footer, the layout's
-text sections, a severity summary table, the findings loop with evidence,
-and the test case and cleanup tables.
+a table-of-contents field, a classification header and footer, and the
+layout's sections in the layout's order: text sections, a severity summary
+table and the findings loop with evidence, and the test case and cleanup
+tables.
 
 It needs python-docx, which the backend image has. From the repo root:
 
@@ -218,18 +219,22 @@ def build(out: Path) -> None:
            'Right-click here and choose Update Field to build the table of contents.')
     doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
 
-    # ── The layout's text sections (executive summary, methodology, ...) ────
-    _tag(doc, "{%p for s in sections if s.kind == 'TEXT' %}")
+    # ── The layout's sections, in the layout's order ────────────────────────
+    # Text sections print their content; a Findings, Test Cases or Cleanup
+    # section prints that part of the report where the layout puts it, under
+    # the section's own title.
+    _tag(doc, '{%p for s in sections %}')
     _tag(doc, '{%p if s.page_break_before and not loop.first %}')
     doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
     _tag(doc, '{%p endif %}')
+    _tag(doc, "{%p if s.kind == 'TEXT' %}")
     _p(doc, '{% if s.heading_mark %}{{ s.heading_mark }} {% endif %}{{ s.title }}', 'Heading 1')
     _tag(doc, '{{p s.content }}')
-    _tag(doc, '{%p endfor %}')
 
-    # ── Summary of findings ─────────────────────────────────────────────────
+    # ── Findings: summary tables, then each finding ─────────────────────────
+    _tag(doc, "{%p elif s.kind == 'FINDINGS' %}")
+    _p(doc, "{% if s.heading_mark %}{{ s.heading_mark }} {% endif %}{{ s.title or 'Findings' }}", 'Heading 1')
     _tag(doc, '{%p if findings %}')
-    _p(doc, 'Summary of Findings', 'Heading 1')
     _p(doc, 'The assessment identified {{ counts.findings }} finding{% if counts.findings != 1 %}s{% endif %}.'
             '{% if marking.default_mark %} {{ marking.default_mark }}{% endif %}')
     _loop_table(doc, ['Severity', 'Findings'],
@@ -243,12 +248,6 @@ def build(out: Path) -> None:
                   {'bold': True, 'color': RGBColor(0xFF, 0xFF, 0xFF)}),
                  '{{ f.status_label }}'],
                 'for f in findings', widths=[0.6, 3.6, 1.0, 1.3])
-    _tag(doc, '{%p endif %}')
-
-    # ── Detailed findings ───────────────────────────────────────────────────
-    _tag(doc, '{%p if findings %}')
-    doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
-    _p(doc, 'Detailed Findings', 'Heading 1')
     _tag(doc, '{%p for f in findings %}')
     _p(doc, '{% if f.mark %}{{ f.mark }} {% endif %}{{ f.ref }}: {{ f.title }}', 'Heading 2')
     meta = doc.add_table(rows=5, cols=2)
@@ -286,29 +285,41 @@ def build(out: Path) -> None:
     _tag(doc, '{%p endfor %}')
     _tag(doc, '{%p endif %}')
     _tag(doc, '{%p endfor %}')
+    _tag(doc, '{%p else %}')
+    _p(doc, 'No findings recorded.')
     _tag(doc, '{%p endif %}')
 
     # ── Test cases ──────────────────────────────────────────────────────────
+    _tag(doc, "{%p elif s.kind == 'TESTCASES' %}")
+    _p(doc, "{% if s.heading_mark %}{{ s.heading_mark }} {% endif %}{{ s.title or 'Test Cases' }}", 'Heading 1')
     _tag(doc, '{%p if testcases %}')
-    _p(doc, 'Test Cases', 'Heading 1')
-    _p(doc, '{{ counts.testcases.total }} test cases, {{ counts.testcases.executed }} executed: '
-            '{{ counts.testcases.passed }} passed, {{ counts.testcases.failed }} failed.'
+    _p(doc, '{{ counts.testcases.total }} test case{% if counts.testcases.total != 1 %}s{% endif %}, '
+            '{{ counts.testcases.executed }} executed: '
+            '{{ counts.testcases.passed }} attack{% if counts.testcases.passed != 1 %}s{% endif %} succeeded, '
+            '{{ counts.testcases.failed }} blocked.'
             '{% if counts.shows_detection %} Detection: {{ counts.testcases.detected }} detected, '
             '{{ counts.testcases.partial }} partially detected, {{ counts.testcases.missed }} missed.{% endif %}')
     _loop_table(doc, ['#', 'Test case', 'Result', 'Detection', 'Findings'],
                 ['{{ t.number }}', '{% if t.mark %}{{ t.mark }} {% endif %}{{ t.title }}', '{{ t.status_label }}',
                  '{{ t.detection }}', "{{ t.finding_refs or '—' }}"],
                 'for t in testcases', widths=[0.6, 3.0, 1.0, 1.1, 0.8])
+    _tag(doc, '{%p else %}')
+    _p(doc, 'No test cases recorded.')
     _tag(doc, '{%p endif %}')
 
     # ── Cleanup ─────────────────────────────────────────────────────────────
+    _tag(doc, "{%p elif s.kind == 'CLEANUP_ARTIFACTS' %}")
+    _p(doc, "{% if s.heading_mark %}{{ s.heading_mark }} {% endif %}{{ s.title or 'Cleanup' }}", 'Heading 1')
     _tag(doc, '{%p if cleanup %}')
-    _p(doc, 'Cleanup', 'Heading 1')
     _loop_table(doc, ['Artifact', 'Type', 'Location', 'Status', 'Findings'],
                 ['{% if c.mark %}{{ c.mark }} {% endif %}{{ c.title }}', '{{ c.type }}', "{{ c.location or '—' }}",
                  '{{ c.status }}', "{{ c.finding_refs|join(', ') or '—' }}"],
                 'for c in cleanup', widths=[2.0, 1.2, 1.4, 0.9, 1.0])
+    _tag(doc, '{%p else %}')
+    _p(doc, 'No cleanup artifacts recorded.')
     _tag(doc, '{%p endif %}')
+    _tag(doc, '{%p endif %}')
+    _tag(doc, '{%p endfor %}')
 
     doc.core_properties.title = 'RedWire report'
     doc.core_properties.author = 'RedWire'

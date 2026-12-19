@@ -49,6 +49,7 @@ export function useCreateReportLayout() {
         },
         onSuccess: (_data, variables) => {
             queryClient.invalidateQueries({ queryKey: ['report-layouts', variables.engagementId] });
+            queryClient.invalidateQueries({ queryKey: ['report-preflight', variables.engagementId] });
         },
     });
 }
@@ -62,6 +63,7 @@ export function useUpdateReportLayout() {
         },
         onSuccess: (_data, variables) => {
             queryClient.invalidateQueries({ queryKey: ['report-layouts', variables.engagementId] });
+            queryClient.invalidateQueries({ queryKey: ['report-preflight', variables.engagementId] });
         },
     });
 }
@@ -74,6 +76,7 @@ export function useDeleteReportLayout() {
         },
         onSuccess: (_data, variables) => {
             queryClient.invalidateQueries({ queryKey: ['report-layouts', variables.engagementId] });
+            queryClient.invalidateQueries({ queryKey: ['report-preflight', variables.engagementId] });
         },
     });
 }
@@ -87,6 +90,7 @@ export function useImportLayoutFromTemplate() {
         },
         onSuccess: (_data, variables) => {
             queryClient.invalidateQueries({ queryKey: ['report-layouts', variables.engagementId] });
+            queryClient.invalidateQueries({ queryKey: ['report-preflight', variables.engagementId] });
         },
     });
 }

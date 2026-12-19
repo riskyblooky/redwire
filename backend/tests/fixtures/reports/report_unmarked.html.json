@@ -71,7 +71,7 @@
       "refs_html": "<p>https://owasp.org/www-community/attacks/SQL_Injection</p>",
       "remed": "<p>Use parameterised queries.</p>",
       "sev": "critical",
-      "slabel": "Draft",
+      "slabel": "Open",
       "status": "open",
       "steps": "<ol>\n<li>Send <code>q='</code></li>\n<li>Observe the error</li>\n</ol>",
       "tech": "<pre><code class=\"language-sql\">SELECT * FROM items WHERE name LIKE '%{q}%'\n</code></pre>",
@@ -125,7 +125,7 @@
       "refs_html": "",
       "remed": "",
       "sev": "medium",
-      "slabel": "Draft",
+      "slabel": "Open",
       "status": "open",
       "steps": "",
       "tech": "",
@@ -152,7 +152,7 @@
       "refs_html": "",
       "remed": "",
       "sev": "low",
-      "slabel": "Draft",
+      "slabel": "Open",
       "status": "open",
       "steps": "",
       "tech": "",
@@ -273,7 +273,7 @@
       "num": "1",
       "parent": null,
       "st": "none",
-      "status": "Not Executed",
+      "status": "Not executed",
       "steps": ""
     },
     {
@@ -292,7 +292,7 @@
       "num": "2",
       "parent": null,
       "st": "fail",
-      "status": "Fail",
+      "status": "Attack blocked",
       "steps": ""
     },
     {
@@ -313,7 +313,7 @@
       "num": "2.1",
       "parent": "T2",
       "st": "pass",
-      "status": "Pass",
+      "status": "Attack succeeded",
       "steps": "<p>Fuzz <code>q</code></p>"
     }
   ],

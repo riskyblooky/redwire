@@ -3,12 +3,14 @@ import logging
 from reportlab.lib import colors
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch
-from reportlab.platypus import PageBreak, Paragraph, Spacer, Table, TableStyle
+from reportlab.platypus import PageBreak, Spacer, Table, TableStyle
 from reportlab.platypus.tableofcontents import TableOfContents
 from utils.reports.content import _v
 from utils.reports.common import _escape_xml, _t
 from utils.reports.pdf.page import _decode_logo
-from utils.reports.pdf.text import _bold_font
+from utils.reports.pdf.fonts import Paragraph
+from utils.reports.pdf.fonts import draw_string
+from utils.reports.pdf.text import _bold_font, keep_with_next
 from utils.timeutil import utcnow
 
 logger = logging.getLogger(__name__)
@@ -22,7 +24,7 @@ class CoverMixin:
     def _header_footer(self, canvas, doc):
         """Running header + footer: accent rule, L/C/R zones, banner, page no."""
         canvas.saveState()
-        font     = _t(self.theme, 'font_family')
+        font     = self._theme_font()
         font_b   = _bold_font(font)
         primary  = _t(self.theme, 'primary_color')
         muted    = _t(self.theme, 'muted_text_color')
@@ -41,11 +43,11 @@ class CoverMixin:
         canvas.setFont(font_b, 8)
         canvas.setFillColor(colors.HexColor(muted))
         if h_left:
-            canvas.drawString(54, H - 28, str(h_left)[:60])
+            draw_string(canvas, 54, H - 28, str(h_left)[:60], font_b, 8)
         if h_center:
-            canvas.drawCentredString(W / 2.0, H - 28, str(h_center)[:60])
+            draw_string(canvas, W / 2.0, H - 28, str(h_center)[:60], font_b, 8, 'center')
         if h_right:
-            canvas.drawRightString(W - 54, H - 28, str(h_right)[:60])
+            draw_string(canvas, W - 54, H - 28, str(h_right)[:60], font_b, 8, 'right')
 
         # ── Footer rule + zones ────────────
         canvas.setStrokeColor(colors.HexColor('#E2E8F0'))
@@ -62,14 +64,14 @@ class CoverMixin:
         canvas.setFont(font, 8)
         canvas.setFillColor(colors.HexColor(muted))
         if f_left:
-            canvas.drawString(54, 24, str(f_left)[:80])
+            draw_string(canvas, 54, 24, str(f_left)[:80], font, 8)
         if f_center:
-            canvas.drawCentredString(W / 2.0, 24, str(f_center)[:80])
+            draw_string(canvas, W / 2.0, 24, str(f_center)[:80], font, 8, 'center')
         # Page number takes the right zone unless an explicit footer_right is set.
         # When "Page X of Y" is on, the counting canvas draws it instead.
         show_x_of_y = _t(self.theme, 'show_page_x_of_y')
         if f_right:
-            canvas.drawRightString(W - 54, 24, str(f_right)[:80])
+            draw_string(canvas, W - 54, 24, str(f_right)[:80], font, 8, 'right')
         elif show_num and not show_x_of_y:
             canvas.drawRightString(W - 54, 24, f'Page {doc.page}')
 
@@ -86,7 +88,7 @@ class CoverMixin:
         """Draw the cover page entirely from scratch on canvas."""
         canvas.saveState()
         W, H = doc.pagesize
-        font     = _t(self.theme, 'font_family')
+        font     = self._theme_font()
         font_b   = _bold_font(font)
         cover_bg = _t(self.theme, 'cover_bg_color')
         primary  = _t(self.theme, 'primary_color')
@@ -147,7 +149,7 @@ class CoverMixin:
             canvas.setFillColor(colors.HexColor(primary))
             canvas.setFont(font_b, 8)
             _t_classify = _t(self.theme, 'footer_text') or 'CONFIDENTIAL'
-            canvas.drawCentredString(W / 2, band_y, f'● {_t_classify.upper()} ●')
+            draw_string(canvas, W / 2, band_y, f'● {_t_classify.upper()} ●', font_b, 8, 'center')
 
         # Date
         canvas.setFillColor(colors.HexColor('#94A3B8'))
@@ -207,35 +209,35 @@ class CoverMixin:
                 line2.append(w)
         y_title = H * 0.60
         if line2:
-            canvas.drawString(54, y_title + 20, ' '.join(line1))
-            canvas.drawString(54, y_title - 18, ' '.join(line2))
+            draw_string(canvas, 54, y_title + 20, ' '.join(line1), font_b, 34)
+            draw_string(canvas, 54, y_title - 18, ' '.join(line2), font_b, 34)
         else:
-            canvas.drawString(54, y_title, cover_title)
+            draw_string(canvas, 54, y_title, cover_title, font_b, 34)
 
         # ── Engagement name ────────────────────────────────────────
         canvas.setFillColor(colors.HexColor('#CBD5E1'))
         canvas.setFont(font_b, 14)
-        canvas.drawString(54, H * 0.38, self.engagement.name)
+        draw_string(canvas, 54, H * 0.38, self.engagement.name, font_b, 14)
 
         # ── Client name ────────────────────────────────────────────
         canvas.setFillColor(colors.HexColor('#94A3B8'))
         canvas.setFont(font, 11)
         client_line = f'CLIENT: {(self.engagement.client_name or "").upper()}'
-        canvas.drawString(54, H * 0.34, client_line)
+        draw_string(canvas, 54, H * 0.34, client_line, font, 11)
 
         # ── Engagement type / status ───────────────────────────────
         eng_type = _v(getattr(self.engagement, 'engagement_type', None))
         if eng_type and eng_type != 'N/A':
             canvas.setFont(font, 9)
             canvas.setFillColor(colors.HexColor('#64748B'))
-            canvas.drawString(54, H * 0.31, eng_type.replace('_', ' ').upper())
+            draw_string(canvas, 54, H * 0.31, eng_type.replace('_', ' ').upper(), font, 9)
 
         # ── Cover metadata (subtitle / reference / version) ─────────
         cover_subtitle = _t(self.theme, 'cover_subtitle')
         if cover_subtitle:
             canvas.setFillColor(colors.HexColor('#94A3B8'))
             canvas.setFont(font, 11)
-            canvas.drawString(54, H * 0.53, str(cover_subtitle)[:80])
+            draw_string(canvas, 54, H * 0.53, str(cover_subtitle)[:80], font, 11)
 
         meta_bits = []
         ref = _t(self.theme, 'report_reference')
@@ -247,7 +249,7 @@ class CoverMixin:
         if meta_bits:
             canvas.setFillColor(colors.HexColor('#64748B'))
             canvas.setFont(font, 9)
-            canvas.drawString(54, H * 0.28, '   |   '.join(str(b) for b in meta_bits))
+            draw_string(canvas, 54, H * 0.28, '   |   '.join(str(b) for b in meta_bits), font, 9)
 
         # ── Classification legend + distribution statement ──────────
         if self.marking and self._banner_level:
@@ -258,7 +260,7 @@ class CoverMixin:
     # ── Table of Contents ─────────────────────────────────────────
 
     def _render_toc(self, elements):
-        font      = _t(self.theme, 'font_family')
+        font      = self._theme_font()
         font_b    = _bold_font(font)
         body_c    = _t(self.theme, 'body_text_color')
         body_size = _t(self.theme, 'font_size_body')
@@ -278,6 +280,13 @@ class CoverMixin:
                 fontName=font_b, fontSize=body_size, leading=body_size + 8,
                 textColor=colors.HexColor(body_c),
                 spaceBefore=4, firstLineIndent=0, leftIndent=0,
+            ),
+            # Level 1: one entry per finding under the findings section.
+            ParagraphStyle(
+                name='TOCLevel1', parent=self.styles['TOCEntry'],
+                fontName=font, fontSize=body_size - 1, leading=body_size + 3,
+                textColor=colors.HexColor(body_c),
+                spaceBefore=0, firstLineIndent=0, leftIndent=16,
             ),
         ]
         self.toc = toc
@@ -306,7 +315,7 @@ class CoverMixin:
             textColor=colors.white if show_bg else colors.HexColor(primary),
         )
         cell = Paragraph(f'{prefix}{_escape_xml(title)}', cell_style)
-        t = Table([[cell]], colWidths=[6.5 * inch])
+        t = Table([[cell]], colWidths=[self._content_width()])
         style = [
             ('LEFTPADDING', (0, 0), (-1, -1), 14 if show_bg else 0),
             ('RIGHTPADDING', (0, 0), (-1, -1), 14),
@@ -321,4 +330,5 @@ class CoverMixin:
         if outline:
             # TOC entry + PDF bookmark carry the mark too (e.g. "(U) Findings").
             t._outline_label = f'{tok} {title}' if tok else title
-        return t
+        # Never stranded at a page bottom: kept with what follows it.
+        return keep_with_next(t)

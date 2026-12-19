@@ -2,9 +2,11 @@
 from reportlab.lib import colors
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch
-from reportlab.platypus import Indenter, KeepTogether, Paragraph, Spacer, Table, TableStyle
+from reportlab.platypus import Indenter, KeepTogether, Spacer, Table, TableStyle
 from utils.reports.common import _escape_xml, _t
-from utils.reports.pdf.text import _bold_font
+from utils.reports.content import TESTCASE_STATUS_LABELS, testcase_summary_line
+from utils.reports.pdf.fonts import Paragraph
+from utils.reports.pdf.text import _bold_font, keep_with_next
 
 
 class SectionsMixin:
@@ -12,12 +14,14 @@ class SectionsMixin:
 
     # ── Table section renderers ───────────────────────────────────
 
-    # Test-case status → (key, label, hex). Darker shades read well on white paper.
+    # Test-case status → (label, hex), from the client's side: an attack that
+    # succeeded is the problem (red), one that was blocked is the defence
+    # working (green). Darker shades read well on white paper.
     _TC_STATUS = {
-        'pass': ('✓ Pass', '#16A34A'),
-        'fail': ('✗ Fail', '#DC2626'),
-        'exec': ('Executed · no verdict', '#2563EB'),
-        'none': ('Not executed', '#64748B'),
+        'pass': (TESTCASE_STATUS_LABELS['pass'], '#DC2626'),
+        'fail': (TESTCASE_STATUS_LABELS['fail'], '#16A34A'),
+        'exec': (TESTCASE_STATUS_LABELS['exec'], '#2563EB'),
+        'none': (TESTCASE_STATUS_LABELS['none'], '#64748B'),
     }
 
     def _detail_block(self, elements, header, meta_rows, md_fields, mark, indent, key):
@@ -28,11 +32,11 @@ class SectionsMixin:
         can't split across a page (reportlab raised AttributeError: 'Table'
         object has no attribute 'height', or LayoutError), so they flow on
         the page instead. `md_fields` is [(label, markdown)]."""
-        font_b = _bold_font(_t(self.theme, 'font_family'))
+        font_b = _bold_font(self._theme_font())
         muted = _t(self.theme, 'muted_text_color')
         head = [header]
         if meta_rows:
-            meta_t = Table(meta_rows, colWidths=[1.3 * inch, 5.2 * inch])
+            meta_t = Table(meta_rows, colWidths=self._cols(1.3 * inch, 5.2 * inch))
             meta_t.setStyle(TableStyle([
                 ('VALIGN', (0, 0), (-1, -1), 'TOP'),
                 ('TOPPADDING', (0, 0), (-1, -1), 6),
@@ -56,10 +60,11 @@ class SectionsMixin:
                 max_image_width=4.5 * inch, max_image_height=3.0 * inch)
             if not fls:
                 continue
-            body.append(Paragraph(label, ParagraphStyle(
+            # Each label stays with its field's first lines (never stranded).
+            body.append(keep_with_next(Paragraph(label, ParagraphStyle(
                 name=f'DBL_{key}_{label}', parent=self.styles['Label'],
                 fontName=font_b, fontSize=8, leading=10,
-                textColor=colors.HexColor(muted), spaceBefore=10, spaceAfter=3)))
+                textColor=colors.HexColor(muted), spaceBefore=10, spaceAfter=3))))
             body.extend(fls)
 
         above, below = self._table_mark_flowables([mark])
@@ -88,17 +93,14 @@ class SectionsMixin:
             elements.append(Spacer(1, 12))
             return
 
-        font   = _t(self.theme, 'font_family')
+        font   = self._theme_font()
         font_b = _bold_font(font)
         dark   = _t(self.theme, 'secondary_color')
         muted  = _t(self.theme, 'muted_text_color')
 
         # summary line
-        summ = self.doc.testcase_summary
-        total = summ['total']
         elements.append(Paragraph(
-            f'{total} test case{"s" if total != 1 else ""} · {summ["executed"]} executed · '
-            f'{summ["passed"]} passed · {summ["failed"]} failed'
+            testcase_summary_line(self.doc.testcase_summary)
             + (f' · {self.doc.detection_summary}' if self.doc.shows_detection else ''),
             ParagraphStyle(name='TCSummary', parent=self.styles['BodyText2'], fontSize=9.5,
                            textColor=colors.HexColor(muted), spaceAfter=14)))
@@ -137,7 +139,7 @@ class SectionsMixin:
             status_p = Paragraph(f'<b>{sc_label}</b>', ParagraphStyle(
                 name=f'TCStatus_{t.id}', parent=self.styles['Normal'], fontSize=9, fontName=font_b,
                 textColor=colors.HexColor(sc_hex), alignment=2))
-            header = Table([[title_p, status_p]], colWidths=[5.0 * inch, 1.5 * inch])
+            header = Table([[title_p, status_p]], colWidths=self._cols(5.0 * inch, 1.5 * inch))
             header.setStyle(TableStyle([
                 ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor(dark)),
                 ('LEFTPADDING', (0, 0), (0, 0), indent),
@@ -164,7 +166,7 @@ class SectionsMixin:
             elements.append(Spacer(1, 12))
             return
 
-        font   = _t(self.theme, 'font_family')
+        font   = self._theme_font()
         font_b = _bold_font(font)
         dark   = _t(self.theme, 'secondary_color')
 
@@ -202,9 +204,9 @@ class SectionsMixin:
             rows.append(cells)
 
         if per_row:
-            col_widths = [0.55 * inch, 1.95 * inch, 1.2 * inch, 1.15 * inch, 1.65 * inch]
+            col_widths = self._cols(0.55 * inch, 1.95 * inch, 1.2 * inch, 1.15 * inch, 1.65 * inch)
         else:
-            col_widths = [2.3 * inch, 1.3 * inch, 1.2 * inch, 1.7 * inch]
+            col_widths = self._cols(2.3 * inch, 1.3 * inch, 1.2 * inch, 1.7 * inch)
 
         t = Table(rows, colWidths=col_widths, repeatRows=1)
         style = [
@@ -265,7 +267,7 @@ class SectionsMixin:
                         name=f'CATitle_{idx}', parent=self.styles['FindingTitle'],
                         fontSize=10,
                     ))]],
-                    colWidths=[6.5 * inch],
+                    colWidths=[self._content_width()],
                 )
                 header.setStyle(TableStyle([
                     ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor(dark)),

@@ -12,6 +12,45 @@ names, env vars, MCP tool names) goes in a `### Technical` sub-section, last
 in the release; the changelog parser (`backend/routers/changelog.py`) leaves
 it out of What's New and the `/changelog` page, so it lives only here.
 
+## [Unreleased]
+
+### Added
+- **A real pre-flight check before you generate.** The Pre-flight Check beside *Generate Report* now shows how many findings the report will include, by status, and what's left out (Withdrawn, not selected, or no Findings section in the layout). It warns about template placeholder text still in a text section, Critical and High findings with no evidence in the report, and findings with no description or remediation; click a warning to open the finding or the section. It used to be fixed text that said only Verified and Open findings were included, which wasn't true.
+- **Warning when placeholder text is about to ship.** Generating a report whose layout still has template placeholder text (written as `[PLACEHOLDER: …]`, or the built-in layout's old *Replace this placeholder…* guidance) shows a warning naming the sections. The built-in *Standard Pentest Report* layout now marks its guidance as `[PLACEHOLDER: …]` in bold, so it stands out.
+- **Markdown reports show each finding's status.**
+- **Findings summary table in the PDF.** The Findings section of a PDF report now opens with a table of every finding: reference, title, severity (in the theme's colours), score, status and the page its details start on; click a row to jump to it. It carries portion marks like every other table.
+- **The PDF's contents list every finding.** Each finding (F01, F02…) appears under the findings section in the table of contents and in the viewer's bookmarks, with its page number, and clicking it opens the finding.
+- **PDF findings show their status.** Each finding's header row shows its status next to criticality and score, so Risk Accepted and Fix Pending Retest findings no longer look open.
+
+### Changed
+- **Finding numbers stay put.** Findings are numbered most severe first, then by score (an 8.1 above a 7.7; unscored last), then oldest first, so F03 is the same finding every time you generate the report. Before, findings of the same severity could swap places between two generations, and the score was ignored.
+- **Reports show "Open", not "Draft".** A finding the team is still working on (Draft, In Review, or any status with the *initial* or *outstanding* role) shows as **Open** in the HTML, Word, Markdown and JSON reports; other statuses keep their names (Confirmed, Fix Pending Retest, Risk Accepted…). Clients read "Draft" as an unfinished report. Word templates can still print the app's name with `internal_status_label`.
+- **Test case results read from the client's side.** Reports say **Attack succeeded** (red) and **Attack blocked** (green) instead of *Pass* (green) and *Fail* (red), which clients read backwards; the summary reads "2 attacks succeeded · 1 blocked". The app itself still says Passed and Failed.
+- **The Word starter template follows your layout's order.** Text sections, findings, test cases and cleanup print where the layout puts them, under the layout's section titles, so a Conclusion section now comes after the findings. Download the starter again to pick this up in a template of your own.
+
+### Fixed
+- **Numbered lists keep their numbers in the PDF.** Steps to reproduce printed as bullets; ordered lists now print 1., 2., 3. (or start at the number you typed), nested lists are indented under their parent item, and `[ ]` / `[x]` task items print check boxes.
+- **Code blocks keep their indentation in the PDF.** Leading spaces were dropped, so Python and YAML printed wrong. Long lines now wrap onto the next line under the same indentation, and long blocks still continue across pages.
+- **Polish, Ukrainian, Greek, Chinese, Japanese and Korean text print in the PDF.** Characters outside Western European printed as black boxes. Reports now embed fonts that cover them (the theme's Helvetica, Times and Courier map to look-alike fonts with the same letter widths, so layouts barely move). Chinese, Japanese and Korean use the PDF viewer's standard Asian fonts, which Acrobat, browsers and Preview provide.
+- **No blank page after the risk overview** when the report also has an attack graph.
+- **Headings and field labels no longer sit alone at the bottom of a page.** A label such as DESCRIPTION or AFFECTED ASSETS, a section title such as TEST CASES EXECUTED, or a finding's title bar now moves to the next page with the first lines of what follows it.
+- **Title bars line up with the text** under them (they were narrower), and charts and graph labels use the report's font instead of Times. The attack graph legend shows its arrows instead of black boxes.
+- **Strikethrough prints struck through** in the PDF instead of as `~~text~~`, and an image inside a sentence prints as an image instead of its raw link.
+- **PDF title and author are filled in.** A viewer's title bar and document properties showed "(anonymous)"; they now show the engagement and report title (with the classification banner when the report is marked), the subject and "RedWire" with its version.
+
+### Security
+- **A layout without a Findings section no longer delivers findings.** The PDF printed the risk overview (finding counts and affected assets) and the attack graph (finding and test case names) even when the layout had only text sections, for example a cover letter. Every format now includes findings, test cases and cleanup items only when the layout has a section for them, and the PDF's overview and attack graph only with a Findings section. A test case's list of discovered findings no longer names findings left out of the report (Withdrawn, not selected, or no Findings section), in the PDF, Markdown and Word reports.
+
+### Technical
+- `utils/reports/content.py` is the one place for these rules: `build_report_document` drops every kind the layout has no section for (and links test cases only to included findings), `finding_sort_key` orders findings (also applied in `routers/reports.py` before every format, JSON export included, whose query is now ordered by `created_at, id`), `FindingItem.status_label` (from `FindingStatuses.report_label`: "Open" for an `initial` or `outstanding` status, else the configured label), `TESTCASE_STATUS_LABELS` / `testcase_summary_line`, and `has_placeholder`. Stored values are unchanged (`is_successful`, status keys).
+- New `POST /reports/preflight` (`engagement_id`, `layout_id`, optional `finding_ids` / `exclude_severities`; needs `report_generate`): answers included / excluded counts by status and `warnings` (`placeholder` with `section_id`, `no_evidence` and `missing_fields` with `finding_id`). Generation sends placeholder warnings in `X-Report-Warning` (all rendered formats and the JSON layout export), joined with the Word template marking warning.
+- JSON export findings gain `status_label`. Word context: `findings[].status_label` is the client label, new `findings[].internal_status_label`; `counts.status_rows` has one row per client label. HTML payload `slabel` is the client label; the viewer colours test cases by `st`.
+- Word starter (`scripts/build_docx_starter_template.py`, `report_templates/docx/starter.docx`) loops over `sections` with `if/elif s.kind`.
+- Goldens updated: `tests/fixtures/reports/report_{ic,tlp,unmarked}.{md,html.json}` (status line, "Open", test case wording). New tests in `tests/test_report_shared_content.py`.
+- PDF fonts: `utils/reports/fonts/` bundles Liberation Sans / Serif (4 faces each) and Liberation Mono (regular, bold) 2.1.5 under the SIL OFL 1.1, and DejaVu Sans 2.37 (Bitstream Vera licence) as the symbol fallback, unmodified, licence texts beside them (about 4.4 MB). `utils/reports/pdf/fonts.py` registers them once per process (`RW-Sans`, `RW-Serif`, `RW-Mono`, `RW-Symbol`, plus the ReportLab CID fonts `HeiseiKakuGo-W5`, `STSong-Light`, `MSung-Light`, `HYGothic-Medium`, not embedded) and wraps runs the body font lacks in `<font>` tags (`fallback_markup`, applied by its `Paragraph` subclass, `draw_string` on the canvas, `label_strings` in charts). Theme `font_family` values are unchanged. No image or dependency change.
+- PDF layout: `keep_with_next()` flags a label / heading and `_OutlineDocTemplate.multiBuild` inserts a `_KeepNextGuard` before it (breaks the frame when the label plus ~30pt of what follows doesn't fit); code blocks are `CodeBlock` (wrapped `XPreformatted`); the attack graph starts with `PageBreakIfNotEmpty`; widths come from the frame (`StylesMixin._content_width` / `_cols`). Findings get outline level 1 with key `finding-Fnn`; `FindingsSummaryTable` is an `IndexingFlowable` filled from `FindingPage` notifications over the multiBuild passes. `PDFReportGenerator.author` sets the PDF Author (falls back to "RedWire").
+- New tests `tests/test_pdf_layout_and_fonts.py` (text read back through the fonts' ToUnicode maps). `tests/test_pdf_inline_emphasis.py` expects the bundled mono font name.
+
 ## [2.6.0] — 2026-12-19
 
 ### Added

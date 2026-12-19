@@ -119,7 +119,7 @@ const HAS=new Set(VIEWS.map(v=>v.view));
 const GROUP_AT=3;
 function buildGraph(){
  const nodes=[], edges=[], aid={};
- TC.forEach(t=>nodes.push({id:t.id,type:'testcase',label:t.label,status:t.status,finds:t.finds||[]}));
+ TC.forEach(t=>nodes.push({id:t.id,type:'testcase',label:t.label,status:t.status,st:t.st,finds:t.finds||[]}));
  FINDINGS.forEach(f=>nodes.push({id:f.id,type:'finding',label:f.title,sev:f.sev,score:scoreTxt(f),model:f.model,cat:f.cat,slabel:f.slabel}));
  ASSETS.forEach((a,i)=>{aid[a.n]='A'+i; nodes.push({id:'A'+i,type:'asset',label:a.n,atype:a.type});});
  CLEANUP.forEach((c,i)=>{const src=(c.assets||[]).map(a=>aid[a]).filter(Boolean).concat((c.findings||[]).filter(x=>FMAP[x]));
@@ -146,7 +146,7 @@ function buildGraph(){
  return {nodes:nodes.filter(n=>linked.has(n.id)),edges:live};
 }
 const gType=n=>(n.type==='finding'||n.type==='group')?`var(--sev-${n.sev})`:n.type==='testcase'?'var(--ent-testcase)':n.type==='asset'?'var(--ent-asset)':n.type==='vault'?'var(--ent-vault)':'var(--ent-cleanup)';
-const gIcon=n=>(n.type==='finding'||n.type==='group')?`var(--sev-${n.sev})`:n.type==='testcase'?(n.status==='Fail'?'var(--sev-critical)':n.status==='Pass'?'var(--ok)':n.status==='Executed'?'var(--ink-muted)':'var(--ink-faint)'):n.type==='asset'?'var(--ent-asset)':n.type==='vault'?'var(--ent-vault)':'var(--ent-cleanup)';
+const gIcon=n=>(n.type==='finding'||n.type==='group')?`var(--sev-${n.sev})`:n.type==='testcase'?(n.st==='pass'?'var(--sev-critical)':n.st==='fail'?'var(--ok)':n.st==='exec'?'var(--ink-muted)':'var(--ink-faint)'):n.type==='asset'?'var(--ent-asset)':n.type==='vault'?'var(--ent-vault)':'var(--ent-cleanup)';
 const EDGE_STYLE={subtest:'stroke:var(--ink-faint);stroke-width:1',discovered:'stroke:var(--brand);stroke-width:2.25',impacts:'stroke:var(--sev-low);stroke-width:1.5;stroke-dasharray:4 4',cleanup:'stroke:var(--warn);stroke-width:1.5;stroke-dasharray:2 4',chain:'stroke:#818cf8;stroke-width:3'};
 function renderGraph(el,g,compact){
  const NW=compact?150:176, NH=compact?38:46, COLW=NW+(compact?48:66), ROWH=NH+(compact?14:20);
@@ -195,7 +195,7 @@ function chainComponent(fid){ if(!CHAIN.length)return null;
  return seen;}
 function chainSubgraph(comp){const nodes=[],edges=[];
  comp.forEach(id=>{const t=TCMAP[id],f=FMAP[id],v=VMAP[id];
-   if(t)nodes.push({id:t.id,type:'testcase',label:t.label,status:t.status,finds:t.finds||[]});
+   if(t)nodes.push({id:t.id,type:'testcase',label:t.label,status:t.status,st:t.st,finds:t.finds||[]});
    else if(f)nodes.push({id:f.id,type:'finding',label:f.title,sev:f.sev,score:scoreTxt(f),model:f.model,cat:f.cat,slabel:f.slabel});
    else if(v)nodes.push({id:v.id,type:'vault',label:v.label,vtype:v.itype});});
  CHAIN.forEach(c=>{if(comp.has(c.s)&&comp.has(c.t))edges.push({s:c.s,t:c.t,kind:'chain',note:c.note});});
@@ -203,7 +203,7 @@ function chainSubgraph(comp){const nodes=[],edges=[];
 function findingSubgraph(fid){const comp=chainComponent(fid); if(comp)return chainSubgraph(comp);
  const f=FMAP[fid],nodes=[],edges=[],seen=new Set();
  TC.filter(t=>(t.finds||[]).includes(fid)).forEach(t=>{edges.push({s:t.id,t:fid,kind:'discovered'}); let cur=t;
-   while(cur){ if(!seen.has(cur.id)){seen.add(cur.id); nodes.push({id:cur.id,type:'testcase',label:cur.label,status:cur.status,finds:cur.finds||[]});}
+   while(cur){ if(!seen.has(cur.id)){seen.add(cur.id); nodes.push({id:cur.id,type:'testcase',label:cur.label,status:cur.status,st:cur.st,finds:cur.finds||[]});}
      if(cur.parent){edges.push({s:cur.parent,t:cur.id,kind:'subtest'}); cur=TCMAP[cur.parent];} else cur=null; } });
  nodes.push({id:fid,type:'finding',label:f.title,sev:f.sev,score:scoreTxt(f),model:f.model,cat:f.cat,slabel:f.slabel});
  f.assets.forEach(an=>{const at=(ASSETS.find(a=>a.n===an)||{}).type; nodes.push({id:'a-'+an,type:'asset',label:an,atype:at}); edges.push({s:fid,t:'a-'+an,kind:'impacts'});});
@@ -477,12 +477,13 @@ if($('#assettable')) $('#assettable').innerHTML=`<thead><tr><th>${pm(MK.agg)}Ass
 (function(){ if(!$('#tclist')) return;
  const ts=R.tcStats||{total:TC.length,executed:0,passed:0,failed:0,detected:0}, found=new Set(TC.flatMap(t=>t.finds||[])).size;
  const det=TC.some(t=>t.detect);
- $('#tc-tiles').innerHTML=[['Total',ts.total,'var(--ink-muted)'],['Executed',ts.executed,'var(--sev-low)'],['Passed',ts.passed,'var(--ok)'],['Failed',ts.failed,'var(--sev-critical)']]
+ $('#tc-tiles').innerHTML=[['Total',ts.total,'var(--ink-muted)'],['Executed',ts.executed,'var(--sev-low)'],['Attack succeeded',ts.passed,'var(--sev-critical)'],['Attack blocked',ts.failed,'var(--ok)']]
    .concat(HAS.has('findings')?[['Findings linked',found,'var(--brand)']]:[]).concat(det?[['Detected',ts.detected,'var(--ent-testcase)']]:[])
    .map(([l,n,c])=>`<div class="tile" style="--sev:${c}; cursor:default"><div class="n tnum">${n}</div><div class="l">${l}</div></div>`).join('');
  const kids=pid=>TC.filter(t=>t.parent===pid);
- const sm={Pass:['pass','Pass'],Fail:['fail','Fail'],Executed:['exec','Executed'],'Not Executed':['notrun','Not run']};
- const row=(t,depth)=>{const[cls,lab]=sm[t.status]||['notrun',t.status];
+ // By the stored verdict (t.st); the label comes from the report (t.status).
+ const sm={pass:'pass',fail:'fail',exec:'exec',none:'notrun'};
+ const row=(t,depth)=>{const cls=sm[t.st]||'notrun', lab=t.status;
    const finds=(t.finds||[]).filter(fid=>FMAP[fid]).map(fid=>`<span class="tc-find" role="button" tabindex="0" style="color:var(--sev-${FMAP[fid].sev})" data-open="${esc(fid)}">${svgIcon('bug','width="12" height="12"')} ${esc(fid)}</span>`).join('');
    const blk=(l,h)=>h?`<div class="tcd"><span class="tcd-l">${l}</span><div class="md">${h}</div></div>`:'';
    const pair=(t.expected||t.actual)?`<div class="tcd-2col">${blk('Expected result',t.expected||'—')}${blk('Actual result',t.actual||'—')}</div>`:'';

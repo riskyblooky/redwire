@@ -11,7 +11,10 @@ of the report, so a change to one part stays in one file:
 - ``sections.py``      test case and cleanup artifact sections
 - ``marking.py``       portion-marking banners and heading/table marks
 - ``styles.py``        paragraph styles derived from the theme
-- ``text.py``          markdown → ReportLab markup and flowables
+- ``text.py``          markdown → ReportLab markup and flowables, code blocks,
+                        keeping labels with what follows them
+- ``fonts.py``         bundled Unicode fonts (``utils/reports/fonts``) and
+                        per-character fallback; build Paragraphs from here
 - ``page.py``          page sizes, logo decoding, doc template, numbered canvas
 """
 from reportlab import rl_config

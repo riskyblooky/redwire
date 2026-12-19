@@ -1,6 +1,7 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
 import { filenameFromDisposition } from '../download';
+import { useLiveInvalidate } from './use-collaboration';
 
 export type ReportFormat = 'pdf' | 'markdown' | 'html' | 'docx' | 'json_zip' | 'json_layout_zip';
 
@@ -111,4 +112,56 @@ export function useSaveReportToEngagement() {
             queryClient.invalidateQueries({ queryKey: ['engagement-reports', variables.engagementId] });
         },
     });
+}
+
+
+export interface PreflightStatusCount {
+    status: string;
+    /** The configured label, as the app shows it (Draft, Confirmed, ...). */
+    label: string;
+    count: number;
+}
+
+export interface PreflightWarning {
+    kind: 'placeholder' | 'no_evidence' | 'missing_fields' | string;
+    message: string;
+    finding_id?: string | null;
+    section_id?: string | null;
+}
+
+/** What a report generated now would hold, and cheap checks on it (POST /reports/preflight). */
+export interface ReportPreflight {
+    has_findings_section: boolean;
+    included: number;
+    included_by_status: PreflightStatusCount[];
+    excluded_by_status: PreflightStatusCount[];
+    excluded_by_selection: number;
+    excluded_by_layout: number;
+    warnings: PreflightWarning[];
+}
+
+const PREFLIGHT_KEY = 'report-preflight';
+
+/**
+ * The Reporting tab's pre-flight check for a layout and finding selection
+ * (the saved layout: reports are built from it). Refreshes live when a
+ * finding, its evidence or a layout changes.
+ */
+export function useReportPreflight(engagementId: string, layoutId: string | null, findingIds?: string[], enabled = true) {
+    const on = !!engagementId && !!layoutId && enabled;
+    const query = useQuery({
+        queryKey: [PREFLIGHT_KEY, engagementId, layoutId, findingIds ?? null],
+        queryFn: async () => {
+            const { data } = await api.post<ReportPreflight>('/reports/preflight', {
+                engagement_id: engagementId,
+                layout_id: layoutId,
+                finding_ids: findingIds,
+            });
+            return data;
+        },
+        enabled: on,
+        staleTime: 30_000,
+    });
+    useLiveInvalidate({ types: ['finding', 'evidence', 'report_layout'], keys: [[PREFLIGHT_KEY, engagementId]], enabled: on });
+    return query;
 }

@@ -7,6 +7,9 @@ from reportlab.lib.pagesizes import A4, letter
 from reportlab.pdfgen import canvas as pdfcanvas
 from reportlab.platypus import SimpleDocTemplate
 from typing import Optional
+from utils.reports.common import _escape_xml
+from utils.reports.pdf.fonts import fallback_markup, pdf_font
+from utils.reports.pdf.text import guard_keep_with_next
 
 logger = logging.getLogger(__name__)
 
@@ -37,26 +40,43 @@ def _get_page_size(name: str):
 class _OutlineDocTemplate(SimpleDocTemplate):
     """SimpleDocTemplate that registers a PDF outline (bookmark) entry for any
     flowable tagged with `_outline_label`, so the reader's navigation pane is
-    populated. Optional `_outline_level` nests entries."""
+    populated. Optional `_outline_level` nests entries and `_outline_key`
+    names the bookmark (a stable key other flowables can link to). A
+    flowable tagged `_finding_ref` also reports the page it landed on
+    (the findings summary table prints it)."""
 
     def afterFlowable(self, flowable):
         label = getattr(flowable, '_outline_label', None)
         if not label:
             return
         level = getattr(flowable, '_outline_level', 0)
-        key = f'sec-{id(flowable)}'
+        key = getattr(flowable, '_outline_key', None) or f'sec-{id(flowable)}'
         try:
-            self.canv.bookmarkPage(key)
+            # Land on the heading itself, not the top of its page.
+            top = getattr(self.frame, '_y', None)
+            if top is not None:
+                self.canv.bookmarkPage(key, fit='XYZ', left=0, top=top + getattr(flowable, 'height', 0) + 8)
+            else:
+                self.canv.bookmarkPage(key)
             self.canv.addOutlineEntry(label, key, level=level, closed=False)
-            # Feed the TableOfContents (resolved over multiBuild passes).
-            self.notify('TOCEntry', (level, label, self.page, key))
+            # Feed the TableOfContents (resolved over multiBuild passes). Its
+            # entries are paragraph markup, so the label is escaped.
+            self.notify('TOCEntry', (level, fallback_markup(_escape_xml(label)), self.page, key))
+            ref = getattr(flowable, '_finding_ref', None)
+            if ref:
+                self.notify('FindingPage', (ref, self.page, key))
         except Exception:
             logger.warning("PDF report: outline entry %r not added", label, exc_info=True)
+
+    def multiBuild(self, story, **kw):
+        # Keep labels and headings with the first lines of what follows them.
+        return super().multiBuild(guard_keep_with_next(story), **kw)
 
 
 def _make_numbered_canvas(font_name: str, color_hex: str, skip_first: bool):
     """Canvas subclass that stamps 'Page X of Y' once the total page count is
     known (second save pass). `skip_first` omits the number on the cover."""
+    font_name = pdf_font(font_name)
     class NumberedCanvas(pdfcanvas.Canvas):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)

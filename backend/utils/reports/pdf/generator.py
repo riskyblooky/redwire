@@ -9,7 +9,7 @@ from models.report_layout import ReportSection
 from models.report_theme import ReportTheme
 from models.testcase import TestCase
 from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.platypus import PageBreak, Spacer
+from reportlab.platypus import PageBreak, Spacer, PageBreakIfNotEmpty
 from typing import List, Optional
 from utils.reports.content import Mark, build_report_document
 from utils.reports.common import _DEFAULTS, _SEV_COLORS, _SEV_THEME_KEY, _t
@@ -122,6 +122,7 @@ class PDFReportGenerator(MarkingMixin, StylesMixin, CoverMixin, OverviewMixin, F
             buffer, pagesize=page_size,
             rightMargin=54, leftMargin=54,
             topMargin=60, bottomMargin=52,
+            **self._pdf_metadata(),
         )
         elements = []
 
@@ -135,12 +136,19 @@ class PDFReportGenerator(MarkingMixin, StylesMixin, CoverMixin, OverviewMixin, F
         # Table of contents
         self._render_toc(elements)
 
+        # The overview and attack graph summarise findings, so they appear only
+        # when the layout has a findings section (the content model already
+        # leaves out every kind the layout doesn't list, as the HTML report
+        # does): a text-only layout must not deliver finding titles, assets
+        # or the graph.
+        has_findings = self.doc.includes('FINDINGS')
+
         # Risk-overview dashboard (charts) — mirrors the interactive report
-        if _t(self.theme, 'show_risk_overview') is not False:
+        if has_findings and _t(self.theme, 'show_risk_overview') is not False:
             self._render_overview(elements)
 
         # Full-engagement attack graph (when small enough to read on a static page)
-        if _t(self.theme, 'show_attack_graph') is not False:
+        if has_findings and _t(self.theme, 'show_attack_graph') is not False:
             self._render_attack_graph_section(elements)
 
         # Sections
@@ -152,7 +160,9 @@ class PDFReportGenerator(MarkingMixin, StylesMixin, CoverMixin, OverviewMixin, F
         }
         for section in self.doc.sections:
             if section.page_break_before:
-                elements.append(PageBreak())
+                # Skipped when a page has just begun (e.g. right after the
+                # overview, which ends with its own break): no blank page.
+                elements.append(PageBreakIfNotEmpty())
             if section.kind in render:
                 render[section.kind](elements, section)
 
@@ -178,6 +188,26 @@ class PDFReportGenerator(MarkingMixin, StylesMixin, CoverMixin, OverviewMixin, F
         pdf_value = buffer.getvalue()
         buffer.close()
         return pdf_value
+
+    # Who generated the report, for the PDF's Author field. The route can
+    # set it (e.g. the user's name); otherwise the tool is named.
+    author: Optional[str] = None
+
+    def _pdf_metadata(self) -> dict:
+        """Document properties (what a viewer's title bar and Properties
+        show instead of "(anonymous)"). The title carries the banner when
+        the report is marked, like every other portion."""
+        from version import VERSION
+        d = self.doc
+        title = f'{d.engagement_name} — {d.title}' if d.engagement_name else d.title
+        if d.banner:
+            title = f'{d.banner.text} — {title}'
+        return dict(
+            title=title,
+            author=self.author or 'RedWire',
+            subject=f'{d.title} for {d.client}' if d.client else d.title,
+            creator=f'RedWire {VERSION}',
+        )
 
     def _cover_and_header(self, canvas, doc):
         """On the very first page, draw the cover; rely on platypus for the rest."""

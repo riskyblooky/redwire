@@ -50,7 +50,8 @@ import {
     Minimize2, Eye, Paperclip, X, Archive, ShieldAlert, MessageSquare, FileType2,
 } from 'lucide-react';
 import { cn, pluralize, formatBytes } from '@/lib/utils';
-import { useGenerateReport, useSaveReportToEngagement, type GenerateReportResult, type ReportFormat } from '@/lib/hooks/use-reports';
+import { useGenerateReport, useReportPreflight, useSaveReportToEngagement, type GenerateReportResult, type ReportFormat, type ReportPreflight } from '@/lib/hooks/use-reports';
+import Link from 'next/link';
 import { useReportDocxTemplates } from '@/lib/hooks/use-report-docx-templates';
 import { usePermission } from '@/lib/hooks/use-permissions';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
@@ -323,6 +324,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     // This preview is already saved (a second click would save a duplicate).
     const [savedPreview, setSavedPreview] = useState(false);
     const generatorRef = useRef<HTMLDivElement>(null);
+    const builderRef = useRef<HTMLDivElement>(null);
 
     // ── Report layouts CRUD ──
     const { data: layouts = [], isLoading: layoutsLoading, isError: layoutsFailed, error: layoutsError, refetch: refetchLayouts } = useReportLayouts(engagementId);
@@ -403,6 +405,8 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     const [selectedFindingIds, setSelectedFindingIds] = useState<Set<string> | null>(null); // null = all
     const [selectedTestcaseIds, setSelectedTestcaseIds] = useState<Set<string> | null>(null);
     const [selectedCleanupIds, setSelectedCleanupIds] = useState<Set<string> | null>(null);
+    const preflightFindingIds = useMemo(() => (selectedFindingIds ? Array.from(selectedFindingIds).sort() : undefined), [selectedFindingIds]);
+    const preflight = useReportPreflight(engagementId, selectedLayoutId, preflightFindingIds, canGenerateReport);
 
     // ── Dialogs ──
     const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -1064,7 +1068,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
             />
 
             {/* ─── Report Builder ─── */}
-            <Card className="border-slate-800 bg-slate-900/40 backdrop-blur-md overflow-hidden relative">
+            <Card ref={builderRef} className="border-slate-800 bg-slate-900/40 backdrop-blur-md overflow-hidden relative scroll-mt-24">
                 <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl -mr-32 -mt-32" />
                 <CardHeader>
                     <div className="flex items-center justify-between">
@@ -1692,29 +1696,21 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                     </CardContent>
                 </Card>
 
-                {/* Info Card */}
-                <Card className="border-slate-800 bg-slate-900/40 backdrop-blur-md border-l-4 border-l-amber-500/40">
-                    <CardHeader>
-                        <CardTitle className="text-sm font-bold text-amber-500 uppercase tracking-tight flex items-center gap-2">
-                            <AlertTriangle className="h-4 w-4" /> Pre-flight Check
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <p className="text-xs text-slate-400 leading-relaxed">
-                            Ensure all findings are reviewed and validated before generating the final report.
-                            The report will include all "Verified" and "Open" findings by default.
-                        </p>
-                        <Separator className="bg-slate-800/50" />
-                        <div className="space-y-3">
-                            <h5 className="text-[10px] font-bold text-slate-500 uppercase">Quick Tips</h5>
-                            <ul className="space-y-2 text-xs text-slate-400">
-                                <li className="flex items-start gap-2"><CheckCircle className="h-3 w-3 text-emerald-500 mt-0.5 shrink-0" /> Build your layout with text sections for intro, scope, conclusion, etc.</li>
-                                <li className="flex items-start gap-2"><CheckCircle className="h-3 w-3 text-emerald-500 mt-0.5 shrink-0" /> Add a Findings placeholder where findings should appear.</li>
-                                <li className="flex items-start gap-2"><CheckCircle className="h-3 w-3 text-emerald-500 mt-0.5 shrink-0" /> Save layouts as templates for reuse across engagements.</li>
-                            </ul>
-                        </div>
-                    </CardContent>
-                </Card>
+                {/* Pre-flight: computed from what the report will hold */}
+                <PreflightCard
+                    data={selectedLayoutId ? preflight.data : undefined}
+                    loading={!!selectedLayoutId && preflight.isLoading}
+                    failed={preflight.isError}
+                    isDirty={isDirty}
+                    engagementId={engagementId}
+                    onOpenSection={(sectionId) => {
+                        const idx = sections.findIndex(x => x.id === sectionId);
+                        if (idx < 0) return;
+                        setExpandedBuilder(false);
+                        setSelectedSectionIdx(idx);
+                        builderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                />
             </div>
 
             </TabsContent>
@@ -2014,6 +2010,118 @@ function ReportBuilderSkeleton() {
 const Separator = ({ className }: { className?: string }) => (
     <div className={cn("h-px w-full", className)} />
 );
+
+
+/** How many pre-flight warnings show before "N more". */
+const PREFLIGHT_SHOWN = 8;
+
+/** The Reporting tab's pre-flight check: which findings the report will hold
+ *  (by status) and what is left out, then cheap content warnings, each linked
+ *  to the record. Computed by POST /reports/preflight from the saved layout
+ *  and the current finding selection, with the same rules as generation. */
+function PreflightCard({ data, loading, failed, isDirty, engagementId, onOpenSection }: {
+    data?: ReportPreflight;
+    loading: boolean;
+    failed: boolean;
+    isDirty: boolean;
+    engagementId: string;
+    onOpenSection: (sectionId: string) => void;
+}) {
+    const [showAll, setShowAll] = useState(false);
+    const warnings = data?.warnings ?? [];
+    const shown = showAll ? warnings : warnings.slice(0, PREFLIGHT_SHOWN);
+    const leftOut = data
+        ? data.excluded_by_status.reduce((n, x) => n + x.count, 0) + data.excluded_by_selection + data.excluded_by_layout
+        : 0;
+    return (
+        <Card className="border-slate-800 bg-slate-900/40 backdrop-blur-md border-l-4 border-l-amber-500/40">
+            <CardHeader>
+                <CardTitle className="text-sm font-bold text-amber-500 uppercase tracking-tight flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4" /> Pre-flight Check
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 text-xs">
+                {!data && !loading && !failed && (
+                    <p className="text-slate-400">Select a layout to see what the report will hold.</p>
+                )}
+                {loading && <div className="space-y-2"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-4 w-1/2" /><Skeleton className="h-4 w-2/3" /></div>}
+                {failed && !data && <p className="text-red-400">Couldn’t run the pre-flight check.</p>}
+                {data && (
+                    <>
+                        {isDirty && (
+                            <p className="text-amber-400/80">Checks the saved layout. Save your changes to check them too.</p>
+                        )}
+                        <div className="space-y-1.5">
+                            <p className="text-slate-300">
+                                <span className="font-semibold text-white">{data.included}</span> {pluralize(data.included, 'finding')} will be included
+                            </p>
+                            {data.included_by_status.length > 0 && (
+                                <ul className="space-y-0.5 text-slate-400">
+                                    {data.included_by_status.map(x => (
+                                        <li key={x.status} className="flex justify-between gap-2"><span>{x.label}</span><span className="tabular-nums">{x.count}</span></li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                        {!data.has_findings_section && (
+                            <p className="text-amber-400/80">This layout has no Findings section, so the report holds no findings, risk overview or attack graph.</p>
+                        )}
+                        {leftOut > 0 && (
+                            <div className="space-y-1.5">
+                                <p className="text-slate-300">
+                                    <span className="font-semibold text-white">{leftOut}</span> left out
+                                </p>
+                                <ul className="space-y-0.5 text-slate-400">
+                                    {data.excluded_by_status.map(x => (
+                                        <li key={x.status} className="flex justify-between gap-2"><span>{x.label}</span><span className="tabular-nums">{x.count}</span></li>
+                                    ))}
+                                    {data.excluded_by_selection > 0 && (
+                                        <li className="flex justify-between gap-2"><span>Not selected</span><span className="tabular-nums">{data.excluded_by_selection}</span></li>
+                                    )}
+                                    {data.excluded_by_layout > 0 && (
+                                        <li className="flex justify-between gap-2"><span>No Findings section</span><span className="tabular-nums">{data.excluded_by_layout}</span></li>
+                                    )}
+                                </ul>
+                            </div>
+                        )}
+                        <Separator className="bg-slate-800/50" />
+                        {warnings.length === 0 ? (
+                            <p className="flex items-start gap-2 text-slate-400">
+                                <CheckCircle className="h-3 w-3 text-emerald-500 mt-0.5 shrink-0" />
+                                No placeholder text, and every included finding has a description and a remediation; Critical and High ones have evidence.
+                            </p>
+                        ) : (
+                            <div className="space-y-2">
+                                <h5 className="text-[10px] font-bold text-slate-500 uppercase">{warnings.length} {pluralize(warnings.length, 'warning')}</h5>
+                                <ul className="space-y-1.5">
+                                    {shown.map((w, i) => (
+                                        <li key={`${w.kind}-${w.finding_id ?? w.section_id ?? ''}-${i}`} className="flex items-start gap-2 text-slate-400">
+                                            <AlertTriangle className="h-3 w-3 text-amber-500 mt-0.5 shrink-0" />
+                                            {w.finding_id ? (
+                                                <Link href={`/findings/${w.finding_id}?engagementId=${engagementId}&tab=reporting`} className="hover:text-white hover:underline">
+                                                    {w.message}
+                                                </Link>
+                                            ) : w.section_id ? (
+                                                <button type="button" onClick={() => onOpenSection(w.section_id!)} className="text-left hover:text-white hover:underline">
+                                                    {w.message}
+                                                </button>
+                                            ) : <span>{w.message}</span>}
+                                        </li>
+                                    ))}
+                                </ul>
+                                {warnings.length > PREFLIGHT_SHOWN && (
+                                    <button type="button" onClick={() => setShowAll(v => !v)} className="text-slate-500 hover:text-white">
+                                        {showAll ? 'Show fewer' : `Show ${warnings.length - PREFLIGHT_SHOWN} more`}
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                    </>
+                )}
+            </CardContent>
+        </Card>
+    );
+}
 
 
 // ── Markdown Preview Component ──────────────────────────────────

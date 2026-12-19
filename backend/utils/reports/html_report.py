@@ -312,7 +312,9 @@ class HTMLReportGenerator:
             findings.append({
                 'id': f.ref, 'uid': str(getattr(src, 'id', '') or ''),
                 'sev': f.severity.lower(), 'status': f.status_group,
-                'slabel': self.finding_statuses.label(f.status) or _title_case(f.status) or 'Open',
+                # What the client reads (content.FindingItem.status_label):
+                # "Open" while the team still works on it, never "Draft".
+                'slabel': f.status_label,
                 # 'cvss' stays numeric for sorting (nominal for categorical
                 # models); 'num' says whether it is a real score to display.
                 'cvss': (round(float(src.cvss_score), 1) if src.cvss_score is not None else 0),

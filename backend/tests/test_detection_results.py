@@ -153,9 +153,11 @@ def test_reports_show_detection_once_assessed():
                   classification_suffix=None, custom_fields=None)
     eng = NS(id="e", name="E", client_name="C", report_title=None, classification_level=None,
              classification_suffix=None, start_date=None, end_date=None)
-    quiet = build_report_document(eng, [], [], [tc(1, "NOT_ASSESSED")], [])
+    layout = [NS(section_type="testcases", title="Tests", content="", classification_level=None,
+                 classification_suffix=None, page_break_before=False)]
+    quiet = build_report_document(eng, layout, [], [tc(1, "NOT_ASSESSED")], [])
     assert not quiet.shows_detection
-    doc = build_report_document(eng, [], [], [tc(1, "DETECTED"), tc(2, "NOT_DETECTED")], [])
+    doc = build_report_document(eng, layout, [], [tc(1, "DETECTED"), tc(2, "NOT_DETECTED")], [])
     assert doc.shows_detection and doc.testcases[1].detection == "Not Detected"
     assert doc.detection_summary == "1 detected · 0 partially detected · 1 not detected"
 

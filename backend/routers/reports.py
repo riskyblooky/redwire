@@ -87,7 +87,7 @@ from utils.reports import PDFReportGenerator, MarkdownReportGenerator, HTMLRepor
 from utils.storage import storage_service
 from utils.uploads import store_upload, content_disposition_attachment, read_upload_capped, sanitize_original_filename, MAX_EVIDENCE_BYTES, REPORT_EXPORT_MAX_EVIDENCE_BYTES
 
-from schemas.report import ReportSigningKey, SavedReport
+from schemas.report import ReportSigningKey, SavedReport, ReportPreflightRequest, ReportPreflight, PreflightStatusCount, PreflightWarning
 from schemas._field_limits import REPORT_LABEL
 from sqlalchemy.exc import IntegrityError
 from typing import Optional
@@ -112,6 +112,15 @@ async def _render(generator):
         return await asyncio.to_thread(generator.generate)
 
 
+def _placeholder_section_titles(sections) -> list:
+    """Titles of the layout's text sections that still hold template
+    placeholder text (content.has_placeholder)."""
+    from utils.reports.content import has_placeholder
+    return [s.title or "Untitled section" for s in sections
+            if getattr(s.section_type, "value", s.section_type) == SectionType.TEXT.value
+            and has_placeholder(s.content)]
+
+
 def _sha(content) -> str:
     from utils.reports.report_signing import sha256_hex
     return sha256_hex(content.encode("utf-8") if isinstance(content, str) else content)
@@ -127,6 +136,89 @@ async def get_report_signing_key(current_user: User = Depends(get_current_user))
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                             detail="Report signing is not configured (REPORT_SIGNING_KEY).")
     return info
+
+@router.post("/preflight", response_model=ReportPreflight)
+async def report_preflight(
+    body: ReportPreflightRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """What a report generated now with this layout and selection would hold:
+    findings included and left out (by status), and cheap content checks
+    (placeholder text, Critical / High findings with no evidence, findings
+    with no description or remediation). Uses the same rules as /generate."""
+    from utils.reports.content import finding_sort_key, has_placeholder, _v
+    from utils.status_roles import finding_statuses as _load_statuses
+
+    if not (await db.execute(select(Engagement.id).where(Engagement.id == body.engagement_id))).scalar_one_or_none():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Engagement not found")
+    await require_engagement_perm(current_user, body.engagement_id, Permission.REPORT_GENERATE, db,
+                                  action="generate reports")
+    layout = (await db.execute(
+        select(ReportLayout)
+        .where(ReportLayout.id == body.layout_id, ReportLayout.engagement_id == body.engagement_id)
+        .options(selectinload(ReportLayout.sections))
+    )).scalar_one_or_none()
+    if not layout:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report layout not found for this engagement")
+    sections = sorted(layout.sections, key=lambda s: s.sort_order)
+    has_findings = any(_v(s.section_type).upper() == "FINDINGS" for s in sections)
+
+    statuses = await _load_statuses(db)
+    findings = list((await db.execute(
+        select(Finding).where(Finding.engagement_id == body.engagement_id)
+        .options(selectinload(Finding.evidence))
+    )).scalars().all())
+
+    chosen = set(body.finding_ids) if body.finding_ids is not None else None
+    skip_sev = {str(x).upper() for x in body.exclude_severities}
+    included, by_selection, by_layout = [], 0, 0
+    excluded_counts: dict = {}
+    for f in findings:
+        if f.status in statuses.excluded:
+            excluded_counts[f.status] = excluded_counts.get(f.status, 0) + 1
+        elif _v(f.severity).upper() in skip_sev or (chosen is not None and str(f.id) not in chosen):
+            by_selection += 1
+        elif not has_findings:
+            by_layout += 1
+        else:
+            included.append(f)
+    included.sort(key=finding_sort_key)
+
+    def _counts(pairs):
+        order = {k: i for i, k in enumerate(statuses.keys)}
+        return [PreflightStatusCount(status=k or "", label=statuses.label(k), count=n)
+                for k, n in sorted(pairs.items(), key=lambda kv: (order.get(kv[0], len(order)), kv[0] or ""))]
+
+    included_counts: dict = {}
+    for f in included:
+        included_counts[f.status] = included_counts.get(f.status, 0) + 1
+
+    warnings = []
+    for s in sections:
+        if _v(s.section_type).upper() == "TEXT" and has_placeholder(s.content):
+            warnings.append(PreflightWarning(
+                kind="placeholder", section_id=s.id,
+                message=f"“{s.title or 'Untitled section'}” still has template placeholder text."))
+    for i, f in enumerate(included, 1):
+        ref, title = f"F{i:02d}", f.title or "Untitled"
+        sev = _v(f.severity).upper()
+        if sev in ("CRITICAL", "HIGH") and not any(e.include_in_report for e in (f.evidence or [])):
+            warnings.append(PreflightWarning(
+                kind="no_evidence", finding_id=f.id,
+                message=f"{ref} {title}: {sev.title()} finding with no evidence in the report."))
+        missing = [label for label, val in (("description", f.description), ("remediation", f.mitigations))
+                   if not (val or "").strip()]
+        if missing:
+            warnings.append(PreflightWarning(
+                kind="missing_fields", finding_id=f.id,
+                message=f"{ref} {title}: no {' and no '.join(missing)}."))
+
+    return ReportPreflight(
+        has_findings_section=has_findings, included=len(included),
+        included_by_status=_counts(included_counts), excluded_by_status=_counts(excluded_counts),
+        excluded_by_selection=by_selection, excluded_by_layout=by_layout, warnings=warnings)
+
 
 @router.post("/generate", response_class=Response, responses={200: {"content": {
     "application/pdf": {}, "text/markdown": {}, "text/html": {}, "application/zip": {},
@@ -251,11 +343,15 @@ async def _do_generate_report(
     detection = await _load_detection(db)
     if statuses.excluded:
         findings_query = findings_query.where(Finding.status.not_in(list(statuses.excluded)))
-    findings_result = await db.execute(findings_query)
+    findings_result = await db.execute(findings_query.order_by(Finding.created_at, Finding.id))
     findings = list(findings_result.scalars().all())
     if config.finding_ids is not None:
         finding_id_set = set(config.finding_ids)
         findings = [f for f in findings if str(f.id) in finding_id_set]
+    # The report's order (most severe, highest score, oldest, id), so every
+    # format and the JSON export list findings the same way every time.
+    from utils.reports.content import finding_sort_key
+    findings.sort(key=finding_sort_key)
 
     # 4b. Report-visible finding custom fields (show_in_report only). Passed
     # into the generators so per-finding cards render them; DB-free generators
@@ -367,6 +463,23 @@ async def _do_generate_report(
             if warn_count:
                 marking_warning_headers["X-Marking-Warnings"] = str(warn_count)
 
+    # 6d. Things the author should know before this goes out (X-Report-Warning,
+    # shown as a toast): template placeholder text left in a text section.
+    report_warnings = []
+    placeholder_titles = _placeholder_section_titles(sections)
+    if placeholder_titles:
+        report_warnings.append(
+            f"Placeholder text is still in {len(placeholder_titles)} section"
+            f"{'s' if len(placeholder_titles) != 1 else ''} ({', '.join(placeholder_titles[:5])}"
+            f"{'…' if len(placeholder_titles) > 5 else ''}). Replace it before sending the report.")
+
+    def _warning_headers():
+        if not report_warnings:
+            return {}
+        # Header values are latin-1; keep them ASCII.
+        return {"X-Report-Warning": " ".join(report_warnings).replace("…", "...")
+                .encode("ascii", "replace").decode()}
+
     # 7. Generate Report
     safe_name = engagement.name.replace(' ', '_').replace('/', '_')
 
@@ -432,6 +545,8 @@ async def _do_generate_report(
 
     if config.report_format == ReportFormat.PDF:
         generator = PDFReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection)
+        # PDF Author metadata: who generated it (was "(anonymous)").
+        generator.author = current_user.full_name or current_user.username
         pdf_content = await _render(generator)
         await _announce_generated(pdf_content)
         filename = f"Report_{safe_name}.pdf"
@@ -439,7 +554,7 @@ async def _do_generate_report(
             content=pdf_content,
             media_type="application/pdf",
             headers={"Content-Disposition": content_disposition_attachment(filename),
-                     "X-Report-SHA256": _sha(pdf_content), **marking_warning_headers}
+                     "X-Report-SHA256": _sha(pdf_content), **marking_warning_headers, **_warning_headers()}
         )
 
     elif config.report_format == ReportFormat.MARKDOWN:
@@ -451,7 +566,7 @@ async def _do_generate_report(
             content=md_content,
             media_type="text/markdown",
             headers={"Content-Disposition": content_disposition_attachment(filename),
-                     "X-Report-SHA256": _sha(md_content), **marking_warning_headers}
+                     "X-Report-SHA256": _sha(md_content), **marking_warning_headers, **_warning_headers()}
         )
 
     elif config.report_format == ReportFormat.HTML:
@@ -464,7 +579,8 @@ async def _do_generate_report(
             media_type="text/html",
             headers={"Content-Disposition": content_disposition_attachment(filename),
                      "X-Report-SHA256": generator.file_sha256,
-                     "X-Report-Id": generator.manifest["report_id"], **marking_warning_headers}
+                     "X-Report-Id": generator.manifest["report_id"], **marking_warning_headers,
+                     **_warning_headers()}
         )
 
     elif config.report_format == ReportFormat.DOCX:
@@ -494,14 +610,13 @@ async def _do_generate_report(
                                     detail="The Word template's file is missing from storage")
         # A marking profile applies but the template prints no marking field:
         # the report comes out unmarked, so say so (X-Report-Warning).
-        report_warning_headers = {}
         if marking_profile and (marking_profile.levels or []):
             from utils.reports.word.validate import template_has_marking_fields
             if not await asyncio.to_thread(template_has_marking_fields, template_bytes):
                 which = f"The Word template '{tpl_row.name}'" if tpl_row else "The Word template"
-                report_warning_headers["X-Report-Warning"] = (
+                report_warnings.insert(0,
                     f"{which} prints no classification markings (no marking.* or .mark field), so this "
-                    "report is unmarked although a marking profile applies.").encode("ascii", "replace").decode()
+                    "report is unmarked although a marking profile applies.")
         client_row = None
         if engagement.client_id:
             client_row = (await db.execute(select(Client).where(Client.id == engagement.client_id))).scalar_one_or_none()
@@ -527,7 +642,7 @@ async def _do_generate_report(
             media_type=DOCX_MIME,
             headers={"Content-Disposition": content_disposition_attachment(filename),
                      "X-Report-SHA256": _sha(docx_content), **marking_warning_headers,
-                     **report_warning_headers}
+                     **_warning_headers()}
         )
 
     elif config.report_format in (ReportFormat.JSON_ZIP, ReportFormat.JSON_LAYOUT_ZIP):
@@ -588,6 +703,7 @@ async def _do_generate_report(
                     "title": f.title,
                     "severity": f.severity.value if f.severity else None,
                     "status": f.status or None,
+                    "status_label": statuses.report_label(f.status),
                     "category": f.category,
                     "classification": finding_cls[f.id],
                     "custom_fields": f.custom_fields or {},
@@ -821,7 +937,9 @@ async def _do_generate_report(
         return StreamingResponse(
             _stream_spooled_zip(spooled),
             media_type="application/zip",
-            headers={"Content-Disposition": content_disposition_attachment(filename)},
+            # Only the layout export carries the sections' text.
+            headers={"Content-Disposition": content_disposition_attachment(filename),
+                     **(_warning_headers() if config.report_format == ReportFormat.JSON_LAYOUT_ZIP else {})},
         )
 
     raise HTTPException(

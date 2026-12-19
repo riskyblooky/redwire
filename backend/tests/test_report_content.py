@@ -42,9 +42,9 @@ def test_testcases_are_a_tree_with_matching_refs():
     doc = build_report_document(_engagement(), _SECTIONS, [], [child, parent, other])
     rows = [(t.ref, t.number, t.title, t.parent_ref, t.status_label) for t in doc.testcases]
     assert rows == [
-        ("T1", "1", "Another", None, "Executed"),
-        ("T2", "2", "Parent", None, "Pass"),
-        ("T3", "2.1", "Child", "T2", "Not Executed"),
+        ("T1", "1", "Another", None, "Executed · no verdict"),
+        ("T2", "2", "Parent", None, "Attack succeeded"),
+        ("T3", "2.1", "Child", "T2", "Not executed"),
     ]
     assert doc.testcase_summary == {"total": 3, "executed": 2, "passed": 1, "failed": 0,
                                    "detected": 0, "partial": 0, "missed": 0}

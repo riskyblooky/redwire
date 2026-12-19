@@ -30,6 +30,7 @@ ACME engaged us for **two weeks**. alert(1) Key risks:
 ### F01: TLP:AMBER SQL injection in search
 
 - **Severity:** CRITICAL
+- **Status:** Open
 - **Affected Asset(s):** portal.acme.test, dc01
 - **CVSS 3.1:** 9.8  |  CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H
 
@@ -68,6 +69,7 @@ https://owasp.org/www-community/attacks/SQL_Injection
 ### F02: TLP:GREEN Kerberoastable service account &lt;svc_sql>
 
 - **Severity:** HIGH
+- **Status:** Confirmed
 - **Affected Asset(s):** dc01
 
 #### Description
@@ -83,6 +85,7 @@ Rotate to a gMSA.
 ### F03: TLP:GREEN SMB signing not required
 
 - **Severity:** MEDIUM
+- **Status:** Open
 - **Affected Asset(s):** dc01
 
 #### Description
@@ -94,6 +97,7 @@ Relay is possible.
 ### F04: TLP:GREEN Missing HSTS
 
 - **Severity:** LOW
+- **Status:** Open
 - **Affected Asset(s):** portal.acme.test
 
 #### Description
@@ -105,6 +109,7 @@ No `Strict-Transport-Security` header.
 ### F05: TLP:CLEAR Verbose server banner
 
 - **Severity:** INFO
+- **Status:** Fix Pending Retest
 - **Affected Asset(s):** portal.acme.test
 
 #### Description
@@ -116,17 +121,17 @@ The `Server` header discloses *nginx 1.24.0*.
 
 ## TLP:CLEAR Test Cases
 
-3 test cases · 2 executed · 1 passed · 1 failed
+3 test cases · 2 executed · 1 attack succeeded · 1 blocked
 
-| Mark | # | Title | Category | Status |
+| Mark | # | Title | Category | Result |
 |------|---|-------|----------|--------|
-| TLP:GREEN | 1 | Kerberoasting | AD | Not Executed |
-| TLP:GREEN | 2 | Input validation | Web | Fail |
-| TLP:CLEAR | 2.1 | SQLi in search | Web | Pass |
+| TLP:GREEN | 1 | Kerberoasting | AD | Not executed |
+| TLP:GREEN | 2 | Input validation | Web | Attack blocked |
+| TLP:CLEAR | 2.1 | SQLi in search | Web | Attack succeeded |
 
 ### 1 TLP:GREEN Kerberoasting
 
-- **Status:** Not Executed
+- **Result:** Not executed
 - **Category:** AD
 
 #### Description
@@ -135,12 +140,12 @@ Request TGS for SPN accounts.
 
 ### 2 TLP:GREEN Input validation
 
-- **Status:** Fail
+- **Result:** Attack blocked
 - **Category:** Web
 
 ### 2.1 TLP:CLEAR SQLi in search
 
-- **Status:** Pass
+- **Result:** Attack succeeded
 - **Category:** Web
 - **Discovered Findings:** F01 SQL injection in search (Critical)
 

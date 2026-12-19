@@ -27,4 +27,4 @@ def test_backslash_escapes_are_literal():
 def test_real_emphasis_still_renders():
     assert rl("_a_ *b* **c** __d__ H~2~O x^2^") == \
         "<i>a</i> <i>b</i> <b>c</b> <b>d</b> H<sub>2</sub>O x<sup>2</sup>"
-    assert rl("**bold `co_de`**") == '<b>bold <font name="Courier">co_de</font></b>'
+    assert rl("**bold `co_de`**") == '<b>bold <font name="RW-Mono">co_de</font></b>'

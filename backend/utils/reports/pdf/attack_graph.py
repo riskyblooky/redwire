@@ -2,9 +2,11 @@
 from reportlab.lib import colors
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch
-from reportlab.platypus import PageBreak, Paragraph, Spacer, Table, TableStyle
+from reportlab.platypus import PageBreakIfNotEmpty, Spacer, Table, TableStyle
 from utils.reports.content import TESTCASE_STATUS_LABELS, _v, testcase_status
 from utils.reports.common import _chain_component, _resolve_chain_edges, _t
+from utils.reports.pdf.fonts import Paragraph, label_strings
+from utils.reports.pdf.text import _bold_font
 
 
 class AttackGraphMixin:
@@ -234,7 +236,7 @@ class AttackGraphMixin:
         return layer
 
     def _draw_node(self, group, n, NW, NH, compact):
-        from reportlab.graphics.shapes import Rect, String, Circle
+        from reportlab.graphics.shapes import Rect, Circle
         col = self._node_color(n)
         x, y = n['x'], n['y']
         muted = _t(self.theme, 'muted_text_color')
@@ -248,12 +250,13 @@ class AttackGraphMixin:
         if n['type'] == 'testcase' and n.get('status'):
             top = f'{did} · {n["status"]}' if did else n['status']
         if top:
-            group.add(String(x + 20, y + NH - 12.5, top, fontSize=6.3, fontName='Helvetica-Bold',
-                             fillColor=colors.HexColor(muted)))
+            for st in label_strings(x + 20, y + NH - 12.5, top, _bold_font(self._theme_font()), 6.3,
+                                    fillColor=colors.HexColor(muted)):
+                group.add(st)
         lim = 20 if compact else 24
         lbl = n['label'] if len(n['label']) <= lim else n['label'][:lim - 1] + '…'
-        group.add(String(x + 8, y + 6, lbl, fontSize=7.4,
-                         fillColor=colors.HexColor(body)))
+        for st in label_strings(x + 8, y + 6, lbl, self._theme_font(), 7.4, fillColor=colors.HexColor(body)):
+            group.add(st)
 
     def _draw_edge(self, group, a, b, kind, NW, NH):
         from reportlab.graphics.shapes import Path
@@ -315,7 +318,7 @@ class AttackGraphMixin:
             'test&#8594;finding <b>discovered</b> · finding&#8943;asset <b>impacts</b> · &#8594;<b>cleanup</b>',
             ParagraphStyle(name='_gle', parent=self.styles['Normal'], fontSize=7.3,
                            textColor=colors.HexColor(muted), leading=10))
-        t = Table([cells + [edgep]], colWidths=[0.9 * inch] * 4 + [2.9 * inch])
+        t = Table([cells + [edgep]], colWidths=self._cols(*[0.9 * inch] * 4, 2.9 * inch))
         t.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
                                ('LEFTPADDING', (0, 0), (-1, -1), 0),
                                ('TOPPADDING', (0, 0), (-1, -1), 2), ('BOTTOMPADDING', (0, 0), (-1, -1), 2)]))
@@ -339,12 +342,14 @@ class AttackGraphMixin:
         max_rows = max((len(v) for v in cols.values()), default=1)
         if max_rows > 12:
             return
-        elements.append(PageBreak())
+        # Its own page, unless one has just begun (the risk overview ends
+        # with a page break: two breaks in a row printed a blank page).
+        elements.append(PageBreakIfNotEmpty())
         elements.append(self._section_header_table('ATTACK GRAPH', None))
         elements.append(Spacer(1, 12))
         elements.append(self._graph_legend())
         elements.append(Spacer(1, 14))
-        d = self._graph_drawing(nodes, edges, avail_w=6.5 * inch, compact=False)
+        d = self._graph_drawing(nodes, edges, avail_w=self._content_width(), compact=False)
         if d is not None:
             elements.append(d)
         elements.append(Spacer(1, 24))

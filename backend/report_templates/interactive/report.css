@@ -318,8 +318,9 @@ table.data tbody tr:hover td, table.data tr:hover td{background:var(--surface-2)
 .tc-item:first-child{border-top:0}
 .tcstat{display:inline-flex; align-items:center; gap:6px; font-size:10.5px; font-weight:700; padding:3px 9px; border-radius:20px; text-transform:uppercase; letter-spacing:.03em; white-space:nowrap; margin-top:1px}
 .tcstat::before{content:""; width:7px;height:7px;border-radius:50%; background:currentColor}
-.tcstat.pass{color:var(--ok); background:color-mix(in srgb,var(--ok) 15%,transparent)}
-.tcstat.fail{color:var(--sev-critical); background:color-mix(in srgb,var(--sev-critical) 15%,transparent)}
+/* pass = the attack succeeded (the client's problem), fail = it was blocked */
+.tcstat.pass{color:var(--sev-critical); background:color-mix(in srgb,var(--sev-critical) 15%,transparent)}
+.tcstat.fail{color:var(--ok); background:color-mix(in srgb,var(--ok) 15%,transparent)}
 .tcstat.exec{color:var(--sev-low); background:color-mix(in srgb,var(--sev-low) 15%,transparent)}
 .tc-meta{font-size:12px; color:var(--ink-muted); margin-top:3px; font-family:var(--font-mono)}
 .tcstat.notrun{color:var(--ink-muted); background:var(--surface-2)}

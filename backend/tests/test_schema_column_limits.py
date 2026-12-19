@@ -107,6 +107,7 @@ NO_MODEL = {
     "QueryPreviewRequest": "query preview, not persisted",
     "RecoveryCodesRegenerateRequest": "password + TOTP check",
     "ReportConfiguration": "report request, not persisted",
+    "ReportPreflightRequest": "report pre-flight request, not persisted",
     "ResetPasswordRequest": "token + password, stored hashed",
     "RetentionUpdate": "site setting",
     "RunbookApply": "apply envelope",

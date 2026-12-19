@@ -48,3 +48,39 @@ class ReportSigningKey(ResponseModel):
     key_id: str
     public_key: str          # base64 of the 32-byte Ed25519 public key
     public_key_pem: str
+
+
+class ReportPreflightRequest(BaseModel):
+    """What the Reporting tab is about to generate: the same layout and item
+    selection as the generate request."""
+    engagement_id: str = Field(..., max_length=UUID_FIELD)
+    layout_id: str = Field(..., max_length=UUID_FIELD)
+    exclude_severities: List[str] = []
+    finding_ids: Optional[List[str]] = None      # None = all
+
+
+class PreflightStatusCount(ResponseModel):
+    status: str          # status key
+    label: str           # the configured label, as the app shows it
+    count: int
+
+
+class PreflightWarning(ResponseModel):
+    # placeholder | no_evidence | missing_fields
+    kind: str
+    message: str
+    finding_id: Optional[str] = None
+    section_id: Optional[str] = None
+
+
+class ReportPreflight(ResponseModel):
+    """Which findings the report will hold, and cheap checks on its content."""
+    has_findings_section: bool
+    included: int
+    included_by_status: List[PreflightStatusCount]
+    # Left out by status role (Withdrawn), by the item selection or severity
+    # filter, or because the layout has no Findings section.
+    excluded_by_status: List[PreflightStatusCount]
+    excluded_by_selection: int
+    excluded_by_layout: int
+    warnings: List[PreflightWarning]

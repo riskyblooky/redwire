@@ -97,7 +97,11 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
         findings.append({
             'ref': f.ref, 'title': clean(f.title), 'severity': f.severity,
             'severity_label': f.severity.title(), 'severity_color': sev_color(f.severity),
-            'status': clean(f.status), 'status_label': clean(statuses.label(f.status)) if f.status else '',
+            # status_label is what the client reads ("Open" while in work,
+            # never the internal "Draft"); internal_status_label is the
+            # configured name, for internal-only templates.
+            'status': clean(f.status), 'status_label': clean(f.status_label),
+            'internal_status_label': clean(statuses.label(f.status)) if f.status else '',
             'status_group': clean(f.status_group),
             'score': {'label': clean(score.get('label')), 'numeric': bool(score.get('numeric')),
                       'value': score.get('score'), 'outcome': clean(score.get('outcome')),
@@ -153,10 +157,13 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
     # Counts over what this report contains.
     sev_counts = {s: 0 for s in SEVERITY_ORDER}
     status_counts: dict[str, int] = {}
+    status_label_counts: dict[str, list] = {}   # client label → [first status key, count]
     group_counts = {g: 0 for g in _STATUS_GROUPS}
     for f in findings:
         sev_counts[f['severity']] = sev_counts.get(f['severity'], 0) + 1
         status_counts[f['status']] = status_counts.get(f['status'], 0) + 1
+        row = status_label_counts.setdefault(f['status_label'], [f['status'], 0])
+        row[1] += 1
         group_counts[f['status_group']] = group_counts.get(f['status_group'], 0) + 1
     tc_status = [t['status'] for t in testcases]
     tc_out = [t['detection_outcome'] for t in testcases]
@@ -207,8 +214,10 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
             'severity_rows': [{'severity': s, 'label': s.title(), 'count': sev_counts[s],
                                'color': sev_color(s)} for s in SEVERITY_ORDER],
             'status': status_counts,
-            'status_rows': [{'status': k, 'label': clean(statuses.label(k)) if k else '', 'count': n}
-                            for k, n in status_counts.items()],
+            # One row per status as the client reads it (Draft and In Review
+            # both read "Open", so they share a row).
+            'status_rows': [{'status': k, 'label': label, 'count': n}
+                            for label, (k, n) in status_label_counts.items()],
             'status_group': group_counts,
             'testcases': {
                 'total': len(testcases), 'executed': executed,

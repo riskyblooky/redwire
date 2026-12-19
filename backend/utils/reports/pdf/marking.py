@@ -1,9 +1,9 @@
 """PDF report — portion-marking helpers: banners, heading and table marks, cover marking block."""
 from reportlab.lib import colors
 from reportlab.lib.styles import ParagraphStyle
-from reportlab.platypus import Paragraph
 from utils.reports.content import Mark, NO_MARK
 from utils.reports.common import _escape_xml, _t
+from utils.reports.pdf.fonts import Paragraph, draw_string
 from utils.reports.pdf.text import _bold_font
 
 
@@ -56,7 +56,7 @@ class MarkingMixin:
             return [], []
         top = best.level
         mark = _escape_xml(best.token)
-        font_b = _bold_font(_t(self.theme, 'font_family'))
+        font_b = _bold_font(self._theme_font())
         align_map = {'LEFT': 0, 'CENTER': 1, 'RIGHT': 2}
         above, below, seen = [], [], set()
         for anchor in self.marking.table_anchors:
@@ -78,7 +78,7 @@ class MarkingMixin:
         if not mark_raw:
             return [], []
         mark = _escape_xml(mark_raw)
-        font_b = _bold_font(_t(self.theme, 'font_family'))
+        font_b = _bold_font(self._theme_font())
         align_map = {'LEFT': 0, 'CENTER': 1, 'RIGHT': 2}
         above, below, seen = [], [], set()
         for a in anchors:
@@ -98,7 +98,7 @@ class MarkingMixin:
 
     def _row_mark_cell(self, mark: Mark = NO_MARK, header=False):
         """A leading per-row mark cell for marked tables."""
-        font_b = _bold_font(_t(self.theme, 'font_family'))
+        font_b = _bold_font(self._theme_font())
         if header:
             txt, color = 'MARK', colors.white
         else:
@@ -124,7 +124,7 @@ class MarkingMixin:
             return
         text, bg, fg = b
         W, H = doc.pagesize
-        font_b = _bold_font(_t(self.theme, 'font_family'))
+        font_b = _bold_font(self._theme_font())
         canvas.saveState()
         if self.marking.banner_top_and_bottom:
             for y in (H - 16, 4):
@@ -132,7 +132,7 @@ class MarkingMixin:
                 canvas.rect(0, y, W, 14, fill=1, stroke=0)
                 canvas.setFillColor(colors.HexColor(fg))
                 canvas.setFont(font_b, 9)
-                canvas.drawCentredString(W / 2.0, y + 3, text)
+                draw_string(canvas, W / 2.0, y + 3, text, font_b, 9, 'center')
         else:
             # TLP: centered chip top + bottom (header + footer), at the page edges
             # so it clears the header zones and the footer page number.
@@ -143,7 +143,7 @@ class MarkingMixin:
                 canvas.setFillColor(colors.HexColor(bg))
                 canvas.rect(cx - tw / 2 - 6, y - 3, tw + 12, 14, fill=1, stroke=0)
                 canvas.setFillColor(colors.HexColor(fg))
-                canvas.drawCentredString(cx, y, text)
+                draw_string(canvas, cx, y, text, font_b, 9, 'center')
         canvas.restoreState()
 
     def _draw_cover_marking(self, canvas, doc, font, font_b):
@@ -163,7 +163,7 @@ class MarkingMixin:
                 canvas.setFillColor(colors.HexColor(bg))
                 canvas.rect(x, y, tw + 10, 12, fill=1, stroke=0)
                 canvas.setFillColor(colors.HexColor(fg))
-                canvas.drawString(x + 5, y + 3, label)
+                draw_string(canvas, x + 5, y + 3, label, font_b, 7)
                 x += tw + 18
                 if x > W - 80:
                     break
@@ -183,4 +183,4 @@ class MarkingMixin:
             if line.strip():
                 lines.append(line.strip())
             for i, ln in enumerate(lines[:3]):
-                canvas.drawString(54, (H * 0.20) - 14 - (i * 9), ln)
+                draw_string(canvas, 54, (H * 0.20) - 14 - (i * 9), ln, font, 7)
