@@ -465,7 +465,12 @@ async def test_too_large_report_is_refused_with_advice(client, db_session, make_
     from tests.factories import _make_engagement
     import utils.reports.paged as paged
     monkeypatch.delenv("PDF_ENGINE_FORCE", raising=False)
-    monkeypatch.setattr(paged, "RENDER_MAX_RSS_MB", 40)       # below any render
+    import utils.reports.isolated as isolated
+    # Deterministic: a 1 MB ceiling any child exceeds at once, checked every
+    # 5 ms (the default 0.5 s poll can miss a render that finishes sooner,
+    # as on a fast CI runner).
+    monkeypatch.setattr(paged, "RENDER_MAX_RSS_MB", 1)
+    monkeypatch.setattr(isolated, "WATCH_INTERVAL_S", 0.005)
     admin = await make_user(role="admin")
     eng = await _make_engagement(db_session, name="Big", client_name="Acme")
     layout = await _layout(db_session, eng)
