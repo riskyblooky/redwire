@@ -1,0 +1,24 @@
+{#- The cover: its own named page (dark background, no header or footer
+    zones). The theme's footer label is left out when the report is marked:
+    the banner carries the classification. -#}
+<section class="rw-cover">
+{% if v.cover.logo %}<img class="rw-cover-logo" src="rw-asset:logo" alt="">{% endif %}
+<div class="rw-cover-main">
+<p class="rw-cover-title">{{ v.cover.title }}</p>
+{% if v.cover.subtitle %}<p class="rw-cover-subtitle">{{ v.cover.subtitle }}</p>{% endif %}
+<div class="rw-cover-rule"></div>
+{% if v.cover.engagement %}<p class="rw-cover-engagement">{{ v.cover.engagement }}</p>{% endif %}
+<p class="rw-cover-client">CLIENT: {{ v.cover.client|upper }}</p>
+{% if v.cover.type %}<p class="rw-cover-type">{{ v.cover.type }}</p>{% endif %}
+{% if v.cover.reference or v.cover.version %}<p class="rw-cover-meta">
+{%- if v.cover.reference %}REF: {{ v.cover.reference }}{% endif %}
+{%- if v.cover.reference and v.cover.version %}   |   {% endif %}
+{%- if v.cover.version %}VERSION: {{ v.cover.version }}{% endif %}</p>{% endif %}
+</div>
+<div class="rw-cover-foot">
+{% if v.cover.legend %}<p class="rw-cover-legend-label">CLASSIFICATION LEGEND</p>
+<p class="rw-cover-legend">{% for lg in v.cover.legend %}<span class="rw-chip {{ lg.cls }}">{{ lg.name }}</span> {% endfor %}</p>{% endif %}
+{% if v.cover.distribution %}<p class="rw-cover-distribution">{{ v.cover.distribution }}</p>{% endif %}
+<p class="rw-cover-band">{% if v.cover.label %}<span class="rw-cover-label">&#9679; {{ v.cover.label }} &#9679;</span>{% endif %}<span class="rw-cover-date">{{ v.cover.date }}</span></p>
+</div>
+</section>

@@ -110,7 +110,10 @@ services:
         GIT_COMMIT: ${GIT_COMMIT:-}
         BUILD_TIME: ${BUILD_TIME:-}
     image: redwire-backend:latest
-    mem_limit: 1536m
+    # Two web workers (~500-600 MB) plus one report render in its own
+    # process, capped at PDF_RENDER_MAX_RSS_MB (900 MB) by the render
+    # watchdog (docs/report-engine-weasyprint.md 3.5, decision 1).
+    mem_limit: 2048m
     container_name: redwire-backend
     logging: *default-logging
     # Everything in .env reaches the backend, so optional settings the code

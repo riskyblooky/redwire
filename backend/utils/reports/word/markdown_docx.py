@@ -1,7 +1,7 @@
 """Author markdown → real Word content (paragraphs, runs, tables, pictures).
 
 The markdown is rendered with the same parser and settings as the HTML
-report (``html_report._markdown_without_raw_html``: GFM tables, fenced code,
+report (``richtext.markdown_without_raw_html``: GFM tables, fenced code,
 strikethrough, task lists, footnotes, raw HTML switched off), and the
 resulting element tree is walked into python-docx objects. Nothing from the
 markdown is copied into the output as XML: every piece of text goes through
@@ -141,7 +141,7 @@ class MarkdownConverter:
 
     # ── entry point ───────────────────────────────────────────────────────
     def to_xml(self, text: str) -> str:
-        from utils.reports.html_report import _markdown_without_raw_html
+        from utils.reports.richtext import markdown_without_raw_html as _markdown_without_raw_html
         import lxml.html
 
         if self._subdoc is None:

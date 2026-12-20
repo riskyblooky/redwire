@@ -91,7 +91,9 @@ VARIABLES: list[tuple[str, str, str, Any]] = [
     ("marking.banner_text_color", "text", "Banner text colour, hex without '#'.", "FFFFFF"),
     ("marking.distribution_statement", "text", "Distribution statement from the profile ('' when none).", "Distribution authorized to ACME only."),
     ("marking.default_mark", "text", "The engagement-default portion mark, for tables and summaries ('' when none).", "(U)"),
+    ("marking.default_mark_color", "text", "Colour of the default mark's level, hex without '#' ('' when none).", "007A33"),
     ("marking.structural_mark", "text", "The mark for unmarked structural headings ('' when none).", "(U)"),
+    ("marking.structural_mark_color", "text", "Colour of the structural mark's level, hex without '#' ('' when none).", "007A33"),
 
     # ── layout sections ─────────────────────────────────────────────────────
     ("sections", "list", "The report layout's sections, in layout order.", None),
@@ -99,7 +101,9 @@ VARIABLES: list[tuple[str, str, str, Any]] = [
     ("sections[].title", "text", "Section title.", "Executive Summary"),
     ("sections[].content", "rich", "Section body (TEXT sections; empty for the others).", "Overall the estate is **well defended**."),
     ("sections[].mark", "text", "Portion mark of the section content ('' when none).", "(U)"),
+    ("sections[].mark_color", "text", "Colour of that mark's level, hex without '#' ('' when none).", "007A33"),
     ("sections[].heading_mark", "text", "Mark for the section heading ('' when none).", "(U)"),
+    ("sections[].heading_mark_color", "text", "Colour of the heading mark's level, hex without '#' ('' when none).", "007A33"),
     ("sections[].page_break_before", "bool", "The layout asks for a page break before this section.", False),
 
     # ── findings ────────────────────────────────────────────────────────────
@@ -141,9 +145,11 @@ VARIABLES: list[tuple[str, str, str, Any]] = [
     ("findings[].evidence[].description", "text", "Evidence description ('' when none).", "Hydra output"),
     ("findings[].evidence[].filename", "text", "Original file name.", "hydra.png"),
     ("findings[].evidence[].mark", "text", "Portion mark ('' when none).", "(U)"),
+    ("findings[].evidence[].mark_color", "text", "Colour of that mark's level, hex without '#' ('' when none).", "007A33"),
     ("findings[].evidence[].is_image", "bool", "True for image evidence.", True),
     ("findings[].evidence[].image", "image", "The image, page width (never enlarged); None for non-images. Use image(e, 3) for a 3-inch width.", "<image>"),
     ("findings[].mark", "text", "Portion mark ('' when none).", "(S//NF)"),
+    ("findings[].mark_color", "text", "Colour of that mark's level, hex without '#' ('' when none).", "C8102E"),
     ("findings[].mark_level", "text", "Classification level abbreviation ('' when none).", "S"),
 
     # ── test cases ──────────────────────────────────────────────────────────
@@ -173,6 +179,7 @@ VARIABLES: list[tuple[str, str, str, Any]] = [
     ("testcases[].fields", "list[rich]", "The non-empty fields above in report order.",
      [rich("description", "Description", "Spray one password across all users.")]),
     ("testcases[].mark", "text", "Portion mark ('' when none).", "(U)"),
+    ("testcases[].mark_color", "text", "Colour of that mark's level, hex without '#' ('' when none).", "007A33"),
     ("testcases[].mark_level", "text", "Classification level abbreviation ('' when none).", "U"),
 
     # ── cleanup ─────────────────────────────────────────────────────────────
@@ -189,6 +196,7 @@ VARIABLES: list[tuple[str, str, str, Any]] = [
     ("cleanup[].fields", "list[rich]", "The non-empty fields above in report order.",
      [rich("description", "Description", "Persistence via schtasks.")]),
     ("cleanup[].mark", "text", "Portion mark ('' when none).", "(U)"),
+    ("cleanup[].mark_color", "text", "Colour of that mark's level, hex without '#' ('' when none).", "007A33"),
     ("cleanup[].mark_level", "text", "Classification level abbreviation ('' when none).", "U"),
 
     # ── counts (summary tables) ─────────────────────────────────────────────

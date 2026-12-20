@@ -8,7 +8,8 @@ import re
 
 from utils.reports.common import _DEFAULTS, _SEV_THEME_KEY, _resolve_chain_edges, _t
 from utils.reports.content import _score_label, _title_case, build_report_document
-from utils.reports.html_sanitize import sanitise_html
+from utils.reports import richtext
+from utils.reports.richtext import rewrite_markdown_image_srcs
 from utils.reports.report_signing import sha256_hex, sign_html, signing_key_id
 from utils.status_roles import DEFAULT_FINDING_STATUSES, cleanup_report_group
 from utils.timeutil import utcnow
@@ -65,56 +66,10 @@ def _mk(mark):
     return out
 
 
-# ═══════════════════════════════════════════════════════════════════
-# Markdown → HTML (author content)
-# ═══════════════════════════════════════════════════════════════════
-
-def _gfm_extras():
-    """Strikethrough (~~x~~) and task-list items ([ ] / [x]) as the app's
-    GitHub-flavoured editor renders them."""
-    from markdown.extensions import Extension
-    from markdown.inlinepatterns import SimpleTagInlineProcessor
-    from markdown.treeprocessors import Treeprocessor
-
-    class _Tasks(Treeprocessor):
-        def run(self, root):
-            for li in root.iter('li'):
-                holder = li[0] if len(li) and li[0].tag == 'p' and not (li.text or '').strip() else li
-                m = re.match(r'\s*\[([ xX])\]\s+', holder.text or '')
-                if m:
-                    box = '☑ ' if m.group(1) in 'xX' else '☐ '
-                    holder.text = box + holder.text[m.end():]
-
-    class _Ext(Extension):
-        def extendMarkdown(self, md):
-            md.inlinePatterns.register(SimpleTagInlineProcessor(r'()~~(.+?)~~', 'del'), 'gfm_del', 40)
-            md.treeprocessors.register(_Tasks(md), 'gfm_tasks', 5)
-
-    return _Ext()
-
-
-def _markdown_without_raw_html(text: str, footnote_prefix: str = '') -> str:
-    """Render markdown with raw HTML switched off: Python-Markdown's HTML
-    block preprocessor and inline-HTML pattern are removed, so author
-    content can't inject <script> / <img onerror=…> (any "<…>" is output
-    as escaped text) while all markdown syntax still works. Escaping the
-    source first instead (the previous approach) double-escaped code
-    ("&lt;" shown literally) and turned "> quote" into "&gt; quote".
-    The caller then rebuilds the output through the allowlist sanitiser.
-
-    ``extra`` is spelled out without ``attr_list`` / ``md_in_html``:
-    attr_list lets an author attach any attribute (``{: onerror=… }``) to
-    the element it follows. ``footnote_prefix`` keeps footnote ids unique
-    when many fields share one page."""
-    import markdown as _markdown
-    sep = f'-{footnote_prefix}-' if footnote_prefix else ':'
-    md = _markdown.Markdown(
-        extensions=['tables', 'fenced_code', 'footnotes', 'def_list', 'abbr', 'sane_lists', 'nl2br',
-                    _gfm_extras()],
-        extension_configs={'footnotes': {'SEPARATOR': sep}})
-    md.preprocessors.deregister('html_block')
-    md.inlinePatterns.deregister('html')
-    return md.convert(text)
+# Markdown → HTML (author content) lives in richtext.py, shared with the
+# Word converter and the paged PDF engine; the old names stay importable.
+from utils.reports.richtext import gfm_extras as _gfm_extras  # noqa: E402,F401
+from utils.reports.richtext import markdown_without_raw_html as _markdown_without_raw_html  # noqa: E402,F401
 
 
 def _logo_data_uri(raw):
@@ -249,34 +204,23 @@ class HTMLReportGenerator:
         if not self.markdown_image_map:
             return html_text
 
-        def _repl(m):
-            src = m.group(1)
-            mm = re.search(r'/markdown-images/([^/?#"\']+)', src) or re.search(r'([0-9a-fA-F-]{16,})', src)
-            if not mm:
-                return m.group(0)
-            image_id = mm.group(1).rsplit('.', 1)[0]
+        def _resolve(image_id):
             info = self.markdown_image_map.get(image_id)
             if not info:
-                return m.group(0)
-            uri = self._data_uri(info.get('storage_key'), info.get('content_type'))
-            return f'src="{uri}"' if uri else m.group(0)
+                return None
+            return self._data_uri(info.get('storage_key'), info.get('content_type'))
 
-        return re.sub(r'src="([^"]+)"', _repl, html_text)
+        return rewrite_markdown_image_srcs(html_text, _resolve)
 
     def _md(self, text):
         if not text:
             return ''
         self._md_seq = getattr(self, '_md_seq', 0) + 1
-        try:
-            html = _markdown_without_raw_html(str(text), str(self._md_seq))
-        except Exception:
-            logger.warning("HTML report: markdown render failed, using escaped text", exc_info=True)
-            import html as _html
-            html = '<p>' + _html.escape(str(text)).replace('\n', '<br/>') + '</p>'
         # Embed our own markdown images first, then rebuild from the
         # allowlist: unsafe link schemes lose their href, and any image still
         # pointing off-file (a remote host) is replaced by a text note.
-        return sanitise_html(self._rewrite_inline_images(html))
+        return richtext.render(text, str(self._md_seq), rewrite_images=self._rewrite_inline_images,
+                               log_name='HTML report')
 
     # ── interactive report: build data + inject into the app template ──
     def _build_report_data(self):

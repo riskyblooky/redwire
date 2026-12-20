@@ -1,0 +1,25 @@
+/* Portion marking. The banner is two fixed boxes, which WeasyPrint repeats
+   on every page (the cover included), placed at the page edge with offsets
+   equal to the page margins (page.css.j2). The text comes from HTML; the
+   colours from the validated --rw-banner-* tokens. */
+.rw-banner {
+  position: fixed; left: -20mm; right: -20mm; height: 5mm;
+  font-family: var(--rw-font-head); font-weight: 700; font-size: 9pt; line-height: 5mm;
+  text-align: center; background: var(--rw-banner-bg); color: var(--rw-banner-fg);
+}
+.rw-banner-top { top: -25.3mm; }
+.rw-banner-bottom { bottom: -23.3mm; }
+/* TLP: a centred chip top and bottom instead of a strip. */
+.rw-banner-chip { background: none; }
+.rw-banner-chip .rw-banner-text { display: inline-block; padding: 0 2.2mm; background: var(--rw-banner-bg); }
+
+/* Inline portion mark before a title or cell text. */
+.rw-pm { font-weight: 700; }
+/* Per-row mark column. */
+.rw-pm-cell { font-weight: 700; white-space: nowrap; width: 1%; font-size: 7pt; }
+/* Mark strips above / below a table, a finding or a figure. */
+.rw-tm { font-weight: 700; font-size: 8pt; margin: 0.8mm 0; break-after: avoid; }
+.rw-tm-l { text-align: left; } .rw-tm-c { text-align: center; } .rw-tm-r { text-align: right; }
+
+/* Cover legend chips. */
+.rw-chip { display: inline-block; font-weight: 700; font-size: 7pt; padding: 0.6mm 2mm; margin-right: 2mm; }

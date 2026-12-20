@@ -1,0 +1,40 @@
+{%- from 'macros/marks.html.j2' import pm, strips, row_mark -%}
+<section class="rw-block rw-block-findings{{ ' rw-break' if b.page_break else '' }}" id="{{ b.id }}">
+<h1 class="rw-chapter" data-bm="{{ b.bm }}">{{ pm(b.mark) }}{{ b.title }}</h1>
+{% if not b.findings %}<p class="rw-empty">No findings recorded for this engagement.</p>
+{% else %}
+<h2 class="rw-subhead">{{ pm(v.structural_mark) }}Findings Summary</h2>
+{{ strips(b.above) }}
+<table class="rw-table rw-summary">
+<thead><tr>{% if v.per_row %}<th class="rw-pm-cell">MARK</th>{% endif %}<th>REF</th><th>TITLE</th><th>SEVERITY</th><th class="rw-num">SCORE</th><th>STATUS</th><th class="rw-num">PAGE</th></tr></thead>
+<tbody>
+{% for r in b.rows %}<tr>{% if v.per_row %}{{ row_mark(r.mark) }}{% endif %}<td class="rw-ref"><a href="{{ r.href }}">{{ r.ref }}</a></td><td>{% if not v.per_row %}{{ pm(r.mark) }}{% endif %}{{ r.title }}</td><td><span class="rw-sev rw-sev-{{ r.severity }}">{{ r.severity_label|upper }}</span></td><td class="rw-num">{{ r.score }}</td><td>{{ r.status }}</td><td class="rw-num"><a class="rw-pageref" href="{{ r.href }}"></a></td></tr>
+{% endfor %}
+</tbody>
+</table>
+{{ strips(b.below) }}
+{% for f in b.findings %}
+<section class="rw-finding" id="{{ f.ref }}">
+{{ strips(f.above) }}
+<h2 class="rw-finding-title" data-bm="{{ f.bm }}"><span class="rw-finding-ref">{{ f.ref }}</span> {{ pm(f.mark) }}{{ f.title }}</h2>
+<div class="rw-meta">
+<div class="rw-meta-item"><p class="rw-meta-label">CRITICALITY</p><p class="rw-meta-value"><span class="rw-sev rw-sev-{{ f.severity }}">{{ f.severity_label|upper }}</span></p></div>
+<div class="rw-meta-item"><p class="rw-meta-label">STATUS</p><p class="rw-meta-value {{ f.status_cls }}">{{ f.status }}</p></div>
+<div class="rw-meta-item rw-meta-wide"><p class="rw-meta-label">{{ f.score_label|upper }}</p><p class="rw-meta-value rw-score">{{ f.score }}</p></div>
+</div>
+<div class="rw-field"><p class="rw-field-label">AFFECTED ASSETS</p><p class="rw-field-plain">{{ f.assets }}</p></div>
+{% for fld in f.fields %}<div class="rw-field{{ ' rw-fix' if fld.key == 'mitigations' else '' }}"><p class="rw-field-label">{{ fld.label|upper }}</p><div class="rw-rich">{{ fld.html }}</div></div>
+{% endfor %}
+{% for cf in f.custom_fields %}<div class="rw-field"><p class="rw-field-label">{{ cf.label|upper }}</p><p class="rw-field-plain">{{ cf.value }}</p></div>
+{% endfor %}
+{% for e in f.evidence %}
+{% if e.kind == 'image' %}<figure class="rw-figure" id="{{ e.id }}">{{ strips(e.above) }}<img class="rw-figure-img" src="{{ e.src }}" alt="{{ e.alt }}">{{ strips(e.below) }}<figcaption class="rw-caption">{% if e.caption_mark %}{{ pm(e.mark) }}{% endif %}<span class="rw-figno">Figure {{ e.number }}.</span> {{ e.caption }}</figcaption></figure>
+{% elif e.kind == 'missing' %}<p class="rw-attachment">{{ pm(e.mark) }}Image not available: {{ e.caption or e.filename }}</p>
+{% else %}<p class="rw-attachment">{{ pm(e.mark) }}Attachment: {{ e.filename }}{% if e.caption and e.caption != e.filename %} ({{ e.caption }}){% endif %}</p>
+{% endif %}
+{% endfor %}
+{{ strips(f.below) }}
+</section>
+{% endfor %}
+{% endif %}
+</section>

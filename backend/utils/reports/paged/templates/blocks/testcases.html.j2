@@ -1,0 +1,17 @@
+{%- from 'macros/marks.html.j2' import pm, strips, row_mark -%}
+{#- M1: the test case list as a table. The detail pages come in M2. -#}
+<section class="rw-block rw-block-testcases{{ ' rw-break' if b.page_break else '' }}" id="{{ b.id }}">
+<h1 class="rw-chapter" data-bm="{{ b.bm }}">{{ pm(b.mark) }}{{ b.title }}</h1>
+{% if not b.rows %}<p class="rw-empty">No test cases recorded for this engagement.</p>
+{% else %}
+{{ strips(b.above) }}
+<table class="rw-table">
+<thead><tr>{% if v.per_row %}<th class="rw-pm-cell">MARK</th>{% endif %}<th>#</th><th>TEST CASE</th><th>CATEGORY</th><th>RESULT</th>{% if b.show_detection %}<th>DETECTION</th>{% endif %}<th>FINDINGS</th></tr></thead>
+<tbody>
+{% for r in b.rows %}<tr>{% if v.per_row %}{{ row_mark(r.mark) }}{% endif %}<td class="rw-ref">{{ r.number }}</td><td class="rw-depth-{{ r.depth }}">{% if not v.per_row %}{{ pm(r.mark) }}{% endif %}{{ r.title }}</td><td>{{ r.category }}</td><td>{{ r.status }}</td>{% if b.show_detection %}<td>{{ r.detection }}</td>{% endif %}<td>{{ r.findings }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{{ strips(b.below) }}
+{% endif %}
+</section>

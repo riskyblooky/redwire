@@ -12,9 +12,10 @@ Two layers keep a template — or the data poured into it — from doing harm:
    allowlist of read-only string/dict methods, the loop helpers and the
    ``image()`` helper, ``range`` is bounded, and ``*`` / ``**`` can't build
    huge strings or numbers.
-2. **A separate, bounded process.** The render runs in a child process
+2. **A separate, bounded process** (``utils/reports/isolated.py``, shared
+   with the paged PDF engine). The render runs in a child process
    (forkserver: modules are preloaded once, each render is a cheap fork) with
-   a wall-clock timeout and an address-space limit, so a template that loops
+   a cleared environment, a wall-clock timeout and an address-space limit, so a template that loops
    over a huge range, or formats a gigabyte string, is killed rather than
    hanging or exhausting a web worker. The child gets only plain data
    (template bytes, the plain context, fetched image bytes) and has no
@@ -25,11 +26,9 @@ from __future__ import annotations
 
 import io
 import logging
-import multiprocessing
 import os
 import re
-import threading
-from typing import Any, Optional
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -46,15 +45,13 @@ _STR_METHODS = {'upper', 'lower', 'title', 'capitalize', 'strip', 'lstrip', 'rst
 _DICT_METHODS = {'items', 'keys', 'values', 'get'}
 
 
-class DocxRenderError(Exception):
+from utils.reports.isolated import RenderError  # noqa: E402
+
+
+class DocxRenderError(RenderError):
     """A template couldn't be rendered. ``kind`` is ``syntax`` (the template
     doesn't parse), ``runtime`` (it parsed but failed on the data),
     ``timeout``, ``memory`` or ``internal``; ``message`` is for the author."""
-
-    def __init__(self, kind: str, message: str):
-        super().__init__(message)
-        self.kind = kind
-        self.message = message
 
 
 # ── live objects (exist only inside the render process) ─────────────────────
@@ -329,75 +326,33 @@ def render_docx(template_bytes: bytes, context: dict, images: dict, draft: bool 
 
 
 # ── the isolated process ─────────────────────────────────────────────────────
+# The runner (fork server, pipe, timeout, address-space limit, cleared
+# environment) is shared with the paged PDF engine: utils/reports/isolated.py.
 
-def _child(conn, template_bytes, context, images, mem_mb, draft=False):
+def _render_child(template_bytes, context, images, draft=False):
+    """Runs in the child: render_docx, with a MemoryError reported as the
+    author's problem (the template), as before the runner was shared."""
     try:
-        try:
-            import resource
-            limit = mem_mb * 1024 * 1024
-            resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
-        except (ImportError, ValueError, OSError):
-            pass
-        try:
-            conn.send(('ok', render_docx(template_bytes, context, images, draft=draft)))
-        except DocxRenderError as exc:
-            conn.send(('error', exc.kind, exc.message))
-        except MemoryError:
-            conn.send(('error', 'memory', 'The template used too much memory while rendering.'))
-        except Exception as exc:  # anything else is a bug, not the author's
-            conn.send(('error', 'internal', f'{exc.__class__.__name__}: {str(exc)[:300]}'))
-    finally:
-        conn.close()
-
-
-_ctx_lock = threading.Lock()
-_mp_ctx = None
-
-
-def _context():
-    global _mp_ctx
-    with _ctx_lock:
-        if _mp_ctx is None:
-            method = 'forkserver' if 'forkserver' in multiprocessing.get_all_start_methods() else 'spawn'
-            ctx = multiprocessing.get_context(method)
-            if method == 'forkserver':
-                ctx.set_forkserver_preload(['utils.reports.word.render', 'docxtpl', 'docx',
-                                            'utils.reports.word.markdown_docx',
-                                            'utils.reports.html_report'])
-            _mp_ctx = ctx
-        return _mp_ctx
+        return render_docx(template_bytes, context, images, draft=draft)
+    except MemoryError:
+        raise DocxRenderError('memory', 'The template used too much memory while rendering.')
 
 
 def render_isolated(template_bytes: bytes, context: dict, images: Optional[dict] = None,
                     timeout: Optional[float] = None, draft: bool = False) -> bytes:
     """Render in a child process with a timeout and memory cap. Blocking:
     call it from a worker thread. Raises DocxRenderError."""
-    ctx = _context()
-    recv, send = ctx.Pipe(duplex=False)
-    proc = ctx.Process(target=_child, args=(send, template_bytes, context, images or {},
-                                            RENDER_MAX_MEMORY_MB, draft), daemon=True)
-    proc.start()
-    send.close()
+    from utils.reports.isolated import Limits, run
     limit = RENDER_TIMEOUT_S if timeout is None else timeout
     try:
-        if not recv.poll(limit):
-            raise DocxRenderError('timeout', f'The template took longer than {int(limit)} s to render '
-                                  '(a loop over a very large range?).')
-        try:
-            result: Any = recv.recv()
-        except EOFError:
-            raise DocxRenderError('memory', 'The render process stopped (out of memory?) before '
-                                  'finishing the document.')
-    finally:
-        recv.close()
-        proc.join(2)
-        if proc.is_alive():
-            proc.kill()
-            proc.join(2)
-    if result[0] == 'ok':
-        return result[1]
-    _, kind, message = result
-    if kind == 'internal':
-        logger.error('Word report render failed: %s', message)
+        return run(_render_child, (template_bytes, context, images or {}, draft),
+                   Limits(timeout_s=limit, max_as_mb=RENDER_MAX_MEMORY_MB),
+                   error_cls=DocxRenderError,
+                   timeout_message=f'The template took longer than {int(limit)} s to render '
+                                   '(a loop over a very large range?).',
+                   died_message='The render process stopped (out of memory?) before finishing the document.')
+    except DocxRenderError as exc:
+        if exc.kind != 'internal':
+            raise
+        logger.error('Word report render failed: %s', exc.message)
         raise DocxRenderError('internal', 'The Word report could not be built; the server log has the details.')
-    raise DocxRenderError(kind, message)

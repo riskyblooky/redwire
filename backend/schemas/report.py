@@ -1,7 +1,7 @@
 import re
 
 from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
-from typing import List, Optional
+from typing import List, Literal, Optional
 from enum import Enum
 
 from schemas._field_limits import REPORT_REFERENCE, REPORT_VERSION, UUID_FIELD
@@ -52,6 +52,12 @@ class ReportConfiguration(BaseModel):
     # never logged. The PDF's standard security handler reads at most 32
     # characters, from the Latin-1 range a viewer can type.
     pdf_password: Optional[SecretStr] = Field(None, min_length=1, max_length=PDF_PASSWORD_MAX)
+    # PDF only: which engine builds the file while both exist
+    # (docs/report-engine-weasyprint.md 10.1). Honoured for users with the
+    # manage_site_settings permission; for anyone else it is ignored and the
+    # site default applies (utils/reports/paged/engine.py). None → the site
+    # default. A saved report's settings record the engine actually used.
+    pdf_engine: Optional[Literal["reportlab", "weasyprint"]] = None
 
     @field_validator('pdf_password')
     @classmethod
@@ -91,6 +97,10 @@ class ReportPreflightRequest(BaseModel):
     layout_id: str = Field(..., max_length=UUID_FIELD)
     exclude_severities: List[str] = []
     finding_ids: Optional[List[str]] = None      # None = all
+    # The PDF engine the report would be built with (as on the generate
+    # request): the new engine adds a size warning when the report is near
+    # its memory ceiling.
+    pdf_engine: Optional[Literal["reportlab", "weasyprint"]] = None
 
 
 class PreflightStatusCount(ResponseModel):
@@ -101,7 +111,7 @@ class PreflightStatusCount(ResponseModel):
 
 class PreflightWarning(ResponseModel):
     # placeholder | no_evidence | missing_fields | missing_image |
-    # excluded_reference | possible_secret
+    # excluded_reference | possible_secret | too_large
     kind: str
     message: str
     finding_id: Optional[str] = None

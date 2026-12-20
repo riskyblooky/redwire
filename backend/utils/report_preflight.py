@@ -220,3 +220,30 @@ async def content_warnings(db: AsyncSession, engagement_id: str, text_sections, 
         for label, masked in find_secrets(t.text):
             warn('possible_secret', t, f'{t.where}: possible unredacted {label} in {t.field} ({masked}).')
     return warnings
+
+
+# ── size (the new PDF engine's memory ceiling) ──────────────────────────────
+
+def size_warning(sections, included_findings) -> Optional[dict]:
+    """A ``too_large`` warning when a report built with the new PDF engine
+    is estimated at over 80% of the pages its memory ceiling allows
+    (``PDF_RENDER_MAX_RSS_MB``; docs/report-engine-weasyprint.md 3.3). A
+    rough per-finding estimate; None when comfortably below."""
+    from utils.reports.paged import TOO_LARGE_ADVICE, estimate_pages, max_pages
+
+    def kind(s):
+        return str(getattr(s.section_type, 'value', s.section_type) or '').upper()
+
+    images = sum(1 for f in included_findings for e in (getattr(f, 'evidence', None) or [])
+                 if getattr(e, 'include_in_report', False)
+                 and (getattr(e, 'mime_type', None) or '').lower().startswith('image/'))
+    pages = estimate_pages(len(included_findings), images,
+                           sum(1 for s in sections if kind(s) == 'TEXT'),
+                           sum(1 for s in sections if kind(s) in ('TESTCASES', 'CLEANUP_ARTIFACTS')))
+    limit = max_pages()
+    if pages <= 0.8 * limit:
+        return None
+    return {'kind': 'too_large',
+            'message': f'This report is about {pages} pages; the new PDF engine builds up to about '
+                       f'{limit} pages in one file{" and may refuse it" if pages > limit else ""}. '
+                       f'{TOO_LARGE_ADVICE}'}

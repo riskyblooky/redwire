@@ -44,6 +44,13 @@ pypdf==7.2.0
 # Evidence EXIF / image handling (also pulled in by reportlab and qrcode)
 pillow==13.0.0
 markdown==3.11.3
+# PDF reports from HTML and CSS (utils/reports/paged; the engine that replaces
+# ReportLab in stages, docs/report-engine-weasyprint.md). Needs Pango and
+# HarfBuzz from apt (backend/Dockerfile, CI). Pinned exactly: an upgrade can
+# move line breaks, so it is a deliberate step with the golden diffs reviewed.
+weasyprint==70.0
+# The paged engine's templates (already pulled in by docxtpl).
+jinja2==3.1.6
 # Word reports from customer templates (Jinja in .docx); docxcompose is
 # docxtpl's optional 'subdoc' extra, which rich fields need.
 docxtpl==0.20.2

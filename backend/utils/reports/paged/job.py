@@ -1,0 +1,221 @@
+"""Build a paged render job in the web worker.
+
+The job is plain data (dicts, lists, strings, numbers): the serialised
+report context Word templates get (``word/context.py::serialize_report``),
+plus what only the paged engine needs (banner and legend colours, mark
+anchors, the theme's page options and header / footer zones, the colour
+tokens), plus the table of staged image files. It is pickled into the
+render process, which has no database or object store.
+
+Theme colours come through ``css_tokens(theme)``: the seam where the new
+look's token derivation (``utils/reports/tokens.py``, being built in
+parallel) plugs in. Until that module exists, ``legacy_tokens`` returns
+today's colours from the theme row, so the paged engine prints the
+ReportLab engine's colours.
+"""
+from __future__ import annotations
+
+import logging
+import re
+from typing import Optional
+
+from utils.reports.common import _DEFAULTS, _SEV_COLORS, _SEV_THEME_KEY, _t
+from utils.reports.content import ReportDocument
+from utils.reports.paged import assets as _assets
+
+logger = logging.getLogger(__name__)
+
+_HEX6 = re.compile(r'#?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})')
+
+
+def hex6(color, fallback: str) -> str:
+    """``#RRGGBB`` from a stored colour ('#abc' expanded), else ``fallback``."""
+    m = _HEX6.fullmatch(str(color or '').strip())
+    if not m:
+        return fallback
+    v = m.group(1)
+    if len(v) == 3:
+        v = ''.join(c * 2 for c in v)
+    return '#' + v.upper()
+
+
+def legacy_tokens(theme) -> dict[str, str]:
+    """Today's theme colours and font, as paged-engine tokens."""
+    from utils.reports.font_catalog import css_stack, font_pair, pair_for_legacy
+    pair = font_pair(pair_for_legacy(_t(theme, 'font_family')))
+    sev = {s: hex6(_t(theme, k), _SEV_COLORS[s]) for s, k in _SEV_THEME_KEY.items()}
+    try:
+        size = float(_t(theme, 'font_size_body') or 10)
+    except (TypeError, ValueError):
+        size = 10.0
+    size = min(12.0, max(8.0, size)) * 0.92
+    d = _DEFAULTS
+    return {
+        'rw-brand': hex6(_t(theme, 'primary_color'), d['primary_color']),
+        'rw-on-brand': '#FFFFFF',
+        'rw-brand-text': hex6(_t(theme, 'primary_color'), d['primary_color']),
+        'rw-ink': hex6(_t(theme, 'header_text_color'), d['header_text_color']),
+        'rw-body': hex6(_t(theme, 'body_text_color'), d['body_text_color']),
+        'rw-mute': hex6(_t(theme, 'muted_text_color'), d['muted_text_color']),
+        'rw-rule': hex6(_t(theme, 'table_grid_color'), d['table_grid_color']),
+        'rw-wash': hex6(_t(theme, 'table_alt_row_bg'), d['table_alt_row_bg']),
+        'rw-zebra': hex6(_t(theme, 'table_alt_row_bg'), d['table_alt_row_bg']),
+        'rw-table-head-bg': hex6(_t(theme, 'table_header_bg'), d['table_header_bg']),
+        'rw-table-head-fg': hex6(_t(theme, 'table_header_text'), d['table_header_text']),
+        'rw-cover-bg': hex6(_t(theme, 'cover_bg_color'), d['cover_bg_color']),
+        'rw-cover-fg': '#FFFFFF',
+        'rw-cover-mute': '#CBD5E1',
+        'rw-cover-accent': hex6(_t(theme, 'primary_color'), d['primary_color']),
+        'rw-critical': sev['CRITICAL'], 'rw-high': sev['HIGH'], 'rw-medium': sev['MEDIUM'],
+        'rw-low': sev['LOW'], 'rw-info': sev['INFO'], 'rw-on-severity': '#FFFFFF',
+        'rw-font-body': css_stack(pair.body, cjk=True),
+        'rw-font-head': css_stack(pair.heading, cjk=True),
+        'rw-font-mono': css_stack(pair.mono, cjk=True),
+        'rw-size': f'{size:.1f}pt',
+        'rw-leading': '1.45',
+        'rw-space': '1',
+    }
+
+
+def css_tokens(theme) -> dict[str, str]:
+    """The theme's tokens. ``utils.reports.tokens.css_tokens`` when that
+    module exists (the new look), else today's colours. Either way the
+    result only reaches CSS through ``style.token_css``'s whitelist."""
+    base = legacy_tokens(theme)
+    try:
+        from utils.reports.tokens import css_tokens as derived  # type: ignore[attr-defined]
+    except ImportError:
+        return base
+    try:
+        new = derived(theme) or {}
+    except Exception:
+        logger.warning('paged report: theme token derivation failed; using the theme colours', exc_info=True)
+        return base
+    return {**base, **{str(k).lstrip('-'): v for k, v in dict(new).items()}}
+
+
+def _zones(theme, doc: ReportDocument) -> dict:
+    """The six header / footer zone texts, worked out as the ReportLab
+    engine does (``pdf/cover.py::_header_footer``). Plain text: it reaches
+    the page through HTML attributes and ``string-set``, never CSS text."""
+    h_left = _t(theme, 'header_left') or _t(theme, 'header_text') or doc.engagement_name
+    ver = f'v{doc.version}' if doc.version[:1].isdigit() else doc.version
+    h_right = _t(theme, 'header_right') or ' · '.join(p for p in (doc.reference, ver) if p)
+    # With marking on, the classification lives in the banner: the legacy
+    # footer_text ("CONFIDENTIAL") would be a second, conflicting marking.
+    legacy_footer = None if (doc.marking and doc.banner) else _t(theme, 'footer_text')
+    return {
+        'hl': str(h_left or ''), 'hc': str(_t(theme, 'header_center') or ''), 'hr': str(h_right or ''),
+        'fl': str(_t(theme, 'footer_left') or legacy_footer or ''),
+        'fc': str(_t(theme, 'footer_center') or ''), 'fr': str(_t(theme, 'footer_right') or ''),
+    }
+
+
+def build_job(gen, directory: str) -> dict:
+    """The render job for ``gen`` (a ``PagedReportGenerator``), staging its
+    images into ``directory`` (the job's private temp dir)."""
+    from utils.reports.word.context import markdown_image_ids, serialize_report
+    from utils.timeutil import utcnow
+    from version import VERSION
+
+    doc: ReportDocument = gen.doc
+    theme = gen.theme
+    kinds = {s.kind for s in doc.sections}
+
+    # Evidence images: keys are ours (ev-1, ev-2 ...), never database ids.
+    ev_items, ev_keys = [], {}
+    if 'FINDINGS' in kinds:
+        for f in doc.findings:
+            for e in f.evidence:
+                if e.is_image and e.storage_key and e.id not in ev_keys:
+                    key = f'ev-{len(ev_keys) + 1}'
+                    ev_keys[e.id] = key
+                    ev_items.append((key, e.storage_key))
+    ctx = serialize_report(doc, theme=theme, layout_name=getattr(gen, 'layout_name', '') or '',
+                           finding_statuses=gen.finding_statuses, evidence_image_keys=ev_keys)
+    md_items, md_map = [], {}
+    for image_id in sorted(markdown_image_ids(ctx)):
+        info = gen.markdown_image_map.get(image_id)
+        if info and (info.get('content_type') or '').startswith('image/'):
+            key = f'md-{len(md_map) + 1}'
+            md_map[image_id] = key
+            md_items.append((key, info.get('storage_key')))
+    staged, missing = _assets.stage(gen.storage, ev_items + md_items, directory)
+
+    show_cover = bool(_t(theme, 'show_cover_page'))
+    logo = _assets.stage_logo(_t(theme, 'logo_base64'), directory) if show_cover else None
+    if logo:
+        staged['logo'] = logo
+
+    m = doc.marking
+    tokens = css_tokens(theme)
+    banner = None
+    if doc.banner:
+        banner = {'text': doc.banner.text, 'tlp': bool(m and m.is_tlp)}
+        tokens['rw-banner-bg'] = hex6(doc.banner.bg, '#1E293B')
+        tokens['rw-banner-fg'] = hex6(doc.banner.fg, '#FFFFFF')
+    marking = None
+    if m is not None:
+        legend = []
+        for i, (abbr, full, bg, fg) in enumerate(m.legend_entries()):
+            legend.append({'name': full or abbr, 'index': i})
+            tokens[f'rw-legend-{i}-bg'] = hex6(bg, '#1E293B')
+            tokens[f'rw-legend-{i}-fg'] = hex6(fg, '#FFFFFF')
+        marking = {
+            'legend': legend, 'show_legend': bool(m.show_legend and doc.banner),
+            'distribution': str(m.distribution_statement or '') if doc.banner else '',
+            'image_anchors': [str(a) for a in m.image_anchors],
+            'table_anchors': [str(a) for a in m.table_anchors],
+            'per_row': bool(m.per_row), 'stamp': bool(m.stamp_images),
+        }
+
+    def _table_mark(items):
+        best = doc.table_mark([i.mark for i in items])
+        return {'token': best.token, 'color': hex6(best.color, '#B91C1C') if best.token else ''}
+
+    title = f'{doc.engagement_name} — {doc.title}' if doc.engagement_name else doc.title
+    if doc.banner:
+        title = f'{doc.banner.text} — {title}'
+    eng = doc.engagement
+    eng_type = getattr(getattr(eng, 'engagement_type', None), 'value', getattr(eng, 'engagement_type', None))
+    cover_label = None if (m and doc.banner) else str(_t(theme, 'footer_text') or 'CONFIDENTIAL').upper()
+    try:
+        logo_scale = int(_t(theme, 'logo_scale') or 100)
+    except (TypeError, ValueError):
+        logo_scale = 100
+
+    paged = {
+        'lang': 'en',
+        'meta': {
+            'title': title, 'author': gen.author or 'RedWire',
+            'subject': f'{doc.title} for {doc.client}' if doc.client else doc.title,
+            'creator': f'RedWire {VERSION}',
+            'keywords': ', '.join(p for p in (doc.reference, f'Version {doc.version}' if doc.version else '') if p),
+        },
+        'banner': banner,
+        'marking': marking,
+        'tables': {'findings': _table_mark(doc.findings if 'FINDINGS' in kinds else []),
+                   'testcases': _table_mark(doc.testcases if 'TESTCASES' in kinds else []),
+                   'cleanup': _table_mark(doc.cleanup if 'CLEANUP_ARTIFACTS' in kinds else [])},
+        'theme': {
+            'page_size': 'a4' if str(_t(theme, 'page_size') or '').lower() == 'a4' else 'letter',
+            'show_cover': show_cover,
+            'show_page_numbers': bool(_t(theme, 'show_page_numbers')),
+            'x_of_y': bool(_t(theme, 'show_page_x_of_y')),
+            'show_filenames': _t(theme, 'show_evidence_filenames') is not False,
+            'zones': _zones(theme, doc),
+            'logo_scale': max(25, min(300, logo_scale)),
+        },
+        'cover': {
+            'title': doc.title, 'subtitle': str(_t(theme, 'cover_subtitle') or ''),
+            'engagement': doc.engagement_name, 'client': doc.client,
+            'type': str(eng_type or '').replace('_', ' ').upper(),
+            'reference': doc.reference, 'version': doc.version,
+            'date': utcnow().strftime('%B %d, %Y'), 'label': cover_label,
+        },
+        'tokens': tokens,
+    }
+    return {
+        'context': ctx, 'paged': paged, 'assets': staged, 'missing': missing,
+        'markdown_images': md_map, 'draft': bool(gen.draft),
+    }

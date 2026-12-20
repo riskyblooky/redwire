@@ -107,6 +107,7 @@ NO_MODEL = {
     "QueryFilter": "query preview, not persisted",
     "QueryPreviewRequest": "query preview, not persisted",
     "RecoveryCodesRegenerateRequest": "password + TOTP check",
+    "ReportEngineSettingUpdate": "site setting (a fixed choice)",
     "ReportConfiguration": "report request, not persisted",
     "ReportPreflightRequest": "report pre-flight request, not persisted",
     "ResetPasswordRequest": "token + password, stored hashed",

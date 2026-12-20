@@ -26,6 +26,8 @@ INDIRECT = {
                            "ACTIVITY_LOG_RETENTION_DAYS"},
     "routers/security_center.py": {"VAULT_ENCRYPTION_KEY", "TOTP_ENCRYPTION_KEY"},
     "rotate_encryption_keys.py": {"VAULT_ENCRYPTION_KEY", "TOTP_ENCRYPTION_KEY"},
+    "utils/reports/paged/__init__.py": {"PDF_RENDER_TIMEOUT_S", "PDF_RENDER_MAX_RSS_MB", "PDF_RENDER_MAX_AS_MB"},
+    "utils/reports/render_slot.py": {"PDF_RENDER_QUEUE_WAIT_S", "PDF_RENDER_TIMEOUT_S", "DOCX_RENDER_TIMEOUT_S"},
 }
 
 

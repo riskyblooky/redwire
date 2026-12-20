@@ -74,6 +74,7 @@ Dockerfile  text eol=lf
 *.woff      binary
 *.woff2     binary
 *.ttf       binary
+*.ttc       binary
 *.eot       binary
 *.otf       binary
 *.pem       binary

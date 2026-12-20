@@ -1,0 +1,16 @@
+{#- Portion marks. A mark object is {token, cls}: the token is text, the
+    class (rw-mc-<n>) carries the level colour through a validated token.
+    A literal space follows an inline mark so the text reads "F01 (S) Title". -#}
+{% macro pm(mark) -%}
+{% if mark.token %}<span class="rw-pm {{ mark.cls }}">{{ mark.token }}</span> {% endif %}
+{%- endmacro %}
+
+{#- Mark strips above or below a table, a finding or a figure. -#}
+{% macro strips(list) -%}
+{% for s in list %}<div class="rw-tm rw-tm-{{ s.align }} {{ s.cls }}">{{ s.token }}</div>{% endfor %}
+{%- endmacro %}
+
+{#- The per-row mark cell (profile: table_per_row_marks). -#}
+{% macro row_mark(mark) -%}
+<td class="rw-pm-cell {{ mark.cls }}">{{ mark.token }}</td>
+{%- endmacro %}

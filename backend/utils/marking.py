@@ -1,9 +1,10 @@
 """Classification / portion-marking engine for report generation.
 
 Reads a MarkingProfile (the ladder + scheme + placement policy) and an
-Engagement (document-wide default + ceiling). Pure logic + a couple of small
-ReportLab helpers; the PDF generator owns all layout decisions and calls in
-here for resolution, roll-up, and mark formatting.
+Engagement (document-wide default + ceiling). Pure logic, no rendering library:
+the report engines own all layout decisions and call in here for
+resolution, roll-up, and mark formatting. (The ReportLab image flowable that
+stamps a mark lives in ``utils/reports/pdf/marked_image.py``.)
 
 Design (see docs/report-generation-and-portion-marking.md):
   - Inheritance (top-down): a portion with no explicit level inherits the
@@ -17,9 +18,6 @@ Design (see docs/report-generation-and-portion-marking.md):
     marks but never participates in ranking.
 """
 from typing import Optional, List, Tuple
-
-from reportlab.platypus import Image
-from reportlab.lib import colors
 
 
 class MarkingEngine:
@@ -171,10 +169,11 @@ class MarkingEngine:
 # Corner/edge marks drawn directly on an image bitmap so a detached screenshot
 # stays marked. CAPTION is handled by the generator as a caption paragraph, not
 # here.
-_OVERLAY_ANCHORS = {
+OVERLAY_ANCHORS = frozenset({
     "TOP_LEFT", "TOP_CENTER", "TOP_RIGHT",
     "BOTTOM_LEFT", "BOTTOM_CENTER", "BOTTOM_RIGHT",
-}
+})
+_OVERLAY_ANCHORS = OVERLAY_ANCHORS
 
 
 def lint_marking(engine, sections, findings, testcases, cleanup_artifacts):
@@ -225,42 +224,3 @@ def lint_marking(engine, sections, findings, testcases, cleanup_artifacts):
         assess(f"Cleanup artifact: {getattr(ca, 'title', '?')}", ca)
 
     return blocking, warnings
-
-
-class MarkedImage(Image):
-    """An Image flowable that overprints a classification token at one or more
-    corner/edge anchors after drawing the bitmap."""
-
-    def __init__(self, *args, mark_text: str = "", anchors=None,
-                 mark_fg: str = "#B91C1C", **kwargs):
-        super().__init__(*args, **kwargs)
-        self._mark_text = mark_text or ""
-        self._anchors = [a for a in (anchors or []) if a in _OVERLAY_ANCHORS]
-        self._mark_fg = mark_fg
-
-    def draw(self):
-        Image.draw(self)
-        if not self._mark_text or not self._anchors:
-            return
-        c = self.canv
-        font, size, pad = "Helvetica-Bold", 7, 3
-        w, h = self.drawWidth, self.drawHeight
-        tw = c.stringWidth(self._mark_text, font, size)
-        th = size
-        c.saveState()
-        c.setFont(font, size)
-        for anchor in self._anchors:
-            vert, horiz = anchor.split("_")
-            if horiz == "LEFT":
-                x = pad
-            elif horiz == "RIGHT":
-                x = w - tw - pad
-            else:
-                x = (w - tw) / 2.0
-            y = (h - th - pad) if vert == "TOP" else pad
-            # White pad box behind the text for legibility over any image.
-            c.setFillColor(colors.white)
-            c.rect(x - 1.5, y - 1.5, tw + 3, th + 3, fill=1, stroke=0)
-            c.setFillColor(colors.HexColor(self._mark_fg))
-            c.drawString(x, y, self._mark_text)
-        c.restoreState()

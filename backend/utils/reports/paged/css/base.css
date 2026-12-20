@@ -1,0 +1,64 @@
+/* Typography and author content. Theme values arrive as custom properties
+   (--rw-*) on :root, written by style.token_css from a whitelist.
+
+   House rules (docs/report-engine-weasyprint.md):
+   - Structural rules select our classes, never bare tags: author markdown
+     can hold "# Heading", which must not become a chapter, a bookmark or the
+     running header. Bare tags are only reset here, and only inside .rw-doc.
+   - No `opacity` on text (it leaves text untagged in a PDF/UA file); use a
+     colour token instead.
+   - Flex and grid only in small boxes that never cross a page. */
+
+.rw-doc {
+  margin: 0;
+  font-family: var(--rw-font-body);
+  font-size: var(--rw-size);
+  line-height: var(--rw-leading);
+  color: var(--rw-body);
+  font-variant-numeric: tabular-nums;
+  string-set: rw-hl attr(data-hl), rw-hc attr(data-hc), rw-hr attr(data-hr),
+              rw-fl attr(data-fl), rw-fc attr(data-fc), rw-fr attr(data-fr);
+}
+.rw-doc * { box-sizing: border-box; }
+/* WeasyPrint's default stylesheet bookmarks every h1-h6; only our own
+   headings (.rw-chapter, .rw-finding-title) become bookmarks. */
+.rw-doc h1, .rw-doc h2, .rw-doc h3, .rw-doc h4, .rw-doc h5, .rw-doc h6 {
+  bookmark-level: none; string-set: none;
+  font-family: var(--rw-font-head); color: var(--rw-ink);
+  line-height: 1.25; margin: 0; break-after: avoid;
+}
+.rw-doc p { margin: 0 0 2.4mm; orphans: 3; widows: 3; }
+.rw-doc a { color: var(--rw-brand-text); text-decoration: none; }
+
+@page { font-family: var(--rw-font-body); font-size: 7.5pt; color: var(--rw-mute); }
+@page {
+  @top-left { vertical-align: bottom; padding-bottom: 4mm; font-weight: 700; }
+  @top-center { vertical-align: bottom; padding-bottom: 4mm; font-weight: 700; }
+  @top-right { vertical-align: bottom; padding-bottom: 4mm; font-weight: 700; }
+  @bottom-left { vertical-align: top; padding-top: 4mm; }
+  @bottom-center { vertical-align: top; padding-top: 4mm; }
+  @bottom-right { vertical-align: top; padding-top: 4mm; }
+}
+
+/* Author content (markdown, sanitised). Headings are styled one level
+   down and never bookmarked. */
+.rw-rich { overflow-wrap: anywhere; }
+.rw-rich h1 { font-size: 1.35em; margin: 4mm 0 2mm; }
+.rw-rich h2 { font-size: 1.2em; margin: 3.5mm 0 1.6mm; }
+.rw-rich h3, .rw-rich h4, .rw-rich h5, .rw-rich h6 { font-size: 1.05em; margin: 3mm 0 1.2mm; }
+.rw-rich ul, .rw-rich ol { margin: 0 0 2.6mm; padding-left: 5.5mm; }
+.rw-rich li { margin-bottom: 0.8mm; }
+.rw-rich blockquote { margin: 2mm 0 3mm; padding: 1mm 0 1mm 4mm; border-left: 0.8mm solid var(--rw-rule); color: var(--rw-mute); }
+.rw-rich code { font-family: var(--rw-font-mono); font-size: 0.86em; background: var(--rw-wash); padding: 0 0.6mm; overflow-wrap: anywhere; }
+.rw-rich pre { font-family: var(--rw-font-mono); font-size: 7.8pt; line-height: 1.4; background: var(--rw-wash);
+  padding: 2.5mm 3.5mm; margin: 1.5mm 0 3mm; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; border-radius: 1mm; }
+.rw-rich pre code { background: none; padding: 0; font-size: 1em; }
+.rw-rich table { width: 100%; border-collapse: collapse; margin: 2mm 0 3.5mm; font-size: 0.9em; }
+.rw-rich thead { display: table-header-group; }
+.rw-rich tr { break-inside: avoid; }
+.rw-rich th { text-align: left; color: var(--rw-table-head-fg); background: var(--rw-table-head-bg); padding: 1.2mm 2mm; }
+.rw-rich td { border-bottom: 0.4pt solid var(--rw-rule); padding: 1.2mm 2mm; vertical-align: top; overflow-wrap: anywhere; }
+.rw-rich img { max-width: 100%; max-height: 120mm; }
+.rw-rich hr { border: 0; border-top: 0.5pt solid var(--rw-rule); margin: 3mm 0; }
+.rw-rich dt { font-weight: 700; }
+.rw-rich dd { margin: 0 0 2mm 5mm; }

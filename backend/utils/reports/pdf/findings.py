@@ -7,7 +7,7 @@ from reportlab.lib.units import inch
 from reportlab.platypus import Image, KeepTogether, Spacer, Table, TableStyle
 from reportlab.platypus.tableofcontents import IndexingFlowable
 from typing import Optional
-from utils.marking import MarkedImage
+from utils.reports.pdf.marked_image import MarkedImage
 from utils.reports.common import _SEV_BG_COLORS, _escape_xml, _t
 from utils.reports.pdf.fonts import Paragraph
 from utils.reports.pdf.text import _bold_font, keep_with_next

@@ -1,0 +1,27 @@
+/* Page geometry, running zones and page numbers. Rendered with Jinja from
+   whitelisted choices only (two page sizes, booleans, small integers we
+   computed); zone *text* comes from the body's data attributes through
+   string-set, never from here. The banner's fixed boxes (marking.css) are
+   placed with offsets equal to these margins. */
+@page {
+  size: {{ 'A4' if page.size == 'a4' else 'letter' }};
+  margin: 26mm 20mm 24mm 20mm;
+{% if page.draft %}  background: url(rw-internal:draft.svg) no-repeat center / 100% 100%;
+{% endif %}
+  @top-left { content: string(rw-hl); }
+  @top-center { content: string(rw-hc); }
+  @top-right { content: string(rw-hr); }
+  @bottom-left { content: string(rw-fl); }
+  @bottom-center { content: string(rw-fc); }
+{% if page.footer_right %}  @bottom-right { content: string(rw-fr); }
+{% elif page.x_of_y %}  @bottom-right { content: 'Page ' counter(page) ' of ' counter(pages); }
+{% elif page.numbers %}  @bottom-right { content: 'Page ' counter(page); }
+{% endif %}
+}
+@page rw-cover {
+  background: {% if page.draft %}url(rw-internal:draft-cover.svg) no-repeat center / 100% 100%, {% endif %}var(--rw-cover-bg);
+  @top-left { content: none; } @top-center { content: none; } @top-right { content: none; }
+  @bottom-left { content: none; } @bottom-center { content: none; } @bottom-right { content: none; }
+}
+.rw-cover { height: {{ page.cover_height_mm }}mm; }
+.rw-cover-logo { height: {{ page.logo_height_mm }}mm; }

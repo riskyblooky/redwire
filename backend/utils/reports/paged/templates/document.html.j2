@@ -1,0 +1,25 @@
+{%- from 'macros/marks.html.j2' import pm -%}
+<!doctype html>
+<html lang="{{ v.lang }}">
+<head>
+<meta charset="utf-8">
+<title>{{ v.meta.title }}</title>
+<meta name="author" content="{{ v.meta.author }}">
+<meta name="description" content="{{ v.meta.subject }}">
+<meta name="generator" content="{{ v.meta.creator }}">
+{% if v.meta.keywords %}<meta name="keywords" content="{{ v.meta.keywords }}">{% endif %}
+<style>{{ v.css.fonts }}</style>
+<style>{{ v.css.tokens }}</style>
+<style>{{ css }}</style>
+<style>{{ v.css.rules }}</style>
+</head>
+<body class="rw-doc" data-hl="{{ v.zones.hl }}" data-hc="{{ v.zones.hc }}" data-hr="{{ v.zones.hr }}" data-fl="{{ v.zones.fl }}" data-fc="{{ v.zones.fc }}" data-fr="{{ v.zones.fr }}">
+{% if v.banner %}{% set chip = ' rw-banner-chip' if v.banner.tlp else '' %}
+<div class="rw-banner rw-banner-top{{ chip }}"><span class="rw-banner-text">{{ v.banner.text }}</span></div>
+<div class="rw-banner rw-banner-bottom{{ chip }}"><span class="rw-banner-text">{{ v.banner.text }}</span></div>
+{% endif %}
+{% if v.theme.show_cover %}{% include 'blocks/cover.html.j2' %}{% endif %}
+{% include 'blocks/contents.html.j2' %}
+{% for b in v.blocks %}{% include 'blocks/' ~ b.kind ~ '.html.j2' %}{% endfor %}
+</body>
+</html>

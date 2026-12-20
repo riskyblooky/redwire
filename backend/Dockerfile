@@ -15,11 +15,14 @@ ENV BUILD_TIME=$BUILD_TIME
 
 WORKDIR /app
 
-# Install system dependencies
+# Install system dependencies. Pango, its FreeType backend and HarfBuzz's
+# subsetter are what WeasyPrint (the paged PDF engine) needs with the wheels;
+# they bring fontconfig but neither cairo nor gdk-pixbuf.
 RUN apt-get update && apt-get install -y \
     gcc \
     postgresql-client \
     curl \
+    libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy requirements first for better caching

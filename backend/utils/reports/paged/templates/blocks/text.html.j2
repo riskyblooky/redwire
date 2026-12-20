@@ -1,0 +1,5 @@
+{%- from 'macros/marks.html.j2' import pm -%}
+<section class="rw-block rw-block-text{{ ' rw-break' if b.page_break else '' }}" id="{{ b.id }}">
+<h1 class="rw-chapter" data-bm="{{ b.bm }}">{{ pm(b.mark) }}{{ b.title }}</h1>
+<div class="rw-rich">{{ b.html }}</div>
+</section>

@@ -38,6 +38,12 @@ def _hex(color: Optional[str], fallback: str) -> str:
     return c.upper() if re.fullmatch(r'[0-9A-Fa-f]{6}', c) else fallback.lstrip('#').upper()
 
 
+def _mark_color(mark) -> str:
+    """A mark's level colour (``Mark.color``), hex without '#', beside each
+    ``mark``; '' when the portion is unmarked."""
+    return _hex(mark.color, '#B91C1C') if mark.token else ''
+
+
 def _long_date(d) -> str:
     if not d:
         return ''
@@ -114,10 +120,11 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
             'custom_fields': [{'label': clean(label), 'value': clean(value)} for label, value in f.custom_fields],
             'evidence': [{
                 'caption': clean(e.description or e.filename), 'description': clean(e.description),
-                'filename': clean(e.filename), 'mark': clean(e.mark.token), 'is_image': e.is_image,
+                'filename': clean(e.filename), 'mark': clean(e.mark.token),
+                'mark_color': _mark_color(e.mark), 'is_image': e.is_image,
                 'image': image_ref(images.get(e.id)) if e.is_image else None,
             } for e in f.evidence],
-            'mark': clean(f.mark.token), 'mark_level': clean(f.mark.level),
+            'mark': clean(f.mark.token), 'mark_color': _mark_color(f.mark), 'mark_level': clean(f.mark.level),
         })
 
     testcases = []
@@ -133,7 +140,7 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
                          for lf in t.findings],
             'finding_refs': ', '.join(lf.ref for lf in t.findings if lf.ref),
             **by_key, 'fields': ordered,
-            'mark': clean(t.mark.token), 'mark_level': clean(t.mark.level),
+            'mark': clean(t.mark.token), 'mark_color': _mark_color(t.mark), 'mark_level': clean(t.mark.level),
         })
 
     cleanup = []
@@ -144,13 +151,14 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
             'location': clean(c.location), 'assets': [clean(a) for a in c.assets],
             'asset_names': ', '.join(clean(a) for a in c.assets),
             'finding_refs': list(c.finding_refs), **by_key, 'fields': ordered,
-            'mark': clean(c.mark.token), 'mark_level': clean(c.mark.level),
+            'mark': clean(c.mark.token), 'mark_color': _mark_color(c.mark), 'mark_level': clean(c.mark.level),
         })
 
     sections = [{
         'kind': s.kind, 'title': clean(s.title),
         'content': rich('content', clean(s.title), clean(s.content) if s.kind == 'TEXT' else ''),
-        'mark': clean(s.mark.token), 'heading_mark': clean(s.heading_mark.token),
+        'mark': clean(s.mark.token), 'mark_color': _mark_color(s.mark),
+        'heading_mark': clean(s.heading_mark.token), 'heading_mark_color': _mark_color(s.heading_mark),
         'page_break_before': bool(s.page_break_before),
     } for s in doc.sections]
 
@@ -179,7 +187,9 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
         'banner_text_color': _hex(banner.fg, '#000000') if banner else '',
         'distribution_statement': clean(getattr(m, 'distribution_statement', None)) if m else '',
         'default_mark': clean(doc.default_mark.token),
+        'default_mark_color': _mark_color(doc.default_mark),
         'structural_mark': clean(doc.structural_mark.token),
+        'structural_mark_color': _mark_color(doc.structural_mark),
     }
 
     client_name = clean(getattr(client, 'name', None)) or clean(doc.client)

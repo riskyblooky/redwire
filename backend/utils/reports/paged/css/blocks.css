@@ -1,0 +1,83 @@
+/* The document's parts: cover, contents, chapters, tables, findings. */
+
+/* ── cover ─────────────────────────────────────────────────────────── */
+.rw-cover { page: rw-cover; position: relative; color: var(--rw-cover-fg); break-after: page; }
+.rw-cover-logo { display: block; width: auto; max-width: 100mm; }
+.rw-cover-main { position: absolute; left: 0; right: 0; top: 36%; }
+.rw-cover-title { font-family: var(--rw-font-head); font-weight: 700; font-size: 30pt; line-height: 1.12; color: var(--rw-cover-fg); margin: 0 0 3mm; }
+.rw-cover-subtitle { font-size: 11pt; color: var(--rw-cover-mute); margin: 0 0 3mm; }
+.rw-cover-rule { width: 50%; border-top: 2pt solid var(--rw-cover-accent); margin: 5mm 0 7mm; }
+.rw-cover-engagement { font-weight: 700; font-size: 13pt; color: var(--rw-cover-mute); margin: 0 0 1.5mm; }
+.rw-cover-client { font-size: 10pt; color: var(--rw-cover-mute); margin: 0 0 1.5mm; }
+.rw-cover-type, .rw-cover-meta { font-size: 8.5pt; color: var(--rw-cover-mute); margin: 0 0 1mm; }
+.rw-cover-foot { position: absolute; left: 0; right: 0; bottom: 0; }
+.rw-cover-legend-label { font-weight: 700; font-size: 7.5pt; color: var(--rw-cover-mute); margin: 0 0 1mm; }
+.rw-cover-legend { margin: 0 0 2mm; }
+.rw-cover-distribution { font-size: 7.5pt; color: var(--rw-cover-mute); margin: 0 0 3mm; }
+.rw-cover-band { font-size: 8pt; margin: 0; border-top: 0.5pt solid var(--rw-cover-mute); padding-top: 2mm; }
+.rw-cover-label { font-weight: 700; color: var(--rw-cover-accent); }
+.rw-cover-date { float: right; color: var(--rw-cover-mute); }
+
+/* ── chapters and contents ─────────────────────────────────────────── */
+.rw-chapter { font-size: 18pt; margin: 0 0 5mm; padding-bottom: 2mm; border-bottom: 1.5pt solid var(--rw-brand);
+  bookmark-level: 1; bookmark-label: attr(data-bm); }
+.rw-doc .rw-chapter { bookmark-level: 1; }
+.rw-contents { break-after: page; }
+.rw-block { margin-top: 8mm; }
+.rw-block.rw-break { break-before: page; margin-top: 0; }
+.rw-contents + .rw-block { margin-top: 0; }
+.rw-toc { display: block; color: var(--rw-body); padding: 0.9mm 0; }
+.rw-toc::after { content: leader('.') ' ' target-counter(attr(href), page); color: var(--rw-mute); }
+.rw-toc-1 { font-weight: 700; color: var(--rw-ink); margin-top: 2mm; }
+.rw-toc-2 { padding-left: 7mm; font-size: 0.95em; }
+.rw-toc-ref { color: var(--rw-mute); }
+.rw-subhead { font-size: 12pt; margin: 6mm 0 2.5mm; }
+.rw-empty { color: var(--rw-mute); }
+
+/* ── tables ────────────────────────────────────────────────────────── */
+.rw-table { width: 100%; border-collapse: collapse; margin: 1.5mm 0 3mm; font-size: 8.4pt; }
+.rw-table thead { display: table-header-group; }
+.rw-table tr { break-inside: avoid; }
+.rw-table th { text-align: left; font-size: 7.6pt; font-weight: 700; color: var(--rw-table-head-fg);
+  background: var(--rw-table-head-bg); padding: 1.4mm 2mm; vertical-align: bottom; }
+.rw-table td { border-bottom: 0.4pt solid var(--rw-rule); padding: 1.4mm 2mm; vertical-align: top; overflow-wrap: break-word; /* "anywhere" would shrink columns to one letter wide */ }
+.rw-table tbody tr:nth-child(even) td { background: var(--rw-zebra); }
+.rw-num { text-align: right; white-space: nowrap; }
+.rw-ref { white-space: nowrap; font-weight: 700; }
+.rw-ref a { color: var(--rw-ink); }
+.rw-pageref::after { content: target-counter(attr(href), page); }
+.rw-code { font-family: var(--rw-font-mono); font-size: 0.9em; }
+.rw-depth-1 { padding-left: 5mm; } .rw-depth-2 { padding-left: 9mm; } .rw-depth-3, .rw-depth-4,
+.rw-depth-5, .rw-depth-6 { padding-left: 13mm; }
+
+/* ── severity chips ────────────────────────────────────────────────── */
+.rw-sev { display: inline-block; color: var(--rw-on-severity); font-weight: 700; font-size: 7pt;
+  padding: 0.3mm 1.8mm; border-radius: 0.8mm; white-space: nowrap; }
+.rw-sev-critical { background: var(--rw-critical); } .rw-sev-high { background: var(--rw-high); }
+.rw-sev-medium { background: var(--rw-medium); } .rw-sev-low { background: var(--rw-low); }
+.rw-sev-info { background: var(--rw-info); }
+
+/* ── finding details: one finding per page ─────────────────────────── */
+.rw-finding { break-before: page; }
+.rw-finding-title { font-size: 15pt; margin: 1mm 0 3.5mm; bookmark-level: 2; bookmark-label: attr(data-bm); }
+.rw-doc .rw-finding-title { bookmark-level: 2; }
+.rw-finding-ref { color: var(--rw-mute); }
+.rw-meta { display: flex; border-top: 0.9pt solid var(--rw-ink); border-bottom: 0.4pt solid var(--rw-rule);
+  margin: 0 0 3mm; break-inside: avoid; }
+.rw-meta-item { flex: 1; padding: 1.8mm 3mm 1.8mm 0; }
+.rw-meta-wide { flex: 2.2; }
+.rw-meta-label, .rw-field-label { font-size: 7pt; font-weight: 700; color: var(--rw-mute); margin: 0 0 0.6mm; letter-spacing: 0.02em; }
+.rw-meta-value { margin: 0; color: var(--rw-ink); font-weight: 700; }
+.rw-score { font-weight: 400; font-size: 0.92em; }
+.rw-st-progress { color: #2563EB; } .rw-st-remediated { color: #16A34A; } .rw-st-accepted { color: #0D9488; }
+.rw-field { margin: 3.2mm 0 0; }
+.rw-field-label { break-after: avoid; }
+.rw-field-plain { margin: 0; }
+.rw-fix { background: var(--rw-wash); padding: 2.5mm 4mm 0.5mm; border-radius: 1mm; }
+
+/* ── evidence ──────────────────────────────────────────────────────── */
+.rw-figure { margin: 4mm 0 4mm; break-inside: avoid; }
+.rw-figure-img { display: block; max-width: 100%; max-height: 140mm; border: 0.4pt solid var(--rw-rule); margin: 0 auto; }
+.rw-caption { font-size: 8pt; color: var(--rw-mute); margin-top: 1.2mm; }
+.rw-figno { font-weight: 700; color: var(--rw-ink); }
+.rw-attachment { font-size: 8.4pt; color: var(--rw-mute); margin: 2mm 0; }

@@ -52,8 +52,9 @@ def _safe_href(value: str) -> str | None:
     return None
 
 
-def _clean_attrs(tag: str, attrs) -> list[tuple[str, str]] | None:
-    """Allowed attributes for ``tag``; ``None`` for an image to drop."""
+def _clean_attrs(tag: str, attrs, image_src=None) -> list[tuple[str, str]] | None:
+    """Allowed attributes for ``tag``; ``None`` for an image to drop.
+    ``image_src``: see ``sanitise_html``."""
     out: list[tuple[str, str]] = []
     for name, value in attrs:
         name = (name or '').lower()
@@ -79,22 +80,24 @@ def _clean_attrs(tag: str, attrs) -> list[tuple[str, str]] | None:
         elif name == 'src' and tag == 'img':
             # Only images embedded at generation time. A remote source would
             # make the report contact that host when opened.
-            if _DATA_IMAGE_RE.match(value.strip()):
-                out.append((name, value.strip()))
+            src = value.strip()
+            if _DATA_IMAGE_RE.match(src) or (image_src is not None and image_src(src)):
+                out.append((name, src))
     if tag == 'img' and not any(n == 'src' for n, _ in out):
         return None
     return out
 
 
 class _Sanitiser(HTMLParser):
-    def __init__(self):
+    def __init__(self, image_src=None):
         super().__init__(convert_charrefs=True)
+        self.image_src = image_src
         self.out: list[str] = []
         self.open: list[str] = []
         self.skip = 0
 
     def _emit_start(self, tag, attrs, self_closing):
-        cleaned = _clean_attrs(tag, attrs)
+        cleaned = _clean_attrs(tag, attrs, self.image_src)
         if cleaned is None:
             self.out.append(html.escape(EXTERNAL_IMAGE_NOTE, quote=False))
             return
@@ -157,11 +160,17 @@ class _Sanitiser(HTMLParser):
         return ''.join(self.out)
 
 
-def sanitise_html(fragment: str) -> str:
+def sanitise_html(fragment: str, image_src=None) -> str:
     """Rebuild ``fragment`` keeping only allowlisted tags, attributes and
-    URL schemes. Remote images become a short text note."""
+    URL schemes. Remote images become a short text note.
+
+    ``image_src``: an optional predicate for additional allowed ``<img src>``
+    values (checked after entity decoding, on the stripped value). The paged
+    PDF engine passes one that accepts ``rw-asset:<key>`` for keys in its
+    job. Without it only embedded raster ``data:`` images are kept, which
+    is what the interactive report relies on."""
     if not fragment:
         return ''
-    p = _Sanitiser()
+    p = _Sanitiser(image_src)
     p.feed(fragment)
     return p.result()

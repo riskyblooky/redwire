@@ -89,6 +89,18 @@ class ScoringPolicyUpdate(BaseModel):
     locked_model: Optional[str] = Field(None, max_length=SCORE_MODEL)
 
 
+class ReportEngineSetting(BaseModel):
+    """The site's default PDF engine while both exist
+    (docs/report-engine-weasyprint.md 10.1)."""
+    pdf_engine: Literal["reportlab", "weasyprint"] = "reportlab"
+    # PDF_ENGINE_FORCE: the operator's override, when set (read-only here).
+    forced: Optional[Literal["reportlab", "weasyprint"]] = None
+
+
+class ReportEngineSettingUpdate(BaseModel):
+    pdf_engine: Literal["reportlab", "weasyprint"]
+
+
 class DeletedEngagementLogGroupResponse(BaseModel):
     engagement_id: str
     engagement_name: _Opt[str] = None

@@ -112,6 +112,30 @@ async def _render(generator):
         return await asyncio.to_thread(generator.generate)
 
 
+async def _render_isolated(generator):
+    """Renders that run in a child process (the paged PDF engine, Word):
+    one at a time across every worker (utils/reports/render_slot.py). A
+    request that can't get the slot in time gets 503 with Retry-After; a
+    report the paged engine refuses as too large or too slow gets 422 with
+    what to do about it. Anything else goes to the generic error path."""
+    from utils.reports.isolated import RenderError
+    from utils.reports.render_slot import SlotBusy, render_slot
+    try:
+        async with render_slot():
+            return await asyncio.to_thread(generator.generate)
+    except SlotBusy as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc),
+                            headers={"Retry-After": str(exc.retry_after)})
+    except RenderError as exc:
+        from utils.reports.word.render import DocxRenderError
+        if isinstance(exc, DocxRenderError):
+            raise
+        if exc.kind in ("too_large", "timeout", "memory"):
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=exc.message)
+        logger.error("Paged PDF render failed (%s): %s", exc.kind, exc.message)
+        raise
+
+
 def _placeholder_section_titles(sections) -> list:
     """Titles of the layout's text sections that still hold template
     placeholder text (content.has_placeholder)."""
@@ -229,6 +253,13 @@ async def report_preflight(
         [s for s in sections if _v(s.section_type).upper() == "TEXT"],
         included, {f.id: finding_ref(numbers[f.id], width) for f in included},
         [f for f in findings if f.id not in included_ids], storage=storage_service)]
+    # The new PDF engine has a memory ceiling: warn when this report is near it.
+    from utils.reports.paged.engine import WEASYPRINT, resolve_engine
+    if await resolve_engine(body.pdf_engine, current_user, db) == WEASYPRINT:
+        from utils.report_preflight import size_warning
+        w = size_warning(sections, included)
+        if w:
+            warnings.append(PreflightWarning(**w))
 
     return ReportPreflight(
         has_findings_section=has_findings, included=len(included),
@@ -571,21 +602,37 @@ async def _do_generate_report(
             logger.warning("report.generated event emit error (non-fatal): %s", _e)
 
     if config.report_format == ReportFormat.PDF:
-        generator = PDFReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection)
+        # Engine: the operator's kill switch, else the request's (admins /
+        # manage_site_settings only), else the site default (ReportLab).
+        from utils.reports.paged.engine import WEASYPRINT, resolve_engine
+        engine = await resolve_engine(config.pdf_engine, current_user, db)
+        if engine == WEASYPRINT:
+            from utils.reports import PagedReportGenerator
+            generator = PagedReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection, layout_name=getattr(layout, "name", None))
+        else:
+            generator = PDFReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection)
         # PDF Author metadata: who generated it (was "(anonymous)").
         generator.author = current_user.full_name or current_user.username
         generator.draft = config.draft
         # Write-only: used to encrypt this file, never stored or logged.
         generator.pdf_password = config.pdf_password.get_secret_value() if config.pdf_password else None
         generator.doc.use_report_identity(config.reference, config.version)
-        pdf_content = await _render(generator)
+        if engine == WEASYPRINT:
+            pdf_content = await _render_isolated(generator)
+            if generator.result.get("dropped"):
+                n = len(generator.result["dropped"])
+                report_warnings.append(f"{n} image{'s' if n != 1 else ''} could not be read and "
+                                       f"{'were' if n != 1 else 'was'} left out (caption only).")
+        else:
+            pdf_content = await _render(generator)
         await _announce_generated(pdf_content)
         filename = _filename("pdf")
         return Response(
             content=pdf_content,
             media_type="application/pdf",
             headers={"Content-Disposition": content_disposition_attachment(filename),
-                     "X-Report-SHA256": _sha(pdf_content), **marking_warning_headers, **_warning_headers()}
+                     "X-Report-SHA256": _sha(pdf_content), "X-Report-Engine": engine,
+                     **marking_warning_headers, **_warning_headers()}
         )
 
     elif config.report_format == ReportFormat.MARKDOWN:
@@ -662,7 +709,9 @@ async def _do_generate_report(
         generator.draft = config.draft
         generator.doc.use_report_identity(config.reference, config.version)
         try:
-            docx_content = await _render(generator)
+            # The Word render runs in a child process like the new PDF
+            # engine's, so it takes the same cluster-wide slot.
+            docx_content = await _render_isolated(generator)
         except DocxRenderError as exc:
             if exc.kind == "internal":
                 raise
@@ -1068,7 +1117,7 @@ async def save_report_to_engagement(
     file_size = len(content)
     filename = sanitize_original_filename(filename, "report")
 
-    report_fields = await _generated_report_fields(db, engagement, settings, filename)
+    report_fields = await _generated_report_fields(db, engagement, settings, filename, current_user)
 
     # 4. Upload to the object store
     # GHSA-h77m-pjqc-5cm3 follow-up: server-derived MIME, not the client's
@@ -1143,7 +1192,7 @@ async def save_report_to_engagement(
 
 
 async def _generated_report_fields(db: AsyncSession, engagement: Engagement, settings: Optional[str],
-                                   filename: str) -> dict:
+                                   filename: str, user: Optional[User] = None) -> dict:
     """The EngagementReport columns for a saved report: format, layout /
     theme / Word template (ids + name snapshots, resolved as generation
     resolves them), the settings, and the finding numbers the report
@@ -1169,6 +1218,11 @@ async def _generated_report_fields(db: AsyncSession, engagement: Engagement, set
     stored = config.model_dump(mode="json", exclude={"engagement_id", "pdf_password"})
     if config.pdf_password is not None or raw.get("password_protected") is True:
         stored["password_protected"] = True
+    # The PDF engine the file was built with, resolved as generation resolves
+    # it (so "regenerate with the same settings" is honest).
+    if config.report_format == ReportFormat.PDF and user is not None:
+        from utils.reports.paged.engine import resolve_engine
+        stored["pdf_engine"] = await resolve_engine(config.pdf_engine, user, db)
     out = {
         "format": config.report_format.value,
         "settings": stored,

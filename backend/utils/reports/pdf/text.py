@@ -10,7 +10,7 @@ from reportlab.platypus.doctemplate import FrameBreak
 from reportlab.platypus.paragraph import Paragraph as _RLParagraph
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from typing import Optional
-from utils.marking import MarkedImage
+from utils.reports.pdf.marked_image import MarkedImage
 from utils.reports.common import _escape_xml
 from utils.reports.pdf.fonts import MONO, SYMBOL, Paragraph, bold_font, fallback_markup, pdf_font
 

@@ -208,19 +208,10 @@ class PDFReportGenerator(MarkingMixin, StylesMixin, CoverMixin, OverviewMixin, F
     def _encrypt(self, pdf: bytes) -> bytes:
         """AES-256 (standard security handler revision 6, PDF 2.0 / ISO
         32000-2), applied to the finished file with pypdf: ReportLab 4.0.9
-        only offers RC4 or a beta revision-5 AES. Cloning keeps the outline,
-        links and document properties. The owner password is random and
-        thrown away; printing and copying stay allowed for whoever opens
-        the file."""
-        import secrets
-        from pypdf import PdfReader, PdfWriter
-        writer = PdfWriter(clone_from=PdfReader(io.BytesIO(pdf)))
-        writer.encrypt(user_password=self.pdf_password,
-                       owner_password=secrets.token_urlsafe(32),
-                       algorithm="AES-256")
-        out = io.BytesIO()
-        writer.write(out)
-        return out.getvalue()
+        only offers RC4 or a beta revision-5 AES. Shared with the paged
+        engine (utils/reports/pdf_security.py)."""
+        from utils.reports.pdf_security import encrypt_pdf
+        return encrypt_pdf(pdf, self.pdf_password)
 
     def _pdf_metadata(self) -> dict:
         """Document properties (what a viewer's title bar and Properties

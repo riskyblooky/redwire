@@ -42,8 +42,23 @@ jobs:
           file: ${{ matrix.file }}
           target: ${{ matrix.target }}
           push: false
+          # Kept in the runner's image store for the smoke test below.
+          load: ${{ matrix.name == 'backend' }}
+          tags: redwire-${{ matrix.name }}:ci
           build-args: |
             NEXT_PUBLIC_API_URL=https://ci.invalid/api
             GIT_COMMIT=${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+      # A missing system library (Pango, HarfBuzz) only shows when WeasyPrint
+      # renders inside the built image; the unit tests run on the runner.
+      - name: Smoke test the PDF engine in the backend image
+        if: matrix.name == 'backend'
+        run: |
+          docker run --rm --entrypoint python redwire-backend:ci -c "
+          import io, pypdf
+          from weasyprint import HTML
+          pdf = HTML(string='<p>RedWire smoke test</p>').write_pdf()
+          pages = pypdf.PdfReader(io.BytesIO(pdf)).pages
+          assert len(pages) == 1 and 'smoke test' in pages[0].extract_text(), 'no PDF'
+          print('weasyprint ok,', len(pdf), 'bytes')"
