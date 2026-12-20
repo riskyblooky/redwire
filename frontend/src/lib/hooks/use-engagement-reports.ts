@@ -45,6 +45,13 @@ export interface EngagementReport {
     issued_by_username?: string | null;
     issued_by_full_name?: string | null;
     issued_by_profile_photo?: string | null;
+    /** Reference and version it printed / was issued as. */
+    reference?: string | null;
+    version?: string | null;
+    /** SHA-256 (hex) of the file; null until known (older reports: worked out at issue). */
+    file_sha256?: string | null;
+    /** Generated as a draft (watermarked). */
+    draft?: boolean;
 }
 
 /** POST …/reports/{id}/issue: the issued report and what happened to the numbers. */
@@ -87,7 +94,7 @@ export function reportName(r: Pick<EngagementReport, 'label' | 'filename'>): str
 }
 
 const FORMAT_LABELS: Record<string, string> = {
-    pdf: 'PDF', html: 'HTML', markdown: 'Markdown', docx: 'Word', json_zip: 'JSON ZIP',
+    pdf: 'PDF', html: 'HTML', markdown: 'Markdown', docx: 'Word', xlsx: 'Spreadsheet', json_zip: 'JSON ZIP',
     json_layout_zip: 'JSON+Layout ZIP', zip: 'ZIP', doc: 'Word', txt: 'Text',
 };
 
@@ -164,7 +171,12 @@ export function useIssueEngagementReport(engagementId: string) {
     const invalidate = useInvalidate(engagementId);
     const qc = useQueryClient();
     return useMutation({
-        mutationFn: async ({ reportId, ...body }: { reportId: string; label?: string | null; pin: boolean }) => {
+        mutationFn: async ({ reportId, ...body }: {
+            reportId: string; label?: string | null; pin: boolean;
+            reference?: string | null; version?: string | null;
+            /** Issue a report generated as a draft anyway (else 409). */
+            issue_draft?: boolean;
+        }) => {
             const { data } = await api.post<EngagementReportIssued>(`/engagements/${engagementId}/reports/${reportId}/issue`, body);
             return data;
         },

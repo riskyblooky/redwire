@@ -65,7 +65,8 @@ async def _finding(db, eng, title, severity, minutes, **kw):
 
 
 async def _save(client, eng_id, layout_id, **settings):
-    settings = {"layout_id": layout_id, "report_format": "pdf", **settings}
+    # A final copy: a draft (the generate default) is refused at issue.
+    settings = {"layout_id": layout_id, "report_format": "pdf", "draft": False, **settings}
     r = await client.post("/reports/save-to-engagement",
                           data={"engagement_id": eng_id, "filename": "Report.pdf", "settings": json.dumps(settings)},
                           files={"file": ("Report.pdf", PDF, "application/pdf")})

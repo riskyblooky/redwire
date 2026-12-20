@@ -23,6 +23,7 @@ import DashboardLayout from '@/components/layout/dashboard-layout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
@@ -70,6 +71,7 @@ const EMPTY_DETAILS = {
     custom_fields: {} as Record<string, unknown>,
     allowed_score_models: [] as string[],   // [] = inherit site policy / all
     default_score_model: '' as string,
+    report_reference: '',
 };
 type Details = typeof EMPTY_DETAILS;
 
@@ -99,6 +101,7 @@ function detailsOf(e: Engagement, types: { name: string }[]): Details {
         custom_fields:                 (e.custom_fields as Record<string, unknown>) || {},
         allowed_score_models:          e.allowed_score_models || [],
         default_score_model:           e.default_score_model || '',
+        report_reference:              e.report_reference || '',
     };
 }
 
@@ -218,6 +221,7 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
             default_classification_level:  formData.default_classification_level || null,
             default_classification_suffix: formData.default_classification_suffix || null,
             ceiling_classification_level:  formData.ceiling_classification_level || null,
+            report_reference:              formData.report_reference.trim() || null,
             ...scoringPolicyPayload(),
         });
         setDetailsDirty(false);
@@ -338,6 +342,17 @@ export default function EditEngagementPage({ params }: { params: Promise<{ id: s
                                         statusLabel="Status" statusOptions={statusOptions}
                                         engagementId={id} clientLocked={!canMoveClient}
                                     />
+
+                                    <SectionDivider label="Reports" />
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="engagement-report-reference" className="text-slate-300">Report reference</Label>
+                                        <Input id="engagement-report-reference" value={formData.report_reference} maxLength={120}
+                                            onChange={e => handleChange('report_reference', e.target.value)}
+                                            placeholder="e.g. RT-2026-014" className="bg-slate-950/50 border-slate-800 text-white max-w-sm" />
+                                        <p className="text-xs text-slate-500">
+                                            Prefills the report generator&apos;s reference until a report of this engagement sets one. Each report keeps its own reference and version.
+                                        </p>
+                                    </div>
 
                                     <SectionDivider label="Classification Marking" />
                                     <div className="space-y-4">

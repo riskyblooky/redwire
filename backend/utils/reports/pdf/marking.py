@@ -43,6 +43,12 @@ class MarkingMixin:
             colors.HexColor(_t(self.theme, 'table_grid_color')),
         )
 
+    def _table_header_colors(self):
+        """(background, text) Colors for every table's header row, from the
+        theme's table header colours."""
+        return (colors.HexColor(_t(self.theme, 'table_header_bg')),
+                colors.HexColor(_t(self.theme, 'table_header_text')))
+
     def _table_mark_flowables(self, marks):
         """(above, below) small mark-line flowables for a table.
 
@@ -100,7 +106,7 @@ class MarkingMixin:
         """A leading per-row mark cell for marked tables."""
         font_b = _bold_font(self._theme_font())
         if header:
-            txt, color = 'MARK', colors.white
+            txt, color = 'MARK', self._table_header_colors()[1]
         else:
             txt = _escape_xml(mark.token)
             color = colors.HexColor(mark.color if mark else '#64748B')

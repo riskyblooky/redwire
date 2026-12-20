@@ -7,6 +7,8 @@ shows the engagement's evidence (``evidence_view``); pinning, labelling,
 uploading, marking and issuing need ``report_generate`` (uploading also
 ``evidence_create``, as saving a generated report does).
 """
+import hashlib
+import logging
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
@@ -32,8 +34,10 @@ from utils import listing
 from utils.partial_update import sent_fields
 from utils.collaboration import create_activity_log
 from utils.engagement_reports import (
-    current_report_id, format_from_filename, report_response, set_pinned, to_response,
+    clean_identity, current_report_id, format_from_filename, is_draft, report_response, set_pinned, to_response,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/engagements", tags=["engagement-reports"])
 
@@ -63,6 +67,31 @@ def _clean(v: Optional[str]) -> Optional[str]:
 
 def _report_name(report: EngagementReport, evidence: Optional[Evidence] = None) -> str:
     return report.label or (evidence.original_filename if evidence else None) or report.format
+
+
+async def _upload_sha256(file: UploadFile) -> Optional[str]:
+    """SHA-256 of an upload already read (and stored): read it again from
+    the start, in chunks."""
+    try:
+        await file.seek(0)
+        digest = hashlib.sha256()
+        while chunk := await file.read(64 * 1024):
+            digest.update(chunk)
+        return digest.hexdigest()
+    except Exception:  # the hash is worked out at issue instead
+        logger.warning("Couldn't hash the uploaded report", exc_info=True)
+        return None
+
+
+async def _stored_sha256(evidence: Evidence) -> Optional[str]:
+    """SHA-256 of a stored report file, read back from storage; None (and a
+    log line) when it can't be read."""
+    from utils.storage import storage_service
+    try:
+        return hashlib.sha256(await storage_service.download_file(evidence.filename)).hexdigest()
+    except Exception:
+        logger.warning("Couldn't read report file %s to hash it", evidence.id, exc_info=True)
+        return None
 
 
 # Two people pinning at once trip the one-pinned index on the second
@@ -147,6 +176,7 @@ async def upload_engagement_report(
         engagement_id=engagement_id, evidence_id=evidence.id, source=ReportSource.UPLOADED,
         format=format_from_filename(evidence.original_filename),
         label=_clean(label), produced_in=produced_in,
+        file_sha256=await _upload_sha256(file),
         created_by=current_user.id, updated_by=current_user.id,
     )
     db.add(report)
@@ -311,16 +341,31 @@ async def issue_engagement_report(
     numbered keeps its number; one whose printed number another issue gave
     out since gets the next free one). An uploaded report wasn't made here,
     so it is only recorded as issued. ``label`` (sent) renames the report;
-    ``pin`` (default true) makes it the current report."""
+    ``reference`` / ``version`` (sent) record what it went out as; ``pin``
+    (default true) makes it the current report. A report generated as a
+    draft (watermarked) is a 409 unless ``issue_draft``. The file's SHA-256
+    goes into the activity log (worked out now for a report saved before
+    hashes were recorded)."""
     from utils.report_issue import issue_report
     await require_engagement_perm(current_user, engagement_id, Permission.REPORT_GENERATE, db,
                                   action="issue reports")
     report = await _report_or_404(db, engagement_id, report_id)
     if report.issued_at is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This report has already been issued")
+    if is_draft(report) and not payload.issue_draft:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="This file was generated as a draft (watermarked). Generate a final version "
+                                   "first, or issue it anyway (issue_draft).")
     evidence = (await db.execute(select(Evidence).where(Evidence.id == report.evidence_id))).scalar_one()
-    if "label" in sent_fields(payload):
+    sent = sent_fields(payload)
+    if "label" in sent:
         report.label = _clean(payload.label)
+    if "reference" in sent:
+        report.reference = clean_identity(payload.reference)
+    if "version" in sent:
+        report.version = clean_identity(payload.version)
+    if not report.file_sha256:  # saved before hashes were recorded, or marked from Evidence
+        report.file_sha256 = await _stored_sha256(evidence)
     result = await issue_report(db, report, current_user.id, evidence.original_filename)
     if payload.pin and not report.is_pinned:
         await set_pinned(db, report, True)
@@ -339,10 +384,16 @@ async def issue_engagement_report(
                 + (" (numbers worked out from its saved settings)" if result.recomputed else ""))
     else:
         what = "uploaded report: finding numbers unchanged"
+    identity = ", ".join(p for p in ((f"reference {report.reference}" if report.reference else ""),
+                                     (f"version {report.version}" if report.version else "")) if p)
     await create_activity_log(
         db, engagement_id=engagement_id, user_id=current_user.id, action="issued_report",
         resource_type=_RT, resource_id=report.id, resource_name=_report_name(report, evidence),
-        details=f"Issued {evidence.original_filename}; {what}" + (" and pinned it" if payload.pin else ""),
+        details=f"Issued {evidence.original_filename}"
+                + (f" ({identity})" if identity else "")
+                + (" as a draft" if is_draft(report) else "")
+                + f"; {what}" + (" and pinned it" if payload.pin else "")
+                + (f" · SHA-256 {report.file_sha256}" if report.file_sha256 else ""),
     )
     return {"report": await report_response(db, report), "numbers_fixed": result.fixed,
             "numbers_moved": result.moved, "numbers_kept": result.kept}

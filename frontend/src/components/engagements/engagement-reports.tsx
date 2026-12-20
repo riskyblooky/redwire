@@ -15,8 +15,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
-    Archive, BadgeCheck, ChevronDown, Download, Eye, FileBarChart, FileText, FileType2, FolderOpen, Pencil, Pin, PinOff,
-    RefreshCw, Send, Upload, X,
+    AlertTriangle, Archive, BadgeCheck, ChevronDown, Copy, Download, Eye, FileBarChart, FileSpreadsheet, FileText, FileType2,
+    FolderOpen, Pencil, Pin, PinOff, RefreshCw, Send, Upload, X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -45,6 +45,7 @@ import {
 import { getEvidenceDownloadUrl } from '@/lib/evidence-download';
 import { downloadBlob } from '@/lib/download';
 import { formatDate, formatDateTime } from '@/lib/dates';
+import { copyText } from '@/lib/clipboard';
 import { cn, formatBytes, pluralize } from '@/lib/utils';
 
 /** The Reporting tab's anchor for the current-report card (the header chip links here). */
@@ -56,6 +57,7 @@ const FORMAT_BADGE: Record<string, string> = {
     html: 'border-emerald-500/30 text-emerald-400',
     docx: 'border-sky-500/30 text-sky-400',
     doc: 'border-sky-500/30 text-sky-400',
+    xlsx: 'border-lime-500/30 text-lime-400',
 };
 
 function FormatBadge({ format }: { format: string }) {
@@ -85,6 +87,39 @@ function IssuedBadge({ r }: { r: EngagementReport }) {
         <Badge variant="outline" className="text-[10px] h-5 px-1.5 gap-1 border-emerald-500/40 text-emerald-400" title={issuedTitle(r)}>
             <BadgeCheck className="h-3 w-3" /> Issued
         </Badge>
+    );
+}
+
+/** Generated as a draft (watermarked): not the version to send. */
+function DraftBadge() {
+    return (
+        <Badge variant="outline" className="text-[10px] h-5 px-1.5 border-amber-500/40 text-amber-400" title="Generated as a draft (watermarked)">
+            Draft
+        </Badge>
+    );
+}
+
+/** "RT-2026-014 · v1.0": the reference and version it printed / was issued as. */
+export function reportIdentity(r: Pick<EngagementReport, 'reference' | 'version'>): string {
+    const v = r.version?.trim();
+    return [r.reference?.trim(), v ? (/^\d/.test(v) ? `v${v}` : v) : ''].filter(Boolean).join(' · ');
+}
+
+/** "SHA-256 1a2b3c4d…" with a button that copies the whole hash. */
+export function FileHash({ hash, className }: { hash?: string | null; className?: string }) {
+    if (!hash) return null;
+    const copy = async () => {
+        if (await copyText(hash)) toast.success('SHA-256 copied');
+        else toast.error('Couldn’t copy the hash');
+    };
+    return (
+        <span className={cn('inline-flex items-center gap-1 text-xs text-slate-500 min-w-0', className)} title={`SHA-256 ${hash}`}>
+            SHA-256 <span className="font-mono text-slate-400 truncate">{hash.slice(0, 16)}…</span>
+            <button type="button" onClick={(e) => { e.stopPropagation(); void copy(); }}
+                className="p-0.5 rounded text-slate-500 hover:text-white hover:bg-accent shrink-0" aria-label="Copy the SHA-256 hash">
+                <Copy className="h-3 w-3" />
+            </button>
+        </span>
     );
 }
 
@@ -206,6 +241,7 @@ function CurrentReportCard({ r, actions, onSelectLayout, onUpload }: {
                             <FormatBadge format={r.format} />
                             {r.is_pinned && <PinnedBadge />}
                             {r.issued_at && <IssuedBadge r={r} />}
+                            {r.draft && <DraftBadge />}
                             {r.source === 'UPLOADED' && <Badge variant="outline" className="text-[10px] h-5 px-1.5 border-slate-700 text-slate-400">Uploaded</Badge>}
                         </div>
                         <p className="text-lg font-semibold text-white truncate" title={reportName(r)}>{reportName(r)}</p>
@@ -220,7 +256,9 @@ function CurrentReportCard({ r, actions, onSelectLayout, onUpload }: {
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
                     <ByLine r={r} />
                     <span className="text-xs text-slate-500">{formatBytes(r.file_size)}</span>
+                    {reportIdentity(r) && <span className="text-xs text-slate-300" title="Reference and version">{reportIdentity(r)}</span>}
                     {r.issued_at && <span className="text-xs text-emerald-400/80">{issuedTitle(r)}</span>}
+                    <FileHash hash={r.file_sha256} />
                 </div>
                 <MadeWith r={r} onSelectLayout={onSelectLayout} />
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/50">
@@ -288,13 +326,16 @@ function PreviousReports({ reports, actions }: { reports: EngagementReport[]; ac
                                     <FormatBadge format={r.format} />
                                     {r.is_pinned && <PinnedBadge />}
                                     {r.issued_at && <IssuedBadge r={r} />}
+                                    {r.draft && <DraftBadge />}
                                 </div>
                                 <p className="text-[11px] text-slate-500 truncate">
+                                    {reportIdentity(r) && <span className="text-slate-400">{reportIdentity(r)} · </span>}
                                     {r.source === 'UPLOADED' ? 'Uploaded' : 'Generated'} by{' '}
                                     <UserName name={r.generated_by_full_name} username={r.generated_by_username} /> · {formatDateTime(r.generated_at)} · {formatBytes(r.file_size)}
                                     {r.layout_name && <> · {r.layout_name}</>}
                                     {r.produced_in && <> · from {r.produced_in}</>}
                                 </p>
+                                <FileHash hash={r.file_sha256} className="text-[11px]" />
                             </div>
                             <RowActionsMenu label="Report actions" actions={[
                                 { label: 'Preview', icon: Eye, onSelect: () => actions.onPreview(r) },
@@ -441,7 +482,9 @@ export function ReportPreviewDialog({ report, onClose }: { report: EngagementRep
                         <div className="flex items-center justify-center min-h-[300px]">
                             <div className="text-center space-y-3">
                                 <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700 inline-block">
-                                    {report.format === 'docx' ? <FileType2 className="h-10 w-10 text-sky-400" /> : <Archive className="h-10 w-10 text-amber-400" />}
+                                    {report.format === 'docx' ? <FileType2 className="h-10 w-10 text-sky-400" />
+                                        : report.format === 'xlsx' ? <FileSpreadsheet className="h-10 w-10 text-lime-400" />
+                                        : <Archive className="h-10 w-10 text-amber-400" />}
                                 </div>
                                 <p className="text-sm text-slate-400 max-w-sm">{reportFormatLabel(report.format)} files can&apos;t be previewed here. Download it to open it.</p>
                             </div>
@@ -533,14 +576,26 @@ function ReportLabelDialog({ engagementId, report, onClose }: { engagementId: st
 function IssueReportDialog({ engagementId, report, onClose }: { engagementId: string; report: EngagementReport | null; onClose: () => void }) {
     const issue = useIssueEngagementReport(engagementId);
     const [label, setLabel] = useState('');
+    const [reference, setReference] = useState('');
+    const [version, setVersion] = useState('');
     const [pin, setPin] = useState(true);
-    useEffect(() => { setLabel(report?.label ?? ''); setPin(true); }, [report]);
+    const [issueDraft, setIssueDraft] = useState(false);
+    useEffect(() => {
+        setLabel(report?.label ?? ''); setReference(report?.reference ?? ''); setVersion(report?.version ?? '');
+        setPin(true); setIssueDraft(false);
+    }, [report]);
     const generated = report?.source === 'GENERATED';
+    const draft = !!report?.draft;
     const count = report?.finding_count;
+    const blocked = draft && !issueDraft;
     const submit = async () => {
-        if (!report) return;
+        if (!report || blocked) return;
         try {
-            const res = await issue.mutateAsync({ reportId: report.id, label: label.trim() || null, pin });
+            const res = await issue.mutateAsync({
+                reportId: report.id, label: label.trim() || null, pin,
+                reference: reference.trim() || null, version: version.trim() || null,
+                ...(draft ? { issue_draft: true } : {}),
+            });
             const parts = [`Issued “${reportName(res.report)}”`];
             if (generated) {
                 parts.push(res.numbers_fixed > 0
@@ -556,7 +611,7 @@ function IssueReportDialog({ engagementId, report, onClose }: { engagementId: st
     };
     return (
         <Dialog open={!!report} onOpenChange={(o) => { if (!o) onClose(); }}>
-            <DialogContent className="max-w-lg" onKeyDown={submitOnEnter(submit, issue.isPending)}>
+            <DialogContent className="max-w-lg" onKeyDown={submitOnEnter(submit, issue.isPending || blocked)}>
                 <DialogHeader>
                     <DialogTitle className="text-white flex items-center gap-2"><Send className="h-5 w-5 text-emerald-400" /> Issue report</DialogTitle>
                     <DialogDescription asChild>
@@ -581,12 +636,44 @@ function IssueReportDialog({ engagementId, report, onClose }: { engagementId: st
                         </div>
                     </DialogDescription>
                 </DialogHeader>
+                {draft && (
+                    <div role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 space-y-2 text-sm">
+                        <p className="flex items-start gap-2 text-amber-300">
+                            <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                            This file was generated as a draft (watermarked). Generate a final version first.
+                        </p>
+                        <label className="flex items-center gap-2 text-xs text-slate-300">
+                            <Switch checked={issueDraft} onCheckedChange={setIssueDraft} aria-label="Issue the draft anyway" />
+                            Issue it anyway
+                        </label>
+                    </div>
+                )}
                 <div className="space-y-4 py-2">
                     <div className="space-y-1.5">
                         <Label htmlFor="issue-label" className="text-slate-300">Label</Label>
                         <Input id="issue-label" value={label} maxLength={100} onChange={e => setLabel(e.target.value)}
                             placeholder="e.g. Final v1.0" className="bg-slate-950/50 border-slate-800 text-white" autoFocus />
                     </div>
+                    <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="issue-reference" className="text-slate-300">Reference</Label>
+                            <Input id="issue-reference" value={reference} maxLength={120} onChange={e => setReference(e.target.value)}
+                                placeholder="e.g. RT-2026-014" className="bg-slate-950/50 border-slate-800 text-white" />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="issue-version" className="text-slate-300">Version</Label>
+                            <Input id="issue-version" value={version} maxLength={40} onChange={e => setVersion(e.target.value)}
+                                placeholder="e.g. 1.0" className="bg-slate-950/50 border-slate-800 text-white" />
+                        </div>
+                    </div>
+                    <p className="text-xs text-slate-500 -mt-2">
+                        What it went out as{generated ? ' (prefilled with what it printed; changing them here doesn’t change the file)' : ''}.
+                    </p>
+                    {report?.file_sha256 ? (
+                        <FileHash hash={report.file_sha256} />
+                    ) : (
+                        <p className="text-xs text-slate-500">The file&apos;s SHA-256 is worked out and recorded when you issue it.</p>
+                    )}
                     <div className="flex items-center justify-between gap-3">
                         <Label htmlFor="issue-pin" className="text-slate-300">Pin as the current report</Label>
                         <Switch id="issue-pin" checked={pin} onCheckedChange={setPin} />
@@ -594,8 +681,9 @@ function IssueReportDialog({ engagementId, report, onClose }: { engagementId: st
                 </div>
                 <DialogFooter>
                     <Button variant="ghost" onClick={onClose}>Cancel</Button>
-                    <Button type="submit" onClick={submit} disabled={issue.isPending} className="bg-emerald-600 hover:bg-emerald-600/90 text-white">
-                        {issue.isPending && <Spinner className="mr-2" />} Issue report
+                    <Button type="submit" onClick={submit} disabled={issue.isPending || blocked}
+                        className={cn('text-white', draft ? 'bg-amber-600 hover:bg-amber-600/90' : 'bg-emerald-600 hover:bg-emerald-600/90')}>
+                        {issue.isPending && <Spinner className="mr-2" />} {draft ? 'Issue draft anyway' : 'Issue report'}
                     </Button>
                 </DialogFooter>
             </DialogContent>

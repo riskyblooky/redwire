@@ -428,11 +428,47 @@ Open **Reporting** on an engagement to generate the deliverable:
 | <span class="rw-icon rw-icon-FileText text-green-400"></span> **PDF** | The polished client report. |
 | <span class="rw-icon rw-icon-Globe text-blue-400"></span> **HTML** | A self-contained interactive report you can email or open offline. |
 | <span class="rw-icon rw-icon-FileText text-sky-400"></span> **Word** | An editable .docx built from your own Word template (see [Word report templates](#word-report-templates)). |
+| <span class="rw-icon rw-icon-FileText text-lime-400"></span> **Findings spreadsheet** | An .xlsx with one row per finding, for remediation teams. |
 | <span class="rw-icon rw-icon-Braces text-amber-400"></span> **JSON** | A structured export (with entity relationships) for tooling. |
 
 Output honours the evidence you flagged include-in-report, classification /
 portion marking, and the report **theme** + **layout** you pick — all of which
 come from **Templates** (below).
+
+**Reference and version.** Each report has its own **Reference**
+("RT-2026-014") and **Version** ("1.0"), set in the generator: they print on
+the cover and in the PDF's page header, in the HTML title block, in Word
+(`report.ref`, `report.version`) and at the top of a Markdown file, and they
+name the file: `Acme_RT-2026-014_v1.0_Internal-Pentest.pdf` (client,
+reference, version, engagement). The fields start from the engagement's last
+report, with its version raised once that report was issued (1.0 → 1.1), or
+from the engagement's **Report reference** (on its edit page). Left blank, a
+theme's old reference and version still apply; set them per report instead,
+so clients sharing a theme don't share a reference. With neither, the file
+keeps the old `Report_<engagement>` name.
+
+**Draft copies.** **Draft (watermark)** in the generator is on by default: a
+draft PDF has a light diagonal DRAFT watermark behind every page, and draft
+HTML and Word reports a DRAFT banner at the top (Word also in the page header).
+Turn it off for the version you'll issue. The saved report remembers it, and
+issuing a draft asks you first.
+
+**PDF password.** For a PDF you can set an optional **PDF Password** (up to 32
+letters, digits, punctuation or spaces; the eye button shows what you typed).
+The file then needs that password to open; once open it can be printed and
+copied. RedWire never stores the password, only that the report is
+protected, so send it to the client separately (not in the same email). The
+preview shows the protected file, so your browser asks for the password too.
+
+**Findings spreadsheet.** The *Findings Spreadsheet (.xlsx)* format writes one
+row per finding the report includes, with the same selection, order and
+numbers as the PDF: reference, title, severity, score and vector, status (as
+the client reads it), affected assets, description, impact, remediation,
+references (as plain text), the date found and, with marking on, each
+finding's classification under a banner row. The header row stays in place
+and has filters. It needs a layout with a Findings section. Text that a
+spreadsheet would run as a formula (starting with `=`, `+`, `-` or `@`) is
+kept as text.
 
 **The layout decides what the client gets.** Findings, test cases and cleanup
 items are in a report only when its layout has a section for them: a layout
@@ -463,8 +499,15 @@ says how many included findings have permanent numbers and which numbers new
 ones will get ("3 findings have permanent numbers; 1 new finding will get
 F04"). It warns about template placeholder
 text left in a text section, Critical and High findings with no evidence in the
-report, and findings with no description or remediation; click a warning to
-open the finding or the section. It checks the saved layout. Generating a
+report, findings with no description or remediation, images that won't load
+(an inline image whose upload is gone, an image linked from outside RedWire,
+which reports don't embed, or a report evidence file missing from storage),
+text that mentions a finding the report leaves out (its permanent number such
+as F07, or a link to it), and possible unredacted secrets (private keys, AWS
+access keys, JWTs, `password=…`) in the included findings, text sections and
+evidence captions. Secrets are shown masked, never in full. Each warning names
+the field; click it to open the finding or the section. It checks the saved
+layout. Generating a
 report with placeholder text still in it also shows a warning. Placeholder text
 is anything written as `[PLACEHOLDER: …]`, which the built-in layout template
 uses for its guidance.
@@ -503,9 +546,16 @@ issuing need `report_generate` (uploading and saving also `evidence_create`).
 When a report goes to the client, press **Issue** on it (on the current-report
 card, or *Issue…* in a previous report's menu). You can set its label
 ("Final v1.0") and, by default, it is pinned as the current report (untick
-**Pin as the current report** to leave the pin where it is). An issued report
-carries an **Issued** badge with who issued it and when. Issuing can't be
-undone.
+**Pin as the current report** to leave the pin where it is), and correct the
+**Reference** and **Version** it went out as. An issued report carries an
+**Issued** badge with who issued it and when. Issuing can't be undone.
+
+Every saved or uploaded report shows the file's **SHA-256** (copy it with the
+button beside it), and issuing records it in the activity log, so a copy the
+client holds can be checked against what was sent. A report saved before
+RedWire recorded hashes gets one when it is issued. A report generated as a
+**Draft** (watermarked) carries a Draft badge; the Issue dialog warns you to
+generate a final version first, and *Issue it anyway* is there if you mean it.
 
 Issuing a **generated** report makes the finding numbers it printed
 **permanent**: F03 in the issued copy stays F03 in every later report, retest
@@ -622,7 +672,10 @@ The **Templates** hub has a tab per kind:
 - <span class="rw-icon rw-icon-FileText text-green-400"></span> **Report layouts**
   — the section structure and order of a report.
 - <span class="rw-icon rw-icon-Sparkles text-lime-400"></span> **Report themes** —
-  the visual styling (cover, fonts, colours) of a report.
+  the visual styling (cover, fonts, colours) of a report, including the table
+  header colours, the severity bar beside each finding's title, and whether
+  the PDF has its **Risk overview** charts page and **Attack graph** (switch
+  either off; they only ever appear with a Findings section).
 - <span class="rw-icon rw-icon-FileText text-sky-400"></span> **Word templates**
   — your own .docx report designs for the Word format (below).
 - <span class="rw-icon rw-icon-Shield text-violet-400"></span> **Marking profiles**

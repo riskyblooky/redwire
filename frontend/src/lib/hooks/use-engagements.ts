@@ -66,6 +66,8 @@ export interface Engagement {
     ceiling_classification_level?: string | null;
     allowed_score_models?: string[] | null;
     default_score_model?: string | null;
+    /** Default report reference ("RT-2026-014"): prefills the report generator. */
+    report_reference?: string | null;
 }
 
 export interface EngagementCreate {
@@ -89,6 +91,8 @@ export interface EngagementCreate {
     ceiling_classification_level?: string | null;
     allowed_score_models?: string[] | null;
     default_score_model?: string | null;
+    /** Default report reference ("RT-2026-014"): prefills the report generator. */
+    report_reference?: string | null;
 }
 
 // null clears an optional field; undefined leaves it unchanged.

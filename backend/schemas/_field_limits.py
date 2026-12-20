@@ -59,8 +59,8 @@ CVE_ID = 50             # intel_items.cve_id
 PLUGIN_SETTING_KEY = 100  # plugin_settings.key
 REGISTRATION_CODE = 50  # registration_codes.code
 PAGE_SIZE_NAME = 10     # report_themes.page_size ("letter", "a4")
-REPORT_REFERENCE = 120  # report_themes.report_reference
-REPORT_VERSION = 40     # report_themes.report_version
+REPORT_REFERENCE = 120  # engagement_reports.reference, engagements.report_reference (+ the theme's deprecated one)
+REPORT_VERSION = 40     # engagement_reports.version (+ report_themes.report_version, deprecated)
 REPORT_LABEL = 100      # engagement_reports.label ("Draft v2", "Final delivered")
 
 # Network / web shapes -----------------------------------------------------------

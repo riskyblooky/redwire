@@ -235,3 +235,70 @@ class Paragraph(_RLParagraph):
 
     def __init__(self, text, style=None, *args, **kwargs):
         super().__init__(fallback_markup(text), style, *args, **kwargs)
+
+
+# ── Measured fitting (text drawn straight on the canvas) ───────────────
+
+ELLIPSIS = "…"
+
+
+def text_width(text: str, font: str, size: float) -> float:
+    """Width of ``text`` as ``draw_string`` draws it (per-run fallback fonts)."""
+    return sum(pdfmetrics.stringWidth(chunk, f, size)
+               for f, chunk in text_runs("" if text is None else str(text), pdf_font(font)))
+
+
+def ellipsize(text: str, font: str, size: float, max_w: float) -> str:
+    """``text`` cut to ``max_w`` points with a trailing ellipsis (unchanged when it fits)."""
+    text = "" if text is None else " ".join(str(text).split())
+    if text_width(text, font, size) <= max_w:
+        return text
+    lo, hi = 0, len(text)
+    while lo < hi:  # longest prefix that fits with the ellipsis
+        mid = (lo + hi + 1) // 2
+        if text_width(text[:mid].rstrip() + ELLIPSIS, font, size) <= max_w:
+            lo = mid
+        else:
+            hi = mid - 1
+    return (text[:lo].rstrip() + ELLIPSIS) if lo else ""
+
+
+def wrap_text(text: str, font: str, size: float, max_w: float) -> list[str]:
+    """Greedy word wrap by measured width. A word wider than the line on its
+    own is broken between characters."""
+    lines: list[str] = []
+    cur = ""
+    for word in ("" if text is None else str(text)).split():
+        cand = f"{cur} {word}" if cur else word
+        if text_width(cand, font, size) <= max_w:
+            cur = cand
+            continue
+        if cur:
+            lines.append(cur)
+            cur = ""
+        while text_width(word, font, size) > max_w and len(word) > 1:
+            n = len(word) - 1
+            while n > 1 and text_width(word[:n], font, size) > max_w:
+                n -= 1
+            lines.append(word[:n])
+            word = word[n:]
+        cur = word
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def fit_lines(text: str, font: str, sizes, max_w: float, max_lines: int) -> tuple[list[str], float]:
+    """Wrap ``text`` at the largest of ``sizes`` (descending) that needs at
+    most ``max_lines`` lines; at the smallest size, the last line that fits
+    ends in an ellipsis. Returns (lines, size)."""
+    sizes = list(sizes)
+    for size in sizes:
+        lines = wrap_text(text, font, size, max_w)
+        if len(lines) <= max_lines:
+            return lines, size
+    size = sizes[-1]
+    lines = wrap_text(text, font, size, max_w)
+    kept = lines[:max_lines]
+    kept[-1] = ellipsize(" ".join([kept[-1]] + lines[max_lines:]), font, size, max_w)
+    return kept, size

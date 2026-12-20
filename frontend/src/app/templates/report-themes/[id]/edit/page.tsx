@@ -164,6 +164,8 @@ export default function ReportThemeEditPage() {
     const [showEvidenceFilenames, setShowEvidenceFilenames] = useState(true);
     const [showFindingSeverityBar, setShowFindingSeverityBar] = useState(true);
     const [showSectionTitleBackground, setShowSectionTitleBackground] = useState(true);
+    const [showRiskOverview, setShowRiskOverview] = useState(true);
+    const [showAttackGraph, setShowAttackGraph] = useState(true);
     const [coverTemplate, setCoverTemplate] = useState('banded');
     const [coverBackground, setCoverBackground] = useState<string | null>(null);
     const [coverSubtitle, setCoverSubtitle] = useState('');
@@ -211,6 +213,8 @@ export default function ReportThemeEditPage() {
         setShowEvidenceFilenames(existing.show_evidence_filenames ?? true);
         setShowFindingSeverityBar(existing.show_finding_severity_bar ?? true);
         setShowSectionTitleBackground(existing.show_section_title_background ?? true);
+        setShowRiskOverview(existing.show_risk_overview ?? true);
+        setShowAttackGraph(existing.show_attack_graph ?? true);
         setCoverTemplate(existing.cover_template || 'banded');
         setCoverBackground(existing.cover_background_base64 || null);
         setCoverSubtitle(existing.cover_subtitle || '');
@@ -288,6 +292,8 @@ export default function ReportThemeEditPage() {
         show_evidence_filenames: showEvidenceFilenames,
         show_finding_severity_bar: showFindingSeverityBar,
         show_section_title_background: showSectionTitleBackground,
+        show_risk_overview: showRiskOverview,
+        show_attack_graph: showAttackGraph,
         cover_template: coverTemplate,
         cover_background_base64: coverBackground,
         cover_subtitle: coverSubtitle,
@@ -627,7 +633,18 @@ export default function ReportThemeEditPage() {
                                         <Switch checked={showFindingSeverityBar} onCheckedChange={setShowFindingSeverityBar} />
                                         <Label className="text-slate-300">Finding severity bar</Label>
                                     </div>
+                                    <div className="flex items-center gap-3">
+                                        <Switch id="theme-risk-overview" checked={showRiskOverview} onCheckedChange={setShowRiskOverview} />
+                                        <Label htmlFor="theme-risk-overview" className="text-slate-300">Risk overview</Label>
+                                    </div>
+                                    <div className="flex items-center gap-3">
+                                        <Switch id="theme-attack-graph" checked={showAttackGraph} onCheckedChange={setShowAttackGraph} />
+                                        <Label htmlFor="theme-attack-graph" className="text-slate-300">Attack graph</Label>
+                                    </div>
                                 </div>
+                                <p className="text-xs text-slate-500 -mt-2">
+                                    Risk overview: the charts page (PDF) and overview charts (HTML). Attack graph: the full graph and each finding&apos;s attack path. Both appear only when the layout has a Findings section.
+                                </p>
 
                                 <div className="pt-2 space-y-3">
                                     <Label className="text-slate-300 text-sm font-semibold">Header zones (left / center / right)</Label>
@@ -684,6 +701,9 @@ export default function ReportThemeEditPage() {
                                         <Input value={reportReference} onChange={e => setReportReference(e.target.value)} placeholder="Reference #" className="bg-slate-950/50 border-slate-800 text-white" />
                                         <Input value={reportVersion} onChange={e => setReportVersion(e.target.value)} placeholder="Version" className="bg-slate-950/50 border-slate-800 text-white" />
                                     </div>
+                                    <p className="text-xs text-slate-500">
+                                        Reference and version are set per report now (in the generator and when issuing). These are only used by reports that set none; deprecated, leave them blank so clients sharing this theme don&apos;t share a reference.
+                                    </p>
                                 </div>
                             </CardContent>
                         </Card>

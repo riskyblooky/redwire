@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 from typing import Annotated, Optional, List
 from models.engagement import EngagementStatus
 from utils.status_roles import ENGAGEMENT_INITIAL
@@ -14,6 +14,7 @@ from schemas._field_limits import (
     LONG_TEXT,
     NAME,
     NARROW_LABEL,
+    REPORT_REFERENCE,
     SCORE_MODEL,
     SCORE_MODEL_LIST,
     UUID_FIELD,
@@ -45,6 +46,12 @@ class EngagementPhaseUpdate(BaseModel):
 
 # ── Engagement Schemas ───────────────────────────────────────────
 
+def _blank_to_none(v):
+    if isinstance(v, str):
+        v = " ".join(v.split())
+        return v or None
+    return v
+
 class EngagementBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=NAME)
     client_name: str = Field(..., min_length=1, max_length=NAME)
@@ -65,6 +72,9 @@ class EngagementBase(BaseModel):
     # Scoring policy: allowed model ids (null ⇒ inherit site), default model id.
     allowed_score_models: Optional[List[Annotated[str, Field(max_length=SCORE_MODEL)]]] = Field(None, max_length=SCORE_MODEL_LIST)
     default_score_model: Optional[str] = Field(None, max_length=SCORE_MODEL)
+    # Default report reference: prefills the generator (the last report's wins).
+    report_reference: Optional[str] = Field(None, max_length=REPORT_REFERENCE)
+    _report_reference = field_validator("report_reference", mode="before")(_blank_to_none)
 
 class EngagementCreate(EngagementBase):
     # Override the Base's optional start_date to hard-require it at
@@ -102,6 +112,8 @@ class EngagementUpdate(BaseModel):
     custom_fields: Optional[dict] = None
     allowed_score_models: Optional[List[Annotated[str, Field(max_length=SCORE_MODEL)]]] = Field(None, max_length=SCORE_MODEL_LIST)
     default_score_model: Optional[str] = Field(None, max_length=SCORE_MODEL)
+    report_reference: Optional[str] = Field(None, max_length=REPORT_REFERENCE)
+    _report_reference = field_validator("report_reference", mode="before")(_blank_to_none)
     # On a date change, phases the automatic layout doesn't re-spread (someone
     # adjusted them) are shifted by this many days in the same transaction, so
     # a Planning move is one atomic save. Ignored when the dates don't change.

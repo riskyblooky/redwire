@@ -246,8 +246,53 @@ def _jinja_message(exc) -> str:
     return msg[:1000]
 
 
-def render_docx(template_bytes: bytes, context: dict, images: dict) -> bytes:
-    """Render in *this* process (the child calls it). Raises DocxRenderError."""
+_DRAFT_RED = 'C00000'
+
+
+def _draft_paragraph(add_paragraph, text: str, size_pt: float):
+    """A centred, bold, red paragraph element (``w:p``) reading ``text``."""
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Pt, RGBColor
+    para = add_paragraph()
+    para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = para.add_run(text)
+    run.bold = True
+    run.font.size = Pt(size_pt)
+    run.font.color.rgb = RGBColor.from_string(_DRAFT_RED)
+    return para._p
+
+
+def _add_draft_banner(document) -> None:
+    """Mark a draft copy, whatever the template: a banner at the top of the
+    body and "DRAFT" at the top of every page header the sections reference
+    (a section without its own header shows the previous one's).
+
+    Headers are reached through the document part's relationships: docxtpl
+    swaps each rendered header in as a new part, and python-docx's section
+    objects can still hold the template's original one."""
+    from copy import deepcopy
+    from docx.oxml.ns import qn
+    body = document.element.body
+    p = _draft_paragraph(document.add_paragraph,
+                         'DRAFT \u2014 not the issued version of this report', 12)
+    body.remove(p)
+    body.insert(0, p)
+    small = _draft_paragraph(document.add_paragraph, 'DRAFT', 9)
+    body.remove(small)
+    rels = document.part.rels
+    done = set()
+    for sect in body.iter(qn('w:sectPr')):
+        for ref in sect.findall(qn('w:headerReference')):
+            rid = ref.get(qn('r:id'))
+            if rid in done or rid not in rels:
+                continue
+            done.add(rid)
+            rels[rid].target_part._element.insert(0, deepcopy(small))
+
+
+def render_docx(template_bytes: bytes, context: dict, images: dict, draft: bool = False) -> bytes:
+    """Render in *this* process (the child calls it). Raises DocxRenderError.
+    ``draft`` adds a draft banner to the rendered document."""
     from docxtpl import DocxTemplate
     from jinja2 import TemplateError, TemplateSyntaxError
     from utils.reports.word.markdown_docx import MarkdownConverter, page_box
@@ -272,6 +317,8 @@ def render_docx(template_bytes: bytes, context: dict, images: dict) -> bytes:
     except MemoryError:
         raise DocxRenderError('memory', 'The template used too much memory while rendering.')
     _set_update_fields(tpl)
+    if draft:
+        _add_draft_banner(tpl.docx)
     out = io.BytesIO()
     tpl.save(out)
     data = out.getvalue()
@@ -283,7 +330,7 @@ def render_docx(template_bytes: bytes, context: dict, images: dict) -> bytes:
 
 # ── the isolated process ─────────────────────────────────────────────────────
 
-def _child(conn, template_bytes, context, images, mem_mb):
+def _child(conn, template_bytes, context, images, mem_mb, draft=False):
     try:
         try:
             import resource
@@ -292,7 +339,7 @@ def _child(conn, template_bytes, context, images, mem_mb):
         except (ImportError, ValueError, OSError):
             pass
         try:
-            conn.send(('ok', render_docx(template_bytes, context, images)))
+            conn.send(('ok', render_docx(template_bytes, context, images, draft=draft)))
         except DocxRenderError as exc:
             conn.send(('error', exc.kind, exc.message))
         except MemoryError:
@@ -322,13 +369,13 @@ def _context():
 
 
 def render_isolated(template_bytes: bytes, context: dict, images: Optional[dict] = None,
-                    timeout: Optional[float] = None) -> bytes:
+                    timeout: Optional[float] = None, draft: bool = False) -> bytes:
     """Render in a child process with a timeout and memory cap. Blocking:
     call it from a worker thread. Raises DocxRenderError."""
     ctx = _context()
     recv, send = ctx.Pipe(duplex=False)
     proc = ctx.Process(target=_child, args=(send, template_bytes, context, images or {},
-                                            RENDER_MAX_MEMORY_MB), daemon=True)
+                                            RENDER_MAX_MEMORY_MB, draft), daemon=True)
     proc.start()
     send.close()
     limit = RENDER_TIMEOUT_S if timeout is None else timeout

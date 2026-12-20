@@ -45,6 +45,9 @@ class Engagement(Base, AuditMixin):
     # report fixes them; Finding.report_number). Kept so a deleted finding's
     # number is never handed out again. Null until the first issue.
     last_report_number = Column(Integer, nullable=True)
+    # The engagement's default report reference ("RT-2026-014"): prefills the
+    # generator when no earlier report of the engagement has one.
+    report_reference = Column(String(120), nullable=True)
 
     # Admin-defined custom field values, keyed by CustomFieldDefinition.field_key.
     custom_fields = Column(JSON, nullable=True, default=dict)

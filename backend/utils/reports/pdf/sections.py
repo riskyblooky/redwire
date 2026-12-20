@@ -43,7 +43,7 @@ class SectionsMixin:
                 ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
                 ('LEFTPADDING', (0, 0), (0, -1), indent),
                 ('LEFTPADDING', (1, 0), (1, -1), 8),
-                ('ROWBACKGROUNDS', (0, 0), (-1, -1), [colors.white, colors.HexColor('#F8FAFC')]),
+                ('ROWBACKGROUNDS', (0, 0), (-1, -1), [None, colors.HexColor('#F8FAFC')]),
                 ('LINEBELOW', (0, 0), (-1, -2), 0.25, colors.HexColor('#E2E8F0')),
                 ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#E2E8F0')),
             ]))
@@ -169,10 +169,11 @@ class SectionsMixin:
         font   = self._theme_font()
         font_b = _bold_font(font)
         dark   = _t(self.theme, 'secondary_color')
+        head_bg, head_fg = self._table_header_colors()
 
         header_style = ParagraphStyle(
             name='CAHeader', parent=self.styles['Normal'],
-            fontSize=9, fontName=font_b, textColor=colors.white,
+            fontSize=9, fontName=font_b, textColor=head_fg,
         )
         cell_style = ParagraphStyle(
             name='CACell', parent=self.styles['Normal'],
@@ -210,8 +211,8 @@ class SectionsMixin:
 
         t = Table(rows, colWidths=col_widths, repeatRows=1)
         style = [
-            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor(dark)),
-            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+            ('BACKGROUND', (0, 0), (-1, 0), head_bg),
+            ('TEXTCOLOR', (0, 0), (-1, 0), head_fg),
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
             ('TOPPADDING', (0, 0), (-1, -1), 7),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 7),
@@ -219,7 +220,7 @@ class SectionsMixin:
             ('LINEBELOW', (0, 0), (-1, -1), 0.25, grid),
         ]
         if zebra:
-            style.append(('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, alt_bg]))
+            style.append(('ROWBACKGROUNDS', (0, 1), (-1, -1), [None, alt_bg]))
         t.setStyle(TableStyle(style))
 
         above, below = self._table_mark_flowables([ca.mark for ca in self.doc.cleanup])

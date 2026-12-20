@@ -39,6 +39,8 @@ boto3==1.34.34
 
 # Report Generation
 reportlab==4.0.9
+# AES-256 password protection for PDF reports (ReportLab only offers RC4 / beta AES)
+pypdf==7.2.0
 # Evidence EXIF / image handling (also pulled in by reportlab and qrcode)
 pillow==13.0.0
 markdown==3.11.3

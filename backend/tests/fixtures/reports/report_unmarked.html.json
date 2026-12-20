@@ -321,7 +321,9 @@
     "brand": null,
     "graph": true,
     "logo": null,
-    "sev": {}
+    "overview": true,
+    "sev": {},
+    "sevbar": true
   },
   "toc": [
     {

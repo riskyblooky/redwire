@@ -199,6 +199,9 @@ class HTMLReportGenerator:
         self.file_sha256 = None
         self.manifest = None
 
+    # A draft copy: the viewer shows a draft banner (and a print watermark).
+    draft = False
+
     def _theme_set(self, key):
         """A theme value the theme itself sets (not the PDF default)."""
         return getattr(self.theme, key, None) if self.theme is not None else None
@@ -426,8 +429,8 @@ class HTMLReportGenerator:
         sd, ed = getattr(eng, 'start_date', None), getattr(eng, 'end_date', None)
         if sd and ed:
             window = f'{sd.strftime("%b %d").replace(" 0", " ")} – {ed.strftime("%b %d, %Y").replace(" 0", " ")}'
-        ref = _t(self.theme, 'report_reference') or ''
-        ver = _t(self.theme, 'report_version') or ''
+        # The report's own reference / version, else the theme's (deprecated).
+        ref, ver = doc.reference, doc.version
         ref_full = (f'{ref} · {ver}' if ref and ver else (ref or ver))
         team = len(getattr(eng, 'assigned_users', None) or [])
         eng_type = _title_case(getattr(eng, 'engagement_type', None)) or (eng.name or 'Engagement')
@@ -455,6 +458,8 @@ class HTMLReportGenerator:
             'ref': ref_full, 'date': generated, 'fields': fields, 'version': VERSION,
             'footer': self._theme_set('footer_text') or '',
         }
+        if self.draft:
+            meta['draft'] = True
 
         theme = {
             'brand': _color(self._theme_set('primary_color')),
@@ -462,7 +467,13 @@ class HTMLReportGenerator:
                     if (c := _color(self._theme_set(_SEV_THEME_KEY[k.upper()])))},
             'logo': _logo_data_uri(self._theme_set('logo_base64')),
             'graph': _t(self.theme, 'show_attack_graph') is not False,
+            'overview': _t(self.theme, 'show_risk_overview') is not False,
+            'sevbar': _t(self.theme, 'show_finding_severity_bar') is not False,
         }
+        # Table header colours, when the theme sets them (else the viewer's own).
+        th_bg, th_fg = _color(self._theme_set('table_header_bg')), _color(self._theme_set('table_header_text'))
+        if th_bg and th_fg:
+            theme['th'] = {'bg': th_bg, 'fg': th_fg}
 
         # Attack-chain overlay: resolve operator-authored ChainLink edges into
         # the interactive graph's display-id space (F##/T#; vault item → 'vault_item-<id>'),

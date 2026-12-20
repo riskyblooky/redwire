@@ -294,8 +294,14 @@ function cvssBreak(vec){ if(!vec||vec==='—') return ''; const map={AV:'Attack 
    const h=TH.brand.slice(1), f=h.length===3?h.split('').map(c=>c+c).join(''):h.slice(0,6);
    root.style.setProperty('--brand-rgb',[0,2,4].map(i=>parseInt(f.slice(i,i+2),16)).join(',')); }
  Object.entries(TH.sev||{}).forEach(([k,c])=>{ if(SEV[k]&&safeColor(c)) root.style.setProperty('--sev-'+k,c); });
+ // theme table header colours; the finding cards' severity bar can be off
+ if(TH.th&&safeColor(TH.th.bg)&&safeColor(TH.th.fg)){ root.style.setProperty('--th-bg',TH.th.bg); root.style.setProperty('--th-fg',TH.th.fg); }
+ if(TH.sevbar===false) document.body.classList.add('nosevbar');
+ // a draft copy says so: a banner on screen, and on paper a watermark on every page
+ if(META.draft){ $('#main').insertAdjacentHTML('afterbegin','<div class="draftbar" role="note"><b>DRAFT</b> This is a draft of the report, not the issued version.</div>');
+   document.body.insertAdjacentHTML('beforeend','<div class="draftmark" aria-hidden="true">DRAFT</div>'); }
  const icon=$('link[rel="icon"]'); $('#hdlogo').src=(TH.logo&&/^data:image\//.test(TH.logo))?TH.logo:(icon?icon.href:'');
- document.title=(META.title||'Report')+(META.client?(' — '+META.client):'');
+ document.title=(META.draft?'DRAFT — ':'')+(META.title||'Report')+(META.client?(' — '+META.client):'');
  $('.brand .t1').textContent=META.client||META.title||'Report';
  $('.brand .t2').textContent=META.subtitle||META.title||'';
 
@@ -318,9 +324,9 @@ function cvssBreak(vec){ if(!vec||vec==='—') return ''; const map={AV:'Attack 
    const st=document.createElement('style');
    st.textContent=`@page{${band?`@top-center{${band}} @bottom-center{${band}}`:''} @bottom-right{content:counter(page) " / " counter(pages);font:8pt sans-serif;color:#475569}}`;
    document.head.appendChild(st); }
- const parts=[`Generated ${esc(META.date||'')} with RedWire${META.version?' '+esc(META.version):''}`, esc(META.ref||''), esc(META.footer||'')].filter(Boolean);
+ const parts=[META.draft?'<b>DRAFT</b>':'', `Generated ${esc(META.date||'')} with RedWire${META.version?' '+esc(META.version):''}`, esc(META.ref||''), esc(META.footer||'')].filter(Boolean);
  $('#footer').innerHTML=parts.map(p=>`<span>${p}</span>`).join('<span aria-hidden="true">·</span>');
- $('#printcover').innerHTML=`${MK.banner?`<div class="eyebrow">${esc(MK.banner)}</div>`:''}<div class="pc-title">${esc(META.title||'Report')}</div><div class="pc-meta">${esc([META.client,META.engagement,META.date,META.ref].filter(Boolean).join(' · '))}</div>${(MK.legend||[]).length?`<div class="mlegend" style="margin-top:10px">${MK.legend.map(([l,bg,fg])=>`<span class="lv" style="background:${safeColor(bg)||'#e2e8f0'};color:${safeColor(fg)||'#0f172a'}">${esc(l)}</span>`).join('')}</div>`:''}${MK.dist?`<div class="dist-block">${esc(MK.dist)}</div>`:''}`;
+ $('#printcover').innerHTML=`${MK.banner?`<div class="eyebrow">${esc(MK.banner)}</div>`:''}${META.draft?'<div class="draftbar"><b>DRAFT</b> Not the issued version of this report.</div>':''}<div class="pc-title">${esc(META.title||'Report')}</div><div class="pc-meta">${esc([META.client,META.engagement,META.date,META.ref].filter(Boolean).join(' · '))}</div>${(MK.legend||[]).length?`<div class="mlegend" style="margin-top:10px">${MK.legend.map(([l,bg,fg])=>`<span class="lv" style="background:${safeColor(bg)||'#e2e8f0'};color:${safeColor(fg)||'#0f172a'}">${esc(l)}</span>`).join('')}</div>`:''}${MK.dist?`<div class="dist-block">${esc(MK.dist)}</div>`:''}`;
 
  // printed table of contents: the document's sections in order
  $('#printcover').insertAdjacentHTML('beforeend',`<div class="pc-toc"><div class="eyebrow">Contents</div><ol>${VIEWS.filter(v=>!['about','evidence'].includes(v.view)).map(v=>`<li>${esc(v.title)}</li>`).join('')}</ol></div>`);
@@ -341,9 +347,12 @@ function cvssBreak(vec){ if(!vec||vec==='—') return ''; const map={AV:'Attack 
  $('#metagrid').innerHTML=(META.fields||[]).map(f=>`<div><div class="k">${esc(f[0])}</div><div class="v">${safeColor(f[2])?`<span class="mlegend"><span class="lv" style="background:${f[2]};color:${safeColor(MK.fg)||'#fff'}">${esc(f[1])}</span></span>`:esc(f[1])}</div></div>`).join('');
  const sum=R.summary; const os=$('#ov-summary');
  if(sum){ os.innerHTML=`<h3 style="font-size:15px;margin-bottom:6px">${pm(sum)}${esc(sum.title)}</h3>${sum.html}`; } else os.remove();
- if(!HAS.has('findings')){
+ // no findings in the layout, or the theme turns the risk overview off:
+ // the engagement facts and summary only, without the charts
+ if(!HAS.has('findings')||TH.overview===false){
    $('#riskcard').remove(); $('#hero').classList.add('solo'); ['#tiles','#ov-charts','#toprisk-card'].forEach(s=>$(s).remove());
-   $('#ov-sub').textContent=TC.length?`${plural(TC.length,'test case')} in this report.`:'';
+   $('#ov-sub').textContent=HAS.has('findings')?`${plural(total,'finding')} in this report${ASSETS.length?`, across ${plural(ASSETS.length,'asset')}`:''}.`
+     :TC.length?`${plural(TC.length,'test case')} in this report.`:'';
    if(sum){ const c=document.createElement('div'); c.className='card pad'; c.style.marginBottom='16px'; c.innerHTML=os.outerHTML; $('#hero').before(c); }
    return;
  }
@@ -444,6 +453,16 @@ function findingHTML(f){
        <div class="fnav"><button type="button" class="btn" data-step="-1">← Previous</button><button type="button" class="btn" data-handoff="${esc(f.id)}">Copy for a ticket</button><button type="button" class="btn" data-step="1">Next →</button></div>
      </div></div></article>`;
 }
+/* findings summary: one row per finding in report order, each linking to it */
+(function findingsSummary(){ const bar=$('#findings .toolbar'); if(!bar||!FINDINGS.length) return;
+ const link=(f,t)=>`<a href="#findings/${esc(f.id)}">${t}</a>`;
+ const rows=FINDINGS.map(f=>`<tr><td class="mono">${link(f,`<b>${esc(f.id)}</b>`)}</td><td>${pm(f)}${link(f,esc(f.title))}</td>
+   <td><span class="chip ${SEV[f.sev]?f.sev:''}">${esc(f.sev)}</span></td><td class="num tnum">${esc(scoreTxt(f))}</td>
+   <td><span class="pill ${pillClass(f.status)}">${esc(f.slabel||cap1(f.status))}</span></td></tr>`).join('');
+ bar.insertAdjacentHTML('beforebegin',`<div class="card pad fsum" id="fsummary"><div class="ch-h"><h3>${pm(MK.agg)}Findings summary</h3><span class="hint">select a finding to open it</span></div>
+  <div class="tbl-wrap"><table class="data"><thead><tr><th scope="col">Ref</th><th scope="col">Title</th><th scope="col">Severity</th><th scope="col" class="num">Score</th><th scope="col">Status</th></tr></thead>
+  <tbody>${rows}</tbody></table></div></div>`);
+})();
 const FNODES={};
 (function(){ const box=$('#flist'); if(!box) return;
  box.innerHTML=FINDINGS.map(findingHTML).join('')+'<div class="card pad" id="fempty" style="text-align:center;color:var(--ink-muted)" hidden>No findings match those filters.</div>';

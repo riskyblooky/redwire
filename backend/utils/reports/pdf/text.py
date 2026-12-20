@@ -400,6 +400,7 @@ def _md_to_flowables(
     mark_text: Optional[str] = None,
     mark_anchors=None,
     mark_fg: str = '#B91C1C',
+    table_style: Optional[dict] = None,
 ) -> list:
     """Convert markdown text into a list of ReportLab flowables.
 
@@ -410,9 +411,13 @@ def _md_to_flowables(
     `max_chars` truncates the *input* (the cell body limit the old code
     enforced) before parsing, to keep huge fields from blowing out a
     table cell.
+
+    `table_style` colours markdown tables from the theme: ``head_bg``,
+    ``head_fg``, ``alt_bg``, ``grid`` (Colors) and ``zebra`` (bool).
     """
     if not text:
         return []
+    ts = table_style or {}
 
     raw = text
     if max_chars is not None and len(raw) > max_chars:
@@ -590,7 +595,7 @@ def _md_to_flowables(
             head_style = ParagraphStyle(
                 name='_md_tbl_head', parent=cell_style,
                 fontName=_bold_font(getattr(body_style, 'fontName', 'Helvetica')),
-                textColor=colors.white,
+                textColor=ts.get('head_fg', colors.white),
             )
             cols = max(len(header), max((len(r) for r in body_rows), default=0))
             def _pad(row, n):
@@ -599,17 +604,20 @@ def _md_to_flowables(
             for r in body_rows:
                 data.append([Paragraph(_md_inline_to_rl(c), cell_style) for c in _pad(r, cols)])
             t = Table(data, repeatRows=1)
-            t.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1E293B')),
-                ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+            tbl_style = [
+                ('BACKGROUND', (0, 0), (-1, 0), ts.get('head_bg', colors.HexColor('#1E293B'))),
+                ('TEXTCOLOR', (0, 0), (-1, 0), ts.get('head_fg', colors.white)),
                 ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-                ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F8FAFC')]),
-                ('GRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#CBD5E1')),
+                ('GRID', (0, 0), (-1, -1), 0.25, ts.get('grid', colors.HexColor('#CBD5E1'))),
                 ('LEFTPADDING', (0, 0), (-1, -1), 5),
                 ('RIGHTPADDING', (0, 0), (-1, -1), 5),
                 ('TOPPADDING', (0, 0), (-1, -1), 4),
                 ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-            ]))
+            ]
+            if ts.get('zebra', True):
+                tbl_style.append(('ROWBACKGROUNDS', (0, 1), (-1, -1),
+                                  [None, ts.get('alt_bg', colors.HexColor('#F8FAFC'))]))
+            t.setStyle(TableStyle(tbl_style))
             flowables.append(t)
             flowables.append(Spacer(1, 4))
             continue

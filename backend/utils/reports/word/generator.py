@@ -31,6 +31,9 @@ class DocxReportGenerator:
     to the plain template context, fetches the images it uses, and renders
     the template in the isolated render process."""
 
+    # A draft copy: a draft banner at the top and "DRAFT" in the page headers.
+    draft = False
+
     def __init__(self, engagement, sections, findings, testcases, cleanup_artifacts=None, theme=None,
                  storage=None, markdown_image_map=None, marking_profile=None, finding_custom_fields=None,
                  finding_statuses=None, detection_results=None, layout_name=None, client=None,
@@ -95,4 +98,4 @@ class DocxReportGenerator:
     def generate(self) -> bytes:
         from utils.reports.word.render import render_isolated
         ctx, images = self.build_payload()
-        return render_isolated(self.template_bytes, ctx, images)
+        return render_isolated(self.template_bytes, ctx, images, draft=self.draft)

@@ -144,9 +144,11 @@ async def report_preflight(
     current_user: User = Depends(get_current_user),
 ):
     """What a report generated now with this layout and selection would hold:
-    findings included and left out (by status), and cheap content checks
+    findings included and left out (by status), and content checks
     (placeholder text, Critical / High findings with no evidence, findings
-    with no description or remediation). Uses the same rules as /generate."""
+    with no description or remediation, images that won't load, mentions of
+    left-out findings, possible unredacted secrets: masked, never echoed).
+    Uses the same rules as /generate."""
     from utils.reports.content import finding_numbers, finding_ref, finding_sort_key, has_placeholder, ref_width, _v
     from utils.status_roles import finding_statuses as _load_statuses
 
@@ -219,6 +221,14 @@ async def report_preflight(
             warnings.append(PreflightWarning(
                 kind="missing_fields", finding_id=f.id,
                 message=f"{ref} {title}: no {' and no '.join(missing)}."))
+    # Images that won't load, mentions of left-out findings, possible secrets.
+    from utils.report_preflight import content_warnings
+    included_ids = {f.id for f in included}
+    warnings += [PreflightWarning(**w) for w in await content_warnings(
+        db, body.engagement_id,
+        [s for s in sections if _v(s.section_type).upper() == "TEXT"],
+        included, {f.id: finding_ref(numbers[f.id], width) for f in included},
+        [f for f in findings if f.id not in included_ids], storage=storage_service)]
 
     return ReportPreflight(
         has_findings_section=has_findings, included=len(included),
@@ -232,7 +242,8 @@ async def report_preflight(
 
 @router.post("/generate", response_class=Response, responses={200: {"content": {
     "application/pdf": {}, "text/markdown": {}, "text/html": {}, "application/zip": {},
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {}},
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {},
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}},
     "description": "The report in the requested format (a zip for JSON layout exports)"}})
 async def generate_report(
     config: ReportConfiguration,
@@ -491,7 +502,13 @@ async def _do_generate_report(
                 .encode("ascii", "replace").decode()}
 
     # 7. Generate Report
-    safe_name = engagement.name.replace(' ', '_').replace('/', '_')
+    # Reference / version: the request's, else the theme's (deprecated
+    # there); printed by every format and part of the file name.
+    from utils.engagement_reports import report_filename, report_identity
+    report_ref, report_ver = report_identity(config, theme)
+
+    def _filename(ext: str, kind: str = "Report") -> str:
+        return report_filename(engagement, report_ref, report_ver, ext, kind)
 
     # Pre-fetch markdown-image rows for this engagement so the PDF
     # generator can resolve inline `<img src="/api/markdown-images/...">`
@@ -557,9 +574,13 @@ async def _do_generate_report(
         generator = PDFReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection)
         # PDF Author metadata: who generated it (was "(anonymous)").
         generator.author = current_user.full_name or current_user.username
+        generator.draft = config.draft
+        # Write-only: used to encrypt this file, never stored or logged.
+        generator.pdf_password = config.pdf_password.get_secret_value() if config.pdf_password else None
+        generator.doc.use_report_identity(config.reference, config.version)
         pdf_content = await _render(generator)
         await _announce_generated(pdf_content)
-        filename = f"Report_{safe_name}.pdf"
+        filename = _filename("pdf")
         return Response(
             content=pdf_content,
             media_type="application/pdf",
@@ -569,9 +590,10 @@ async def _do_generate_report(
 
     elif config.report_format == ReportFormat.MARKDOWN:
         generator = MarkdownReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, finding_custom_fields=finding_custom_fields, marking_profile=marking_profile, finding_statuses=statuses, detection_results=detection)
+        generator.doc.use_report_identity(config.reference, config.version)
         md_content = await _render(generator)
         await _announce_generated(md_content)
-        filename = f"Report_{safe_name}.md"
+        filename = _filename("md")
         return Response(
             content=md_content,
             media_type="text/markdown",
@@ -581,9 +603,11 @@ async def _do_generate_report(
 
     elif config.report_format == ReportFormat.HTML:
         generator = HTMLReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection, layout_name=getattr(layout, "name", None))
+        generator.draft = config.draft
+        generator.doc.use_report_identity(config.reference, config.version)
         html_content = await _render(generator)
         await _announce_generated(html_content, generator.manifest["report_id"])
-        filename = f"Report_{safe_name}.html"
+        filename = _filename("html")
         return Response(
             content=html_content,
             media_type="text/html",
@@ -635,6 +659,8 @@ async def _do_generate_report(
             markdown_image_map=markdown_image_map, marking_profile=marking_profile,
             finding_custom_fields=finding_custom_fields, finding_statuses=statuses, detection_results=detection,
             layout_name=getattr(layout, "name", None), client=client_row, template_bytes=template_bytes)
+        generator.draft = config.draft
+        generator.doc.use_report_identity(config.reference, config.version)
         try:
             docx_content = await _render(generator)
         except DocxRenderError as exc:
@@ -646,13 +672,36 @@ async def _do_generate_report(
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                                 detail=f"The Word template {which} could not be rendered: {exc.message}")
         await _announce_generated(docx_content)
-        filename = f"Report_{safe_name}.docx"
+        filename = _filename("docx")
         return Response(
             content=docx_content,
             media_type=DOCX_MIME,
             headers={"Content-Disposition": content_disposition_attachment(filename),
                      "X-Report-SHA256": _sha(docx_content), **marking_warning_headers,
                      **_warning_headers()}
+        )
+
+    elif config.report_format == ReportFormat.XLSX:
+        # Findings spreadsheet: the same findings, order and numbers as the
+        # rendered formats (shared content model), one row each.
+        from utils.reports.xlsx_report import FindingsSpreadsheetError, XLSXReportGenerator
+        from utils.uploads import XLSX_MIME
+        generator = XLSXReportGenerator(
+            engagement, sections, findings, testcases, cleanup_artifacts, theme,
+            marking_profile=marking_profile, finding_custom_fields=finding_custom_fields,
+            finding_statuses=statuses, detection_results=detection)
+        generator.author = current_user.full_name or current_user.username
+        generator.doc.use_report_identity(config.reference, config.version)
+        try:
+            xlsx_content = await _render(generator)
+        except FindingsSpreadsheetError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        await _announce_generated(xlsx_content)
+        return Response(
+            content=xlsx_content,
+            media_type=XLSX_MIME,
+            headers={"Content-Disposition": content_disposition_attachment(_filename("xlsx", "Findings")),
+                     "X-Report-SHA256": _sha(xlsx_content), **marking_warning_headers}
         )
 
     elif config.report_format in (ReportFormat.JSON_ZIP, ReportFormat.JSON_LAYOUT_ZIP):
@@ -695,6 +744,9 @@ async def _do_generate_report(
         # Build structured export data
         export_data = {
             "exported_at": datetime.utcnow().isoformat() + "Z",
+            # The report's reference / version (the request's, else the theme's).
+            "reference": report_ref,
+            "version": report_ver,
             "engagement": {
                 "id": engagement.id,
                 "name": engagement.name,
@@ -948,7 +1000,7 @@ async def _do_generate_report(
 
         spooled.seek(0)
         await _announce_generated()
-        filename = f"Export_{safe_name}.zip"
+        filename = _filename("zip", "Export")
         return StreamingResponse(
             _stream_spooled_zip(spooled),
             media_type="application/zip",
@@ -1050,7 +1102,7 @@ async def save_report_to_engagement(
     report = EngagementReport(
         engagement_id=engagement_id, evidence_id=new_evidence.id, source=ReportSource.GENERATED,
         label=(label or "").strip() or None, created_by=current_user.id, updated_by=current_user.id,
-        **report_fields,
+        file_sha256=_sha(content), **report_fields,
     )
     db.add(report)
     await db.flush()
@@ -1077,7 +1129,8 @@ async def save_report_to_engagement(
         resource_name=report.label or filename,
         details=f"Saved generated {report.format} report: {filename}"
                 + (f" (layout {report.layout_name})" if report.layout_name else "")
-                + (" and pinned it" if pin else ""),
+                + (" and pinned it" if pin else "")
+                + f" · SHA-256 {report.file_sha256}",
     )
 
     return {
@@ -1111,9 +1164,14 @@ async def _generated_report_fields(db: AsyncSession, engagement: Engagement, set
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                             detail=f"settings is not a report configuration: {str(exc)[:300]}")
     from utils.report_issue import report_finding_numbers
+    # The PDF password is write-only: the settings record only that the file
+    # was protected (the client sends that flag rather than the password).
+    stored = config.model_dump(mode="json", exclude={"engagement_id", "pdf_password"})
+    if config.pdf_password is not None or raw.get("password_protected") is True:
+        stored["password_protected"] = True
     out = {
         "format": config.report_format.value,
-        "settings": config.model_dump(mode="json", exclude={"engagement_id"}),
+        "settings": stored,
         "finding_numbers": await report_finding_numbers(db, engagement, config),
     }
     layout = (await db.execute(select(ReportLayout).where(
@@ -1132,6 +1190,9 @@ async def _generated_report_fields(db: AsyncSession, engagement: Engagement, set
                                   .order_by(ReportTheme.id).limit(1))).scalar_one_or_none()
     if theme:
         out.update(theme_id=theme.id, theme_name=theme.name)
+    # What it printed: the request's reference / version, else the theme's.
+    from utils.engagement_reports import report_identity
+    out["reference"], out["version"] = report_identity(config, theme)
     if config.report_format == ReportFormat.DOCX:
         tpl = None
         if config.docx_template_id:

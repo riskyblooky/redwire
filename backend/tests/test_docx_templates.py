@@ -469,7 +469,8 @@ async def _generate_setup(db_session, make_user, authenticate_as):
 
 async def test_generate_docx_with_and_without_template(client, db_session, make_user, authenticate_as, mem_storage):
     eng, layout_id = await _generate_setup(db_session, make_user, authenticate_as)
-    body = {"engagement_id": eng.id, "layout_id": layout_id, "report_format": "docx"}
+    # Not a draft: a draft copy starts with the draft banner (tested on its own).
+    body = {"engagement_id": eng.id, "layout_id": layout_id, "report_format": "docx", "draft": False}
 
     r = await client.post("/reports/generate", json=body)  # no template, no default → the starter
     assert r.status_code == 200, r.text

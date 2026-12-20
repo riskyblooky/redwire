@@ -387,6 +387,21 @@ class ReportDocument:
     structural_mark: Mark     # unmarked structural headings
     default_mark: Mark        # aggregates (severity chart) carry the engagement default
     severity_counts: dict[str, int] = field(default_factory=dict)
+    # The report's reference ("RT-2026-014") and version ("1.0"): set per
+    # report (the generate request), else the theme's deprecated
+    # report_reference / report_version. '' when neither has one.
+    reference: str = ''
+    version: str = ''
+
+    def use_report_identity(self, reference=None, version=None) -> None:
+        """Apply the report's own reference / version (the generate
+        request's). A value left blank keeps the theme's."""
+        reference = ' '.join(str(reference or '').split())
+        version = ' '.join(str(version or '').split())
+        if reference:
+            self.reference = reference
+        if version:
+            self.version = version
 
     @property
     def banner_level(self) -> Optional[str]:
@@ -636,4 +651,7 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
         engagement_name=getattr(engagement, 'name', None) or '', generated_on=utcnow().date(),
         marking=engine, sections=s_items, findings=f_items, testcases=t_items, cleanup=c_items,
         banner=banner, structural_mark=structural, default_mark=mk.mark(None, None),
-        severity_counts=counts)
+        severity_counts=counts,
+        # Deprecated on the theme (set per report now): the fallback.
+        reference=' '.join(str(getattr(theme, 'report_reference', None) or '').split()) if theme else '',
+        version=' '.join(str(getattr(theme, 'report_version', None) or '').split()) if theme else '')

@@ -61,8 +61,8 @@ class OverviewMixin:
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
             ('TOPPADDING', (0, 0), (-1, -1), 4),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#F8FAFC')),
-            ('ROWBACKGROUNDS', (0, 0), (-1, -1), [colors.white, colors.HexColor('#F8FAFC')]),
+            # Unshaded rows stay transparent so a draft watermark shows through.
+            ('ROWBACKGROUNDS', (0, 0), (-1, -1), [None, colors.HexColor('#F8FAFC')]),
             ('LINEBELOW', (0, 0), (-1, -2), 0.25, colors.HexColor('#E2E8F0')),
         ]))
         return t

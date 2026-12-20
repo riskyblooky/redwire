@@ -48,6 +48,10 @@ export interface ReportTheme {
     report_version?: string | null;
     show_evidence_filenames?: boolean | null;
     show_finding_severity_bar?: boolean | null;
+    /** Risk-overview charts page (PDF) / overview charts (HTML); null = on. */
+    show_risk_overview?: boolean | null;
+    /** Attack graph page and per-finding attack paths; null = on. */
+    show_attack_graph?: boolean | null;
     show_section_title_background?: boolean | null;
     created_at: string;
     updated_at: string;
@@ -96,6 +100,10 @@ export interface ReportThemeCreate {
     report_version?: string | null;
     show_evidence_filenames?: boolean | null;
     show_finding_severity_bar?: boolean | null;
+    /** Risk-overview charts page (PDF) / overview charts (HTML); null = on. */
+    show_risk_overview?: boolean | null;
+    /** Attack graph page and per-finding attack paths; null = on. */
+    show_attack_graph?: boolean | null;
     show_section_title_background?: boolean | null;
 }
 

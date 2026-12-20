@@ -2,7 +2,7 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
-from schemas._field_limits import NAME, REPORT_LABEL, UUID_FIELD
+from schemas._field_limits import NAME, REPORT_LABEL, REPORT_REFERENCE, REPORT_VERSION, UUID_FIELD
 from schemas.base import Instant, ResponseModel
 from schemas.user_ref import UserRef
 
@@ -30,6 +30,13 @@ class EngagementReportIssue(BaseModel):
     label, e.g. "Final v1.0"; ``pin`` makes it the current report."""
     label: Optional[str] = Field(None, max_length=REPORT_LABEL)
     pin: bool = True
+    # The reference and version it went out as (sent → replace the
+    # report's; null or "" clears). Prefilled with what it printed.
+    reference: Optional[str] = Field(None, max_length=REPORT_REFERENCE)
+    version: Optional[str] = Field(None, max_length=REPORT_VERSION)
+    # A report generated as a draft (watermarked) is refused (409) unless
+    # this is true.
+    issue_draft: bool = False
 
 
 class EngagementReportResponse(ResponseModel, UserRef("generated_by"), UserRef("issued_by")):
@@ -60,6 +67,13 @@ class EngagementReportResponse(ResponseModel, UserRef("generated_by"), UserRef("
     finding_count: Optional[int] = None
     # Issued: sent to the client (permanent).
     issued_at: Optional[Instant] = None
+    # Reference and version it printed / was issued as.
+    reference: Optional[str] = None
+    version: Optional[str] = None
+    # SHA-256 (hex) of the file; null until worked out (older reports: at issue).
+    file_sha256: Optional[str] = None
+    # Generated as a draft (watermarked).
+    draft: bool = False
 
 
 class EngagementReportIssued(ResponseModel):

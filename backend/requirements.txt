@@ -137,6 +137,8 @@ pydantic-core==2.46.3
     # via pydantic
 pyotp==2.9.0
     # via -r requirements.in
+pypdf==7.2.0
+    # via -r requirements.in
 pypng==0.20220715.0
     # via qrcode
 pytest==7.4.4

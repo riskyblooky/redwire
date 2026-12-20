@@ -63,6 +63,9 @@ class ReportThemeCreate(BaseModel):
     show_evidence_filenames: Optional[bool] = None
     show_finding_severity_bar: Optional[bool] = None
     show_section_title_background: Optional[bool] = None
+    # Findings-derived sections; null counts as on.
+    show_risk_overview: Optional[bool] = True
+    show_attack_graph: Optional[bool] = True
     is_default: bool = False
 
 
@@ -109,6 +112,8 @@ class ReportThemeUpdate(BaseModel):
     show_evidence_filenames: Optional[bool] = None
     show_finding_severity_bar: Optional[bool] = None
     show_section_title_background: Optional[bool] = None
+    show_risk_overview: Optional[bool] = None
+    show_attack_graph: Optional[bool] = None
     is_default: Optional[bool] = None
 
 
@@ -156,6 +161,8 @@ class ReportThemeResponse(BaseModel):
     show_evidence_filenames: Optional[bool] = None
     show_finding_severity_bar: Optional[bool] = None
     show_section_title_background: Optional[bool] = None
+    show_risk_overview: Optional[bool] = None
+    show_attack_graph: Optional[bool] = None
     is_default: bool
     #: The built-in fallback theme: it can't be deleted.
     is_system: bool = False

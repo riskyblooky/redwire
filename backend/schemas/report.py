@@ -1,8 +1,10 @@
-from pydantic import BaseModel, Field
+import re
+
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 from typing import List, Optional
 from enum import Enum
 
-from schemas._field_limits import UUID_FIELD
+from schemas._field_limits import REPORT_REFERENCE, REPORT_VERSION, UUID_FIELD
 from schemas.base import ResponseModel
 
 
@@ -13,6 +15,12 @@ class ReportFormat(str, Enum):
     JSON_ZIP = "json_zip"
     JSON_LAYOUT_ZIP = "json_layout_zip"
     DOCX = "docx"
+    # Findings spreadsheet: one row per included finding.
+    XLSX = "xlsx"
+
+
+PDF_PASSWORD_MAX = 32
+_PDF_PASSWORD_RE = re.compile(r'[\x20-\x7e]+')
 
 
 class ReportConfiguration(BaseModel):
@@ -31,6 +39,32 @@ class ReportConfiguration(BaseModel):
     # Word template (report_docx_templates) for DOCX. None → the default
     # template, else the built-in starter.
     docx_template_id: Optional[str] = Field(None, max_length=UUID_FIELD)
+    # The report's reference ("RT-2026-014") and version ("1.0"): printed on
+    # the cover / title block and used in the file name. Blank → the
+    # theme's (deprecated) report_reference / report_version.
+    reference: Optional[str] = Field(None, max_length=REPORT_REFERENCE)
+    version: Optional[str] = Field(None, max_length=REPORT_VERSION)
+    # A draft copy: PDF pages carry a diagonal DRAFT watermark, the HTML and
+    # Word reports a draft banner. Turned off for the version that is issued.
+    draft: bool = True
+    # PDF only: password needed to open the file. Write-only: never stored
+    # with the saved report (its settings record password_protected) and
+    # never logged. The PDF's standard security handler reads at most 32
+    # characters, from the Latin-1 range a viewer can type.
+    pdf_password: Optional[SecretStr] = Field(None, min_length=1, max_length=PDF_PASSWORD_MAX)
+
+    @field_validator('pdf_password')
+    @classmethod
+    def _password_chars(cls, v):
+        if v is not None and not _PDF_PASSWORD_RE.fullmatch(v.get_secret_value()):
+            raise ValueError('use printable ASCII characters only (letters, digits, punctuation, spaces)')
+        return v
+
+    @model_validator(mode='after')
+    def _password_is_for_pdf(self):
+        if self.pdf_password is not None and self.report_format != ReportFormat.PDF:
+            raise ValueError('pdf_password applies to PDF reports only')
+        return self
 
 
 class SavedReport(ResponseModel):
@@ -66,11 +100,16 @@ class PreflightStatusCount(ResponseModel):
 
 
 class PreflightWarning(ResponseModel):
-    # placeholder | no_evidence | missing_fields
+    # placeholder | no_evidence | missing_fields | missing_image |
+    # excluded_reference | possible_secret
     kind: str
     message: str
     finding_id: Optional[str] = None
     section_id: Optional[str] = None
+    # The evidence file it is about (missing_image / possible_secret in a caption).
+    evidence_id: Optional[str] = None
+    # Which field ("Description", "Evidence caption", ...), when it is about one.
+    field: Optional[str] = None
 
 
 class ReportPreflight(ResponseModel):

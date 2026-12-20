@@ -62,6 +62,9 @@ DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.docu
 # The image's mime database doesn't know .docx, so a saved Word report (and a
 # .docx evidence upload) was stored as application/octet-stream.
 mimetypes.add_type(DOCX_MIME, ".docx")
+# Same for a saved findings spreadsheet.
+XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+mimetypes.add_type(XLSX_MIME, ".xlsx")
 
 
 _SCANNER_IMPORT_DEFAULT_BYTES = 50 * 1024 * 1024

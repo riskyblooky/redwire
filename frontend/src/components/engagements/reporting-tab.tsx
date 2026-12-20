@@ -47,13 +47,16 @@ import {
 import {
     FileText, Download, AlertTriangle, CheckCircle, Plus, GripVertical, Trash2, Save, Import, Upload, Search,
     ClipboardList, Type, ChevronDown, LayoutTemplate, Palette, Sparkles, Package, Network, Maximize2,
-    Minimize2, Eye, Paperclip, X, Archive, ShieldAlert, MessageSquare, FileType2,
+    Minimize2, Eye, EyeOff, Paperclip, X, Archive, ShieldAlert, MessageSquare, FileType2, Lock, Stamp,
+    FileSpreadsheet, Hash,
 } from 'lucide-react';
 import { cn, pluralize, formatBytes } from '@/lib/utils';
 import { useGenerateReport, useReportPreflight, useSaveReportToEngagement, type GenerateReportResult, type ReportFormat, type ReportPreflight } from '@/lib/hooks/use-reports';
 import Link from 'next/link';
 import { useReportDocxTemplates } from '@/lib/hooks/use-report-docx-templates';
-import { usePermission } from '@/lib/hooks/use-permissions';
+import { usePermission, useEngagementViewGate } from '@/lib/hooks/use-permissions';
+import { useEngagementReports } from '@/lib/hooks/use-engagement-reports';
+import { suggestReportIdentity } from '@/lib/report-identity';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
@@ -309,6 +312,14 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     const [isGenerating, setIsGenerating] = useState(false);
     const [lastGenerated, setLastGenerated] = useState<string | null>(null);
     const [includeEvidence, setIncludeEvidence] = useState(true);
+    // Draft copy (watermark / banner): on until the version to be issued.
+    const [draft, setDraft] = useState(true);
+    // PDF only, optional. Sent with the generate request, never saved.
+    const [pdfPassword, setPdfPassword] = useState('');
+    const [showPdfPassword, setShowPdfPassword] = useState(false);
+    const pdfPasswordError = pdfPassword && !/^[\x20-\x7e]{1,32}$/.test(pdfPassword)
+        ? (pdfPassword.length > 32 ? 'At most 32 characters.' : 'Letters, digits, punctuation and spaces only (no accented letters).')
+        : null;
     const generateReport = useGenerateReport();
     const saveToEngagement = useSaveReportToEngagement();
 
@@ -345,6 +356,19 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     const { data: markingProfiles = [] } = useMarkingProfiles();
     const { data: engagement } = useEngagement(engagementId);
     const engagementHasMarking = !!engagement?.marking_profile_id;
+
+    // ── Reference / version (per report; the theme's are only the fallback) ──
+    // null = not typed: the suggestion (the last report's reference, its
+    // version bumped once issued, else the engagement's reference).
+    const canViewReports = useEngagementViewGate(engagementId, 'evidence_view');
+    const { data: engagementReports } = useEngagementReports(engagementId, canViewReports);
+    const suggestedIdentity = useMemo(
+        () => suggestReportIdentity(engagementReports, engagement?.report_reference),
+        [engagementReports, engagement?.report_reference]);
+    const [reportReference, setReportReference] = useState<string | null>(null);
+    const [reportVersion, setReportVersion] = useState<string | null>(null);
+    const referenceValue = reportReference ?? suggestedIdentity.reference;
+    const versionValue = reportVersion ?? suggestedIdentity.version;
     // null = inherit (engagement's profile, else default). '_off' = no marking.
     const [selectedMarkingProfileId, setSelectedMarkingProfileId] = useState<string | null>(null);
 
@@ -927,6 +951,10 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                 testcase_ids: selectedTestcaseIds ? Array.from(selectedTestcaseIds) : undefined,
                 cleanup_ids: selectedCleanupIds ? Array.from(selectedCleanupIds) : undefined,
                 docx_template_id: format === 'docx' && docxTemplateId !== DOCX_DEFAULT ? docxTemplateId : undefined,
+                reference: referenceValue.trim() || undefined,
+                version: versionValue.trim() || undefined,
+                draft,
+                pdf_password: format === 'pdf' && pdfPassword ? pdfPassword : undefined,
             };
             const result = await generateReport.mutateAsync(config);
             setPreviewConfig(config);
@@ -1019,6 +1047,10 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
         setSelectedThemeId(st.theme_id ?? null);
         setSelectedMarkingProfileId(st.marking_profile_id ?? null);
         setDocxChoice(st.docx_template_id ?? DOCX_DEFAULT);
+        setReportReference(st.reference ?? r.reference ?? '');
+        setReportVersion(st.version ?? r.version ?? '');
+        // Reports saved before the draft option count as drafts (the default).
+        setDraft(st.draft ?? true);
         if (st.include_evidence !== undefined && st.include_evidence !== null) setIncludeEvidence(st.include_evidence);
         setSelectedFindingIds(st.finding_ids ? new Set(st.finding_ids) : null);
         setSelectedTestcaseIds(st.testcase_ids ? new Set(st.testcase_ids) : null);
@@ -1532,6 +1564,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                     <SelectItem value="markdown" className="focus:bg-primary/20 focus:text-primary">Markdown File (.md)</SelectItem>
                                     <SelectItem value="html" className="focus:bg-primary/20 focus:text-primary">HTML Document (.html)</SelectItem>
                                     <SelectItem value="docx" className="focus:bg-primary/20 focus:text-primary">Word Document (.docx)</SelectItem>
+                                    <SelectItem value="xlsx" className="focus:bg-primary/20 focus:text-primary">Findings Spreadsheet (.xlsx)</SelectItem>
                                     <SelectItem value="json_zip" className="focus:bg-primary/20 focus:text-primary">
                                         JSON Export (.zip)
                                     </SelectItem>
@@ -1547,6 +1580,8 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                     ? 'Same as JSON Export, plus the selected layout (section order and custom text content) so consumers can render the report in the same structure as the PDF/Markdown formats'
                                     : format === 'docx'
                                     ? 'An editable Word document built from a Word template (Templates → Word Templates)'
+                                    : format === 'xlsx'
+                                    ? 'One row per finding the report includes (same selection, order and numbers), for remediation teams'
                                     : 'PDF is recommended for final delivery'}
                             </p>
                         </div>
@@ -1578,7 +1613,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                     </SelectContent>
                                 </Select>
                                 <p className="text-xs text-slate-500">
-                                    Templates linked to this engagement&apos;s client are listed first. The theme still supplies the title, version, reference and severity colours.
+                                    Templates linked to this engagement&apos;s client are listed first. The theme still supplies the title and severity colours.
                                 </p>
                             </div>
                         )}
@@ -1604,6 +1639,80 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                         <p className="text-xs text-slate-500">Bundle evidence files marked for report inclusion</p>
                                     </div>
                                 </label>
+                            </div>
+                        )}
+
+                        {(format === 'pdf' || format === 'html' || format === 'docx') && (
+                            <div className="flex items-start gap-3 p-3 rounded-lg bg-slate-950/30 border border-slate-800/50">
+                                <Switch id="report-draft" checked={draft} onCheckedChange={setDraft} className="mt-0.5" />
+                                <div>
+                                    <Label htmlFor="report-draft" className="text-sm font-medium text-slate-300 flex items-center gap-1.5 cursor-pointer">
+                                        <Stamp className="h-3.5 w-3.5 text-primary" /> Draft (watermark)
+                                    </Label>
+                                    <p className="text-xs text-slate-500 mt-0.5">
+                                        {format === 'pdf' ? 'A diagonal DRAFT watermark on every page.' : 'A DRAFT banner at the top of the report.'} Turn off for the version you&apos;ll issue.
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+
+                        {format === 'pdf' && (
+                            <div className="space-y-2">
+                                <label htmlFor="report-pdf-password" className="text-sm font-medium text-slate-300 flex items-center gap-1.5">
+                                    <Lock className="h-3.5 w-3.5 text-primary" /> PDF Password
+                                </label>
+                                <div className="relative">
+                                    <Input
+                                        id="report-pdf-password"
+                                        type={showPdfPassword ? 'text' : 'password'}
+                                        value={pdfPassword}
+                                        onChange={e => setPdfPassword(e.target.value)}
+                                        autoComplete="new-password"
+                                        maxLength={64}
+                                        placeholder="No password"
+                                        aria-invalid={!!pdfPasswordError}
+                                        aria-describedby="report-pdf-password-help"
+                                        className="bg-slate-950/50 border-slate-800 text-white h-11 pr-11"
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() => setShowPdfPassword(v => !v)}
+                                        aria-label={showPdfPassword ? 'Hide password' : 'Show password'}
+                                        aria-pressed={showPdfPassword}
+                                        className="absolute right-1 top-1/2 -translate-y-1/2 h-9 w-9 text-slate-400 hover:text-white"
+                                    >
+                                        {showPdfPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                    </Button>
+                                </div>
+                                <p id="report-pdf-password-help" className={cn('text-xs', pdfPasswordError ? 'text-red-400' : 'text-slate-500')}>
+                                    {pdfPasswordError ?? 'Needed to open the file. It is not stored: the saved report only records that it is protected, so send the password separately.'}
+                                </p>
+                            </div>
+                        )}
+
+                        {!(format === 'json_zip' || format === 'json_layout_zip') && (
+                            <div className="grid gap-4 sm:grid-cols-[1fr_9rem]">
+                                <div className="space-y-2">
+                                    <label htmlFor="report-reference" className="text-sm font-medium text-slate-300 flex items-center gap-1.5">
+                                        <Hash className="h-3.5 w-3.5 text-primary" /> Reference
+                                    </label>
+                                    <Input id="report-reference" value={referenceValue} maxLength={120}
+                                        onChange={e => setReportReference(e.target.value)}
+                                        placeholder={themes.find(t => t.id === selectedThemeId)?.report_reference || 'e.g. RT-2026-014'}
+                                        className="bg-slate-950/50 border-slate-800 text-white h-11" />
+                                </div>
+                                <div className="space-y-2">
+                                    <label htmlFor="report-version" className="text-sm font-medium text-slate-300 flex items-center gap-1.5">Version</label>
+                                    <Input id="report-version" value={versionValue} maxLength={40}
+                                        onChange={e => setReportVersion(e.target.value)}
+                                        placeholder={themes.find(t => t.id === selectedThemeId)?.report_version || 'e.g. 1.0'}
+                                        className="bg-slate-950/50 border-slate-800 text-white h-11" />
+                                </div>
+                                <p className="text-xs text-slate-500 sm:col-span-2">
+                                    Printed on the cover and in the file name. Prefilled from this engagement&apos;s last report (its version raised once it was issued); left blank, the theme&apos;s applies.
+                                </p>
                             </div>
                         )}
 
@@ -1679,8 +1788,8 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                             </div>
                             <Button
                                 onClick={handleGenerateReport}
-                                disabled={isGenerating || !canGenerateReport || !selectedLayoutId}
-                                {...(format === 'pdf' ? track('report.generate.pdf') : format === 'html' ? track('report.generate.html') : format === 'markdown' ? track('report.generate.markdown') : format === 'docx' ? track('report.generate.docx') : format === 'json_zip' || format === 'json_layout_zip' ? track('report.generate.json') : {})}
+                                disabled={isGenerating || !canGenerateReport || !selectedLayoutId || (format === 'pdf' && !!pdfPasswordError)}
+                                {...(format === 'pdf' ? track('report.generate.pdf') : format === 'html' ? track('report.generate.html') : format === 'markdown' ? track('report.generate.markdown') : format === 'docx' ? track('report.generate.docx') : format === 'xlsx' ? track('report.generate.xlsx') : format === 'json_zip' || format === 'json_layout_zip' ? track('report.generate.json') : {})}
                                 className={cn(
                                     'bg-primary hover:bg-primary/90 text-white min-w-[160px] h-11 rounded-lg transition-all duration-300 shadow-lg shadow-primary/20',
                                     (!canGenerateReport || !selectedLayoutId) && 'opacity-50 cursor-not-allowed',
@@ -1856,9 +1965,10 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                         format === 'markdown' ? 'border-blue-500/30 text-blue-400' :
                                         format === 'html' ? 'border-emerald-500/30 text-emerald-400' :
                                         format === 'docx' ? 'border-sky-500/30 text-sky-400' :
+                                        format === 'xlsx' ? 'border-lime-500/30 text-lime-400' :
                                         'border-amber-500/30 text-amber-400'
                                     )}>
-                                        {format === 'pdf' ? 'PDF' : format === 'markdown' ? 'Markdown' : format === 'html' ? 'HTML' : format === 'docx' ? 'Word' : format === 'json_layout_zip' ? 'JSON+Layout ZIP' : 'JSON ZIP'}
+                                        {format === 'pdf' ? 'PDF' : format === 'markdown' ? 'Markdown' : format === 'html' ? 'HTML' : format === 'docx' ? 'Word' : format === 'xlsx' ? 'Spreadsheet' : format === 'json_layout_zip' ? 'JSON+Layout ZIP' : 'JSON ZIP'}
                                     </Badge>
                                     {lastGenerated && (
                                         <span className="text-[10px] text-slate-500 flex items-center gap-1">
@@ -1871,6 +1981,21 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                             </div>
                         </DialogDescription>
                     </DialogHeader>
+
+                    {/* A protected PDF previews as itself: the viewer asks for the password,
+                        and what is downloaded or saved is this same file. */}
+                    {previewConfig?.report_format === 'pdf' && previewConfig.pdf_password && (
+                        <div role="note" className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-300">
+                            <Lock className="h-3.5 w-3.5 shrink-0" />
+                            This PDF is password-protected: the preview asks for the password you set. Download and Save keep the protection.
+                        </div>
+                    )}
+                    {previewConfig && previewConfig.draft !== false && ['pdf', 'html', 'docx'].includes(previewConfig.report_format) && (
+                        <div role="note" className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950/40 px-3 py-2 text-xs text-slate-400">
+                            <Stamp className="h-3.5 w-3.5 shrink-0" />
+                            Draft copy (watermarked). Generate with Draft off for the version you&apos;ll issue.
+                        </div>
+                    )}
 
                     {/* Preview Area */}
                     <div className="flex-1 min-h-0 rounded-lg border border-slate-800 bg-slate-950/50 overflow-hidden">
@@ -1903,6 +2028,23 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                         <p className="text-xs text-slate-500 mt-2 max-w-sm">
                                             Word documents can&apos;t be previewed here. Download it, or save it to the engagement.
                                             Word asks to update fields on opening so the table of contents fills in.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        ) : format === 'xlsx' && previewResult ? (
+                            <div className="flex items-center justify-center h-full min-h-[300px]">
+                                <div className="text-center space-y-4">
+                                    <div className="p-4 rounded-2xl bg-lime-500/10 border border-lime-500/20 inline-block">
+                                        <FileSpreadsheet className="h-12 w-12 text-lime-400" />
+                                    </div>
+                                    <div>
+                                        <p className="text-lg font-bold text-white">Findings Spreadsheet</p>
+                                        <p className="text-sm text-slate-400 mt-1">
+                                            {previewResult.filename} · {formatBytes(previewResult.blob.size)}
+                                        </p>
+                                        <p className="text-xs text-slate-500 mt-2 max-w-sm">
+                                            One row per finding in the report. Spreadsheets can&apos;t be previewed here: download it, or save it to the engagement.
                                         </p>
                                     </div>
                                 </div>

@@ -85,4 +85,9 @@ class ReportTheme(Base, AuditMixin):
     show_finding_severity_bar = Column(Boolean, nullable=True)      # colored left bar
     show_section_title_background = Column(Boolean, nullable=True)  # dark block behind section titles
 
+    # Findings-derived sections (only printed when the layout has a Findings
+    # section): the risk-overview charts page and the full attack graph.
+    show_risk_overview = Column(Boolean, nullable=True, server_default=text("true"))
+    show_attack_graph = Column(Boolean, nullable=True, server_default=text("true"))
+
     is_default = Column(Boolean, nullable=False, default=False)

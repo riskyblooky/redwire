@@ -3,7 +3,8 @@ import api from '../api';
 import { filenameFromDisposition } from '../download';
 import { useLiveInvalidate } from './use-collaboration';
 
-export type ReportFormat = 'pdf' | 'markdown' | 'html' | 'docx' | 'json_zip' | 'json_layout_zip';
+/** xlsx: the findings spreadsheet (one row per included finding). */
+export type ReportFormat = 'pdf' | 'markdown' | 'html' | 'docx' | 'xlsx' | 'json_zip' | 'json_layout_zip';
 
 export interface ReportConfiguration {
     engagement_id: string;
@@ -18,6 +19,25 @@ export interface ReportConfiguration {
     cleanup_ids?: string[];
     /** Word template for docx; omitted → the default template, else the starter. */
     docx_template_id?: string;
+    /** The report's reference and version (cover, title block, file name).
+     *  Omitted → the theme's (deprecated there). */
+    reference?: string;
+    version?: string;
+    /** A draft copy: DRAFT watermark on PDF pages, a draft banner in HTML and
+     *  Word. The server defaults to true; turn it off for the issued version. */
+    draft?: boolean;
+    /** PDF only: password needed to open the file (printable ASCII, up to 32
+     *  characters). Write-only: never sent as part of a saved report's settings. */
+    pdf_password?: string;
+    /** Recorded on a saved report's settings instead of the password. */
+    password_protected?: boolean;
+}
+
+/** A generate request as it is recorded with the saved report: the PDF
+ *  password replaced by `password_protected`. */
+export function settingsForSave(config: ReportConfiguration): ReportConfiguration {
+    const { pdf_password, ...rest } = config;
+    return pdf_password ? { ...rest, password_protected: true } : rest;
 }
 
 export interface GenerateReportResult {
@@ -90,7 +110,7 @@ export function useSaveReportToEngagement() {
             formData.append('file', blob, filename);
             formData.append('engagement_id', engagementId);
             formData.append('filename', filename);
-            if (settings) formData.append('settings', JSON.stringify(settings));
+            if (settings) formData.append('settings', JSON.stringify(settingsForSave(settings)));
             if (label) formData.append('label', label);
             if (pin) formData.append('pin', 'true');
 
@@ -123,10 +143,14 @@ export interface PreflightStatusCount {
 }
 
 export interface PreflightWarning {
-    kind: 'placeholder' | 'no_evidence' | 'missing_fields' | string;
+    kind: 'placeholder' | 'no_evidence' | 'missing_fields' | 'missing_image' | 'excluded_reference' | 'possible_secret' | string;
     message: string;
     finding_id?: string | null;
     section_id?: string | null;
+    /** The evidence file it is about (missing image, secret in a caption). */
+    evidence_id?: string | null;
+    /** Which field ("Description", "Evidence caption", ...). */
+    field?: string | null;
 }
 
 /** What a report generated now would hold, and cheap checks on it (POST /reports/preflight). */

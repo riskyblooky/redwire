@@ -68,3 +68,11 @@ class EngagementReport(Base, AuditMixin):
     # only recorded as issued.
     issued_at = Column(DateTime, nullable=True)
     issued_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    # The report's reference and version ("RT-2026-014", "1.0"): what a
+    # generated report printed (its generate request, else the theme's), or
+    # what the Issue dialog records. The issued version is what was sent.
+    reference = Column(String(120), nullable=True)
+    version = Column(String(40), nullable=True)
+    # SHA-256 (hex) of the file: set when it is saved or uploaded; for an
+    # older report or a file marked as one, worked out when it is issued.
+    file_sha256 = Column(String(64), nullable=True)

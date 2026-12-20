@@ -107,6 +107,10 @@ class FindingsMixin:
         header_t._outline_level = 1
         header_t._outline_key = f'finding-{item.ref}'
         header_t._finding_ref = item.ref
+        # The theme's "finding severity bar": a severity-coloured rule down
+        # the left of the card's title and meta rows (as test-case cards
+        # carry their status colour).
+        bar = [('LINEBEFORE', (0, 0), (0, -1), 4, colors.HexColor(sev_hex))] if show_bar else []
         header_t.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor(dark)),
             ('LEFTPADDING', (0, 0), (-1, -1), 14),
@@ -114,7 +118,7 @@ class FindingsMixin:
             ('TOPPADDING', (0, 0), (-1, -1), 9),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 9),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ]))
+        ] + bar))
         elements.append(header_t)
 
         # -- Meta row: criticality + score (labelled by its scoring model).
@@ -144,7 +148,7 @@ class FindingsMixin:
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
             ('LINEAFTER', (0, 0), (1, -1), 0.25, colors.HexColor('#E2E8F0')),
             ('LINEBELOW', (0, 0), (-1, -1), 0.25, colors.HexColor('#E2E8F0')),
-        ]))
+        ] + bar))
         elements.append(meta_t)
 
         # -- Body: each field is a full-width, page-splittable block. Rendering
@@ -282,12 +286,12 @@ class FindingsMixin:
         font   = self._theme_font()
         font_b = _bold_font(font)
         body_c = _t(self.theme, 'body_text_color')
-        dark   = _t(self.theme, 'secondary_color')
         per_row = bool(self.marking and self.marking.per_row)
         zebra, alt_bg, grid = self._table_style_tokens()
+        head_bg, head_fg = self._table_header_colors()
 
         head_st = ParagraphStyle(name='FSHead', parent=self.styles['Normal'], fontSize=8,
-                                 fontName=font_b, textColor=colors.white, leading=10)
+                                 fontName=font_b, textColor=head_fg, leading=10)
         cell_st = ParagraphStyle(name='FSCell', parent=self.styles['Normal'], fontSize=8.5,
                                  fontName=font, textColor=colors.HexColor(body_c), leading=11)
         sev_st = ParagraphStyle(name='FSSev', parent=cell_st, fontName=font_b, fontSize=7.5,
@@ -308,7 +312,7 @@ class FindingsMixin:
                 header = [self._row_mark_cell(header=True)] + header
             rows = [header]
             style = [
-                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor(dark)),
+                ('BACKGROUND', (0, 0), (-1, 0), head_bg),
                 ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
                 ('TOPPADDING', (0, 0), (-1, -1), 5),
                 ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
@@ -317,7 +321,9 @@ class FindingsMixin:
                 ('LINEBELOW', (0, 0), (-1, -1), 0.25, grid),
             ]
             if zebra:
-                style.append(('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, alt_bg]))
+                # Unshaded rows are left unfilled (white page shows through), so
+                # a draft watermark under the table isn't blanked out by them.
+                style.append(('ROWBACKGROUNDS', (0, 1), (-1, -1), [None, alt_bg]))
             sev_col = 3 if per_row else 2
             for r, item in enumerate(items, 1):
                 key = f'finding-{item.ref}'

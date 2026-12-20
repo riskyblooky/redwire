@@ -117,6 +117,10 @@ class MarkdownReportGenerator:
             parts.append(f'**{_t(doc.banner.text)}**\n')
         parts.append(f'# {_t(doc.title)}: {_t(doc.engagement_name)}\n')
         parts.append(f'**Client:** {_t(doc.client)}  ')
+        if doc.reference:
+            parts.append(f'**Reference:** {_t(doc.reference)}  ')
+        if doc.version:
+            parts.append(f'**Version:** {_t(doc.version)}  ')
         parts.append(f'**Date:** {utcnow().strftime("%B %d, %Y")}\n')
         parts.append('---\n')
 

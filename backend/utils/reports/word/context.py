@@ -188,8 +188,9 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
             'title': clean(doc.title),
             'subtitle': clean(getattr(theme, 'cover_subtitle', None) if theme else None),
             'date': _long_date(doc.generated_on), 'date_iso': doc.generated_on.isoformat(),
-            'version': clean(getattr(theme, 'report_version', None) if theme else None),
-            'ref': clean(getattr(theme, 'report_reference', None) if theme else None),
+            # The report's own (generate request), else the theme's (deprecated).
+            'version': clean(doc.version),
+            'ref': clean(doc.reference),
             'layout': clean(layout_name),
         },
         'engagement': {

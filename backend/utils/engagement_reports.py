@@ -7,6 +7,7 @@ here add / flush and leave the commit to the caller.
 from __future__ import annotations
 
 import os
+import re
 from typing import Optional
 
 from sqlalchemy import select, update
@@ -30,6 +31,65 @@ def format_from_filename(filename: Optional[str]) -> str:
     if ext in _EXT_FORMAT:
         return _EXT_FORMAT[ext]
     return ext.lstrip(".")[:20] or "other"
+
+
+def clean_identity(value) -> Optional[str]:
+    """A reference / version as stored: whitespace collapsed, None when blank."""
+    value = " ".join(str(value or "").split())
+    return value or None
+
+
+def report_identity(config, theme) -> tuple[Optional[str], Optional[str]]:
+    """(reference, version) a report generated with ``config`` (a
+    ReportConfiguration) prints: the request's own, else the theme's
+    deprecated report_reference / report_version, per field."""
+    ref = clean_identity(getattr(config, "reference", None)) or clean_identity(getattr(theme, "report_reference", None))
+    ver = clean_identity(getattr(config, "version", None)) or clean_identity(getattr(theme, "report_version", None))
+    return ref, ver
+
+
+# Characters a file name part keeps: letters and digits (any script), "." and
+# "-". Whitespace and "_" become "-" so "_" only ever separates the parts.
+_NAME_DROP = re.compile(r"[^\w.\-]+", re.UNICODE)
+
+
+def _name_part(value, limit: int) -> str:
+    v = " ".join(str(value or "").split()).replace("_", " ")
+    v = _NAME_DROP.sub("-", v.replace(" ", "-"))
+    v = re.sub(r"-{2,}", "-", v).strip("-.")
+    return v[:limit].strip("-.")
+
+
+def report_file_stem(client: Optional[str], reference: Optional[str], version: Optional[str],
+                     engagement_name: Optional[str]) -> Optional[str]:
+    """``<Client>_<Reference>_<Version>_<Engagement>``, each part cleaned for a
+    file name and left out when empty (the engagement too when it repeats
+    the client); a version that starts with a digit gets a "v" ("1.0" →
+    "v1.0"). None when the report has neither a reference nor a version:
+    the caller keeps the older ``Report_<engagement>`` name."""
+    ref, ver = _name_part(reference, 60), _name_part(version, 30)
+    if not ref and not ver:
+        return None
+    if ver and ver[0].isdigit():
+        ver = f"v{ver}"
+    cli, eng = _name_part(client, 50), _name_part(engagement_name, 80)
+    if eng and eng.lower() == cli.lower():
+        eng = ""
+    return "_".join(p for p in (cli, ref, ver, eng) if p)
+
+
+def report_filename(engagement, reference: Optional[str], version: Optional[str], ext: str,
+                    kind: str = "Report") -> str:
+    """The file name a generated report downloads / is saved as:
+    ``Acme_RT-2026-014_v1.0_Internal-Pentest.pdf``; ``Report_<engagement>.pdf``
+    (``kind`` first) when it has no reference or version. ``kind`` other
+    than "Report" ("Findings", "Export") is appended to the new form."""
+    stem = report_file_stem(getattr(engagement, "client_name", None), reference, version,
+                            getattr(engagement, "name", None))
+    if stem is None:
+        eng = (getattr(engagement, "name", None) or "engagement").replace(" ", "_").replace("/", "_")
+        return f"{kind}_{eng}.{ext}"
+    return f"{stem}.{ext}" if kind == "Report" else f"{stem}_{kind}.{ext}"
 
 
 async def current_report_id(db: AsyncSession, engagement_id: str) -> Optional[str]:
@@ -60,6 +120,18 @@ async def set_pinned(db: AsyncSession, report: EngagementReport, pinned: bool) -
     await db.flush()
 
 
+# Formats the draft option watermarks (the generate request's ``draft``).
+DRAFT_FORMATS = frozenset({"pdf", "html", "docx"})
+
+
+def is_draft(report: EngagementReport) -> bool:
+    """Generated as a draft (watermarked): its saved request says so, in a
+    format that carries the watermark. Older reports, saved before drafts
+    existed, are not."""
+    st = report.settings if isinstance(report.settings, dict) else {}
+    return st.get("draft") is True and report.format in DRAFT_FORMATS
+
+
 def to_response(report: EngagementReport, evidence: Evidence, current_id: Optional[str]) -> dict:
     """The API shape (schemas.engagement_report.EngagementReportResponse)."""
     return {
@@ -88,6 +160,10 @@ def to_response(report: EngagementReport, evidence: Evidence, current_id: Option
         "finding_count": len(report.finding_numbers) if isinstance(report.finding_numbers, dict) else None,
         "issued_at": report.issued_at,
         "issued_by": report.issued_by,
+        "reference": report.reference,
+        "version": report.version,
+        "file_sha256": report.file_sha256,
+        "draft": is_draft(report),
     }
 
 

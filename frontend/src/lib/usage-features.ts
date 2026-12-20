@@ -44,6 +44,7 @@ export const ACTIONS = {
     'report.generate.html': { label: 'Generate HTML report', area: 'Reports' },
     'report.generate.markdown': { label: 'Generate Markdown report', area: 'Reports' },
     'report.generate.docx': { label: 'Generate Word report', area: 'Reports' },
+    'report.generate.xlsx': { label: 'Generate findings spreadsheet', area: 'Reports' },
     'report.generate.json': { label: 'Export report data (JSON)', area: 'Reports' },
     // Vault
     'vault.create': { label: 'Add vault entry', area: 'Vault' },
