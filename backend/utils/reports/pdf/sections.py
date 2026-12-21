@@ -194,8 +194,11 @@ class SectionsMixin:
         rows = [header_cells]
 
         for ca in self.doc.cleanup:
+            # Without a MARK column the row's mark prefixes its title cell,
+            # as in the findings summary (marking doc, table rows).
+            prefix = '' if per_row else self._mark_prefix(ca.mark)
             cells = [
-                Paragraph(_escape_xml(ca.title[:60]), cell_style),
+                Paragraph(prefix + _escape_xml(ca.title[:60]), cell_style),
                 Paragraph(_escape_xml(ca.artifact_type), cell_style),
                 Paragraph(_escape_xml(ca.status), cell_style),
                 Paragraph(_escape_xml((ca.location or 'N/A')[:50]), cell_style),

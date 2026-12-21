@@ -444,8 +444,17 @@ def legacy_theme_to_v2(row_or_dict: Any) -> dict:
     # brand, so "the new default for everyone" holds (user, 2026-12-19).
     primary = normalise_hex(_get(row_or_dict, "primary_color"))
     brand = primary if primary and not is_old_default("primary_color", primary) else DEFAULT_BRAND
-    cover_old = _get(row_or_dict, "cover_template") or _DEFAULTS["cover_template"]
-    cover = _LEGACY_COVER.get(cover_old, cover_old if cover_old in COVER_STYLES else DEFAULT_COVER_STYLE)
+    # A cover or font nobody chose (empty or the old default) takes the new
+    # look's, like the brand colour (decisions: new look for everyone,
+    # IBM Plex as the default pair).
+    cover_old = _get(row_or_dict, "cover_template")
+    if not cover_old or cover_old == _DEFAULTS["cover_template"]:
+        cover = DEFAULT_COVER_STYLE
+    else:
+        cover = _LEGACY_COVER.get(cover_old, cover_old if cover_old in COVER_STYLES else DEFAULT_COVER_STYLE)
+    font_old = (_get(row_or_dict, "font_family") or "").strip()
+    font_pair = (font_catalog.DEFAULT_PAIR if not font_old or font_old == _DEFAULTS["font_family"]
+                 else font_catalog.pair_for_legacy(font_old))
 
     advanced: dict[str, str] = {}
     for col, token in LEGACY_COLOUR_TOKENS.items():
@@ -472,7 +481,7 @@ def legacy_theme_to_v2(row_or_dict: Any) -> dict:
     return {
         "schema_version": 2,
         "brand_color": brand,
-        "font_pair": font_catalog.pair_for_legacy(_get(row_or_dict, "font_family")),
+        "font_pair": font_pair,
         "density": _density_for_size(_get(row_or_dict, "font_size_body")),
         "cover_template": cover,
         "advanced": advanced,

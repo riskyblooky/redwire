@@ -1,29 +1,29 @@
 /**
  * templates/report-themes/[id]/edit/page.tsx — Report Theme Editor
  *
- * Full-page form for creating or editing PDF report themes.
- * Two-column layout:
+ * A theme is five choices plus optional token overrides
+ * (docs/report-engine-weasyprint.md section 8):
  *
  * **Left column**
- *  - Basic Info: name, description, "set as default" toggle.
- *  - Colors: 6 color fields (primary, secondary, heading text, body
- *    text, table header bg/text) with picker swatches + hex inputs.
- *  - Typography: font family (Helvetica / Times / Courier), body size,
- *    heading size.
- *  - Page Layout: cover title, page size (US Letter / A4), header/
- *    footer text, cover page + page number toggles.
+ *  - Basic info: name, description, "set as default".
+ *  - Look: logo, brand colour, font pair, cover style, density.
+ *  - Page: cover title / subtitle, page size, header and footer zones,
+ *    page numbers and the sections the theme switches on or off.
+ *  - Advanced: token overrides (name + value), each with its contrast
+ *    warning from the backend.
+ *  - Legacy (old engine), collapsed: the ReportLab engine's colour, font and
+ *    cover fields. They are kept while that engine exists; the new engine
+ *    never reads them.
  *
- * **Right column**
- *  - Logo upload (≤ 500 KB, base64-encoded).
- *  - Live preview swatch showing simulated cover, heading, table, and
- *    footer rendered with the current theme settings.
- *
- * Sub-component: `ColorField` (label + swatch + hex input).
+ * **Right column** — real pages: the backend renders a built-in fictional
+ * sample through the new PDF engine with the unsaved values
+ * (`POST /report-themes/preview`, 800 ms after the last change; an
+ * overtaken request is cancelled) and returns page images.
  */
 'use client';
 
 import { useFormFromQuery } from '@/lib/hooks/use-form-from-query';
-import { useState, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import DashboardLayout from '@/components/layout/dashboard-layout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -33,8 +33,9 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
+import { CollapsibleSection } from '@/components/ui/collapsible-section';
 import {
-    ArrowLeft, Save, Palette, Image as ImageIcon, X, Upload, Eye, Copy,
+    ArrowLeft, Save, Palette, X, Upload, Eye, Copy, Plus, AlertTriangle, SlidersHorizontal, History,
 } from 'lucide-react';
 import { useTemplateDuplicate } from '@/lib/hooks/use-template-duplicate';
 import { toast } from 'sonner';
@@ -43,8 +44,17 @@ import {
     useReportTheme,
     useCreateReportTheme,
     useUpdateReportTheme,
-    ReportThemeCreate,
+    useThemeDerive,
+    useThemePreview,
+    type CoverStyle,
+    type Density,
+    type FontPair,
+    type ReportThemeCreate,
+    type ThemePreviewValues,
+    type ThemeWarning,
 } from '@/lib/hooks/use-report-themes';
+import { useMarkingProfiles } from '@/lib/hooks/use-marking-profiles';
+import { useDebounce } from '@/lib/hooks/use-debounce';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
 import { useSnapshotDirty } from '@/lib/hooks/use-snapshot-dirty';
@@ -53,10 +63,50 @@ import { QueryError } from '@/components/ui/query-error';
 import { EditLockBanner } from '@/components/collaboration/edit-lock-banner';
 import { useEditPresence } from '@/lib/hooks/use-collaboration';
 import { useAuthStore } from '@/stores/auth-store';
+import { cn } from '@/lib/utils';
 
-// Professional coordinated palettes for the theme editor preset dropdown.
-// Each sets: primary/accent, secondary (dark bars), heading text, body text,
-// table-header background + text.
+// ── v2 choices ──────────────────────────────────────────────────────────
+
+const DEFAULT_BRAND = '#b3202a';
+
+const BRAND_PRESETS: { name: string; value: string }[] = [
+    { name: 'RedWire red', value: '#b3202a' },
+    { name: 'Navy', value: '#1e3a8a' },
+    { name: 'Blue', value: '#1d4ed8' },
+    { name: 'Teal', value: '#0f766e' },
+    { name: 'Green', value: '#15803d' },
+    { name: 'Purple', value: '#6d28d9' },
+    { name: 'Orange', value: '#c2410c' },
+    { name: 'Graphite', value: '#334155' },
+];
+
+const FONT_PAIRS: { value: FontPair; label: string; detail: string; sample: string }[] = [
+    { value: 'modern', label: 'Modern', detail: 'IBM Plex Sans and Plex Mono', sample: '"IBM Plex Sans", ui-sans-serif, sans-serif' },
+    { value: 'classic', label: 'Classic', detail: 'Liberation Sans (Arial metrics)', sample: 'Arial, "Liberation Sans", sans-serif' },
+    { value: 'formal', label: 'Formal', detail: 'Sans headings, serif body', sample: '"Liberation Serif", "Times New Roman", serif' },
+];
+
+const COVER_STYLES: { value: CoverStyle; label: string; detail: string }[] = [
+    { value: 'dark', label: 'Dark', detail: 'Dark page, white title' },
+    { value: 'light', label: 'Light', detail: 'White page, brand bar' },
+    { value: 'band', label: 'Band', detail: 'Brand band across the top' },
+    { value: 'image', label: 'Image', detail: 'Your picture, full bleed' },
+];
+
+const DENSITIES: { value: Density; label: string; detail: string }[] = [
+    { value: 'compact', label: 'Compact', detail: '8.8 pt, tighter spacing' },
+    { value: 'normal', label: 'Normal', detail: '9.6 pt' },
+    { value: 'spacious', label: 'Spacious', detail: '10.6 pt, more air' },
+];
+
+const FONT_TOKENS = new Set(['rw-font-head', 'rw-font-body', 'rw-font-mono']);
+const HEX_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+const PREVIEW_DEBOUNCE_MS = 800;
+const NO_PROFILE = '__none__';
+
+// ── legacy (ReportLab) presets ──────────────────────────────────────────
+
+// Professional coordinated palettes for the old engine's colour fields.
 const PALETTES: {
     name: string; primary: string; secondary: string; headerText: string;
     bodyText: string; tableHeaderBg: string; tableHeaderText: string;
@@ -73,6 +123,10 @@ const PALETTES: {
     { name: 'Ocean Navy', primary: '#0EA5E9', secondary: '#0C4A6E', headerText: '#0F172A', bodyText: '#334155', tableHeaderBg: '#075985', tableHeaderText: '#FFFFFF' },
 ];
 
+// ── small parts ─────────────────────────────────────────────────────────
+
+const inputCls = 'bg-background border-border text-foreground';
+
 interface ColorFieldProps {
     label: string;
     value: string;
@@ -81,18 +135,20 @@ interface ColorFieldProps {
 }
 
 function ColorField({ label, value, onChange, description }: ColorFieldProps) {
+    const swatch = HEX_RE.test(value) ? value : undefined;
     return (
         <div className="space-y-1.5">
-            <Label className="text-slate-300 text-sm">{label}</Label>
+            <Label className="text-sm text-muted-foreground">{label}</Label>
             <div className="flex items-center gap-2">
                 <label className="relative cursor-pointer">
                     <span
-                        className="block w-10 h-10 rounded-lg border-2 border-slate-700 hover:border-slate-500 transition-colors"
-                        style={{ backgroundColor: value }}
+                        className="block w-10 h-10 rounded-lg border-2 border-border hover:border-slate-500 transition-colors"
+                        style={{ backgroundColor: swatch }}
                     />
                     <input
                         type="color"
-                        value={value}
+                        aria-label={`${label} colour`}
+                        value={swatch && swatch.length === 7 ? swatch : '#000000'}
                         onChange={e => onChange(e.target.value)}
                         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                     />
@@ -100,13 +156,65 @@ function ColorField({ label, value, onChange, description }: ColorFieldProps) {
                 <Input
                     value={value}
                     onChange={e => onChange(e.target.value)}
-                    className="w-28 bg-slate-950/50 border-slate-800 text-white font-mono text-sm uppercase"
-                    maxLength={7}
+                    aria-label={label}
+                    className={cn(inputCls, 'w-28 font-mono text-sm')}
+                    maxLength={11}
                 />
             </div>
-            {description && <p className="text-xs text-slate-500">{description}</p>}
+            {description && <p className="text-xs text-muted-foreground">{description}</p>}
         </div>
     );
+}
+
+/** A row of mutually exclusive choice buttons. */
+function ChoiceGroup<T extends string>({ label, value, options, onChange, render }: {
+    label: string;
+    value: T;
+    options: { value: T; label: string; detail: string }[];
+    onChange: (v: T) => void;
+    render?: (o: { value: T; label: string; detail: string }) => React.ReactNode;
+}) {
+    return (
+        <div className="space-y-1.5">
+            <Label className="text-sm text-muted-foreground">{label}</Label>
+            <div role="radiogroup" aria-label={label} className={cn('grid gap-2', options.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3')}>
+                {options.map(o => (
+                    <button
+                        key={o.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={value === o.value}
+                        onClick={() => onChange(o.value)}
+                        className={cn(
+                            'rounded-lg border px-3 py-2 text-left transition-colors',
+                            value === o.value
+                                ? 'border-primary bg-primary/10 text-foreground'
+                                : 'border-border bg-background hover:bg-accent text-muted-foreground',
+                        )}
+                    >
+                        {render ? render(o) : <span className="block text-sm font-medium text-foreground">{o.label}</span>}
+                        <span className="block text-xs text-muted-foreground">{o.detail}</span>
+                    </button>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+function WarningLine({ w }: { w: ThemeWarning }) {
+    return (
+        <p className="flex items-start gap-1.5 text-xs text-amber-600">
+            <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+            <span>{w.message}</span>
+        </p>
+    );
+}
+
+type Override = { key: number; name: string; value: string };
+
+/** ``advanced`` → editable rows (stable keys for React). */
+function toRows(advanced: Record<string, string | number> | null | undefined): Override[] {
+    return Object.entries(advanced || {}).map(([name, value], i) => ({ key: i + 1, name, value: String(value) }));
 }
 
 export default function ReportThemeEditPage() {
@@ -121,12 +229,44 @@ export default function ReportThemeEditPage() {
     // Making a theme the platform default is for administrators only (the
     // API refuses anyone else); others see the flag but don't send it.
     const canSetDefault = !!useAuthStore((s) => s.user)?.holds_every_global_permission;
+    const { data: markingProfiles } = useMarkingProfiles();
 
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const coverInputRef = useRef<HTMLInputElement>(null);
 
-    // Form state
+    // Basic
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
+    const [isDefault, setIsDefault] = useState(false);
+    // The five choices (v2)
+    const [logoBase64, setLogoBase64] = useState<string | null>(null);
+    const [logoScale, setLogoScale] = useState(100);
+    const [brandColor, setBrandColor] = useState(DEFAULT_BRAND);
+    const [fontPair, setFontPair] = useState<FontPair>('modern');
+    const [coverStyle, setCoverStyle] = useState<CoverStyle>('dark');
+    const [coverBackground, setCoverBackground] = useState<string | null>(null);
+    const [density, setDensity] = useState<Density>('normal');
+    const [overrides, setOverrides] = useState<Override[]>([]);
+    const nextKey = useRef(1000);
+    // Page (both engines)
+    const [showPageNumbers, setShowPageNumbers] = useState(true);
+    const [showPageXOfY, setShowPageXOfY] = useState(false);
+    const [showCoverPage, setShowCoverPage] = useState(true);
+    const [coverTitle, setCoverTitle] = useState('Security Assessment Report');
+    const [coverSubtitle, setCoverSubtitle] = useState('');
+    const [headerText, setHeaderText] = useState('');
+    const [footerText, setFooterText] = useState('CONFIDENTIAL');
+    const [pageSize, setPageSize] = useState('letter');
+    const [headerLeft, setHeaderLeft] = useState('');
+    const [headerCenter, setHeaderCenter] = useState('');
+    const [headerRight, setHeaderRight] = useState('');
+    const [footerLeft, setFooterLeft] = useState('');
+    const [footerCenter, setFooterCenter] = useState('');
+    const [footerRight, setFooterRight] = useState('');
+    const [showEvidenceFilenames, setShowEvidenceFilenames] = useState(true);
+    const [showRiskOverview, setShowRiskOverview] = useState(true);
+    const [showAttackGraph, setShowAttackGraph] = useState(true);
+    // Legacy (old engine only)
     const [primaryColor, setPrimaryColor] = useState('#4F46E5');
     const [secondaryColor, setSecondaryColor] = useState('#7C3AED');
     const [headerTextColor, setHeaderTextColor] = useState('#1E293B');
@@ -136,17 +276,6 @@ export default function ReportThemeEditPage() {
     const [fontFamily, setFontFamily] = useState('Helvetica');
     const [fontSizeBody, setFontSizeBody] = useState(10);
     const [fontSizeHeading, setFontSizeHeading] = useState(20);
-    const [logoBase64, setLogoBase64] = useState<string | null>(null);
-    const [logoScale, setLogoScale] = useState(100);
-    const [showPageNumbers, setShowPageNumbers] = useState(true);
-    const [showPageXOfY, setShowPageXOfY] = useState(false);
-    const [showCoverPage, setShowCoverPage] = useState(true);
-    const [coverTitle, setCoverTitle] = useState('Security Assessment Report');
-    const [headerText, setHeaderText] = useState('');
-    const [footerText, setFooterText] = useState('CONFIDENTIAL');
-    const [pageSize, setPageSize] = useState('letter');
-    const [isDefault, setIsDefault] = useState(false);
-    // Deepened appearance controls
     const [sevCritical, setSevCritical] = useState('#DC2626');
     const [sevHigh, setSevHigh] = useState('#EA580C');
     const [sevMedium, setSevMedium] = useState('#D97706');
@@ -155,28 +284,45 @@ export default function ReportThemeEditPage() {
     const [tableZebra, setTableZebra] = useState(true);
     const [tableAltRowBg, setTableAltRowBg] = useState('#F8FAFC');
     const [tableGridColor, setTableGridColor] = useState('#CBD5E1');
-    const [headerLeft, setHeaderLeft] = useState('');
-    const [headerCenter, setHeaderCenter] = useState('');
-    const [headerRight, setHeaderRight] = useState('');
-    const [footerLeft, setFooterLeft] = useState('');
-    const [footerCenter, setFooterCenter] = useState('');
-    const [footerRight, setFooterRight] = useState('');
-    const [showEvidenceFilenames, setShowEvidenceFilenames] = useState(true);
     const [showFindingSeverityBar, setShowFindingSeverityBar] = useState(true);
     const [showSectionTitleBackground, setShowSectionTitleBackground] = useState(true);
-    const [showRiskOverview, setShowRiskOverview] = useState(true);
-    const [showAttackGraph, setShowAttackGraph] = useState(true);
     const [coverTemplate, setCoverTemplate] = useState('banded');
-    const [coverBackground, setCoverBackground] = useState<string | null>(null);
-    const [coverSubtitle, setCoverSubtitle] = useState('');
     const [reportReference, setReportReference] = useState('');
     const [reportVersion, setReportVersion] = useState('');
+    // Preview only
+    const [previewProfile, setPreviewProfile] = useState(NO_PROFILE);
     const [seeded, setSeeded] = useState(false);
 
     // Load existing theme once per theme: a refetch mustn't replace edits.
     useFormFromQuery(existing, (existing) => {
         setName(existing.name);
         setDescription(existing.description || '');
+        setIsDefault(existing.is_default);
+        setLogoBase64(existing.logo_base64 || null);
+        setLogoScale(existing.logo_scale ?? 100);
+        setBrandColor(existing.brand_color || DEFAULT_BRAND);
+        setFontPair(existing.font_pair || 'modern');
+        setCoverStyle(existing.cover_style || 'dark');
+        setCoverBackground(existing.cover_background_base64 || null);
+        setDensity(existing.density || 'normal');
+        setOverrides(toRows(existing.advanced));
+        setShowPageNumbers(existing.show_page_numbers);
+        setShowPageXOfY(existing.show_page_x_of_y ?? false);
+        setShowCoverPage(existing.show_cover_page);
+        setCoverTitle(existing.cover_title);
+        setCoverSubtitle(existing.cover_subtitle || '');
+        setHeaderText(existing.header_text || '');
+        setFooterText(existing.footer_text || '');
+        setPageSize(existing.page_size);
+        setHeaderLeft(existing.header_left || '');
+        setHeaderCenter(existing.header_center || '');
+        setHeaderRight(existing.header_right || '');
+        setFooterLeft(existing.footer_left || '');
+        setFooterCenter(existing.footer_center || '');
+        setFooterRight(existing.footer_right || '');
+        setShowEvidenceFilenames(existing.show_evidence_filenames ?? true);
+        setShowRiskOverview(existing.show_risk_overview ?? true);
+        setShowAttackGraph(existing.show_attack_graph ?? true);
         setPrimaryColor(existing.primary_color);
         setSecondaryColor(existing.secondary_color);
         setHeaderTextColor(existing.header_text_color);
@@ -186,16 +332,6 @@ export default function ReportThemeEditPage() {
         setFontFamily(existing.font_family);
         setFontSizeBody(existing.font_size_body);
         setFontSizeHeading(existing.font_size_heading);
-        setLogoBase64(existing.logo_base64 || null);
-        setLogoScale(existing.logo_scale ?? 100);
-        setShowPageNumbers(existing.show_page_numbers);
-        setShowPageXOfY(existing.show_page_x_of_y ?? false);
-        setShowCoverPage(existing.show_cover_page);
-        setCoverTitle(existing.cover_title);
-        setHeaderText(existing.header_text || '');
-        setFooterText(existing.footer_text || '');
-        setPageSize(existing.page_size);
-        setIsDefault(existing.is_default);
         setSevCritical(existing.severity_critical_color || '#DC2626');
         setSevHigh(existing.severity_high_color || '#EA580C');
         setSevMedium(existing.severity_medium_color || '#D97706');
@@ -204,48 +340,72 @@ export default function ReportThemeEditPage() {
         setTableZebra(existing.table_zebra_enabled ?? true);
         setTableAltRowBg(existing.table_alt_row_bg || '#F8FAFC');
         setTableGridColor(existing.table_grid_color || '#CBD5E1');
-        setHeaderLeft(existing.header_left || '');
-        setHeaderCenter(existing.header_center || '');
-        setHeaderRight(existing.header_right || '');
-        setFooterLeft(existing.footer_left || '');
-        setFooterCenter(existing.footer_center || '');
-        setFooterRight(existing.footer_right || '');
-        setShowEvidenceFilenames(existing.show_evidence_filenames ?? true);
         setShowFindingSeverityBar(existing.show_finding_severity_bar ?? true);
         setShowSectionTitleBackground(existing.show_section_title_background ?? true);
-        setShowRiskOverview(existing.show_risk_overview ?? true);
-        setShowAttackGraph(existing.show_attack_graph ?? true);
         setCoverTemplate(existing.cover_template || 'banded');
-        setCoverBackground(existing.cover_background_base64 || null);
-        setCoverSubtitle(existing.cover_subtitle || '');
         setReportReference(existing.report_reference || '');
         setReportVersion(existing.report_version || '');
         setSeeded(true);
     }, { key: themeId });
 
-    const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        if (file.size > 500_000) {
-            toast.error('Logo must be under 500KB');
-            return;
-        }
-        const reader = new FileReader();
-        reader.onload = () => setLogoBase64(reader.result as string);
-        reader.readAsDataURL(file);
-    };
+    const readImage = (maxBytes: number, what: string, set: (v: string) => void) =>
+        (e: React.ChangeEvent<HTMLInputElement>) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            if (file.size > maxBytes) {
+                toast.error(`${what} must be under ${Math.round(maxBytes / 1000)} KB`);
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => set(reader.result as string);
+            reader.readAsDataURL(file);
+        };
 
-    const handleCoverBgUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        if (file.size > 2_000_000) {
-            toast.error('Cover image must be under 2MB');
-            return;
-        }
-        const reader = new FileReader();
-        reader.onload = () => setCoverBackground(reader.result as string);
-        reader.readAsDataURL(file);
-    };
+    // Overrides with a name, as the API takes them. Numbers stay strings
+    // (the API accepts both); empty values are left out.
+    const advanced = useMemo(() => {
+        const out: Record<string, string> = {};
+        for (const o of overrides) if (o.name && o.value.trim()) out[o.name] = o.value.trim();
+        return out;
+    }, [overrides]);
+    const brandValid = HEX_RE.test(brandColor);
+
+    // What the preview and the derivation see (unsaved values).
+    const previewValues: ThemePreviewValues = useMemo(() => ({
+        brand_color: brandValid ? brandColor : null,
+        font_pair: fontPair,
+        cover_style: coverStyle,
+        density,
+        advanced,
+        logo_base64: logoBase64,
+        logo_scale: logoScale,
+        cover_background_base64: coverStyle === 'image' ? coverBackground : null,
+        cover_title: coverTitle || null,
+        cover_subtitle: coverSubtitle || null,
+        page_size: pageSize === 'a4' ? 'a4' : 'letter',
+        show_cover_page: showCoverPage,
+        show_page_numbers: showPageNumbers,
+        show_page_x_of_y: showPageXOfY,
+        footer_text: footerText || null,
+        header_left: headerLeft || null,
+        header_center: headerCenter || null,
+        header_right: headerRight || null,
+        footer_left: footerLeft || null,
+        footer_center: footerCenter || null,
+        footer_right: footerRight || null,
+        marking_profile_id: previewProfile === NO_PROFILE ? null : previewProfile,
+    }), [brandValid, brandColor, fontPair, coverStyle, density, advanced, logoBase64, logoScale, coverBackground,
+        coverTitle, coverSubtitle, pageSize, showCoverPage, showPageNumbers, showPageXOfY, footerText,
+        headerLeft, headerCenter, headerRight, footerLeft, footerCenter, footerRight, previewProfile]);
+    const ready = isNew || seeded;
+    const debounced = useDebounce(previewValues, PREVIEW_DEBOUNCE_MS);
+    const settled = debounced === previewValues;
+    const derive = useThemeDerive(ready ? debounced : null);
+    const preview = useThemePreview(ready ? debounced : null);
+    const tokens = derive.data?.tokens ?? {};
+    const tokenNames = Object.keys(tokens);
+    const warnings = derive.data?.warnings ?? [];
 
     const saving = createMutation.isPending || updateMutation.isPending;
 
@@ -253,6 +413,36 @@ export default function ReportThemeEditPage() {
     const payload: ReportThemeCreate = {
         name: name.trim(),
         description: description.trim() || null,  // null clears on update
+        brand_color: brandColor,
+        font_pair: fontPair,
+        cover_style: coverStyle,
+        density,
+        advanced,
+        // Clearable text/image fields send their raw value (incl. '' / null)
+        // so emptying a field actually clears it on update — `|| undefined`
+        // would drop the key and leave the old value in place.
+        logo_base64: logoBase64,
+        logo_scale: logoScale,
+        cover_background_base64: coverBackground,
+        show_page_numbers: showPageNumbers,
+        show_page_x_of_y: showPageXOfY,
+        show_cover_page: showCoverPage,
+        cover_title: coverTitle,
+        cover_subtitle: coverSubtitle,
+        header_text: headerText,
+        footer_text: footerText,
+        page_size: pageSize,
+        ...(canSetDefault ? { is_default: isDefault } : {}),
+        header_left: headerLeft,
+        header_center: headerCenter,
+        header_right: headerRight,
+        footer_left: footerLeft,
+        footer_center: footerCenter,
+        footer_right: footerRight,
+        show_evidence_filenames: showEvidenceFilenames,
+        show_risk_overview: showRiskOverview,
+        show_attack_graph: showAttackGraph,
+        // Legacy (old engine)
         primary_color: primaryColor,
         secondary_color: secondaryColor,
         header_text_color: headerTextColor,
@@ -262,19 +452,6 @@ export default function ReportThemeEditPage() {
         font_family: fontFamily,
         font_size_body: fontSizeBody,
         font_size_heading: fontSizeHeading,
-        // Clearable text/image fields send their raw value (incl. '' / null)
-        // so emptying a field actually clears it on update — `|| undefined`
-        // would drop the key and leave the old value in place.
-        logo_base64: logoBase64,
-        logo_scale: logoScale,
-        show_page_numbers: showPageNumbers,
-        show_page_x_of_y: showPageXOfY,
-        show_cover_page: showCoverPage,
-        cover_title: coverTitle,
-        header_text: headerText,
-        footer_text: footerText,
-        page_size: pageSize,
-        ...(canSetDefault ? { is_default: isDefault } : {}),
         severity_critical_color: sevCritical,
         severity_high_color: sevHigh,
         severity_medium_color: sevMedium,
@@ -283,20 +460,9 @@ export default function ReportThemeEditPage() {
         table_zebra_enabled: tableZebra,
         table_alt_row_bg: tableAltRowBg,
         table_grid_color: tableGridColor,
-        header_left: headerLeft,
-        header_center: headerCenter,
-        header_right: headerRight,
-        footer_left: footerLeft,
-        footer_center: footerCenter,
-        footer_right: footerRight,
-        show_evidence_filenames: showEvidenceFilenames,
         show_finding_severity_bar: showFindingSeverityBar,
         show_section_title_background: showSectionTitleBackground,
-        show_risk_overview: showRiskOverview,
-        show_attack_graph: showAttackGraph,
         cover_template: coverTemplate,
-        cover_background_base64: coverBackground,
-        cover_subtitle: coverSubtitle,
         report_reference: reportReference,
         report_version: reportVersion,
     };
@@ -321,14 +487,17 @@ export default function ReportThemeEditPage() {
             toast.error('Theme name is required');
             return;
         }
-
+        if (!brandValid) {
+            toast.error('Brand colour must be a hex colour such as #b3202a');
+            return;
+        }
         try {
-            if (isNew) {
-                await createMutation.mutateAsync(payload);
-                toast.success('Report theme created');
-            } else {
-                await updateMutation.mutateAsync({ id: themeId, ...payload });
-                toast.success('Report theme updated');
+            const saved = isNew
+                ? await createMutation.mutateAsync(payload)
+                : await updateMutation.mutateAsync({ id: themeId, ...payload });
+            toast.success(isNew ? 'Report theme created' : 'Report theme updated');
+            if (saved.warnings?.length) {
+                toast.warning(`Saved with ${saved.warnings.length} contrast warning${saved.warnings.length === 1 ? '' : 's'}`);
             }
             router.push('/templates?tab=report-themes');
         } catch (err) {
@@ -338,6 +507,16 @@ export default function ReportThemeEditPage() {
 
     // Others with this theme open in the editor (presence only; not co-edited).
     const otherEditors = useEditPresence('report_theme', isNew ? undefined : themeId, { enabled: !!existing });
+
+    // ── overrides ──
+    const usedNames = new Set(overrides.map(o => o.name));
+    const addOverride = () => {
+        const first = tokenNames.find(n => !usedNames.has(n)) ?? '';
+        setOverrides(rows => [...rows, { key: nextKey.current++, name: first, value: first ? tokens[first] ?? '' : '' }]);
+    };
+    const setOverride = (key: number, patch: Partial<Override>) =>
+        setOverrides(rows => rows.map(r => (r.key === key ? { ...r, ...patch } : r)));
+    const removeOverride = (key: number) => setOverrides(rows => rows.filter(r => r.key !== key));
 
     // A failed load must not fall through to an empty form (Save would
     // overwrite the template with it).
@@ -354,470 +533,446 @@ export default function ReportThemeEditPage() {
         return (
             <DashboardLayout>
                 <div className="flex items-center justify-center h-80">
-                    <Spinner size="xl" className="text-slate-500" />
+                    <Spinner size="xl" className="text-muted-foreground" />
                 </div>
             </DashboardLayout>
         );
     }
+
+    const previewError = preview.isError ? apiErrorMessage(preview.error, 'The preview could not be built') : null;
+    const previewBusy = preview.isFetching || !settled;
 
     return (
         <DashboardLayout>
             <ConfirmDialog />
             <div className="flex flex-col min-h-full">
             {/* ── Sticky page header ── */}
-            <div className="sticky top-0 z-20 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/50">
-                <div className="flex items-center justify-between px-6 pt-5 pb-4">
-                    <div className="flex items-center gap-4">
-                        <Button aria-label="Back" variant="ghost" size="icon" className="text-slate-400 hover:text-white hover:bg-slate-800" onClick={() => navigateWithGuard('/templates?tab=report-themes')}>
+            <div className="sticky top-0 z-20 bg-background/90 backdrop-blur-md border-b border-border">
+                <div className="flex items-center justify-between gap-3 px-6 pt-5 pb-4">
+                    <div className="flex items-center gap-4 min-w-0">
+                        <Button aria-label="Back" variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground hover:bg-accent" onClick={() => navigateWithGuard('/templates?tab=report-themes')}>
                             <ArrowLeft className="h-5 w-5" />
                         </Button>
-                        <div>
-                            <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+                        <div className="min-w-0">
+                            <h1 className="text-2xl font-bold text-foreground tracking-tight flex items-center gap-2">
                                 <Palette className="h-6 w-6 text-primary" />
                                 {isNew ? 'Create' : 'Edit'} Report Theme
                             </h1>
-                            <p className="text-slate-400 text-sm mt-0.5 truncate">Customize PDF report visual settings</p>
+                            <p className="text-muted-foreground text-sm mt-0.5 truncate">The look of PDF reports: logo, brand colour, fonts, cover and spacing</p>
                         </div>
                     </div>
                     <div className="flex items-center gap-2">
                         {!isNew && existing && (
-                            <Button variant="outline" className="gap-2 border-slate-700" disabled={duplicating} onClick={handleDuplicate}>
+                            <Button variant="outline" className="gap-2" disabled={duplicating} onClick={handleDuplicate}>
                                 <Copy className="h-4 w-4" /> Duplicate
                             </Button>
                         )}
-                        <Button
-                            onClick={handleSave}
-                            disabled={saving || !name.trim()}
-                            className="bg-primary hover:bg-primary/90 text-white gap-2"
-                        >
+                        <Button onClick={handleSave} disabled={saving || !name.trim()} className="gap-2">
                             {saving ? <Spinner /> : <Save className="h-4 w-4" />}
                             {isNew ? 'Create Theme' : 'Save Changes'}
                         </Button>
                     </div>
                 </div>
             </div>
-            <div className="p-6 max-w-5xl mx-auto w-full space-y-6">
+            <div className="p-6 max-w-7xl mx-auto w-full space-y-6">
                 <EditLockBanner otherEditors={otherEditors} className="" />
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    {/* Left column — Main settings */}
-                    <div className="lg:col-span-2 space-y-6">
+                <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
+                    {/* Left column — settings */}
+                    <div className="xl:col-span-3 space-y-6 min-w-0">
                         {/* Basic Info */}
-                        <Card className="border-slate-800 bg-slate-900/50">
+                        <Card className="border-border bg-card">
                             <CardHeader>
-                                <CardTitle className="text-white text-lg">Basic Info</CardTitle>
+                                <CardTitle className="text-foreground text-lg">Basic Info</CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-4">
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div className="space-y-1.5">
-                                        <Label className="text-slate-300">Theme Name*</Label>
-                                        <Input
-                                            value={name}
-                                            onChange={e => setName(e.target.value)}
-                                            placeholder="e.g. Corporate Blue"
-                                            className="bg-slate-950/50 border-slate-800 text-white"
-                                        />
+                                        <Label htmlFor="theme-name" className="text-muted-foreground">Theme Name*</Label>
+                                        <Input id="theme-name" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Corporate Blue" className={inputCls} />
                                     </div>
                                     <div className="space-y-1.5">
-                                        <Label className="text-slate-300">Description</Label>
-                                        <Input
-                                            value={description}
-                                            onChange={e => setDescription(e.target.value)}
-                                            placeholder="Optional"
-                                            className="bg-slate-950/50 border-slate-800 text-white"
-                                        />
+                                        <Label htmlFor="theme-description" className="text-muted-foreground">Description</Label>
+                                        <Input id="theme-description" value={description} onChange={e => setDescription(e.target.value)} placeholder="Optional" className={inputCls} />
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-3">
                                     <Switch id="theme-default" checked={isDefault} onCheckedChange={setIsDefault} disabled={!canSetDefault} />
-                                    <Label htmlFor="theme-default" className="text-slate-300">Set as default theme</Label>
-                                    {!canSetDefault && <span className="text-xs text-slate-500">Only administrators can change the default theme.</span>}
+                                    <Label htmlFor="theme-default" className="text-muted-foreground">Set as default theme</Label>
+                                    {!canSetDefault && <span className="text-xs text-muted-foreground">Only administrators can change the default theme.</span>}
                                 </div>
                             </CardContent>
                         </Card>
 
-                        {/* Colors */}
-                        <Card className="border-slate-800 bg-slate-900/50">
+                        {/* Look — the five choices */}
+                        <Card className="border-border bg-card">
                             <CardHeader>
-                                <CardTitle className="text-white text-lg">Colors</CardTitle>
-                                <CardDescription>Apply a preset palette, or click a swatch / type a hex code</CardDescription>
+                                <CardTitle className="text-foreground text-lg">Look</CardTitle>
+                                <CardDescription>Five choices make the whole look. Everything else is derived from them, with readable contrast.</CardDescription>
                             </CardHeader>
-                            <CardContent>
-                                <div className="mb-5 space-y-1.5">
-                                    <Label className="text-slate-300 text-sm">Preset palette</Label>
-                                    <Select value="" onValueChange={(name) => {
-                                        const p = PALETTES.find(p => p.name === name);
-                                        if (!p) return;
-                                        setPrimaryColor(p.primary); setSecondaryColor(p.secondary);
-                                        setHeaderTextColor(p.headerText); setBodyTextColor(p.bodyText);
-                                        setTableHeaderBg(p.tableHeaderBg); setTableHeaderText(p.tableHeaderText);
-                                    }}>
-                                        <SelectTrigger className="bg-slate-950/50 border-slate-800 text-white">
-                                            <SelectValue placeholder="Choose a professional palette…" />
-                                        </SelectTrigger>
-                                        <SelectContent className="bg-slate-900 border-slate-800 text-white">
-                                            {PALETTES.map(p => (
-                                                <SelectItem key={p.name} value={p.name} className="focus:bg-indigo-500/20">
-                                                    <span className="flex items-center gap-2">
-                                                        <span className="flex gap-0.5">
-                                                            {[p.primary, p.secondary, p.tableHeaderBg].map((c, i) => (
-                                                                <span key={i} className="inline-block w-3 h-3 rounded-sm border border-slate-700" style={{ backgroundColor: c }} />
-                                                            ))}
-                                                        </span>
-                                                        {p.name}
-                                                    </span>
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                    <p className="text-xs text-slate-500">Applies coordinated colors below — tweak any of them afterward.</p>
+                            <CardContent className="space-y-6">
+                                {/* Logo */}
+                                <div className="space-y-1.5">
+                                    <Label className="text-sm text-muted-foreground">Logo</Label>
+                                    <input ref={fileInputRef} type="file" accept="image/png,image/jpeg" className="hidden" onChange={readImage(500_000, 'Logo', setLogoBase64)} />
+                                    {logoBase64 ? (
+                                        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                                            <div className="relative rounded-lg border border-border bg-slate-100 p-3 flex items-center justify-center min-h-16 sm:w-48">
+                                                <img src={logoBase64} alt="Logo" className="object-contain max-w-full" style={{ height: `${Math.max(20, 0.4 * logoScale)}px` }} />
+                                                <Button aria-label="Remove logo" variant="ghost" size="icon" className="absolute top-1 right-1 h-6 w-6 text-muted-foreground hover:text-destructive" onClick={() => setLogoBase64(null)}>
+                                                    <X className="h-3.5 w-3.5" />
+                                                </Button>
+                                            </div>
+                                            <div className="flex-1 space-y-1.5">
+                                                <div className="flex items-center justify-between">
+                                                    <Label className="text-sm text-muted-foreground">Logo scale</Label>
+                                                    <span className="text-xs text-muted-foreground font-mono">{logoScale}%</span>
+                                                </div>
+                                                <Slider value={[logoScale]} onValueChange={(v) => setLogoScale(v[0])} min={25} max={300} step={5} aria-label="Logo scale" />
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <button type="button" onClick={() => fileInputRef.current?.click()}
+                                            className="w-full border-2 border-dashed border-border rounded-lg py-5 flex flex-col items-center gap-1 hover:bg-accent transition-colors">
+                                            <Upload className="h-5 w-5 text-muted-foreground" />
+                                            <span className="text-sm text-muted-foreground">Upload a logo (PNG or JPEG, under 500 KB)</span>
+                                        </button>
+                                    )}
                                 </div>
-                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-5">
-                                    <ColorField label="Primary / Accent" value={primaryColor} onChange={setPrimaryColor} description="Cover title, accent elements" />
-                                    <ColorField label="Secondary" value={secondaryColor} onChange={setSecondaryColor} description="Supplementary accent" />
-                                    <ColorField label="Section Headings" value={headerTextColor} onChange={setHeaderTextColor} description="All heading text" />
-                                    <ColorField label="Body Text" value={bodyTextColor} onChange={setBodyTextColor} description="Paragraphs & labels" />
-                                    <ColorField label="Table Header BG" value={tableHeaderBg} onChange={setTableHeaderBg} description="Background" />
-                                    <ColorField label="Table Header Text" value={tableHeaderText} onChange={setTableHeaderText} description="Foreground" />
+
+                                {/* Brand colour */}
+                                <div className="space-y-2">
+                                    <ColorField label="Brand colour" value={brandColor} onChange={setBrandColor}
+                                        description="Chapter bars, the cover accent and links. Link text is darkened automatically until it is readable." />
+                                    {!brandValid && <p className="text-xs text-destructive">Enter a hex colour such as #b3202a.</p>}
+                                    <div className="flex flex-wrap gap-1.5" aria-label="Brand colour presets">
+                                        {BRAND_PRESETS.map(p => (
+                                            <button key={p.value} type="button" title={p.name} aria-label={p.name}
+                                                onClick={() => setBrandColor(p.value)}
+                                                className={cn('h-6 w-6 rounded-md border-2 transition-transform hover:scale-110',
+                                                    brandColor.toLowerCase() === p.value ? 'border-foreground' : 'border-border')}
+                                                style={{ backgroundColor: p.value }} />
+                                        ))}
+                                    </div>
                                 </div>
+
+                                <ChoiceGroup label="Font pair" value={fontPair} options={FONT_PAIRS} onChange={setFontPair}
+                                    render={(o) => (
+                                        <span className="block text-sm font-medium text-foreground"
+                                            style={{ fontFamily: FONT_PAIRS.find(f => f.value === o.value)?.sample }}>{o.label}</span>
+                                    )} />
+
+                                <div className="space-y-2">
+                                    <ChoiceGroup label="Cover style" value={coverStyle} options={COVER_STYLES} onChange={setCoverStyle} />
+                                    {coverStyle === 'image' && (
+                                        <div className="flex items-center gap-2">
+                                            <input ref={coverInputRef} type="file" accept="image/png,image/jpeg" className="hidden" onChange={readImage(2_000_000, 'Cover image', setCoverBackground)} />
+                                            <Button type="button" variant="outline" size="sm" onClick={() => coverInputRef.current?.click()}>
+                                                <Upload className="h-3.5 w-3.5 mr-1" /> {coverBackground ? 'Replace cover picture' : 'Upload cover picture'}
+                                            </Button>
+                                            {coverBackground && (
+                                                <Button aria-label="Remove cover picture" type="button" variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" onClick={() => setCoverBackground(null)}>
+                                                    <X className="h-3.5 w-3.5" />
+                                                </Button>
+                                            )}
+                                            <span className="text-xs text-muted-foreground">{coverBackground ? 'Darkened so the title stays readable.' : 'Without a picture the cover is dark.'}</span>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <ChoiceGroup label="Density" value={density} options={DENSITIES} onChange={setDensity} />
                             </CardContent>
                         </Card>
 
-                        {/* Severity Colors */}
-                        <Card className="border-slate-800 bg-slate-900/50">
+                        {/* Page */}
+                        <Card className="border-border bg-card">
                             <CardHeader>
-                                <CardTitle className="text-white text-lg">Severity Colors</CardTitle>
-                                <CardDescription>Used for finding badges, the severity chart, and card accents</CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-5">
-                                    <ColorField label="Critical" value={sevCritical} onChange={setSevCritical} />
-                                    <ColorField label="High" value={sevHigh} onChange={setSevHigh} />
-                                    <ColorField label="Medium" value={sevMedium} onChange={setSevMedium} />
-                                    <ColorField label="Low" value={sevLow} onChange={setSevLow} />
-                                    <ColorField label="Info" value={sevInfo} onChange={setSevInfo} />
-                                </div>
-                            </CardContent>
-                        </Card>
-
-                        {/* Tables */}
-                        <Card className="border-slate-800 bg-slate-900/50">
-                            <CardHeader>
-                                <CardTitle className="text-white text-lg">Tables</CardTitle>
+                                <CardTitle className="text-foreground text-lg">Page</CardTitle>
+                                <CardDescription>Used by both PDF engines</CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-4">
-                                <div className="flex items-center gap-3">
-                                    <Switch checked={tableZebra} onCheckedChange={setTableZebra} />
-                                    <Label className="text-slate-300">Zebra striping (alternating row shading)</Label>
-                                </div>
-                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-5">
-                                    <ColorField label="Alt Row Background" value={tableAltRowBg} onChange={setTableAltRowBg} description="Shaded rows" />
-                                    <ColorField label="Grid Lines" value={tableGridColor} onChange={setTableGridColor} description="Row dividers" />
-                                </div>
-                            </CardContent>
-                        </Card>
-
-                        {/* Typography */}
-                        <Card className="border-slate-800 bg-slate-900/50">
-                            <CardHeader>
-                                <CardTitle className="text-white text-lg">Typography</CardTitle>
-                            </CardHeader>
-                            <CardContent>
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                    <div className="space-y-1.5 sm:col-span-2">
+                                        <Label htmlFor="theme-cover-title" className="text-muted-foreground">Cover title</Label>
+                                        <Input id="theme-cover-title" value={coverTitle} onChange={e => setCoverTitle(e.target.value)} className={inputCls} />
+                                    </div>
                                     <div className="space-y-1.5">
-                                        <Label className="text-slate-300">Font Family</Label>
-                                        <Select value={fontFamily} onValueChange={setFontFamily}>
-                                            <SelectTrigger className="bg-slate-950/50 border-slate-800 text-white">
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent className="bg-slate-900 border-slate-800 text-white">
-                                                <SelectItem value="Helvetica" className="focus:bg-indigo-500/20">Helvetica</SelectItem>
-                                                <SelectItem value="Times-Roman" className="focus:bg-indigo-500/20">Times Roman</SelectItem>
-                                                <SelectItem value="Courier" className="focus:bg-indigo-500/20">Courier</SelectItem>
+                                        <Label className="text-muted-foreground">Page size</Label>
+                                        <Select value={pageSize} onValueChange={setPageSize}>
+                                            <SelectTrigger className={inputCls}><SelectValue /></SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="letter">US Letter</SelectItem>
+                                                <SelectItem value="a4">A4</SelectItem>
                                             </SelectContent>
                                         </Select>
                                     </div>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div className="space-y-1.5">
-                                        <Label className="text-slate-300">Body Size (pt)</Label>
-                                        <Input
-                                            type="number"
-                                            min={8} max={16}
-                                            value={fontSizeBody}
-                                            onChange={e => setFontSizeBody(Number(e.target.value))}
-                                            className="bg-slate-950/50 border-slate-800 text-white"
-                                        />
+                                        <Label htmlFor="theme-cover-subtitle" className="text-muted-foreground">Cover subtitle</Label>
+                                        <Input id="theme-cover-subtitle" value={coverSubtitle} onChange={e => setCoverSubtitle(e.target.value)} placeholder="Optional" className={inputCls} />
                                     </div>
                                     <div className="space-y-1.5">
-                                        <Label className="text-slate-300">Heading Size (pt)</Label>
-                                        <Input
-                                            type="number"
-                                            min={14} max={36}
-                                            value={fontSizeHeading}
-                                            onChange={e => setFontSizeHeading(Number(e.target.value))}
-                                            className="bg-slate-950/50 border-slate-800 text-white"
-                                        />
+                                        <Label htmlFor="theme-footer-text" className="text-muted-foreground">Classification label</Label>
+                                        <Input id="theme-footer-text" value={footerText} onChange={e => setFooterText(e.target.value)} placeholder="e.g. CONFIDENTIAL" className={inputCls} />
                                     </div>
+                                </div>
+                                <div className="flex flex-wrap gap-x-6 gap-y-3 pt-1">
+                                    {[
+                                        { id: 'cover', label: 'Cover page', checked: showCoverPage, set: setShowCoverPage },
+                                        { id: 'numbers', label: 'Page numbers', checked: showPageNumbers, set: setShowPageNumbers },
+                                        { id: 'xofy', label: 'Show “of N” total', checked: showPageXOfY, set: setShowPageXOfY, disabled: !showPageNumbers },
+                                        { id: 'filenames', label: 'Evidence filenames', checked: showEvidenceFilenames, set: setShowEvidenceFilenames },
+                                        { id: 'overview', label: 'Risk overview', checked: showRiskOverview, set: setShowRiskOverview },
+                                        { id: 'graph', label: 'Attack graph', checked: showAttackGraph, set: setShowAttackGraph },
+                                    ].map(t => (
+                                        <div key={t.id} className="flex items-center gap-2">
+                                            <Switch id={`theme-${t.id}`} checked={t.checked} onCheckedChange={t.set} disabled={t.disabled} />
+                                            <Label htmlFor={`theme-${t.id}`} className="text-muted-foreground">{t.label}</Label>
+                                        </div>
+                                    ))}
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    Risk overview and attack graph appear only when the layout has a Findings section.
+                                </p>
+                                <div className="pt-1 space-y-2">
+                                    <Label className="text-sm font-semibold text-muted-foreground">Header (left / center / right)</Label>
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                        <Input aria-label="Header left" value={headerLeft} onChange={e => setHeaderLeft(e.target.value)} placeholder="Left: engagement name" className={inputCls} />
+                                        <Input aria-label="Header center" value={headerCenter} onChange={e => setHeaderCenter(e.target.value)} placeholder="Center" className={inputCls} />
+                                        <Input aria-label="Header right" value={headerRight} onChange={e => setHeaderRight(e.target.value)} placeholder="Right: reference and version" className={inputCls} />
+                                    </div>
+                                    <Label className="text-sm font-semibold text-muted-foreground pt-1 block">Footer (left / center / right)</Label>
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                        <Input aria-label="Footer left" value={footerLeft} onChange={e => setFooterLeft(e.target.value)} placeholder="Left: classification label" className={inputCls} />
+                                        <Input aria-label="Footer center" value={footerCenter} onChange={e => setFooterCenter(e.target.value)} placeholder="Center" className={inputCls} />
+                                        <Input aria-label="Footer right" value={footerRight} onChange={e => setFooterRight(e.target.value)} placeholder="Right: page number" className={inputCls} />
+                                    </div>
+                                    <p className="text-xs text-muted-foreground">With a marking profile, its banner carries the classification and the label is left out.</p>
                                 </div>
                             </CardContent>
                         </Card>
 
-                        {/* Page Layout */}
-                        <Card className="border-slate-800 bg-slate-900/50">
+                        {/* Advanced — token overrides */}
+                        <Card className="border-border bg-card">
                             <CardHeader>
-                                <CardTitle className="text-white text-lg">Page Layout</CardTitle>
+                                <div className="flex items-start justify-between gap-3">
+                                    <div>
+                                        <CardTitle className="text-foreground text-lg flex items-center gap-2">
+                                            <SlidersHorizontal className="h-4 w-4 text-muted-foreground" /> Advanced
+                                        </CardTitle>
+                                        <CardDescription>Override a single design token when a brand guide insists. Low contrast is allowed, with a warning.</CardDescription>
+                                    </div>
+                                    <Button type="button" variant="outline" size="sm" className="gap-1 shrink-0" onClick={addOverride} disabled={!tokenNames.length}>
+                                        <Plus className="h-3.5 w-3.5" /> Add override
+                                    </Button>
+                                </div>
                             </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div className="space-y-1.5">
-                                        <Label className="text-slate-300">Cover Title</Label>
-                                        <Input
-                                            value={coverTitle}
-                                            onChange={e => setCoverTitle(e.target.value)}
-                                            className="bg-slate-950/50 border-slate-800 text-white"
-                                        />
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <Label className="text-slate-300">Page Size</Label>
-                                        <Select value={pageSize} onValueChange={setPageSize}>
-                                            <SelectTrigger className="bg-slate-950/50 border-slate-800 text-white">
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent className="bg-slate-900 border-slate-800 text-white">
-                                                <SelectItem value="letter" className="focus:bg-indigo-500/20">US Letter</SelectItem>
-                                                <SelectItem value="a4" className="focus:bg-indigo-500/20">A4</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                </div>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div className="space-y-1.5">
-                                        <Label className="text-slate-300">Header Text</Label>
-                                        <Input
-                                            value={headerText}
-                                            onChange={e => setHeaderText(e.target.value)}
-                                            placeholder="Optional running header"
-                                            className="bg-slate-950/50 border-slate-800 text-white"
-                                        />
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <Label className="text-slate-300">Footer Text</Label>
-                                        <Input
-                                            value={footerText}
-                                            onChange={e => setFooterText(e.target.value)}
-                                            placeholder="e.g. CONFIDENTIAL"
-                                            className="bg-slate-950/50 border-slate-800 text-white"
-                                        />
-                                    </div>
-                                </div>
-                                <div className="flex flex-wrap gap-6 pt-2">
-                                    <div className="flex items-center gap-3">
-                                        <Switch checked={showCoverPage} onCheckedChange={setShowCoverPage} />
-                                        <Label className="text-slate-300">Cover Page</Label>
-                                    </div>
-                                    <div className="flex items-center gap-3">
-                                        <Switch checked={showPageNumbers} onCheckedChange={setShowPageNumbers} />
-                                        <Label className="text-slate-300">Page Numbers</Label>
-                                    </div>
-                                    <div className="flex items-center gap-3">
-                                        <Switch checked={showPageXOfY} onCheckedChange={setShowPageXOfY} disabled={!showPageNumbers} />
-                                        <Label className="text-slate-300">Show “of N” total</Label>
-                                    </div>
-                                    <div className="flex items-center gap-3">
-                                        <Switch checked={showEvidenceFilenames} onCheckedChange={setShowEvidenceFilenames} />
-                                        <Label className="text-slate-300">Show evidence filenames</Label>
-                                    </div>
-                                    <div className="flex items-center gap-3">
-                                        <Switch checked={showSectionTitleBackground} onCheckedChange={setShowSectionTitleBackground} />
-                                        <Label className="text-slate-300">Title background block</Label>
-                                    </div>
-                                    <div className="flex items-center gap-3">
-                                        <Switch checked={showFindingSeverityBar} onCheckedChange={setShowFindingSeverityBar} />
-                                        <Label className="text-slate-300">Finding severity bar</Label>
-                                    </div>
-                                    <div className="flex items-center gap-3">
-                                        <Switch id="theme-risk-overview" checked={showRiskOverview} onCheckedChange={setShowRiskOverview} />
-                                        <Label htmlFor="theme-risk-overview" className="text-slate-300">Risk overview</Label>
-                                    </div>
-                                    <div className="flex items-center gap-3">
-                                        <Switch id="theme-attack-graph" checked={showAttackGraph} onCheckedChange={setShowAttackGraph} />
-                                        <Label htmlFor="theme-attack-graph" className="text-slate-300">Attack graph</Label>
-                                    </div>
-                                </div>
-                                <p className="text-xs text-slate-500 -mt-2">
-                                    Risk overview: the charts page (PDF) and overview charts (HTML). Attack graph: the full graph and each finding&apos;s attack path. Both appear only when the layout has a Findings section.
-                                </p>
+                            <CardContent className="space-y-3">
+                                {overrides.length === 0 && <p className="text-sm text-muted-foreground">No overrides: the look is derived from the choices above.</p>}
+                                {overrides.map(o => {
+                                    const isFont = FONT_TOKENS.has(o.name);
+                                    const derived = tokens[o.name];
+                                    const isColour = !isFont && (derived?.startsWith('#') || derived === 'transparent');
+                                    const rowWarnings = warnings.filter(w => w.token === o.name);
+                                    return (
+                                        <div key={o.key} className="rounded-lg border border-border p-3 space-y-2">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <Select value={o.name || undefined} onValueChange={(n) => setOverride(o.key, { name: n, value: tokens[n] ?? '' })}>
+                                                    <SelectTrigger aria-label="Token" className={cn(inputCls, 'w-52 font-mono text-xs')}><SelectValue placeholder="Token" /></SelectTrigger>
+                                                    <SelectContent>
+                                                        {tokenNames.map(n => (
+                                                            <SelectItem key={n} value={n} disabled={n !== o.name && usedNames.has(n)} className="font-mono text-xs">--{n}</SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                                {isFont ? (
+                                                    <Select value={o.value} onValueChange={(v) => setOverride(o.key, { value: v })}>
+                                                        <SelectTrigger aria-label="Font pair" className={cn(inputCls, 'w-40')}><SelectValue placeholder="Font pair" /></SelectTrigger>
+                                                        <SelectContent>
+                                                            {FONT_PAIRS.map(f => <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>)}
+                                                        </SelectContent>
+                                                    </Select>
+                                                ) : isColour ? (
+                                                    <ColorField label="Override colour" value={o.value} onChange={(v) => setOverride(o.key, { value: v })} />
+                                                ) : (
+                                                    <Input aria-label="Value" value={o.value} onChange={e => setOverride(o.key, { value: e.target.value })}
+                                                        className={cn(inputCls, 'w-32 font-mono text-sm')} maxLength={12} />
+                                                )}
+                                                <Button aria-label="Remove override" type="button" variant="ghost" size="icon" className="ml-auto h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => removeOverride(o.key)}>
+                                                    <X className="h-4 w-4" />
+                                                </Button>
+                                            </div>
+                                            {rowWarnings.map((w, i) => <WarningLine key={i} w={w} />)}
+                                        </div>
+                                    );
+                                })}
+                            </CardContent>
+                        </Card>
 
-                                <div className="pt-2 space-y-3">
-                                    <Label className="text-slate-300 text-sm font-semibold">Header zones (left / center / right)</Label>
-                                    <p className="text-xs text-slate-500 -mt-1">When set, these supersede the single Header Text above.</p>
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                        <Input value={headerLeft} onChange={e => setHeaderLeft(e.target.value)} placeholder="Left" className="bg-slate-950/50 border-slate-800 text-white" />
-                                        <Input value={headerCenter} onChange={e => setHeaderCenter(e.target.value)} placeholder="Center" className="bg-slate-950/50 border-slate-800 text-white" />
-                                        <Input value={headerRight} onChange={e => setHeaderRight(e.target.value)} placeholder="Right" className="bg-slate-950/50 border-slate-800 text-white" />
-                                    </div>
-                                    <Label className="text-slate-300 text-sm font-semibold pt-1 block">Footer zones (left / center / right)</Label>
-                                    <p className="text-xs text-slate-500 -mt-1">Page number takes the right zone unless Footer Right is set. (When a marking profile is active, its banner carries the classification and the legacy footer text is suppressed.)</p>
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                        <Input value={footerLeft} onChange={e => setFooterLeft(e.target.value)} placeholder="Left" className="bg-slate-950/50 border-slate-800 text-white" />
-                                        <Input value={footerCenter} onChange={e => setFooterCenter(e.target.value)} placeholder="Center" className="bg-slate-950/50 border-slate-800 text-white" />
-                                        <Input value={footerRight} onChange={e => setFooterRight(e.target.value)} placeholder="Right" className="bg-slate-950/50 border-slate-800 text-white" />
-                                    </div>
-                                </div>
-
-                                <div className="pt-2 space-y-3">
-                                    <Label className="text-slate-300 text-sm font-semibold">Cover</Label>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {/* Legacy — old engine only */}
+                        <Card className="border-border bg-card">
+                            <CardContent className="pt-4">
+                                <CollapsibleSection title="Legacy (old engine)" icon={History} iconColor="text-muted-foreground" defaultOpen={false}>
+                                    <div className="space-y-6 pt-3">
+                                        <p className="text-xs text-muted-foreground">
+                                            Read only by the current PDF engine, which keeps its old look until reports switch to the new engine. The new engine and the preview ignore these.
+                                        </p>
                                         <div className="space-y-1.5">
-                                            <Label className="text-slate-400 text-xs">Cover template</Label>
-                                            <Select value={coverTemplate} onValueChange={setCoverTemplate}>
-                                                <SelectTrigger className="bg-slate-950/50 border-slate-800 text-white">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent className="bg-slate-900 border-slate-800 text-white">
-                                                    <SelectItem value="banded">Banded (geometric accents)</SelectItem>
-                                                    <SelectItem value="minimal">Minimal (clean)</SelectItem>
-                                                    <SelectItem value="full_bleed_image">Full-bleed image</SelectItem>
-                                                    <SelectItem value="classified">Classified (banner frame)</SelectItem>
+                                            <Label className="text-sm text-muted-foreground">Preset palette</Label>
+                                            <Select value="" onValueChange={(n) => {
+                                                const p = PALETTES.find(p => p.name === n);
+                                                if (!p) return;
+                                                setPrimaryColor(p.primary); setSecondaryColor(p.secondary);
+                                                setHeaderTextColor(p.headerText); setBodyTextColor(p.bodyText);
+                                                setTableHeaderBg(p.tableHeaderBg); setTableHeaderText(p.tableHeaderText);
+                                            }}>
+                                                <SelectTrigger className={inputCls}><SelectValue placeholder="Choose a palette…" /></SelectTrigger>
+                                                <SelectContent>
+                                                    {PALETTES.map(p => (
+                                                        <SelectItem key={p.name} value={p.name}>
+                                                            <span className="flex items-center gap-2">
+                                                                <span className="flex gap-0.5">
+                                                                    {[p.primary, p.secondary, p.tableHeaderBg].map((c, i) => (
+                                                                        <span key={i} className="inline-block w-3 h-3 rounded-sm border border-border" style={{ backgroundColor: c }} />
+                                                                    ))}
+                                                                </span>
+                                                                {p.name}
+                                                            </span>
+                                                        </SelectItem>
+                                                    ))}
                                                 </SelectContent>
                                             </Select>
                                         </div>
-                                        <div className="space-y-1.5">
-                                            <Label className="text-slate-400 text-xs">Cover background image</Label>
-                                            <div className="flex items-center gap-2">
-                                                <input type="file" accept="image/png,image/jpeg" className="hidden" id="cover-bg-upload" onChange={handleCoverBgUpload} />
-                                                <Button type="button" variant="outline" size="sm" className="border-slate-700 text-slate-300" onClick={() => document.getElementById('cover-bg-upload')?.click()}>
-                                                    <Upload className="h-3.5 w-3.5 mr-1" /> {coverBackground ? 'Replace' : 'Upload'}
-                                                </Button>
-                                                {coverBackground && (
-                                                    <Button aria-label="Remove cover background" type="button" variant="ghost" size="sm" className="text-red-400" onClick={() => setCoverBackground(null)}>
-                                                        <X className="h-3.5 w-3.5" />
-                                                    </Button>
-                                                )}
+                                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-5">
+                                            <ColorField label="Primary / Accent" value={primaryColor} onChange={setPrimaryColor} />
+                                            <ColorField label="Secondary" value={secondaryColor} onChange={setSecondaryColor} />
+                                            <ColorField label="Section Headings" value={headerTextColor} onChange={setHeaderTextColor} />
+                                            <ColorField label="Body Text" value={bodyTextColor} onChange={setBodyTextColor} />
+                                            <ColorField label="Table Header BG" value={tableHeaderBg} onChange={setTableHeaderBg} />
+                                            <ColorField label="Table Header Text" value={tableHeaderText} onChange={setTableHeaderText} />
+                                            <ColorField label="Critical" value={sevCritical} onChange={setSevCritical} />
+                                            <ColorField label="High" value={sevHigh} onChange={setSevHigh} />
+                                            <ColorField label="Medium" value={sevMedium} onChange={setSevMedium} />
+                                            <ColorField label="Low" value={sevLow} onChange={setSevLow} />
+                                            <ColorField label="Info" value={sevInfo} onChange={setSevInfo} />
+                                            <ColorField label="Alt Row Background" value={tableAltRowBg} onChange={setTableAltRowBg} />
+                                            <ColorField label="Grid Lines" value={tableGridColor} onChange={setTableGridColor} />
+                                        </div>
+                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                            <div className="space-y-1.5">
+                                                <Label className="text-muted-foreground">Font family</Label>
+                                                <Select value={fontFamily} onValueChange={setFontFamily}>
+                                                    <SelectTrigger className={inputCls}><SelectValue /></SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="Helvetica">Helvetica</SelectItem>
+                                                        <SelectItem value="Times-Roman">Times Roman</SelectItem>
+                                                        <SelectItem value="Courier">Courier</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="legacy-body-size" className="text-muted-foreground">Body size (pt)</Label>
+                                                <Input id="legacy-body-size" type="number" min={8} max={16} value={fontSizeBody} onChange={e => setFontSizeBody(Number(e.target.value))} className={inputCls} />
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="legacy-heading-size" className="text-muted-foreground">Heading size (pt)</Label>
+                                                <Input id="legacy-heading-size" type="number" min={14} max={36} value={fontSizeHeading} onChange={e => setFontSizeHeading(Number(e.target.value))} className={inputCls} />
                                             </div>
                                         </div>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                            <div className="space-y-1.5">
+                                                <Label className="text-muted-foreground">Cover template</Label>
+                                                <Select value={coverTemplate} onValueChange={setCoverTemplate}>
+                                                    <SelectTrigger className={inputCls}><SelectValue /></SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="banded">Banded (geometric accents)</SelectItem>
+                                                        <SelectItem value="minimal">Minimal (clean)</SelectItem>
+                                                        <SelectItem value="full_bleed_image">Full-bleed image</SelectItem>
+                                                        <SelectItem value="classified">Classified (banner frame)</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="legacy-header-text" className="text-muted-foreground">Header text</Label>
+                                                <Input id="legacy-header-text" value={headerText} onChange={e => setHeaderText(e.target.value)} placeholder="Superseded by the header zones" className={inputCls} />
+                                            </div>
+                                        </div>
+                                        <div className="flex flex-wrap gap-x-6 gap-y-3">
+                                            {[
+                                                { id: 'zebra', label: 'Zebra striping', checked: tableZebra, set: setTableZebra },
+                                                { id: 'titlebg', label: 'Title background block', checked: showSectionTitleBackground, set: setShowSectionTitleBackground },
+                                                { id: 'sevbar', label: 'Finding severity bar', checked: showFindingSeverityBar, set: setShowFindingSeverityBar },
+                                            ].map(t => (
+                                                <div key={t.id} className="flex items-center gap-2">
+                                                    <Switch id={`legacy-${t.id}`} checked={t.checked} onCheckedChange={t.set} />
+                                                    <Label htmlFor={`legacy-${t.id}`} className="text-muted-foreground">{t.label}</Label>
+                                                </div>
+                                            ))}
+                                        </div>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            <Input aria-label="Reference" value={reportReference} onChange={e => setReportReference(e.target.value)} placeholder="Reference #" className={inputCls} />
+                                            <Input aria-label="Version" value={reportVersion} onChange={e => setReportVersion(e.target.value)} placeholder="Version" className={inputCls} />
+                                        </div>
+                                        <p className="text-xs text-muted-foreground">
+                                            Reference and version are set per report now (in the generator and when issuing); these are only used by reports that set none. Deprecated: leave them blank.
+                                        </p>
                                     </div>
-                                    <Label className="text-slate-300 text-sm font-semibold pt-1 block">Cover metadata</Label>
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                        <Input value={coverSubtitle} onChange={e => setCoverSubtitle(e.target.value)} placeholder="Subtitle" className="bg-slate-950/50 border-slate-800 text-white" />
-                                        <Input value={reportReference} onChange={e => setReportReference(e.target.value)} placeholder="Reference #" className="bg-slate-950/50 border-slate-800 text-white" />
-                                        <Input value={reportVersion} onChange={e => setReportVersion(e.target.value)} placeholder="Version" className="bg-slate-950/50 border-slate-800 text-white" />
-                                    </div>
-                                    <p className="text-xs text-slate-500">
-                                        Reference and version are set per report now (in the generator and when issuing). These are only used by reports that set none; deprecated, leave them blank so clients sharing this theme don&apos;t share a reference.
-                                    </p>
-                                </div>
+                                </CollapsibleSection>
                             </CardContent>
                         </Card>
                     </div>
 
-                    {/* Right column — Logo & Preview */}
-                    <div className="space-y-6">
-                        {/* Logo */}
-                        <Card className="border-slate-800 bg-slate-900/50">
-                            <CardHeader>
-                                <CardTitle className="text-white text-lg flex items-center gap-2">
-                                    <ImageIcon className="h-4 w-4 text-indigo-400" /> Logo
-                                </CardTitle>
-                                <CardDescription>Displayed on the cover page. Max 500KB.</CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                <input
-                                    ref={fileInputRef}
-                                    type="file"
-                                    accept="image/png,image/jpeg,image/svg+xml"
-                                    className="hidden"
-                                    onChange={handleLogoUpload}
-                                />
-                                {logoBase64 ? (
-                                    <div className="space-y-3">
-                                        <div className="relative group">
-                                            <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-4 flex items-center justify-center overflow-hidden" style={{ minHeight: '64px' }}>
-                                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                <img src={logoBase64} alt="Logo preview" className="object-contain" style={{ height: `${Math.max(20, 0.7 * logoScale)}px`, maxWidth: '100%' }} />
-                                            </div>
-                                            <Button aria-label="Close"
-                                                variant="ghost"
-                                                size="icon"
-                                                className="absolute top-2 right-2 h-7 w-7 bg-slate-900/80 hover:bg-red-500/20 text-slate-400 hover:text-red-400"
-                                                onClick={() => setLogoBase64(null)}
-                                            >
-                                                <X className="h-4 w-4" />
-                                            </Button>
-                                        </div>
-                                        <div className="space-y-1.5">
-                                            <div className="flex items-center justify-between">
-                                                <Label className="text-slate-300 text-sm">Logo scale</Label>
-                                                <span className="text-xs text-slate-400 font-mono">{logoScale}%</span>
-                                            </div>
-                                            <Slider value={[logoScale]} onValueChange={(v) => setLogoScale(v[0])} min={25} max={300} step={5} />
-                                            <p className="text-xs text-slate-500">Aspect ratio is always preserved; scale adjusts the height.</p>
-                                        </div>
+                    {/* Right column — real pages */}
+                    <div className="xl:col-span-2 min-w-0">
+                        <Card className="border-border bg-card xl:sticky xl:top-24">
+                            <CardHeader className="pb-3">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div>
+                                        <CardTitle className="text-foreground text-lg flex items-center gap-2">
+                                            <Eye className="h-4 w-4 text-muted-foreground" /> Preview
+                                            {previewBusy && <Spinner className="text-muted-foreground" label="Rendering" />}
+                                        </CardTitle>
+                                        <CardDescription>Real pages from the new PDF engine, with a fictional sample report.</CardDescription>
                                     </div>
-                                ) : (
-                                    <button
-                                        onClick={() => fileInputRef.current?.click()}
-                                        className="w-full border-2 border-dashed border-slate-800 rounded-lg py-8 flex flex-col items-center gap-2 hover:border-indigo-500/40 transition-colors"
-                                    >
-                                        <Upload className="h-6 w-6 text-slate-500" />
-                                        <span className="text-sm text-slate-400">Click to upload</span>
-                                        <span className="text-xs text-slate-500">PNG, JPEG, or SVG</span>
-                                    </button>
-                                )}
-                            </CardContent>
-                        </Card>
-
-                        {/* Live Preview Swatch */}
-                        <Card className="border-slate-800 bg-slate-900/50">
-                            <CardHeader>
-                                <CardTitle className="text-white text-lg flex items-center gap-2">
-                                    <Eye className="h-4 w-4 text-indigo-400" /> Preview
-                                </CardTitle>
+                                    <Select value={previewProfile} onValueChange={setPreviewProfile}>
+                                        <SelectTrigger aria-label="Marking profile for the preview" className={cn(inputCls, 'w-40 text-xs')}><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value={NO_PROFILE}>No marking</SelectItem>
+                                            {(markingProfiles ?? []).map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                             </CardHeader>
-                            <CardContent>
-                                <div className="rounded-lg border border-slate-800 bg-white p-4 space-y-3">
-                                    {/* Simulated cover */}
-                                    {showCoverPage && (
-                                        <div className="text-center pb-3 border-b" style={{ borderColor: primaryColor + '40' }}>
-                                            {logoBase64 && (
-                                                // eslint-disable-next-line @next/next/no-img-element
-                                                <img src={logoBase64} alt="Logo" className="h-8 mx-auto mb-2 object-contain" />
-                                            )}
-                                            <p className="font-bold text-sm" style={{ color: primaryColor, fontFamily }}>{coverTitle}</p>
-                                            <p className="text-[10px]" style={{ color: bodyTextColor, fontFamily }}>Engagement Name</p>
+                            <CardContent className="space-y-3">
+                                <p className="text-xs text-muted-foreground">
+                                    This look applies to reports built with the new PDF engine. The current engine keeps the legacy look until the switch.
+                                </p>
+                                {warnings.length > 0 && (
+                                    <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 space-y-1" role="status">
+                                        {warnings.map((w, i) => <WarningLine key={i} w={w} />)}
+                                    </div>
+                                )}
+                                {previewError && (
+                                    <p className="text-sm text-destructive" role="alert">{previewError}</p>
+                                )}
+                                <div className={cn('max-h-[calc(100vh-16rem)] overflow-y-auto rounded-lg bg-slate-800 p-3 space-y-3 transition-opacity',
+                                    previewBusy && preview.data ? 'opacity-70' : '')}>
+                                    {!preview.data && !previewError && (
+                                        <div className="flex flex-col items-center justify-center h-80 gap-2 text-slate-300">
+                                            <Spinner size="lg" />
+                                            <span className="text-sm">Rendering pages…</span>
                                         </div>
                                     )}
-
-                                    {/* Simulated heading */}
-                                    <div>
-                                        <p className="text-xs font-bold" style={{ color: headerTextColor, fontFamily, fontSize: `${Math.max(fontSizeHeading * 0.55, 10)}px` }}>
-                                            Section Heading
-                                        </p>
-                                        <p className="text-[10px] mt-1 leading-relaxed" style={{ color: bodyTextColor, fontFamily, fontSize: `${Math.max(fontSizeBody * 0.85, 8)}px` }}>
-                                            Lorem ipsum dolor sit amet, consectetur adipiscing elit.
-                                        </p>
-                                    </div>
-
-                                    {/* Simulated table */}
-                                    <div className="rounded overflow-hidden text-[9px]">
-                                        <div className="flex" style={{ backgroundColor: tableHeaderBg }}>
-                                            <span className="flex-1 px-2 py-1 font-bold" style={{ color: tableHeaderText, fontFamily }}>Finding</span>
-                                            <span className="w-16 px-2 py-1 text-center font-bold" style={{ color: tableHeaderText, fontFamily }}>Severity</span>
-                                        </div>
-                                        <div className="flex border-b" style={{ borderColor: '#e2e8f0' }}>
-                                            <span className="flex-1 px-2 py-1" style={{ color: bodyTextColor, fontFamily }}>SQL Injection</span>
-                                            <span className="w-16 px-2 py-1 text-center" style={{ color: bodyTextColor, fontFamily }}>Critical</span>
-                                        </div>
-                                        <div className="flex">
-                                            <span className="flex-1 px-2 py-1" style={{ color: bodyTextColor, fontFamily }}>Weak Cipher</span>
-                                            <span className="w-16 px-2 py-1 text-center" style={{ color: bodyTextColor, fontFamily }}>Medium</span>
-                                        </div>
-                                    </div>
-
-                                    {/* Simulated footer */}
-                                    <div className="flex items-center justify-between text-[8px] pt-2 border-t" style={{ borderColor: '#e2e8f0', color: '#94a3b8', fontFamily }}>
-                                        <span>{footerText || '\u00A0'}</span>
-                                        {showPageNumbers && <span>Page 1</span>}
-                                    </div>
+                                    {preview.data?.pages.map(p => (
+                                        <img key={p.number} src={p.image} width={p.width} height={p.height}
+                                            alt={`Preview page ${p.number}`} className="w-full h-auto rounded-sm shadow-md bg-white" />
+                                    ))}
                                 </div>
+                                {preview.data && (
+                                    <p className="text-xs text-muted-foreground">
+                                        Showing {preview.data.pages.length} of {preview.data.page_count} pages · rendered in {(preview.data.render_ms / 1000).toFixed(1)} s
+                                    </p>
+                                )}
                             </CardContent>
                         </Card>
                     </div>

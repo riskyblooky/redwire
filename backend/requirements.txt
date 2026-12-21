@@ -152,6 +152,8 @@ pyotp==2.9.0
     # via -r requirements.in
 pypdf==7.2.0
     # via -r requirements.in
+pypdfium2==5.15.2
+    # via -r requirements.in
 pyphen==0.19.0
     # via weasyprint
 pypng==0.20220715.0

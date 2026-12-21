@@ -340,7 +340,10 @@ def test_evidence_and_markdown_images_embed_through_rw_asset(monkeypatch):
     text = " ".join(pdf_pages_text(pdf))
     assert gen.result["dropped"] == ["ev-2"] and not gen.result["refused"]
     assert pdf.count(b"/Subtype /Image") >= 2              # the evidence and the inline image
-    assert "(S) Figure 1. First capture" in text            # caption anchor carries the mark
+    # Figures are numbered in document order: the inline image in the
+    # description is Figure 1, the evidence Figure 2. The caption anchor
+    # carries the mark.
+    assert "(S) Figure 2. First capture" in text
     assert "Image not available: Not really a PNG" in text
     assert "Attachment: log.pdf (A log)" in text
     assert "[external image removed]" not in text

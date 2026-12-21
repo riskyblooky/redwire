@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Text, Integer, Boolean, Index, text
+from sqlalchemy import Column, String, Text, Integer, Boolean, Index, JSON, text
 from database import Base, AuditMixin
 import uuid
 
@@ -89,5 +89,17 @@ class ReportTheme(Base, AuditMixin):
     # section): the risk-overview charts page and the full attack graph.
     show_risk_overview = Column(Boolean, nullable=True, server_default=text("true"))
     show_attack_graph = Column(Boolean, nullable=True, server_default=text("true"))
+
+    # ── v2: the paged engine's theme (docs/report-engine-weasyprint.md 8.1).
+    # Five choices plus token overrides; utils/reports/tokens.py derives the
+    # look from them. The ReportLab engine never reads these: it keeps the
+    # columns above until it is deleted. Values are validated at the API.
+    brand_color = Column(String(9), nullable=True)           # hex
+    font_pair = Column(String(20), nullable=True)            # classic | formal | modern
+    cover_style = Column(String(20), nullable=True)          # dark | light | band | image
+    density = Column(String(20), nullable=True)              # compact | normal | spacious
+    advanced = Column(JSON, nullable=True)                   # token name -> value
+    # 1 = old columns only; 2 = the v2 columns are authoritative.
+    schema_version = Column(Integer, nullable=False, default=2, server_default=text("1"))
 
     is_default = Column(Boolean, nullable=False, default=False)

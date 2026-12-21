@@ -289,8 +289,9 @@ def _old_default_row(**over):
 
 def test_a_copy_of_the_old_default_carries_no_overrides():
     v2 = T.legacy_theme_to_v2(_old_default_row())
-    assert v2 == {"schema_version": 2, "brand_color": "#b3202a", "font_pair": "classic",
-                  "density": "normal", "cover_template": "band", "advanced": {}}
+    # Untouched → the new look throughout: brand, Plex (modern), dark cover.
+    assert v2 == {"schema_version": 2, "brand_color": "#b3202a", "font_pair": "modern",
+                  "density": "normal", "cover_template": "dark", "advanced": {}}
     # The same as an object, and with upper/lower-case variations.
     assert T.legacy_theme_to_v2(SimpleNamespace(**_old_default_row())) == v2
     assert T.legacy_theme_to_v2(_old_default_row(secondary_color="#1e293b"))["advanced"] == {}
@@ -298,7 +299,8 @@ def test_a_copy_of_the_old_default_carries_no_overrides():
 
 def test_nulls_count_as_the_old_default():
     v2 = T.legacy_theme_to_v2(SimpleNamespace(primary_color="#DC2626"))
-    assert v2["advanced"] == {} and v2["density"] == "normal" and v2["cover_template"] == "band"
+    assert v2["advanced"] == {} and v2["density"] == "normal" and v2["cover_template"] == "dark"
+    assert v2["font_pair"] == "modern"
 
 
 def test_only_columns_that_differ_become_overrides():
@@ -330,8 +332,9 @@ def test_invalid_stored_colours_are_left_behind():
     assert v2["brand_color"] == T.DEFAULT_BRAND and v2["advanced"] == {}
 
 
-@pytest.mark.parametrize("family,pair", [("Helvetica", "classic"), ("Times-Roman", "formal"),
-                                         ("Courier", "classic"), (None, "classic"), ("Wingdings", "classic")])
+# Helvetica (the old default) and no font are untouched → the new default pair.
+@pytest.mark.parametrize("family,pair", [("Helvetica", "modern"), ("Times-Roman", "formal"),
+                                         ("Courier", "classic"), (None, "modern"), ("Wingdings", "classic")])
 def test_font_family_maps_to_a_pair(family, pair):
     assert T.legacy_theme_to_v2({"font_family": family})["font_pair"] == pair
 
@@ -342,8 +345,9 @@ def test_font_size_maps_to_density(size, density):
     assert T.legacy_theme_to_v2({"font_size_body": size})["density"] == density
 
 
-@pytest.mark.parametrize("old,new", [("minimal", "light"), ("banded", "band"), ("full_bleed_image", "image"),
-                                     ("classified", "dark"), (None, "band"), ("bogus", "dark"), ("light", "light")])
+# "banded" (the old default) and no cover are untouched → the new default cover.
+@pytest.mark.parametrize("old,new", [("minimal", "light"), ("banded", "dark"), ("full_bleed_image", "image"),
+                                     ("classified", "dark"), (None, "dark"), ("bogus", "dark"), ("light", "light")])
 def test_cover_template_mapping(old, new):
     assert T.legacy_theme_to_v2({"cover_template": old})["cover_template"] == new
 

@@ -32,6 +32,9 @@ from database import Base
 # Schema class name -> model class name, where the name heuristic can't find it.
 EXPLICIT_MODEL = {
     "AdminUserCreate": "User",
+    # Theme v2 choices and the editor's unsaved values (derive / preview).
+    "ThemeV2Fields": "ReportTheme",
+    "ThemePreviewRequest": "ReportTheme",
     "FindingTemplateTransfer": "FindingTemplate",
     "TestCaseTemplateTransfer": "TestCaseTemplate",
     "RunbookTransfer": "Runbook",

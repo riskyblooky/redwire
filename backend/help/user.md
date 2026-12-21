@@ -672,10 +672,24 @@ The **Templates** hub has a tab per kind:
 - <span class="rw-icon rw-icon-FileText text-green-400"></span> **Report layouts**
   — the section structure and order of a report.
 - <span class="rw-icon rw-icon-Sparkles text-lime-400"></span> **Report themes** —
-  the visual styling (cover, fonts, colours) of a report, including the table
-  header colours, the severity bar beside each finding's title, and whether
-  the PDF has its **Risk overview** charts page and **Attack graph** (switch
-  either off; they only ever appear with a Findings section).
+  the look of a PDF report, made of five choices: **logo**, **brand colour**,
+  **font pair** (Modern: IBM Plex; Classic: Liberation Sans, Arial-like;
+  Formal: serif body text), **cover style** (Dark, Light, Band, or Image with a
+  picture of your own, darkened so the title stays readable) and **density**
+  (Compact, Normal, Spacious). Link colours, text on the brand colour and the
+  rest are worked out from these so they stay readable. **Advanced** overrides
+  one design token at a time (a client's exact severity colours, say); a
+  choice with too little contrast is saved with a warning, not refused. The
+  **Preview** beside the form shows real pages of a short fictional report,
+  rendered with your unsaved settings about a second after you stop changing
+  them; pick a marking profile above it to see the banners too. The theme also
+  sets the cover title, page size, header and footer zones, page numbers, and
+  whether the PDF has its **Risk overview** charts page and **Attack graph**
+  (switch either off; they only ever appear with a Findings section).
+  *The new look applies to reports built with the new PDF engine.* Until it is
+  the default, the current engine keeps the old look, set by the fields under
+  **Legacy (old engine)** (collapsed): colours, table header colours, font,
+  cover template and the severity bar beside each finding's title.
 - <span class="rw-icon rw-icon-FileText text-sky-400"></span> **Word templates**
   — your own .docx report designs for the Word format (below).
 - <span class="rw-icon rw-icon-Shield text-violet-400"></span> **Marking profiles**

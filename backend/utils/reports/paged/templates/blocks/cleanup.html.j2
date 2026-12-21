@@ -1,8 +1,9 @@
 {%- from 'macros/marks.html.j2' import pm, strips, row_mark -%}
-{#- M1: cleanup artifacts as a table. Detail entries come in M2. -#}
+{%- from 'macros/detail.html.j2' import detail -%}
+{#- Cleanup artifacts: a table, then a detail entry per artifact. -#}
 <section class="rw-block rw-block-cleanup{{ ' rw-break' if b.page_break else '' }}" id="{{ b.id }}">
 <h1 class="rw-chapter" data-bm="{{ b.bm }}">{{ pm(b.mark) }}{{ b.title }}</h1>
-{% if not b.rows %}<p class="rw-empty">No cleanup artifacts recorded for this engagement.</p>
+{% if not b.rows %}<p class="rw-empty">No cleanup artifacts recorded.</p>
 {% else %}
 {{ strips(b.above) }}
 <table class="rw-table">
@@ -13,5 +14,8 @@
 </tbody>
 </table>
 {{ strips(b.below) }}
+{% if b.details %}<h2 class="rw-subhead">{{ pm(v.structural_mark) }}Artifact Details</h2>
+{% for d in b.details %}{{ detail(d, d.number ~ '.', '', 'rw-ca') }}
+{% endfor %}{% endif %}
 {% endif %}
 </section>

@@ -55,11 +55,15 @@ def stylesheet(view: dict) -> str:
         'numbers': bool(theme['show_page_numbers']),
         'cover_height_mm': _COVER_HEIGHT_MM[size],
         'logo_height_mm': round(25.4 * int(theme['logo_scale']) / 100),
+        'header_logo': bool(view.get('header_logo')),
+        # In the 26 mm top margin, under the banner: 7 mm at 100 %.
+        'header_logo_mm': round(min(10.0, max(4.0, 7.0 * int(theme['logo_scale']) / 100)), 1),
     }
     parts = [(CSS_DIR / 'base.css').read_text(encoding='utf-8'),
              _render_css_template(page),
              (CSS_DIR / 'marking.css').read_text(encoding='utf-8'),
-             (CSS_DIR / 'blocks.css').read_text(encoding='utf-8')]
+             (CSS_DIR / 'blocks.css').read_text(encoding='utf-8'),
+             (CSS_DIR / 'content.css').read_text(encoding='utf-8')]
     return '\n'.join(parts)
 
 
@@ -70,11 +74,59 @@ def _render_css_template(page: dict) -> str:
     return env.get_template('page.css.j2').render(page=page)
 
 
-def build_html(job: dict, assets: dict, dropped: Optional[dict] = None) -> tuple[str, dict]:
-    """(HTML string, view model) for a job whose images are checked."""
+def image_tools(assets: dict, workdir: Optional[str]):
+    """``(probe, burn)`` for the view (``view._Figures``): an asset's pixel
+    size, and a copy of an asset with marks burned into the bitmap
+    (``stamp.py``), added to ``assets`` under a new key. ``burn`` is None
+    without a directory to write to."""
+    from PIL import Image
+    sizes: dict = {}
+
+    def probe(key):
+        if key not in sizes:
+            try:
+                with Image.open(assets[key]) as im:
+                    sizes[key] = im.size
+            except (OSError, KeyError, ValueError, Image.DecompressionBombError):
+                # Assets passed check_images already; a size we can't read
+                # only means corner classes instead of computed positions.
+                sizes[key] = None
+        return sizes[key]
+
+    if not workdir:
+        return probe, None
+    count = [0]
+
+    def burn(key, marks_by_anchor, color):
+        from utils.reports.stamp import StampError, stamp_image
+        try:
+            with open(assets[key], 'rb') as fh:
+                data = stamp_image(fh.read(), marks_by_anchor, color=color)
+        except (StampError, OSError, KeyError) as exc:
+            logger.warning('paged report: could not stamp image %s: %s', key, exc)
+            return None
+        fmt = {b'\x89PNG': '.png', b'\xff\xd8\xff': '.jpg', b'RIFF': '.webp'}
+        ext = next((e for magic, e in fmt.items() if data.startswith(magic)), '.png')
+        count[0] += 1
+        new = f'{key}-s{count[0]}'
+        path = os.path.join(workdir, new + ext)
+        with open(path, 'wb') as fh:
+            fh.write(data)
+        assets[new] = path
+        return new
+
+    return probe, burn
+
+
+def build_html(job: dict, assets: dict, dropped: Optional[dict] = None,
+               workdir: Optional[str] = None) -> tuple[str, dict]:
+    """(HTML string, view model) for a job whose images are checked.
+    Stamped copies of images are written to ``workdir`` and added to
+    ``assets``."""
     from markupsafe import Markup
     from utils.reports.paged.view import build_view
-    view = build_view(job, assets, dropped)
+    probe, burn = image_tools(assets, workdir)
+    view = build_view(job, assets, dropped, probe=probe, burn=burn)
     env = _env()
     html = env.get_template('document.html.j2').render(v=view, css=Markup(stylesheet(view)))
     return html, view
@@ -107,7 +159,7 @@ def render_job(job: dict, workdir: str, password: Optional[str] = None) -> dict:
     checked, dropped = check_images(job.get('assets') or {}, workdir)
     for key, why in dropped.items():
         logger.warning('paged report: image %s left out: %s', key, why)
-    html, view = build_html(job, checked, dropped)
+    html, view = build_html(job, checked, dropped, workdir)
     pdf, pages, refused = write_pdf(html, checked, page_size=view['theme']['page_size'])
     if password:
         from utils.reports.pdf_security import encrypt_pdf
@@ -117,4 +169,5 @@ def render_job(job: dict, workdir: str, password: Optional[str] = None) -> dict:
         fh.write(pdf)
     return {'file': OUTPUT_NAME, 'pages': pages, 'bytes': len(pdf), 'html_bytes': len(html),
             'refused': refused[:50], 'dropped': sorted(dropped)[:50],
+            'figures': view['figures'], 'stamped': view['stamped'],
             'render_s': round(time.monotonic() - started, 2)}

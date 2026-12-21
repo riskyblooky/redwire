@@ -2,6 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import List
+import asyncio
+import base64
 import logging
 
 from database import get_db
@@ -9,12 +11,55 @@ from models.user import User
 from models.permission import Permission
 from auth.permissions import holds_every_global_permission, require_global_permission
 from models.report_theme import ReportTheme
-from schemas.report_theme import ReportThemeCreate, ReportThemeUpdate, ReportThemeResponse
+from schemas.report_theme import (
+    ReportThemeCreate, ReportThemeUpdate, ReportThemeResponse,
+    ThemeDeriveResponse, ThemePreviewRequest, ThemePreviewResponse,
+)
 from auth.dependencies import get_current_user
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/report-themes", tags=["report-themes"])
+
+# One theme preview at a time per worker (docs/report-engine-weasyprint.md
+# 8.5). A preview is small (about six pages, ~2 s, under ~150 MB) and does
+# not take the cross-worker report render slot: a long report must not make
+# the editor wait, and the editor must not delay a report.
+_PREVIEW_LOCK = asyncio.Lock()
+PREVIEW_WAIT_S = 20
+
+_V2_KEYS = ("brand_color", "font_pair", "cover_style", "density", "advanced")
+
+
+def _v2_values(src) -> dict:
+    get = src.get if isinstance(src, dict) else (lambda k: getattr(src, k, None))
+    return {k: get(k) for k in _V2_KEYS}
+
+
+def _response(theme: ReportTheme) -> ReportThemeResponse:
+    """The theme plus its contrast warnings (v2 values)."""
+    from utils.reports.tokens import theme_token_set
+    out = ReportThemeResponse.model_validate(theme)
+    try:
+        out.warnings = theme_token_set(theme).warnings
+    except Exception:  # a warning list must never break reading a theme
+        logger.warning("theme %s: token derivation failed", theme.id, exc_info=True)
+    return out
+
+
+def _fill_v2_defaults(values: dict) -> dict:
+    """A theme saved without some v2 choices gets them from its old columns
+    (section 8.3), so an API client that only knows the old fields still
+    gets a coherent new-engine look. Always schema_version 2."""
+    from utils.reports.tokens import legacy_theme_to_v2
+    missing = [k for k in _V2_KEYS if values.get(k) is None]
+    if missing:
+        mapped = legacy_theme_to_v2(values)
+        mapped["cover_style"] = mapped.pop("cover_template")
+        for k in missing:
+            values[k] = mapped[k]
+    values["schema_version"] = 2
+    return values
 
 
 def _check_default_flag_permission(user: User, is_default: bool):
@@ -52,14 +97,14 @@ async def get_report_theme(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Get a specific report theme."""
+    """Get a specific report theme (with contrast warnings for its look)."""
     result = await db.execute(
         select(ReportTheme).where(ReportTheme.id == theme_id)
     )
     theme = result.scalar_one_or_none()
     if not theme:
         raise HTTPException(status_code=404, detail="Report theme not found")
-    return theme
+    return _response(theme)
 
 
 @router.post("", response_model=ReportThemeResponse, status_code=status.HTTP_201_CREATED)
@@ -77,14 +122,14 @@ async def create_report_theme(
         await _unset_defaults(db)
 
     theme = ReportTheme(
-        **data.model_dump(),
+        **_fill_v2_defaults(data.model_dump()),
         created_by=current_user.id,
         updated_by=current_user.id,
     )
     db.add(theme)
     await db.commit()
     await db.refresh(theme)
-    return theme
+    return _response(theme)
 
 
 @router.put("/{theme_id}", response_model=ReportThemeResponse)
@@ -114,11 +159,79 @@ async def update_report_theme(
 
     for key, value in update_data.items():
         setattr(theme, key, value)
+    if (theme.schema_version or 1) < 2:
+        # A row the migration never saw (or a v1 row): settle its v2 values.
+        filled = _fill_v2_defaults({c.name: getattr(theme, c.name) for c in ReportTheme.__table__.columns})
+        for k in _V2_KEYS + ("schema_version",):
+            setattr(theme, k, filled[k])
 
     theme.updated_by = current_user.id
     await db.commit()
     await db.refresh(theme)
-    return theme
+    return _response(theme)
+
+
+@router.post("/derive", response_model=ThemeDeriveResponse)
+async def derive_theme_tokens(
+    data: ThemePreviewRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Design tokens and contrast warnings for unsaved theme values. The
+    editor uses this so the derivation has one implementation (tokens.py).
+    Invalid ``advanced`` overrides are refused with 422 by the schema."""
+    await require_global_permission(Permission.MANAGE_REPORT_THEMES, current_user, db, "manage report themes")
+    from utils.reports.tokens import derive_tokens
+    ts = derive_tokens(_v2_values(data.model_dump()))
+    return ThemeDeriveResponse(tokens=ts.tokens, warnings=ts.warnings, choices=ts.choices)
+
+
+@router.post("/preview", response_model=ThemePreviewResponse)
+async def preview_theme(
+    data: ThemePreviewRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Real pages of a built-in fictional sample, rendered with these unsaved
+    theme values through the paged engine and returned as WebP images
+    (docs/report-engine-weasyprint.md 8.5). One at a time per worker; a
+    request that waits too long gets 503 with Retry-After."""
+    await require_global_permission(Permission.MANAGE_REPORT_THEMES, current_user, db, "manage report themes")
+    from utils.reports.isolated import RenderError
+    from utils.reports.theme_preview import render_preview
+    from utils.reports.tokens import derive_tokens
+
+    profile = None
+    if data.marking_profile_id:
+        from models.marking_profile import MarkingProfile
+        profile = (await db.execute(
+            select(MarkingProfile).where(MarkingProfile.id == data.marking_profile_id)
+        )).scalar_one_or_none()
+        if profile is None:
+            raise HTTPException(status_code=404, detail="Marking profile not found")
+
+    values = data.model_dump(exclude={"marking_profile_id"})
+    try:
+        await asyncio.wait_for(_PREVIEW_LOCK.acquire(), timeout=PREVIEW_WAIT_S)
+    except asyncio.TimeoutError:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="Another preview is being built. Try again in a moment.",
+                            headers={"Retry-After": "3"})
+    try:
+        result = await asyncio.to_thread(render_preview, values, profile)
+    except RenderError as exc:
+        logger.warning("theme preview failed (%s): %s", exc.kind, exc.message)
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            detail="The preview could not be built with these settings.")
+    finally:
+        _PREVIEW_LOCK.release()
+
+    pages = [{"number": p["number"], "width": p["width"], "height": p["height"],
+              "image": "data:image/webp;base64," + base64.b64encode(p["webp"]).decode("ascii")}
+             for p in result["pages"]]
+    return ThemePreviewResponse(pages=pages, page_count=result["page_count"],
+                                warnings=derive_tokens(_v2_values(values)).warnings,
+                                render_ms=result["render_ms"])
 
 
 @router.delete("/{theme_id}", status_code=status.HTTP_204_NO_CONTENT)

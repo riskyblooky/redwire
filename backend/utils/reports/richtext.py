@@ -53,6 +53,97 @@ def gfm_extras():
     return _Ext()
 
 
+_LIST_ITEM = re.compile(r'^( *)([-*+]|(\d{1,9})[.)])( +)(\S.*)?$')
+_FENCE = re.compile(r'^ *(```|~~~)')
+
+
+def normalise_lists(text: str) -> str:
+    """Lists as the app's editor and the old PDF engine read them.
+
+    Python-Markdown nests a list only under four spaces of indentation,
+    starts one only after a blank line, and has no fenced code inside a
+    list item; the editor writes two or three spaces, and authors type a
+    list straight under a paragraph line. Those came out as one flat
+    paragraph or list. Here, outside fenced code:
+
+    - an item indented deeper than the item above it is re-indented to four
+      spaces more than that item, and lines continuing an item to that
+      item's text column;
+    - a blank line is put before a list that follows a paragraph line
+      directly (bullets, or a numbered list starting at 1, as GitHub does);
+    - a fenced block inside an item moves to the left margin (as a code
+      block; a numbered list after it carries on from its number).
+
+    Text already in Python-Markdown's form comes out unchanged."""
+    if not text or not re.search(r'^ *(?:[-*+]|\d{1,9}[.)]) ', text, re.M):
+        return text
+    out: list[str] = []
+    stack: list[tuple[int, int]] = []     # (indent as written, indent written out)
+    fence = None                          # (marker, columns removed) inside a fence
+    prev = 'blank'                        # blank | item | para | text
+    for line in text.split('\n'):
+        if fence is not None:
+            marker, cut = fence
+            ind = len(line) - len(line.lstrip(' '))
+            line = line[min(ind, cut):]
+            out.append(line)
+            if line.strip().startswith(marker) and not line.strip().strip(marker[0]):
+                fence = None
+                out.append('')
+                prev = 'blank'
+            continue
+        stripped = line.strip()
+        if not stripped:
+            out.append(line)
+            prev = 'blank'
+            continue
+        ind = len(line) - len(line.lstrip(' '))
+        m = _LIST_ITEM.match(line)
+        if m and not re.fullmatch(r'([-*_])( *\1){2,} *', stripped):
+            while stack and ind < stack[-1][0]:
+                stack.pop()
+            if prev == 'para':
+                out.append('')            # else it reads as more of that paragraph
+            if stack and ind > stack[-1][0]:
+                new = stack[-1][1] + 4
+                stack.append((ind, new))
+            elif stack and ind == stack[-1][0]:
+                new = stack[-1][1]
+            else:
+                if prev == 'text' and ind < 4 and (m.group(3) is None or m.group(3) == '1'):
+                    out.append('')
+                new = ind
+                stack = [(ind, ind)]
+            out.append(' ' * new + line[ind:])
+            prev = 'item'
+            continue
+        owner = next((s for s in reversed(stack) if ind > s[0]), None) if stack else None
+        fm = _FENCE.match(line)
+        if fm:
+            if owner is not None or (stack and prev != 'blank'):
+                if out and out[-1].strip():
+                    out.append('')
+                fence = (fm.group(1), ind)
+                out.append(line[ind:])
+            else:
+                fence = (fm.group(1), 0)
+                out.append(line)
+            continue
+        if owner is not None:
+            if prev == 'blank' or prev == 'para':
+                # A paragraph inside the item: at its text column.
+                line = ' ' * (owner[1] + 4) + stripped
+                prev = 'para'
+            else:
+                prev = 'item'             # a lazy continuation line
+        else:
+            if ind == 0 and prev == 'blank':
+                stack = []
+            prev = 'text' if not stack else 'item'
+        out.append(line)
+    return '\n'.join(out)
+
+
 def markdown_without_raw_html(text: str, footnote_prefix: str = '') -> str:
     """Render markdown with raw HTML switched off: Python-Markdown's HTML
     block preprocessor and inline-HTML pattern are removed, so author
@@ -74,7 +165,7 @@ def markdown_without_raw_html(text: str, footnote_prefix: str = '') -> str:
         extension_configs={'footnotes': {'SEPARATOR': sep}})
     md.preprocessors.deregister('html_block')
     md.inlinePatterns.deregister('html')
-    return md.convert(text)
+    return md.convert(normalise_lists(text))
 
 
 def render(text, footnote_prefix: str = '', *,

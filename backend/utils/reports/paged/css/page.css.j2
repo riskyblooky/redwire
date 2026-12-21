@@ -8,7 +8,9 @@
   margin: 26mm 20mm 24mm 20mm;
 {% if page.draft %}  background: url(rw-internal:draft.svg) no-repeat center / 100% 100%;
 {% endif %}
-  @top-left { content: string(rw-hl); }
+{% if page.header_logo %}  @top-left { content: element(rw-head); }
+{% else %}  @top-left { content: string(rw-hl); }
+{% endif %}
   @top-center { content: string(rw-hc); }
   @top-right { content: string(rw-hr); }
   @bottom-left { content: string(rw-fl); }
@@ -25,3 +27,4 @@
 }
 .rw-cover { height: {{ page.cover_height_mm }}mm; }
 .rw-cover-logo { height: {{ page.logo_height_mm }}mm; }
+.rw-run-logo { height: {{ page.header_logo_mm }}mm; }

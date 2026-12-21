@@ -273,6 +273,53 @@ def key_figures_svg(figures: Iterable[Mapping[str, Any]], *, tokens: Optional[Ma
     return "\n".join(out)
 
 
+# ── Exposure by asset (the risk overview's bottom chart) ──────────────
+
+def asset_exposure(ctx: Mapping[str, Any], limit: int = 6) -> list[tuple[str, dict[str, int], int]]:
+    """``(asset name, {severity: count}, total)`` for the most-affected
+    assets, most findings first (ties by name), as ``pdf/overview.py``."""
+    agg: dict[str, dict[str, int]] = {}
+    for f in ctx.get("findings") or []:
+        sev = str(f.get("severity") or "INFO").upper()
+        for name in _asset_names(f):
+            if name:
+                d = agg.setdefault(name, {})
+                d[sev] = d.get(sev, 0) + 1
+    rows = [(name, sevs, sum(sevs.values())) for name, sevs in agg.items()]
+    rows.sort(key=lambda r: (-r[2], r[0]))
+    return rows[:limit]
+
+
+def asset_exposure_svg(rows: list, *, tokens: Optional[Mapping[str, str]] = None,
+                       width: float = CONTENT_WIDTH_PT, row_h: float = 20.0) -> Optional[str]:
+    """Horizontal stacked bars, one per asset, split by severity, with the
+    total at the end. ``rows`` is ``asset_exposure(ctx)``; None when empty."""
+    if not rows:
+        return None
+    pal = _Palette(tokens)
+    label_w = 150.0
+    bar_max = width - label_w - 30.0
+    maxt = max(r[2] for r in rows) or 1
+    height = len(rows) * row_h + 2
+    title = "Exposure by asset: " + "; ".join(f"{name} {total}" for name, _s, total in rows)
+    out = _svg_open(width, height, title, pal, "rw-exposure")
+    for i, (name, sevs, total) in enumerate(rows):
+        y = i * row_h + 4
+        out.append(_text(0, y + 8.5, _clip(name, 32), size=8, fill=pal["rw-body"]))
+        x = label_w
+        for sev in SEVERITY_ORDER:
+            c = sevs.get(sev, 0)
+            if not c:
+                continue
+            w = c / maxt * bar_max
+            out.append(f'<rect x="{_n(x)}" y="{_n(y)}" width="{_n(w)}" height="10" fill="{pal.sev(sev)}" '
+                       f'stroke="#ffffff" stroke-width="0.6"/>')
+            x += w
+        out.append(_text(x + 5, y + 8.5, total, size=8, fill=pal["rw-mute"], weight=600))
+    out.append("</svg>")
+    return "\n".join(out)
+
+
 # ── Attack graph ──────────────────────────────────────────────────────
 #
 # The node and edge model of pdf/attack_graph.py and the interactive

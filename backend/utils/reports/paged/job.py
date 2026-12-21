@@ -94,6 +94,18 @@ def css_tokens(theme) -> dict[str, str]:
     return {**base, **{str(k).lstrip('-'): v for k, v in dict(new).items()}}
 
 
+def cover_style_of(theme) -> str:
+    """The theme's cover style (dark / light / band / image), resolved by
+    ``tokens.py`` so a legacy row maps the same way its colours do."""
+    try:
+        from utils.reports.tokens import COVER_STYLES, DEFAULT_COVER_STYLE, theme_token_set
+        style = theme_token_set(theme).choices.get('cover_style')
+        return style if style in COVER_STYLES else DEFAULT_COVER_STYLE
+    except Exception:
+        logger.warning('paged report: cover style could not be resolved', exc_info=True)
+        return 'dark'
+
+
 def _zones(theme, doc: ReportDocument) -> dict:
     """The six header / footer zone texts, worked out as the ReportLab
     engine does (``pdf/cover.py::_header_footer``). Plain text: it reaches
@@ -143,9 +155,19 @@ def build_job(gen, directory: str) -> dict:
     staged, missing = _assets.stage(gen.storage, ev_items + md_items, directory)
 
     show_cover = bool(_t(theme, 'show_cover_page'))
-    logo = _assets.stage_logo(_t(theme, 'logo_base64'), directory) if show_cover else None
+    # The logo prints on the cover and in the running header.
+    logo = _assets.stage_logo(_t(theme, 'logo_base64'), directory)
     if logo:
         staged['logo'] = logo
+    # Cover style (theme v2, section 8.1); the picture only for 'image'.
+    cover_style = cover_style_of(theme)
+    if show_cover and cover_style == 'image':
+        import os as _os
+        sub = _os.path.join(directory, 'cover')
+        _os.makedirs(sub, mode=0o700, exist_ok=True)
+        photo = _assets.stage_logo(_t(theme, 'cover_background_base64'), sub)
+        if photo:
+            staged['cover-bg'] = photo
 
     m = doc.marking
     tokens = css_tokens(theme)
@@ -184,6 +206,24 @@ def build_job(gen, directory: str) -> dict:
     except (TypeError, ValueError):
         logo_scale = 100
 
+    # Operator-authored attack-chain edges, resolved to the refs the graphs
+    # use (test cases and findings by ref; vault items as vault_item-<id>).
+    chain = None
+    if 'FINDINGS' in kinds and gen.chain_edges:
+        from utils.reports.common import _resolve_chain_edges
+        vault_nodes, resolved, dupes = _resolve_chain_edges(
+            gen.chain_edges, {t.id: t.ref for t in doc.testcases}, {f.id: f.ref for f in doc.findings},
+            gen.chain_vault_items)
+        if resolved:
+            chain = {'vault_nodes': [{'id': str(v['id']), 'label': str(v.get('label') or '')}
+                                     for v in sorted(vault_nodes, key=lambda v: v['id'])],
+                     'edges': [{'s': e['s'], 't': e['t']} for e in resolved],
+                     'dupes': sorted([list(p) for p in dupes])}
+
+    def _flag(key: str) -> bool:
+        """A theme switch that is on unless explicitly off."""
+        return _t(theme, key) is not False
+
     paged = {
         'lang': 'en',
         'meta': {
@@ -202,7 +242,10 @@ def build_job(gen, directory: str) -> dict:
             'show_cover': show_cover,
             'show_page_numbers': bool(_t(theme, 'show_page_numbers')),
             'x_of_y': bool(_t(theme, 'show_page_x_of_y')),
-            'show_filenames': _t(theme, 'show_evidence_filenames') is not False,
+            'show_filenames': _flag('show_evidence_filenames'),
+            'show_risk_overview': _flag('show_risk_overview'),
+            'show_attack_graph': _flag('show_attack_graph'),
+            'show_severity_bar': _flag('show_finding_severity_bar'),
             'zones': _zones(theme, doc),
             'logo_scale': max(25, min(300, logo_scale)),
         },
@@ -212,8 +255,12 @@ def build_job(gen, directory: str) -> dict:
             'type': str(eng_type or '').replace('_', ' ').upper(),
             'reference': doc.reference, 'version': doc.version,
             'date': utcnow().strftime('%B %d, %Y'), 'label': cover_label,
+            'style': cover_style, 'background': 'cover-bg' in staged,
         },
         'tokens': tokens,
+        'chain': chain,
+        'default_mark': {'token': ctx['marking']['default_mark'],
+                         'color': ctx['marking'].get('default_mark_color', '')},
     }
     return {
         'context': ctx, 'paged': paged, 'assets': staged, 'missing': missing,

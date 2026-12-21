@@ -1,0 +1,117 @@
+/* Content the M2 parity work added: charts and the risk overview, the
+   attack graph, test case and cleanup detail entries, figures inside author
+   text, marks stamped over images, keep-with-next rules and markdown lists.
+   Loaded after blocks.css. Colours come only from --rw-* tokens, except the
+   fixed verdict and entity colours the ReportLab engine also uses. */
+/* ── keeping things together (docs/report-engine-weasyprint.md section 7) ─
+   Headings, labels and strips above an object stay with what follows;
+   small boxes never split. Paragraph orphans / widows are in base.css. */
+.rw-keep { break-inside: avoid; }
+.rw-subhead, .rw-label, .rw-evidence-head, .rw-summary-line { break-after: avoid; }
+.rw-finding-head { break-inside: avoid; break-after: avoid; }
+
+/* ── charts (svg.py) ───────────────────────────────────────────────── */
+.rw-chart { margin: 1mm 0 2mm; }
+.rw-chart svg { display: block; max-width: 100%; }
+.rw-label { font-size: 7.5pt; font-weight: 700; color: var(--rw-mute); letter-spacing: 0.04em; margin: 5mm 0 2mm; }
+.rw-sev-key { margin: 1mm 0 3mm; padding: 1.6mm 0; border-top: 0.5pt solid var(--rw-rule);
+  border-bottom: 0.5pt solid var(--rw-rule); font-size: 8.4pt; }
+.rw-sev-key-item { margin-right: 6mm; white-space: nowrap; }
+.rw-dot { display: inline-block; width: 2.2mm; height: 2.2mm; border-radius: 50%; margin-right: 1.2mm; }
+.rw-dot-critical { background: var(--rw-critical); } .rw-dot-high { background: var(--rw-high); }
+.rw-dot-medium { background: var(--rw-medium); } .rw-dot-low { background: var(--rw-low); }
+.rw-dot-info { background: var(--rw-info); }
+.rw-sevtext-critical { color: var(--rw-critical); } .rw-sevtext-high { color: var(--rw-high); }
+.rw-sevtext-medium { color: var(--rw-medium); } .rw-sevtext-low { color: var(--rw-low); }
+.rw-sevtext-info { color: var(--rw-info); }
+
+/* ── risk overview ─────────────────────────────────────────────────── */
+.rw-ov-top { display: flex; align-items: center; margin: 2mm 0 5mm; break-inside: avoid; }
+.rw-ov-rating { flex: 1.25; }
+.rw-ov-rating-value { font-family: var(--rw-font-head); font-weight: 700; font-size: 24pt; line-height: 1.05; margin: 0 0 1.5mm; }
+.rw-ov-rating-note { font-size: 9.5pt; color: var(--rw-body); margin: 0 0 1mm; }
+.rw-ov-caption { font-size: 7.5pt; color: var(--rw-mute); margin: 0; }
+.rw-ov-donut { flex: 0.9; text-align: center; }
+.rw-ov-donut svg { margin: 0 auto; }
+.rw-ov-tiles { flex: 1.6; display: flex; flex-wrap: wrap; }
+.rw-ov-tile { width: 47%; margin: 0 3% 2mm 0; padding: 1.8mm 2.5mm; background: var(--rw-wash);
+  border-left: 0.9mm solid var(--rw-ink); }
+.rw-ov-tile-assets { border-left-color: #3B82F6; } .rw-ov-tile-testcases { border-left-color: #059669; }
+.rw-ov-tile-fixed { border-left-color: #16A34A; }
+.rw-ov-tile-value { font-family: var(--rw-font-head); font-weight: 700; font-size: 15pt; line-height: 1.1; color: var(--rw-ink); margin: 0; }
+.rw-ov-tile-label { font-size: 6.8pt; color: var(--rw-mute); margin: 0; letter-spacing: 0.03em; }
+
+/* ── finding: severity bar (theme: show_finding_severity_bar) ───────── */
+.rw-sevbar { border-left: 1.2mm solid var(--rw-info); padding-left: 3mm; }
+.rw-sevbar-critical { border-left-color: var(--rw-critical); } .rw-sevbar-high { border-left-color: var(--rw-high); }
+.rw-sevbar-medium { border-left-color: var(--rw-medium); } .rw-sevbar-low { border-left-color: var(--rw-low); }
+.rw-evidence-head { font-size: 7.5pt; font-weight: 700; color: var(--rw-mute); letter-spacing: 0.08em;
+  border-top: 0.5pt solid var(--rw-rule); padding-top: 1.5mm; margin: 6mm 0 2mm; }
+.rw-path svg { max-width: 100%; }
+
+/* ── test cases and cleanup: detail entries ────────────────────────── */
+.rw-summary-line { color: var(--rw-mute); font-size: 9pt; margin: 0 0 3mm; }
+.rw-detail { margin: 0 0 5mm; }
+.rw-detail-head-group { break-inside: avoid; break-after: avoid; }
+.rw-detail-head { display: flex; align-items: baseline; background: var(--rw-wash);
+  border-left: 1.1mm solid var(--rw-brand); padding: 2mm 3mm; break-after: avoid; }
+.rw-detail-title { flex: 1; margin: 0; font-family: var(--rw-font-head); font-weight: 700; color: var(--rw-ink); }
+.rw-detail-no { color: var(--rw-mute); margin-right: 1.5mm; }
+.rw-detail-status { margin: 0 0 0 4mm; font-weight: 700; font-size: 8.4pt; white-space: nowrap; }
+.rw-detail-meta { width: 100%; border-collapse: collapse; font-size: 8.6pt; margin: 0 0 1mm; }
+.rw-detail-meta th { width: 30%; text-align: left; vertical-align: top; font-size: 7pt; font-weight: 700;
+  color: var(--rw-mute); padding: 1.3mm 2mm 1.3mm 3mm; border-bottom: 0.4pt solid var(--rw-rule); }
+.rw-detail-meta td { padding: 1.3mm 2mm; border-bottom: 0.4pt solid var(--rw-rule); overflow-wrap: break-word; }
+.rw-detail .rw-field { padding-left: 3mm; }
+.rw-detail-depth-1 { margin-left: 5mm; } .rw-detail-depth-2 { margin-left: 10mm; }
+.rw-detail-depth-3, .rw-detail-depth-4, .rw-detail-depth-5, .rw-detail-depth-6 { margin-left: 15mm; }
+/* Verdicts (pdf/sections.py colours): an attack that worked is the problem. */
+.rw-tc-pass { color: #DC2626; } .rw-tc-fail { color: #16A34A; } .rw-tc-exec { color: #2563EB; } .rw-tc-none { color: #64748B; }
+.rw-detail-head.rw-tc { color: inherit; }
+.rw-detail-head.rw-tc-pass { border-left-color: #DC2626; } .rw-detail-head.rw-tc-fail { border-left-color: #16A34A; }
+.rw-detail-head.rw-tc-exec { border-left-color: #2563EB; } .rw-detail-head.rw-tc-none { border-left-color: #64748B; }
+.rw-detail-head.rw-tc-pass .rw-detail-status { color: #DC2626; } .rw-detail-head.rw-tc-fail .rw-detail-status { color: #16A34A; }
+.rw-detail-head.rw-tc-exec .rw-detail-status { color: #2563EB; } .rw-detail-head.rw-tc-none .rw-detail-status { color: #64748B; }
+
+/* ── images inside author text: numbered figures ───────────────────── */
+.rw-mdfig { display: block; margin: 2mm 0 3mm; break-inside: avoid; text-align: center; }
+.rw-mdfig-img { display: block; max-width: 100%; max-height: 120mm; border: 0.4pt solid var(--rw-rule); }
+.rw-mdfig .rw-caption { display: block; text-align: left; }
+
+/* ── marks over an image ───────────────────────────────────────────── */
+/* stamp_images, and every marked inline image: a label on a white pad at
+   each anchor. When the mark is also burned into the bitmap (stamp.py) the
+   label sits exactly over the burned one, so the page shows one mark and
+   its text can be found and copied. Positions are numbers computed in
+   view.py; without them the corner classes apply. */
+.rw-stamp-box { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
+.rw-stamp-box > img { margin: 0; }
+.rw-stamp { position: absolute; background: #FFFFFF; font-family: 'RW Liberation Sans', var(--rw-font-body);
+  font-weight: 700; white-space: nowrap; text-align: center; overflow: hidden; }
+.rw-stamp-top-left { top: 1mm; left: 1mm; } .rw-stamp-top-right { top: 1mm; right: 1mm; }
+.rw-stamp-top-center { top: 1mm; left: 40%; } .rw-stamp-bottom-left { bottom: 1mm; left: 1mm; }
+.rw-stamp-bottom-right { bottom: 1mm; right: 1mm; } .rw-stamp-bottom-center { bottom: 1mm; left: 40%; }
+.rw-stamp-top-left, .rw-stamp-top-right, .rw-stamp-top-center, .rw-stamp-bottom-left,
+.rw-stamp-bottom-right, .rw-stamp-bottom-center { font-size: 7pt; padding: 0.4mm 1mm; }
+
+/* ── author markdown: lists, struck text, long strings ─────────────── */
+.rw-rich li { orphans: 2; widows: 2; }
+.rw-rich ol { list-style-type: decimal; }
+.rw-rich ol ol { list-style-type: lower-alpha; } .rw-rich ol ol ol { list-style-type: lower-roman; }
+.rw-rich ul ul { list-style-type: circle; } .rw-rich ul ul ul { list-style-type: square; }
+.rw-rich li > ul, .rw-rich li > ol { margin: 0.8mm 0; }
+.rw-rich li > p { margin: 0 0 1mm; }
+.rw-rich del, .rw-rich s { text-decoration: line-through; color: var(--rw-mute); }
+.rw-rich p, .rw-rich li, .rw-rich td, .rw-rich th, .rw-rich dd { overflow-wrap: anywhere; }
+.rw-rich h1, .rw-rich h2, .rw-rich h3, .rw-rich h4, .rw-rich h5, .rw-rich h6 { break-after: avoid; }
+
+/* ── running header logo (a running element, page.css.j2) ──────────── */
+.rw-run-head { position: running(rw-head); font-weight: 500; }
+.rw-run-logo { vertical-align: middle; width: auto; max-width: 40mm; margin-right: 2.5mm; }
+.rw-run-text { vertical-align: middle; }
+
+/* "Detailed Findings" heads the first finding's page. */
+.rw-doc .rw-subhead-first { margin-top: 0; }
+
+/* A strip below a table, card or figure never starts a page on its own. */
+.rw-doc .rw-tm-below { break-before: avoid; break-after: auto; }

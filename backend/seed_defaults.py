@@ -326,7 +326,7 @@ SYSTEM_REPORT_THEME_ID = "00000000-0000-0000-0000-00000000d347"
 
 _DEFAULT_REPORT_THEME = {
     "name": "RedWire Default",
-    "description": "Dark-executive Red Team palette — clone and tweak from the Themes page.",
+    "description": "The RedWire look: IBM Plex, a dark cover and the brand red. Clone and tweak from the Themes page.",
     "primary_color":      "#DC2626",
     "secondary_color":    "#1E293B",
     "header_text_color":  "#0F172A",
@@ -343,6 +343,15 @@ _DEFAULT_REPORT_THEME = {
     "page_size":          "letter",
     "is_default":         True,
     "is_system":          True,
+    # The new look (paged engine; docs/report-engine-weasyprint.md 8.4). The
+    # old colour columns above stay as they were: the ReportLab engine reads
+    # them, and utils/reports/tokens.py treats them as "never customised".
+    "brand_color":        "#b3202a",
+    "font_pair":          "modern",
+    "cover_style":        "dark",
+    "density":            "normal",
+    "advanced":           {},
+    "schema_version":     2,
 }
 
 

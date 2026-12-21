@@ -1,0 +1,16 @@
+{%- from 'macros/marks.html.j2' import pm, strips -%}
+{#- One test case or cleanup artifact (pdf/sections.py::_detail_block): a
+    title bar, a small table of short values, then each markdown field.
+    Marked as a table: strips at the profile's table anchors. -#}
+{% macro detail(d, label, status='', status_cls='', extra_cls='') -%}
+<div class="rw-detail {{ extra_cls }}" id="{{ d.id }}">
+{{ strips(d.above) }}
+<div class="rw-detail-head-group">
+<div class="rw-detail-head {{ status_cls }}"><p class="rw-detail-title"><span class="rw-detail-no">{{ label }}</span> {{ pm(d.mark) }}{{ d.title }}</p>{% if status %}<p class="rw-detail-status">{{ status }}</p>{% endif %}</div>
+{% if d.meta %}<table class="rw-detail-meta">{% for m in d.meta %}<tr><th>{{ m.label }}</th><td>{{ m.value }}</td></tr>{% endfor %}</table>{% endif %}
+</div>
+{% for fld in d.fields %}<div class="rw-field"><p class="rw-field-label">{{ fld.label }}</p><div class="rw-rich">{{ fld.html }}</div></div>
+{% endfor %}
+{{ strips(d.below) }}
+</div>
+{%- endmacro %}

@@ -1,0 +1,17 @@
+{%- from 'macros/marks.html.j2' import pm, strips -%}
+{#- The risk overview: overall rating, the severity donut and key figures,
+    a severity key and exposure by asset. An aggregate: its strips carry the
+    engagement's default mark. -#}
+<section class="rw-block rw-block-overview rw-break" id="{{ b.id }}">
+<h1 class="rw-chapter" data-bm="{{ b.bm }}">{{ pm(b.mark) }}{{ b.title }}</h1>
+{{ strips(b.above) }}
+<div class="rw-ov-top">
+<div class="rw-ov-rating"><p class="rw-ov-rating-value rw-sevtext-{{ b.rating_sev }}">{{ b.rating }}</p><p class="rw-ov-rating-note">{{ b.rating_note }}</p><p class="rw-ov-caption">Overall risk posture</p></div>
+<div class="rw-ov-donut">{{ b.donut }}</div>
+<div class="rw-ov-tiles">{% for t in b.tiles %}<div class="rw-ov-tile rw-ov-tile-{{ t.key }}"><p class="rw-ov-tile-value">{{ t.value }}</p><p class="rw-ov-tile-label">{{ t.label|upper }}</p></div>{% endfor %}</div>
+</div>
+<p class="rw-sev-key">{% for r in b.legend %}<span class="rw-sev-key-item"><span class="rw-dot rw-dot-{{ r.severity }}"></span><b>{{ r.count }}</b> {{ r.label }}</span>{% endfor %}</p>
+{% if b.exposure %}<p class="rw-label">EXPOSURE BY ASSET</p>
+<div class="rw-chart">{{ b.exposure }}</div>{% endif %}
+{{ strips(b.below) }}
+</section>
