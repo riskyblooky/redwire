@@ -4,13 +4,12 @@ In order:
 
 1. ``PDF_ENGINE_FORCE`` (environment): the operator's kill switch. When set
    to ``reportlab`` or ``weasyprint`` it wins over everything.
-2. The request's ``pdf_engine``, honoured only for users who hold the
-   ``manage_site_settings`` permission (administrators hold it). For anyone
-   else it is ignored, not refused: a saved report records the engine it was
-   built with, and "regenerate with the same settings" by another user must
-   not fail on it.
-3. The site setting ``report.pdf_engine`` (AuthSetting key-value), edited by
-   the same permission; ``reportlab`` when unset.
+2. The request's ``pdf_engine``: anyone who may generate the report may
+   pick an engine for one generation (stage 3 of 10.1: the new engine is the
+   default and "Classic" stays selectable as a fallback for one release).
+3. The site setting ``report.pdf_engine`` (AuthSetting key-value), edited
+   with the ``manage_site_settings`` permission; ``weasyprint`` when unset.
+   Setting it to ``reportlab`` is the rollback, with no data change.
 
 Web-worker code only (database access).
 """
@@ -22,7 +21,7 @@ from typing import Optional
 REPORTLAB = 'reportlab'
 WEASYPRINT = 'weasyprint'
 ENGINES = (REPORTLAB, WEASYPRINT)
-DEFAULT_ENGINE = REPORTLAB
+DEFAULT_ENGINE = WEASYPRINT
 SETTING_KEY = 'report.pdf_engine'
 
 
@@ -47,17 +46,12 @@ async def set_site_engine(db, engine: str, user_id: Optional[str]) -> None:
     await set_auth_setting(db, SETTING_KEY, engine, user_id)
 
 
-async def may_choose_engine(user, db) -> bool:
-    from auth.permissions import has_global_permission
-    from models.permission import Permission
-    return await has_global_permission(user, Permission.MANAGE_SITE_SETTINGS, db)
-
-
-async def resolve_engine(requested: Optional[str], user, db) -> str:
-    """The engine this generation uses (see the module docstring)."""
+async def resolve_engine(requested: Optional[str], db) -> str:
+    """The engine this generation uses (see the module docstring). The
+    caller has already checked that the user may generate the report."""
     forced = forced_engine()
     if forced:
         return forced
-    if requested in ENGINES and await may_choose_engine(user, db):
+    if requested in ENGINES:
         return requested
     return await site_engine(db)

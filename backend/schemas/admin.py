@@ -92,7 +92,7 @@ class ScoringPolicyUpdate(BaseModel):
 class ReportEngineSetting(BaseModel):
     """The site's default PDF engine while both exist
     (docs/report-engine-weasyprint.md 10.1)."""
-    pdf_engine: Literal["reportlab", "weasyprint"] = "reportlab"
+    pdf_engine: Literal["reportlab", "weasyprint"] = "weasyprint"
     # PDF_ENGINE_FORCE: the operator's override, when set (read-only here).
     forced: Optional[Literal["reportlab", "weasyprint"]] = None
 

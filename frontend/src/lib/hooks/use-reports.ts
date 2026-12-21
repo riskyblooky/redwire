@@ -31,7 +31,17 @@ export interface ReportConfiguration {
     pdf_password?: string;
     /** Recorded on a saved report's settings instead of the password. */
     password_protected?: boolean;
+    /** PDF only, while both engines exist: `reportlab` is the Classic engine,
+     *  a per-generation fallback. Omitted → the site default (the new engine
+     *  unless an administrator switched back). The server's PDF_ENGINE_FORCE wins. */
+    pdf_engine?: PdfEngine;
+    /** Set by the server on a saved report: the engine the request asked for
+     *  (null = the site default). `pdf_engine` there is the engine used. */
+    pdf_engine_requested?: PdfEngine | null;
 }
+
+/** The PDF engines while both exist: `weasyprint` (new), `reportlab` (Classic). */
+export type PdfEngine = 'weasyprint' | 'reportlab';
 
 /** A generate request as it is recorded with the saved report: the PDF
  *  password replaced by `password_protected`. */
@@ -47,6 +57,8 @@ export interface GenerateReportResult {
     markingWarnings?: number;
     /** Something about the report the reader should know (e.g. a Word template that prints no markings). */
     reportWarning?: string;
+    /** PDF only: the engine that built it (X-Report-Engine). */
+    engine?: PdfEngine;
 }
 
 /**
@@ -69,6 +81,8 @@ export function useGenerateReport() {
             const warnHeader = response.headers['x-marking-warnings'];
             const markingWarnings = warnHeader ? parseInt(String(warnHeader), 10) || 0 : 0;
             const reportWarning = response.headers['x-report-warning'] ? String(response.headers['x-report-warning']) : undefined;
+            const engineHeader = String(response.headers['x-report-engine'] ?? '');
+            const engine = engineHeader === 'weasyprint' || engineHeader === 'reportlab' ? engineHeader : undefined;
 
             return {
                 blob: new Blob([response.data]),
@@ -76,6 +90,7 @@ export function useGenerateReport() {
                 mimeType,
                 markingWarnings,
                 reportWarning,
+                engine,
             };
         },
     });
@@ -170,6 +185,10 @@ export interface ReportPreflight {
     numbers_new?: number;
     numbers_new_first?: string | null;
     numbers_new_last?: string | null;
+    /** The PDF engine used when the request names none (the server's forced
+     *  engine, else the site default), and whether the server forces it. */
+    pdf_engine_default?: PdfEngine;
+    pdf_engine_forced?: boolean;
 }
 
 const PREFLIGHT_KEY = 'report-preflight';
@@ -179,15 +198,17 @@ const PREFLIGHT_KEY = 'report-preflight';
  * (the saved layout: reports are built from it). Refreshes live when a
  * finding, its evidence or a layout changes.
  */
-export function useReportPreflight(engagementId: string, layoutId: string | null, findingIds?: string[], enabled = true) {
+export function useReportPreflight(engagementId: string, layoutId: string | null, findingIds?: string[], enabled = true,
+    pdfEngine?: PdfEngine) {
     const on = !!engagementId && !!layoutId && enabled;
     const query = useQuery({
-        queryKey: [PREFLIGHT_KEY, engagementId, layoutId, findingIds ?? null],
+        queryKey: [PREFLIGHT_KEY, engagementId, layoutId, findingIds ?? null, pdfEngine ?? null],
         queryFn: async () => {
             const { data } = await api.post<ReportPreflight>('/reports/preflight', {
                 engagement_id: engagementId,
                 layout_id: layoutId,
                 finding_ids: findingIds,
+                pdf_engine: pdfEngine,
             });
             return data;
         },

@@ -419,47 +419,115 @@ async def _finding_row(db, eng, title, severity, minutes, **kw):
                                created_at=datetime(2026, 1, 1) + timedelta(minutes=minutes), **kw)
 
 
-async def test_engine_choice_is_for_site_settings_managers_only(db_session, make_user, monkeypatch):
-    from utils.reports.paged.engine import resolve_engine, set_site_engine
+async def test_default_engine_is_weasyprint_and_any_request_may_choose(db_session, make_user, monkeypatch):
+    """Stage 3 of 10.1: the new engine is the default; the request's choice is
+    honoured for anyone (the router has already checked report_generate); the
+    site setting reportlab is the rollback; PDF_ENGINE_FORCE wins both ways."""
+    from utils.reports.paged.engine import DEFAULT_ENGINE, resolve_engine, set_site_engine, site_engine
     monkeypatch.delenv("PDF_ENGINE_FORCE", raising=False)
     admin = await make_user(role="admin")
-    operator = await make_user(role="operator")
-    assert await resolve_engine(None, admin, db_session) == "reportlab"
-    assert await resolve_engine("weasyprint", admin, db_session) == "weasyprint"
-    assert await resolve_engine("weasyprint", operator, db_session) == "reportlab"   # ignored
+    assert DEFAULT_ENGINE == "weasyprint"
+    assert await site_engine(db_session) == "weasyprint"                 # unset
+    assert await resolve_engine(None, db_session) == "weasyprint"
+    assert await resolve_engine("reportlab", db_session) == "reportlab"   # the Classic fallback
+    assert await resolve_engine("bogus", db_session) == "weasyprint"
+    await set_site_engine(db_session, "reportlab", admin.id)              # rollback by setting
+    assert await resolve_engine(None, db_session) == "reportlab"
+    assert await resolve_engine("weasyprint", db_session) == "weasyprint"
+    monkeypatch.setenv("PDF_ENGINE_FORCE", "reportlab")                   # kill switch
+    assert await resolve_engine("weasyprint", db_session) == "reportlab"
     await set_site_engine(db_session, "weasyprint", admin.id)
-    assert await resolve_engine(None, operator, db_session) == "weasyprint"
-    assert await resolve_engine("reportlab", operator, db_session) == "weasyprint"
-    monkeypatch.setenv("PDF_ENGINE_FORCE", "reportlab")                             # kill switch
-    assert await resolve_engine("weasyprint", admin, db_session) == "reportlab"
+    assert await resolve_engine(None, db_session) == "reportlab"
+    monkeypatch.setenv("PDF_ENGINE_FORCE", "weasyprint")                  # ... both ways
+    assert await resolve_engine("reportlab", db_session) == "weasyprint"
+    monkeypatch.setenv("PDF_ENGINE_FORCE", "nonsense")                    # ignored
+    assert await resolve_engine("reportlab", db_session) == "reportlab"
 
 
-async def test_generate_with_the_new_engine_and_save_records_it(client, db_session, make_user, authenticate_as,
-                                                                monkeypatch):
+async def test_any_generating_user_may_pick_classic_and_save_records_it(client, db_session, make_user,
+                                                                        authenticate_as, monkeypatch):
+    from models.finding import Severity
+    from tests.factories import _assign, _make_engagement, _make_engagement_role
+    monkeypatch.delenv("PDF_ENGINE_FORCE", raising=False)
+    op = await make_user(role="operator")
+    eng = await _make_engagement(db_session, name="Paged", client_name="Acme")
+    await _assign(db_session, op, eng, await _make_engagement_role(
+        db_session, ["engagement_view", "report_generate", "evidence_create"]))
+    layout = await _layout(db_session, eng)
+    await _finding_row(db_session, eng, "Open redirect", Severity.MEDIUM, 1)
+    eng_id, layout_id = eng.id, layout.id
+    authenticate_as(op)
+    body = {"engagement_id": eng_id, "layout_id": layout_id, "report_format": "pdf"}
+    r = await client.post("/reports/generate", json=body)
+    assert r.status_code == 200, r.text
+    assert r.headers["x-report-engine"] == "weasyprint" and r.content.startswith(b"%PDF")
+    assert "Open redirect" in " ".join(pdf_pages_text(r.content))
+    r = await client.post("/reports/generate", json={**body, "pdf_engine": "reportlab"})
+    assert r.status_code == 200, r.text
+    assert r.headers["x-report-engine"] == "reportlab" and r.content.startswith(b"%PDF")
+    # Word is unaffected (no engine header).
+    r = await client.post("/reports/generate", json={**body, "report_format": "docx", "pdf_engine": "reportlab"})
+    assert r.status_code == 200, r.text
+    assert "x-report-engine" not in r.headers
+
+    from routers.reports import _generated_report_fields
+    import json as _json
+    fields = await _generated_report_fields(db_session, eng, _json.dumps(body), "r.pdf")
+    assert fields["settings"]["pdf_engine"] == "weasyprint"
+    assert fields["settings"]["pdf_engine_requested"] is None
+    fields = await _generated_report_fields(db_session, eng, _json.dumps({**body, "pdf_engine": "reportlab"}),
+                                            "r.pdf")
+    assert fields["settings"]["pdf_engine"] == "reportlab"
+    assert fields["settings"]["pdf_engine_requested"] == "reportlab"
+    # Forced by the operator: the saved report records the engine actually used.
+    monkeypatch.setenv("PDF_ENGINE_FORCE", "weasyprint")
+    fields = await _generated_report_fields(db_session, eng, _json.dumps({**body, "pdf_engine": "reportlab"}),
+                                            "r.pdf")
+    assert fields["settings"]["pdf_engine"] == "weasyprint"
+    monkeypatch.delenv("PDF_ENGINE_FORCE")
+    # Not a PDF: no engine recorded.
+    fields = await _generated_report_fields(db_session, eng, _json.dumps({**body, "report_format": "html"}),
+                                            "r.html")
+    assert "pdf_engine_requested" not in fields["settings"]
+
+
+async def test_admin_setting_and_env_force_decide_generation(client, db_session, make_user, authenticate_as,
+                                                             monkeypatch):
     from models.finding import Severity
     from tests.factories import _make_engagement
     monkeypatch.delenv("PDF_ENGINE_FORCE", raising=False)
     admin = await make_user(role="admin")
-    eng = await _make_engagement(db_session, name="Paged", client_name="Acme")
+    eng = await _make_engagement(db_session, name="Rollback", client_name="Acme")
     layout = await _layout(db_session, eng)
-    await _finding_row(db_session, eng, "Open redirect", Severity.MEDIUM, 1)
-    eng_id, layout_id = eng.id, layout.id
+    await _finding_row(db_session, eng, "One", Severity.LOW, 1)
+    body = {"engagement_id": eng.id, "layout_id": layout.id, "report_format": "pdf"}
     authenticate_as(admin)
-    body = {"engagement_id": eng_id, "layout_id": layout_id, "report_format": "pdf"}
-    r = await client.post("/reports/generate", json={**body, "pdf_engine": "weasyprint"})
-    assert r.status_code == 200, r.text
-    assert r.headers["x-report-engine"] == "weasyprint" and r.content.startswith(b"%PDF")
-    assert "Open redirect" in " ".join(pdf_pages_text(r.content))
+    r = await client.get("/admin/settings/report-engine")
+    assert r.status_code == 200 and r.json() == {"pdf_engine": "weasyprint", "forced": None}
+    r = await client.put("/admin/settings/report-engine", json={"pdf_engine": "reportlab"})
+    assert r.status_code == 200 and r.json()["pdf_engine"] == "reportlab"
     r = await client.post("/reports/generate", json=body)
     assert r.headers["x-report-engine"] == "reportlab"
+    r = await client.post("/reports/preflight", json={"engagement_id": body["engagement_id"],
+                                                      "layout_id": body["layout_id"]})
+    assert r.json()["pdf_engine_default"] == "reportlab" and r.json()["pdf_engine_forced"] is False
+    r = await client.post("/reports/generate", json={**body, "pdf_engine": "weasyprint"})
+    assert r.headers["x-report-engine"] == "weasyprint"
+    monkeypatch.setenv("PDF_ENGINE_FORCE", "reportlab")     # the new engine can't be chosen past the switch
+    r = await client.post("/reports/generate", json={**body, "pdf_engine": "weasyprint"})
+    assert r.headers["x-report-engine"] == "reportlab"
+    r = await client.post("/reports/preflight", json={"engagement_id": body["engagement_id"],
+                                                      "layout_id": body["layout_id"]})
+    assert r.json()["pdf_engine_default"] == "reportlab" and r.json()["pdf_engine_forced"] is True
+    r = await client.get("/admin/settings/report-engine")
+    assert r.json() == {"pdf_engine": "reportlab", "forced": "reportlab"}
 
-    from routers.reports import _generated_report_fields
-    import json as _json
-    fields = await _generated_report_fields(db_session, eng, _json.dumps(body), "r.pdf", admin)
-    assert fields["settings"]["pdf_engine"] == "reportlab"
-    fields = await _generated_report_fields(db_session, eng, _json.dumps({**body, "pdf_engine": "weasyprint"}),
-                                            "r.pdf", admin)
-    assert fields["settings"]["pdf_engine"] == "weasyprint"
+
+async def test_site_engine_setting_needs_manage_site_settings(client, db_session, make_user, authenticate_as):
+    op = await make_user(role="operator")
+    authenticate_as(op)
+    r = await client.put("/admin/settings/report-engine", json={"pdf_engine": "reportlab"})
+    assert r.status_code == 403
 
 
 async def test_too_large_report_is_refused_with_advice(client, db_session, make_user, authenticate_as,
@@ -503,10 +571,10 @@ async def test_preflight_warns_near_the_ceiling_only_for_the_new_engine(client, 
     monkeypatch.setattr(paged, "RENDER_MAX_RSS_MB", 105)     # about 7 pages
     body = {"engagement_id": eng_id, "layout_id": layout_id}
     kinds = lambda r: [w["kind"] for w in r.json()["warnings"]]   # noqa: E731
-    r = await client.post("/reports/preflight", json={**body, "pdf_engine": "weasyprint"})
+    r = await client.post("/reports/preflight", json=body)              # the default: the new engine
     assert r.status_code == 200, r.text
     assert "too_large" in kinds(r)
-    r = await client.post("/reports/preflight", json=body)
+    r = await client.post("/reports/preflight", json={**body, "pdf_engine": "reportlab"})
     assert "too_large" not in kinds(r)
 
 

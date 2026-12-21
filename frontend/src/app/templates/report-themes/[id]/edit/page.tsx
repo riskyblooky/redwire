@@ -11,9 +11,9 @@
  *    page numbers and the sections the theme switches on or off.
  *  - Advanced: token overrides (name + value), each with its contrast
  *    warning from the backend.
- *  - Legacy (old engine), collapsed: the ReportLab engine's colour, font and
- *    cover fields. They are kept while that engine exists; the new engine
- *    never reads them.
+ *  - Legacy (old engine), collapsed: the Classic (ReportLab) engine's colour,
+ *    font and cover fields. They are kept while that engine exists (selectable
+ *    per generation for one release); the new engine never reads them.
  *
  * **Right column** — real pages: the backend renders a built-in fictional
  * sample through the new PDF engine with the unsaved values
@@ -815,7 +815,7 @@ export default function ReportThemeEditPage() {
                                 <CollapsibleSection title="Legacy (old engine)" icon={History} iconColor="text-muted-foreground" defaultOpen={false}>
                                     <div className="space-y-6 pt-3">
                                         <p className="text-xs text-muted-foreground">
-                                            Read only by the current PDF engine, which keeps its old look until reports switch to the new engine. The new engine and the preview ignore these.
+                                            For PDFs these only affect the Classic engine (the previous engine, selectable per report for one release as a fallback); the new engine and the preview ignore them. The HTML and Word reports still take their brand and severity colours from here.
                                         </p>
                                         <div className="space-y-1.5">
                                             <Label className="text-sm text-muted-foreground">Preset palette</Label>

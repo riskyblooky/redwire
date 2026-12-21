@@ -48,10 +48,10 @@ import {
     FileText, Download, AlertTriangle, CheckCircle, Plus, GripVertical, Trash2, Save, Import, Upload, Search,
     ClipboardList, Type, ChevronDown, LayoutTemplate, Palette, Sparkles, Package, Network, Maximize2,
     Minimize2, Eye, EyeOff, Paperclip, X, Archive, ShieldAlert, MessageSquare, FileType2, Lock, Stamp,
-    FileSpreadsheet, Hash,
+    FileSpreadsheet, Hash, Cpu,
 } from 'lucide-react';
 import { cn, pluralize, formatBytes } from '@/lib/utils';
-import { useGenerateReport, useReportPreflight, useSaveReportToEngagement, type GenerateReportResult, type ReportFormat, type ReportPreflight } from '@/lib/hooks/use-reports';
+import { useGenerateReport, useReportPreflight, useSaveReportToEngagement, type GenerateReportResult, type PdfEngine, type ReportFormat, type ReportPreflight } from '@/lib/hooks/use-reports';
 import Link from 'next/link';
 import { useReportDocxTemplates } from '@/lib/hooks/use-report-docx-templates';
 import { usePermission, useEngagementViewGate } from '@/lib/hooks/use-permissions';
@@ -317,6 +317,10 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     // PDF only, optional. Sent with the generate request, never saved.
     const [pdfPassword, setPdfPassword] = useState('');
     const [showPdfPassword, setShowPdfPassword] = useState(false);
+    // PDF only, while both engines exist: null = the site default (the new
+    // engine unless an administrator switched back); 'reportlab' = Classic,
+    // the per-generation fallback.
+    const [pdfEngine, setPdfEngine] = useState<PdfEngine | null>(null);
     const pdfPasswordError = pdfPassword && !/^[\x20-\x7e]{1,32}$/.test(pdfPassword)
         ? (pdfPassword.length > 32 ? 'At most 32 characters.' : 'Letters, digits, punctuation and spaces only (no accented letters).')
         : null;
@@ -430,7 +434,12 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     const [selectedTestcaseIds, setSelectedTestcaseIds] = useState<Set<string> | null>(null);
     const [selectedCleanupIds, setSelectedCleanupIds] = useState<Set<string> | null>(null);
     const preflightFindingIds = useMemo(() => (selectedFindingIds ? Array.from(selectedFindingIds).sort() : undefined), [selectedFindingIds]);
-    const preflight = useReportPreflight(engagementId, selectedLayoutId, preflightFindingIds, canGenerateReport);
+    const preflight = useReportPreflight(engagementId, selectedLayoutId, preflightFindingIds, canGenerateReport,
+        format === 'pdf' ? pdfEngine ?? undefined : undefined);
+    // The engine used when none is chosen, and whether the server forces one
+    // (PDF_ENGINE_FORCE: then the choice changes nothing).
+    const pdfEngineDefault: PdfEngine = preflight.data?.pdf_engine_default ?? 'weasyprint';
+    const pdfEngineForced = !!preflight.data?.pdf_engine_forced;
 
     // ── Dialogs ──
     const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -955,6 +964,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                 version: versionValue.trim() || undefined,
                 draft,
                 pdf_password: format === 'pdf' && pdfPassword ? pdfPassword : undefined,
+                pdf_engine: format === 'pdf' && pdfEngine ? pdfEngine : undefined,
             };
             const result = await generateReport.mutateAsync(config);
             setPreviewConfig(config);
@@ -1051,6 +1061,9 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
         setReportVersion(st.version ?? r.version ?? '');
         // Reports saved before the draft option count as drafts (the default).
         setDraft(st.draft ?? true);
+        // The engine the report asked for: an explicit Classic stays Classic,
+        // the default (or a report saved before the choice existed) the default.
+        setPdfEngine(st.pdf_engine_requested ?? null);
         if (st.include_evidence !== undefined && st.include_evidence !== null) setIncludeEvidence(st.include_evidence);
         setSelectedFindingIds(st.finding_ids ? new Set(st.finding_ids) : null);
         setSelectedTestcaseIds(st.testcase_ids ? new Set(st.testcase_ids) : null);
@@ -1653,6 +1666,36 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                         {format === 'pdf' ? 'A diagonal DRAFT watermark on every page.' : 'A DRAFT banner at the top of the report.'} Turn off for the version you&apos;ll issue.
                                     </p>
                                 </div>
+                            </div>
+                        )}
+
+                        {format === 'pdf' && (
+                            <div className="space-y-2">
+                                <label htmlFor="report-pdf-engine" className="text-sm font-medium text-slate-300 flex items-center gap-1.5">
+                                    <Cpu className="h-3.5 w-3.5 text-primary" /> PDF Engine
+                                </label>
+                                <Select
+                                    value={pdfEngineForced ? pdfEngineDefault : (pdfEngine ?? pdfEngineDefault)}
+                                    onValueChange={(v) => setPdfEngine(v === pdfEngineDefault ? null : v as PdfEngine)}
+                                    disabled={pdfEngineForced}
+                                >
+                                    <SelectTrigger id="report-pdf-engine" aria-describedby="report-pdf-engine-help" className="bg-slate-950/50 border-slate-800 text-white h-11">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent className="bg-slate-900 border-slate-800 text-white">
+                                        <SelectItem value="weasyprint" className="focus:bg-primary/20 focus:text-primary">
+                                            {pdfEngineDefault === 'weasyprint' ? 'New (default)' : 'New'}
+                                        </SelectItem>
+                                        <SelectItem value="reportlab" className="focus:bg-primary/20 focus:text-primary">
+                                            {pdfEngineDefault === 'reportlab' ? 'Classic (default)' : 'Classic (fallback)'}
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <p id="report-pdf-engine-help" className="text-xs text-slate-500">
+                                    {pdfEngineForced
+                                        ? `The server is set to build every PDF with the ${pdfEngineDefault === 'weasyprint' ? 'new' : 'Classic'} engine.`
+                                        : 'Classic is the previous engine, kept for one release in case the new one gets something wrong.'}
+                                </p>
                             </div>
                         )}
 

@@ -254,8 +254,9 @@ async def report_preflight(
         included, {f.id: finding_ref(numbers[f.id], width) for f in included},
         [f for f in findings if f.id not in included_ids], storage=storage_service)]
     # The new PDF engine has a memory ceiling: warn when this report is near it.
-    from utils.reports.paged.engine import WEASYPRINT, resolve_engine
-    if await resolve_engine(body.pdf_engine, current_user, db) == WEASYPRINT:
+    from utils.reports.paged.engine import WEASYPRINT, forced_engine, resolve_engine
+    engine_default = await resolve_engine(None, db)
+    if await resolve_engine(body.pdf_engine, db) == WEASYPRINT:
         from utils.report_preflight import size_warning
         w = size_warning(sections, included)
         if w:
@@ -268,7 +269,8 @@ async def report_preflight(
         numbers_fixed=engagement.last_report_number is not None,
         numbers_permanent=len(included) - len(new_numbers), numbers_new=len(new_numbers),
         numbers_new_first=finding_ref(new_numbers[0], width) if new_numbers else None,
-        numbers_new_last=finding_ref(new_numbers[-1], width) if new_numbers else None)
+        numbers_new_last=finding_ref(new_numbers[-1], width) if new_numbers else None,
+        pdf_engine_default=engine_default, pdf_engine_forced=forced_engine() is not None)
 
 
 @router.post("/generate", response_class=Response, responses={200: {"content": {
@@ -602,10 +604,11 @@ async def _do_generate_report(
             logger.warning("report.generated event emit error (non-fatal): %s", _e)
 
     if config.report_format == ReportFormat.PDF:
-        # Engine: the operator's kill switch, else the request's (admins /
-        # manage_site_settings only), else the site default (ReportLab).
+        # Engine: the operator's kill switch, else the request's (anyone who
+        # may generate: "Classic" is the per-generation fallback), else the
+        # site default (WeasyPrint unless an administrator set ReportLab).
         from utils.reports.paged.engine import WEASYPRINT, resolve_engine
-        engine = await resolve_engine(config.pdf_engine, current_user, db)
+        engine = await resolve_engine(config.pdf_engine, db)
         if engine == WEASYPRINT:
             from utils.reports import PagedReportGenerator
             generator = PagedReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection, layout_name=getattr(layout, "name", None))
@@ -1117,7 +1120,7 @@ async def save_report_to_engagement(
     file_size = len(content)
     filename = sanitize_original_filename(filename, "report")
 
-    report_fields = await _generated_report_fields(db, engagement, settings, filename, current_user)
+    report_fields = await _generated_report_fields(db, engagement, settings, filename)
 
     # 4. Upload to the object store
     # GHSA-h77m-pjqc-5cm3 follow-up: server-derived MIME, not the client's
@@ -1192,7 +1195,7 @@ async def save_report_to_engagement(
 
 
 async def _generated_report_fields(db: AsyncSession, engagement: Engagement, settings: Optional[str],
-                                   filename: str, user: Optional[User] = None) -> dict:
+                                   filename: str) -> dict:
     """The EngagementReport columns for a saved report: format, layout /
     theme / Word template (ids + name snapshots, resolved as generation
     resolves them), the settings, and the finding numbers the report
@@ -1219,10 +1222,13 @@ async def _generated_report_fields(db: AsyncSession, engagement: Engagement, set
     if config.pdf_password is not None or raw.get("password_protected") is True:
         stored["password_protected"] = True
     # The PDF engine the file was built with, resolved as generation resolves
-    # it (so "regenerate with the same settings" is honest).
-    if config.report_format == ReportFormat.PDF and user is not None:
+    # it, and the one the request asked for (None = the site default).
+    # "Regenerate with the same settings" restores the request's choice: an
+    # explicit Classic fallback stays Classic, a default stays the default.
+    if config.report_format == ReportFormat.PDF:
         from utils.reports.paged.engine import resolve_engine
-        stored["pdf_engine"] = await resolve_engine(config.pdf_engine, user, db)
+        stored["pdf_engine_requested"] = config.pdf_engine
+        stored["pdf_engine"] = await resolve_engine(config.pdf_engine, db)
     out = {
         "format": config.report_format.value,
         "settings": stored,

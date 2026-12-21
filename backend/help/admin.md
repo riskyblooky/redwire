@@ -922,6 +922,15 @@ the save buttons).
 - **Finding scoring models** — which scoring models are available, the
   default for new findings, and optionally one model locked site-wide
   (engagements can narrow the set unless a model is locked).
+- **Default PDF engine** — which engine builds PDF reports. *New* (the
+  default) is the current engine with the new look; *Classic* is the
+  previous engine, kept for one release as a fallback and then removed.
+  Anyone generating a report can also pick *Classic* for that one report.
+  If the new engine gets a report wrong, set *Classic* here to switch
+  everyone back; nothing in the data changes, so switching again is safe.
+  The server setting `PDF_ENGINE_FORCE=reportlab` (or `weasyprint`) in `.env`
+  overrides both this card and the per-report choice (recreate the backend
+  after changing it); the card says so when it is set.
 - **Infrastructure** — allow on-demand DNS checks (A / AAAA / CNAME, run
   from the RedWire server only when someone clicks *Check now*; off by
   default) and the currency for server and domain costs (changing it

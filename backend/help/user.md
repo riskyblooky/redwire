@@ -460,6 +460,16 @@ copied. RedWire never stores the password, only that the report is
 protected, so send it to the client separately (not in the same email). The
 preview shows the protected file, so your browser asks for the password too.
 
+**PDF engine.** PDFs are built by a new engine with the new look (see
+*Report themes* under [Templates](#templates)). For one release the previous
+engine stays available: pick **Classic (fallback)** under **PDF Engine** in the
+generator to build one report with it, for example if something prints wrong
+in the new one (and please tell your administrator). The saved report
+remembers the choice, so *Regenerate with the same settings* uses Classic
+again; a report made with the default keeps following the default. An
+administrator can change the default under **Admin › Policies**, and the
+server can force one engine, in which case the choice is greyed out.
+
 **Findings spreadsheet.** The *Findings Spreadsheet (.xlsx)* format writes one
 row per finding the report includes, with the same selection, order and
 numbers as the PDF: reference, title, severity, score and vector, status (as
@@ -686,10 +696,12 @@ The **Templates** hub has a tab per kind:
   sets the cover title, page size, header and footer zones, page numbers, and
   whether the PDF has its **Risk overview** charts page and **Attack graph**
   (switch either off; they only ever appear with a Findings section).
-  *The new look applies to reports built with the new PDF engine.* Until it is
-  the default, the current engine keeps the old look, set by the fields under
-  **Legacy (old engine)** (collapsed): colours, table header colours, font,
-  cover template and the severity bar beside each finding's title.
+  The new look is what PDF reports print by default. The **Classic** PDF
+  engine (the fallback, kept for one release) keeps the old look, set by the
+  fields under **Legacy (old engine)** (collapsed): colours, table header
+  colours, font, cover template and the severity bar beside each finding's
+  title. New-engine PDFs ignore those fields; the HTML and Word reports still
+  take their brand and severity colours from them.
 - <span class="rw-icon rw-icon-FileText text-sky-400"></span> **Word templates**
   — your own .docx report designs for the Word format (below).
 - <span class="rw-icon rw-icon-Shield text-violet-400"></span> **Marking profiles**

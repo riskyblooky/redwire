@@ -844,8 +844,9 @@ async def update_scoring_policy(
     dependencies=[Depends(require_global_perm_read(Permission.MANAGE_SITE_SETTINGS))],
 )
 async def read_report_engine(db: AsyncSession = Depends(get_db)):
-    """The PDF engine reports use by default (`reportlab` until the new engine
-    becomes the default), and PDF_ENGINE_FORCE when the operator set it."""
+    """The PDF engine reports use by default (`weasyprint` unless set to
+    `reportlab`, the Classic engine kept for one release as a rollback), and
+    PDF_ENGINE_FORCE when the operator set it."""
     from utils.reports.paged.engine import forced_engine, site_engine
     return ReportEngineSetting(pdf_engine=await site_engine(db), forced=forced_engine())
 
