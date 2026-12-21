@@ -12,7 +12,7 @@ names, env vars, MCP tool names) goes in a `### Technical` sub-section, last
 in the release; the changelog parser (`backend/routers/changelog.py`) leaves
 it out of What's New and the `/changelog` page, so it lives only here.
 
-## [Unreleased]
+## [2.7.0] — 2026-12-21
 
 ### Upgrade notes
 - **Rebuild the backend image.** The new PDF engine adds system libraries (Pango, HarfBuzz) and fonts (IBM Plex, Noto Sans CJK); the image grows by about 110 MB, so check the server has the disk space for the build. The deploy script rebuilds; a hand-run `docker compose up` needs `--build`.
