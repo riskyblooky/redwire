@@ -12,6 +12,11 @@ names, env vars, MCP tool names) goes in a `### Technical` sub-section, last
 in the release; the changelog parser (`backend/routers/changelog.py`) leaves
 it out of What's New and the `/changelog` page, so it lives only here.
 
+## [Unreleased]
+
+### Fixed
+- **Remediation: clicking an engagement in the list opens its remediation.** Clicking the engagement's name in the Remediation page's engagement list took you to the engagement instead of showing its findings to remediate, as choosing it from the dropdown does. The name now selects it like the rest of the row; the small arrow beside the name opens the engagement.
+
 ## [2.8.0] — 2026-12-22
 
 ### Added

@@ -9,7 +9,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowDown, ArrowUp, ChevronsUpDown, ClipboardCheck, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, ChevronsUpDown, ClipboardCheck, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -158,12 +158,21 @@ export function RemediationQueueTable({ onSelect }: { onSelect: (engagementId: s
                                 {rows.map(r => (
                                     <TableRow key={r.engagement_id} {...activate(() => onSelect(r.engagement_id))}
                                         aria-label={`Open remediation for ${r.engagement_name}`}
-                                        className="border-border cursor-pointer hover:bg-accent/40">
+                                        className="group border-border cursor-pointer hover:bg-accent/40">
                                         <TableCell className="font-medium max-w-[260px]">
-                                            <Link href={`/engagements/${r.engagement_id}`} onClick={e => e.stopPropagation()}
-                                                className="text-foreground hover:text-primary hover:underline truncate block">
-                                                {r.engagement_name}
-                                            </Link>
+                                            {/* The name (like the rest of the row) opens this engagement's
+                                                remediation view; the small arrow goes to the engagement itself. */}
+                                            <div className="flex items-center gap-1.5 min-w-0">
+                                                <span className="text-foreground group-hover:text-primary truncate">
+                                                    {r.engagement_name}
+                                                </span>
+                                                <Link href={`/engagements/${r.engagement_id}`} onClick={e => e.stopPropagation()}
+                                                    onKeyDown={e => e.stopPropagation()}
+                                                    title="Open the engagement" aria-label={`Open the engagement ${r.engagement_name}`}
+                                                    className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-primary hover:bg-accent">
+                                                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+                                                </Link>
+                                            </div>
                                         </TableCell>
                                         <TableCell className="text-muted-foreground max-w-[180px] truncate">{r.client_name || '—'}</TableCell>
                                         <TableCell>
